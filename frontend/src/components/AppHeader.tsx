@@ -9,6 +9,7 @@ import {
 import { platformApi } from '../features/api/platformApi';
 import { tenantApi } from '../features/api/tenantApi';
 import { Brand } from './Brand';
+import { PrimeClaim } from './PrimeClaim';
 
 interface AppHeaderProps {
   surface: 'platform' | 'tenant';
@@ -97,6 +98,7 @@ export function AppHeader({ surface }: AppHeaderProps) {
           <Brand compact />
           <span className="header-divider" aria-hidden="true" />
           <span className="header-surface">{surfaceLabel}</span>
+          <PrimeClaim compact />
         </div>
 
         <div className="app-header-user">

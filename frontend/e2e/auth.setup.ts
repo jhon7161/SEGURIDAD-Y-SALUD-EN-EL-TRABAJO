@@ -12,6 +12,7 @@ const sessionFile = path.join(authDir, 'supabase-session.json');
 
 setup('autentica al administrador de la demo', async ({ page }) => {
   await page.goto('/login');
+  await expect(page.locator('.prime-claim')).toBeVisible();
   await page.getByLabel('Correo electrónico').fill(e2eEmail);
   await page.getByLabel('Contraseña').fill(e2ePassword);
   await page.getByRole('button', { name: 'Entrar' }).click();

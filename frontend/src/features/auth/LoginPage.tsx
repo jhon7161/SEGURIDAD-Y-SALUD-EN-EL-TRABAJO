@@ -9,6 +9,7 @@ import {
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { errorMessage } from '../../lib/api';
 import { Brand } from '../../components/Brand';
+import { PrimeClaim } from '../../components/PrimeClaim';
 import { Alert } from '../../components/Alert';
 import { signIn, type AuthContext } from './authSlice';
 
@@ -95,7 +96,10 @@ export function LoginPage() {
   return (
     <main className="auth-shell">
       <section className="auth-hero">
-        <Brand />
+        <div className="auth-brand-lockup">
+          <Brand />
+          <PrimeClaim />
+        </div>
 
         <div className="auth-hero-copy">
           <span className="eyebrow">Gestión integral</span>

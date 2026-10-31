@@ -7,6 +7,7 @@ test('carga el panel principal de la empresa', async ({ page }) => {
   await expect(page.locator('.workspace-company strong')).toHaveText(
     e2eCompanyName,
   );
+  await expect(page.locator('.app-header .prime-claim')).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
