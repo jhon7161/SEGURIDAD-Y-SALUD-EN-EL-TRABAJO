@@ -8,6 +8,9 @@ El repositorio incluye tres workflows de GitHub Actions:
 | `Nightly quality` | Diario 06:00 UTC y manual | Monitoreo sintético y k6 smoke/load contra staging |
 | `DAST` | Sábados 07:00 UTC y manual | ZAP baseline del frontend y del API de staging |
 
+Dependabot revisa semanalmente las dependencias de `backend`, `frontend` y las
+acciones de GitHub. Cada actualización pasa por el mismo pipeline de CI.
+
 ## 1. Secretos y variables
 
 Configurar en **Settings → Secrets and variables → Actions**.
