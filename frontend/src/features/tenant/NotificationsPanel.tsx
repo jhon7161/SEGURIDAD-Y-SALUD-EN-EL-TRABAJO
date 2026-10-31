@@ -14,11 +14,14 @@ export function NotificationsPanel() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { data, isLoading } = useGetNotificationsQuery(undefined, {
-    pollingInterval: 60_000,
-    refetchOnFocus: true,
-    refetchOnReconnect: true,
-  });
+  const { data, isLoading, isFetching, refetch } = useGetNotificationsQuery(
+    undefined,
+    {
+      // Por defecto se consulta cada hora mientras la sesión siga abierta.
+      // El usuario puede actualizar manualmente cuando lo necesite.
+      pollingInterval: 60 * 60 * 1000,
+    },
+  );
   const [markRead] = useMarkNotificationReadMutation();
   const [markAllRead, { isLoading: markingAll }] =
     useMarkAllNotificationsReadMutation();
@@ -93,16 +96,26 @@ export function NotificationsPanel() {
         <div className="notifications-panel" id="notifications-list">
           <div className="notifications-head">
             <strong>Notificaciones</strong>
-            {unread > 0 && (
+            <div className="row-actions">
               <button
                 type="button"
                 className="link-button"
-                onClick={() => void handleMarkAll()}
-                disabled={markingAll}
+                onClick={() => void refetch()}
+                disabled={isFetching}
               >
-                {markingAll ? 'Marcando…' : 'Marcar todas'}
+                {isFetching ? 'Actualizando…' : 'Actualizar'}
               </button>
-            )}
+              {unread > 0 && (
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => void handleMarkAll()}
+                  disabled={markingAll}
+                >
+                  {markingAll ? 'Marcando…' : 'Marcar todas'}
+                </button>
+              )}
+            </div>
           </div>
 
           {error && (

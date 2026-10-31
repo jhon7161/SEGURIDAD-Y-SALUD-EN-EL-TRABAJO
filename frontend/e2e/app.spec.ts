@@ -33,6 +33,22 @@ test('muestra el módulo jurídico y los contratos', async ({ page }) => {
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('actualiza las notificaciones manualmente', async ({ page }) => {
+  await page.goto('/app');
+  await page.getByRole('button', { name: 'Notificaciones' }).click();
+  const refresh = page.getByRole('button', {
+    name: 'Actualizar',
+    exact: true,
+  });
+  await expect(refresh).toBeVisible();
+  const response = page.waitForResponse(
+    (res) =>
+      res.url().includes('/v1/tenant/notifications') && res.status() === 200,
+  );
+  await refresh.click();
+  await response;
+});
+
 test('muestra el plan de emergencias, brigadas y simulacros', async ({
   page,
 }) => {

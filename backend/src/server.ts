@@ -17,7 +17,7 @@ process.on('SIGTERM', () => {
 });
 
 try {
-  await app.listen({ port: env.PORT, host: '0.0.0.0' });
+  await app.listen({ port: env.PORT, host: env.HOST });
   console.log(app.printRoutes());
 } catch (error) {
   app.log.error({ err: error }, 'failed to start server');

@@ -17,6 +17,9 @@ const envSchema = z
       .enum(['development', 'test', 'production'])
       .default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
+    // En producción suele ser 0.0.0.0 detrás de un proxy; en desarrollo se
+    // recomienda 127.0.0.1 para no exponer el API a la red local.
+    HOST: z.string().trim().default('0.0.0.0'),
     SUPABASE_URL: z.url(),
     // Opcional: si no está, la API valida el token contra Supabase Auth
     // usando SUPABASE_ANON_KEY. En producción se recomienda configurarlo.
