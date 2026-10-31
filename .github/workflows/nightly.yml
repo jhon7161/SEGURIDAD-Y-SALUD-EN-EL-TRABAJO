@@ -17,7 +17,7 @@ permissions:
 jobs:
   synthetic:
     name: Monitoreo sintético
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 10
     if: ${{ vars.STAGING_FRONTEND_URL != '' && vars.STAGING_API_URL != '' }}
     env:
