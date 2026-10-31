@@ -1,0 +1,96 @@
+import type { FastifyPluginAsync } from 'fastify';
+import {
+  finalizeSelfAssessment,
+  getSelfAssessment,
+  recalculateSelfAssessment,
+  updateSelfAssessmentItem,
+} from '../../modules/tenant/sst/service.js';
+import {
+  selfAssessmentItemParamsSchema,
+  selfAssessmentQuerySchema,
+  selfAssessmentYearSchema,
+  updateSelfAssessmentItemSchema,
+} from '../../modules/tenant/sst/schemas.js';
+import { tenantContext, tenantDbGuard } from './guards.js';
+
+const sstRoutes: FastifyPluginAsync = async (app) => {
+  app.get(
+    '/sst/self-assessment',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const ctx = tenantContext(request);
+      const query = selfAssessmentQuerySchema.parse(request.query);
+      const result = await getSelfAssessment(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        { year: query.year },
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.patch(
+    '/sst/self-assessment/items/:id',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = selfAssessmentItemParamsSchema.parse(request.params);
+      const input = updateSelfAssessmentItemSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await updateSelfAssessmentItem(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        params.id,
+        input,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/self-assessment/recalculate',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const body = selfAssessmentYearSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await recalculateSelfAssessment(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        body.year,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/self-assessment/finalize',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const body = selfAssessmentYearSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await finalizeSelfAssessment(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        body.year,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+};
+
+export default sstRoutes;

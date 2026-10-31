@@ -1,0 +1,299 @@
+import { useEffect, useState } from 'react';
+import { Modal } from '../../../components/Modal';
+import { queryErrorMessage } from '../../../lib/api';
+import {
+  useCreateEmergencyDrillMutation,
+  useUpdateEmergencyDrillMutation,
+  type EmergencyBrigade,
+  type EmergencyDrill,
+  type EmergencyDrillStatus,
+  type EmergencyDrillType,
+  type EmergencyPlan,
+} from '../../api/tenantApi';
+
+interface SiteOption {
+  id: string;
+  name: string;
+}
+
+interface EmergencyDrillDialogProps {
+  open: boolean;
+  drill: EmergencyDrill | null;
+  sites: SiteOption[];
+  plans: EmergencyPlan[];
+  brigades: EmergencyBrigade[];
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}
+
+export function EmergencyDrillDialog({
+  open,
+  drill,
+  sites,
+  plans,
+  brigades,
+  onClose,
+  onSaved,
+}: EmergencyDrillDialogProps) {
+  const [createDrill, { isLoading: creating }] =
+    useCreateEmergencyDrillMutation();
+  const [updateDrill, { isLoading: updating }] =
+    useUpdateEmergencyDrillMutation();
+  const [siteId, setSiteId] = useState('');
+  const [planId, setPlanId] = useState('');
+  const [brigadeId, setBrigadeId] = useState('');
+  const [drillType, setDrillType] =
+    useState<EmergencyDrillType>('simulacro');
+  const [title, setTitle] = useState('');
+  const [scheduledDate, setScheduledDate] = useState('');
+  const [executedAt, setExecutedAt] = useState('');
+  const [status, setStatus] = useState<EmergencyDrillStatus>('planned');
+  const [scenario, setScenario] = useState('');
+  const [participants, setParticipants] = useState('');
+  const [findings, setFindings] = useState('');
+  const [actions, setActions] = useState('');
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    setSiteId(drill?.site_id ?? sites[0]?.id ?? '');
+    setPlanId(drill?.plan_id ?? '');
+    setBrigadeId(drill?.brigade_id ?? '');
+    setDrillType(drill?.drill_type ?? 'simulacro');
+    setTitle(drill?.title ?? '');
+    setScheduledDate(drill?.scheduled_date ?? '');
+    setExecutedAt(drill?.executed_at?.slice(0, 16) ?? '');
+    setStatus(drill?.status ?? 'planned');
+    setScenario(drill?.scenario ?? '');
+    setParticipants(
+      drill?.participants_count !== null && drill?.participants_count !== undefined
+        ? String(drill.participants_count)
+        : '',
+    );
+    setFindings(drill?.findings ?? '');
+    setActions(drill?.actions ?? '');
+    setNotes(drill?.notes ?? '');
+  }, [open, drill, sites]);
+
+  const sitePlans = plans.filter((plan) => plan.site_id === siteId);
+  const siteBrigades = brigades.filter((brigade) => brigade.site_id === siteId);
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    const body = {
+      site_id: siteId,
+      plan_id: planId || null,
+      brigade_id: brigadeId || null,
+      drill_type: drillType,
+      title: title.trim(),
+      scheduled_date: scheduledDate || null,
+      executed_at: executedAt || null,
+      status,
+      scenario: scenario.trim() || null,
+      participants_count: participants ? Number(participants) : null,
+      findings: findings.trim() || null,
+      actions: actions.trim() || null,
+      notes: notes.trim() || null,
+    };
+    try {
+      if (drill) {
+        await updateDrill({ id: drill.id, body }).unwrap();
+        onSaved('Simulacro o emergencia actualizado.');
+      } else {
+        await createDrill(body).unwrap();
+        onSaved('Simulacro o emergencia registrado.');
+      }
+    } catch (err) {
+      setError(queryErrorMessage(err, 'No se pudo guardar el registro.'));
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      title={drill ? 'Editar simulacro o emergencia' : 'Registrar simulacro o emergencia'}
+      eyebrow="SST · Emergencias"
+      wide
+      onClose={onClose}
+    >
+      <form className="form" onSubmit={handleSubmit}>
+        <div className="form-grid form-grid--three">
+          <label className="field">
+            <span>Sede</span>
+            <select
+              className="input"
+              value={siteId}
+              onChange={(event) => {
+                setSiteId(event.target.value);
+                setPlanId('');
+                setBrigadeId('');
+              }}
+              required
+            >
+              <option value="">Selecciona…</option>
+              {sites.map((site) => (
+                <option key={site.id} value={site.id}>
+                  {site.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Tipo</span>
+            <select
+              className="input"
+              value={drillType}
+              onChange={(event) =>
+                setDrillType(event.target.value as EmergencyDrillType)
+              }
+            >
+              <option value="simulacro">Simulacro</option>
+              <option value="emergencia_real">Emergencia real</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Estado</span>
+            <select
+              className="input"
+              value={status}
+              onChange={(event) =>
+                setStatus(event.target.value as EmergencyDrillStatus)
+              }
+            >
+              <option value="planned">Programado</option>
+              <option value="executed">Ejecutado</option>
+              <option value="cancelled">Cancelado</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Título</span>
+            <input
+              className="input"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            <span>Plan asociado</span>
+            <select
+              className="input"
+              value={planId}
+              onChange={(event) => setPlanId(event.target.value)}
+            >
+              <option value="">Sin plan</option>
+              {sitePlans.map((plan) => (
+                <option key={plan.id} value={plan.id}>
+                  {plan.title} · v{plan.version}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Brigada participante</span>
+            <select
+              className="input"
+              value={brigadeId}
+              onChange={(event) => setBrigadeId(event.target.value)}
+            >
+              <option value="">Sin brigada</option>
+              {siteBrigades.map((brigade) => (
+                <option key={brigade.id} value={brigade.id}>
+                  {brigade.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Fecha programada</span>
+            <input
+              className="input"
+              type="date"
+              value={scheduledDate}
+              onChange={(event) => setScheduledDate(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Fecha y hora de ejecución</span>
+            <input
+              className="input"
+              type="datetime-local"
+              value={executedAt}
+              onChange={(event) => setExecutedAt(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Participantes</span>
+            <input
+              className="input"
+              type="number"
+              min={0}
+              value={participants}
+              onChange={(event) => setParticipants(event.target.value)}
+            />
+          </label>
+        </div>
+        <label className="field">
+          <span>Escenario</span>
+          <textarea
+            className="input textarea"
+            value={scenario}
+            onChange={(event) => setScenario(event.target.value)}
+            maxLength={4000}
+          />
+        </label>
+        <label className="field">
+          <span>Hallazgos</span>
+          <textarea
+            className="input textarea"
+            value={findings}
+            onChange={(event) => setFindings(event.target.value)}
+            maxLength={8000}
+          />
+        </label>
+        <label className="field">
+          <span>Acciones de mejora</span>
+          <textarea
+            className="input textarea"
+            value={actions}
+            onChange={(event) => setActions(event.target.value)}
+            maxLength={8000}
+          />
+        </label>
+        <label className="field">
+          <span>Notas</span>
+          <textarea
+            className="input textarea"
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            maxLength={2000}
+          />
+        </label>
+        {error && (
+          <p className="alert alert--error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="form-actions">
+          <button
+            type="submit"
+            className="button button--primary"
+            disabled={creating || updating}
+          >
+            {creating || updating ? 'Guardando…' : 'Guardar registro'}
+          </button>
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={onClose}
+          >
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

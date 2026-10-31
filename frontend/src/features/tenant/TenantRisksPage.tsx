@@ -1,0 +1,1078 @@
+import { useMemo, useState } from 'react';
+import { useAppSelector } from '../../app/hooks';
+import { queryErrorMessage } from '../../lib/api';
+import { Modal } from '../../components/Modal';
+import { Alert } from '../../components/Alert';
+import {
+  useCreateRiskAssessmentMutation,
+  useCreateRiskControlMutation,
+  useDeleteRiskAssessmentMutation,
+  useGetAreasQuery,
+  useGetPositionsQuery,
+  useGetRiskControlsQuery,
+  useGetRiskMatrixQuery,
+  useGetTenantSitesQuery,
+  useUpdateRiskAssessmentMutation,
+  type GtcControlType,
+  type GtcRiskFactor,
+  type GtcRiskLevel,
+  type SstRiskAssessment,
+  type SstRiskAssessmentInput,
+} from '../api/tenantApi';
+
+const FACTOR_LABELS: Record<GtcRiskFactor, string> = {
+  biologico: 'Biológico',
+  fisico: 'Físico',
+  quimico: 'Químico',
+  psicosocial: 'Psicosocial',
+  biomecanico: 'Biomecánico',
+  seguridad: 'Condiciones de seguridad',
+  fenomenos_naturales: 'Fenómenos naturales',
+};
+
+const LEVEL_LABELS: Record<GtcRiskLevel, string> = {
+  aceptable: 'Aceptable',
+  tolerable: 'Tolerable',
+  moderado: 'Moderado',
+  importante: 'Importante',
+  intolerable: 'Intolerable',
+};
+
+const CONTROL_LABELS: Record<GtcControlType, string> = {
+  eliminacion: 'Eliminación',
+  sustitucion: 'Sustitución',
+  ingenieria: 'Ingeniería',
+  administrativo: 'Administrativo',
+  epp: 'EPP',
+};
+
+const CONTROL_ORDER: GtcControlType[] = [
+  'eliminacion',
+  'sustitucion',
+  'ingenieria',
+  'administrativo',
+  'epp',
+];
+
+const ASSESSMENT_STATUS: Record<string, string> = {
+  borrador: 'Borrador',
+  activo: 'Activo',
+  revisado: 'Revisado',
+  cerrado: 'Cerrado',
+};
+
+function todayLocal(): string {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60_000;
+  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+}
+
+function emptyForm(): SstRiskAssessmentInput {
+  return {
+    site_id: '',
+    area_id: '',
+    position_id: '',
+    hazard_id: '',
+    process: '',
+    task: '',
+    exposure_route: '',
+    workers_exposed: 1,
+    probability: 3,
+    consequence: 3,
+    existing_controls: '',
+    evaluation_date: todayLocal(),
+    review_date: '',
+    status: 'activo',
+    notes: '',
+  };
+}
+
+function controlsSummary(assessment: SstRiskAssessment): string {
+  return `${assessment.control_count} control${assessment.control_count === 1 ? '' : 'es'}`;
+}
+
+export function TenantRisksPage() {
+  const context = useAppSelector((state) => state.auth.context);
+  const canManage =
+    (context?.permissions.includes('sst.manage') ?? false) && !context?.read_only;
+
+  const [filters, setFilters] = useState({
+    search: '',
+    factor: '',
+    level: '',
+    areaId: '',
+    positionId: '',
+  });
+  const queryArgs = useMemo(
+    () => ({
+      search: filters.search.trim() || undefined,
+      factor: (filters.factor || undefined) as GtcRiskFactor | undefined,
+      level: (filters.level || undefined) as GtcRiskLevel | undefined,
+      area_id: filters.areaId || undefined,
+      position_id: filters.positionId || undefined,
+    }),
+    [filters],
+  );
+  const { data, isLoading, isError } = useGetRiskMatrixQuery(queryArgs);
+  const { data: sitesData } = useGetTenantSitesQuery();
+  const { data: areasData } = useGetAreasQuery();
+  const { data: positionsData } = useGetPositionsQuery();
+
+  const [createRisk, { isLoading: creating }] = useCreateRiskAssessmentMutation();
+  const [updateRisk] = useUpdateRiskAssessmentMutation();
+  const [deleteRisk, { isLoading: deleting }] = useDeleteRiskAssessmentMutation();
+  const [createControl, { isLoading: creatingControl }] =
+    useCreateRiskControlMutation();
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState<SstRiskAssessmentInput>(emptyForm);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [detail, setDetail] = useState<SstRiskAssessment | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SstRiskAssessment | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const controlsQuery = useGetRiskControlsQuery(detail?.id ?? '', {
+    skip: !detail,
+  });
+
+  const levels = data?.levels ?? [];
+  const hazards = data?.hazards ?? [];
+  const assessments = data?.assessments ?? [];
+  const areas = areasData?.items ?? [];
+  const positions = positionsData?.items ?? [];
+  const sites = sitesData?.items ?? [];
+  const selectedHazard = hazards.find((item) => item.id === form.hazard_id);
+  const projectedScore = Number(form.probability) * Number(form.consequence);
+  const projectedLevel = levels.find(
+    (level) =>
+      projectedScore >= level.min_score && projectedScore <= level.max_score,
+  );
+
+  const factorOptions = Array.from(
+    new Set(hazards.map((hazard) => hazard.factor)),
+  );
+
+  function openCreate() {
+    setForm(emptyForm());
+    setEditingId(null);
+    setFormError(null);
+    setCreateOpen(true);
+  }
+
+  function openEdit(assessment: SstRiskAssessment) {
+    setForm({
+      site_id: assessment.site_id ?? '',
+      area_id: assessment.area_id ?? '',
+      position_id: assessment.position_id ?? '',
+      hazard_id: assessment.hazard_id,
+      process: assessment.process ?? '',
+      task: assessment.task,
+      exposure_route: assessment.exposure_route ?? '',
+      workers_exposed: assessment.workers_exposed,
+      probability: assessment.probability,
+      consequence: assessment.consequence,
+      existing_controls: assessment.existing_controls ?? '',
+      evaluation_date: assessment.evaluation_date,
+      review_date: assessment.review_date ?? '',
+      status: assessment.status,
+      notes: assessment.notes ?? '',
+    });
+    setEditingId(assessment.id);
+    setFormError(null);
+    setCreateOpen(true);
+  }
+
+  async function submitForm() {
+    setFormError(null);
+    if (!form.hazard_id || !form.task.trim()) {
+      setFormError('Selecciona el peligro y describe la tarea evaluada.');
+      return;
+    }
+    if (!form.area_id && !form.position_id) {
+      setFormError('Asocia el riesgo a un área o a un cargo.');
+      return;
+    }
+    const payload: SstRiskAssessmentInput = {
+      ...form,
+      site_id: form.site_id || null,
+      area_id: form.area_id || null,
+      position_id: form.position_id || null,
+      process: form.process?.trim() || null,
+      exposure_route: form.exposure_route?.trim() || null,
+      existing_controls: form.existing_controls?.trim() || null,
+      review_date: form.review_date || null,
+      notes: form.notes?.trim() || null,
+      workers_exposed: Number(form.workers_exposed) || 1,
+      probability: Number(form.probability),
+      consequence: Number(form.consequence),
+    };
+    try {
+      if (editingId) {
+        await updateRisk({ id: editingId, body: payload }).unwrap();
+        setSuccess('Evaluación de riesgo actualizada.');
+      } else {
+        await createRisk(payload).unwrap();
+        setSuccess('Peligro identificado y valorado según GTC 45.');
+      }
+      setCreateOpen(false);
+    } catch (err) {
+      setFormError(
+        queryErrorMessage(err, 'No se pudo guardar la evaluación de riesgo.'),
+      );
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setActionError(null);
+    try {
+      await deleteRisk(deleteTarget.id).unwrap();
+      setSuccess('Evaluación de riesgo archivada.');
+      setDeleteTarget(null);
+    } catch (err) {
+      setActionError(queryErrorMessage(err, 'No se pudo archivar el riesgo.'));
+    }
+  }
+
+  const summary = data?.summary;
+
+  return (
+    <section className="panel panel--module">
+      <div className="panel-header">
+        <div>
+          <span className="module-chip">SST · GTC 45</span>
+          <h2>Matriz de identificación de peligros y valoración de riesgos</h2>
+          <p>
+            Peligros por área y cargo, probabilidad, consecuencia, nivel de riesgo
+            y controles en la jerarquía de la GTC 45.
+          </p>
+        </div>
+        {canManage && (
+          <button
+            type="button"
+            className="button button--primary button--small"
+            onClick={openCreate}
+          >
+            Nuevo peligro
+          </button>
+        )}
+      </div>
+
+      <div className="form-section" style={{ padding: '16px 16px 0' }}>
+        <div className="form-grid form-grid--three">
+          <label className="field">
+            <span>Buscar</span>
+            <input
+              className="input"
+              placeholder="Peligro, tarea o proceso"
+              value={filters.search}
+              onChange={(event) =>
+                setFilters((prev) => ({ ...prev, search: event.target.value }))
+              }
+            />
+          </label>
+          <label className="field">
+            <span>Factor de riesgo</span>
+            <select
+              className="input"
+              value={filters.factor}
+              onChange={(event) =>
+                setFilters((prev) => ({ ...prev, factor: event.target.value }))
+              }
+            >
+              <option value="">Todos</option>
+              {factorOptions.map((factor) => (
+                <option key={factor} value={factor}>
+                  {FACTOR_LABELS[factor]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Nivel de riesgo</span>
+            <select
+              className="input"
+              value={filters.level}
+              onChange={(event) =>
+                setFilters((prev) => ({ ...prev, level: event.target.value }))
+              }
+            >
+              <option value="">Todos</option>
+              {levels.map((level) => (
+                <option key={level.level} value={level.level}>
+                  {LEVEL_LABELS[level.level]} ({level.min_score}–{level.max_score})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Área</span>
+            <select
+              className="input"
+              value={filters.areaId}
+              onChange={(event) =>
+                setFilters((prev) => ({ ...prev, areaId: event.target.value }))
+              }
+            >
+              <option value="">Todas</option>
+              {areas.map((area) => (
+                <option key={area.id} value={area.id}>
+                  {area.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Cargo</span>
+            <select
+              className="input"
+              value={filters.positionId}
+              onChange={(event) =>
+                setFilters((prev) => ({
+                  ...prev,
+                  positionId: event.target.value,
+                }))
+              }
+            >
+              <option value="">Todos</option>
+              {positions.map((position) => (
+                <option key={position.id} value={position.id}>
+                  {position.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="field" style={{ justifyContent: 'flex-end' }}>
+            <span>&nbsp;</span>
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() =>
+                setFilters({
+                  search: '',
+                  factor: '',
+                  level: '',
+                  areaId: '',
+                  positionId: '',
+                })
+              }
+            >
+              Limpiar filtros
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="stats-grid" style={{ padding: '16px' }}>
+        <article className="stat-card stat-card--module">
+          <span className="stat-label">Peligros valorados</span>
+          <strong className="stat-value">{summary?.total ?? 0}</strong>
+        </article>
+        {levels.map((level) => (
+          <article
+            key={level.level}
+            className="stat-card"
+            style={{ borderColor: level.color }}
+          >
+            <span className="stat-label">{LEVEL_LABELS[level.level]}</span>
+            <strong className="stat-value" style={{ color: level.color }}>
+              {summary?.by_level.find((item) => item.level === level.level)
+                ?.count ?? 0}
+            </strong>
+            <span className="stat-hint">
+              {level.min_score}–{level.max_score} puntos
+            </span>
+          </article>
+        ))}
+      </div>
+
+      {success && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="success" onClose={() => setSuccess(null)}>
+            {success}
+          </Alert>
+        </div>
+      )}
+      {isError && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="error">No se pudo cargar la matriz de riesgos.</Alert>
+        </div>
+      )}
+      {actionError && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="error" onClose={() => setActionError(null)}>
+            {actionError}
+          </Alert>
+        </div>
+      )}
+
+      <div className="table-wrap">
+        <table className="data-table data-table--wide">
+          <thead>
+            <tr>
+              <th>Peligro</th>
+              <th>Área / cargo</th>
+              <th>Tarea y exposición</th>
+              <th>Valoración</th>
+              <th>Nivel</th>
+              <th>Controles</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading && (
+              <tr>
+                <td colSpan={7}>
+                  <span className="table-secondary">Cargando matriz…</span>
+                </td>
+              </tr>
+            )}
+            {!isLoading && assessments.length === 0 && (
+              <tr>
+                <td colSpan={7}>
+                  <span className="table-secondary">
+                    Aún no hay peligros valorados. Crea el primero para iniciar la
+                    matriz GTC 45.
+                  </span>
+                </td>
+              </tr>
+            )}
+            {assessments.map((assessment) => {
+              const band = levels.find(
+                (level) => level.level === assessment.risk_level,
+              );
+              return (
+                <tr key={assessment.id}>
+                  <td>
+                    <div className="table-primary">{assessment.hazard_name}</div>
+                    <div className="table-secondary">
+                      {assessment.hazard_code} ·{' '}
+                      {FACTOR_LABELS[assessment.factor]}
+                    </div>
+                  </td>
+                  <td>
+                    <div className="table-primary">
+                      {assessment.area_name ?? 'Sin área'}
+                    </div>
+                    <div className="table-secondary">
+                      {assessment.position_name ?? 'Sin cargo'}
+                      {assessment.site_name ? ` · ${assessment.site_name}` : ''}
+                    </div>
+                  </td>
+                  <td>
+                    <div className="table-primary">{assessment.task}</div>
+                    <div className="table-secondary">
+                      {assessment.process ? `${assessment.process} · ` : ''}
+                      {assessment.exposure_route ?? 'Sin vía de exposición'} ·{' '}
+                      {assessment.workers_exposed} expuesto
+                      {assessment.workers_exposed === 1 ? '' : 's'}
+                    </div>
+                  </td>
+                  <td>
+                    <div className="table-primary">
+                      {assessment.probability} × {assessment.consequence} ={' '}
+                      {assessment.risk_score}
+                    </div>
+                    <div className="table-secondary">
+                      P × C · {assessment.evaluation_date}
+                    </div>
+                  </td>
+                  <td>
+                    <span
+                      className="badge risk-badge"
+                      style={{
+                        borderColor: band?.color,
+                        color: band?.color,
+                        background: `${band?.color ?? '#64748b'}1f`,
+                      }}
+                    >
+                      {LEVEL_LABELS[assessment.risk_level]}
+                    </span>
+                  </td>
+                  <td>
+                    <span className="table-secondary">
+                      {controlsSummary(assessment)}
+                    </span>
+                    <div className="table-secondary">
+                      {ASSESSMENT_STATUS[assessment.status] ?? assessment.status}
+                    </div>
+                  </td>
+                  <td className="table-actions">
+                    <div className="row-actions">
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        onClick={() => {
+                          setDetail(assessment);
+                          setActionError(null);
+                        }}
+                      >
+                        Controles
+                      </button>
+                      {canManage && (
+                        <>
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => openEdit(assessment)}
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => {
+                              setDeleteTarget(assessment);
+                              setActionError(null);
+                            }}
+                          >
+                            Archivar
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <Modal
+        open={createOpen}
+        title={editingId ? 'Editar evaluación de riesgo' : 'Nuevo peligro GTC 45'}
+        eyebrow="SST · Matriz de riesgos"
+        wide
+        onClose={() => setCreateOpen(false)}
+      >
+        <div className="form-section">
+          <div className="form-section-heading">
+            <h3>Ubicación y peligro</h3>
+            <p>Asocia el peligro a la sede, área y cargo donde se presenta.</p>
+          </div>
+          <div className="form-grid form-grid--two">
+            <label className="field">
+              <span>Peligro GTC 45 *</span>
+              <select
+                className="input"
+                value={form.hazard_id}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, hazard_id: event.target.value }))
+                }
+              >
+                <option value="">Selecciona…</option>
+                {hazards.map((hazard) => (
+                  <option key={hazard.id} value={hazard.id}>
+                    {hazard.code} · {hazard.name} (
+                    {FACTOR_LABELS[hazard.factor]})
+                  </option>
+                ))}
+              </select>
+            </label>
+            {selectedHazard?.description && (
+              <div className="field">
+                <span>Descripción del peligro</span>
+                <div className="table-secondary">{selectedHazard.description}</div>
+              </div>
+            )}
+            <label className="field">
+              <span>Sede</span>
+              <select
+                className="input"
+                value={form.site_id ?? ''}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, site_id: event.target.value }))
+                }
+              >
+                <option value="">Sin sede específica</option>
+                {sites.map((site) => (
+                  <option key={site.id} value={site.id}>
+                    {site.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Área *</span>
+              <select
+                className="input"
+                value={form.area_id ?? ''}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, area_id: event.target.value }))
+                }
+              >
+                <option value="">Sin área</option>
+                {areas.map((area) => (
+                  <option key={area.id} value={area.id}>
+                    {area.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Cargo *</span>
+              <select
+                className="input"
+                value={form.position_id ?? ''}
+                onChange={(event) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    position_id: event.target.value,
+                  }))
+                }
+              >
+                <option value="">Sin cargo</option>
+                {positions.map((position) => (
+                  <option key={position.id} value={position.id}>
+                    {position.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Proceso</span>
+              <input
+                className="input"
+                placeholder="Ej. Producción"
+                value={form.process ?? ''}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, process: event.target.value }))
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Tarea evaluada *</span>
+              <input
+                className="input"
+                placeholder="Descripción de la tarea"
+                value={form.task}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, task: event.target.value }))
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Vía de exposición</span>
+              <input
+                className="input"
+                placeholder="Inhalatoria, dérmica, ocular…"
+                value={form.exposure_route ?? ''}
+                onChange={(event) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    exposure_route: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Trabajadores expuestos</span>
+              <input
+                className="input"
+                type="number"
+                min={1}
+                value={form.workers_exposed ?? 1}
+                onChange={(event) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    workers_exposed: Number(event.target.value),
+                  }))
+                }
+              />
+            </label>
+          </div>
+        </div>
+
+        <div className="form-section">
+          <div className="form-section-heading">
+            <h3>Valoración del riesgo</h3>
+            <p>Probabilidad y consecuencia de 1 a 5, según GTC 45.</p>
+          </div>
+          <div className="form-grid form-grid--three">
+            <label className="field">
+              <span>Probabilidad (1–5)</span>
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={5}
+                value={form.probability}
+                onChange={(event) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    probability: Number(event.target.value),
+                  }))
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Consecuencia (1–5)</span>
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={5}
+                value={form.consequence}
+                onChange={(event) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    consequence: Number(event.target.value),
+                  }))
+                }
+              />
+            </label>
+            <div className="field">
+              <span>Resultado</span>
+              <div className="risk-score-preview">
+                <strong>{projectedScore}</strong>
+                <span
+                  className="badge risk-badge"
+                  style={{
+                    borderColor: projectedLevel?.color,
+                    color: projectedLevel?.color,
+                    background: `${projectedLevel?.color ?? '#64748b'}1f`,
+                  }}
+                >
+                  {projectedLevel
+                    ? LEVEL_LABELS[projectedLevel.level]
+                    : 'Sin banda'}
+                </span>
+              </div>
+            </div>
+          </div>
+          <label className="field">
+            <span>Controles existentes</span>
+            <textarea
+              className="input"
+              rows={2}
+              value={form.existing_controls ?? ''}
+              onChange={(event) =>
+                setForm((prev) => ({
+                  ...prev,
+                  existing_controls: event.target.value,
+                }))
+              }
+            />
+          </label>
+          <div className="form-grid form-grid--two">
+            <label className="field">
+              <span>Fecha de evaluación</span>
+              <input
+                className="input"
+                type="date"
+                value={form.evaluation_date ?? ''}
+                onChange={(event) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    evaluation_date: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Próxima revisión</span>
+              <input
+                className="input"
+                type="date"
+                value={form.review_date ?? ''}
+                onChange={(event) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    review_date: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Estado</span>
+              <select
+                className="input"
+                value={form.status ?? 'activo'}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, status: event.target.value }))
+                }
+              >
+                {Object.entries(ASSESSMENT_STATUS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Notas</span>
+              <input
+                className="input"
+                value={form.notes ?? ''}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, notes: event.target.value }))
+                }
+              />
+            </label>
+          </div>
+        </div>
+
+        {formError && <Alert tone="error">{formError}</Alert>}
+        <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={() => setCreateOpen(false)}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={creating}
+            onClick={() => void submitForm()}
+          >
+            {creating ? 'Guardando…' : 'Guardar evaluación'}
+          </button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(detail)}
+        title={detail ? `${detail.hazard_name} · ${detail.task}` : ''}
+        eyebrow={`GTC 45 · ${detail ? LEVEL_LABELS[detail.risk_level] : ''}`}
+        wide
+        onClose={() => setDetail(null)}
+      >
+        {detail && (
+          <>
+            <div className="detail-grid">
+              <div>
+                <dt>Valoración</dt>
+                <dd>
+                  {detail.probability} × {detail.consequence} ={' '}
+                  <strong>{detail.risk_score}</strong>
+                </dd>
+              </div>
+              <div>
+                <dt>Nivel</dt>
+                <dd>{LEVEL_LABELS[detail.risk_level]}</dd>
+              </div>
+              <div>
+                <dt>Área / cargo</dt>
+                <dd>
+                  {detail.area_name ?? 'Sin área'} ·{' '}
+                  {detail.position_name ?? 'Sin cargo'}
+                </dd>
+              </div>
+              <div>
+                <dt>Trabajadores expuestos</dt>
+                <dd>{detail.workers_exposed}</dd>
+              </div>
+              <div>
+                <dt>Vía de exposición</dt>
+                <dd>{detail.exposure_route ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>Revisión</dt>
+                <dd>{detail.review_date ?? 'Sin programar'}</dd>
+              </div>
+            </div>
+            {detail.existing_controls && (
+              <div className="form-section">
+                <div className="form-section-heading">
+                  <h3>Controles existentes</h3>
+                </div>
+                <p>{detail.existing_controls}</p>
+              </div>
+            )}
+
+            <div className="form-section">
+              <div className="form-section-heading">
+                <h3>Controles por jerarquía</h3>
+                <p>
+                  Eliminación → sustitución → ingeniería → administrativo → EPP.
+                </p>
+              </div>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Tipo</th>
+                      <th>Control</th>
+                      <th>Responsable</th>
+                      <th>Vence</th>
+                      <th>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(controlsQuery.data?.items ?? []).length === 0 && (
+                      <tr>
+                        <td colSpan={5}>
+                          <span className="table-secondary">
+                            Sin controles registrados.
+                          </span>
+                        </td>
+                      </tr>
+                    )}
+                    {(controlsQuery.data?.items ?? []).map((control) => (
+                      <tr key={control.id}>
+                        <td>{CONTROL_LABELS[control.control_type]}</td>
+                        <td>{control.description}</td>
+                        <td>{control.responsible ?? '—'}</td>
+                        <td>{control.due_date ?? '—'}</td>
+                        <td>{control.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {canManage && (
+                <ControlForm
+                  assessmentId={detail.id}
+                  creating={creatingControl}
+                  onCreate={async (body) => {
+                    setActionError(null);
+                    try {
+                      await createControl({ assessmentId: detail.id, body }).unwrap();
+                      setSuccess('Control agregado a la jerarquía.');
+                    } catch (err) {
+                      setActionError(
+                        queryErrorMessage(err, 'No se pudo agregar el control.'),
+                      );
+                    }
+                  }}
+                />
+              )}
+            </div>
+            {actionError && <Alert tone="error">{actionError}</Alert>}
+          </>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        title="Archivar evaluación de riesgo"
+        eyebrow="Confirmación"
+        onClose={() => setDeleteTarget(null)}
+      >
+        <p>
+          ¿Archivar el peligro <strong>{deleteTarget?.hazard_name}</strong> de la
+          tarea <strong>{deleteTarget?.task}</strong>? Dejará de aparecer en la
+          matriz, pero se conserva el historial.
+        </p>
+        {actionError && <Alert tone="error">{actionError}</Alert>}
+        <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={() => setDeleteTarget(null)}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={deleting}
+            onClick={() => void confirmDelete()}
+          >
+            {deleting ? 'Archivando…' : 'Archivar'}
+          </button>
+        </div>
+      </Modal>
+    </section>
+  );
+}
+
+function ControlForm({
+  assessmentId,
+  creating,
+  onCreate,
+}: {
+  assessmentId: string;
+  creating: boolean;
+  onCreate: (body: {
+    control_type: GtcControlType;
+    description: string;
+    hierarchy_order: number;
+    responsible?: string | null;
+    due_date?: string | null;
+    status?: string;
+  }) => Promise<void>;
+}) {
+  const [controlType, setControlType] = useState<GtcControlType>('administrativo');
+  const [description, setDescription] = useState('');
+  const [responsible, setResponsible] = useState('');
+  const [dueDate, setDueDate] = useState('');
+
+  async function submit() {
+    if (description.trim().length < 3) return;
+    await onCreate({
+      control_type: controlType,
+      description: description.trim(),
+      hierarchy_order: CONTROL_ORDER.indexOf(controlType) + 1,
+      responsible: responsible.trim() || null,
+      due_date: dueDate || null,
+    });
+    setDescription('');
+    setResponsible('');
+    setDueDate('');
+  }
+
+  return (
+    <div className="risk-control-form" data-assessment={assessmentId}>
+      <div className="form-grid form-grid--three">
+        <label className="field">
+          <span>Tipo de control</span>
+          <select
+            className="input"
+            value={controlType}
+            onChange={(event) =>
+              setControlType(event.target.value as GtcControlType)
+            }
+          >
+            {CONTROL_ORDER.map((type) => (
+              <option key={type} value={type}>
+                {CONTROL_LABELS[type]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Responsable</span>
+          <input
+            className="input"
+            value={responsible}
+            onChange={(event) => setResponsible(event.target.value)}
+          />
+        </label>
+        <label className="field">
+          <span>Fecha límite</span>
+          <input
+            className="input"
+            type="date"
+            value={dueDate}
+            onChange={(event) => setDueDate(event.target.value)}
+          />
+        </label>
+      </div>
+      <label className="field">
+        <span>Descripción del control</span>
+        <input
+          className="input"
+          placeholder="Acción concreta para eliminar o reducir el riesgo"
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+        />
+      </label>
+      <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
+        <button
+          type="button"
+          className="button button--primary button--small"
+          disabled={creating || description.trim().length < 3}
+          onClick={() => void submit()}
+        >
+          {creating ? 'Agregando…' : 'Agregar control'}
+        </button>
+      </div>
+    </div>
+  );
+}

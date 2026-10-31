@@ -1,0 +1,117 @@
+import { z } from 'zod';
+
+export const emoTypeSchema = z.enum([
+  'ingreso',
+  'periodica',
+  'post_incapacidad',
+  'egreso',
+  'reubicacion',
+]);
+
+export const emoStatusSchema = z.enum([
+  'pending',
+  'scheduled',
+  'performed',
+  'pending_result',
+  'finished',
+  'cancelled',
+]);
+
+export const emoConceptSchema = z.enum([
+  'apto',
+  'apto_con_restricciones',
+  'no_apto',
+  'aplazado',
+]);
+
+export const riskLevelSchema = z.enum(['I', 'II', 'III', 'IV', 'V']);
+
+export const createExamSchema = z
+  .object({
+    employee_id: z.string().uuid().optional().nullable(),
+    candidate_id: z.string().uuid().optional().nullable(),
+    site_id: z.string().uuid().optional().nullable(),
+    area_id: z.string().uuid().optional().nullable(),
+    exam_type: emoTypeSchema,
+    status: emoStatusSchema.default('pending'),
+    scheduled_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+    performed_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+    provider_name: z.string().trim().max(200).optional().nullable(),
+    concept: emoConceptSchema.optional().nullable(),
+    result_summary: z.string().trim().max(3000).optional().nullable(),
+    document_path: z.string().trim().max(600).optional().nullable(),
+    next_exam_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+    notes: z.string().trim().max(3000).optional().nullable(),
+  })
+  .refine((value) => Boolean(value.employee_id || value.candidate_id), {
+    message: 'Debes indicar el colaborador o el candidato',
+    path: ['employee_id'],
+  });
+
+export type CreateExamInput = z.infer<typeof createExamSchema>;
+
+export const updateExamSchema = z
+  .object({
+    status: emoStatusSchema.optional(),
+    scheduled_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    performed_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    provider_name: z.string().trim().max(200).nullable().optional(),
+    concept: emoConceptSchema.nullable().optional(),
+    result_summary: z.string().trim().max(3000).nullable().optional(),
+    document_path: z.string().trim().max(600).nullable().optional(),
+    next_exam_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    notes: z.string().trim().max(3000).nullable().optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, {
+    message: 'Envía al menos un campo',
+  });
+
+export type UpdateExamInput = z.infer<typeof updateExamSchema>;
+
+export const recommendationSchema = z.object({
+  exam_id: z.string().uuid().optional().nullable(),
+  employee_id: z.string().uuid(),
+  kind: z.enum(['recommendation', 'restriction']),
+  description: z.string().trim().min(3).max(2000),
+  is_permanent: z.boolean().default(false),
+  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  max_risk_level: riskLevelSchema.optional().nullable(),
+  notes: z.string().trim().max(2000).optional().nullable(),
+});
+
+export type RecommendationInput = z.infer<typeof recommendationSchema>;
+
+export const updateRecommendationSchema = z.object({
+  description: z.string().trim().min(3).max(2000).optional(),
+  is_permanent: z.boolean().optional(),
+  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  max_risk_level: riskLevelSchema.nullable().optional(),
+  status: z.enum(['active', 'expired', 'lifted']).optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
+});
+
+export type UpdateRecommendationInput = z.infer<
+  typeof updateRecommendationSchema
+>;
+
+export const emoParamsSchema = z.object({ id: z.string().uuid() });
+export const recommendationParamsSchema = z.object({ id: z.string().uuid() });
+
+export const emoListQuerySchema = z.object({
+  employee_id: z.string().uuid().optional(),
+  status: emoStatusSchema.optional(),
+  employee_search: z.string().trim().max(120).optional(),
+  exam_type: emoTypeSchema.optional(),
+  concept: emoConceptSchema.optional(),
+  pending: z.enum(['true', 'false']).optional(),
+  with_restrictions: z.enum(['true', 'false']).optional(),
+});
+
+export const recommendationListQuerySchema = z.object({
+  employee_id: z.string().uuid().optional(),
+  exam_id: z.string().uuid().optional(),
+  kind: z.enum(['recommendation', 'restriction']).optional(),
+  status: z.enum(['active', 'expired', 'lifted']).optional(),
+});

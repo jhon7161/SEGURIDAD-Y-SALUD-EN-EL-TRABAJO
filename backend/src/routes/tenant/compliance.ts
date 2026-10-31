@@ -1,0 +1,238 @@
+import type { FastifyPluginAsync } from 'fastify';
+import {
+  createCompliance,
+  listCompliance,
+  unlockCompliance,
+  updateCompliance,
+} from '../../modules/tenant/compliance/service.js';
+import {
+  complianceListQuerySchema,
+  complianceParamsSchema,
+  createComplianceSchema,
+  unlockComplianceSchema,
+  updateComplianceSchema,
+} from '../../modules/tenant/compliance/schemas.js';
+import {
+  assignShift,
+  assignShiftGroup,
+  autoAssignShiftGroups,
+  createShiftTemplate,
+  fillAdministrativeMonth,
+  fillShiftSequence,
+  getEmployeeSettlement,
+  getShiftGrid,
+  getShiftSettings,
+  listShiftBoard,
+  listShiftGroups,
+  listShiftTemplates,
+  updateShiftSettings,
+} from '../../modules/tenant/shifts/service.js';
+import {
+  administrativeFillSchema,
+  employeeSettlementQuerySchema,
+  shiftAssignmentSchema,
+  shiftGridQuerySchema,
+  shiftGroupAssignSchema,
+  shiftGroupAutoAssignSchema,
+  shiftSequenceFillSchema,
+  shiftSettingsSchema,
+  shiftTemplateSchema,
+  shiftsQuerySchema,
+} from '../../modules/tenant/shifts/schemas.js';
+import { tenantContext, tenantDbGuard } from './guards.js';
+
+const complianceRoutes: FastifyPluginAsync = async (app) => {
+  app.get('/compliance', tenantDbGuard('employee.read'), async (request, reply) => {
+    const ctx = tenantContext(request);
+    const query = complianceListQuerySchema.parse(request.query);
+    const result = await listCompliance(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      { employeeId: query.employee_id, status: query.status },
+    );
+    return reply.send(result);
+  });
+
+  app.post('/compliance', tenantDbGuard('document.create'), async (request, reply) => {
+    const input = createComplianceSchema.parse(request.body);
+    const ctx = tenantContext(request);
+    const result = await createCompliance(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      input,
+    );
+    return reply.status(201).send(result);
+  });
+
+  app.patch('/compliance/:id', tenantDbGuard('document.create'), async (request, reply) => {
+    const params = complianceParamsSchema.parse(request.params);
+    const input = updateComplianceSchema.parse(request.body);
+    const ctx = tenantContext(request);
+    const result = await updateCompliance(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      params.id,
+      input,
+    );
+    return reply.send(result);
+  });
+
+  app.post('/compliance/:id/unlock', tenantDbGuard('document.create'), async (request, reply) => {
+    const params = complianceParamsSchema.parse(request.params);
+    const input = unlockComplianceSchema.parse(request.body);
+    const ctx = tenantContext(request);
+    const result = await unlockCompliance(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      params.id,
+      input,
+    );
+    return reply.send(result);
+  });
+
+  app.get('/nm/shift-settings', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
+    const ctx = tenantContext(request);
+    const result = await getShiftSettings(app.db, {
+      tenantId: ctx.tenantId,
+      userId: ctx.userId,
+      requestId: ctx.requestId,
+    });
+    return reply.send(result);
+  });
+
+  app.put('/nm/shift-settings', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
+    const input = shiftSettingsSchema.parse(request.body);
+    const ctx = tenantContext(request);
+    const result = await updateShiftSettings(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      input,
+    );
+    return reply.send(result);
+  });
+
+  app.get('/nm/shift-templates', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
+    const ctx = tenantContext(request);
+    const result = await listShiftTemplates(app.db, {
+      tenantId: ctx.tenantId,
+      userId: ctx.userId,
+      requestId: ctx.requestId,
+    });
+    return reply.send(result);
+  });
+
+  app.post('/nm/shift-templates', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
+    const input = shiftTemplateSchema.parse(request.body);
+    const ctx = tenantContext(request);
+    const result = await createShiftTemplate(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      input,
+    );
+    return reply.status(201).send(result);
+  });
+
+  app.get('/nm/shift-groups', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
+    const ctx = tenantContext(request);
+    const result = await listShiftGroups(app.db, {
+      tenantId: ctx.tenantId,
+      userId: ctx.userId,
+      requestId: ctx.requestId,
+    });
+    return reply.send(result);
+  });
+
+  app.post('/nm/shift-groups/auto-assign', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
+    const input = shiftGroupAutoAssignSchema.parse(request.body ?? {});
+    const ctx = tenantContext(request);
+    const result = await autoAssignShiftGroups(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      input.area_id,
+    );
+    return reply.send(result);
+  });
+
+  app.post('/nm/shift-groups/assign', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
+    const input = shiftGroupAssignSchema.parse(request.body);
+    const ctx = tenantContext(request);
+    const result = await assignShiftGroup(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      input,
+    );
+    return reply.send(result);
+  });
+
+  app.get('/nm/shifts/settlement', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
+    const query = employeeSettlementQuerySchema.parse(request.query);
+    const ctx = tenantContext(request);
+    const result = await getEmployeeSettlement(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      query.employee_id,
+      query.month,
+      query.area_id,
+    );
+    return reply.send(result);
+  });
+
+  app.get('/nm/shifts/grid', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
+    const query = shiftGridQuerySchema.parse(request.query);
+    const ctx = tenantContext(request);
+    const result = await getShiftGrid(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      query.month,
+      query.area_id,
+    );
+    return reply.send(result);
+  });
+
+  app.post('/nm/shifts/admin-fill', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
+    const input = administrativeFillSchema.parse(request.body);
+    const ctx = tenantContext(request);
+    const result = await fillAdministrativeMonth(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      input,
+    );
+    return reply.send(result);
+  });
+
+  app.post('/nm/shifts/fill', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
+    const input = shiftSequenceFillSchema.parse(request.body);
+    const ctx = tenantContext(request);
+    const result = await fillShiftSequence(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      input,
+    );
+    return reply.send(result);
+  });
+
+  app.get('/nm/shifts', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
+    const ctx = tenantContext(request);
+    const query = shiftsQuerySchema.parse(request.query);
+    const result = await listShiftBoard(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      query.date,
+      query.area_id,
+    );
+    return reply.send(result);
+  });
+
+  app.post('/nm/shifts', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
+    const input = shiftAssignmentSchema.parse(request.body);
+    const ctx = tenantContext(request);
+    const result = await assignShift(
+      app.db,
+      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      input,
+    );
+    return reply.status(201).send(result);
+  });
+};
+
+export default complianceRoutes;

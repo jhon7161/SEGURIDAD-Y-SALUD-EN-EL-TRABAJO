@@ -1,0 +1,372 @@
+import type { FastifyPluginAsync } from 'fastify';
+import {
+  adjustEppInventory,
+  createEppCatalogItem,
+  createEppDelivery,
+  createEppInspection,
+  createPurchaseRequest,
+  createSpecialItem,
+  getEppDeliveryContext,
+  getEppReceipt,
+  getSpecialItemHistory,
+  identifyBiometric,
+  listEppDeliveries,
+  listEppOverview,
+  searchEppWorkers,
+  updatePurchaseStatus,
+  upsertEppBudget,
+  upsertEppMatrix,
+} from '../../modules/tenant/epp/service.js';
+import {
+  biometricIdentifySchema,
+  budgetSchema,
+  deliveryQuerySchema,
+  deliverySchema,
+  employeeParamsSchema,
+  eppCatalogSchema,
+  eppMatrixSchema,
+  eppParamsSchema,
+  eppWorkerSearchSchema,
+  inspectionSchema,
+  inventoryAdjustSchema,
+  purchaseRequestSchema,
+  purchaseStatusUpdateSchema,
+  specialItemSchema,
+} from '../../modules/tenant/epp/schemas.js';
+import {
+  tenantContext,
+  tenantDbGuard,
+  tenantSessionGuard,
+} from './guards.js';
+
+const eppRoutes: FastifyPluginAsync = async (app) => {
+  app.get(
+    '/sst/epp/overview',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const ctx = tenantContext(request);
+      const siteId = (request.query as { site_id?: string })?.site_id;
+      const result = await listEppOverview(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        siteId,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/epp/catalog',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = eppCatalogSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createEppCatalogItem(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        input,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/sst/epp/matrix',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = eppMatrixSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await upsertEppMatrix(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        input,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/sst/epp/inventory/adjust',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = inventoryAdjustSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await adjustEppInventory(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        input,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/sst/epp/special-items',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = specialItemSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createSpecialItem(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        input,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.get(
+    '/sst/epp/special-items/:id/history',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const params = eppParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await getSpecialItemHistory(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.id,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/epp/special-items/:id/inspections',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = eppParamsSchema.parse(request.params);
+      const input = inspectionSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createEppInspection(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.id,
+        input,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/sst/epp/purchase-requests',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = purchaseRequestSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createPurchaseRequest(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        input,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.patch(
+    '/sst/epp/purchase-requests/:id/status',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = eppParamsSchema.parse(request.params);
+      const input = purchaseStatusUpdateSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await updatePurchaseStatus(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.id,
+        input.status,
+        input.site_id,
+        input.notes,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.put(
+    '/sst/epp/budget',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = budgetSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await upsertEppBudget(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        input.year,
+        input.projected_amount,
+        input.notes,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.get(
+    '/sst/epp/worker-search',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const query = eppWorkerSearchSchema.parse(request.query);
+      const ctx = tenantContext(request);
+      const result = await searchEppWorkers(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        query.search ?? '',
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/sst/epp/delivery-context/:employeeId',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = employeeParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await getEppDeliveryContext(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.employeeId,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/biometric/identify',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = biometricIdentifySchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await identifyBiometric(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        input,
+      );
+      return reply.status(201).header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/epp/deliveries',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = deliverySchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createEppDelivery(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        input,
+      );
+      return reply.status(201).header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/sst/epp/deliveries',
+    tenantSessionGuard(),
+    async (request, reply) => {
+      const ctx = tenantContext(request);
+      const query = deliveryQuerySchema.parse(request.query);
+      const result = await listEppDeliveries(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        { employeeId: query.employee_id, siteId: query.site_id },
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/sst/epp/deliveries/:id/receipt',
+    tenantSessionGuard(),
+    async (request, reply) => {
+      const params = eppParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await getEppReceipt(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.id,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+};
+
+export default eppRoutes;

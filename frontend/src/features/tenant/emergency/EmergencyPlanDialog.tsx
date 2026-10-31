@@ -1,0 +1,228 @@
+import { useEffect, useState } from 'react';
+import { Modal } from '../../../components/Modal';
+import { queryErrorMessage } from '../../../lib/api';
+import {
+  useCreateEmergencyPlanMutation,
+  useUpdateEmergencyPlanMutation,
+  type EmergencyPlan,
+  type EmergencyPlanStatus,
+} from '../../api/tenantApi';
+
+interface SiteOption {
+  id: string;
+  name: string;
+}
+
+interface EmergencyPlanDialogProps {
+  open: boolean;
+  plan: EmergencyPlan | null;
+  sites: SiteOption[];
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}
+
+export function EmergencyPlanDialog({
+  open,
+  plan,
+  sites,
+  onClose,
+  onSaved,
+}: EmergencyPlanDialogProps) {
+  const [createPlan, { isLoading: creating }] =
+    useCreateEmergencyPlanMutation();
+  const [updatePlan, { isLoading: updating }] =
+    useUpdateEmergencyPlanMutation();
+  const [siteId, setSiteId] = useState('');
+  const [title, setTitle] = useState('Plan de emergencias');
+  const [version, setVersion] = useState('1.0');
+  const [status, setStatus] = useState<EmergencyPlanStatus>('draft');
+  const [effectiveDate, setEffectiveDate] = useState('');
+  const [reviewDate, setReviewDate] = useState('');
+  const [scope, setScope] = useState('');
+  const [objectives, setObjectives] = useState('');
+  const [responsibilities, setResponsibilities] = useState('');
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    setSiteId(plan?.site_id ?? sites[0]?.id ?? '');
+    setTitle(plan?.title ?? 'Plan de emergencias');
+    setVersion(plan?.version ?? '1.0');
+    setStatus(plan?.status ?? 'draft');
+    setEffectiveDate(plan?.effective_date ?? '');
+    setReviewDate(plan?.review_date ?? '');
+    setScope(plan?.scope ?? '');
+    setObjectives(plan?.objectives ?? '');
+    setResponsibilities(plan?.responsibilities ?? '');
+    setNotes(plan?.notes ?? '');
+  }, [open, plan, sites]);
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    const body = {
+      site_id: siteId,
+      title: title.trim(),
+      version: version.trim(),
+      status,
+      scope: scope.trim() || null,
+      objectives: objectives.trim() || null,
+      responsibilities: responsibilities.trim() || null,
+      effective_date: effectiveDate || null,
+      review_date: reviewDate || null,
+      notes: notes.trim() || null,
+    };
+    try {
+      if (plan) {
+        await updatePlan({ id: plan.id, body }).unwrap();
+        onSaved('Plan de emergencias actualizado.');
+      } else {
+        await createPlan(body).unwrap();
+        onSaved('Plan de emergencias creado.');
+      }
+    } catch (err) {
+      setError(queryErrorMessage(err, 'No se pudo guardar el plan.'));
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      title={plan ? 'Editar plan de emergencias' : 'Nuevo plan de emergencias'}
+      eyebrow="SST · Emergencias"
+      wide
+      onClose={onClose}
+    >
+      <form className="form" onSubmit={handleSubmit}>
+        <div className="form-grid form-grid--three">
+          <label className="field">
+            <span>Sede</span>
+            <select
+              className="input"
+              value={siteId}
+              onChange={(event) => setSiteId(event.target.value)}
+              required
+            >
+              <option value="">Selecciona…</option>
+              {sites.map((site) => (
+                <option key={site.id} value={site.id}>
+                  {site.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Título</span>
+            <input
+              className="input"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            <span>Versión</span>
+            <input
+              className="input"
+              value={version}
+              onChange={(event) => setVersion(event.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            <span>Estado</span>
+            <select
+              className="input"
+              value={status}
+              onChange={(event) =>
+                setStatus(event.target.value as EmergencyPlanStatus)
+              }
+            >
+              <option value="draft">Borrador</option>
+              <option value="approved">Aprobado</option>
+              <option value="active">Vigente</option>
+              <option value="archived">Archivado</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Vigencia desde</span>
+            <input
+              className="input"
+              type="date"
+              value={effectiveDate}
+              onChange={(event) => setEffectiveDate(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Próxima revisión</span>
+            <input
+              className="input"
+              type="date"
+              value={reviewDate}
+              onChange={(event) => setReviewDate(event.target.value)}
+            />
+          </label>
+        </div>
+        <label className="field">
+          <span>Alcance</span>
+          <textarea
+            className="input textarea"
+            value={scope}
+            onChange={(event) => setScope(event.target.value)}
+            maxLength={4000}
+          />
+        </label>
+        <label className="field">
+          <span>Objetivos</span>
+          <textarea
+            className="input textarea"
+            value={objectives}
+            onChange={(event) => setObjectives(event.target.value)}
+            maxLength={4000}
+          />
+        </label>
+        <label className="field">
+          <span>Responsabilidades</span>
+          <textarea
+            className="input textarea"
+            value={responsibilities}
+            onChange={(event) => setResponsibilities(event.target.value)}
+            maxLength={8000}
+          />
+        </label>
+        <label className="field">
+          <span>Notas</span>
+          <textarea
+            className="input textarea"
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            maxLength={2000}
+          />
+        </label>
+        {error && (
+          <p className="alert alert--error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="form-actions">
+          <button
+            type="submit"
+            className="button button--primary"
+            disabled={creating || updating}
+          >
+            {creating || updating ? 'Guardando…' : 'Guardar plan'}
+          </button>
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={onClose}
+          >
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

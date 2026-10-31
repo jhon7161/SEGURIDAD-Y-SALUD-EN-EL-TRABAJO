@@ -1,0 +1,74 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+const backendRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../..',
+);
+
+dotenv.config({ path: path.join(backendRoot, '.env.local') });
+dotenv.config({ path: path.join(backendRoot, '.env') });
+
+const envSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(['development', 'test', 'production'])
+      .default('development'),
+    PORT: z.coerce.number().int().positive().default(3000),
+    SUPABASE_URL: z.url(),
+    // Opcional: si no está, la API valida el token contra Supabase Auth
+    // usando SUPABASE_ANON_KEY. En producción se recomienda configurarlo.
+    SUPABASE_JWT_SECRET: z.string().min(32).optional(),
+    DATABASE_URL_APP_BACKEND: z.string().min(1),
+    CORS_ORIGINS: z
+      .string()
+      .default(
+        'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174',
+      ),
+    SUPABASE_ANON_KEY: z.string().optional(),
+    // Límite global de peticiones por IP y minuto. Se eleva de forma controlada
+    // en entornos de prueba de carga; en producción se mantiene en 100.
+    RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+    // Requerida para enviar invitaciones/resets de admins con la plantilla de
+    // Supabase (Auth admin API). Si no está, el backend omite el envío y
+    // devuelve el enlace local en la respuesta. NUNCA se expone al frontend.
+    SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+    // Dominio base de producción (sin esquema). Las empresas viven en
+    // subdominios: https://<slug>.<APP_BASE_DOMAIN>. Usado en los enlaces de
+    // invitación/login y en el redirectTo de Supabase.
+    APP_BASE_DOMAIN: z.string().trim().default('vamostio.com'),
+    // URL base donde se sirve el frontend (la SPA). Los enlaces que el usuario
+    // abre en el navegador (invitación, login) se construyen contra esta URL,
+    // porque el frontend solo enruta /invitacion/:id/:token y /login en el
+    // dominio principal, no en los subdominios de empresa. En producción debe
+    // ser https://<APP_BASE_DOMAIN>; en desarrollo apunta al servidor de Vite.
+    APP_PUBLIC_URL: z
+      .string()
+      .trim()
+      .url()
+      .default(
+        process.env.NODE_ENV === 'production'
+          ? 'https://vamostio.com'
+          : 'http://localhost:5173',
+      ),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.SUPABASE_JWT_SECRET && !value.SUPABASE_ANON_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SUPABASE_JWT_SECRET'],
+        message:
+          'Se requiere SUPABASE_JWT_SECRET o SUPABASE_ANON_KEY para validar sesiones',
+      });
+    }
+  });
+
+export const env = envSchema.parse(process.env);
+
+export const corsOrigins = env.CORS_ORIGINS.split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+export type Env = z.infer<typeof envSchema>;

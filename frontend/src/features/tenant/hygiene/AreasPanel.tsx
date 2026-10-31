@@ -1,0 +1,757 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { queryErrorMessage } from '../../../lib/api';
+import { Modal } from '../../../components/Modal';
+import { Alert } from '../../../components/Alert';
+import { OpenFileButton } from '../OpenFileButton';
+import {
+  useCreateDownloadUrlMutation,
+  useCreateHygieneEvidenceMutation,
+  useCreateUploadUrlMutation,
+  useGetHygieneAreasQuery,
+  useGetHygieneEvidenceQuery,
+  useGetTenantSitesQuery,
+  useUpdateHygieneCharacterizationMutation,
+  type AreaEvidenceItem,
+  type HygieneArea,
+} from '../../api/tenantApi';
+import { formatDate } from './utils';
+
+interface AreasPanelProps {
+  canManage: boolean;
+  radiationEnabled: boolean;
+}
+
+const KIND_LABELS: Record<string, string> = {
+  photo: 'Fotografía',
+  inspection: 'Inspección',
+  report: 'Informe',
+  other: 'Otro',
+};
+
+const CHARACTERIZATION_LABELS: Record<string, string> = {
+  pending: 'Pendiente',
+  characterized: 'Caracterizada',
+  requires_review: 'Requiere revisión',
+};
+
+const CHARACTERIZATION_CLASSES: Record<string, string> = {
+  pending: 'badge--pending',
+  characterized: 'badge--active',
+  requires_review: 'emo--restricciones',
+};
+
+function formatBytes(bytes: number | null): string {
+  if (!bytes) return '—';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function EvidenceCard({ item }: { item: AreaEvidenceItem }) {
+  const [createDownloadUrl] = useCreateDownloadUrlMutation();
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  const isImage = item.mime_type.startsWith('image/');
+
+  useEffect(() => {
+    if (!isImage) return;
+    let active = true;
+    createDownloadUrl({
+      bucket: 'employee-documents',
+      path: item.file_path,
+    })
+      .unwrap()
+      .then((result) => {
+        if (active) setUrl(result.signed_url);
+      })
+      .catch(() => {
+        if (active) setError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [createDownloadUrl, isImage, item.file_path]);
+
+  return (
+    <div className="panel" style={{ padding: 10 }}>
+      <div
+        style={{
+          height: 120,
+          borderRadius: 8,
+          overflow: 'hidden',
+          background: 'rgba(148, 163, 184, 0.12)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: 8,
+        }}
+      >
+        {isImage && url ? (
+          <img
+            src={url}
+            alt={item.title}
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          />
+        ) : (
+          <span style={{ fontSize: 28 }}>{isImage ? '…' : 'PDF'}</span>
+        )}
+      </div>
+      <div className="table-primary">{item.title}</div>
+      <div className="table-secondary">
+        {KIND_LABELS[item.kind] ?? item.kind} · {formatDate(item.captured_at)}
+      </div>
+      <div className="table-secondary">
+        {formatBytes(item.size_bytes)} · {item.uploaded_by}
+      </div>
+      {error && <div className="table-secondary">No se pudo generar el enlace.</div>}
+      <div className="row-actions" style={{ marginTop: 6 }}>
+        <OpenFileButton
+          bucket="employee-documents"
+          path={item.file_path}
+          label="Abrir"
+          onError={() => setError(true)}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function AreasPanel({
+  canManage,
+  radiationEnabled,
+}: AreasPanelProps) {
+  const [siteFilter, setSiteFilter] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedArea, setSelectedArea] = useState<HygieneArea | null>(null);
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
+  const [characterizationOpen, setCharacterizationOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [evidenceError, setEvidenceError] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [evidenceForm, setEvidenceForm] = useState({
+    kind: 'photo',
+    title: '',
+    description: '',
+    captured_at: new Date().toISOString().slice(0, 10),
+  });
+  const [charForm, setCharForm] = useState({
+    is_radiation_area: false,
+    process_description: '',
+    worker_count: '',
+    work_schedule: '',
+    hazards: '',
+    last_inspection_at: '',
+    status: 'pending',
+  });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearchTerm(searchInput.trim()), 350);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  const args = useMemo(
+    () => ({
+      site_id: siteFilter || undefined,
+      search: searchTerm || undefined,
+    }),
+    [siteFilter, searchTerm],
+  );
+  const { data: areasData, isError } = useGetHygieneAreasQuery(args);
+  const { data: sitesData } = useGetTenantSitesQuery();
+  const { data: evidenceData, isFetching: evidenceLoading } =
+    useGetHygieneEvidenceQuery(selectedArea?.id ?? '', {
+      skip: !selectedArea || !evidenceOpen,
+    });
+  const [updateCharacterization, { isLoading: savingCharacterization }] =
+    useUpdateHygieneCharacterizationMutation();
+  const [createEvidence, { isLoading: savingEvidence }] =
+    useCreateHygieneEvidenceMutation();
+  const [createUploadUrl] = useCreateUploadUrlMutation();
+
+  const areas = areasData?.items ?? [];
+  const sites = sitesData?.items ?? [];
+  const evidence = evidenceData?.items ?? [];
+
+  const summary = useMemo(
+    () => ({
+      total: areas.length,
+      characterized: areas.filter(
+        (area) => area.characterization_status === 'characterized',
+      ).length,
+      radiation: areas.filter((area) => area.is_radiation_area).length,
+      alerts: areas.reduce((total, area) => total + area.open_alerts, 0),
+    }),
+    [areas],
+  );
+
+  function openCharacterization(area: HygieneArea) {
+    setSelectedArea(area);
+    setCharForm({
+      is_radiation_area: area.is_radiation_area,
+      process_description: area.process_description ?? '',
+      worker_count: area.worker_count ? String(area.worker_count) : '',
+      work_schedule: area.work_schedule ?? '',
+      hazards: area.hazards ?? '',
+      last_inspection_at: area.last_inspection_at ?? '',
+      status: area.characterization_status,
+    });
+    setError(null);
+    setSuccess(null);
+    setCharacterizationOpen(true);
+  }
+
+  function openEvidence(area: HygieneArea) {
+    setSelectedArea(area);
+    setEvidenceForm({
+      kind: 'photo',
+      title: '',
+      description: '',
+      captured_at: new Date().toISOString().slice(0, 10),
+    });
+    setFile(null);
+    setEvidenceError(null);
+    setSuccess(null);
+    setEvidenceOpen(true);
+  }
+
+  async function saveCharacterization(event: React.FormEvent) {
+    event.preventDefault();
+    if (!selectedArea) return;
+    setError(null);
+    try {
+      await updateCharacterization({
+        areaId: selectedArea.id,
+        body: {
+          is_radiation_area: charForm.is_radiation_area,
+          process_description: charForm.process_description || null,
+          worker_count: charForm.worker_count
+            ? Number(charForm.worker_count)
+            : null,
+          work_schedule: charForm.work_schedule || null,
+          hazards: charForm.hazards || null,
+          last_inspection_at: charForm.last_inspection_at || null,
+          status: charForm.status,
+        },
+      }).unwrap();
+      setCharacterizationOpen(false);
+      setSuccess('Caracterización del área actualizada.');
+    } catch (err) {
+      setError(
+        queryErrorMessage(err, 'No se pudo guardar la caracterización.'),
+      );
+    }
+  }
+
+  async function saveEvidence(event: React.FormEvent) {
+    event.preventDefault();
+    if (!selectedArea || !file) {
+      setEvidenceError('Selecciona un archivo de evidencia.');
+      return;
+    }
+    setEvidenceError(null);
+    try {
+      const signed = await createUploadUrl({
+        purpose: 'area_evidence',
+        area_id: selectedArea.id,
+        file_name: file.name,
+        mime_type: file.type as
+          | 'application/pdf'
+          | 'image/png'
+          | 'image/jpeg'
+          | 'image/webp',
+        size_bytes: file.size,
+      }).unwrap();
+      const response = await fetch(signed.signed_url, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': file.type },
+      });
+      if (!response.ok) throw new Error('No se pudo subir la evidencia');
+      await createEvidence({
+        areaId: selectedArea.id,
+        body: {
+          kind: evidenceForm.kind,
+          title: evidenceForm.title || file.name,
+          description: evidenceForm.description || null,
+          file_path: signed.path,
+          file_name: file.name,
+          mime_type: file.type,
+          size_bytes: file.size,
+          captured_at: evidenceForm.captured_at || null,
+        },
+      }).unwrap();
+      setFile(null);
+      setEvidenceForm({
+        kind: 'photo',
+        title: '',
+        description: '',
+        captured_at: new Date().toISOString().slice(0, 10),
+      });
+      setSuccess('Evidencia cargada correctamente.');
+    } catch (err) {
+      setEvidenceError(queryErrorMessage(err, 'No se pudo guardar la evidencia.'));
+    }
+  }
+
+  return (
+    <div>
+      <div className="form-section" style={{ padding: '16px 16px 0' }}>
+        <div className="form-grid form-grid--two">
+          <label className="field">
+            <span>Buscar área</span>
+            <input
+              className="input"
+              placeholder="Nombre del área"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Sede</span>
+            <select
+              className="input"
+              value={siteFilter}
+              onChange={(event) => setSiteFilter(event.target.value)}
+            >
+              <option value="">Todas</option>
+              {sites.map((site) => (
+                <option key={site.id} value={site.id}>
+                  {site.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="row-actions" style={{ marginTop: 8 }}>
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            onClick={() => {
+              setSearchInput('');
+              setSearchTerm('');
+              setSiteFilter('');
+            }}
+          >
+            Limpiar filtros
+          </button>
+          <Link
+            to="/app/sedes"
+            className="button button--ghost button--small"
+          >
+            Gestionar sedes y áreas
+          </Link>
+          <span className="table-secondary">{areas.length} áreas</span>
+        </div>
+      </div>
+
+      <div className="stats-grid" style={{ padding: 16 }}>
+        <article className="stat-card stat-card--module">
+          <span className="stat-label">Áreas</span>
+          <strong className="stat-value">{summary.total}</strong>
+        </article>
+        <article className="stat-card stat-card--module">
+          <span className="stat-label">Caracterizadas</span>
+          <strong className="stat-value">{summary.characterized}</strong>
+        </article>
+        {radiationEnabled && (
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Áreas radiológicas</span>
+            <strong className="stat-value">{summary.radiation}</strong>
+          </article>
+        )}
+        <article className="stat-card stat-card--module">
+          <span className="stat-label">Alertas abiertas</span>
+          <strong className="stat-value">{summary.alerts}</strong>
+        </article>
+      </div>
+
+      {success && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="success" onClose={() => setSuccess(null)}>
+            {success}
+          </Alert>
+        </div>
+      )}
+      {isError && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="error">No se pudieron cargar las áreas.</Alert>
+        </div>
+      )}
+
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Área / sede</th>
+              <th>Caracterización</th>
+              {radiationEnabled && <th>Radiaciones</th>}
+              <th>Evidencia</th>
+              <th>Última medición</th>
+              <th>Alertas</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {areas.map((area) => (
+              <tr key={area.id}>
+                <td>
+                  <div className="table-primary">{area.name}</div>
+                  <div className="table-secondary">{area.site_name ?? '—'}</div>
+                </td>
+                <td>
+                  <span
+                    className={`badge ${CHARACTERIZATION_CLASSES[area.characterization_status] ?? 'badge--inactive'}`}
+                  >
+                    {CHARACTERIZATION_LABELS[area.characterization_status] ??
+                      area.characterization_status}
+                  </span>
+                  <div className="table-secondary">
+                    {area.worker_count ?? 0} trabajadores
+                  </div>
+                </td>
+                {radiationEnabled && (
+                  <td>
+                    {area.is_radiation_area ? (
+                      <span className="badge badge--sst">Sí</span>
+                    ) : (
+                      <span className="table-secondary">No</span>
+                    )}
+                  </td>
+                )}
+                <td>{area.evidence_count}</td>
+                <td>{formatDate(area.last_measurement_at)}</td>
+                <td>
+                  {area.open_alerts > 0 ? (
+                    <span className="badge emo--no-apto">
+                      {area.open_alerts} abierta
+                      {area.open_alerts === 1 ? '' : 's'}
+                    </span>
+                  ) : (
+                    <span className="table-secondary">—</span>
+                  )}
+                </td>
+                <td className="table-actions">
+                  <div className="row-actions">
+                    <button
+                      type="button"
+                      className="button button--ghost button--small"
+                      onClick={() => openEvidence(area)}
+                    >
+                      Evidencia
+                    </button>
+                    {canManage && (
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        onClick={() => openCharacterization(area)}
+                      >
+                        Caracterizar
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {areas.length === 0 && (
+              <tr>
+                <td colSpan={radiationEnabled ? 7 : 6} className="table-empty">
+                  No hay áreas registradas en la empresa.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <Modal
+        open={characterizationOpen}
+        title="Caracterización del área"
+        eyebrow={selectedArea?.name}
+        wide
+        onClose={() => setCharacterizationOpen(false)}
+      >
+        <form className="form-section" onSubmit={saveCharacterization}>
+          {error && (
+            <Alert tone="error" onClose={() => setError(null)}>
+              {error}
+            </Alert>
+          )}
+          <div className="detail-list">
+            <div>
+              <dt>Área</dt>
+              <dd>{selectedArea?.name}</dd>
+            </div>
+            <div>
+              <dt>Sede</dt>
+              <dd>{selectedArea?.site_name ?? '—'}</dd>
+            </div>
+          </div>
+          <div className="form-grid form-grid--two">
+            <label className="field">
+              <span>Estado</span>
+              <select
+                className="input"
+                value={charForm.status}
+                onChange={(event) =>
+                  setCharForm({ ...charForm, status: event.target.value })
+                }
+              >
+                <option value="pending">Pendiente</option>
+                <option value="characterized">Caracterizada</option>
+                <option value="requires_review">Requiere revisión</option>
+              </select>
+            </label>
+            {radiationEnabled && (
+              <label className="field checkbox-field checkbox-field--inline">
+                <input
+                  type="checkbox"
+                  checked={charForm.is_radiation_area}
+                  onChange={(event) =>
+                    setCharForm({
+                      ...charForm,
+                      is_radiation_area: event.target.checked,
+                    })
+                  }
+                />
+                <span>Área de radiaciones ionizantes</span>
+              </label>
+            )}
+            <label className="field">
+              <span>Trabajadores expuestos</span>
+              <input
+                className="input"
+                type="number"
+                min={0}
+                value={charForm.worker_count}
+                onChange={(event) =>
+                  setCharForm({ ...charForm, worker_count: event.target.value })
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Última inspección</span>
+              <input
+                className="input"
+                type="date"
+                value={charForm.last_inspection_at}
+                onChange={(event) =>
+                  setCharForm({
+                    ...charForm,
+                    last_inspection_at: event.target.value,
+                  })
+                }
+              />
+            </label>
+            <label className="field field--span-2">
+              <span>Descripción del proceso</span>
+              <textarea
+                className="input textarea"
+                rows={2}
+                value={charForm.process_description}
+                onChange={(event) =>
+                  setCharForm({
+                    ...charForm,
+                    process_description: event.target.value,
+                  })
+                }
+              />
+            </label>
+            <label className="field field--span-2">
+              <span>Horario / turnos</span>
+              <input
+                className="input"
+                value={charForm.work_schedule}
+                onChange={(event) =>
+                  setCharForm({ ...charForm, work_schedule: event.target.value })
+                }
+              />
+            </label>
+            <label className="field field--span-2">
+              <span>Factores de riesgo identificados</span>
+              <textarea
+                className="input textarea"
+                rows={2}
+                value={charForm.hazards}
+                onChange={(event) =>
+                  setCharForm({ ...charForm, hazards: event.target.value })
+                }
+              />
+            </label>
+          </div>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => setCharacterizationOpen(false)}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="button button--primary"
+              disabled={savingCharacterization}
+            >
+              {savingCharacterization ? 'Guardando…' : 'Guardar caracterización'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={evidenceOpen}
+        title="Evidencia del área"
+        eyebrow={selectedArea?.name}
+        wide
+        onClose={() => setEvidenceOpen(false)}
+      >
+        <div className="form-section">
+          {success && (
+            <Alert tone="success" onClose={() => setSuccess(null)}>
+              {success}
+            </Alert>
+          )}
+          {evidenceError && (
+            <Alert tone="error" onClose={() => setEvidenceError(null)}>
+              {evidenceError}
+            </Alert>
+          )}
+          <div className="detail-list">
+            <div>
+              <dt>Sede</dt>
+              <dd>{selectedArea?.site_name ?? '—'}</dd>
+            </div>
+            {radiationEnabled && (
+              <div>
+                <dt>Radiaciones</dt>
+                <dd>{selectedArea?.is_radiation_area ? 'Sí' : 'No'}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Última inspección</dt>
+              <dd>{formatDate(selectedArea?.last_inspection_at)}</dd>
+            </div>
+            <div>
+              <dt>Evidencias</dt>
+              <dd>{selectedArea?.evidence_count ?? evidence.length}</dd>
+            </div>
+          </div>
+
+          {canManage && (
+            <form className="form-section" onSubmit={saveEvidence}>
+              <div className="form-section-heading">
+                <h3>Adjuntar evidencia</h3>
+                <p>Fotografías del estado del área, actas o informes de inspección.</p>
+              </div>
+              <div className="form-grid form-grid--two">
+                <label className="field">
+                  <span>Tipo</span>
+                  <select
+                    className="input"
+                    value={evidenceForm.kind}
+                    onChange={(event) =>
+                      setEvidenceForm({
+                        ...evidenceForm,
+                        kind: event.target.value,
+                      })
+                    }
+                  >
+                    <option value="photo">Fotografía</option>
+                    <option value="inspection">Inspección</option>
+                    <option value="report">Informe</option>
+                    <option value="other">Otro</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Fecha de captura</span>
+                  <input
+                    className="input"
+                    type="date"
+                    value={evidenceForm.captured_at}
+                    onChange={(event) =>
+                      setEvidenceForm({
+                        ...evidenceForm,
+                        captured_at: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label className="field field--span-2">
+                  <span>Título *</span>
+                  <input
+                    className="input"
+                    value={evidenceForm.title}
+                    onChange={(event) =>
+                      setEvidenceForm({
+                        ...evidenceForm,
+                        title: event.target.value,
+                      })
+                    }
+                    placeholder="Ej: Inspección de iluminación octubre"
+                    required
+                  />
+                </label>
+                <label className="field field--span-2">
+                  <span>Descripción</span>
+                  <textarea
+                    className="input textarea"
+                    rows={2}
+                    value={evidenceForm.description}
+                    onChange={(event) =>
+                      setEvidenceForm({
+                        ...evidenceForm,
+                        description: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label className="field field--span-2">
+                  <span>Archivo (foto o PDF) *</span>
+                  <input
+                    className="input"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,application/pdf"
+                    onChange={(event) =>
+                      setFile(event.target.files?.[0] ?? null)
+                    }
+                    required
+                  />
+                </label>
+              </div>
+              <div className="form-actions">
+                <button
+                  type="submit"
+                  className="button button--primary"
+                  disabled={savingEvidence}
+                >
+                  {savingEvidence ? 'Cargando…' : 'Subir evidencia'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="form-section-heading">
+            <h3>Repositorio</h3>
+            <p>{evidenceLoading ? 'Cargando evidencias…' : `${evidence.length} archivos`}</p>
+          </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+              gap: 12,
+            }}
+          >
+            {evidence.map((item) => (
+              <EvidenceCard key={item.id} item={item} />
+            ))}
+          </div>
+          {!evidenceLoading && evidence.length === 0 && (
+            <p className="table-secondary">Aún no hay evidencia para esta área.</p>
+          )}
+        </div>
+      </Modal>
+    </div>
+  );
+}

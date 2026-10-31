@@ -1,0 +1,133 @@
+# OPTIMUS
+
+Plataforma multiempresa de talento humano, seguridad y salud en el trabajo (SG-SST) y nómina. Este repositorio contiene el núcleo multiempresa, superadministrador, empresas, sedes, roles, licencias, facturación, páginas públicas y aislamiento estricto entre empresas.
+
+## Stack
+
+- **Base de datos/Auth**: Supabase (PostgreSQL, RLS, Auth, Storage, triggers y funciones)
+- **API de negocio**: Fastify + TypeScript + Zod
+- **Frontend**: React + Redux Toolkit + RTK Query + React Router
+- **Lenguaje**: TypeScript en backend y frontend
+
+## Estructura
+
+```text
+backend/      API Fastify, pruebas y documentación de Supabase
+frontend/     Aplicación React (login, panel de plataforma, cambio de contraseña)
+supabase/     Migraciones y configuración del proyecto
+tests/        Carga k6, DAST ZAP, backup/restauración y monitoreo sintético
+docs/         SDD del Bloque 1 y runbook de pruebas no funcionales
+openspec/     Configuración de OpenSpec
+```
+
+## Inicio rápido
+
+Requisitos: Node.js 20.19+.
+
+```powershell
+# Terminal 1 · API
+cd backend
+npm install
+npm run dev
+# http://localhost:3000
+
+# Terminal 2 · Frontend
+cd frontend
+npm install
+npm run dev
+# http://localhost:5173/login
+```
+
+Las variables locales ya están en `backend/.env.local` y `frontend/.env.local`. Ambos archivos están excluidos por `.gitignore`. El frontend solo usa la clave `anon`; nunca `service_role` ni secretos de base de datos.
+
+## Acceso local
+
+El superadministrador real es `jho_nn@hotmail.com`. La cuenta se creó confirmada por la Admin API, **sin enviar correo**. Para el acceso local se generó una contraseña temporal en:
+
+```text
+backend/.local/superadmin-password.txt
+```
+
+1. Abrir `http://localhost:5173/login`.
+2. Entrar con el correo y la contraseña temporal (la línea debajo de `Contraseña temporal:`).
+3. Ir a **Cambiar contraseña** y definir la contraseña definitiva.
+4. Eliminar `backend/.local/superadmin-password.txt`.
+
+Como el correo de recuperación aún no está configurado, guarda bien la contraseña definitiva. SMTP e invitaciones por correo quedan pendientes.
+
+## Módulos de talento humano y SST
+
+- **Onboarding post-contratación** (`/app/onboarding`): checklist por colaborador con contrato, afiliaciones, documentos de vinculación, perfil sociodemográfico, tallas, EMO, EPP, estabilidad laboral y comités. Cada pendiente enlaza al módulo donde se gestiona.
+- **Métricas de selección** (`/app/reclutamiento/metricas`): tiempo de contratación, conversión por etapa, desempeño por cargo, tendencia mensual y entrevistas.
+- **Mapa operativo** (`/app/th/estructura`): responsables de área, colaboradores, cargos, riesgos, controles y EMO vigente por sede y área.
+- **Ficha 360 del cargo** (`/app/th/cargos/:id`): perfil, peligros, controles, EPP, profesiograma/EMO y estándares relacionados.
+- **Turnos y liquidación** (`/app/turnos`): plantillas M/T/N/L, jornada administrativa fija, jornadas de 6, 8 y 12 horas, liquidación con recargos, auxilio de transporte y reglas de incapacidad por periodo (empleador, EPS, fondo de pensiones y ARL). El cuadro mensual se filtra por área, permite programar secuencias completas por colaborador en cuatro grupos de rotación, marca automáticamente incapacidades y licencias aprobadas y muestra ambos turnos cuando un colaborador tiene turno normal y adicional el mismo día. Cada colaborador tiene una **liquidación individual** con el detalle de turnos, horas diurnas/nocturnas, recargos, auxilio, novedades y total estimado. Los porcentajes de liquidación son parámetros de toda la empresa.
+- **Aprobación de novedades:** el coordinador o revisor puede aprobar incapacidades, licencias, vacaciones y permisos; el cuadro de turnos y la liquidación se actualizan aunque el revisor no tenga permiso general para programar turnos.
+- **Jurídica · Contratos** (`/app/juridica`): gestión de contratos laborales, OPS y empresas tercerizadas, con tipos de contrato configurables. Cada contrato tiene cronómetro de vencimiento, días de alerta y días de corrección. El tablero muestra vigentes, próximos a vencer, vencidos en corrección y bloqueados. Si la corrección se agota o el plazo vence, el colaborador queda bloqueado para nuevos turnos hasta que Jurídica renueve o corrija el contrato.
+- **Plan de emergencias y brigadas** (`/app/sst/emergencias`): planes por sede, brigadas de evacuación, primeros auxilios, contra incendios, comunicaciones, rescate o mixtas; conformación jerárquica con jefe, subjefe, coordinador, brigadistas y suplentes. Permite cargar actas de conformación, certificados de cursos con vencimiento y evidencias de simulacros o emergencias reales.
+- **Turno administrativo:** jornada fija de lunes a viernes, 08:00–17:00 con 60 minutos de pausa, sin recargos, sin horas extra, sin turnos adicionales y sin programación en domingos o festivos. Se agenda por mes con un clic y descuenta los días de incapacidad, licencia o permiso.
+- **Festivos de Colombia:** el sistema calcula automáticamente los festivos fijos, los trasladados al lunes (Ley Emiliani) y los móviles de Semana Santa para aplicar recargos y bloquear el turno administrativo.
+- **Licencias y permisos:** pueden aprobarse como remunerados (100 %) o no remunerados (0 %). Los días de cualquier novedad no generan auxilio de transporte.
+- **Incapacidad común:** días 1–2 empleador 66,67%; 3–90 EPS 66,67%; 91–180 EPS 50%; 181–540 fondo de pensiones 50%; 541+ EPS 50%, sin piso de salario mínimo sobre el porcentaje de incapacidad y con SMMLV de referencia configurable.
+- **Recargos:** nocturno 35%, extra diurna 25%, extra nocturna 75%, dominical/festivo diurno 90%, dominical/festivo nocturno 125%, extra dominical diurna 115% y extra dominical nocturna 165%.
+- **Turno administrativo adicional:** además de la jornada fija de lunes a viernes, se puede programar y pagar un turno administrativo adicional los sábados, domingos o festivos. El sábado se liquida como día extra (25%), y el domingo o festivo con recargo dominical/festivo (90% diurno o 125% nocturno). No genera horas extra adicionales.
+- **Marco legal aplicado (2026):** jornada máxima de 42 horas semanales y 210 horas mensuales (Ley 2101 de 2021), noche desde las 19:00 hasta las 06:00 (Ley 2466 de 2025), máximo 2 horas extra diarias (CST art. 167A), recargos del CST arts. 168 y siguientes, festivos de Colombia y reglas de auxilio de transporte. Los parámetros quedan editables para futuras reformas. El turno de 12 horas se conserva para la noche 19:00–07:00; la rotación de cuatro grupos promedia 42 horas semanales y su encuadre en el artículo 165 del CST debe validarse jurídicamente según la actividad de la empresa.
+
+## Identidad visual
+
+- **Nombre:** OPTIMUS
+- **Fondo:** `#F7F8FA`
+- **Cobalt Blue:** `#0047AB` para acciones principales y navegación activa.
+- **Jay Blue:** `#4A85BE` para degradados, acentos y módulos SST/NM.
+- **Poppy Red:** `#D92121` y **American Crimson:** `#B11226` para la franja superior, marca y acciones críticas.
+- **Light Gray:** `#D3D3D3` y **Metallic Silver:** `#A8A9AD` para bordes, separadores y texto secundario.
+- Los estados de cumplimiento conservan verde, ámbar y rojo para mantener la lectura semántica.
+
+## Comandos
+
+```powershell
+# Backend
+cd backend
+npm run dev
+npm run typecheck
+npm run lint
+npm test
+
+# Frontend
+cd frontend
+npm run dev
+npm run build
+npm run lint
+npm run test:e2e
+```
+
+## Pruebas
+
+- `backend`: unitarias con Vitest e integración HTTP contra Supabase con
+  `npm test` y `npm run test:integration`.
+- `frontend/e2e`: Playwright con flujo real, contrato HTTP y accesibilidad
+  WCAG AA con Axe.
+- `tests/load`: carga y estrés con k6.
+- `tests/security`: DAST con OWASP ZAP.
+- `tests/backup`: backup y restauración lógica de tablas críticas.
+- `tests/monitoring`: monitoreo sintético de frontend, API y login.
+
+El runbook completo, requisitos y resultados están en
+`docs/PRUEBAS-NO-FUNCIONALES.md`. La automatización con GitHub Actions y los
+secretos necesarios están en `docs/CI-CD.md`.
+
+## Documentación
+
+- `docs/SDD-BLOQUE-1.md`: alcance, arquitectura, fases y criterios de aceptación.
+- `docs/PRUEBAS-NO-FUNCIONALES.md`: E2E, accesibilidad, carga, DAST, backup y monitoreo sintético.
+- `docs/CI-CD.md`: workflows de GitHub Actions, secretos y protección de ramas.
+- `backend/docs/SUPABASE.md`: esquema, RLS, API, estados y pendientes.
+- `backend/docs/BOOTSTRAP.md`: bootstrap del superadministrador, Auth Hook y acceso local.
+- `frontend/README.md`: configuración, rutas y flujo de autenticación.
+
+## Seguridad
+
+- La plataforma no ve colaboradores, contratos, nómina, membresías, perfiles SST ni settings de empresa.
+- `app_backend` se conecta sin `SUPERUSER` ni `BYPASSRLS`; los datos de negocio pasan por RLS.
+- `service_role` solo se usa para tareas administrativas de Auth y nunca llega al frontend.
+- No se pegan claves `service_role`, `sb_secret_...`, contraseñas de base de datos ni PAT en el chat.

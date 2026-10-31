@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import {
+  percentage,
+  ratingFor,
+  scoreFor,
+} from '../src/modules/tenant/sst/service.js';
+
+describe('autoevaluación SST · cálculo', () => {
+  it('asigna el peso completo cuando el estándar cumple', () => {
+    expect(scoreFor('compliant', 4)).toBe(4);
+    expect(scoreFor('compliant', 2.5)).toBe(2.5);
+  });
+
+  it('asigna la mitad del peso cuando el estándar es parcial', () => {
+    expect(scoreFor('partial', 4)).toBe(2);
+    expect(scoreFor('partial', 2.5)).toBe(1.25);
+  });
+
+  it('no asigna puntaje a pendientes, no cumple o no aplica', () => {
+    expect(scoreFor('pending', 4)).toBe(0);
+    expect(scoreFor('non_compliant', 4)).toBe(0);
+    expect(scoreFor('not_applicable', 4)).toBe(0);
+  });
+
+  it('normaliza a 100% los planes de 7, 21 y 60 estándares', () => {
+    expect(percentage(12.5, 12.5)).toBe(100);
+    expect(percentage(37.75, 37.75)).toBe(100);
+    expect(percentage(100, 100)).toBe(100);
+  });
+
+  it('calcula el porcentaje ponderado y lo redondea a dos decimales', () => {
+    expect(percentage(2, 4)).toBe(50);
+    expect(percentage(1.25, 2.5)).toBe(50);
+    expect(percentage(1, 3)).toBe(33.33);
+  });
+
+  it('aplica los umbrales del artículo 28', () => {
+    expect(ratingFor(0)).toBe('critico');
+    expect(ratingFor(59.99)).toBe('critico');
+    expect(ratingFor(60)).toBe('moderadamente_aceptable');
+    expect(ratingFor(85)).toBe('moderadamente_aceptable');
+    expect(ratingFor(85.01)).toBe('aceptable');
+    expect(ratingFor(100)).toBe('aceptable');
+  });
+});

@@ -1,0 +1,267 @@
+# Pruebas no funcionales y de calidad
+
+Este documento describe las suites que complementan las pruebas unitarias e
+integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
+**31 de octubre de 2026**.
+
+## Resumen
+
+| Suite | Herramienta | Comando | Resultado |
+|---|---|---|---|
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **10/10** |
+| Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
+| Carga | k6 | `tests/load/run.ps1 -Profile load` | **100 % checks, p95 1.25 s** |
+| Estrés | k6 | `tests/load/run.ps1 -Profile stress` | **100 % checks, p95 1.50 s, 20 VUs** |
+| DAST frontend | OWASP ZAP | `tests/security/zap-quick-scan.ps1` | **0 alto, 3 medio (CSP dev)** |
+| DAST API | OWASP ZAP | `tests/security/zap-quick-scan.ps1 -Target http://localhost:3000/health -Name api` | **0 alto, 1 medio (HTTP local)** |
+| Backup y restauración | Supabase CLI + SQL | `tests/backup/verify-backup.ps1` | **13/13 tablas, 0 fallos** |
+| Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
+
+La suite funcional completa del backend sigue en **93/93** y las unitarias en
+**108/108**. Los comandos están en `README.md`.
+
+## 1. End-to-end y accesibilidad
+
+### Requisitos
+
+- Frontend en `http://localhost:5173`.
+- Backend en `http://localhost:3000`.
+- Google Chrome instalado (la suite usa `channel: 'chrome'`, no descarga
+  navegadores de Playwright).
+- Dependencias de `frontend/package.json` instaladas.
+
+### Ejecución
+
+```powershell
+cd frontend
+npx playwright test
+# o
+npm run test:e2e
+```
+
+Reporte HTML:
+
+```powershell
+npx playwright show-report
+```
+
+### Cobertura
+
+- Login real contra Supabase y restauración de la sesión por pestaña.
+- Panel principal de la empresa.
+- Cuadro de turnos, programación mensual y liquidación.
+- Módulo jurídico y contratos.
+- Plan de emergencias, brigadas y simulacros.
+- Contrato HTTP de `/health`, settings, turnos, contratos y emergencias.
+- Accesibilidad WCAG 2 A/AA con Axe en panel, turnos, jurídica y emergencias.
+
+La sesión de Supabase se guarda en `sessionStorage`, que `storageState` no
+serializa. El fixture `frontend/e2e/fixtures.ts` restaura esa sesión antes de
+que arranque React. El setup la escribe en `e2e/.auth/supabase-session.json`.
+
+### Criterio de accesibilidad
+
+Solo fallan las violaciones de impacto `serious` o `critical`. Los colores
+secundarios se ajustaron a un contraste mínimo de 4.5:1 y se corrigieron los
+`aria-controls` de la navegación y las etiquetas de los campos del cuadro de
+turnos.
+
+## 2. Carga y estrés con k6
+
+### Requisitos
+
+```powershell
+winget install GrafanaLabs.k6
+```
+
+k6 se instala en `C:\Program Files\k6\k6.exe`. El script lo detecta también
+con la variable `K6_BIN`.
+
+### API de prueba con límite elevado
+
+El API aplica un límite global de **100 peticiones por minuto por IP**. Para
+medir la aplicación y no el limitador, se levanta una instancia de prueba en el
+puerto 3002:
+
+```powershell
+cd backend
+$env:PORT = '3002'
+$env:RATE_LIMIT_MAX = '100000'
+npx tsx src/server.ts
+```
+
+En producción `RATE_LIMIT_MAX` se mantiene en 100. La variable es opcional y
+está documentada en `backend/.env.example`.
+
+### Ejecución
+
+```powershell
+# Humo: 10 iteraciones
+.\tests\load\run.ps1 -Profile smoke
+
+# Carga: 5 VUs durante 40 segundos
+.\tests\load\run.ps1 -Profile load
+
+# Estrés: rampa hasta 20 VUs
+.\tests\load\run.ps1 -Profile stress
+```
+
+Cada iteración consulta `/health` (20 % de las veces) y uno de los endpoints
+autenticados críticos:
+
+- `/v1/auth/context`
+- `/v1/tenant/settings`
+- `/v1/tenant/nm/shift-settings`
+- `/v1/tenant/legal/contracts`
+- `/v1/tenant/sst/emergency`
+- `/v1/tenant/th/organization/overview`
+
+El login se hace una sola vez en `setup()` contra Supabase Auth. Los umbrales
+del perfil `load` son: errores < 1 %, p95 < 3 s, p99 < 5 s, checks > 99 %.
+El perfil `stress` permite degradación controlada (p95 < 8 s) porque su
+objetivo es encontrar el punto de quiebre.
+
+### Resultados
+
+- **Smoke:** 100 % checks, 10 iteraciones.
+- **Carga:** 5 VUs, 138 peticiones, 0 % errores, p95 1.25 s, p99 1.67 s.
+- **Estrés:** 20 VUs, 740 peticiones, 0 % errores, p95 1.31 s, p99 1.44 s.
+
+Los resúmenes quedan en `tests/load/results/summary-<perfil>.json`. El cuello de
+botella observado es la latencia de la base de datos remota (Supabase), no el
+procesamiento del API.
+
+## 3. Seguridad DAST con OWASP ZAP
+
+### Requisitos
+
+- Java 17 o superior (`winget install Microsoft.OpenJDK.21`).
+- OWASP ZAP. El script busca `zap.bat` en `ZAP_HOME`, en
+  `%LOCALAPPDATA%\Temp\opencode\zap\ZAP_2.17.0` y en las rutas habituales.
+  Descarga: <https://www.zaproxy.org/download/>.
+
+### Ejecución
+
+```powershell
+.\tests\security\zap-quick-scan.ps1 -Target http://localhost:5173 -Name frontend
+.\tests\security\zap-quick-scan.ps1 -Target http://localhost:3000/health -Name api
+```
+
+El script ejecuta el *quick scan* de ZAP (spider + escaneo activo), guarda el
+reporte JSON y falla con código 1 si encuentra alertas de riesgo **alto**.
+
+### Resultados
+
+- **Frontend:** 0 alto, 3 medio, 0 bajo.
+  - CSP con `unsafe-inline` y `unsafe-eval`: necesario por el servidor de
+    desarrollo de Vite (React Refresh y HMR). En producción debe sustituirse
+    por una política estricta con nonces/hashes.
+  - Se añadieron `X-Frame-Options`, `X-Content-Type-Options`,
+    `Referrer-Policy`, `Permissions-Policy` y CSP al servidor de Vite y al
+    `preview`.
+- **API:** 0 alto, 1 medio (sitio HTTP local), 0 bajos.
+  - El medio es esperado en local; en producción el API debe servirse solo
+    por HTTPS.
+  - Helmet ya aporta las cabeceras de seguridad del API.
+
+Reportes: `tests/security/results/zap-*.json` y `zap-*-summary.json`.
+
+## 4. Backup y recuperación
+
+### Requisitos
+
+- Docker Desktop iniciado (la CLI de Supabase usa un contenedor para
+  `db dump`).
+- Proyecto Supabase vinculado (`supabase link`).
+- Acceso de lectura al proyecto mediante `npx supabase`.
+
+### Ejecución
+
+```powershell
+.\tests\backup\verify-backup.ps1
+```
+
+El script:
+
+1. Crea el esquema temporal `backup_verify` con copias de 13 tablas críticas.
+2. Exporta esas tablas a un archivo SQL con `supabase db dump`.
+3. Elimina el esquema y lo recrea vacío.
+4. Restaura el archivo con `supabase db query`.
+5. Compara filas y checksum MD5 entre el origen y la copia restaurada.
+6. Elimina el esquema temporal siempre, incluso si falla.
+
+Tablas verificadas: empresas, sedes, colaboradores, parámetros y plantillas de
+turnos, asignaciones, grupos, integrantes de grupo, planes de emergencia,
+brigadas, integrantes de brigada, simulacros y evidencias.
+
+### Resultado
+
+**13/13 tablas con filas y checksum idénticos, 0 fallos.** El backup generado
+pesa ~75 KB y queda en `tests/backup/results/backup-<fecha>.sql`.
+
+La restauración física/PITR del proyecto Supabase es administrada por la
+plataforma. Este procedimiento valida el respaldo lógico y el runbook de
+recuperación; para un simulacro de desastre completo se recomienda restaurar en
+un proyecto Supabase de staging.
+
+## 5. Monitoreo sintético
+
+### Ejecución
+
+```powershell
+.\tests\monitoring\synthetic-check.ps1
+```
+
+Comprueba:
+
+1. Frontend responde 200 y sirve la aplicación.
+2. `/health` responde `status: ok`.
+3. Login contra Supabase Auth.
+4. `/v1/auth/context` devuelve `tenant_id`.
+5. `/v1/tenant/sst/emergency` devuelve el resumen.
+6. `/v1/tenant/settings` devuelve la empresa.
+
+Cada ejecución escribe `tests/monitoring/results/synthetic-<fecha>.json` y
+devuelve código 1 si alguna comprobación falla.
+
+### Programación sugerida
+
+En Windows Task Scheduler, cada 5 minutos:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File C:\ruta\a\VAMOSTIO\tests\monitoring\synthetic-check.ps1
+```
+
+La alerta se dispara cuando el código de salida es distinto de 0. En un
+entorno cloud puede ejecutarse desde un monitor externo (Better Stack,
+Checkly, Grafana Synthetic Monitoring, etc.) apuntando a `/health` y al login.
+
+## 6. Contrato frontend/API
+
+La prueba `contrato HTTP: endpoints críticos mantienen su forma` vive en
+`frontend/e2e/app.spec.ts`. Usa el token real de la sesión y valida:
+
+- `/health` → `status: ok`.
+- `/v1/tenant/settings` → `company` y `settings`.
+- `/v1/tenant/nm/shift-settings` → parámetros numéricos y reglas de
+  incapacidad.
+- `/v1/tenant/legal/contracts` → `items` y `summary`.
+- `/v1/tenant/sst/emergency` → planes, brigadas, integrantes y simulacros como
+  arreglos.
+
+Si el backend cambia la forma de una respuesta crítica, la suite E2E falla
+antes de desplegar.
+
+## 7. Limitaciones conocidas
+
+- La sesión de Supabase vive en `sessionStorage` por diseño (varias cuentas en
+  varias pestañas). Playwright la restaura con un fixture, no con
+  `storageState`.
+- El video de Playwright está desactivado porque el binario `ffmpeg` no está
+  instalado; las trazas y capturas sí se conservan en fallos.
+- ZAP quick scan no autentica la SPA. Para un DAST autenticado completo se
+  recomienda configurar un contexto con script de login y ejecutarlo en un
+  entorno de staging.
+- El escaneo de carga se ejecuta contra una instancia local con el limitador
+  elevado; no debe apuntarse a producción sin autorización.

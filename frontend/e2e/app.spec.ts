@@ -1,0 +1,138 @@
+import AxeBuilder from '@axe-core/playwright';
+import { e2eApiUrl, e2eCompanyName } from './config';
+import { expect, test } from './fixtures';
+
+test('carga el panel principal de la empresa', async ({ page }) => {
+  await page.goto('/app');
+  await expect(page.locator('.workspace-company strong')).toHaveText(
+    e2eCompanyName,
+  );
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('muestra el cuadro de turnos y la programación mensual', async ({
+  page,
+}) => {
+  await page.goto('/app/turnos');
+  await expect(
+    page.getByRole('heading', { name: 'Cuadro de turnos y liquidación' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /Programación mensual/ }),
+  ).toBeVisible();
+  await expect(page.locator('.shift-grid-table tbody tr').first()).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('muestra el módulo jurídico y los contratos', async ({ page }) => {
+  await page.goto('/app/juridica');
+  await expect(
+    page.getByRole('heading', { name: 'Control contractual y vencimientos' }),
+  ).toBeVisible();
+  await expect(page.getByText('Contratos activos')).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('muestra el plan de emergencias, brigadas y simulacros', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/emergencias');
+  await expect(
+    page.getByRole('heading', { name: 'Plan de emergencias y brigadas' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Planes de emergencias' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Brigadas y conformación jerárquica' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Simulacros y emergencias reales' }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('contrato HTTP: endpoints críticos mantienen su forma', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/app');
+  const token = await page.evaluate(() => {
+    const accounts = JSON.parse(
+      window.localStorage.getItem('vamostio-accounts-v1') ?? '[]',
+    ) as Array<{ session?: { access_token?: string } }>;
+    return accounts[0]?.session?.access_token ?? '';
+  });
+  expect(token).not.toBe('');
+  const headers = { authorization: `Bearer ${token}` };
+  const api = e2eApiUrl;
+
+  const health = await request.get(`${api}/health`);
+  expect(health.status()).toBe(200);
+  expect(await health.json()).toMatchObject({ status: 'ok' });
+
+  const settings = await request.get(`${api}/v1/tenant/settings`, {
+    headers,
+  });
+  expect(settings.status()).toBe(200);
+  const settingsBody = await settings.json();
+  expect(settingsBody.company).toBeTruthy();
+  expect(settingsBody.settings).toBeTruthy();
+
+  const shifts = await request.get(`${api}/v1/tenant/nm/shift-settings`, {
+    headers,
+  });
+  expect(shifts.status()).toBe(200);
+  const shiftsBody = await shifts.json();
+  expect(typeof shiftsBody.settings.smmlv).toBe('number');
+  expect(typeof shiftsBody.settings.monthly_hours).toBe('number');
+  expect(Array.isArray(shiftsBody.settings.incapacity_rules)).toBe(true);
+
+  const contracts = await request.get(`${api}/v1/tenant/legal/contracts`, {
+    headers,
+  });
+  expect(contracts.status()).toBe(200);
+  const contractsBody = await contracts.json();
+  expect(Array.isArray(contractsBody.items)).toBe(true);
+  expect(contractsBody.summary).toBeTruthy();
+
+  const emergency = await request.get(`${api}/v1/tenant/sst/emergency`, {
+    headers,
+  });
+  expect(emergency.status()).toBe(200);
+  const emergencyBody = await emergency.json();
+  expect(Array.isArray(emergencyBody.plans)).toBe(true);
+  expect(Array.isArray(emergencyBody.brigades)).toBe(true);
+  expect(Array.isArray(emergencyBody.members)).toBe(true);
+  expect(Array.isArray(emergencyBody.drills)).toBe(true);
+});
+
+const accessiblePages = [
+  { path: '/app', name: 'panel' },
+  { path: '/app/turnos', name: 'turnos' },
+  { path: '/app/juridica', name: 'jurídica' },
+  { path: '/app/sst/emergencias', name: 'emergencias' },
+];
+
+for (const accessiblePage of accessiblePages) {
+  test(`accesibilidad WCAG AA: ${accessiblePage.name}`, async ({ page }) => {
+    await page.goto(accessiblePage.path);
+    await page.waitForLoadState('networkidle');
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa'])
+      .analyze();
+    const blocking = results.violations.filter(
+      (violation) =>
+        violation.impact === 'serious' || violation.impact === 'critical',
+    );
+    expect(
+      blocking,
+      blocking
+        .map(
+          (violation) =>
+            `${violation.id}: ${violation.help} (${violation.nodes.length} nodos)`,
+        )
+        .join('\n'),
+    ).toEqual([]);
+  });
+}

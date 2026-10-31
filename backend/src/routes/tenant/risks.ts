@@ -1,0 +1,140 @@
+import type { FastifyPluginAsync } from 'fastify';
+import {
+  createRiskAssessment,
+  createRiskControl,
+  deleteRiskAssessment,
+  listRiskControls,
+  listRiskMatrix,
+  updateRiskAssessment,
+  updateRiskControl,
+} from '../../modules/tenant/risks/service.js';
+import {
+  createRiskAssessmentSchema,
+  createRiskControlSchema,
+  riskAssessmentQuerySchema,
+  riskParamsSchema,
+  updateRiskAssessmentSchema,
+  updateRiskControlSchema,
+} from '../../modules/tenant/risks/schemas.js';
+import { tenantContext, tenantDbGuard } from './guards.js';
+
+const riskRoutes: FastifyPluginAsync = async (app) => {
+  app.get(
+    '/sst/risk-matrix',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const ctx = tenantContext(request);
+      const query = riskAssessmentQuerySchema.parse(request.query);
+      const result = await listRiskMatrix(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        {
+          areaId: query.area_id,
+          positionId: query.position_id,
+          level: query.level,
+          factor: query.factor,
+          search: query.search,
+        },
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/risk-assessments',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = createRiskAssessmentSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createRiskAssessment(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        input,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.patch(
+    '/sst/risk-assessments/:id',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = riskParamsSchema.parse(request.params);
+      const input = updateRiskAssessmentSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await updateRiskAssessment(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+        input,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.delete(
+    '/sst/risk-assessments/:id',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = riskParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await deleteRiskAssessment(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.get(
+    '/sst/risk-assessments/:id/controls',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const params = riskParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await listRiskControls(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.post(
+    '/sst/risk-assessments/:id/controls',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = riskParamsSchema.parse(request.params);
+      const input = createRiskControlSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createRiskControl(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+        input,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.patch(
+    '/sst/risk-controls/:id',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = riskParamsSchema.parse(request.params);
+      const input = updateRiskControlSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await updateRiskControl(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+        input,
+      );
+      return reply.send(result);
+    },
+  );
+};
+
+export default riskRoutes;

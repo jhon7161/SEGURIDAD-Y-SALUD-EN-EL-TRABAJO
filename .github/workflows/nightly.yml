@@ -1,0 +1,74 @@
+name: Nightly quality
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Perfil de k6
+        type: choice
+        options: [smoke, load]
+        default: smoke
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic:
+    name: Monitoreo sintético
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: ${{ vars.STAGING_FRONTEND_URL != '' && vars.STAGING_API_URL != '' }}
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ejecutar comprobaciones sintéticas
+        shell: pwsh
+        run: |
+          ./tests/monitoring/synthetic-check.ps1 `
+            -FrontendUrl "${{ vars.STAGING_FRONTEND_URL }}" `
+            -ApiUrl "${{ vars.STAGING_API_URL }}" `
+            -Email "${{ secrets.E2E_EMAIL }}" `
+            -Password "${{ secrets.E2E_PASSWORD }}"
+      - name: Publicar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-results
+          path: tests/monitoring/results
+          retention-days: 14
+          if-no-files-found: ignore
+
+  k6:
+    name: Carga k6
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: ${{ vars.STAGING_API_URL != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: grafana/setup-k6-action@v1
+      - name: Ejecutar k6
+        env:
+          K6_PROFILE: ${{ github.event.inputs.profile || 'smoke' }}
+        run: |
+          mkdir -p tests/load/results
+          k6 run \
+            --env PROFILE="$K6_PROFILE" \
+            --env API_URL="${{ vars.STAGING_API_URL }}" \
+            --env SUPABASE_URL="${{ secrets.SUPABASE_URL }}" \
+            --env SUPABASE_ANON_KEY="${{ secrets.SUPABASE_ANON_KEY }}" \
+            --env EMAIL="${{ secrets.E2E_EMAIL }}" \
+            --env PASSWORD="${{ secrets.E2E_PASSWORD }}" \
+            --env RESULTS_DIR=tests/load/results \
+            tests/load/k6-optimus.js
+      - name: Publicar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-results
+          path: tests/load/results
+          retention-days: 14
+          if-no-files-found: ignore

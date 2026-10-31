@@ -1,0 +1,6 @@
+{
+  "watch": ["src"],
+  "ext": "ts",
+  "ignore": ["dist", ".local"],
+  "exec": "node --env-file=.env.local node_modules/tsx/dist/cli.mjs src/server.ts"
+}

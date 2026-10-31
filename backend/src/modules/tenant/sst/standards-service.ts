@@ -1,0 +1,363 @@
+import type { Pool, PoolClient } from 'pg';
+import { setTenantContext, withTransaction } from '../../../lib/db.js';
+import { AppError } from '../../../lib/errors.js';
+import { mapPostgresError } from '../../../lib/pg-errors.js';
+import type {
+  CreateResponsibilityInput,
+  CreateStandardEvidenceInput,
+  UpdateResponsibilityInput,
+} from './standards-schemas.js';
+
+export interface StandardsActor {
+  tenantId: string;
+  userId: string;
+  requestId: string;
+}
+
+async function ctx(client: PoolClient, actor: StandardsActor) {
+  await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
+}
+
+async function assertStandard(
+  client: PoolClient,
+  code: string | null | undefined,
+): Promise<void> {
+  if (!code) return;
+  const result = await client.query(
+    `SELECT 1 FROM sst.standards_catalog
+      WHERE code = $1 AND deleted_at IS NULL`,
+    [code],
+  );
+  if (result.rowCount === 0) {
+    throw new AppError('bad_request', 'El estándar no existe', 400);
+  }
+}
+
+async function assertEmployee(
+  client: PoolClient,
+  tenantId: string,
+  employeeId: string | null | undefined,
+): Promise<void> {
+  if (!employeeId) return;
+  const result = await client.query(
+    `SELECT 1 FROM hr.employees
+      WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+    [employeeId, tenantId],
+  );
+  if (result.rowCount === 0) {
+    throw new AppError('bad_request', 'El colaborador no pertenece a la empresa', 400);
+  }
+}
+
+async function assertPosition(
+  client: PoolClient,
+  tenantId: string,
+  positionId: string | null | undefined,
+): Promise<void> {
+  if (!positionId) return;
+  const result = await client.query(
+    `SELECT 1 FROM core.positions
+      WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+    [positionId, tenantId],
+  );
+  if (result.rowCount === 0) {
+    throw new AppError('bad_request', 'El cargo no pertenece a la empresa', 400);
+  }
+}
+
+async function assertMembership(
+  client: PoolClient,
+  tenantId: string,
+  userId: string | null | undefined,
+): Promise<void> {
+  if (!userId) return;
+  const result = await client.query(
+    `SELECT 1 FROM core.memberships
+      WHERE user_id = $1 AND tenant_id = $2 AND status = 'active' AND deleted_at IS NULL`,
+    [userId, tenantId],
+  );
+  if (result.rowCount === 0) {
+    throw new AppError('bad_request', 'El usuario no pertenece a la empresa', 400);
+  }
+}
+
+export async function listStandardEvidence(
+  pool: Pool,
+  actor: StandardsActor,
+  standardCode?: string,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const params: unknown[] = [actor.tenantId];
+      let filter = '';
+      if (standardCode) {
+        params.push(standardCode);
+        filter = ` AND e.standard_code = $${params.length}`;
+      }
+      const result = await client.query(
+        `SELECT e.id, e.standard_code, e.title, e.entity_name, e.file_path,
+                e.file_name, e.mime_type, e.signed_date::text, e.notes,
+                e.uploaded_by, e.created_at,
+                coalesce(m.full_name, 'Usuario SST') AS uploaded_by_name
+           FROM sst.standard_evidence e
+           LEFT JOIN core.memberships m
+             ON m.user_id = e.uploaded_by
+            AND m.tenant_id = e.tenant_id
+          WHERE e.tenant_id = $1
+            AND e.deleted_at IS NULL
+            ${filter}
+          ORDER BY e.created_at DESC`,
+        params,
+      );
+      return { items: result.rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function createStandardEvidence(
+  pool: Pool,
+  actor: StandardsActor,
+  input: CreateStandardEvidenceInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      await assertStandard(client, input.standard_code);
+      const result = await client.query<{ id: string }>(
+        `INSERT INTO sst.standard_evidence
+           (tenant_id, standard_code, title, entity_name, file_path, file_name,
+            mime_type, signed_date, notes, uploaded_by)
+         VALUES ($1,$2,$3,$4,$5,$6,'application/pdf',$7::date,$8,$9)
+         RETURNING id`,
+        [
+          actor.tenantId,
+          input.standard_code,
+          input.title,
+          input.entity_name ?? null,
+          input.file_path,
+          input.file_name ?? null,
+          input.signed_date ?? null,
+          input.notes ?? null,
+          actor.userId,
+        ],
+      );
+      return { id: result.rows[0]!.id };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function deleteStandardEvidence(
+  pool: Pool,
+  actor: StandardsActor,
+  id: string,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const result = await client.query(
+        `UPDATE sst.standard_evidence
+            SET deleted_at = now(), updated_at = now()
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [id, actor.tenantId],
+      );
+      if (result.rowCount === 0) {
+        throw new AppError('not_found', 'Evidencia no encontrada', 404);
+      }
+      return { ok: true };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function listResponsibilities(
+  pool: Pool,
+  actor: StandardsActor,
+  filters: { standardCode?: string; audience?: string } = {},
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const params: unknown[] = [actor.tenantId];
+      const where = ['r.tenant_id = $1', 'r.deleted_at IS NULL'];
+      if (filters.standardCode) {
+        params.push(filters.standardCode);
+        where.push(`r.standard_code = $${params.length}`);
+      }
+      if (filters.audience) {
+        params.push(filters.audience);
+        where.push(`r.audience = $${params.length}`);
+      }
+      const result = await client.query(
+        `SELECT r.id, r.standard_code, r.audience, r.user_id, r.employee_id,
+                r.position_id, r.responsibility, r.evidence_path,
+                r.signed_date::text, r.status, r.created_at, r.updated_at,
+                trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
+                e.document_number,
+                p.name AS position_name,
+                s.name AS site_name,
+                m.email AS user_email,
+                coalesce(m.full_name, m.email) AS user_name
+           FROM sst.responsibility_assignments r
+           LEFT JOIN hr.employees e ON e.id = r.employee_id
+           LEFT JOIN core.positions p ON p.id = r.position_id
+           LEFT JOIN core.sites s ON s.id = e.site_id
+           LEFT JOIN core.memberships m
+             ON m.user_id = r.user_id AND m.tenant_id = r.tenant_id
+          WHERE ${where.join(' AND ')}
+          ORDER BY
+            CASE r.audience
+              WHEN 'sst_responsible' THEN 1
+              WHEN 'manager' THEN 2
+              WHEN 'all_workers' THEN 3
+              WHEN 'standard' THEN 4
+              ELSE 5
+            END,
+            r.created_at DESC`,
+        params,
+      );
+      return { items: result.rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function createResponsibility(
+  pool: Pool,
+  actor: StandardsActor,
+  input: CreateResponsibilityInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      await assertStandard(client, input.standard_code);
+      await assertEmployee(client, actor.tenantId, input.employee_id);
+      await assertPosition(client, actor.tenantId, input.position_id);
+      await assertMembership(client, actor.tenantId, input.user_id);
+      const result = await client.query<{ id: string }>(
+        `INSERT INTO sst.responsibility_assignments
+           (tenant_id, standard_code, audience, user_id, employee_id,
+            position_id, responsibility, evidence_path, signed_date, status,
+            created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,COALESCE($10,'active'),$11)
+         RETURNING id`,
+        [
+          actor.tenantId,
+          input.standard_code ?? null,
+          input.audience,
+          input.user_id ?? null,
+          input.employee_id ?? null,
+          input.position_id ?? null,
+          input.responsibility,
+          input.evidence_path ?? null,
+          input.signed_date ?? null,
+          input.status ?? 'active',
+          actor.userId,
+        ],
+      );
+      return { id: result.rows[0]!.id };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function updateResponsibility(
+  pool: Pool,
+  actor: StandardsActor,
+  id: string,
+  input: UpdateResponsibilityInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const existing = await client.query<{
+        id: string;
+        standard_code: string | null;
+        audience: string;
+        user_id: string | null;
+        employee_id: string | null;
+        position_id: string | null;
+        responsibility: string;
+        evidence_path: string | null;
+        signed_date: string | null;
+        status: string;
+      }>(
+        `SELECT id, standard_code, audience, user_id, employee_id, position_id,
+                responsibility, evidence_path, signed_date::text, status
+           FROM sst.responsibility_assignments
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [id, actor.tenantId],
+      );
+      const row = existing.rows[0];
+      if (!row) {
+        throw new AppError('not_found', 'Responsabilidad no encontrada', 404);
+      }
+      const merged = { ...row, ...input };
+      await assertStandard(client, merged.standard_code);
+      await assertEmployee(client, actor.tenantId, merged.employee_id);
+      await assertPosition(client, actor.tenantId, merged.position_id);
+      await assertMembership(client, actor.tenantId, merged.user_id);
+      await client.query(
+        `UPDATE sst.responsibility_assignments
+            SET standard_code = $2,
+                audience = $3,
+                user_id = $4,
+                employee_id = $5,
+                position_id = $6,
+                responsibility = $7,
+                evidence_path = $8,
+                signed_date = $9::date,
+                status = $10,
+                updated_at = now()
+          WHERE id = $1 AND tenant_id = $11`,
+        [
+          id,
+          merged.standard_code,
+          merged.audience,
+          merged.user_id,
+          merged.employee_id,
+          merged.position_id,
+          merged.responsibility,
+          merged.evidence_path,
+          merged.signed_date,
+          merged.status,
+          actor.tenantId,
+        ],
+      );
+      return { id };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function deleteResponsibility(
+  pool: Pool,
+  actor: StandardsActor,
+  id: string,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const result = await client.query(
+        `UPDATE sst.responsibility_assignments
+            SET deleted_at = now(), updated_at = now()
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [id, actor.tenantId],
+      );
+      if (result.rowCount === 0) {
+        throw new AppError('not_found', 'Responsabilidad no encontrada', 404);
+      }
+      return { ok: true };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}

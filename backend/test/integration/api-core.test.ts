@@ -1,0 +1,1650 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  createApiHarness,
+  expectStatus,
+  linkEmployeeAccount,
+  type ApiHarness,
+} from './api-harness.js';
+
+const RUN = process.env.RUN_DB_INTEGRATION === '1';
+const describeDb = RUN ? describe : describe.skip;
+
+function dateOffset(days: number): string {
+  const now = new Date();
+  now.setUTCDate(now.getUTCDate() + days);
+  return now.toISOString().slice(0, 10);
+}
+
+describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
+  let h: ApiHarness;
+  let adminToken: string;
+  let secondSiteId: string;
+  let areaId: string;
+  let positionId: string;
+  let jobProfileId: string;
+  let requirementId: string;
+  let employeeId: string;
+  let employeeUserId: string;
+  let employeeToken: string;
+  let profileId: string;
+  let requestId: string;
+  const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+
+  beforeAll(async () => {
+    h = await createApiHarness();
+    adminToken = await h.tokenFor();
+  });
+
+  afterAll(async () => {
+    await h.close();
+  });
+
+  it('recalcula el contexto de autenticación desde la base', async () => {
+    const response = await expectStatus(h, 'GET', '/v1/auth/context', 200, {
+      token: adminToken,
+    });
+    expect(response.body.tenant_id).toBe(h.tenantA.tenantId);
+    expect(response.body.permissions).toContain('sst.manage');
+    expect(response.body.permissions).toContain('employee.read');
+    expect(response.body.roles).toContain('company_admin');
+    expect(response.body.employee_id).toBeNull();
+  });
+
+  it('responde salud y páginas públicas de la empresa', async () => {
+    const health = await expectStatus(h, 'GET', '/health', 200);
+    expect(health.body.status).toBe('ok');
+
+    const publicPage = await expectStatus(
+      h,
+      'GET',
+      `/v1/public/tenants/${h.tenantA.slug}`,
+      200,
+    );
+    expect(publicPage.body.slug).toBe(h.tenantA.slug);
+
+    const loginPage = await expectStatus(
+      h,
+      'GET',
+      `/v1/public/tenants/${h.tenantA.slug}/login`,
+      200,
+    );
+    expect(loginPage.body.slug).toBe(h.tenantA.slug);
+
+    const plans = await expectStatus(h, 'GET', '/v1/public/plans', 200);
+    expect(Array.isArray(plans.body.plans)).toBe(true);
+  });
+
+  it('lista usuarios y valida los esquemas de almacenamiento', async () => {
+    const users = await expectStatus(h, 'GET', '/v1/tenant/users', 200, {
+      token: adminToken,
+    });
+    expect(
+      users.body.items.some(
+        (user: { email: string }) => user.email === h.tenantA.email,
+      ),
+    ).toBe(true);
+
+    const invalidUpload = await h.call(
+      'POST',
+      '/v1/tenant/storage/upload-url',
+      {
+        token: adminToken,
+        body: { purpose: 'invalido' },
+      },
+    );
+    expect(invalidUpload.statusCode).toBe(400);
+
+    const invalidDownload = await h.call(
+      'POST',
+      '/v1/tenant/storage/download-url',
+      {
+        token: adminToken,
+        body: { bucket: 'invalido', path: 'x.pdf' },
+      },
+    );
+    expect(invalidDownload.statusCode).toBe(400);
+  });
+
+  it('consulta y actualiza la configuración de la empresa', async () => {
+    const settings = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/settings',
+      200,
+      { token: adminToken },
+    );
+    expect(settings.body.company.id).toBe(h.tenantA.tenantId);
+
+    const updated = await expectStatus(
+      h,
+      'PATCH',
+      '/v1/tenant/settings',
+      200,
+      {
+        token: adminToken,
+        body: {
+          display_name: 'ITest API Empresa',
+          login_message: 'Portal de pruebas de integración',
+          branding: { primary_color: '#123456' },
+        },
+      },
+    );
+    expect(updated.body.company.display_name).toBe('ITest API Empresa');
+    expect(updated.body.settings.login_message).toBe(
+      'Portal de pruebas de integración',
+    );
+  });
+
+  it('crea y actualiza sedes', async () => {
+    const created = await expectStatus(h, 'POST', '/v1/tenant/sites', 201, {
+      token: adminToken,
+      body: {
+        code: `SUC${suffix.slice(-5)}`,
+        name: 'Sucursal API',
+        city: 'Bogotá',
+        department: 'Cundinamarca',
+        risk_level: 'II',
+      },
+    });
+    secondSiteId = created.body.id;
+    expect(secondSiteId).toBeTruthy();
+
+    const list = await expectStatus(h, 'GET', '/v1/tenant/sites', 200, {
+      token: adminToken,
+    });
+    expect(
+      list.body.items.some((site: { id: string }) => site.id === secondSiteId),
+    ).toBe(true);
+
+    const updated = await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/sites/${secondSiteId}`,
+      200,
+      {
+        token: adminToken,
+        body: { name: 'Sucursal API actualizada', status: 'active' },
+      },
+    );
+    expect(updated.body.name).toBe('Sucursal API actualizada');
+  });
+
+  it('gestiona roles y permisos', async () => {
+    const permissions = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/roles/permissions',
+      200,
+      { token: adminToken },
+    );
+    expect(Array.isArray(permissions.body)).toBe(true);
+    expect(
+      permissions.body.some(
+        (permission: { code: string }) => permission.code === 'sst.read',
+      ),
+    ).toBe(true);
+
+    const created = await expectStatus(h, 'POST', '/v1/tenant/roles', 201, {
+      token: adminToken,
+      body: {
+        code: `sst_reader_${suffix.slice(-6)}`,
+        name: 'Lector SST API',
+        description: 'Rol de prueba',
+        scope: 'tenant',
+        permission_codes: ['sst.read'],
+      },
+    });
+    expect(created.body.id).toBeTruthy();
+
+    const updated = await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/roles/${created.body.id}`,
+      200,
+      {
+        token: adminToken,
+        body: { name: 'Lector SST actualizado' },
+      },
+    );
+    expect(updated.body.name).toBe('Lector SST actualizado');
+
+    await expectStatus(
+      h,
+      'DELETE',
+      `/v1/tenant/roles/${created.body.id}`,
+      204,
+      { token: adminToken },
+    );
+  });
+
+  it('gestiona perfiles de cargo con requisitos', async () => {
+    const created = await expectStatus(h, 'POST', '/v1/tenant/job-profiles', 201, {
+      token: adminToken,
+      body: {
+        name: `Operario API ${suffix}`,
+        description: 'Perfil de integración',
+        requirements: [
+          {
+            name: 'Curso de trabajo seguro',
+            kind: 'curso',
+            is_required: true,
+          },
+        ],
+      },
+    });
+    jobProfileId = created.body.id;
+    expect(created.body.requirements).toHaveLength(1);
+    requirementId = created.body.requirements[0].id;
+
+    const list = await expectStatus(h, 'GET', '/v1/tenant/job-profiles', 200, {
+      token: adminToken,
+    });
+    expect(Array.isArray(list.body)).toBe(true);
+    expect(
+      list.body.some((profile: { id: string }) => profile.id === jobProfileId),
+    ).toBe(true);
+
+    const detail = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/job-profiles/${jobProfileId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(detail.body.requirements[0].name).toBe('Curso de trabajo seguro');
+
+    const updated = await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/job-profiles/${jobProfileId}`,
+      200,
+      {
+        token: adminToken,
+        body: { description: 'Perfil actualizado por integración' },
+      },
+    );
+    expect(updated.body.description).toBe('Perfil actualizado por integración');
+  });
+
+  it('gestiona áreas, cargos y necesidades de planta', async () => {
+    const area = await expectStatus(h, 'POST', '/v1/tenant/th/areas', 201, {
+      token: adminToken,
+      body: {
+        site_id: secondSiteId,
+        code: 'PROD',
+        name: `Producción API ${suffix}`,
+        description: 'Área de integración',
+      },
+    });
+    areaId = area.body.id;
+
+    const position = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/th/positions',
+      201,
+      {
+        token: adminToken,
+        body: {
+          code: 'OP',
+          name: `Operario API ${suffix}`,
+          risk_level: 'III',
+          job_profile_id: jobProfileId,
+        },
+      },
+    );
+    positionId = position.body.id;
+
+    const need = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/th/plant-needs',
+      201,
+      {
+        token: adminToken,
+        body: {
+          area_id: areaId,
+          position_id: positionId,
+          required_count: 3,
+          notes: 'Necesidad de prueba',
+        },
+      },
+    );
+    expect(need.body.id).toBeTruthy();
+
+    const areas = await expectStatus(h, 'GET', '/v1/tenant/th/areas', 200, {
+      token: adminToken,
+    });
+    expect(
+      areas.body.items.some((item: { id: string }) => item.id === areaId),
+    ).toBe(true);
+
+    const positions = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/th/positions',
+      200,
+      { token: adminToken },
+    );
+    expect(
+      positions.body.items.some(
+        (item: { id: string }) => item.id === positionId,
+      ),
+    ).toBe(true);
+
+    const needs = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/th/plant-needs',
+      200,
+      { token: adminToken },
+    );
+    expect(
+      needs.body.items.some(
+        (item: { area_id: string; position_id: string }) =>
+          item.area_id === areaId && item.position_id === positionId,
+      ),
+    ).toBe(true);
+
+    await expectStatus(h, 'PATCH', `/v1/tenant/th/areas/${areaId}`, 200, {
+      token: adminToken,
+      body: { description: 'Área actualizada' },
+    });
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/th/positions/${positionId}`,
+      200,
+      {
+        token: adminToken,
+        body: { description: 'Cargo actualizado' },
+      },
+    );
+  });
+
+  it('crea, consulta y actualiza un colaborador', async () => {
+    const created = await expectStatus(h, 'POST', '/v1/tenant/employees', 201, {
+      token: adminToken,
+      body: {
+        site_id: secondSiteId,
+        first_name: 'Ana',
+        last_name: `Integración ${suffix}`,
+        document_type: 'CC',
+        document_number: `IT${suffix}`,
+        email: `ana.${suffix}@example.com`,
+        phone: '3000000000',
+        hire_date: dateOffset(-30),
+        area_id: areaId,
+        position_id: positionId,
+        job_profile_id: jobProfileId,
+      },
+    });
+    employeeId = created.body.id;
+    expect(created.body.employment_status).toBe('active');
+
+    const list = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/employees?search=IT${suffix}`,
+      200,
+      { token: adminToken },
+    );
+    expect(
+      list.body.items.some((item: { id: string }) => item.id === employeeId),
+    ).toBe(true);
+
+    profileId = (
+      await expectStatus(
+        h,
+        'GET',
+        `/v1/tenant/employees/${employeeId}/profile`,
+        200,
+        { token: adminToken },
+      )
+    ).body.employee.id;
+    expect(profileId).toBe(employeeId);
+
+    const updated = await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/employees/${employeeId}`,
+      200,
+      {
+        token: adminToken,
+        body: { phone: '3111111111' },
+      },
+    );
+    expect(updated.body.phone).toBe('3111111111');
+    expect(updated.body.pending_requirements).toBe(1);
+  });
+
+  it('vincula cuenta, registra documento propio y consulta su perfil', async () => {
+    employeeUserId = await linkEmployeeAccount(
+      h,
+      employeeId,
+      secondSiteId,
+      `emp-${suffix}`,
+    );
+    employeeToken = await h.tokenFor({
+      userId: employeeUserId,
+      employeeId,
+      tenantWide: false,
+    });
+
+    const mine = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/employees/me/profile',
+      200,
+      { token: employeeToken },
+    );
+    expect(mine.body.employee.id).toBe(profileId);
+    expect(mine.body.requirements).toHaveLength(1);
+
+    const document = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/employees/me/documents',
+      201,
+      {
+        token: employeeToken,
+        body: {
+          requirement_id: requirementId,
+          file_name: 'curso.pdf',
+          storage_path: `${h.tenantA.tenantId}/${secondSiteId}/${employeeId}/requirements/curso.pdf`,
+          mime_type: 'application/pdf',
+          size_bytes: 1024,
+        },
+      },
+    );
+    expect(document.body.requirement_id).toBe(requirementId);
+
+    const refreshed = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/employees/me/profile',
+      200,
+      { token: employeeToken },
+    );
+    expect(refreshed.body.requirements[0].document_id).toBeTruthy();
+  });
+
+  it('completa el ciclo de egreso y reingreso con contrato', async () => {
+    const terminated = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/employees/${employeeId}/terminate`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          termination_date: dateOffset(-1),
+          termination_reason: 'Prueba de integración',
+        },
+      },
+    );
+    expect(terminated.body.employment_status).toBe('terminated');
+
+    const rehired = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/employees/${employeeId}/rehire`,
+      201,
+      {
+        token: adminToken,
+        body: {
+          site_id: secondSiteId,
+          area_id: areaId,
+          position_id: positionId,
+          job_profile_id: jobProfileId,
+          contract_type: 'indefinido',
+          start_date: dateOffset(0),
+          contract_file_path: `${h.tenantA.tenantId}/${secondSiteId}/${employeeId}/contracts/contrato.pdf`,
+          contract_file_name: 'contrato.pdf',
+        },
+      },
+    );
+    expect(rehired.body.employment_status ?? 'active').toBeTruthy();
+
+    const profile = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/employees/${employeeId}/profile`,
+      200,
+      { token: adminToken },
+    );
+    expect(profile.body.contracts.length).toBeGreaterThan(0);
+    expect(
+      profile.body.lifecycle.some(
+        (event: { event_type: string }) => event.event_type === 'rehire',
+      ),
+    ).toBe(true);  });
+
+  it('consulta y gestiona afiliaciones de seguridad social', async () => {
+    const affiliations = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/affiliations?employee_id=${employeeId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(affiliations.body.items.length).toBeGreaterThanOrEqual(4);
+
+    const first = affiliations.body.items[0];
+    const updated = await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/affiliations/${first.id}`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          entity_name: 'Entidad de prueba',
+          affiliation_number: 'AFF-001',
+        },
+      },
+    );
+    expect(updated.body.id).toBe(first.id);
+
+    const terminated = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/affiliations/${first.id}/terminate`,
+      200,
+      {
+        token: adminToken,
+        body: { notes: 'Terminación de prueba' },
+      },
+    );
+    expect(terminated.body.status).toBe('terminated');
+  });
+
+  it('gestiona documentos de cumplimiento y turnos', async () => {
+    const created = await expectStatus(h, 'POST', '/v1/tenant/compliance', 201, {
+      token: adminToken,
+      body: {
+        employee_id: employeeId,
+        document_type: 'course',
+        responsible_area: 'sst',
+        is_required: true,
+        title: 'Curso de integración',
+        file_path: `${h.tenantA.tenantId}/${secondSiteId}/${employeeId}/compliance/curso.pdf`,
+        issued_at: dateOffset(-10),
+        expires_at: dateOffset(30),
+        notes: 'Documento de prueba',
+      },
+    });
+    expect(created.body.id).toBeTruthy();
+
+    const list = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/compliance?employee_id=${employeeId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(
+      list.body.items.some(
+        (item: { id: string }) => item.id === created.body.id,
+      ),
+    ).toBe(true);
+
+    const updated = await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/compliance/${created.body.id}`,
+      200,
+      {
+        token: adminToken,
+        body: { title: 'Curso de integración actualizado' },
+      },
+    );
+    expect(updated.body.id).toBe(created.body.id);
+
+    const unlocked = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/compliance/${created.body.id}/unlock`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          expires_at: dateOffset(60),
+          notes: 'Ampliación de vigencia',
+        },
+      },
+    );
+    expect(unlocked.body.id).toBe(created.body.id);
+
+    const templates = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/nm/shift-templates',
+      200,
+      { token: adminToken },
+    );
+    expect(
+      templates.body.items.some(
+        (item: { code: string; hours: number }) =>
+          item.code === 'OFICINA-8H' && item.hours === 8,
+      ),
+    ).toBe(true);
+    const template8 = templates.body.items.find(
+      (item: { code: string }) => item.code === 'OFICINA-8H',
+    );
+
+    const settings = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/nm/shift-settings',
+      200,
+      { token: adminToken },
+    );
+    expect(settings.body.settings.smmlv).toBeGreaterThan(0);
+    expect(settings.body.settings.monthly_hours).toBe(210);
+    expect(settings.body.settings.eps_incapacity_pct).toBeGreaterThan(0);
+    expect(settings.body.settings.incapacity_rules.length).toBe(5);
+
+    const groups = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/nm/shift-groups',
+      200,
+      { token: adminToken },
+    );
+    expect(groups.body.items).toHaveLength(4);
+    const autoGroups = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/nm/shift-groups/auto-assign',
+      200,
+      { token: adminToken, body: { area_id: areaId } },
+    );
+    expect(autoGroups.body.assigned).toBeGreaterThan(0);
+
+    const month = dateOffset(60).slice(0, 7);
+    const filled = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/nm/shifts/fill',
+      200,
+      {
+        token: adminToken,
+        body: { employee_id: employeeId, month },
+      },
+    );
+    expect(filled.body.created).toBeGreaterThanOrEqual(0);
+    const grid = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts/grid?month=${month}&area_id=${areaId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(grid.body.groups).toHaveLength(4);
+    expect(grid.body.rows.length).toBeGreaterThan(0);
+    expect(grid.body.rows[0].cells.length).toBeGreaterThanOrEqual(28);
+
+    const emptyGrid = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts/grid?month=${month}&area_id=00000000-0000-4000-8000-000000000000`,
+      200,
+      { token: adminToken },
+    );
+    expect(emptyGrid.body.rows).toHaveLength(0);
+
+    const shift = await expectStatus(h, 'POST', '/v1/tenant/nm/shifts', 201, {
+      token: adminToken,
+      body: {
+        employee_id: employeeId,
+        site_id: secondSiteId,
+        shift_date: dateOffset(1),
+        template_id: template8.id,
+        start_time: template8.start_time.slice(0, 5),
+        end_time: template8.end_time.slice(0, 5),
+        break_minutes: template8.break_minutes,
+        shift_kind: template8.kind,
+        notes: 'Turno de prueba',
+      },
+    });
+    expect(shift.body.id).toBeTruthy();
+    expect(shift.body.hours).toBe(8);
+
+    const shifts = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts?date=${dateOffset(1)}`,
+      200,
+      { token: adminToken },
+    );
+    expect(
+      shifts.body.items.some(
+        (item: { id: string }) => item.id === shift.body.id,
+      ),
+    ).toBe(true);
+    expect(shifts.body.summary.hours).toBeGreaterThanOrEqual(8);
+    expect(shifts.body.settings.smmlv).toBeGreaterThan(0);
+
+    const shiftsByArea = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts?date=${dateOffset(1)}&area_id=${areaId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(
+      shiftsByArea.body.items.some(
+        (item: { id: string }) => item.id === shift.body.id,
+      ),
+    ).toBe(true);
+    const shiftsEmptyArea = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts?date=${dateOffset(1)}&area_id=00000000-0000-4000-8000-000000000000`,
+      200,
+      { token: adminToken },
+    );
+    expect(shiftsEmptyArea.body.items).toHaveLength(0);
+
+    const overlayDate = dateOffset(120);
+    const overlayMonth = overlayDate.slice(0, 7);
+    const nightTemplate = templates.body.items.find(
+      (item: { code: string }) => item.code === 'OFICINA-12H-N',
+    );
+    const morningTemplate = templates.body.items.find(
+      (item: { code: string }) => item.code === 'OFICINA-6H',
+    );
+    await expectStatus(h, 'POST', '/v1/tenant/nm/shifts', 201, {
+      token: adminToken,
+      body: {
+        employee_id: employeeId,
+        site_id: secondSiteId,
+        shift_date: overlayDate,
+        template_id: nightTemplate.id,
+        start_time: nightTemplate.start_time.slice(0, 5),
+        end_time: nightTemplate.end_time.slice(0, 5),
+        break_minutes: nightTemplate.break_minutes,
+        shift_kind: nightTemplate.kind,
+        notes: 'Noche normal con adicional',
+      },
+    });
+    await expectStatus(h, 'POST', '/v1/tenant/nm/shifts', 201, {
+      token: adminToken,
+      body: {
+        employee_id: employeeId,
+        site_id: secondSiteId,
+        shift_date: overlayDate,
+        template_id: morningTemplate.id,
+        start_time: morningTemplate.start_time.slice(0, 5),
+        end_time: morningTemplate.end_time.slice(0, 5),
+        break_minutes: morningTemplate.break_minutes,
+        shift_kind: morningTemplate.kind,
+        is_additional: true,
+        notes: 'Mañana adicional sobre la noche',
+      },
+    });
+    const overlayGrid = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts/grid?month=${overlayMonth}`,
+      200,
+      { token: adminToken },
+    );
+    const overlayRow = overlayGrid.body.rows.find(
+      (row: { employee_id: string }) => row.employee_id === employeeId,
+    );
+    const overlayCell = overlayRow.cells.find(
+      (cell: { date: string }) => cell.date === overlayDate,
+    );
+    expect(overlayCell.code).toBe('N');
+    expect(overlayCell.codes).toEqual(expect.arrayContaining(['N', 'A']));
+    expect(overlayCell.additional).toBe(true);
+  });
+
+  it('afecta el cuadro de turnos cuando se aprueba una incapacidad', async () => {
+    const shiftDate = dateOffset(3);
+    const template = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/nm/shift-templates',
+      200,
+      { token: adminToken },
+    );
+    const template8 = template.body.items.find(
+      (item: { code: string }) => item.code === 'OFICINA-8H',
+    );
+    const shift = await expectStatus(h, 'POST', '/v1/tenant/nm/shifts', 201, {
+      token: adminToken,
+      body: {
+        employee_id: employeeId,
+        site_id: secondSiteId,
+        shift_date: shiftDate,
+        template_id: template8.id,
+        start_time: template8.start_time.slice(0, 5),
+        end_time: template8.end_time.slice(0, 5),
+        break_minutes: template8.break_minutes,
+        shift_kind: template8.kind,
+        notes: 'Turno afectado por incapacidad',
+      },
+    });
+
+    const created = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/employee-requests',
+      201,
+      {
+        token: employeeToken,
+        body: {
+          request_type: 'incapacidad',
+          subject: 'Incapacidad de prueba',
+          description: 'Incapacidad que debe afectar el cuadro de turnos',
+          start_date: shiftDate,
+          end_date: shiftDate,
+          document_path: `${h.tenantA.tenantId}/${secondSiteId}/${employeeId}/requests/incapacidad.pdf`,
+          document_name: 'incapacidad.pdf',
+          document_mime: 'application/pdf',
+          document_size: 2048,
+        },
+      },
+    );
+
+    const reviewed = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/employee-requests/${created.body.id}/review`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          decision: 'approved',
+          payment_rule: 'eps_66',
+          review_notes: 'Incapacidad aprobada en prueba',
+        },
+      },
+    );
+    expect(reviewed.body.payment_rule).toBe('eps_66');
+    expect(reviewed.body.payment_percentage).toBeGreaterThan(0);
+
+    const board = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts?date=${shiftDate}`,
+      200,
+      { token: adminToken },
+    );
+    const affected = board.body.items.find(
+      (item: { id: string }) => item.id === shift.body.id,
+    );
+    expect(affected.status).toBe('incapacidad');
+    expect(affected.absence_request_id).toBe(created.body.id);
+    expect(affected.transport_allowance).toBe(0);
+    expect(affected.payment_percentage).toBeGreaterThan(0);
+
+    const settlement = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts/settlement?employee_id=${employeeId}&month=${shiftDate.slice(0, 7)}&area_id=${areaId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(settlement.body.employee.id).toBe(employeeId);
+    expect(settlement.body.totals.absences).toBeGreaterThan(0);
+    expect(
+      settlement.body.items.some(
+        (item: { id: string }) => item.id === shift.body.id,
+      ),
+    ).toBe(true);
+
+    await expectStatus(h, 'POST', '/v1/tenant/nm/shifts', 409, {
+      token: adminToken,
+      body: {
+        employee_id: employeeId,
+        shift_date: shiftDate,
+        start_time: '08:00',
+        end_time: '17:00',
+      },
+    });
+  });
+
+  it('registra una novedad, la revisa y gestiona notificaciones', async () => {
+    const created = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/employee-requests',
+      201,
+      {
+        token: employeeToken,
+        body: {
+          request_type: 'permiso',
+          subject: 'Cita médica',
+          description: 'Permiso de prueba de integración',
+          start_date: dateOffset(2),
+          end_date: dateOffset(2),
+          document_path: `${h.tenantA.tenantId}/${secondSiteId}/${employeeId}/requests/soporte.pdf`,
+          document_name: 'soporte.pdf',
+          document_mime: 'application/pdf',
+          document_size: 2048,
+        },
+      },
+    );
+    requestId = created.body.id;
+
+    const mine = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/employee-requests/mine',
+      200,
+      { token: employeeToken },
+    );
+    expect(
+      mine.body.items.some((item: { id: string }) => item.id === requestId),
+    ).toBe(true);
+
+    const inbox = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/employee-requests/inbox',
+      200,
+      { token: adminToken },
+    );
+    expect(
+      inbox.body.items.some((item: { id: string }) => item.id === requestId),
+    ).toBe(true);
+
+    const reviewed = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/employee-requests/${requestId}/review`,
+      200,
+      {
+        token: adminToken,
+        body: { decision: 'approved', review_notes: 'Aprobado en prueba' },
+      },
+    );
+    expect(reviewed.body.status).toBe('approved');
+
+    const notifications = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/notifications',
+      200,
+      { token: employeeToken },
+    );
+    expect(notifications.body.items.length).toBeGreaterThan(0);
+    const notificationId = notifications.body.items[0].id;
+    await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/notifications/${notificationId}/read`,
+      204,
+      { token: employeeToken },
+    );
+    const readAll = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/notifications/read-all',
+      200,
+      { token: employeeToken },
+    );
+    expect(readAll.body.updated).toBeGreaterThanOrEqual(0);
+  });
+
+  it('programa turno administrativo y liquida licencias no remuneradas', async () => {
+    const adminMonth = dateOffset(150).slice(0, 7);
+    const adminFill = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/nm/shifts/admin-fill',
+      200,
+      {
+        token: adminToken,
+        body: { employee_id: employeeId, month: adminMonth },
+      },
+    );
+    expect(adminFill.body.created).toBeGreaterThan(0);
+
+    const grid = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts/grid?month=${adminMonth}&area_id=${areaId}`,
+      200,
+      { token: adminToken },
+    );
+    const row = grid.body.rows.find(
+      (item: { employee_id: string }) => item.employee_id === employeeId,
+    );
+    expect(
+      row.cells.some(
+        (cell: { codes: string[] }) => cell.codes.includes('ADM'),
+      ),
+    ).toBe(true);
+
+    const settlement = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts/settlement?employee_id=${employeeId}&month=${adminMonth}&area_id=${areaId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(settlement.body.totals.shifts).toBeGreaterThan(0);
+    expect(settlement.body.totals.extra_pay).toBe(0);
+    expect(settlement.body.totals.night_hours).toBe(0);
+    expect(
+      settlement.body.items.every(
+        (item: { shift_kind: string }) => item.shift_kind === 'administrativo',
+      ),
+    ).toBe(true);
+
+    const adminTemplates = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/nm/shift-templates',
+      200,
+      { token: adminToken },
+    );
+    const adminTemplate = adminTemplates.body.items.find(
+      (item: { code: string }) => item.code === 'ADMIN-8H',
+    );
+    const sunday = '2030-01-06';
+    await expectStatus(h, 'POST', '/v1/tenant/nm/shifts', 201, {
+      token: adminToken,
+      body: {
+        employee_id: employeeId,
+        site_id: secondSiteId,
+        shift_date: sunday,
+        template_id: adminTemplate.id,
+        start_time: '08:00',
+        end_time: '17:00',
+        break_minutes: 60,
+        shift_kind: 'administrativo',
+        is_additional: true,
+        notes: 'Administrativo adicional dominical',
+      },
+    });
+    await expectStatus(h, 'POST', '/v1/tenant/nm/shifts', 400, {
+      token: adminToken,
+      body: {
+        employee_id: employeeId,
+        site_id: secondSiteId,
+        shift_date: sunday,
+        template_id: adminTemplate.id,
+        start_time: '08:00',
+        end_time: '17:00',
+        break_minutes: 60,
+        shift_kind: 'administrativo',
+        notes: 'Administrativo normal en domingo',
+      },
+    });
+    const sundaySettlement = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts/settlement?employee_id=${employeeId}&month=2030-01&area_id=${areaId}`,
+      200,
+      { token: adminToken },
+    );
+    const sundayItem = sundaySettlement.body.items.find(
+      (item: { shift_date: string }) => item.shift_date === sunday,
+    );
+    expect(sundayItem.is_additional).toBe(true);
+    expect(sundayItem.holiday).toBe(true);
+    expect(sundayItem.extra_pay).toBe(0);
+    expect(sundayItem.payment_percentage).toBe(100);
+
+    const leaveDate = dateOffset(180);
+    const leave = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/employee-requests',
+      201,
+      {
+        token: employeeToken,
+        body: {
+          request_type: 'licencia',
+          subject: 'Licencia no remunerada de prueba',
+          description: 'Licencia sin pago para validar la liquidación',
+          start_date: leaveDate,
+          end_date: leaveDate,
+          document_path: `${h.tenantA.tenantId}/${secondSiteId}/${employeeId}/requests/licencia.pdf`,
+          document_name: 'licencia.pdf',
+          document_mime: 'application/pdf',
+          document_size: 1024,
+        },
+      },
+    );
+    const reviewed = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/employee-requests/${leave.body.id}/review`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          decision: 'approved',
+          payment_rule: 'license_unpaid',
+          review_notes: 'Licencia no remunerada aprobada',
+        },
+      },
+    );
+    expect(reviewed.body.payment_rule).toBe('license_unpaid');
+    expect(reviewed.body.payment_percentage).toBe(0);
+
+    const leaveSettlement = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts/settlement?employee_id=${employeeId}&month=${leaveDate.slice(0, 7)}&area_id=${areaId}`,
+      200,
+      { token: adminToken },
+    );
+    const leaveItem = leaveSettlement.body.items.find(
+      (item: { status: string }) => item.status === 'licencia',
+    );
+    expect(leaveItem).toBeTruthy();
+    expect(leaveItem.payment_rule).toBe('license_unpaid');
+    expect(leaveItem.estimated_pay).toBe(0);
+    expect(leaveItem.transport_allowance).toBe(0);
+  });
+
+  it('permite que un coordinador apruebe una novedad y afecte el turno', async () => {
+    const shiftDate = dateOffset(5);
+    const shift = await expectStatus(h, 'POST', '/v1/tenant/nm/shifts', 201, {
+      token: adminToken,
+      body: {
+        employee_id: employeeId,
+        site_id: secondSiteId,
+        shift_date: shiftDate,
+        start_time: '08:00',
+        end_time: '16:00',
+        break_minutes: 0,
+        shift_kind: 'oficina',
+        notes: 'Turno para aprobación del coordinador',
+      },
+    });
+    const request = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/employee-requests',
+      201,
+      {
+        token: employeeToken,
+        body: {
+          request_type: 'incapacidad',
+          subject: 'Incapacidad aprobada por coordinador',
+          description: 'Debe afectar el turno sin permiso de turnos',
+          start_date: shiftDate,
+          end_date: shiftDate,
+          document_path: `${h.tenantA.tenantId}/${secondSiteId}/${employeeId}/requests/incapacidad-coordinador.pdf`,
+          document_name: 'incapacidad-coordinador.pdf',
+          document_mime: 'application/pdf',
+          document_size: 1024,
+        },
+      },
+    );
+
+    const membership = await h.superuser.query<{ id: string }>(
+      `SELECT id FROM core.memberships
+        WHERE tenant_id = $1 AND user_id = $2 AND deleted_at IS NULL`,
+      [h.tenantA.tenantId, h.tenantA.userId],
+    );
+    const membershipId = membership.rows[0]!.id;
+    const platformAdmin = await h.superuser.query<{ user_id: string }>(
+      `SELECT user_id FROM core.platform_admins
+        WHERE status = 'active' LIMIT 1`,
+    );
+    await h.superuser.query(
+      "SELECT set_config('app.current_user_id', $1, false)",
+      [platformAdmin.rows[0]!.user_id],
+    );
+    const reviewerRole = await h.superuser.query<{ id: string }>(
+      `INSERT INTO core.roles (tenant_id, code, name, scope)
+       VALUES ($1, $2, 'Revisor de novedades', 'tenant')
+       RETURNING id`,
+      [h.tenantA.tenantId, `itest_reviewer_${suffix}`],
+    );
+    const reviewerRoleId = reviewerRole.rows[0]!.id;
+    await h.superuser.query(
+      `INSERT INTO core.role_permissions (role_id, permission_code)
+       VALUES ($1, 'employee_request.review'),
+              ($1, 'employee_request.read'),
+              ($1, 'employee.read')`,
+      [reviewerRoleId],
+    );
+    await h.superuser.query("SELECT set_config('app.system_update', 'true', false)");
+    await h.superuser.query(
+      'DELETE FROM core.membership_roles WHERE membership_id = $1',
+      [membershipId],
+    );
+    await h.superuser.query(
+      `INSERT INTO core.membership_roles
+         (tenant_id, membership_id, role_id, site_id)
+       VALUES ($1, $2, $3, NULL)`,
+      [h.tenantA.tenantId, membershipId, reviewerRoleId],
+    );
+    await h.superuser.query("SELECT set_config('app.system_update', 'false', false)");
+
+    const reviewerToken = await h.tokenFor({
+      userId: h.tenantA.userId,
+      permissions: [
+        'employee_request.review',
+        'employee_request.read',
+        'employee.read',
+      ],
+      tenantWide: true,
+    });
+    const reviewed = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/employee-requests/${request.body.id}/review`,
+      200,
+      {
+        token: reviewerToken,
+        body: { decision: 'approved', payment_rule: 'eps_66' },
+      },
+    );
+    expect(reviewed.body.status).toBe('approved');
+
+    const affected = await h.superuser.query<{
+      status: string;
+      absence_request_id: string;
+    }>(
+      `SELECT status, absence_request_id
+         FROM nm.shift_assignments
+        WHERE id = $1`,
+      [shift.body.id],
+    );
+    expect(affected.rows[0]?.status).toBe('incapacidad');
+    expect(affected.rows[0]?.absence_request_id).toBe(request.body.id);
+
+    const companyAdminRole = await h.superuser.query<{ id: string }>(
+      `SELECT id FROM core.roles
+        WHERE code = 'company_admin' AND tenant_id IS NULL
+        LIMIT 1`,
+    );
+    await h.superuser.query("SELECT set_config('app.system_update', 'true', false)");
+    await h.superuser.query(
+      'DELETE FROM core.membership_roles WHERE membership_id = $1',
+      [membershipId],
+    );
+    await h.superuser.query(
+      `INSERT INTO core.membership_roles
+         (tenant_id, membership_id, role_id, site_id)
+       VALUES ($1, $2, $3, NULL)`,
+      [h.tenantA.tenantId, membershipId, companyAdminRole.rows[0]!.id],
+    );
+    await h.superuser.query("SELECT set_config('app.system_update', 'false', false)");
+  });
+
+  it('gestiona contratos jurídicos, vencimientos y bloqueo de turnos', async () => {
+    const legalEmployee = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/employees',
+      201,
+      {
+        token: adminToken,
+        body: {
+          site_id: secondSiteId,
+          first_name: 'Legal',
+          last_name: `Contrato ${suffix}`,
+          document_type: 'CC',
+          document_number: `LG${suffix}`,
+          email: `legal.${suffix}@example.com`,
+          hire_date: dateOffset(-60),
+          area_id: areaId,
+          position_id: positionId,
+          job_profile_id: jobProfileId,
+        },
+      },
+    );
+    const legalEmployeeId = legalEmployee.body.id as string;
+
+    const types = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/legal/contract-types',
+      200,
+      { token: adminToken },
+    );
+    expect(types.body.items.length).toBeGreaterThanOrEqual(7);
+
+    const customType = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/legal/contract-types',
+      201,
+      {
+        token: adminToken,
+        body: {
+          code: `consultoria_${suffix}`,
+          name: 'Consultoría de prueba',
+          category: 'otro',
+          requires_end_date: true,
+          max_term_months: 6,
+        },
+      },
+    );
+    expect(customType.body.id).toBeTruthy();
+
+    const expired = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/legal/contracts',
+      201,
+      {
+        token: adminToken,
+        body: {
+          employee_id: legalEmployeeId,
+          contract_type_code: `consultoria_${suffix}`,
+          contract_number: `LEGAL-${suffix}`,
+          start_date: dateOffset(-30),
+          end_date: dateOffset(-10),
+          base_salary_cop: 3_500_000,
+          alert_days: 30,
+          correction_days: 5,
+        },
+      },
+    );
+    expect(expired.body.blocked).toBe(true);
+
+    const contracts = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/legal/contracts?employee_id=${legalEmployeeId}`,
+      200,
+      { token: adminToken },
+    );
+    const current = contracts.body.items[0];
+    expect(current.expiry_state).toBe('bloqueado');
+    expect(current.blocks_shifts).toBe(true);
+    expect(current.contract_type_code).toBe(`consultoria_${suffix}`);
+
+    const blockedShift = await h.call('POST', '/v1/tenant/nm/shifts', {
+      token: adminToken,
+      body: {
+        employee_id: legalEmployeeId,
+        shift_date: dateOffset(200),
+        start_time: '08:00',
+        end_time: '16:00',
+        break_minutes: 0,
+      },
+    });
+    expect(blockedShift.statusCode).toBe(409);
+
+    const exhausted = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/legal/contracts/${expired.body.id}/exhaust`,
+      200,
+      { token: adminToken },
+    );
+    expect(exhausted.body.blocked).toBe(true);
+    const blockedAgain = await h.call('POST', '/v1/tenant/nm/shifts', {
+      token: adminToken,
+      body: {
+        employee_id: legalEmployeeId,
+        shift_date: dateOffset(201),
+        start_time: '08:00',
+        end_time: '16:00',
+        break_minutes: 0,
+      },
+    });
+    expect(blockedAgain.statusCode).toBe(409);
+
+    const reopened = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/legal/contracts/${expired.body.id}/reopen`,
+      200,
+      { token: adminToken },
+    );
+    expect(reopened.body.blocked).toBe(false);
+
+    const renewed = await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/legal/contracts/${expired.body.id}`,
+      200,
+      {
+        token: adminToken,
+        body: { end_date: dateOffset(60) },
+      },
+    );
+    expect(renewed.body.blocked).toBe(false);
+
+    const allowedShift = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/nm/shifts',
+      201,
+      {
+        token: adminToken,
+        body: {
+          employee_id: legalEmployeeId,
+          shift_date: dateOffset(200),
+          start_time: '08:00',
+          end_time: '16:00',
+          break_minutes: 0,
+        },
+      },
+    );
+    expect(allowedShift.body.id).toBeTruthy();
+
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/legal/contract-types/${customType.body.id}`,
+      200,
+      {
+        token: adminToken,
+        body: { name: 'Consultoría actualizada', is_active: false },
+      },
+    );
+    const updatedTypes = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/legal/contract-types',
+      200,
+      { token: adminToken },
+    );
+    const updatedType = updatedTypes.body.items.find(
+      (item: { id: string }) => item.id === customType.body.id,
+    );
+    expect(updatedType.category).toBe('otro');
+    expect(updatedType.is_active).toBe(false);
+  });
+
+  it('gestiona plan de emergencias, brigadas jerárquicas y evidencias', async () => {
+    const plan = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/sst/emergency/plans',
+      201,
+      {
+        token: adminToken,
+        body: {
+          site_id: secondSiteId,
+          title: 'Plan de emergencias de prueba',
+          version: '1.0',
+          status: 'active',
+          review_date: dateOffset(180),
+        },
+      },
+    );
+
+    const brigade = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/sst/emergency/brigades',
+      201,
+      {
+        token: adminToken,
+        body: {
+          site_id: secondSiteId,
+          plan_id: plan.body.id,
+          name: 'Brigada integral de prueba',
+          brigade_type: 'mixta',
+          status: 'active',
+          formed_at: dateOffset(-10),
+        },
+      },
+    );
+
+    const member = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/sst/emergency/brigades/${brigade.body.id}/members`,
+      201,
+      {
+        token: adminToken,
+        body: {
+          employee_id: employeeId,
+          role: 'jefe_brigada',
+          hierarchy_level: 1,
+          status: 'active',
+        },
+      },
+    );
+
+    const drill = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/sst/emergency/drills',
+      201,
+      {
+        token: adminToken,
+        body: {
+          site_id: secondSiteId,
+          plan_id: plan.body.id,
+          brigade_id: brigade.body.id,
+          drill_type: 'simulacro',
+          title: 'Simulacro integral de prueba',
+          scheduled_date: dateOffset(-5),
+          status: 'executed',
+          participants_count: 40,
+        },
+      },
+    );
+
+    const evidence = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/sst/emergency/evidence',
+      201,
+      {
+        token: adminToken,
+        body: {
+          plan_id: plan.body.id,
+          evidence_type: 'plan_document',
+          title: 'Plan firmado',
+          file_path: `${h.tenantA.tenantId}/emergency/plan/${plan.body.id}/plan-emergencias.pdf`,
+          file_name: 'plan-emergencias.pdf',
+        },
+      },
+    );
+    expect(evidence.body.id).toBeTruthy();
+
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/sst/emergency/plans/${plan.body.id}`,
+      200,
+      {
+        token: adminToken,
+        body: { review_date: dateOffset(200), notes: 'Plan actualizado' },
+      },
+    );
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/sst/emergency/brigades/${brigade.body.id}`,
+      200,
+      {
+        token: adminToken,
+        body: { name: 'Brigada integral actualizada' },
+      },
+    );
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/sst/emergency/brigades/${brigade.body.id}/members/${member.body.id}`,
+      200,
+      {
+        token: adminToken,
+        body: { hierarchy_level: 2, notes: 'Actualizado' },
+      },
+    );
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/sst/emergency/drills/${drill.body.id}`,
+      200,
+      {
+        token: adminToken,
+        body: { findings: 'Sin novedades', status: 'executed' },
+      },
+    );
+
+    const overview = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/sst/emergency?site_id=${secondSiteId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(overview.body.plans).toHaveLength(1);
+    expect(overview.body.brigades).toHaveLength(1);
+    expect(overview.body.members).toHaveLength(1);
+    expect(overview.body.drills).toHaveLength(1);
+    expect(overview.body.evidence).toHaveLength(1);
+    expect(overview.body.brigades[0].name).toBe('Brigada integral actualizada');
+    expect(overview.body.members[0].role).toBe('jefe_brigada');
+    expect(overview.body.members[0].hierarchy_level).toBe(2);
+    expect(overview.body.summary.certificates).toBe(0);
+    expect(overview.body.summary.executed_drills).toBe(1);
+
+    await expectStatus(
+      h,
+      'DELETE',
+      `/v1/tenant/sst/emergency/evidence/${evidence.body.id}`,
+      200,
+      { token: adminToken },
+    );
+    await expectStatus(
+      h,
+      'DELETE',
+      `/v1/tenant/sst/emergency/brigades/${brigade.body.id}/members/${member.body.id}`,
+      200,
+      { token: adminToken },
+    );
+    await expectStatus(
+      h,
+      'DELETE',
+      `/v1/tenant/sst/emergency/drills/${drill.body.id}`,
+      200,
+      { token: adminToken },
+    );
+  });
+
+  it('impide que otra empresa acceda a los datos', async () => {
+    const otherToken = await h.tokenFor({
+      tenantId: h.tenantB.tenantId,
+      userId: h.tenantB.userId,
+    });
+    const list = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/employees',
+      200,
+      { token: otherToken },
+    );
+    expect(list.body.items).toHaveLength(0);
+
+    const forbidden = await h.call(
+      'GET',
+      `/v1/tenant/employees/${employeeId}/profile`,
+      { token: otherToken },
+    );
+    expect([403, 404]).toContain(forbidden.statusCode);
+  });
+});

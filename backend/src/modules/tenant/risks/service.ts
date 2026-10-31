@@ -1,0 +1,510 @@
+import type { Pool, PoolClient } from 'pg';
+import { setTenantContext, withTransaction } from '../../../lib/db.js';
+import { AppError } from '../../../lib/errors.js';
+import { mapPostgresError } from '../../../lib/pg-errors.js';
+import type {
+  CreateRiskAssessmentInput,
+  CreateRiskControlInput,
+  UpdateRiskAssessmentInput,
+  UpdateRiskControlInput,
+} from './schemas.js';
+
+export interface RiskActor {
+  tenantId: string;
+  userId: string;
+  requestId: string;
+}
+
+interface AssessmentRow {
+  id: string;
+  site_id: string | null;
+  area_id: string | null;
+  position_id: string | null;
+  hazard_id: string;
+  hazard_code: string;
+  hazard_name: string;
+  factor: string;
+  area_name: string | null;
+  position_name: string | null;
+  site_name: string | null;
+  process: string | null;
+  task: string;
+  exposure_route: string | null;
+  workers_exposed: number;
+  probability: number;
+  consequence: number;
+  risk_score: number;
+  risk_level: string;
+  existing_controls: string | null;
+  evaluation_date: string;
+  review_date: string | null;
+  status: string;
+  notes: string | null;
+  control_count: number;
+}
+
+async function ctx(client: PoolClient, actor: RiskActor): Promise<void> {
+  await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
+}
+
+const assessmentSelect = `
+  SELECT r.id, r.site_id, r.area_id, r.position_id, r.hazard_id,
+         h.code AS hazard_code, h.name AS hazard_name, h.factor::text,
+         a.name AS area_name, p.name AS position_name, s.name AS site_name,
+         r.process, r.task, r.exposure_route, r.workers_exposed,
+         r.probability, r.consequence, r.risk_score, r.risk_level::text,
+         r.existing_controls, r.evaluation_date::text,
+         r.review_date::text, r.status, r.notes,
+         (SELECT count(*)::int FROM sst.risk_controls c
+            WHERE c.risk_assessment_id = r.id) AS control_count
+    FROM sst.risk_assessments r
+    JOIN sst.hazard_catalog h ON h.id = r.hazard_id
+    LEFT JOIN core.areas a ON a.id = r.area_id
+    LEFT JOIN core.positions p ON p.id = r.position_id
+    LEFT JOIN core.sites s ON s.id = r.site_id
+`;
+
+async function getAssessment(
+  client: PoolClient,
+  tenantId: string,
+  id: string,
+): Promise<AssessmentRow> {
+  const result = await client.query<AssessmentRow>(
+    `${assessmentSelect}
+      WHERE r.id = $1 AND r.tenant_id = $2 AND r.deleted_at IS NULL`,
+    [id, tenantId],
+  );
+  const row = result.rows[0];
+  if (!row) {
+    throw new AppError(
+      'risk_assessment_not_found',
+      'Evaluación de riesgo no encontrada',
+      404,
+    );
+  }
+  return row;
+}
+
+async function assertHazard(
+  client: PoolClient,
+  hazardId: string,
+): Promise<void> {
+  const result = await client.query<{ id: string }>(
+    `SELECT id FROM sst.hazard_catalog WHERE id = $1 AND is_active`,
+    [hazardId],
+  );
+  if (result.rowCount === 0) {
+    throw new AppError('bad_request', 'El peligro no existe o está inactivo', 400);
+  }
+}
+
+async function assertScope(
+  client: PoolClient,
+  tenantId: string,
+  areaId?: string | null,
+  positionId?: string | null,
+  siteId?: string | null,
+): Promise<void> {
+  if (areaId) {
+    const area = await client.query<{ id: string }>(
+      `SELECT id FROM core.areas
+        WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+      [areaId, tenantId],
+    );
+    if (area.rowCount === 0) {
+      throw new AppError('bad_request', 'El área no pertenece a la empresa', 400);
+    }
+  }
+  if (positionId) {
+    const position = await client.query<{ id: string }>(
+      `SELECT id FROM core.positions
+        WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+      [positionId, tenantId],
+    );
+    if (position.rowCount === 0) {
+      throw new AppError('bad_request', 'El cargo no pertenece a la empresa', 400);
+    }
+  }
+  if (siteId) {
+    const site = await client.query<{ id: string }>(
+      `SELECT id FROM core.sites
+        WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+      [siteId, tenantId],
+    );
+    if (site.rowCount === 0) {
+      throw new AppError('bad_request', 'La sede no pertenece a la empresa', 400);
+    }
+  }
+}
+
+export async function listRiskMatrix(
+  pool: Pool,
+  actor: RiskActor,
+  filters: {
+    areaId?: string;
+    positionId?: string;
+    level?: string;
+    factor?: string;
+    search?: string;
+  } = {},
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+
+      const levels = await client.query<{
+        level: string;
+        min_score: number;
+        max_score: number;
+        color: string;
+        interpretation: string | null;
+        requires_action: boolean;
+      }>(
+        `SELECT level::text, min_score, max_score, color, interpretation, requires_action
+           FROM sst.risk_matrix_levels
+          WHERE tenant_id = $1
+          ORDER BY min_score`,
+        [actor.tenantId],
+      );
+
+      const hazards = await client.query<{
+        id: string;
+        code: string;
+        name: string;
+        factor: string;
+        description: string | null;
+      }>(
+        `SELECT id, code, name, factor::text, description
+           FROM sst.hazard_catalog
+          WHERE is_active
+          ORDER BY factor, code`,
+      );
+
+      const params: unknown[] = [actor.tenantId];
+      const where = ['r.tenant_id = $1', 'r.deleted_at IS NULL'];
+      if (filters.areaId) {
+        params.push(filters.areaId);
+        where.push(`r.area_id = $${params.length}`);
+      }
+      if (filters.positionId) {
+        params.push(filters.positionId);
+        where.push(`r.position_id = $${params.length}`);
+      }
+      if (filters.level) {
+        params.push(filters.level);
+        where.push(`r.risk_level = $${params.length}::sst.risk_level`);
+      }
+      if (filters.factor) {
+        params.push(filters.factor);
+        where.push(`h.factor = $${params.length}::sst.risk_factor`);
+      }
+      if (filters.search) {
+        params.push(`%${filters.search}%`);
+        where.push(
+          `(h.name ILIKE $${params.length} OR r.task ILIKE $${params.length} OR r.process ILIKE $${params.length})`,
+        );
+      }
+
+      const assessments = await client.query<AssessmentRow>(
+        `${assessmentSelect}
+          WHERE ${where.join(' AND ')}
+          ORDER BY r.risk_score DESC, r.created_at DESC`,
+        params,
+      );
+
+      const summaryByLevel = (levels.rows.length > 0 ? levels.rows : []).map(
+        (level) => ({
+          level: level.level,
+          color: level.color,
+          count: assessments.rows.filter(
+            (assessment) => assessment.risk_level === level.level,
+          ).length,
+        }),
+      );
+      const summaryByFactor = Object.values(
+        assessments.rows.reduce<Record<string, { factor: string; count: number }>>(
+          (accumulator, assessment) => {
+            accumulator[assessment.factor] ??= {
+              factor: assessment.factor,
+              count: 0,
+            };
+            accumulator[assessment.factor]!.count += 1;
+            return accumulator;
+          },
+          {},
+        ),
+      );
+
+      return {
+        levels: levels.rows,
+        hazards: hazards.rows,
+        assessments: assessments.rows,
+        summary: {
+          total: assessments.rows.length,
+          by_level: summaryByLevel,
+          by_factor: summaryByFactor,
+        },
+      };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function createRiskAssessment(
+  pool: Pool,
+  actor: RiskActor,
+  input: CreateRiskAssessmentInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      await assertHazard(client, input.hazard_id);
+      await assertScope(
+        client,
+        actor.tenantId,
+        input.area_id,
+        input.position_id,
+        input.site_id,
+      );
+
+      const result = await client.query<{ id: string }>(
+        `INSERT INTO sst.risk_assessments (
+           tenant_id, site_id, area_id, position_id, hazard_id, process, task,
+           exposure_route, workers_exposed, probability, consequence,
+           existing_controls, evaluation_date, review_date, status, evaluated_by, notes
+         ) VALUES (
+           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+           COALESCE($13::date, current_date), $14::date, COALESCE($15, 'activo'),
+           $16, $17
+         ) RETURNING id`,
+        [
+          actor.tenantId,
+          input.site_id ?? null,
+          input.area_id ?? null,
+          input.position_id ?? null,
+          input.hazard_id,
+          input.process ?? null,
+          input.task,
+          input.exposure_route ?? null,
+          input.workers_exposed,
+          input.probability,
+          input.consequence,
+          input.existing_controls ?? null,
+          input.evaluation_date ?? null,
+          input.review_date ?? null,
+          input.status ?? 'activo',
+          actor.userId,
+          input.notes ?? null,
+        ],
+      );
+
+      return getAssessment(client, actor.tenantId, result.rows[0]!.id);
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function updateRiskAssessment(
+  pool: Pool,
+  actor: RiskActor,
+  id: string,
+  input: UpdateRiskAssessmentInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const existing = await getAssessment(client, actor.tenantId, id);
+      const merged = { ...existing, ...input };
+
+      await assertHazard(client, merged.hazard_id);
+      await assertScope(
+        client,
+        actor.tenantId,
+        merged.area_id,
+        merged.position_id,
+        merged.site_id,
+      );
+
+      await client.query(
+        `UPDATE sst.risk_assessments SET
+           site_id = $2, area_id = $3, position_id = $4, hazard_id = $5,
+           process = $6, task = $7, exposure_route = $8, workers_exposed = $9,
+           probability = $10, consequence = $11, existing_controls = $12,
+           evaluation_date = $13::date, review_date = $14::date,
+           status = $15, notes = $16, updated_at = now()
+         WHERE id = $1 AND tenant_id = $17`,
+        [
+          id,
+          merged.site_id,
+          merged.area_id,
+          merged.position_id,
+          merged.hazard_id,
+          merged.process,
+          merged.task,
+          merged.exposure_route,
+          merged.workers_exposed,
+          merged.probability,
+          merged.consequence,
+          merged.existing_controls,
+          merged.evaluation_date,
+          merged.review_date,
+          merged.status,
+          merged.notes,
+          actor.tenantId,
+        ],
+      );
+
+      return getAssessment(client, actor.tenantId, id);
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function deleteRiskAssessment(
+  pool: Pool,
+  actor: RiskActor,
+  id: string,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const result = await client.query(
+        `UPDATE sst.risk_assessments
+            SET deleted_at = now()
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [id, actor.tenantId],
+      );
+      if (result.rowCount === 0) {
+        throw new AppError(
+          'risk_assessment_not_found',
+          'Evaluación de riesgo no encontrada',
+          404,
+        );
+      }
+      return { ok: true };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function listRiskControls(
+  pool: Pool,
+  actor: RiskActor,
+  assessmentId: string,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      await getAssessment(client, actor.tenantId, assessmentId);
+      const result = await client.query(
+        `SELECT id, control_type::text, description, hierarchy_order,
+                responsible, due_date::text, status, evidence_path,
+                verified_at, created_at
+           FROM sst.risk_controls
+          WHERE tenant_id = $1 AND risk_assessment_id = $2
+          ORDER BY hierarchy_order, created_at`,
+        [actor.tenantId, assessmentId],
+      );
+      return { items: result.rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function createRiskControl(
+  pool: Pool,
+  actor: RiskActor,
+  assessmentId: string,
+  input: CreateRiskControlInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      await getAssessment(client, actor.tenantId, assessmentId);
+      const result = await client.query<{ id: string }>(
+        `INSERT INTO sst.risk_controls (
+           tenant_id, risk_assessment_id, control_type, description,
+           hierarchy_order, responsible, due_date, status, evidence_path
+         ) VALUES ($1, $2, $3::sst.control_type, $4, $5, $6, $7::date, COALESCE($8, 'pendiente'), $9)
+         RETURNING id`,
+        [
+          actor.tenantId,
+          assessmentId,
+          input.control_type,
+          input.description,
+          input.hierarchy_order,
+          input.responsible ?? null,
+          input.due_date ?? null,
+          input.status ?? 'pendiente',
+          input.evidence_path ?? null,
+        ],
+      );
+      return { id: result.rows[0]!.id };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function updateRiskControl(
+  pool: Pool,
+  actor: RiskActor,
+  controlId: string,
+  input: UpdateRiskControlInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const existing = await client.query<{
+        id: string;
+        risk_assessment_id: string;
+        control_type: string;
+        description: string;
+        hierarchy_order: number;
+        responsible: string | null;
+        due_date: string | null;
+        status: string;
+        evidence_path: string | null;
+      }>(
+        `SELECT id, risk_assessment_id, control_type::text, description,
+                hierarchy_order, responsible, due_date::text, status, evidence_path
+           FROM sst.risk_controls
+          WHERE id = $1 AND tenant_id = $2`,
+        [controlId, actor.tenantId],
+      );
+      const row = existing.rows[0];
+      if (!row) {
+        throw new AppError('not_found', 'Control no encontrado', 404);
+      }
+      const merged = { ...row, ...input };
+      await client.query(
+        `UPDATE sst.risk_controls SET
+           control_type = $2::sst.control_type, description = $3,
+           hierarchy_order = $4, responsible = $5, due_date = $6::date,
+           status = $7, evidence_path = $8,
+           verified_at = CASE WHEN $7 = 'verificado' THEN now() ELSE verified_at END,
+           updated_at = now()
+         WHERE id = $1 AND tenant_id = $9`,
+        [
+          controlId,
+          merged.control_type,
+          merged.description,
+          merged.hierarchy_order,
+          merged.responsible,
+          merged.due_date,
+          merged.status,
+          merged.evidence_path,
+          actor.tenantId,
+        ],
+      );
+      return { id: controlId };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}

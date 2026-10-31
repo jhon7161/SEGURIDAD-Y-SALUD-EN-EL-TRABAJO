@@ -1,0 +1,678 @@
+import type { Pool, PoolClient } from 'pg';
+import { setTenantContext, withTransaction } from '../../../lib/db.js';
+import { AppError } from '../../../lib/errors.js';
+import { mapPostgresError } from '../../../lib/pg-errors.js';
+import type {
+  CreateEmployeeRequestInput,
+  EmployeeRequestStatus,
+  EmployeeRequestType,
+  ListEmployeeRequestsQuery,
+  ReviewEmployeeRequestInput,
+} from './schemas.js';
+
+export interface EmployeeRequestActor {
+  tenantId: string;
+  userId: string;
+  requestId: string;
+}
+
+export interface EmployeeRequestRecord {
+  id: string;
+  tenant_id: string;
+  employee_id: string;
+  site_id: string;
+  request_type: EmployeeRequestType;
+  subject: string | null;
+  description: string | null;
+  start_date: string;
+  end_date: string | null;
+  document_path: string;
+  document_name: string;
+  document_mime: string | null;
+  document_size: number | null;
+  status: EmployeeRequestStatus;
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+  review_notes: string | null;
+  incapacity_origin: string | null;
+  payment_rule: string | null;
+  payment_percentage: number | null;
+  employee_name: string;
+  employee_document_type: string;
+  employee_document_number: string;
+  site_name: string | null;
+  job_profile_name: string | null;
+  is_own: boolean;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface EmployeeNotification {
+  id: string;
+  kind: string;
+  title: string;
+  message: string | null;
+  entity_type: string | null;
+  entity_id: string | null;
+  read_at: Date | null;
+  created_at: Date;
+}
+
+interface OwnEmployeeRow {
+  id: string;
+  site_id: string;
+  first_name: string;
+  last_name: string | null;
+  user_id: string | null;
+}
+
+interface RequestStatusRow {
+  id: string;
+  employee_id: string;
+  status: EmployeeRequestStatus;
+  request_type: EmployeeRequestType;
+  start_date: string;
+  end_date: string | null;
+}
+
+const REQUEST_TYPE_LABELS: Record<EmployeeRequestType, string> = {
+  incapacidad: 'Incapacidad',
+  licencia: 'Licencia',
+  permiso: 'Permiso',
+  vacaciones: 'Vacaciones',
+  otro: 'Novedad',
+};
+
+const REQUEST_SELECT = `er.id, er.tenant_id, er.employee_id, er.site_id,
+  er.request_type::text AS request_type,
+  er.subject, er.description,
+  er.start_date::text AS start_date,
+  er.end_date::text AS end_date,
+  er.document_path, er.document_name, er.document_mime,
+  er.document_size::int AS document_size,
+  er.status::text AS status,
+  er.reviewed_by, er.reviewed_at, er.review_notes,
+  er.incapacity_origin, er.payment_rule,
+  er.payment_percentage::float8,
+  er.created_at, er.updated_at,
+  btrim(e.first_name || ' ' || COALESCE(e.last_name, '')) AS employee_name,
+  e.document_type::text AS employee_document_type,
+  e.document_number AS employee_document_number,
+  s.name AS site_name,
+  jp.name AS job_profile_name,
+  (e.user_id = $2) AS is_own`;
+
+const REQUEST_FROM = `FROM hr.employee_requests er
+  JOIN hr.employees e ON e.id = er.employee_id
+  LEFT JOIN core.sites s ON s.id = er.site_id
+  LEFT JOIN hr.job_profiles jp
+    ON jp.id = e.job_profile_id AND jp.deleted_at IS NULL`;
+
+async function resolveOwnEmployee(
+  client: PoolClient,
+  actor: EmployeeRequestActor,
+): Promise<OwnEmployeeRow> {
+  const result = await client.query<OwnEmployeeRow>(
+    `SELECT e.id, e.site_id, e.first_name, e.last_name, e.user_id
+       FROM hr.employees e
+      WHERE e.tenant_id = $1
+        AND e.user_id = $2
+        AND e.deleted_at IS NULL
+      ORDER BY e.created_at
+      LIMIT 1`,
+    [actor.tenantId, actor.userId],
+  );
+
+  const employee = result.rows[0];
+  if (!employee) {
+    throw new AppError(
+      'not_found',
+      'Tu usuario no está vinculado a un colaborador de la empresa',
+      404,
+    );
+  }
+  return employee;
+}
+
+async function fetchRequest(
+  client: PoolClient,
+  tenantId: string,
+  requestId: string,
+  userId: string,
+): Promise<EmployeeRequestRecord> {
+  const result = await client.query<EmployeeRequestRecord>(
+    `SELECT ${REQUEST_SELECT}
+     ${REQUEST_FROM}
+     WHERE er.id = $1
+       AND er.tenant_id = $3
+       AND er.deleted_at IS NULL`,
+    [requestId, userId, tenantId],
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    throw new AppError('not_found', 'Novedad no encontrada', 404);
+  }
+  return row;
+}
+
+function formatDateRange(startDate: string, endDate: string | null): string {
+  if (!endDate || endDate === startDate) return startDate;
+  return `${startDate} al ${endDate}`;
+}
+
+async function notifyRequestCreated(
+  client: PoolClient,
+  actor: EmployeeRequestActor,
+  employee: OwnEmployeeRow,
+  input: CreateEmployeeRequestInput,
+  requestId: string,
+): Promise<void> {
+  const coordinator = await client.query<{ user_id: string | null }>(
+    'SELECT app.employee_coordinator_user($1) AS user_id',
+    [employee.id],
+  );
+  const coordinatorUserId = coordinator.rows[0]?.user_id ?? null;
+
+  let recipients: string[];
+  if (coordinatorUserId) {
+    recipients = [coordinatorUserId];
+  } else {
+    // Sin coordinador asignado: se alerta a los revisores de la empresa para
+    // que la novedad no quede sin respuesta.
+    const reviewers = await client.query<{ user_id: string }>(
+      'SELECT r.user_id FROM app.reviewer_user_ids($1) AS r(user_id)',
+      [actor.tenantId],
+    );
+    recipients = reviewers.rows.map((row) => row.user_id);
+  }
+
+  recipients = [...new Set(recipients)].filter(
+    (recipient) => recipient !== actor.userId,
+  );
+  if (recipients.length === 0) return;
+
+  const label = REQUEST_TYPE_LABELS[input.request_type];
+  const employeeName =
+    `${employee.first_name} ${employee.last_name ?? ''}`.trim();
+  const subject = input.subject ? ` "${input.subject}"` : '';
+
+  await client.query(
+    `INSERT INTO hr.notifications
+       (tenant_id, recipient_user_id, kind, title, message, entity_type,
+        entity_id)
+     SELECT $1, r.user_id, 'employee_request.created', $2, $3,
+            'employee_request', $4
+       FROM unnest($5::uuid[]) AS r(user_id)`,
+    [
+      actor.tenantId,
+      `Nueva novedad: ${label.toLowerCase()}`,
+      `${employeeName} reportó ${label.toLowerCase()}${subject} para el ${formatDateRange(input.start_date, input.end_date ?? null)}.`,
+      requestId,
+      recipients,
+    ],
+  );
+}
+
+export async function createEmployeeRequest(
+  pool: Pool,
+  input: CreateEmployeeRequestInput,
+  actor: EmployeeRequestActor,
+): Promise<EmployeeRequestRecord> {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+
+      const employee = await resolveOwnEmployee(client, actor);
+      const expectedPrefix = `${actor.tenantId}/${employee.site_id}/${employee.id}/requests/`;
+      if (!input.document_path.startsWith(expectedPrefix)) {
+        throw new AppError(
+          'bad_request',
+          'La ruta del documento no corresponde al colaborador',
+          400,
+        );
+      }
+
+      const inserted = await client.query<{ id: string }>(
+        `INSERT INTO hr.employee_requests
+           (tenant_id, employee_id, site_id, request_type, subject, description,
+            start_date, end_date, document_path, document_name, document_mime,
+            document_size, status)
+         VALUES (
+           $1, $2, $3, $4::app.employee_request_type, $5, $6, $7, $8, $9, $10,
+           $11, $12, 'pending'
+         )
+         RETURNING id`,
+        [
+          actor.tenantId,
+          employee.id,
+          employee.site_id,
+          input.request_type,
+          input.subject ?? null,
+          input.description ?? null,
+          input.start_date,
+          input.end_date ?? null,
+          input.document_path,
+          input.document_name,
+          input.document_mime,
+          input.document_size,
+        ],
+      );
+
+      const requestId = inserted.rows[0]!.id;
+      await notifyRequestCreated(client, actor, employee, input, requestId);
+
+      return fetchRequest(client, actor.tenantId, requestId, actor.userId);
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function listMyEmployeeRequests(
+  pool: Pool,
+  filters: ListEmployeeRequestsQuery,
+  actor: EmployeeRequestActor,
+): Promise<{ items: EmployeeRequestRecord[]; total: number }> {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+
+      const employee = await resolveOwnEmployee(client, actor);
+
+      const result = await client.query<EmployeeRequestRecord>(
+        `SELECT ${REQUEST_SELECT}
+         ${REQUEST_FROM}
+         WHERE er.tenant_id = $1
+           AND er.employee_id = $3
+           AND er.deleted_at IS NULL
+           AND ($4::app.employee_request_status IS NULL
+                OR er.status = $4::app.employee_request_status)
+           AND ($5::app.employee_request_type IS NULL
+                OR er.request_type = $5::app.employee_request_type)
+         ORDER BY er.created_at DESC`,
+        [
+          actor.tenantId,
+          actor.userId,
+          employee.id,
+          filters.status ?? null,
+          filters.request_type ?? null,
+        ],
+      );
+
+      return { items: result.rows, total: result.rows.length };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function listReviewInbox(
+  pool: Pool,
+  filters: ListEmployeeRequestsQuery,
+  actor: EmployeeRequestActor,
+): Promise<{ items: EmployeeRequestRecord[]; total: number }> {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+
+      const result = await client.query<EmployeeRequestRecord>(
+        `SELECT ${REQUEST_SELECT}
+         ${REQUEST_FROM}
+         WHERE er.tenant_id = $1
+           AND er.deleted_at IS NULL
+           AND ($3::app.employee_request_status IS NULL
+                OR er.status = $3::app.employee_request_status)
+           AND ($4::app.employee_request_type IS NULL
+                OR er.request_type = $4::app.employee_request_type)
+         ORDER BY
+           CASE WHEN er.status = 'pending' THEN 0 ELSE 1 END,
+           er.created_at DESC`,
+        [
+          actor.tenantId,
+          actor.userId,
+          filters.status ?? null,
+          filters.request_type ?? null,
+        ],
+      );
+
+      return { items: result.rows, total: result.rows.length };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function reviewEmployeeRequest(
+  pool: Pool,
+  requestId: string,
+  input: ReviewEmployeeRequestInput,
+  actor: EmployeeRequestActor,
+): Promise<EmployeeRequestRecord> {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+
+      const locked = await client.query<RequestStatusRow>(
+        `SELECT er.id, er.employee_id, er.status::text AS status,
+                er.request_type::text AS request_type,
+                er.start_date::text AS start_date,
+                er.end_date::text AS end_date
+           FROM hr.employee_requests er
+          WHERE er.id = $1
+            AND er.tenant_id = $2
+            AND er.deleted_at IS NULL
+          FOR UPDATE`,
+        [requestId, actor.tenantId],
+      );
+
+      const current = locked.rows[0];
+      if (!current) {
+        throw new AppError('not_found', 'Novedad no encontrada', 404);
+      }
+      if (current.status !== 'pending') {
+        throw new AppError(
+          'conflict',
+          'La novedad ya fue revisada por otro usuario',
+          409,
+        );
+      }
+
+      const updated = await client.query<{ id: string }>(
+        `UPDATE hr.employee_requests
+            SET status = $1::app.employee_request_status,
+                reviewed_by = $2,
+                reviewed_at = now(),
+                review_notes = $3,
+                updated_at = now()
+          WHERE id = $4
+            AND tenant_id = $5
+            AND status = 'pending'
+            AND deleted_at IS NULL
+          RETURNING id`,
+        [
+          input.decision,
+          actor.userId,
+          input.review_notes ?? null,
+          requestId,
+          actor.tenantId,
+        ],
+      );
+
+      if (!updated.rows[0]) {
+        throw new AppError(
+          'conflict',
+          'La novedad ya fue revisada por otro usuario',
+          409,
+        );
+      }
+
+      if (
+        input.decision === 'approved' &&
+        ['incapacidad', 'licencia', 'vacaciones', 'permiso'].includes(
+          current.request_type,
+        )
+      ) {
+        const settingsResult = await client.query<{
+          eps_incapacity_pct: number;
+          eps_incapacity_alt_pct: number;
+          arl_pct: number;
+          license_pct: number;
+          incapacity_rules: Array<{
+            from_day: number;
+            to_day: number | null;
+            percentage: number;
+          }>;
+        }>(
+          `SELECT eps_incapacity_pct::float8, eps_incapacity_alt_pct::float8,
+                  arl_pct::float8, license_pct::float8, incapacity_rules
+             FROM nm.shift_settings
+            WHERE tenant_id = $1`,
+          [actor.tenantId],
+        );
+        const settings = settingsResult.rows[0] ?? {
+          eps_incapacity_pct: 66.67,
+          eps_incapacity_alt_pct: 50,
+          arl_pct: 100,
+          license_pct: 100,
+          incapacity_rules: [],
+        };
+
+        let paymentRule = input.payment_rule ?? null;
+        if (current.request_type === 'incapacidad') {
+          if (
+            !paymentRule ||
+            !['eps_66', 'eps_50', 'arl_100'].includes(paymentRule)
+          ) {
+            paymentRule =
+              input.incapacity_origin === 'arl' ? 'arl_100' : 'eps_66';
+          }
+        } else if (
+          current.request_type === 'licencia' ||
+          current.request_type === 'permiso'
+        ) {
+          paymentRule =
+            paymentRule === 'license_unpaid'
+              ? 'license_unpaid'
+              : 'license_100';
+        } else {
+          paymentRule = 'license_100';
+        }
+        const firstIncapacityRule = settings.incapacity_rules.find(
+          (rule) => rule.from_day === 1,
+        );
+        const paymentPercentage =
+          paymentRule === 'license_unpaid'
+            ? 0
+            : paymentRule === 'eps_66' || paymentRule === 'eps_50'
+              ? (firstIncapacityRule?.percentage ?? settings.eps_incapacity_pct)
+              : paymentRule === 'arl_100'
+                ? settings.arl_pct
+                : settings.license_pct;
+        const incapacityOrigin =
+          paymentRule === 'arl_100'
+            ? 'arl'
+            : paymentRule === 'eps_66' || paymentRule === 'eps_50'
+              ? 'eps'
+              : input.incapacity_origin ?? null;
+
+        await client.query(
+          `UPDATE hr.employee_requests
+              SET payment_rule = $1,
+                  payment_percentage = $2,
+                  incapacity_origin = $3,
+                  updated_at = now()
+            WHERE id = $4 AND tenant_id = $5`,
+          [paymentRule, paymentPercentage, incapacityOrigin, requestId, actor.tenantId],
+        );
+
+        await client.query(
+          `UPDATE nm.shift_assignments
+              SET status = $3,
+                  absence_request_id = $4,
+                  absence_type = $5,
+                  updated_at = now()
+            WHERE tenant_id = $1
+              AND employee_id = $2
+              AND deleted_at IS NULL
+              AND shift_date BETWEEN $6::date AND COALESCE($7::date, $6::date)`,
+          [
+            actor.tenantId,
+            current.employee_id,
+            current.request_type,
+            requestId,
+            current.request_type,
+            current.start_date,
+            current.end_date,
+          ],
+        );
+      }
+
+      const request = await fetchRequest(
+        client,
+        actor.tenantId,
+        requestId,
+        actor.userId,
+      );
+
+      const employeeUser = await client.query<{ user_id: string | null }>(
+        'SELECT app.employee_user_id($1) AS user_id',
+        [current.employee_id],
+      );
+      const employeeUserId = employeeUser.rows[0]?.user_id ?? null;
+
+      if (employeeUserId) {
+        const label = REQUEST_TYPE_LABELS[request.request_type];
+        const approved = input.decision === 'approved';
+        const notes = input.review_notes ? ` Observación: ${input.review_notes}` : '';
+        await client.query(
+          `INSERT INTO hr.notifications
+             (tenant_id, recipient_user_id, kind, title, message, entity_type,
+              entity_id)
+           VALUES ($1, $2, $3, $4, $5, 'employee_request', $6)`,
+          [
+            actor.tenantId,
+            employeeUserId,
+            approved
+              ? 'employee_request.approved'
+              : 'employee_request.rejected',
+            approved
+              ? `Tu ${label.toLowerCase()} fue aprobada`
+              : `Tu ${label.toLowerCase()} fue rechazada`,
+            `${request.employee_name}: ${label.toLowerCase()} del ${formatDateRange(request.start_date, request.end_date)}.${notes}`,
+            requestId,
+          ],
+        );
+      }
+
+      return request;
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function listNotifications(
+  pool: Pool,
+  limit: number,
+  actor: EmployeeRequestActor,
+): Promise<{ items: EmployeeNotification[]; unread_count: number }> {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+
+      const items = await client.query<EmployeeNotification>(
+        `SELECT id, kind, title, message, entity_type, entity_id, read_at,
+                created_at
+           FROM hr.notifications
+          WHERE tenant_id = $1
+            AND recipient_user_id = $2
+          ORDER BY created_at DESC
+          LIMIT $3`,
+        [actor.tenantId, actor.userId, limit],
+      );
+
+      const unread = await client.query<{ count: number }>(
+        `SELECT count(*)::int AS count
+           FROM hr.notifications
+          WHERE tenant_id = $1
+            AND recipient_user_id = $2
+            AND read_at IS NULL`,
+        [actor.tenantId, actor.userId],
+      );
+
+      return {
+        items: items.rows,
+        unread_count: unread.rows[0]?.count ?? 0,
+      };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function markNotificationRead(
+  pool: Pool,
+  notificationId: string,
+  actor: EmployeeRequestActor,
+): Promise<void> {
+  try {
+    await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+
+      const result = await client.query(
+        `UPDATE hr.notifications
+            SET read_at = COALESCE(read_at, now())
+          WHERE id = $1
+            AND tenant_id = $2
+            AND recipient_user_id = $3`,
+        [notificationId, actor.tenantId, actor.userId],
+      );
+
+      if (result.rowCount === 0) {
+        throw new AppError('not_found', 'Notificación no encontrada', 404);
+      }
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function markAllNotificationsRead(
+  pool: Pool,
+  actor: EmployeeRequestActor,
+): Promise<{ updated: number }> {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+
+      const result = await client.query(
+        `UPDATE hr.notifications
+            SET read_at = now()
+          WHERE tenant_id = $1
+            AND recipient_user_id = $2
+            AND read_at IS NULL`,
+        [actor.tenantId, actor.userId],
+      );
+
+      return { updated: result.rowCount ?? 0 };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}

@@ -1,0 +1,131 @@
+import type { FastifyPluginAsync } from 'fastify';
+import {
+  createResponsibility,
+  createStandardEvidence,
+  deleteResponsibility,
+  deleteStandardEvidence,
+  listResponsibilities,
+  listStandardEvidence,
+  updateResponsibility,
+} from '../../modules/tenant/sst/standards-service.js';
+import {
+  createResponsibilitySchema,
+  createStandardEvidenceSchema,
+  responsibilityParamsSchema,
+  responsibilityQuerySchema,
+  standardEvidenceParamsSchema,
+  standardEvidenceQuerySchema,
+  updateResponsibilitySchema,
+} from '../../modules/tenant/sst/standards-schemas.js';
+import { tenantContext, tenantDbGuard } from './guards.js';
+
+const sstStandardsRoutes: FastifyPluginAsync = async (app) => {
+  app.get(
+    '/sst/standard-evidence',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const query = standardEvidenceQuerySchema.parse(request.query);
+      const ctx = tenantContext(request);
+      const result = await listStandardEvidence(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        query.standard_code,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/standard-evidence',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = createStandardEvidenceSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createStandardEvidence(app.db, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        requestId: ctx.requestId,
+      }, input);
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.delete(
+    '/sst/standard-evidence/:id',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = standardEvidenceParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await deleteStandardEvidence(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.get(
+    '/sst/responsibilities',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const query = responsibilityQuerySchema.parse(request.query);
+      const ctx = tenantContext(request);
+      const result = await listResponsibilities(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        { standardCode: query.standard_code, audience: query.audience },
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/responsibilities',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = createResponsibilitySchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createResponsibility(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        input,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.patch(
+    '/sst/responsibilities/:id',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = responsibilityParamsSchema.parse(request.params);
+      const input = updateResponsibilitySchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await updateResponsibility(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+        input,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.delete(
+    '/sst/responsibilities/:id',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = responsibilityParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await deleteResponsibility(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+      );
+      return reply.send(result);
+    },
+  );
+};
+
+export default sstStandardsRoutes;

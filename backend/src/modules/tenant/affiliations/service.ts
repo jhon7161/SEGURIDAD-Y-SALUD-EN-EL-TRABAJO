@@ -1,0 +1,136 @@
+import type { Pool } from 'pg';
+import { setTenantContext, withTransaction } from '../../../lib/db.js';
+import { AppError } from '../../../lib/errors.js';
+import { mapPostgresError } from '../../../lib/pg-errors.js';
+import type {
+  TerminateAffiliationInput,
+  UpdateAffiliationInput,
+} from './schemas.js';
+
+export interface AffiliationActor {
+  tenantId: string;
+  userId: string;
+  requestId: string;
+}
+
+async function ctx(client: import('pg').PoolClient, actor: AffiliationActor) {
+  await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
+}
+
+export async function listAffiliations(
+  pool: Pool,
+  actor: AffiliationActor,
+  filters: { employeeId?: string; status?: string } = {},
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const params: unknown[] = [actor.tenantId];
+      const where = ['a.tenant_id = $1', 'a.deleted_at IS NULL'];
+      if (filters.employeeId) {
+        params.push(filters.employeeId);
+        where.push(`a.employee_id = $${params.length}`);
+      }
+      if (filters.status) {
+        params.push(filters.status);
+        where.push(`a.status = $${params.length}::app.affiliation_status`);
+      }
+      const r = await client.query(
+        `SELECT a.id, a.employee_id,
+                e.first_name || ' ' || COALESCE(e.last_name, '') AS employee_name,
+                e.document_number, e.email::text AS email,
+                a.contract_id, c.contract_number,
+                a.entity_type::text AS entity_type,
+                a.entity_name, a.affiliation_number,
+                a.start_date, a.end_date, a.status::text AS status,
+                a.disaffiliation_due_date, a.document_path, a.notes
+           FROM hr.social_security_affiliations a
+           JOIN hr.employees e ON e.id = a.employee_id
+           LEFT JOIN hr.contracts c ON c.id = a.contract_id
+          WHERE ${where.join(' AND ')}
+          ORDER BY e.first_name, a.entity_type`,
+        params,
+      );
+      return { items: r.rows };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+export async function updateAffiliation(
+  pool: Pool,
+  actor: AffiliationActor,
+  id: string,
+  input: UpdateAffiliationInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const fields: string[] = [];
+      const vals: unknown[] = [];
+      let i = 1;
+      for (const key of ['entity_name', 'affiliation_number', 'notes'] as const) {
+        if (input[key] !== undefined) {
+          fields.push(`${key} = $${i++}`);
+          vals.push(input[key]);
+        }
+      }
+      if (input.start_date !== undefined) {
+        fields.push(`start_date = $${i++}`);
+        vals.push(input.start_date);
+      }
+      if (input.end_date !== undefined) {
+        fields.push(`end_date = $${i++}`);
+        vals.push(input.end_date);
+        fields.push(
+          `status = CASE WHEN $${i}::date IS NOT NULL AND $${i}::date <= current_date THEN 'pending_disaffiliation'::app.affiliation_status ELSE status END`,
+        );
+        fields.push(`disaffiliation_due_date = $${i}::date`);
+        i += 1;
+        vals.push(input.end_date);
+      }
+      if (fields.length === 0) {
+        throw new AppError('bad_request', 'Sin campos para actualizar', 400);
+      }
+      vals.push(id, actor.tenantId);
+      const r = await client.query(
+        `UPDATE hr.social_security_affiliations
+            SET ${fields.join(', ')}, updated_at = now()
+          WHERE id = $${i++} AND tenant_id = $${i} AND deleted_at IS NULL
+          RETURNING id`,
+        vals,
+      );
+      if (r.rowCount === 0) {
+        throw new AppError('not_found', 'Afiliación no encontrada', 404);
+      }
+      return { id: r.rows[0].id };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+export async function terminateAffiliation(
+  pool: Pool,
+  actor: AffiliationActor,
+  id: string,
+  input: TerminateAffiliationInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const r = await client.query(
+        `UPDATE hr.social_security_affiliations
+            SET status = 'terminated'::app.affiliation_status,
+                end_date = COALESCE($1::date, end_date, current_date),
+                disaffiliation_due_date = COALESCE($1::date, current_date),
+                notes = COALESCE($2, notes),
+                updated_at = now()
+          WHERE id = $3 AND tenant_id = $4 AND deleted_at IS NULL
+          RETURNING id`,
+        [input.end_date ?? null, input.notes ?? null, id, actor.tenantId],
+      );
+      if (r.rowCount === 0) {
+        throw new AppError('not_found', 'Afiliación no encontrada', 404);
+      }
+      return { id: r.rows[0].id, status: 'terminated' };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}

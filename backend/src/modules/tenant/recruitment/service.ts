@@ -1,0 +1,769 @@
+import type { Pool, PoolClient } from 'pg';
+import { setTenantContext, withTransaction } from '../../../lib/db.js';
+import { AppError } from '../../../lib/errors.js';
+import { mapPostgresError } from '../../../lib/pg-errors.js';
+import { assertTenantStoragePath } from '../../../lib/storage-path.js';
+import type {
+  CreateRequisitionInput,
+  UpdateRequisitionInput,
+  CreateVacancyInput,
+  ApplyInput,
+  DecisionInput,
+  StageInput,
+  UpdateStageInput,
+  HireInput,
+} from './schemas.js';
+
+export interface RecruitmentActor {
+  tenantId: string;
+  userId: string;
+  requestId: string;
+}
+
+function ctx(client: PoolClient, actor: RecruitmentActor) {
+  return setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
+}
+
+// ---------- Requisitions ----------
+export async function listRequisitions(pool: Pool, actor: RecruitmentActor) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const r = await client.query(
+        `SELECT r.id, r.title, r.status::text AS status,
+                r.site_id, s.name AS site_name,
+                r.area_id, a.name AS area_name,
+                r.position_id, p.name AS position_name,
+                r.positions_requested, r.need_type::text AS need_type,
+                r.requested_date, r.salary_min, r.salary_max, r.created_at,
+                COALESCE(n.required_count, 0) AS required_count,
+                COALESCE(emp.current_count, 0) AS current_count,
+                GREATEST(
+                  COALESCE(n.required_count, 0) - COALESCE(emp.current_count, 0),
+                  0
+                ) AS deficit
+           FROM hr.job_requisitions r
+           JOIN core.sites s ON s.id = r.site_id
+           LEFT JOIN core.areas a ON a.id = r.area_id
+           LEFT JOIN core.positions p ON p.id = r.position_id
+           LEFT JOIN core.area_position_needs n
+             ON n.area_id = r.area_id AND n.position_id = r.position_id
+            AND n.deleted_at IS NULL
+           LEFT JOIN LATERAL (
+             SELECT count(*)::int AS current_count
+               FROM hr.employees e
+              WHERE e.tenant_id = r.tenant_id
+                AND e.area_id = r.area_id
+                AND e.position_id = r.position_id
+                AND e.deleted_at IS NULL
+                AND e.employment_status = 'active'
+           ) emp ON true
+          WHERE r.tenant_id = $1 AND r.deleted_at IS NULL
+          ORDER BY r.created_at DESC`,
+        [actor.tenantId],
+      );
+      return { items: r.rows };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+export async function createRequisition(pool: Pool, actor: RecruitmentActor, input: CreateRequisitionInput) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const area = await client.query<{ id: string }>(
+        `SELECT id FROM core.areas
+          WHERE id = $1 AND tenant_id = $2 AND site_id = $3 AND deleted_at IS NULL`,
+        [input.area_id, actor.tenantId, input.site_id],
+      );
+      if (area.rowCount === 0) {
+        throw new AppError('bad_request', 'El área no pertenece a la sede indicada', 400);
+      }
+      const position = await client.query<{ id: string }>(
+        `SELECT id FROM core.positions
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [input.position_id, actor.tenantId],
+      );
+      if (position.rowCount === 0) {
+        throw new AppError('bad_request', 'El cargo no existe en la empresa', 400);
+      }
+      const r = await client.query<{ id: string }>(
+        `INSERT INTO hr.job_requisitions
+           (tenant_id, site_id, area_id, position_id, job_profile_id, title,
+            description, positions_requested, need_type, requested_date,
+            salary_min, salary_max, justification, requested_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::app.need_type,$10,$11,$12,$13,$14)
+         RETURNING id`,
+        [actor.tenantId, input.site_id, input.area_id, input.position_id,
+         input.job_profile_id ?? null, input.title, input.description ?? null,
+         input.positions_requested, input.need_type,
+         input.requested_date ?? null, input.salary_min ?? null,
+         input.salary_max ?? null, input.justification ?? null, actor.userId],
+      );
+      return { id: r.rows[0]!.id };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+export async function updateRequisition(pool: Pool, actor: RecruitmentActor, id: string, input: UpdateRequisitionInput) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const fields: string[] = [];
+      const vals: unknown[] = [];
+      let i = 1;
+      if (input.title !== undefined) { fields.push(`title = $${i++}`); vals.push(input.title); }
+      if (input.description !== undefined) { fields.push(`description = $${i++}`); vals.push(input.description); }
+      if (input.salary_min !== undefined) { fields.push(`salary_min = $${i++}`); vals.push(input.salary_min); }
+      if (input.salary_max !== undefined) { fields.push(`salary_max = $${i++}`); vals.push(input.salary_max); }
+      if (input.justification !== undefined) { fields.push(`justification = $${i++}`); vals.push(input.justification); }
+      if (fields.length === 0) throw new AppError('bad_request', 'Sin campos', 400);
+      vals.push(id, actor.tenantId);
+      const r = await client.query(
+        `UPDATE hr.job_requisitions SET ${fields.join(', ')}, updated_at = now()
+          WHERE id = $${i++} AND tenant_id = $${i} AND deleted_at IS NULL
+          RETURNING id`,
+        vals,
+      );
+      if (r.rowCount === 0) throw new AppError('not_found', 'Requisición no encontrada', 404);
+      return { id: r.rows[0].id };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 63) || 'vacante';
+}
+
+export async function approveRequisition(pool: Pool, actor: RecruitmentActor, id: string, approve: boolean, reason?: string | null) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const current = await client.query<{ status: string }>(
+        `SELECT status::text AS status FROM hr.job_requisitions
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [id, actor.tenantId],
+      );
+      if (current.rowCount === 0) throw new AppError('not_found', 'Requisición no encontrada', 404);
+      const currentStatus = current.rows[0]!.status;
+      if (!['draft', 'pending_approval'].includes(currentStatus)) {
+        throw new AppError('conflict', 'La requisición ya fue procesada', 409);
+      }
+      const status = approve ? 'approved' : 'rejected';
+      const r = await client.query<{ id: string; title: string }>(
+        `UPDATE hr.job_requisitions
+            SET status = $1::app.requisition_status,
+                approved_by = $2,
+                approved_at = now(),
+                updated_at = now()
+          WHERE id = $3 AND tenant_id = $4 AND deleted_at IS NULL
+          RETURNING id, title`,
+        [status, actor.userId, id, actor.tenantId],
+      );
+      if (r.rowCount === 0) throw new AppError('not_found', 'Requisición no encontrada', 404);
+      const req = r.rows[0]!;
+
+      let vacancyId: string | null = null;
+      if (approve) {
+        // Generar slug único
+        let slug = slugify(req.title);
+        const exists = await client.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM hr.vacancies WHERE tenant_id = $1 AND slug = $2`,
+          [actor.tenantId, slug],
+        );
+        if (Number(exists.rows[0]?.n ?? 0) > 0) {
+          slug = `${slug}-${Date.now().toString(36)}`;
+        }
+        const v = await client.query<{ id: string }>(
+          `INSERT INTO hr.vacancies (tenant_id, requisition_id, slug, title, status, created_by)
+           VALUES ($1,$2,$3,$4,'draft',$5)
+           RETURNING id`,
+          [actor.tenantId, id, slug, req.title, actor.userId],
+        );
+        vacancyId = v.rows[0]!.id;
+      }
+      return { id: req.id, status, vacancy_id: vacancyId };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+// ---------- Vacancies ----------
+export async function listVacancies(pool: Pool, actor: RecruitmentActor) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const r = await client.query(
+        `SELECT id, slug, title, status::text AS status, published_at, closes_at
+           FROM hr.vacancies
+          WHERE tenant_id = $1 AND deleted_at IS NULL
+          ORDER BY created_at DESC`,
+        [actor.tenantId],
+      );
+      return { items: r.rows };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+export async function createVacancy(pool: Pool, actor: RecruitmentActor, input: CreateVacancyInput) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const r = await client.query<{ id: string }>(
+        `INSERT INTO hr.vacancies
+           (tenant_id, requisition_id, slug, title, description, requirements, benefits, closes_at, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         RETURNING id`,
+        [actor.tenantId, input.requisition_id ?? null, input.slug, input.title,
+         input.description ?? null, input.requirements ?? null, input.benefits ?? null,
+         input.closes_at ?? null, actor.userId],
+      );
+      return { id: r.rows[0]!.id };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+export async function publishVacancy(pool: Pool, actor: RecruitmentActor, id: string, publish: boolean) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const status = publish ? 'published' : 'draft';
+      const r = await client.query(
+        `UPDATE hr.vacancies
+            SET status = $1::app.vacancy_status,
+                published_at = CASE WHEN $1 = 'published' THEN now() ELSE published_at END,
+                updated_at = now()
+          WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL
+          RETURNING id`,
+        [status, id, actor.tenantId],
+      );
+      if (r.rowCount === 0) throw new AppError('not_found', 'Vacante no encontrada', 404);
+      return { id: r.rows[0].id, status };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+// ---------- Public vacancies ----------
+export async function listPublicVacancies(pool: Pool, slug: string) {
+  const r = await pool.query(
+    `SELECT * FROM public.vacancies WHERE tenant_slug = $1`,
+    [slug],
+  );
+  return { items: r.rows };
+}
+
+// ---------- Candidates & Applications ----------
+export async function listApplications(pool: Pool, actor: RecruitmentActor, vacancyId?: string) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const r = await client.query(
+        `SELECT a.id, a.status::text AS status, a.applied_at,
+                c.full_name, c.email, c.phone, a.vacancy_id,
+                c.document_type::text AS document_type, c.document_number,
+                c.first_name, c.last_name,
+                tn.display_name AS company_name,
+                v.title AS vacancy_title,
+                rq.site_id, s.name AS site_name,
+                rq.area_id, ar.name AS area_name,
+                rq.position_id, p.name AS position_name,
+                p.risk_level::text AS position_risk_level,
+                (
+                  SELECT count(*)::int
+                    FROM sst.risk_assessments ra
+                   WHERE ra.tenant_id = a.tenant_id
+                     AND ra.position_id = rq.position_id
+                     AND ra.deleted_at IS NULL
+                     AND ra.status IN ('activo', 'revisado')
+                ) AS position_risk_count,
+                rq.job_profile_id, jp.name AS job_profile_name,
+                ni.scheduled_at::text AS next_interview_at,
+                ni.platform AS next_interview_platform,
+                ni.meeting_url AS next_interview_url,
+                ni.status AS next_interview_status
+           FROM hr.applications a
+           JOIN hr.candidates c ON c.id = a.candidate_id
+           JOIN hr.vacancies v ON v.id = a.vacancy_id
+           JOIN core.tenants tn ON tn.id = a.tenant_id
+           LEFT JOIN hr.job_requisitions rq ON rq.id = v.requisition_id
+           LEFT JOIN core.sites s ON s.id = rq.site_id
+           LEFT JOIN core.areas ar ON ar.id = rq.area_id AND ar.deleted_at IS NULL
+           LEFT JOIN core.positions p ON p.id = rq.position_id AND p.deleted_at IS NULL
+           LEFT JOIN hr.job_profiles jp ON jp.id = rq.job_profile_id AND jp.deleted_at IS NULL
+           LEFT JOIN LATERAL (
+             SELECT i.scheduled_at, i.platform, i.meeting_url, i.status
+               FROM hr.selection_interviews i
+              WHERE i.application_id = a.id
+                AND i.tenant_id = a.tenant_id
+                AND i.deleted_at IS NULL
+                AND i.status = 'scheduled'
+              ORDER BY i.scheduled_at ASC
+              LIMIT 1
+           ) ni ON true
+          WHERE a.tenant_id = $1 ${vacancyId ? 'AND a.vacancy_id = $2' : ''}
+            AND a.deleted_at IS NULL
+            AND a.status NOT IN ('rejected','hired')
+          ORDER BY a.applied_at DESC`,
+        vacancyId ? [actor.tenantId, vacancyId] : [actor.tenantId],
+      );
+      return { items: r.rows };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+export async function applyToVacancy(pool: Pool, slug: string, vacancySlug: string, input: ApplyInput) {
+  try {
+    const fullName =
+      input.full_name?.trim() ||
+      `${input.first_name} ${input.last_name}`.trim();
+    const r = await pool.query<{ apply_to_vacancy: string }>(
+      `SELECT app.apply_to_vacancy($1,$2,$3,$4,$5,$6,$7::app.document_type,$8,$9,$10) AS apply_to_vacancy`,
+      [
+        slug,
+        vacancySlug,
+        fullName,
+        input.email,
+        input.phone ?? null,
+        input.resume_path ?? null,
+        input.document_type,
+        input.document_number,
+        input.first_name,
+        input.last_name,
+      ],
+    );
+    return { id: r.rows[0]!.apply_to_vacancy };
+  } catch (e) {
+    const msg = (e as { message?: string })?.message ?? '';
+    if (msg.includes('tenant_not_found')) throw new AppError('not_found', 'Empresa no encontrada', 404);
+    if (msg.includes('vacancy_not_found')) throw new AppError('not_found', 'Vacante no encontrada', 404);
+    if (msg.includes('duplicate_application') || (e as { code?: string })?.code === '23505') {
+      throw new AppError('conflict', 'Ya te postulaste a esta vacante', 409);
+    }
+    throw mapPostgresError(e);
+  }
+}
+
+// ---------- Selection ----------
+export async function addStage(pool: Pool, actor: RecruitmentActor, applicationId: string, input: StageInput) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const app = await client.query<{ id: string }>(
+        `SELECT id FROM hr.applications WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [applicationId, actor.tenantId],
+      );
+      if (app.rowCount === 0) throw new AppError('not_found', 'Postulación no encontrada', 404);
+      if (input.evidence_path) {
+        assertTenantStoragePath(
+          actor.tenantId,
+          input.evidence_path,
+          `${actor.tenantId}/recruitment/${applicationId}/`,
+        );
+      }
+      const r = await client.query<{ id: string }>(
+        `INSERT INTO hr.selection_stages
+           (tenant_id, application_id, stage_name, stage_type, stage_order,
+            status, score, scheduled_at, completed_at, evidence_path,
+            evidence_name, notes, metadata, reviewer_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::timestamptz,$9::timestamptz,
+                 $10,$11,$12,$13::jsonb,$14)
+         RETURNING id`,
+        [
+          actor.tenantId,
+          applicationId,
+          input.stage_name,
+          input.stage_type ?? 'other',
+          input.stage_order ?? 0,
+          input.status ?? 'pending',
+          input.score ?? null,
+          input.scheduled_at ?? null,
+          input.completed_at ?? null,
+          input.evidence_path ?? null,
+          input.evidence_name ?? null,
+          input.notes ?? null,
+          JSON.stringify(input.metadata ?? {}),
+          actor.userId,
+        ],
+      );
+      return { id: r.rows[0]!.id };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+export async function listApplicationStages(
+  pool: Pool,
+  actor: RecruitmentActor,
+  applicationId: string,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const application = await client.query(
+        `SELECT 1 FROM hr.applications
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [applicationId, actor.tenantId],
+      );
+      if (application.rowCount === 0) {
+        throw new AppError('not_found', 'Postulación no encontrada', 404);
+      }
+      const result = await client.query(
+        `SELECT s.id, s.stage_name, s.stage_type, s.stage_order,
+                s.status, s.score::float8, s.scheduled_at::text,
+                s.completed_at::text, s.evidence_path, s.evidence_name,
+                s.notes, s.metadata, s.reviewer_id,
+                coalesce(m.full_name, m.email) AS reviewer_name,
+                s.created_at::text, s.updated_at::text
+           FROM hr.selection_stages s
+           LEFT JOIN core.memberships m
+             ON m.user_id = s.reviewer_id AND m.tenant_id = s.tenant_id
+          WHERE s.tenant_id = $1 AND s.application_id = $2
+          ORDER BY s.stage_order, s.created_at`,
+        [actor.tenantId, applicationId],
+      );
+      return { items: result.rows };
+    });
+  } catch (e) {
+    throw mapPostgresError(e);
+  }
+}
+
+export async function updateStage(
+  pool: Pool,
+  actor: RecruitmentActor,
+  stageId: string,
+  input: UpdateStageInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const current = await client.query<{
+        id: string;
+        application_id: string;
+        stage_name: string;
+        stage_type: string;
+        stage_order: number;
+        status: string;
+        score: number | null;
+        scheduled_at: string | null;
+        completed_at: string | null;
+        evidence_path: string | null;
+        evidence_name: string | null;
+        notes: string | null;
+        metadata: Record<string, unknown>;
+      }>(
+        `SELECT id, application_id, stage_name, stage_type, stage_order, status,
+                score::float8, scheduled_at::text, completed_at::text,
+                evidence_path, evidence_name, notes, metadata
+           FROM hr.selection_stages
+          WHERE id = $1 AND tenant_id = $2`,
+        [stageId, actor.tenantId],
+      );
+      const row = current.rows[0];
+      if (!row) {
+        throw new AppError('not_found', 'Etapa no encontrada', 404);
+      }
+      if (input.evidence_path) {
+        assertTenantStoragePath(
+          actor.tenantId,
+          input.evidence_path,
+          `${actor.tenantId}/recruitment/${row.application_id}/`,
+        );
+      }
+      const merged = { ...row, ...input };
+      await client.query(
+        `UPDATE hr.selection_stages
+            SET stage_name = $3,
+                stage_type = $4,
+                stage_order = $5,
+                status = $6,
+                score = $7,
+                scheduled_at = $8::timestamptz,
+                completed_at = $9::timestamptz,
+                evidence_path = $10,
+                evidence_name = $11,
+                notes = $12,
+                metadata = $13::jsonb,
+                reviewer_id = $14,
+                updated_at = now()
+          WHERE id = $1 AND tenant_id = $2`,
+        [
+          stageId,
+          actor.tenantId,
+          merged.stage_name,
+          merged.stage_type,
+          merged.stage_order,
+          merged.status,
+          merged.score,
+          merged.scheduled_at,
+          merged.completed_at,
+          merged.evidence_path,
+          merged.evidence_name,
+          merged.notes,
+          JSON.stringify(merged.metadata ?? {}),
+          actor.userId,
+        ],
+      );
+      return { id: stageId };
+    });
+  } catch (e) {
+    throw mapPostgresError(e);
+  }
+}
+
+export async function decide(pool: Pool, actor: RecruitmentActor, applicationId: string, input: DecisionInput) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const current = await client.query<{ status: string }>(
+        `SELECT status::text AS status FROM hr.applications WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [applicationId, actor.tenantId],
+      );
+      if (current.rowCount === 0) throw new AppError('not_found', 'Postulación no encontrada', 404);
+      const currentStatus = current.rows[0]!.status;
+
+      if (['rejected', 'hired'].includes(currentStatus)) {
+        throw new AppError('conflict', 'La postulación ya está cerrada', 409);
+      }
+      if (input.decision === 'advance' && currentStatus === 'selected') {
+        throw new AppError('conflict', 'El candidato ya está seleccionado; debe contratarse', 409);
+      }
+
+      await client.query(
+        `INSERT INTO hr.selection_decisions (tenant_id, application_id, decision, reason, decided_by)
+         VALUES ($1,$2,$3::app.selection_decision_type,$4,$5)`,
+        [actor.tenantId, applicationId, input.decision, input.reason ?? null, actor.userId],
+      );
+
+      let newStatus: string;
+      if (input.decision === 'reject') {
+        newStatus = 'rejected';
+      } else {
+        const order = ['received', 'screening', 'interview', 'tests', 'references', 'selected'];
+        const idx = order.indexOf(currentStatus);
+        newStatus = idx >= 0 && idx < order.length - 1 ? order[idx + 1]! : 'selected';
+      }
+
+      await client.query(
+        `UPDATE hr.applications SET status = $1::app.application_status, updated_at = now()
+          WHERE id = $2 AND tenant_id = $3`,
+        [newStatus, applicationId, actor.tenantId],
+      );
+      const stageType = [
+        'screening',
+        'interview',
+        'tests',
+        'references',
+        'selected',
+      ].includes(newStatus)
+        ? newStatus
+        : 'other';
+      const stageStatus = newStatus === 'rejected' ? 'failed' : 'passed';
+      await client.query(
+        `INSERT INTO hr.selection_stages
+           (tenant_id, application_id, stage_name, stage_type, stage_order,
+            status, notes, reviewer_id, decided_at, completed_at)
+         VALUES ($1,$2,$3,$4,0,$5,$6,$7,now(),now())`,
+        [
+          actor.tenantId,
+          applicationId,
+          newStatus,
+          stageType,
+          stageStatus,
+          input.reason ?? null,
+          actor.userId,
+        ],
+      );
+      return { ok: true, status: newStatus };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+// ---------- Resume ----------
+export async function getApplicationResumePath(
+  pool: Pool,
+  actor: RecruitmentActor,
+  applicationId: string,
+): Promise<string | null> {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const r = await client.query<{ resume_path: string | null }>(
+        `SELECT c.resume_path
+           FROM hr.applications a
+           JOIN hr.candidates c ON c.id = a.candidate_id
+          WHERE a.id = $1 AND a.tenant_id = $2 AND a.deleted_at IS NULL`,
+        [applicationId, actor.tenantId],
+      );
+      return r.rows[0]?.resume_path ?? null;
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+// ---------- Hiring ----------
+export async function hire(
+  pool: Pool,
+  actor: RecruitmentActor,
+  applicationId: string,
+  input: HireInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const app = await client.query<{ candidate_id: string; status: string }>(
+        `SELECT candidate_id, status::text AS status
+           FROM hr.applications
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [applicationId, actor.tenantId],
+      );
+      if (app.rowCount === 0) throw new AppError('not_found', 'Postulación no encontrada', 404);
+      if (app.rows[0]!.status !== 'selected') {
+        throw new AppError('conflict', 'Solo se puede contratar un candidato seleccionado', 409);
+      }
+
+      let employeeId = input.employee_id ?? null;
+      let siteId: string;
+
+      if (employeeId) {
+        const employee = await client.query<{ site_id: string }>(
+          `SELECT site_id FROM hr.employees WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+          [employeeId, actor.tenantId],
+        );
+        if (employee.rowCount === 0) throw new AppError('not_found', 'Colaborador no encontrado', 404);
+        siteId = employee.rows[0]!.site_id;
+      } else {
+        const emp = input.employee!;
+        const site = await client.query<{ id: string }>(
+          `SELECT id FROM core.sites WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+          [emp.site_id, actor.tenantId],
+        );
+        if (site.rowCount === 0) throw new AppError('bad_request', 'La sede no existe en la empresa', 400);
+
+        if (emp.area_id) {
+          const area = await client.query<{ id: string }>(
+            `SELECT id FROM core.areas WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+            [emp.area_id, actor.tenantId],
+          );
+          if (area.rowCount === 0) throw new AppError('bad_request', 'El área no existe en la empresa', 400);
+        }
+        if (emp.position_id) {
+          const pos = await client.query<{ id: string }>(
+            `SELECT id FROM core.positions WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+            [emp.position_id, actor.tenantId],
+          );
+          if (pos.rowCount === 0) throw new AppError('bad_request', 'El cargo no existe en la empresa', 400);
+        }
+        if (emp.job_profile_id) {
+          const profile = await client.query<{ id: string }>(
+            `SELECT id FROM hr.job_profiles WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+            [emp.job_profile_id, actor.tenantId],
+          );
+          if (profile.rowCount === 0) throw new AppError('bad_request', 'El perfil de cargo no existe', 400);
+        }
+
+        const duplicate = await client.query<{ id: string }>(
+          `SELECT id FROM hr.employees
+            WHERE tenant_id = $1 AND document_type = $2::app.document_type
+              AND document_number = $3 AND deleted_at IS NULL`,
+          [actor.tenantId, emp.document_type, emp.document_number],
+        );
+        if (duplicate.rowCount && duplicate.rowCount > 0) {
+          throw new AppError('conflict', 'Ya existe un colaborador con ese documento', 409);
+        }
+
+        const created = await client.query<{ id: string }>(
+          `INSERT INTO hr.employees
+             (tenant_id, site_id, area_id, position_id, job_profile_id,
+              document_type, document_number, first_name, last_name, email,
+              phone, hire_date, employment_status, created_by, updated_by)
+           VALUES ($1,$2,$3,$4,$5,$6::app.document_type,$7,$8,$9,$10,$11,
+                   COALESCE($12::date, current_date),'active',$13,$13)
+           RETURNING id`,
+          [actor.tenantId, emp.site_id, emp.area_id ?? null, emp.position_id ?? null,
+           emp.job_profile_id ?? null, emp.document_type, emp.document_number,
+           emp.first_name, emp.last_name ?? null, emp.email ?? null,
+           emp.phone ?? null, emp.hire_date ?? null, actor.userId],
+        );
+        employeeId = created.rows[0]!.id;
+        siteId = emp.site_id;
+      }
+
+      assertTenantStoragePath(actor.tenantId, input.contract_file_path);
+
+      const contract = await client.query<{ id: string }>(
+        `INSERT INTO hr.contracts
+           (tenant_id, employee_id, site_id, contract_number, contract_type,
+            start_date, end_date, base_salary_cop, salary_period, work_mode,
+            status, signed_at, document_path, created_by, updated_by)
+         VALUES ($1,$2,$3,$4,$5::app.contract_type,$6,$7,$8,'monthly','onsite','active',now(),$9,$10,$10)
+         RETURNING id`,
+        [actor.tenantId, employeeId, siteId,
+         `CT-${Date.now().toString(36)}`, input.contract_type,
+         input.start_date, input.end_date ?? null, input.salary ?? null,
+         input.contract_file_path, actor.userId],
+      );
+      const contractId = contract.rows[0]!.id;
+
+      // Cronómetro del contrato firmado. Si es a término fijo vence en end_date;
+      // si es indefinido queda sin vencimiento.
+      await client.query(
+        `INSERT INTO hr.document_compliance
+           (tenant_id, employee_id, contract_id, document_type, title, file_path,
+            issued_at, expires_at, last_uploaded_at, created_by)
+         VALUES ($1,$2,$3,'contract','Contrato firmado',$4,$5::date,$6::date,now(),$7)`,
+        [actor.tenantId, employeeId, contractId, input.contract_file_path,
+         input.start_date, input.end_date ?? null, actor.userId],
+      );
+
+      // Documentos obligatorios de vinculación por área.
+      await client.query(
+        `INSERT INTO hr.document_compliance
+           (tenant_id, employee_id, document_type, responsible_area, is_required, title, created_by)
+         VALUES
+           ($1,$2,'arl','sst',true,'Afiliación ARL',$3),
+           ($1,$2,'eps','th',true,'Afiliación EPS',$3),
+           ($1,$2,'pension','th',true,'Afiliación fondo de pensión',$3),
+           ($1,$2,'compensation_fund','th',true,'Afiliación caja de compensación',$3),
+           ($1,$2,'induction','th',true,'Inducción de áreas',$3),
+           ($1,$2,'certificate','th',true,'Certificado de vinculación',$3)`,
+        [actor.tenantId, employeeId, actor.userId],
+      );
+
+      await client.query(
+        `INSERT INTO hr.employee_lifecycle_events
+           (tenant_id, employee_id, event_type, event_date, contract_id,
+            site_id, area_id, position_id, job_profile_id, base_salary_cop,
+            reason, created_by)
+         SELECT tenant_id, id, 'hire', $3::date, $4, site_id, area_id,
+                position_id, job_profile_id, $5, 'Contratación', $6
+           FROM hr.employees
+          WHERE id = $2 AND tenant_id = $1`,
+        [
+          actor.tenantId,
+          employeeId,
+          input.start_date,
+          contractId,
+          input.salary ?? null,
+          actor.userId,
+        ],
+      );
+
+      await client.query(
+        `UPDATE hr.applications SET status = 'hired', updated_at = now() WHERE id = $1`,
+        [applicationId],
+      );
+      await client.query(
+        `INSERT INTO hr.selection_decisions (tenant_id, application_id, decision, reason, decided_by)
+         VALUES ($1,$2,'hire','Contratación y vinculación',$3)`,
+        [actor.tenantId, applicationId, actor.userId],
+      );
+      await client.query('SELECT app.refresh_compliance_statuses($1)', [actor.tenantId]);
+
+      return { ok: true, employee_id: employeeId, contract_id: contract.rows[0]!.id };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
