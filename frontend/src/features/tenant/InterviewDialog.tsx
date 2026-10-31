@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
 import { Modal } from '../../components/Modal';
@@ -106,8 +107,7 @@ export function InterviewDialog({
   const [location, setLocation] = useState('');
   const [scheduledAt, setScheduledAt] = useState(defaultSchedule);
   const [duration, setDuration] = useState('45');
-  const [interviewerUserId, setInterviewerUserId] = useState('');
-  const [interviewerEmployeeId, setInterviewerEmployeeId] = useState('');
+  const [interviewerRef, setInterviewerRef] = useState('');
   const [notes, setNotes] = useState('');
   const [status, setStatus] = useState<SelectionInterviewStatus>('scheduled');
   const [candidateConfirmed, setCandidateConfirmed] = useState(false);
@@ -159,6 +159,38 @@ export function InterviewDialog({
       employee.employment_status !== 'inactive',
   );
 
+  const authContext = useAppSelector((state) => state.auth.context);
+  const session = useAppSelector((state) => state.auth.session);
+  const currentUserId = authContext?.user_id ?? session?.user.id ?? '';
+  const currentUserName =
+    users.find((user) => user.user_id === currentUserId)?.full_name ||
+    (typeof session?.user.user_metadata?.full_name === 'string'
+      ? session.user.user_metadata.full_name
+      : '') ||
+    session?.user.email ||
+    'Yo';
+  const currentInterviewerValue = currentUserId
+    ? `user:${currentUserId}`
+    : '';
+  const otherUsers = users.filter((user) => user.user_id !== currentUserId);
+  const missingInterviewerOption =
+    interview?.interviewer_employee_id &&
+    !employees.some(
+      (employee) => employee.id === interview.interviewer_employee_id,
+    )
+      ? {
+          value: `employee:${interview.interviewer_employee_id}`,
+          label:
+            interview.interviewer_employee_name ?? 'Colaborador asignado',
+        }
+      : interview?.interviewer_user_id &&
+          !users.some((user) => user.user_id === interview.interviewer_user_id)
+        ? {
+            value: `user:${interview.interviewer_user_id}`,
+            label: interview.interviewer_user_name ?? 'Usuario asignado',
+          }
+        : null;
+
   useEffect(() => {
     if (!open) return;
     if (interview) {
@@ -170,8 +202,13 @@ export function InterviewDialog({
       setLocation(interview.location ?? '');
       setScheduledAt(toLocalInput(interview.scheduled_at));
       setDuration(String(interview.duration_minutes));
-      setInterviewerUserId(interview.interviewer_user_id ?? '');
-      setInterviewerEmployeeId(interview.interviewer_employee_id ?? '');
+      setInterviewerRef(
+        interview.interviewer_employee_id
+          ? `employee:${interview.interviewer_employee_id}`
+          : interview.interviewer_user_id
+            ? `user:${interview.interviewer_user_id}`
+            : currentInterviewerValue,
+      );
       setNotes(interview.notes ?? '');
       setStatus(interview.status);
       setCandidateConfirmed(interview.candidate_confirmed);
@@ -189,8 +226,7 @@ export function InterviewDialog({
       setLocation('');
       setScheduledAt(defaultSchedule());
       setDuration('45');
-      setInterviewerUserId('');
-      setInterviewerEmployeeId('');
+      setInterviewerRef(currentInterviewerValue);
       setNotes('');
       setStatus('scheduled');
       setCandidateConfirmed(false);
@@ -202,7 +238,7 @@ export function InterviewDialog({
     }
     setError(null);
     setNotice(null);
-  }, [open, interview]);
+  }, [open, interview, currentInterviewerValue]);
 
   const invitationText = useMemo(() => {
     if (!context) return '';
@@ -242,6 +278,7 @@ export function InterviewDialog({
       setError('Agrega el enlace o código de la reunión.');
       return;
     }
+    const [interviewerKind, interviewerId] = interviewerRef.split(':', 2);
     const body = {
       interview_type: interviewType,
       platform,
@@ -251,8 +288,10 @@ export function InterviewDialog({
       location: location.trim() || null,
       scheduled_at: new Date(scheduledAt).toISOString(),
       duration_minutes: Number(duration) || 45,
-      interviewer_user_id: interviewerUserId || null,
-      interviewer_employee_id: interviewerEmployeeId || null,
+      interviewer_user_id:
+        interviewerKind === 'user' ? interviewerId : null,
+      interviewer_employee_id:
+        interviewerKind === 'employee' ? interviewerId : null,
       notes: notes.trim() || null,
     };
     try {
@@ -442,38 +481,52 @@ export function InterviewDialog({
               </label>
             </>
           )}
-          <label className="field">
-            <span>Entrevistador (usuario)</span>
+          <label className="field field--wide">
+            <span>Entrevistador</span>
             <select
               className="input"
-              value={interviewerUserId}
-              onChange={(event) => setInterviewerUserId(event.target.value)}
+              value={interviewerRef}
+              onChange={(event) => setInterviewerRef(event.target.value)}
             >
-              <option value="">Sin usuario específico</option>
-              {users.map((user) => (
-                <option key={user.membership_id} value={user.user_id ?? ''}>
-                  {user.full_name} · {user.email}
+              {currentUserId ? (
+                <option value={currentInterviewerValue}>
+                  Yo · {currentUserName}
                 </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Entrevistador (colaborador)</span>
-            <select
-              className="input"
-              value={interviewerEmployeeId}
-              onChange={(event) =>
-                setInterviewerEmployeeId(event.target.value)
-              }
-            >
-              <option value="">Sin colaborador específico</option>
-              {employees.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {employee.first_name} {employee.last_name ?? ''} ·{' '}
-                  {employee.document_number}
+              ) : (
+                <option value="">Sin asignar</option>
+              )}
+              {missingInterviewerOption && (
+                <option value={missingInterviewerOption.value}>
+                  {missingInterviewerOption.label}
                 </option>
-              ))}
+              )}
+              {otherUsers.length > 0 && (
+                <optgroup label="Otros usuarios de la empresa">
+                  {otherUsers.map((user) => (
+                    <option
+                      key={user.membership_id}
+                      value={`user:${user.user_id}`}
+                    >
+                      {user.full_name} · {user.email}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {employees.length > 0 && (
+                <optgroup label="Colaboradores">
+                  {employees.map((employee) => (
+                    <option key={employee.id} value={`employee:${employee.id}`}>
+                      {employee.first_name} {employee.last_name ?? ''} ·{' '}
+                      {employee.document_number}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
+            <span className="field-hint">
+              Por defecto la realiza quien agenda la entrevista. Cámbialo solo
+              si la hará otra persona.
+            </span>
           </label>
           <label className="field field--wide">
             <span>Notas para el entrevistador</span>

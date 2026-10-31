@@ -260,7 +260,11 @@ export async function createSelectionInterview(
         actor.tenantId,
         applicationId,
       );
-      await assertMembership(client, actor.tenantId, input.interviewer_user_id);
+      // Si no se indica entrevistador, la entrevista la realiza quien la agenda.
+      const interviewerUserId =
+        input.interviewer_user_id ??
+        (input.interviewer_employee_id ? null : actor.userId);
+      await assertMembership(client, actor.tenantId, interviewerUserId);
       await assertEmployee(client, actor.tenantId, input.interviewer_employee_id);
       validateMeetingContext(input);
 
@@ -283,7 +287,7 @@ export async function createSelectionInterview(
           input.location ?? null,
           input.scheduled_at,
           input.duration_minutes,
-          input.interviewer_user_id ?? null,
+          interviewerUserId ?? null,
           input.interviewer_employee_id ?? null,
           input.notes ?? null,
           actor.userId,

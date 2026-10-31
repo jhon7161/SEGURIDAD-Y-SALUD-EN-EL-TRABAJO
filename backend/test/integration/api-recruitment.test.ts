@@ -305,6 +305,8 @@ describeDb('integración HTTP: reclutamiento, selección y contratación', () =>
     expect(row).toMatchObject({
       platform: 'google_meet',
       meeting_url: `https://meet.google.com/test-${suffix}`,
+      interviewer_user_id: h.tenantA.userId,
+      interviewer_employee_id: null,
       position_name: expect.stringContaining('Analista de selecci'),
       position_risk_level: 'I',
       site_name: 'Sede A',
