@@ -24,6 +24,178 @@ function ctx(client: PoolClient, actor: RecruitmentActor) {
   return setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
 }
 
+type CanonicalStageType =
+  | 'screening'
+  | 'interview'
+  | 'tests'
+  | 'references'
+  | 'offer'
+  | 'selected';
+
+const STAGE_CONFIG: Record<
+  CanonicalStageType,
+  { name: string; order: number }
+> = {
+  screening: { name: 'Filtro inicial', order: 1 },
+  interview: { name: 'Entrevista', order: 2 },
+  tests: { name: 'Pruebas y evaluación', order: 3 },
+  references: { name: 'Verificación de referencias', order: 4 },
+  offer: { name: 'Propuesta / oferta', order: 5 },
+  selected: { name: 'Selección', order: 6 },
+};
+
+async function ensureStage(
+  client: PoolClient,
+  tenantId: string,
+  applicationId: string,
+  stageType: CanonicalStageType,
+): Promise<{ id: string; status: string }> {
+  const existing = await client.query<{ id: string; status: string }>(
+    `SELECT id, status
+       FROM hr.selection_stages
+      WHERE tenant_id = $1 AND application_id = $2 AND stage_type = $3
+      ORDER BY stage_order, created_at
+      LIMIT 1`,
+    [tenantId, applicationId, stageType],
+  );
+  if (existing.rows[0]) return existing.rows[0];
+
+  const config = STAGE_CONFIG[stageType];
+  const created = await client.query<{ id: string; status: string }>(
+    `INSERT INTO hr.selection_stages
+       (tenant_id, application_id, stage_name, stage_type, stage_order, status)
+     VALUES ($1, $2, $3, $4, $5, 'pending')
+     RETURNING id, status`,
+    [tenantId, applicationId, config.name, stageType, config.order],
+  );
+  return created.rows[0]!;
+}
+
+async function assertStagePassed(
+  client: PoolClient,
+  tenantId: string,
+  applicationId: string,
+  stageType: CanonicalStageType,
+): Promise<void> {
+  const stage = await ensureStage(client, tenantId, applicationId, stageType);
+  if (stage.status === 'passed') return;
+
+  const label = STAGE_CONFIG[stageType].name;
+  throw new AppError(
+    'conflict',
+    stage.status === 'failed'
+      ? `La etapa "${label}" no fue aprobada. Corrige el resultado antes de avanzar.`
+      : `Completa y aprueba la etapa "${label}" antes de avanzar.`,
+    409,
+    {
+      code: 'stage_required',
+      stage_type: stageType,
+      stage_id: stage.id,
+      stage_status: stage.status,
+    },
+  );
+}
+
+function assertStagePassable(stage: {
+  stage_type: string;
+  status: string;
+  score: number | null;
+  completed_at: string | null;
+  evidence_path: string | null;
+  notes: string | null;
+  metadata: Record<string, unknown>;
+}): void {
+  if (stage.status !== 'passed') return;
+  const notes = stage.notes?.trim() ?? '';
+  const metadata = stage.metadata ?? {};
+
+  if (stage.stage_type === 'screening') {
+    if (stage.score === null && !notes) {
+      throw new AppError(
+        'bad_request',
+        'Para aprobar el filtro inicial registra un puntaje u observaciones.',
+        400,
+      );
+    }
+    return;
+  }
+
+  if (stage.stage_type === 'interview') {
+    if (stage.score === null && !notes && !stage.evidence_path) {
+      throw new AppError(
+        'bad_request',
+        'Para aprobar la entrevista registra el puntaje, las observaciones o la evidencia.',
+        400,
+      );
+    }
+    return;
+  }
+
+  if (stage.stage_type === 'tests') {
+    const discId = metadata.disc_assessment_id;
+    if (discId && metadata.disc_status !== 'reviewed') {
+      throw new AppError(
+        'bad_request',
+        'La prueba DISC requiere la lectura del psicólogo antes de aprobar la etapa.',
+        400,
+      );
+    }
+    if (stage.score === null) {
+      throw new AppError(
+        'bad_request',
+        'Para aprobar las pruebas registra un puntaje.',
+        400,
+      );
+    }
+    if (!stage.evidence_path && !discId && !notes) {
+      throw new AppError(
+        'bad_request',
+        'Adjunta la evidencia o registra la lectura de la prueba antes de aprobarla.',
+        400,
+      );
+    }
+    return;
+  }
+
+  if (stage.stage_type === 'references') {
+    const reference = String(metadata.reference_name ?? '').trim();
+    if (!reference) {
+      throw new AppError(
+        'bad_request',
+        'Para aprobar las referencias registra el nombre de la persona verificada.',
+        400,
+      );
+    }
+    return;
+  }
+
+  if (stage.stage_type === 'offer') {
+    const salary = metadata.salary;
+    const startDate = String(metadata.start_date ?? '').trim();
+    if (
+      (salary === null || salary === undefined || salary === '') &&
+      !startDate &&
+      !stage.evidence_path &&
+      !notes
+    ) {
+      throw new AppError(
+        'bad_request',
+        'Para aprobar la propuesta registra salario, fecha de ingreso o evidencia.',
+        400,
+      );
+    }
+    return;
+  }
+
+  if (!notes && !stage.evidence_path) {
+    throw new AppError(
+      'bad_request',
+      'Para aprobar esta etapa registra observaciones o evidencia.',
+      400,
+    );
+  }
+}
+
 // ---------- Requisitions ----------
 export async function listRequisitions(pool: Pool, actor: RecruitmentActor) {
   try {
@@ -365,6 +537,21 @@ export async function addStage(pool: Pool, actor: RecruitmentActor, applicationI
           `${actor.tenantId}/recruitment/${applicationId}/`,
         );
       }
+      const stageType = input.stage_type ?? 'other';
+      const status = input.status ?? 'pending';
+      const completedAt =
+        status === 'passed' && !input.completed_at
+          ? new Date().toISOString()
+          : (input.completed_at ?? null);
+      assertStagePassable({
+        stage_type: stageType,
+        status,
+        score: input.score ?? null,
+        completed_at: completedAt,
+        evidence_path: input.evidence_path ?? null,
+        notes: input.notes ?? null,
+        metadata: input.metadata ?? {},
+      });
       const r = await client.query<{ id: string }>(
         `INSERT INTO hr.selection_stages
            (tenant_id, application_id, stage_name, stage_type, stage_order,
@@ -377,12 +564,12 @@ export async function addStage(pool: Pool, actor: RecruitmentActor, applicationI
           actor.tenantId,
           applicationId,
           input.stage_name,
-          input.stage_type ?? 'other',
+          stageType,
           input.stage_order ?? 0,
-          input.status ?? 'pending',
+          status,
           input.score ?? null,
           input.scheduled_at ?? null,
-          input.completed_at ?? null,
+          completedAt,
           input.evidence_path ?? null,
           input.evidence_name ?? null,
           input.notes ?? null,
@@ -475,6 +662,23 @@ export async function updateStage(
         );
       }
       const merged = { ...row, ...input };
+      const completedAt =
+        merged.status === 'passed' && !merged.completed_at
+          ? new Date().toISOString()
+          : merged.completed_at;
+      const metadata = {
+        ...(row.metadata ?? {}),
+        ...(input.metadata ?? {}),
+      };
+      assertStagePassable({
+        stage_type: merged.stage_type,
+        status: merged.status,
+        score: merged.score,
+        completed_at: completedAt,
+        evidence_path: merged.evidence_path,
+        notes: merged.notes,
+        metadata,
+      });
       await client.query(
         `UPDATE hr.selection_stages
             SET stage_name = $3,
@@ -487,7 +691,7 @@ export async function updateStage(
                 evidence_path = $10,
                 evidence_name = $11,
                 notes = $12,
-                metadata = $13::jsonb,
+                metadata = metadata || $13::jsonb,
                 reviewer_id = $14,
                 updated_at = now()
           WHERE id = $1 AND tenant_id = $2`,
@@ -500,11 +704,11 @@ export async function updateStage(
           merged.status,
           merged.score,
           merged.scheduled_at,
-          merged.completed_at,
+          completedAt,
           merged.evidence_path,
           merged.evidence_name,
           merged.notes,
-          JSON.stringify(merged.metadata ?? {}),
+          JSON.stringify(metadata),
           actor.userId,
         ],
       );
@@ -533,51 +737,114 @@ export async function decide(pool: Pool, actor: RecruitmentActor, applicationId:
         throw new AppError('conflict', 'El candidato ya está seleccionado; debe contratarse', 409);
       }
 
+      let newStatus: string;
+      if (input.decision === 'reject') {
+        newStatus = 'rejected';
+      } else {
+        switch (currentStatus) {
+          case 'received':
+            newStatus = 'screening';
+            await ensureStage(client, actor.tenantId, applicationId, 'screening');
+            break;
+          case 'screening':
+            await assertStagePassed(
+              client,
+              actor.tenantId,
+              applicationId,
+              'screening',
+            );
+            newStatus = 'interview';
+            await ensureStage(client, actor.tenantId, applicationId, 'interview');
+            break;
+          case 'interview':
+            await assertStagePassed(
+              client,
+              actor.tenantId,
+              applicationId,
+              'interview',
+            );
+            newStatus = 'tests';
+            await ensureStage(client, actor.tenantId, applicationId, 'tests');
+            break;
+          case 'tests':
+            await assertStagePassed(
+              client,
+              actor.tenantId,
+              applicationId,
+              'tests',
+            );
+            newStatus = 'references';
+            await ensureStage(
+              client,
+              actor.tenantId,
+              applicationId,
+              'references',
+            );
+            await ensureStage(client, actor.tenantId, applicationId, 'offer');
+            break;
+          case 'references':
+            await assertStagePassed(
+              client,
+              actor.tenantId,
+              applicationId,
+              'references',
+            );
+            await assertStagePassed(
+              client,
+              actor.tenantId,
+              applicationId,
+              'offer',
+            );
+            newStatus = 'selected';
+            break;
+          default:
+            throw new AppError(
+              'conflict',
+              'La postulación no tiene una transición de avance disponible',
+              409,
+            );
+        }
+      }
+
       await client.query(
         `INSERT INTO hr.selection_decisions (tenant_id, application_id, decision, reason, decided_by)
          VALUES ($1,$2,$3::app.selection_decision_type,$4,$5)`,
         [actor.tenantId, applicationId, input.decision, input.reason ?? null, actor.userId],
       );
 
-      let newStatus: string;
-      if (input.decision === 'reject') {
-        newStatus = 'rejected';
-      } else {
-        const order = ['received', 'screening', 'interview', 'tests', 'references', 'selected'];
-        const idx = order.indexOf(currentStatus);
-        newStatus = idx >= 0 && idx < order.length - 1 ? order[idx + 1]! : 'selected';
-      }
-
       await client.query(
         `UPDATE hr.applications SET status = $1::app.application_status, updated_at = now()
           WHERE id = $2 AND tenant_id = $3`,
         [newStatus, applicationId, actor.tenantId],
       );
-      const stageType = [
-        'screening',
-        'interview',
-        'tests',
-        'references',
-        'selected',
-      ].includes(newStatus)
-        ? newStatus
-        : 'other';
-      const stageStatus = newStatus === 'rejected' ? 'failed' : 'passed';
-      await client.query(
-        `INSERT INTO hr.selection_stages
-           (tenant_id, application_id, stage_name, stage_type, stage_order,
-            status, notes, reviewer_id, decided_at, completed_at)
-         VALUES ($1,$2,$3,$4,0,$5,$6,$7,now(),now())`,
-        [
+
+      if (input.decision === 'reject') {
+        await client.query(
+          `INSERT INTO hr.selection_stages
+             (tenant_id, application_id, stage_name, stage_type, stage_order,
+              status, notes, reviewer_id, decided_at, completed_at)
+           VALUES ($1,$2,'Rechazo','other',99,'failed',$3,$4,now(),now())`,
+          [actor.tenantId, applicationId, input.reason ?? null, actor.userId],
+        );
+      } else if (newStatus === 'selected') {
+        const selected = await ensureStage(
+          client,
           actor.tenantId,
           applicationId,
-          newStatus,
-          stageType,
-          stageStatus,
-          input.reason ?? null,
-          actor.userId,
-        ],
-      );
+          'selected',
+        );
+        await client.query(
+          `UPDATE hr.selection_stages
+              SET status = 'passed',
+                  completed_at = COALESCE(completed_at, now()),
+                  decided_at = COALESCE(decided_at, now()),
+                  reviewer_id = $3,
+                  updated_at = now()
+            WHERE id = $1 AND tenant_id = $2`,
+          [selected.id, actor.tenantId, actor.userId],
+        );
+      }
+
       return { ok: true, status: newStatus };
     });
   } catch (e) { throw mapPostgresError(e); }

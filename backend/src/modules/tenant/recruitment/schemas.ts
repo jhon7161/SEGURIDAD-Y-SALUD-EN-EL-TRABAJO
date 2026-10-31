@@ -145,6 +145,34 @@ export const stageParamsSchema = z.object({
   id: z.string().uuid(),
 });
 
+export const discDimensionSchema = z.enum(['D', 'I', 'S', 'C']);
+
+export const discAnswerSchema = z
+  .object({
+    question_id: z.number().int().min(1).max(50),
+    most: discDimensionSchema,
+    least: discDimensionSchema,
+  })
+  .refine((answer) => answer.most !== answer.least, {
+    message: '“Más” y “menos” deben ser opciones diferentes',
+  });
+
+export const submitDiscSchema = z.object({
+  answers: z.array(discAnswerSchema).min(1).max(50),
+});
+
+export type SubmitDiscInput = z.infer<typeof submitDiscSchema>;
+
+export const interpretDiscSchema = z.object({
+  interpretation: z.string().trim().min(10).max(8000),
+  strengths: z.string().trim().max(4000).nullable().optional(),
+  risks: z.string().trim().max(4000).nullable().optional(),
+  recommendation: z.enum(['advance', 'hold', 'reject']),
+  score: z.coerce.number().min(0).max(100).nullable().optional(),
+});
+
+export type InterpretDiscInput = z.infer<typeof interpretDiscSchema>;
+
 export const hireSchema = z
   .object({
     employee_id: z.string().uuid().optional().nullable(),

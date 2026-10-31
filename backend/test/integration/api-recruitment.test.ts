@@ -227,6 +227,47 @@ describeDb('integración HTTP: reclutamiento, selección y contratación', () =>
     );
     expect(firstAdvance.body.status).toBe('screening');
 
+    const blockedAdvance = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/recruitment/applications/${applicationId}/decide`,
+      409,
+      {
+        token: adminToken,
+        body: { decision: 'advance', reason: 'Intento sin completar filtro' },
+      },
+    );
+    expect(blockedAdvance.body.error.details).toMatchObject({
+      code: 'stage_required',
+      stage_type: 'screening',
+    });
+
+    const stagesBefore = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/recruitment/applications/${applicationId}/stages`,
+      200,
+      { token: adminToken },
+    );
+    const screeningStage = stagesBefore.body.items.find(
+      (stage: { stage_type: string }) => stage.stage_type === 'screening',
+    );
+    expect(screeningStage).toBeTruthy();
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/recruitment/selection-stages/${screeningStage.id}`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          status: 'passed',
+          score: 82,
+          notes: 'Cumple el perfil y la documentación inicial.',
+        },
+      },
+    );
+
     const secondAdvance = await expectStatus(
       h,
       'POST',
@@ -390,21 +431,181 @@ describeDb('integración HTTP: reclutamiento, selección y contratación', () =>
     });
   });
 
-  it('continúa la selección después de la entrevista', async () => {
-    const expected = ['tests', 'references', 'selected'];
-    for (const status of expected) {
-      const decision = await expectStatus(
-        h,
-        'POST',
-        `/v1/tenant/recruitment/applications/${applicationId}/decide`,
-        200,
-        {
-          token: adminToken,
-          body: { decision: 'advance', reason: `Avance a ${status}` },
+  it('evalúa la prueba DISC y exige la lectura psicológica', async () => {
+    const disc = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/recruitment/applications/${applicationId}/disc`,
+      200,
+      { token: adminToken },
+    );
+    expect(disc.body.questions).toHaveLength(12);
+    expect(disc.body.assessment).toBeNull();
+
+    const answers = disc.body.questions.map(
+      (
+        question: {
+          id: number;
+          options: { value: string }[];
         },
-      );
-      expect(decision.body.status).toBe(status);
-    }
+        index: number,
+      ) => ({
+        question_id: question.id,
+        most: question.options[index % 4]!.value,
+        least: question.options[(index + 1) % 4]!.value,
+      }),
+    );
+    const submitted = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/recruitment/applications/${applicationId}/disc`,
+      201,
+      { token: adminToken, body: { answers } },
+    );
+    expect(submitted.body.profile_code).toHaveLength(2);
+    expect(submitted.body.status).toBe('completed');
+    expect(submitted.body.scores.percentages).toBeTruthy();
+
+    const interpreted = await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/recruitment/applications/${applicationId}/disc/interpretation`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          interpretation:
+            'Perfil con alta orientación a resultados y buena capacidad de análisis. Se recomienda continuar.',
+          strengths: 'Organización, análisis y toma de decisiones.',
+          risks: 'Puede requerir apoyo en la comunicación interpersonal.',
+          recommendation: 'advance',
+          score: 86,
+        },
+      },
+    );
+    expect(interpreted.body.status).toBe('reviewed');
+    expect(interpreted.body.interpreted_by_name).toBeTruthy();
+
+    const stages = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/recruitment/applications/${applicationId}/stages`,
+      200,
+      { token: adminToken },
+    );
+    const testsStage = stages.body.items.find(
+      (stage: { stage_type: string }) => stage.stage_type === 'tests',
+    );
+    expect(testsStage).toMatchObject({ status: 'passed', score: 86 });
+    expect(testsStage.metadata.disc_status).toBe('reviewed');
+  });
+
+  it('avanza solo con las etapas aprobadas hasta la selección', async () => {
+    const toTests = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/recruitment/applications/${applicationId}/decide`,
+      200,
+      {
+        token: adminToken,
+        body: { decision: 'advance', reason: 'Avance a pruebas' },
+      },
+    );
+    expect(toTests.body.status).toBe('tests');
+
+    const toReferences = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/recruitment/applications/${applicationId}/decide`,
+      200,
+      {
+        token: adminToken,
+        body: { decision: 'advance', reason: 'Avance a referencias' },
+      },
+    );
+    expect(toReferences.body.status).toBe('references');
+
+    const stages = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/recruitment/applications/${applicationId}/stages`,
+      200,
+      { token: adminToken },
+    );
+    const referencesStage = stages.body.items.find(
+      (stage: { stage_type: string }) => stage.stage_type === 'references',
+    );
+    const offerStage = stages.body.items.find(
+      (stage: { stage_type: string }) => stage.stage_type === 'offer',
+    );
+    expect(referencesStage).toBeTruthy();
+    expect(offerStage).toBeTruthy();
+
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/recruitment/selection-stages/${referencesStage.id}`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          status: 'passed',
+          score: 90,
+          notes: 'Referencias verificadas con jefes anteriores.',
+          metadata: {
+            reference_name: 'Carolina Mejía',
+            reference_company: 'Clínica del Norte',
+            reference_phone: '3001234567',
+            reference_relationship: 'Jefa directa',
+          },
+        },
+      },
+    );
+
+    const blockedByOffer = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/recruitment/applications/${applicationId}/decide`,
+      409,
+      {
+        token: adminToken,
+        body: { decision: 'advance', reason: 'Intento sin propuesta' },
+      },
+    );
+    expect(blockedByOffer.body.error.details).toMatchObject({
+      code: 'stage_required',
+      stage_type: 'offer',
+    });
+
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/recruitment/selection-stages/${offerStage.id}`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          status: 'passed',
+          notes: 'Propuesta aceptada por el candidato.',
+          metadata: {
+            salary: 4800000,
+            start_date: '2026-12-01',
+          },
+        },
+      },
+    );
+
+    const selected = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/recruitment/applications/${applicationId}/decide`,
+      200,
+      {
+        token: adminToken,
+        body: { decision: 'advance', reason: 'Avance a selección' },
+      },
+    );
+    expect(selected.body.status).toBe('selected');
   });
 
   it('registra etapas específicas con puntaje y evidencia', async () => {

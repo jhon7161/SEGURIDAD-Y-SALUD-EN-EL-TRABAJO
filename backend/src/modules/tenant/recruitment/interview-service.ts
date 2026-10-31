@@ -163,6 +163,33 @@ function validateMeetingContext(input: {
   }
 }
 
+async function ensureInterviewStage(
+  client: PoolClient,
+  tenantId: string,
+  applicationId: string,
+  actor: InterviewActor,
+): Promise<{ id: string; status: string }> {
+  const existing = await client.query<{ id: string; status: string }>(
+    `SELECT id, status
+       FROM hr.selection_stages
+      WHERE tenant_id = $1 AND application_id = $2 AND stage_type = 'interview'
+      ORDER BY stage_order, created_at
+      LIMIT 1`,
+    [tenantId, applicationId],
+  );
+  if (existing.rows[0]) return existing.rows[0];
+
+  const created = await client.query<{ id: string; status: string }>(
+    `INSERT INTO hr.selection_stages
+       (tenant_id, application_id, stage_name, stage_type, stage_order, status,
+        reviewer_id)
+     VALUES ($1, $2, 'Entrevista', 'interview', 2, 'pending', $3)
+     RETURNING id, status`,
+    [tenantId, applicationId, actor.userId],
+  );
+  return created.rows[0]!;
+}
+
 export async function listSelectionInterviews(
   pool: Pool,
   actor: InterviewActor,
@@ -268,17 +295,61 @@ export async function createSelectionInterview(
       await assertEmployee(client, actor.tenantId, input.interviewer_employee_id);
       validateMeetingContext(input);
 
+      if (['received', 'screening'].includes(application.status)) {
+        const screening = await client.query<{ id: string; status: string }>(
+          `SELECT id, status
+             FROM hr.selection_stages
+            WHERE tenant_id = $1 AND application_id = $2
+              AND stage_type = 'screening'
+            ORDER BY stage_order, created_at
+            LIMIT 1`,
+          [actor.tenantId, applicationId],
+        );
+        let screeningStage = screening.rows[0];
+        if (!screeningStage) {
+          const created = await client.query<{ id: string; status: string }>(
+            `INSERT INTO hr.selection_stages
+               (tenant_id, application_id, stage_name, stage_type, stage_order,
+                status, reviewer_id)
+             VALUES ($1, $2, 'Filtro inicial', 'screening', 1, 'pending', $3)
+             RETURNING id, status`,
+            [actor.tenantId, applicationId, actor.userId],
+          );
+          screeningStage = created.rows[0]!;
+        }
+        if (screeningStage.status !== 'passed') {
+          throw new AppError(
+            'conflict',
+            'Completa y aprueba el filtro inicial antes de agendar la entrevista.',
+            409,
+            {
+              code: 'stage_required',
+              stage_type: 'screening',
+              stage_id: screeningStage.id,
+              stage_status: screeningStage.status,
+            },
+          );
+        }
+      }
+
+      const interviewStage = await ensureInterviewStage(
+        client,
+        actor.tenantId,
+        applicationId,
+        actor,
+      );
       const result = await client.query<{ id: string }>(
         `INSERT INTO hr.selection_interviews
-           (tenant_id, application_id, interview_type, platform, meeting_url,
-            meeting_code, meeting_password, location, scheduled_at,
+           (tenant_id, application_id, stage_id, interview_type, platform,
+            meeting_url, meeting_code, meeting_password, location, scheduled_at,
             duration_minutes, interviewer_user_id, interviewer_employee_id,
             notes, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::timestamptz,$10,$11,$12,$13,$14)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::timestamptz,$11,$12,$13,$14,$15)
          RETURNING id`,
         [
           actor.tenantId,
           applicationId,
+          interviewStage.id,
           input.interview_type,
           input.platform,
           input.meeting_url ?? null,
@@ -305,26 +376,19 @@ export async function createSelectionInterview(
         );
       }
 
-      const stage = await client.query<{ id: string }>(
-        `SELECT id FROM hr.selection_stages
-          WHERE tenant_id = $1 AND application_id = $2
-            AND stage_name = 'entrevista'
-          ORDER BY created_at DESC LIMIT 1`,
-        [actor.tenantId, applicationId],
+      await client.query(
+        `UPDATE hr.selection_stages
+            SET scheduled_at = $3::timestamptz,
+                notes = COALESCE(notes, $4),
+                updated_at = now()
+          WHERE id = $1 AND tenant_id = $2 AND status = 'pending'`,
+        [
+          interviewStage.id,
+          actor.tenantId,
+          input.scheduled_at,
+          `Entrevista agendada para ${input.scheduled_at}`,
+        ],
       );
-      if (!stage.rows[0]) {
-        await client.query(
-          `INSERT INTO hr.selection_stages
-             (tenant_id, application_id, stage_name, stage_order, status, notes, reviewer_id)
-           VALUES ($1,$2,'entrevista',2,'pending',$3,$4)`,
-          [
-            actor.tenantId,
-            applicationId,
-            `Entrevista agendada para ${input.scheduled_at}`,
-            actor.userId,
-          ],
-        );
-      }
 
       return { id: interviewId };
     });
@@ -426,6 +490,56 @@ export async function updateSelectionInterview(
           merged.notes,
         ],
       );
+
+      if (input.status !== undefined) {
+        const stage = current.stage_id
+          ? { id: current.stage_id }
+          : await ensureInterviewStage(
+              client,
+              actor.tenantId,
+              current.application_id,
+              actor,
+            );
+        const hasEvaluation =
+          merged.score !== null ||
+          Boolean(merged.feedback?.trim()) ||
+          Boolean(merged.notes?.trim());
+        const stageStatus =
+          merged.status === 'completed'
+            ? hasEvaluation
+              ? 'passed'
+              : 'pending'
+            : merged.status === 'no_show'
+              ? 'failed'
+              : 'pending';
+        await client.query(
+          `UPDATE hr.selection_stages
+              SET status = $3,
+                  score = COALESCE($4, score),
+                  completed_at = CASE
+                    WHEN $3 = 'pending' THEN completed_at
+                    ELSE COALESCE(completed_at, now())
+                  END,
+                  notes = COALESCE($5, notes),
+                  metadata = metadata || $6::jsonb,
+                  reviewer_id = $7,
+                  updated_at = now()
+            WHERE id = $1 AND tenant_id = $2`,
+          [
+            stage.id,
+            actor.tenantId,
+            stageStatus,
+            merged.score,
+            merged.feedback?.trim() || merged.notes?.trim() || null,
+            JSON.stringify({
+              interview_id: id,
+              interview_status: merged.status,
+            }),
+            actor.userId,
+          ],
+        );
+      }
+
       return { id };
     });
   } catch (error) {

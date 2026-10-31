@@ -39,15 +39,22 @@ import {
   createRequisitionSchema,
   createVacancySchema,
   decisionSchema,
+  interpretDiscSchema,
   requisitionParamsSchema,
   stageSchema,
   stageParamsSchema,
+  submitDiscSchema,
   updateStageSchema,
   updateRequisitionSchema,
   vacancyParamsSchema,
   hireSchema,
 } from '../../modules/tenant/recruitment/schemas.js';
-import { tenantContext, tenantDbGuard } from './guards.js';
+import {
+  getDiscAssessment,
+  interpretDiscAssessment,
+  submitDiscAssessment,
+} from '../../modules/tenant/recruitment/disc-service.js';
+import { tenantContext, tenantDbAnyGuard, tenantDbGuard } from './guards.js';
 import { AppError } from '../../lib/errors.js';
 
 const recruitmentRoutes: FastifyPluginAsync = async (app) => {
@@ -158,6 +165,54 @@ const recruitmentRoutes: FastifyPluginAsync = async (app) => {
     );
     return reply.send(r);
   });
+
+  // Prueba DISC y lectura del psicólogo
+  app.get(
+    '/recruitment/applications/:id/disc',
+    tenantDbAnyGuard(['recruitment.read', 'selection.manage']),
+    async (request, reply) => {
+      const params = applicationParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const r = await getDiscAssessment(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+      );
+      return reply.send(r);
+    },
+  );
+  app.post(
+    '/recruitment/applications/:id/disc',
+    tenantDbAnyGuard(['recruitment.update', 'selection.manage']),
+    async (request, reply) => {
+      const params = applicationParamsSchema.parse(request.params);
+      const input = submitDiscSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const r = await submitDiscAssessment(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+        input.answers,
+      );
+      return reply.status(201).send(r);
+    },
+  );
+  app.patch(
+    '/recruitment/applications/:id/disc/interpretation',
+    tenantDbGuard('selection.manage'),
+    async (request, reply) => {
+      const params = applicationParamsSchema.parse(request.params);
+      const input = interpretDiscSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const r = await interpretDiscAssessment(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+        input,
+      );
+      return reply.send(r);
+    },
+  );
   app.post('/recruitment/applications/:id/decide', tenantDbGuard('selection.manage'), async (request, reply) => {
     const params = applicationParamsSchema.parse(request.params);
     const input = decisionSchema.parse(request.body);
