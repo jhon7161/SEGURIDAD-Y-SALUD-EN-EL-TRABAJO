@@ -14,9 +14,10 @@ export interface DbUrls {
 }
 
 /**
- * Lee la configuración de base de datos desde variables de entorno y, si no
- * existen, desde backend/.env.local. En CI las variables llegan por secretos y
- * no se escribe ningún archivo con credenciales.
+ * Lee la configuración de base de datos desde backend/.env.local y, si una
+ * clave no existe allí, desde variables de entorno. En CI las variables llegan
+ * por secretos y no se escribe ningún archivo con credenciales. Se prioriza el
+ * archivo local porque `test/setup.ts` define valores ficticios para unitarias.
  * - `backend`: rol app_backend (RLS activo, NOBYPASSRLS).
  * - `superuser`: rol postgres con el project ref en el usuario (requerido por el pooler).
  */
@@ -24,18 +25,18 @@ export function loadDbUrls(): DbUrls {
   const envPath = path.join(backendRoot, '.env.local');
   const raw = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
   const get = (key: string): string => {
-    const fromEnv = process.env[key];
-    if (fromEnv && fromEnv.trim()) return fromEnv.trim();
     const line = raw
       .split(/\r?\n/)
       .reverse()
       .find((l) => l.trim().startsWith(`${key}=`));
-    if (!line) {
-      throw new Error(
-        `Falta ${key}: defínelo en el entorno o en backend/.env.local`,
-      );
+    if (line) {
+      return line.slice(line.indexOf('=') + 1).trim().replace(/^["']|["']$/g, '');
     }
-    return line.slice(line.indexOf('=') + 1).trim().replace(/^["']|["']$/g, '');
+    const fromEnv = process.env[key];
+    if (fromEnv && fromEnv.trim()) return fromEnv.trim();
+    throw new Error(
+      `Falta ${key}: defínelo en backend/.env.local o en el entorno`,
+    );
   };
 
   const backend = get('DATABASE_URL_APP_BACKEND');
