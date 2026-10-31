@@ -61,6 +61,25 @@ function formatDateTime(value: string): string {
   }).format(date);
 }
 
+function requiredStageFromError(error: unknown): SelectionStageType | null {
+  if (!error || typeof error !== 'object' || !('data' in error)) return null;
+  const data = (error as { data?: unknown }).data;
+  if (!data || typeof data !== 'object' || !('error' in data)) return null;
+  const apiError = (data as { error?: { details?: unknown } }).error;
+  const details = apiError?.details;
+  if (!details || typeof details !== 'object') return null;
+  const stageType = (details as { stage_type?: unknown }).stage_type;
+  if (
+    typeof stageType === 'string' &&
+    ['screening', 'interview', 'tests', 'references', 'offer'].includes(
+      stageType,
+    )
+  ) {
+    return stageType as SelectionStageType;
+  }
+  return null;
+}
+
 export function TenantRecruitmentPage() {
   const context = useAppSelector((state) => state.auth.context);
   const { data: reqs } = useGetRequisitionsQuery();
@@ -460,17 +479,21 @@ export function TenantRecruitmentPage() {
                         <button className="button button--ghost button--small" onClick={async () => {
                           try {
                             const result = await decide({ applicationId: a.id, decision: 'advance' }).unwrap();
-                            if (result.status === 'interview') {
+                            if (result.status === 'screening') {
+                              openStages(a, 'screening');
+                            } else if (result.status === 'interview') {
                               setInterviewApplication(a);
                               setInterviewOpen(true);
                             } else if (result.status === 'tests') {
                               openStages(a, 'tests');
                             } else if (result.status === 'references') {
                               openStages(a, 'references');
-                            } else if (result.status === 'selected') {
-                              openStages(a, 'offer');
                             }
-                          } catch (err) { setError(queryErrorMessage(err, 'No se pudo avanzar.')); }
+                          } catch (err) {
+                            const requiredStage = requiredStageFromError(err);
+                            if (requiredStage) openStages(a, requiredStage);
+                            setError(queryErrorMessage(err, 'No se pudo avanzar.'));
+                          }
                         }}>Avanzar</button>
                         <button className="button button--ghost button--small" onClick={async () => {
                           const reason = window.prompt('Motivo del rechazo (opcional):') ?? '';

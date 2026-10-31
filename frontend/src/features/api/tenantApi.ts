@@ -1323,6 +1323,69 @@ export interface CreateSelectionStageInput {
 export interface UpdateSelectionStageInput
   extends Partial<CreateSelectionStageInput> {}
 
+export type DiscDimension = 'D' | 'I' | 'S' | 'C';
+
+export interface DiscOption {
+  value: DiscDimension;
+  label: string;
+}
+
+export interface DiscQuestion {
+  id: number;
+  prompt: string;
+  options: DiscOption[];
+}
+
+export interface DiscDimensionInfo {
+  label: string;
+  description: string;
+}
+
+export interface DiscAnswer {
+  question_id: number;
+  most: DiscDimension;
+  least: DiscDimension;
+}
+
+export interface DiscAssessment {
+  id: string;
+  application_id: string;
+  stage_id: string | null;
+  answers: DiscAnswer[];
+  scores: {
+    raw?: Record<DiscDimension, number>;
+    percentages?: Record<DiscDimension, number>;
+  } & Record<string, unknown>;
+  profile_code: string;
+  profile_name: string;
+  status: 'completed' | 'reviewed';
+  interpretation: string | null;
+  strengths: string | null;
+  risks: string | null;
+  recommendation: 'advance' | 'hold' | 'reject' | null;
+  score: number | null;
+  interpreted_by: string | null;
+  interpreted_by_name: string | null;
+  interpreted_at: string | null;
+  completed_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DiscAssessmentResponse {
+  questions: DiscQuestion[];
+  dimensions: Record<DiscDimension, DiscDimensionInfo>;
+  assessment: DiscAssessment | null;
+}
+
+export interface InterpretDiscInput {
+  interpretation: string;
+  strengths?: string | null;
+  risks?: string | null;
+  recommendation: 'advance' | 'hold' | 'reject';
+  score?: number | null;
+}
+
 export interface ComplianceItem {
   id: string;
   employee_id: string;
@@ -3319,6 +3382,7 @@ export const tenantApi = createApi({
     'Applications',
     'Interviews',
     'SelectionStages',
+    'DiscAssessment',
     'Areas',
     'Positions',
     'PlantNeeds',
@@ -4442,6 +4506,34 @@ export const tenantApi = createApi({
         body,
       }),
       invalidatesTags: ['Applications', 'SelectionStages'],
+    }),
+    getDiscAssessment: builder.query<DiscAssessmentResponse, string>({
+      query: (applicationId) => ({
+        url: `/v1/tenant/recruitment/applications/${applicationId}/disc`,
+      }),
+      providesTags: ['DiscAssessment', 'SelectionStages'],
+    }),
+    submitDiscAssessment: builder.mutation<
+      DiscAssessment,
+      { applicationId: string; answers: DiscAnswer[] }
+    >({
+      query: ({ applicationId, answers }) => ({
+        url: `/v1/tenant/recruitment/applications/${applicationId}/disc`,
+        method: 'POST',
+        body: { answers },
+      }),
+      invalidatesTags: ['DiscAssessment', 'SelectionStages', 'Applications'],
+    }),
+    interpretDiscAssessment: builder.mutation<
+      DiscAssessment,
+      { applicationId: string; body: InterpretDiscInput }
+    >({
+      query: ({ applicationId, body }) => ({
+        url: `/v1/tenant/recruitment/applications/${applicationId}/disc/interpretation`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['DiscAssessment', 'SelectionStages', 'Applications'],
     }),
     decideApplication: builder.mutation<{ ok: boolean; status: string }, { applicationId: string; decision: string; reason?: string | null }>({
       query: ({ applicationId, ...body }) => ({ url: `/v1/tenant/recruitment/applications/${applicationId}/decide`, method: 'POST', body }),
@@ -5617,6 +5709,9 @@ export const {
   useAddStageMutation,
   useGetApplicationStagesQuery,
   useUpdateSelectionStageMutation,
+  useGetDiscAssessmentQuery,
+  useSubmitDiscAssessmentMutation,
+  useInterpretDiscAssessmentMutation,
   useDecideApplicationMutation,
   useGetSelectionInterviewsQuery,
   useCreateSelectionInterviewMutation,

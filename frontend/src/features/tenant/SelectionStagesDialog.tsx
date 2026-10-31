@@ -3,6 +3,7 @@ import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
 import { Modal } from '../../components/Modal';
 import { OpenFileButton } from './OpenFileButton';
+import { DiscAssessmentDialog } from './DiscAssessmentDialog';
 import {
   useAddStageMutation,
   useCreateUploadUrlMutation,
@@ -121,6 +122,7 @@ export function SelectionStagesDialog({
   const [editing, setEditing] = useState<SelectionStage | null>(null);
   const [form, setForm] = useState<StageForm>(emptyForm);
   const [autoSelected, setAutoSelected] = useState(false);
+  const [discOpen, setDiscOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -132,6 +134,7 @@ export function SelectionStagesDialog({
     setEditing(null);
     setForm(emptyForm(initialType ?? 'screening'));
     setAutoSelected(false);
+    setDiscOpen(false);
     setFile(null);
     setError(null);
     setNotice(null);
@@ -139,7 +142,13 @@ export function SelectionStagesDialog({
 
   useEffect(() => {
     if (!open || autoSelected || editing || !initialType) return;
-    if (!['tests', 'references'].includes(initialType)) return;
+    if (
+      !['screening', 'interview', 'tests', 'references', 'offer'].includes(
+        initialType,
+      )
+    ) {
+      return;
+    }
     if (stages.length === 0) return;
     const pending = stages.find(
       (stage) => stage.stage_type === initialType && stage.status === 'pending',
@@ -210,7 +219,9 @@ export function SelectionStagesDialog({
     setNotice(null);
     try {
       const evidence = await uploadEvidence();
-      const metadata: Record<string, unknown> = {};
+      const metadata: Record<string, unknown> = {
+        ...(editing?.metadata ?? {}),
+      };
       if (form.stage_type === 'references') {
         metadata.reference_name = form.reference_name.trim() || null;
         metadata.reference_company = form.reference_company.trim() || null;
@@ -278,6 +289,27 @@ export function SelectionStagesDialog({
           </Alert>
         )}
 
+        <div className="form-section-heading">
+          <div>
+            <h3>Seguimiento por etapas</h3>
+            <p>
+              Para avanzar, la etapa actual debe estar aprobada. La prueba DISC
+              y la lectura del psicólogo quedan como evidencia de la etapa de
+              pruebas.
+            </p>
+          </div>
+          <div className="row-actions">
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() => setDiscOpen(true)}
+              disabled={!application}
+            >
+              Prueba DISC
+            </button>
+          </div>
+        </div>
+
         <div className="table-wrap">
           <table className="data-table">
             <thead>
@@ -316,6 +348,15 @@ export function SelectionStagesDialog({
                     {stage.notes && (
                       <div className="table-secondary">{stage.notes}</div>
                     )}
+                    {stage.stage_type === 'tests' &&
+                      Boolean(stage.metadata.disc_profile_name) && (
+                        <div className="table-secondary">
+                          DISC: {String(stage.metadata.disc_profile_name)}
+                          {stage.metadata.disc_status === 'reviewed'
+                            ? ' · lectura psicológica registrada'
+                            : ' · pendiente de lectura psicológica'}
+                        </div>
+                      )}
                   </td>
                   <td>
                     <span className={STATUS_CLASSES[stage.status] ?? 'badge'}>
@@ -608,6 +649,12 @@ export function SelectionStagesDialog({
           </div>
         </form>
       </div>
+      <DiscAssessmentDialog
+        open={discOpen}
+        application={application}
+        onClose={() => setDiscOpen(false)}
+        onSaved={() => setNotice('Prueba DISC actualizada.')}
+      />
     </Modal>
   );
 }
