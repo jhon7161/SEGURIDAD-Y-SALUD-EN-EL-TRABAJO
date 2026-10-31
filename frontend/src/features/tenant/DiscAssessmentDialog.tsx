@@ -43,6 +43,34 @@ function percent(value: unknown): number {
   return Math.max(0, Math.min(100, Math.round(number)));
 }
 
+const RADAR_CENTER = 150;
+const RADAR_RADIUS = 100;
+
+function radarPoint(index: number, value: number, radius = RADAR_RADIUS) {
+  const angle = -Math.PI / 2 + (Math.PI / 2) * index;
+  const ratio = Math.max(0, Math.min(100, value)) / 100;
+  return {
+    x: RADAR_CENTER + Math.cos(angle) * radius * ratio,
+    y: RADAR_CENTER + Math.sin(angle) * radius * ratio,
+  };
+}
+
+function radarPolygon(
+  values: Partial<Record<DiscDimension, number>>,
+  radius = RADAR_RADIUS,
+): string {
+  return DIMENSIONS.map((dimension, index) => {
+    const point = radarPoint(index, percent(values[dimension]), radius);
+    return `${point.x.toFixed(1)},${point.y.toFixed(1)}`;
+  }).join(' ');
+}
+
+function radarLabelPosition(index: number) {
+  const point = radarPoint(index, 100, RADAR_RADIUS + 28);
+  const anchors = ['middle', 'end', 'middle', 'start'] as const;
+  return { ...point, anchor: anchors[index] ?? 'middle' };
+}
+
 function escapeHtml(value: unknown): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -299,7 +327,7 @@ export function DiscAssessmentDialog({
             <div className="form-section-heading">
               <h3>Cuestionario DISC</h3>
               <p>
-                Responde las 12 preguntas eligiendo lo que más y lo que menos te
+                Responde las 20 preguntas eligiendo lo que más y lo que menos te
                 describe. El resultado queda asociado a la etapa de pruebas y
                 requiere la lectura de un psicólogo.
               </p>
@@ -403,29 +431,124 @@ export function DiscAssessmentDialog({
               </div>
             </div>
 
-            <div className="disc-bars">
-              {DIMENSIONS.map((dimension) => {
-                const value = percent(
-                  assessment.scores.percentages?.[dimension],
-                );
-                return (
-                  <div className="disc-result-row" key={dimension}>
-                    <span className="disc-result-label">
-                      {dimensions?.[dimension]?.label ?? dimension}
-                    </span>
-                    <div className="disc-result-track">
-                      <div
-                        className="disc-result-bar"
-                        style={{
-                          width: `${value}%`,
-                          background: DIMENSION_COLORS[dimension],
-                        }}
+            <div className="disc-results-grid">
+              <div className="disc-chart">
+                <svg
+                  viewBox="0 0 300 300"
+                  role="img"
+                  aria-labelledby="disc-chart-title disc-chart-description"
+                >
+                  <title id="disc-chart-title">
+                    Gráfica de resultados DISC
+                  </title>
+                  <desc id="disc-chart-description">
+                    {DIMENSIONS.map(
+                      (dimension) =>
+                        `${dimensions?.[dimension]?.label ?? dimension}: ${percent(
+                          assessment.scores.percentages?.[dimension],
+                        )}%`,
+                    ).join('. ')}
+                  </desc>
+                  {[25, 50, 75, 100].map((level) => (
+                    <polygon
+                      key={level}
+                      className="disc-chart-grid"
+                      points={radarPolygon(
+                        {
+                          D: level,
+                          I: level,
+                          S: level,
+                          C: level,
+                        },
+                      )}
+                    />
+                  ))}
+                  {DIMENSIONS.map((dimension, index) => {
+                    const point = radarPoint(index, 100);
+                    return (
+                      <line
+                        key={`axis-${dimension}`}
+                        className="disc-chart-axis"
+                        x1={RADAR_CENTER}
+                        y1={RADAR_CENTER}
+                        x2={point.x}
+                        y2={point.y}
                       />
+                    );
+                  })}
+                  <polygon
+                    className="disc-chart-area"
+                    points={radarPolygon(assessment.scores.percentages ?? {})}
+                  />
+                  {DIMENSIONS.map((dimension, index) => {
+                    const value = percent(
+                      assessment.scores.percentages?.[dimension],
+                    );
+                    const point = radarPoint(index, value);
+                    return (
+                      <circle
+                        key={`dot-${dimension}`}
+                        className="disc-chart-dot"
+                        cx={point.x}
+                        cy={point.y}
+                        r={4}
+                        fill={DIMENSION_COLORS[dimension]}
+                      />
+                    );
+                  })}
+                  {DIMENSIONS.map((dimension, index) => {
+                    const position = radarLabelPosition(index);
+                    return (
+                      <text
+                        key={`label-${dimension}`}
+                        x={position.x}
+                        y={position.y}
+                        textAnchor={position.anchor}
+                        dominantBaseline="middle"
+                      >
+                        <tspan className="disc-chart-label">
+                          {dimensions?.[dimension]?.label ?? dimension}
+                        </tspan>
+                        <tspan
+                          className="disc-chart-value"
+                          x={position.x}
+                          dy="15"
+                        >
+                          {percent(
+                            assessment.scores.percentages?.[dimension],
+                          )}
+                          %
+                        </tspan>
+                      </text>
+                    );
+                  })}
+                </svg>
+              </div>
+
+              <div className="disc-bars">
+                {DIMENSIONS.map((dimension) => {
+                  const value = percent(
+                    assessment.scores.percentages?.[dimension],
+                  );
+                  return (
+                    <div className="disc-result-row" key={dimension}>
+                      <span className="disc-result-label">
+                        {dimensions?.[dimension]?.label ?? dimension}
+                      </span>
+                      <div className="disc-result-track">
+                        <div
+                          className="disc-result-bar"
+                          style={{
+                            width: `${value}%`,
+                            background: DIMENSION_COLORS[dimension],
+                          }}
+                        />
+                      </div>
+                      <strong>{value}%</strong>
                     </div>
-                    <strong>{value}%</strong>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
 
             {reviewed ? (

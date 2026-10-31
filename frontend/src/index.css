@@ -6961,3 +6961,61 @@ h3 {
     grid-template-columns: 88px minmax(0, 1fr) 40px;
   }
 }
+.disc-results-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  margin: 16px 0;
+}
+
+.disc-chart {
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+}
+
+.disc-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.disc-chart-grid {
+  fill: rgba(0, 71, 171, 0.025);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.disc-chart-axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.disc-chart-area {
+  fill: rgba(201, 162, 39, 0.22);
+  stroke: #a67c00;
+  stroke-width: 2;
+}
+
+.disc-chart-dot {
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.disc-chart-label {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.disc-chart-value {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+@media (max-width: 760px) {
+  .disc-results-grid {
+    grid-template-columns: 1fr;
+  }
+}

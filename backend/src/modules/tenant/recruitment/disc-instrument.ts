@@ -172,6 +172,86 @@ export const DISC_QUESTIONS: DiscQuestion[] = [
       { value: 'C', label: 'Las normas, el método y la calidad' },
     ],
   },
+  {
+    id: 13,
+    prompt: 'Cuando debo aprender algo nuevo...',
+    options: [
+      { value: 'D', label: 'Voy directo a la práctica' },
+      { value: 'I', label: 'Busco a alguien que me explique' },
+      { value: 'S', label: 'Aprendo paso a paso y sin prisa' },
+      { value: 'C', label: 'Estudio la teoría y los detalles' },
+    ],
+  },
+  {
+    id: 14,
+    prompt: 'Mi espacio de trabajo suele ser...',
+    options: [
+      { value: 'D', label: 'Lo necesario para avanzar rápido' },
+      { value: 'I', label: 'Cómodo y lleno de cosas que me gustan' },
+      { value: 'S', label: 'Ordenado y tranquilo' },
+      { value: 'C', label: 'Organizado y con cada cosa en su lugar' },
+    ],
+  },
+  {
+    id: 15,
+    prompt: 'Al planear un viaje...',
+    options: [
+      { value: 'D', label: 'Decido el destino y reservo' },
+      { value: 'I', label: 'Invito a otros y busco planes' },
+      { value: 'S', label: 'Prefiero un plan tranquilo y flexible' },
+      { value: 'C', label: 'Reviso rutas, presupuesto y detalles' },
+    ],
+  },
+  {
+    id: 16,
+    prompt: 'Si un compañero comete un error...',
+    options: [
+      { value: 'D', label: 'Le digo directamente qué corregir' },
+      { value: 'I', label: 'Lo animo y busco una solución juntos' },
+      { value: 'S', label: 'Lo escucho y lo apoyo' },
+      { value: 'C', label: 'Reviso el proceso para que no se repita' },
+    ],
+  },
+  {
+    id: 17,
+    prompt: 'Mi relación con las reglas es...',
+    options: [
+      { value: 'D', label: 'Las uso si ayudan al resultado' },
+      { value: 'I', label: 'Las flexibilizo según la persona' },
+      { value: 'S', label: 'Las sigo para mantener la armonía' },
+      { value: 'C', label: 'Las respeto y verifico su cumplimiento' },
+    ],
+  },
+  {
+    id: 18,
+    prompt: 'Cuando tengo que hablar en público...',
+    options: [
+      { value: 'D', label: 'Voy al punto y busco convencer' },
+      { value: 'I', label: 'Disfruto y conecto con la audiencia' },
+      { value: 'S', label: 'Hablo con calma y cercanía' },
+      { value: 'C', label: 'Preparo datos y una estructura clara' },
+    ],
+  },
+  {
+    id: 19,
+    prompt: 'Frente al reconocimiento...',
+    options: [
+      { value: 'D', label: 'Lo veo como una meta cumplida' },
+      { value: 'I', label: 'Me motiva y me gusta compartirlo' },
+      { value: 'S', label: 'Me da tranquilidad y pertenencia' },
+      { value: 'C', label: 'Prefiero que se reconozca la calidad del trabajo' },
+    ],
+  },
+  {
+    id: 20,
+    prompt: 'En una crisis...',
+    options: [
+      { value: 'D', label: 'Asumo el mando y actúo' },
+      { value: 'I', label: 'Mantengo el ánimo y coordino al grupo' },
+      { value: 'S', label: 'Protejo a las personas y mantengo la calma' },
+      { value: 'C', label: 'Sigo el protocolo y evalúo riesgos' },
+    ],
+  },
 ];
 
 const PROFILE_NAMES: Record<string, string> = {

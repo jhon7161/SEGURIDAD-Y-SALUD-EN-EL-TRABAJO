@@ -439,7 +439,7 @@ describeDb('integración HTTP: reclutamiento, selección y contratación', () =>
       200,
       { token: adminToken },
     );
-    expect(disc.body.questions).toHaveLength(12);
+    expect(disc.body.questions).toHaveLength(20);
     expect(disc.body.assessment).toBeNull();
 
     const answers = disc.body.questions.map(
