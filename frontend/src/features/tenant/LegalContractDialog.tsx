@@ -51,7 +51,7 @@ export function LegalContractDialog({
   const [typeCode, setTypeCode] = useState('');
   const [contractNumber, setContractNumber] = useState('');
   const [startDate, setStartDate] = useState(today());
-  const [endDate, setEndDate] = useState(oneYearFromToday());
+  const [endDate, setEndDate] = useState('');
   const [salary, setSalary] = useState('');
   const [providerName, setProviderName] = useState('');
   const [providerNit, setProviderNit] = useState('');
@@ -66,15 +66,21 @@ export function LegalContractDialog({
     if (!open) return;
     setError(null);
     setEmployeeId(contract?.employee_id ?? '');
-    setTypeCode(
+    const initialTypeCode =
       contract?.contract_type_code ??
-        contractTypes.find((type) => type.code === 'fijo')?.code ??
-        contractTypes[0]?.code ??
-        '',
+      contractTypes.find((type) => type.code === 'fijo')?.code ??
+      contractTypes[0]?.code ??
+      '';
+    const initialType = contractTypes.find(
+      (type) => type.code === initialTypeCode,
     );
+    setTypeCode(initialTypeCode);
     setContractNumber(contract?.contract_number ?? '');
     setStartDate(contract?.start_date ?? today());
-    setEndDate(contract?.end_date ?? oneYearFromToday());
+    setEndDate(
+      contract?.end_date ??
+        (initialType?.requires_end_date ? oneYearFromToday() : ''),
+    );
     setSalary(
       contract?.base_salary_cop !== null &&
         contract?.base_salary_cop !== undefined
@@ -103,7 +109,7 @@ export function LegalContractDialog({
       setError('Este tipo de contrato exige fecha de terminación.');
       return;
     }
-    if (endDate && endDate < startDate) {
+    if (selectedType?.requires_end_date && endDate < startDate) {
       setError('La fecha final no puede ser anterior a la fecha inicial.');
       return;
     }
@@ -112,7 +118,7 @@ export function LegalContractDialog({
         contract_type_code: typeCode,
         contract_number: contractNumber.trim() || null,
         start_date: startDate,
-        end_date: endDate || null,
+        end_date: selectedType?.requires_end_date ? endDate || null : null,
         base_salary_cop: salary ? Number(salary) : null,
         provider_name: providerName.trim() || null,
         provider_nit: providerNit.trim() || null,
@@ -196,6 +202,11 @@ export function LegalContractDialog({
                   </option>
                 ))}
             </select>
+            <span className="field-hint">
+              {selectedType?.requires_end_date
+                ? 'Este tipo de contrato exige fecha de terminación.'
+                : 'El contrato indefinido no lleva fecha de terminación.'}
+            </span>
           </label>
           <label className="field">
             <span>Número de contrato</span>
@@ -216,18 +227,20 @@ export function LegalContractDialog({
               required
             />
           </label>
-          <label className="field">
-            <span>Fecha de terminación</span>
-            <input
-              className="input"
-              type="date"
-              value={endDate}
-              onChange={(event) => setEndDate(event.target.value)}
-            />
-            {selectedType?.requires_end_date && (
+          {selectedType?.requires_end_date && (
+            <label className="field">
+              <span>Fecha de terminación *</span>
+              <input
+                className="input"
+                type="date"
+                value={endDate}
+                min={startDate}
+                onChange={(event) => setEndDate(event.target.value)}
+                required
+              />
               <span className="field-hint">Obligatoria para este tipo.</span>
-            )}
-          </label>
+            </label>
+          )}
           <label className="field">
             <span>Salario base</span>
             <input

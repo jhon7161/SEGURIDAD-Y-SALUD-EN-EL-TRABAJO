@@ -124,6 +124,25 @@ test('contrato HTTP: endpoints críticos mantienen su forma', async ({
   expect(Array.isArray(emergencyBody.drills)).toBe(true);
 });
 
+test('el contrato indefinido no solicita fecha de terminación', async ({
+  page,
+}) => {
+  await page.goto('/app/juridica');
+  await page.getByRole('button', { name: 'Nuevo contrato' }).click();
+  const modal = page.locator('.modal').last();
+  await expect(
+    modal.getByRole('heading', { name: 'Nuevo contrato' }),
+  ).toBeVisible({ timeout: 15_000 });
+  await modal.getByLabel('Tipo de contrato').selectOption('indefinido');
+  await expect(
+    modal.getByText('El contrato indefinido no lleva fecha de terminación.'),
+  ).toBeVisible();
+  await expect(
+    modal.getByLabel('Fecha de terminación *'),
+  ).toHaveCount(0);
+  await modal.getByRole('button', { name: 'Cancelar' }).click();
+});
+
 test('el formulario público solicita referencias laborales', async ({
   page,
 }) => {

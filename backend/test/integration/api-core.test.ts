@@ -1339,6 +1339,22 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
     );
     const legalEmployeeId = legalEmployee.body.id as string;
 
+    await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/legal/contracts',
+      400,
+      {
+        token: adminToken,
+        body: {
+          employee_id: legalEmployeeId,
+          contract_type_code: 'indefinido',
+          start_date: dateOffset(-1),
+          end_date: dateOffset(30),
+        },
+      },
+    );
+
     const types = await expectStatus(
       h,
       'GET',

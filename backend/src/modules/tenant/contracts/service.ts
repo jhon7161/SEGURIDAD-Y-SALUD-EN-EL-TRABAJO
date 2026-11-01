@@ -362,6 +362,13 @@ export async function createLegalContract(
           400,
         );
       }
+      if (type.code === 'indefinido' && input.end_date) {
+        throw new AppError(
+          'bad_request',
+          'Un contrato a término indefinido no puede tener fecha de terminación',
+          400,
+        );
+      }
       if (input.end_date && input.end_date < input.start_date) {
         throw new AppError(
           'bad_request',
@@ -470,12 +477,40 @@ export async function updateLegalContract(
       if (!contract) {
         throw new AppError('not_found', 'Contrato no encontrado', 404);
       }
-      const type = input.contract_type_code
-        ? await getType(client, actor.tenantId, input.contract_type_code)
-        : null;
+      const finalType = await getType(
+        client,
+        actor.tenantId,
+        input.contract_type_code ?? contract.contract_type_code,
+      );
+      const type = input.contract_type_code ? finalType : null;
       const startDate = input.start_date ?? contract.start_date;
       const endDate =
-        input.end_date !== undefined ? input.end_date : contract.end_date;
+        finalType.code === 'indefinido'
+          ? null
+          : input.end_date !== undefined
+            ? input.end_date
+            : contract.end_date;
+      if (finalType.code === 'indefinido' && input.end_date) {
+        throw new AppError(
+          'bad_request',
+          'Un contrato a término indefinido no puede tener fecha de terminación',
+          400,
+        );
+      }
+      const changingToIndefinite =
+        finalType.code === 'indefinido' &&
+        contract.contract_type_code !== 'indefinido';
+      const clearingForIndefinite =
+        finalType.code === 'indefinido' && contract.end_date !== null;
+      const endDateChanged =
+        input.end_date !== undefined && input.end_date !== contract.end_date;
+      if (finalType.requires_end_date && !endDate) {
+        throw new AppError(
+          'bad_request',
+          'Este tipo de contrato exige fecha de terminación',
+          400,
+        );
+      }
       if (endDate && endDate < startDate) {
         throw new AppError(
           'bad_request',
@@ -502,7 +537,11 @@ export async function updateLegalContract(
         push('contract_number', input.contract_number);
       }
       if (input.start_date !== undefined) push('start_date', input.start_date);
-      if (input.end_date !== undefined) push('end_date', input.end_date);
+      if (finalType.code === 'indefinido') {
+        if (contract.end_date !== null) push('end_date', null);
+      } else if (input.end_date !== undefined) {
+        push('end_date', input.end_date);
+      }
       if (input.base_salary_cop !== undefined) {
         push('base_salary_cop', input.base_salary_cop);
       }
@@ -525,9 +564,13 @@ export async function updateLegalContract(
       }
       if (input.notes !== undefined) push('legal_notes', input.notes);
 
-      if (input.end_date !== undefined) {
+      if (endDateChanged || changingToIndefinite || clearingForIndefinite) {
         const currentDay = today();
-        if (endDate && endDate >= currentDay) {
+        if (finalType.code === 'indefinido') {
+          fields.push(`status = 'active'::app.contract_status`);
+          fields.push(`correction_status = 'corrected'`);
+          fields.push('last_correction_at = now()');
+        } else if (endDate && endDate >= currentDay) {
           fields.push(`status = 'active'::app.contract_status`);
           fields.push(`correction_status = 'corrected'`);
           fields.push('last_correction_at = now()');

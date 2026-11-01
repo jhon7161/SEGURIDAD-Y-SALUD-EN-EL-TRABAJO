@@ -728,6 +728,45 @@ describeDb('integración HTTP: reclutamiento, selección y contratación', () =>
     );
     expect(legalPermission.rows[0]?.allowed).toBe(true);
 
+    const hireBody = {
+      employee: {
+        site_id: h.tenantA.siteId,
+        area_id: areaId,
+        position_id: positionId,
+        document_type: 'CC',
+        document_number: documentNumber,
+        first_name: 'Laura',
+        last_name: `Candidata ${suffix}`,
+        email: `laura.${suffix}@example.com`,
+        phone: '3001234567',
+        hire_date: dateOffset(0),
+      },
+      contract_type: 'indefinido',
+      contract_file_path: `${h.tenantA.tenantId}/contracts/contrato-${suffix}.pdf`,
+      start_date: dateOffset(0),
+      salary: 3_800_000,
+    };
+    await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/recruitment/applications/${applicationId}/hire`,
+      400,
+      {
+        token: adminToken,
+        body: { ...hireBody, end_date: dateOffset(30) },
+      },
+    );
+    await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/recruitment/applications/${applicationId}/hire`,
+      400,
+      {
+        token: adminToken,
+        body: { ...hireBody, contract_type: 'fijo' },
+      },
+    );
+
     const hired = await expectStatus(
       h,
       'POST',
@@ -735,24 +774,7 @@ describeDb('integración HTTP: reclutamiento, selección y contratación', () =>
       200,
       {
         token: adminToken,
-        body: {
-          employee: {
-            site_id: h.tenantA.siteId,
-            area_id: areaId,
-            position_id: positionId,
-            document_type: 'CC',
-            document_number: documentNumber,
-            first_name: 'Laura',
-            last_name: `Candidata ${suffix}`,
-            email: `laura.${suffix}@example.com`,
-            phone: '3001234567',
-            hire_date: dateOffset(0),
-          },
-          contract_type: 'indefinido',
-          contract_file_path: `${h.tenantA.tenantId}/contracts/contrato-${suffix}.pdf`,
-          start_date: dateOffset(0),
-          salary: 3_800_000,
-        },
+        body: hireBody,
       },
     );
     expect(hired.body.employee_id).toBeTruthy();

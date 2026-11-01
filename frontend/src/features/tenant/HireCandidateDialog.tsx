@@ -71,12 +71,20 @@ export function HireCandidateDialog({
 
   const positions = positionsData?.items ?? [];
   const profiles = profilesData ?? [];
+  const requiresEndDate = contractType !== 'indefinido';
 
   function handlePositionChange(value: string) {
     setPositionId(value);
     const position = positions.find((item) => item.id === value);
     if (position?.job_profile_id) {
       setJobProfileId(position.job_profile_id);
+    }
+  }
+
+  function handleContractTypeChange(value: string) {
+    setContractType(value);
+    if (value === 'indefinido') {
+      setEndDate('');
     }
   }
 
@@ -99,6 +107,16 @@ export function HireCandidateDialog({
     }
     if (!contractFile) {
       setError('Carga el PDF del contrato firmado antes de contratar.');
+      return;
+    }
+    if (requiresEndDate && !endDate) {
+      setError(
+        'Este tipo de contrato exige fecha de terminación. El contrato indefinido no lleva fecha de fin.',
+      );
+      return;
+    }
+    if (requiresEndDate && endDate < startDate) {
+      setError('La fecha de terminación no puede ser anterior a la de inicio.');
       return;
     }
 
@@ -139,7 +157,7 @@ export function HireCandidateDialog({
         contract_type: contractType,
         contract_file_path: signed.path,
         start_date: startDate,
-        end_date: endDate || null,
+        end_date: requiresEndDate ? endDate || null : null,
         salary: salary ? Number(salary) : null,
       }).unwrap();
 
@@ -252,7 +270,9 @@ export function HireCandidateDialog({
             <select
               className="input"
               value={contractType}
-              onChange={(event) => setContractType(event.target.value)}
+              onChange={(event) =>
+                handleContractTypeChange(event.target.value)
+              }
             >
               <option value="indefinido">Indefinido</option>
               <option value="fijo">Fijo</option>
@@ -261,6 +281,11 @@ export function HireCandidateDialog({
               <option value="prestacion_servicios">Prestación de servicios</option>
               <option value="practicante">Practicante</option>
             </select>
+            <span className="field-hint">
+              {requiresEndDate
+                ? 'Este tipo de contrato requiere fecha de terminación.'
+                : 'El contrato indefinido no lleva fecha de terminación.'}
+            </span>
           </label>
           <label className="field">
             <span>Fecha de inicio *</span>
@@ -272,15 +297,19 @@ export function HireCandidateDialog({
               required
             />
           </label>
-          <label className="field">
-            <span>Fecha de fin (opcional)</span>
-            <input
-              className="input"
-              type="date"
-              value={endDate}
-              onChange={(event) => setEndDate(event.target.value)}
-            />
-          </label>
+          {requiresEndDate && (
+            <label className="field">
+              <span>Fecha de terminación *</span>
+              <input
+                className="input"
+                type="date"
+                value={endDate}
+                onChange={(event) => setEndDate(event.target.value)}
+                min={startDate}
+                required
+              />
+            </label>
+          )}
           <label className="field">
             <span>Salario (COP)</span>
             <input

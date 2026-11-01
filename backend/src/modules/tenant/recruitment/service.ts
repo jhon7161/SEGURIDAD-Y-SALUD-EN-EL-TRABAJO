@@ -915,6 +915,27 @@ export async function hire(
       if (app.rows[0]!.status !== 'selected') {
         throw new AppError('conflict', 'Solo se puede contratar un candidato seleccionado', 409);
       }
+      if (input.contract_type === 'indefinido' && input.end_date) {
+        throw new AppError(
+          'bad_request',
+          'Un contrato a término indefinido no puede tener fecha de terminación',
+          400,
+        );
+      }
+      if (input.contract_type !== 'indefinido' && !input.end_date) {
+        throw new AppError(
+          'bad_request',
+          'Este tipo de contrato exige fecha de terminación',
+          400,
+        );
+      }
+      if (input.end_date && input.end_date < input.start_date) {
+        throw new AppError(
+          'bad_request',
+          'La fecha de terminación no puede ser anterior a la fecha de inicio',
+          400,
+        );
+      }
 
       let employeeId = input.employee_id ?? null;
       let siteId: string;
