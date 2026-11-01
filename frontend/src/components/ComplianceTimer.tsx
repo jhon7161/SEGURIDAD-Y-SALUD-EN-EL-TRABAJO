@@ -4,6 +4,7 @@ interface ComplianceTimerProps {
   item: ComplianceItem;
   canManage?: boolean;
   canUpload?: boolean;
+  readOnlyReason?: string;
   onUnlock?: (item: ComplianceItem) => void;
   onUpload?: (item: ComplianceItem) => void;
 }
@@ -47,6 +48,7 @@ export function ComplianceTimer({
   item,
   canManage,
   canUpload,
+  readOnlyReason,
   onUnlock,
   onUpload,
 }: ComplianceTimerProps) {
@@ -97,6 +99,9 @@ export function ComplianceTimer({
       <div className="compliance-actions">
         {item.file_path && (
           <span className="table-secondary">Documento cargado</span>
+        )}
+        {readOnlyReason && (
+          <span className="table-secondary">{readOnlyReason}</span>
         )}
         {canUpload && onUpload && (
           <button

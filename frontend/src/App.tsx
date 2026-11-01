@@ -27,6 +27,8 @@ import { TenantEppPage } from './features/tenant/TenantEppPage';
 import { TenantEppDeliveryPage } from './features/tenant/TenantEppDeliveryPage';
 import { TenantSstStandardsPage } from './features/tenant/TenantSstStandardsPage';
 import { TenantSstManagementPage } from './features/tenant/TenantSstManagementPage';
+import { TenantInductionPage } from './features/tenant/TenantInductionPage';
+import { TenantMyInductionPage } from './features/tenant/TenantMyInductionPage';
 import { TenantSociodemographicPage } from './features/tenant/TenantSociodemographicPage';
 import { TenantSizesPage } from './features/tenant/TenantSizesPage';
 import { TenantStabilityPage } from './features/tenant/TenantStabilityPage';
@@ -156,6 +158,13 @@ export default function App() {
               <Route path="th/cargos/:id" element={<TenantPosition360Page />} />
             </Route>
 
+            <Route element={<RequirePermission permission="sst.manage" />}>
+              <Route
+                path="sst/induccion"
+                element={<TenantInductionPage />}
+              />
+            </Route>
+
             <Route element={<RequirePermission permission="sst.read" />}>
               <Route path="emo" element={<TenantEmoPage />} />
               <Route path="reubicaciones" element={<TenantRelocationsPage />} />
@@ -212,6 +221,10 @@ export default function App() {
               }
             >
               <Route path="mi-perfil" element={<EmployeeProfilePage />} />
+              <Route
+                path="mi-induccion"
+                element={<TenantMyInductionPage />}
+              />
             </Route>
 
             <Route element={<RequirePermission permission="role.read" />}>

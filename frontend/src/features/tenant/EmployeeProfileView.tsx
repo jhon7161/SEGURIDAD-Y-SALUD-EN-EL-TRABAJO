@@ -228,6 +228,7 @@ export function EmployeeProfileView({
     sociodemographic,
     stability_cases,
     disc_assessments = [],
+    induction_certificates = [],
     shift_readiness = { ready: false, blockers: [] },
   } = data;
   const socioFieldByCode = new Map(
@@ -834,6 +835,71 @@ export function EmployeeProfileView({
               )}
             </div>
           ))}
+        </section>
+      )}
+
+      {induction_certificates.length > 0 && (
+        <section className="panel" aria-labelledby="induction-title">
+          <div className="panel-header">
+            <div>
+              <span className="module-chip">SST · Inducción</span>
+              <h2 id="induction-title">Inducción y reinducción</h2>
+              <p>
+                Certificados obtenidos y guardados como evidencia del
+                colaborador.
+              </p>
+            </div>
+            <span className="count-pill">
+              {induction_certificates.length}{' '}
+              {induction_certificates.length === 1
+                ? 'certificado'
+                : 'certificados'}
+            </span>
+          </div>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Certificado</th>
+                  <th>Curso</th>
+                  <th>Nota</th>
+                  <th>Emisión</th>
+                  <th>Vigencia</th>
+                  <th>Archivo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {induction_certificates.map((certificate) => (
+                  <tr key={certificate.id}>
+                    <td>{certificate.certificate_number}</td>
+                    <td>
+                      {certificate.course_title}
+                      <div className="table-secondary">
+                        {certificate.kind === 'reinduccion'
+                          ? 'Reinducción'
+                          : 'Inducción'}
+                      </div>
+                    </td>
+                    <td>{certificate.score}%</td>
+                    <td>{formatDate(certificate.issued_at)}</td>
+                    <td>{certificate.expires_at ?? 'Sin vencimiento'}</td>
+                    <td>
+                      {certificate.file_path ? (
+                        <OpenFileButton
+                          bucket="employee-documents"
+                          path={certificate.file_path}
+                          label="Ver certificado"
+                          onError={setActionError}
+                        />
+                      ) : (
+                        <span className="table-secondary">Registrado</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 

@@ -1171,6 +1171,83 @@ export interface MonthlyHrIndicators {
   resignation_area_pct: number;
 }
 
+export type InductionKind = 'induccion' | 'reinduccion';
+
+export interface InductionQuestion {
+  id?: string;
+  question: string;
+  options: string[];
+  correct_index?: number;
+  sort_order?: number;
+}
+
+export interface InductionCourse {
+  id: string;
+  title: string;
+  description: string | null;
+  kind: InductionKind;
+  passing_score: number;
+  validity_months: number;
+  material_path: string | null;
+  material_file_name: string | null;
+  is_active: boolean;
+  attempts_count: number;
+  certificates_count: number;
+  questions: InductionQuestion[];
+}
+
+export interface MyInductionCourse {
+  id: string;
+  title: string;
+  description: string | null;
+  kind: InductionKind;
+  passing_score: number;
+  validity_months: number;
+  material_path: string | null;
+  material_file_name: string | null;
+  is_active: boolean;
+  questions: Array<{
+    id: string;
+    question: string;
+    options: string[];
+    sort_order: number;
+  }>;
+  certificate: {
+    certificate_number: string;
+    score: number;
+    issued_at: string;
+    expires_at: string | null;
+  } | null;
+}
+
+export interface InductionCertificate {
+  id: string;
+  employee_id: string;
+  employee_name: string;
+  course_id: string;
+  course_title: string;
+  kind: InductionKind;
+  certificate_number: string;
+  score: number;
+  issued_at: string;
+  expires_at: string | null;
+  file_path: string | null;
+}
+
+export interface InductionAttemptResult {
+  attempt_id: string;
+  score: number;
+  passed: boolean;
+  passing_score: number;
+  certificate: {
+    id: string;
+    certificate_number: string;
+    issued_at: string;
+    expires_at: string | null;
+    file_path: string | null;
+  } | null;
+}
+
 export interface RecruitmentMetricsResponse {
   summary: {
     applications: number;
@@ -1745,6 +1822,17 @@ export interface HygieneConfigResponse {
   items: HygieneConfigItem[];
 }
 
+export interface MyAffiliation {
+  id: string;
+  entity_type: string;
+  entity_name: string | null;
+  affiliation_number: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  status: string;
+  document_path: string | null;
+}
+
 export interface Affiliation {
   id: string;
   employee_id: string;
@@ -2273,6 +2361,17 @@ export interface EmployeeLifecycleEvent {
   created_at: string;
 }
 
+export interface EmployeeInductionCertificate {
+  id: string;
+  course_title: string;
+  kind: InductionKind;
+  certificate_number: string;
+  score: number;
+  issued_at: string;
+  expires_at: string | null;
+  file_path: string | null;
+}
+
 export interface EmployeeShiftReadiness {
   ready: boolean;
   blockers: Array<{ code: string; label: string }>;
@@ -2322,6 +2421,7 @@ export interface EmployeeProfileResponse {
   sociodemographic: SociodemographicProfile;
   stability_cases: StabilityCase[];
   disc_assessments: EmployeeDiscAssessment[];
+  induction_certificates: EmployeeInductionCertificate[];
   shift_readiness: EmployeeShiftReadiness;
 }
 
@@ -3003,6 +3103,7 @@ export interface CreateUploadUrlInput {
     | 'requirement'
     | 'employee_request'
     | 'affiliation_certificate'
+    | 'induction_material'
     | 'contract'
     | 'compliance'
     | 'relocation'
@@ -3018,6 +3119,7 @@ export interface CreateUploadUrlInput {
   size_bytes: number;
   requirement_id?: string;
   employee_id?: string;
+  course_id?: string;
   area_id?: string;
   application_id?: string;
   committee_id?: string;
@@ -3456,6 +3558,7 @@ export const tenantApi = createApi({
     'Positions',
     'PlantNeeds',
     'Compliance',
+    'Induction',
     'Shifts',
     'ContractTypes',
     'LegalContracts',
@@ -4172,6 +4275,10 @@ export const tenantApi = createApi({
       query: (args) => ({ url: '/v1/tenant/affiliations', params: args ?? {} }),
       providesTags: ['Affiliations'],
     }),
+    getMyAffiliations: builder.query<{ items: MyAffiliation[] }, void>({
+      query: () => ({ url: '/v1/tenant/affiliations/me' }),
+      providesTags: ['Affiliations'],
+    }),
     updateAffiliation: builder.mutation<
       { id: string },
       { id: string } & Record<string, unknown>
@@ -4256,6 +4363,71 @@ export const tenantApi = createApi({
         body,
       }),
       invalidatesTags: ['Compliance'],
+    }),
+    getInductionCourses: builder.query<{ items: InductionCourse[] }, void>({
+      query: () => ({ url: '/v1/tenant/induction/courses' }),
+      providesTags: ['Induction'],
+    }),
+    createInductionCourse: builder.mutation<
+      { id: string },
+      Omit<InductionCourse, 'id' | 'attempts_count' | 'certificates_count'> & {
+        material_path?: string | null;
+        material_file_name?: string | null;
+        questions: InductionQuestion[];
+      }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/induction/courses',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Induction'],
+    }),
+    updateInductionCourse: builder.mutation<
+      { id: string },
+      { id: string } & Partial<InductionCourse>
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/v1/tenant/induction/courses/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Induction'],
+    }),
+    deleteInductionCourse: builder.mutation<void, string>({
+      query: (id) => ({
+        url: `/v1/tenant/induction/courses/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Induction'],
+    }),
+    getMyInductionCourses: builder.query<
+      { items: MyInductionCourse[] },
+      void
+    >({
+      query: () => ({ url: '/v1/tenant/induction/my-courses' }),
+      providesTags: ['Induction'],
+    }),
+    submitInductionAttempt: builder.mutation<
+      InductionAttemptResult,
+      {
+        courseId: string;
+        answers: Array<{ question_id: string; selected_index: number }>;
+      }
+    >({
+      query: ({ courseId, answers }) => ({
+        url: `/v1/tenant/induction/my-courses/${courseId}/attempts`,
+        method: 'POST',
+        body: { answers },
+      }),
+      invalidatesTags: ['Induction', 'Compliance', 'EmployeeProfile'],
+    }),
+    getMyInductionCertificates: builder.query<
+      { items: InductionCertificate[] },
+      void
+    >({
+      query: () => ({ url: '/v1/tenant/induction/my-certificates' }),
+      providesTags: ['Induction'],
     }),
     getShifts: builder.query<
       ShiftBoardResponse,
@@ -5738,6 +5910,14 @@ export const {
   useUploadCommitteeActMutation,
   useNotifyCommitteeMutation,
   useGetAffiliationsQuery,
+  useGetMyAffiliationsQuery,
+  useGetInductionCoursesQuery,
+  useCreateInductionCourseMutation,
+  useUpdateInductionCourseMutation,
+  useDeleteInductionCourseMutation,
+  useGetMyInductionCoursesQuery,
+  useSubmitInductionAttemptMutation,
+  useGetMyInductionCertificatesQuery,
   useUpdateAffiliationMutation,
   useTerminateAffiliationMutation,
   useGetComplianceQuery,

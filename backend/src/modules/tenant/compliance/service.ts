@@ -218,6 +218,34 @@ export async function uploadOwnCompliance(
           404,
         );
       }
+      const document = await client.query<{ document_type: string }>(
+        `SELECT document_type::text
+           FROM hr.document_compliance
+          WHERE id = $1
+            AND tenant_id = $2
+            AND employee_id = $3
+            AND deleted_at IS NULL`,
+        [id, actor.tenantId, employee.id],
+      );
+      const documentType = document.rows[0]?.document_type;
+      if (!documentType) {
+        throw new AppError('not_found', 'Documento no encontrado', 404);
+      }
+      const selfUploadTypes = [
+        'diploma',
+        'course',
+        'certificate',
+        'vaccine',
+        'other',
+        'induction',
+      ];
+      if (!selfUploadTypes.includes(documentType)) {
+        throw new AppError(
+          'forbidden',
+          'Las afiliaciones y documentos contractuales los gestiona la empresa. Solo puedes subir tus documentos personales y el certificado de inducción.',
+          403,
+        );
+      }
       const updated = await client.query<{ id: string }>(
         `UPDATE hr.document_compliance
             SET file_path = $1,

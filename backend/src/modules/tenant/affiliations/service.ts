@@ -58,6 +58,37 @@ export async function listAffiliations(
   } catch (e) { throw mapPostgresError(e); }
 }
 
+export async function listMyAffiliations(
+  pool: Pool,
+  actor: AffiliationActor,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const employee = await client.query<{ id: string }>(
+        `SELECT id FROM hr.employees
+          WHERE tenant_id = $1 AND user_id = $2 AND deleted_at IS NULL
+          ORDER BY created_at
+          LIMIT 1`,
+        [actor.tenantId, actor.userId],
+      );
+      const employeeId = employee.rows[0]?.id;
+      if (!employeeId) return { items: [] };
+      const result = await client.query(
+        `SELECT a.id, a.entity_type::text AS entity_type, a.entity_name,
+                a.affiliation_number, a.start_date::text AS start_date,
+                a.end_date::text AS end_date, a.status::text AS status,
+                a.document_path
+           FROM hr.social_security_affiliations a
+          WHERE a.tenant_id = $1 AND a.employee_id = $2 AND a.deleted_at IS NULL
+          ORDER BY a.entity_type`,
+        [actor.tenantId, employeeId],
+      );
+      return { items: result.rows };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
 export async function updateAffiliation(
   pool: Pool,
   actor: AffiliationActor,
@@ -102,17 +133,43 @@ export async function updateAffiliation(
         throw new AppError('bad_request', 'Sin campos para actualizar', 400);
       }
       vals.push(id, actor.tenantId);
-      const r = await client.query(
+      const r = await client.query<{
+        id: string;
+        employee_id: string;
+        entity_type: string;
+        status: string;
+        entity_name: string | null;
+        start_date: string | null;
+      }>(
         `UPDATE hr.social_security_affiliations
             SET ${fields.join(', ')}, updated_at = now()
           WHERE id = $${i++} AND tenant_id = $${i} AND deleted_at IS NULL
-          RETURNING id`,
+          RETURNING id, employee_id, entity_type::text, status::text,
+                    entity_name, start_date::text`,
         vals,
       );
       if (r.rowCount === 0) {
         throw new AppError('not_found', 'Afiliación no encontrada', 404);
       }
-      return { id: r.rows[0].id };
+      const updated = r.rows[0]!;
+      if (
+        ['active', 'scheduled'].includes(updated.status) &&
+        updated.entity_name?.trim() &&
+        updated.start_date
+      ) {
+        // La afiliación ya es la fuente de verdad; evita que el mismo
+        // documento aparezca como pendiente duplicado en Vencimientos.
+        await client.query(
+          `UPDATE hr.document_compliance
+              SET deleted_at = now(), updated_at = now()
+            WHERE tenant_id = $1
+              AND employee_id = $2
+              AND document_type::text = $3
+              AND deleted_at IS NULL`,
+          [actor.tenantId, updated.employee_id, updated.entity_type],
+        );
+      }
+      return { id: updated.id };
     });
   } catch (e) { throw mapPostgresError(e); }
 }

@@ -177,10 +177,6 @@ interface OnboardingData {
 }
 
 const REQUIRED_DOCUMENTS: Array<{ type: string; label: string }> = [
-  { type: 'arl', label: 'Afiliación ARL' },
-  { type: 'eps', label: 'Afiliación EPS' },
-  { type: 'pension', label: 'Afiliación pensión' },
-  { type: 'compensation_fund', label: 'Caja de compensación' },
   { type: 'induction', label: 'Inducción de áreas' },
   { type: 'certificate', label: 'Certificado de vinculación' },
 ];

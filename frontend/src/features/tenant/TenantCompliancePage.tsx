@@ -4,11 +4,13 @@ import { queryErrorMessage } from '../../lib/api';
 import { Modal } from '../../components/Modal';
 import { Alert } from '../../components/Alert';
 import { ComplianceTimer } from '../../components/ComplianceTimer';
+import { OpenFileButton } from './OpenFileButton';
 import {
   useCreateComplianceMutation,
   useCreateUploadUrlMutation,
   useGetComplianceQuery,
   useGetEmployeesQuery,
+  useGetMyAffiliationsQuery,
   useGetTenantSitesQuery,
   useUnlockComplianceMutation,
   useUpdateComplianceMutation,
@@ -34,6 +36,30 @@ const DOCUMENT_TYPES = [
   { value: 'acta_compromiso', label: 'Acta de compromiso' },
   { value: 'other', label: 'Otro' },
 ];
+
+const SELF_UPLOAD_TYPES = new Set([
+  'diploma',
+  'course',
+  'certificate',
+  'vaccine',
+  'other',
+  'induction',
+]);
+
+const AFFILIATION_LABELS: Record<string, string> = {
+  eps: 'EPS',
+  arl: 'ARL',
+  pension: 'Pensión',
+  compensation_fund: 'Caja de compensación',
+};
+
+const AFFILIATION_STATUS_LABELS: Record<string, string> = {
+  scheduled: 'Programada',
+  active: 'Activa',
+  pending_disaffiliation: 'Desafiliación pendiente',
+  terminated: 'Terminada',
+  rejected: 'Rechazada',
+};
 
 function areaForType(type: string): string {
   return ['arl', 'occupational_exam', 'recommendation', 'restriction'].includes(type)
@@ -63,6 +89,9 @@ export function TenantCompliancePage() {
     { skip: !canManage },
   );
   const { data: sitesData } = useGetTenantSitesQuery();
+  const { data: myAffiliationsData } = useGetMyAffiliationsQuery(undefined, {
+    skip: !isSelfService,
+  });
   const [createDoc, { isLoading: creating }] = useCreateComplianceMutation();
   const [updateDoc, { isLoading: updating }] = useUpdateComplianceMutation();
   const [unlockDoc, { isLoading: unlocking }] = useUnlockComplianceMutation();
@@ -96,6 +125,7 @@ export function TenantCompliancePage() {
 
   const employees = employeesData?.items ?? [];
   const sites = sitesData?.items ?? [];
+  const myAffiliations = myAffiliationsData?.items ?? [];
   const employeeById = useMemo(
     () => new Map(employees.map((employee) => [employee.id, employee])),
     [employees],
@@ -285,6 +315,68 @@ export function TenantCompliancePage() {
       {error && <div style={{ padding: '12px 16px' }}><Alert tone="error" onClose={() => setError(null)}>{error}</Alert></div>}
       {isError && <div style={{ padding: '12px 16px' }}><Alert tone="error">No se pudieron cargar los documentos.</Alert></div>}
 
+      {isSelfService && (
+        <div className="form-section">
+          <div className="form-section-heading">
+            <h3>Mis afiliaciones</h3>
+            <p>
+              Solo lectura. La empresa gestiona EPS, ARL, pensión y caja; tú no
+              debes subir estos documentos.
+            </p>
+          </div>
+          {myAffiliations.length === 0 ? (
+            <p className="table-secondary">Sin afiliaciones registradas.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Entidad</th>
+                    <th>Número</th>
+                    <th>Inicio</th>
+                    <th>Estado</th>
+                    <th>Certificado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {myAffiliations.map((affiliation) => (
+                    <tr key={affiliation.id}>
+                      <td>
+                        <div className="table-primary">
+                          {AFFILIATION_LABELS[affiliation.entity_type] ??
+                            affiliation.entity_type}
+                        </div>
+                        <div className="table-secondary">
+                          {affiliation.entity_name ?? 'Sin entidad'}
+                        </div>
+                      </td>
+                      <td>{affiliation.affiliation_number ?? '—'}</td>
+                      <td>{affiliation.start_date ?? '—'}</td>
+                      <td>
+                        {AFFILIATION_STATUS_LABELS[affiliation.status] ??
+                          affiliation.status}
+                      </td>
+                      <td>
+                        {affiliation.document_path ? (
+                          <OpenFileButton
+                            bucket="employee-documents"
+                            path={affiliation.document_path}
+                            label="Ver certificado"
+                            onError={setError}
+                          />
+                        ) : (
+                          <span className="table-secondary">Pendiente</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="form-section" style={{ padding: '16px 16px 0' }}>
         <div className="form-grid form-grid--two">
           <label className="field">
@@ -365,7 +457,15 @@ export function TenantCompliancePage() {
               key={item.id}
               item={item}
               canManage={canManage}
-              canUpload={canManage || isSelfService}
+              canUpload={
+                canManage ||
+                (isSelfService && SELF_UPLOAD_TYPES.has(item.document_type))
+              }
+              readOnlyReason={
+                isSelfService && !SELF_UPLOAD_TYPES.has(item.document_type)
+                  ? 'Gestionado por la empresa; solo lectura.'
+                  : undefined
+              }
               onUpload={(doc) => {
                 if (!canManage) {
                   setSelfUploadItem(doc);

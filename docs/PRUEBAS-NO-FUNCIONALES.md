@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **15/15** |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **16/16** |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
 | Carga | k6 | `tests/load/run.ps1 -Profile load` | **100 % checks, p95 1.25 s** |
 | Estrés | k6 | `tests/load/run.ps1 -Profile stress` | **100 % checks, p95 1.50 s, 20 VUs** |
@@ -17,7 +17,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Backup y restauración | Supabase CLI + SQL | `tests/backup/verify-backup.ps1` | **13/13 tablas, 0 fallos** |
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
-La suite funcional completa del backend sigue en **94/94** y las unitarias en
+La suite funcional completa del backend pasa a **95/95** y las unitarias siguen en
 **108/108**. Los comandos están en `README.md`.
 
 ## 1. End-to-end y accesibilidad
@@ -60,6 +60,8 @@ npx playwright show-report
   egresos, renuncias, fin de contrato y porcentaje de áreas con renuncia.
 - Delegación de vencimientos por área responsable y autoservicio de documentos
   del colaborador.
+- Cursos de inducción y reinducción con preguntas, porcentaje de aprobación,
+  certificado y material en SST.
 - Bloqueo de turnos por habilitación de cargo, afiliaciones y cursos vigentes.
 - Accesibilidad WCAG 2 A/AA con Axe en panel, turnos, jurídica y emergencias.
 

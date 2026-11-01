@@ -623,6 +623,22 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
       { token: adminToken },
     );
     expect(profile.body.shift_readiness.ready).toBe(true);
+
+    const mine = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/affiliations/me',
+      200,
+      { token: employeeToken },
+    );
+    expect(mine.body.items.length).toBeGreaterThanOrEqual(4);
+    expect(
+      mine.body.items.every((item: { entity_type: string }) =>
+        ['eps', 'arl', 'pension', 'compensation_fund'].includes(
+          item.entity_type,
+        ),
+      ),
+    ).toBe(true);
   });
 
   it('gestiona documentos de cumplimiento y turnos', async () => {

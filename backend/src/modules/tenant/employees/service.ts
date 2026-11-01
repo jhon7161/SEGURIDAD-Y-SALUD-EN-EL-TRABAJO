@@ -110,6 +110,17 @@ export interface EmployeeLifecycleEvent {
   created_at: Date;
 }
 
+export interface EmployeeInductionCertificate {
+  id: string;
+  course_title: string;
+  kind: string;
+  certificate_number: string;
+  score: number;
+  issued_at: string;
+  expires_at: string | null;
+  file_path: string | null;
+}
+
 export interface EmployeeShiftReadiness {
   ready: boolean;
   blockers: Array<{ code: string; label: string }>;
@@ -156,6 +167,7 @@ export interface EmployeeProfile {
   sociodemographic: Awaited<ReturnType<typeof getEmployeeSociodemographic>>;
   stability_cases: Awaited<ReturnType<typeof listStabilityCasesForEmployee>>;
   disc_assessments: EmployeeDiscAssessment[];
+  induction_certificates: EmployeeInductionCertificate[];
   shift_readiness: EmployeeShiftReadiness;
 }
 
@@ -886,6 +898,16 @@ async function buildEmployeeProfile(
       ORDER BY d.completed_at DESC`,
     [tenantId, employeeId],
   );
+  const inductionCertificates = await client.query<EmployeeInductionCertificate>(
+    `SELECT cert.id, c.title AS course_title, c.kind,
+            cert.certificate_number, cert.score::float8,
+            cert.issued_at::text, cert.expires_at::text, cert.file_path
+       FROM hr.induction_certificates cert
+       JOIN sst.induction_courses c ON c.id = cert.course_id
+      WHERE cert.tenant_id = $1 AND cert.employee_id = $2
+      ORDER BY cert.issued_at DESC, cert.created_at DESC`,
+    [tenantId, employeeId],
+  );
   const readiness = await client.query<{ shift_readiness: EmployeeShiftReadiness }>(
     `SELECT app.employee_shift_readiness($1, $2) AS shift_readiness`,
     [tenantId, employeeId],
@@ -911,6 +933,7 @@ async function buildEmployeeProfile(
     sociodemographic,
     stability_cases: stabilityCases,
     disc_assessments: discAssessments.rows,
+    induction_certificates: inductionCertificates.rows,
     shift_readiness: readiness.rows[0]?.shift_readiness ?? {
       ready: false,
       blockers: [],

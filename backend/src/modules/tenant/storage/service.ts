@@ -182,6 +182,12 @@ function buildPlan(
       };
     }
 
+    case 'induction_material':
+      return {
+        bucket: 'employee-documents',
+        path: `${tenantId}/induction/${input.course_id}/${randomUUID()}.pdf`,
+      };
+
     case 'contract': {
       if (!employee) {
         return {
@@ -570,6 +576,26 @@ async function planUpload(
       return buildPlan(actor.tenantId, input, employee);
     }
 
+    if (input.purpose === 'induction_material') {
+      const canManage = await hasPermission(client, 'sst.manage');
+      if (!canManage) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para cargar material de inducción',
+          403,
+        );
+      }
+      const course = await client.query<{ id: string }>(
+        `SELECT id FROM sst.induction_courses
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [input.course_id, actor.tenantId],
+      );
+      if (course.rowCount === 0) {
+        throw new AppError('not_found', 'Curso de inducción no encontrado', 404);
+      }
+      return buildPlan(actor.tenantId, input, null);
+    }
+
     const canCreate = await hasPermission(client, 'employee_request.create');
     if (!canCreate) {
       throw new AppError(
@@ -803,6 +829,17 @@ async function assertDownloadAllowed(
       [actor.tenantId, input.path],
     );
     if (affiliation.rowCount && affiliation.rowCount > 0) return;
+
+    const inductionMaterial = await client.query<{ id: string }>(
+      `SELECT c.id
+         FROM sst.induction_courses c
+        WHERE c.tenant_id = $1
+          AND c.material_path = $2
+          AND c.deleted_at IS NULL
+          AND (c.is_active OR app.has_permission('sst.manage'))`,
+      [actor.tenantId, input.path],
+    );
+    if (inductionMaterial.rowCount && inductionMaterial.rowCount > 0) return;
 
     const request = await client.query<{ id: string }>(
       `SELECT er.id

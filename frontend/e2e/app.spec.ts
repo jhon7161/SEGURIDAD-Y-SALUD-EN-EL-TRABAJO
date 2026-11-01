@@ -171,6 +171,16 @@ test('vencimientos permite delegar el documento por área', async ({
   await modal.getByRole('button', { name: 'Cancelar' }).click();
 });
 
+test('muestra el módulo de inducción y reinducción', async ({ page }) => {
+  await page.goto('/app/sst/induccion');
+  await expect(
+    page.getByRole('heading', { name: 'Inducción y reinducción' }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByRole('button', { name: 'Nuevo curso' }),
+  ).toBeVisible();
+});
+
 test('el formulario público solicita referencias laborales', async ({
   page,
 }) => {

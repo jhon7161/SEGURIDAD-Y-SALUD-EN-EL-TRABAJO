@@ -41,6 +41,7 @@ import tenantEmployeeRequestRoutes from './routes/tenant/employee-requests.js';
 import tenantContractRoutes from './routes/tenant/contracts.js';
 import tenantEmergencyRoutes from './routes/tenant/emergency.js';
 import tenantStorageRoutes from './routes/tenant/storage.js';
+import tenantInductionRoutes from './routes/tenant/induction.js';
 
 export interface BuildAppOptions {
   pool?: Pool;
@@ -143,6 +144,7 @@ export async function buildApp(
   await app.register(tenantContractRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantEmergencyRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantStorageRoutes, { prefix: '/v1/tenant' });
+  await app.register(tenantInductionRoutes, { prefix: '/v1/tenant' });
 
   return app;
 }

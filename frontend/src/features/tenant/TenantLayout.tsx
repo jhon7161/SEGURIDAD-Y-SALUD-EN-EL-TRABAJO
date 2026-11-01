@@ -113,6 +113,11 @@ interface NavGroup {
                     end: false,
                   },
                   {
+                    to: '/app/mi-induccion',
+                    label: 'Mi inducción',
+                    end: false,
+                  },
+                  {
                     to: '/app/comites',
                     label: 'Comités y elecciones',
                     end: false,
@@ -311,6 +316,15 @@ interface NavGroup {
                   {
                     to: '/app/sst/emergencias',
                     label: 'Plan de emergencias',
+                    end: false,
+                  },
+                ]
+              : []),
+            ...(hasPermission('sst.manage')
+              ? [
+                  {
+                    to: '/app/sst/induccion',
+                    label: 'Inducción y reinducción',
                     end: false,
                   },
                 ]

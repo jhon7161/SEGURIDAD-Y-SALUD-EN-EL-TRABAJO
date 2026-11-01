@@ -40,6 +40,11 @@ export const createUploadUrlSchema = z.discriminatedUnion('purpose', [
     mime_type: z.literal('application/pdf'),
   }),
   fileSchema.extend({
+    purpose: z.literal('induction_material'),
+    course_id: z.string().uuid(),
+    mime_type: z.literal('application/pdf'),
+  }),
+  fileSchema.extend({
     purpose: z.literal('contract'),
     employee_id: z.string().uuid().optional(),
     mime_type: z.literal('application/pdf'),
