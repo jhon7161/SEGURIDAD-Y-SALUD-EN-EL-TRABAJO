@@ -110,7 +110,8 @@ export function TenantLegalPage() {
     (application) => application.status === 'selected',
   );
   const canHireLegal =
-    (context?.permissions.includes('hiring.legal') ?? false) &&
+    ((context?.permissions.includes('hiring.legal') ?? false) ||
+      (context?.roles.includes('company_admin') ?? false)) &&
     !context?.read_only;
 
   function openHire(application: Application) {

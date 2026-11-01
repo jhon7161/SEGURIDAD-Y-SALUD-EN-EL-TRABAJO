@@ -4,6 +4,7 @@ import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { Modal } from '../../components/Modal';
 import { Alert } from '../../components/Alert';
+import { HireCandidateDialog } from './HireCandidateDialog';
 import { InterviewDialog } from './InterviewDialog';
 import { SelectionStagesDialog } from './SelectionStagesDialog';
 import type { SelectionStageType } from '../api/tenantApi';
@@ -129,9 +130,17 @@ export function TenantRecruitmentPage() {
   const [stagesOpen, setStagesOpen] = useState(false);
   const [stagesInitialType, setStagesInitialType] =
     useState<SelectionStageType>('screening');
+  const [hireOpen, setHireOpen] = useState(false);
+  const [hireApplication, setHireApplication] = useState<Application | null>(
+    null,
+  );
 
   const canCreate = (context?.permissions.includes('recruitment.create') ?? false) && !context?.read_only;
   const canUpdate = (context?.permissions.includes('recruitment.update') ?? false) && !context?.read_only;
+  const canHire =
+    ((context?.permissions.includes('hiring.legal') ?? false) ||
+      (context?.roles.includes('company_admin') ?? false)) &&
+    !context?.read_only;
   const vacancyTitle = (id: string) =>
     vacs?.items.find((v) => v.id === id)?.title ?? id;
   const reqAreas = (areasData?.items ?? []).filter(
@@ -206,6 +215,11 @@ export function TenantRecruitmentPage() {
     } catch (err) {
       setError(queryErrorMessage(err, 'No se pudo crear la vacante.'));
     }
+  }
+
+  function openHire(application: Application) {
+    setHireApplication(application);
+    setHireOpen(true);
   }
 
   function openStages(
@@ -436,9 +450,25 @@ export function TenantRecruitmentPage() {
                       Agenda
                     </Link>
                     {a.status === 'selected' && (
-                      <span className="badge badge--active" title="La contratación la realiza Jurídica con el contrato firmado">
-                        Seleccionado · contratación en Jurídica
-                      </span>
+                      <>
+                        <span className="badge badge--active">
+                          Seleccionado
+                        </span>
+                        {canHire ? (
+                          <button
+                            type="button"
+                            className="button button--primary button--small"
+                            onClick={() => openHire(a)}
+                          >
+                            Contratar
+                          </button>
+                        ) : (
+                          <span className="table-secondary">
+                            La contratación la realiza Jurídica con el contrato
+                            firmado.
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
                 </td>
@@ -531,6 +561,19 @@ export function TenantRecruitmentPage() {
           </div>
         </form>
       </Modal>
+
+      <HireCandidateDialog
+        open={hireOpen}
+        application={hireApplication}
+        onClose={() => {
+          setHireOpen(false);
+          setHireApplication(null);
+        }}
+        onHired={() => {
+          setHireOpen(false);
+          setHireApplication(null);
+        }}
+      />
 
       <InterviewDialog
         open={interviewOpen}
