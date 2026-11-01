@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
@@ -14,7 +14,7 @@ export interface AffiliationActor {
   requestId: string;
 }
 
-async function ctx(client: import('pg').PoolClient, actor: AffiliationActor) {
+async function ctx(client: PoolClient, actor: AffiliationActor) {
   await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
 }
 
@@ -44,7 +44,12 @@ export async function listAffiliations(
                 a.contract_id, c.contract_number,
                 a.entity_type::text AS entity_type,
                 a.entity_name, a.affiliation_number,
-                a.start_date, a.end_date, a.status::text AS status,
+                a.start_date, a.end_date,
+                CASE
+                  WHEN a.status = 'active'
+                    AND a.start_date > current_date THEN 'scheduled'
+                  ELSE a.status
+                END::text AS status,
                 a.disaffiliation_due_date, a.document_path, a.notes
            FROM hr.social_security_affiliations a
            JOIN hr.employees e ON e.id = a.employee_id
@@ -77,7 +82,12 @@ export async function listMyAffiliations(
       const result = await client.query(
         `SELECT a.id, a.entity_type::text AS entity_type, a.entity_name,
                 a.affiliation_number, a.start_date::text AS start_date,
-                a.end_date::text AS end_date, a.status::text AS status,
+                a.end_date::text AS end_date,
+                CASE
+                  WHEN a.status = 'active'
+                    AND a.start_date > current_date THEN 'scheduled'
+                  ELSE a.status
+                END::text AS status,
                 a.document_path
            FROM hr.social_security_affiliations a
           WHERE a.tenant_id = $1 AND a.employee_id = $2 AND a.deleted_at IS NULL

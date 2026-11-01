@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
+import { formatDate } from '../../lib/format';
 import { Modal } from '../../components/Modal';
 import { Alert } from '../../components/Alert';
 import {
@@ -247,6 +248,11 @@ export function TenantAffiliationsPage() {
             {STATUS_LABELS[item.status] ?? item.status}
           </span>
         )}
+        {item.status === 'scheduled' && item.start_date && (
+          <div className="table-secondary">
+            Inicia el {formatDate(item.start_date)}
+          </div>
+        )}
         {item.document_path && (
           <div className="table-secondary">Certificado cargado</div>
         )}
@@ -479,6 +485,10 @@ export function TenantAffiliationsPage() {
             </label>
             <label className="field"><span>Inicio</span>
               <input className="input" type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
+              <span className="field-hint">
+                Si la fecha es futura, la afiliación aparecerá como programada
+                y no habilitará turnos hasta esa fecha.
+              </span>
             </label>
             {editing &&
             (editing.status === 'active' ||

@@ -342,8 +342,12 @@ function buildChecks(employee: EmployeeRow, data: OnboardingData): OnboardingChe
   const affiliations = data.affiliations.filter(
     (affiliation) => affiliation.employee_id === employee.id,
   );
+  const today = new Date().toISOString().slice(0, 10);
   const activeAffiliations = affiliations.filter(
-    (affiliation) => affiliation.status === 'active',
+    (affiliation) =>
+      affiliation.status === 'active' &&
+      (!affiliation.start_date || affiliation.start_date <= today) &&
+      (!affiliation.end_date || affiliation.end_date >= today),
   );
   const missingAffiliations = REQUIRED_AFFILIATIONS.filter(
     (required) =>

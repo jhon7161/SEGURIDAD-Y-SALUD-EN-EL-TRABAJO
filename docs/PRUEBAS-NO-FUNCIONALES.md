@@ -17,7 +17,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Backup y restauración | Supabase CLI + SQL | `tests/backup/verify-backup.ps1` | **13/13 tablas, 0 fallos** |
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
-La suite funcional completa del backend pasa a **97/97** y las unitarias siguen en
+La suite funcional completa del backend pasa a **98/98** y las unitarias siguen en
 **108/108**. Los comandos están en `README.md`.
 
 ## 1. End-to-end y accesibilidad

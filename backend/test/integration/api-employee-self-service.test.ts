@@ -237,4 +237,39 @@ describeDb('integración HTTP: turnos y nómina propias', () => {
     );
     expect(invalid.statusCode).toBe(400);
   });
+
+  it('muestra programada una afiliación activa con inicio futuro', async () => {
+    await h.superuser.query(
+      `INSERT INTO hr.social_security_affiliations
+         (tenant_id, employee_id, entity_type, entity_name, start_date, status)
+       VALUES ($1, $2, 'eps', 'EPS Futura', current_date + 5, 'active')`,
+      [h.tenantA.tenantId, employeeId],
+    );
+
+    const list = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/affiliations?employee_id=${employeeId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(
+      list.body.items.find(
+        (item: { entity_type: string }) => item.entity_type === 'eps',
+      ).status,
+    ).toBe('scheduled');
+
+    const mine = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/affiliations/me',
+      200,
+      { token: employeeToken },
+    );
+    expect(
+      mine.body.items.find(
+        (item: { entity_type: string }) => item.entity_type === 'eps',
+      ).status,
+    ).toBe('scheduled');
+  });
 });
