@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { Alert } from '../../components/Alert';
 import { InterviewDialog } from './InterviewDialog';
+import { InterviewResultDialog } from './InterviewResultDialog';
 import {
   useGetApplicationsQuery,
   useGetSelectionInterviewsQuery,
@@ -65,6 +66,8 @@ export function TenantRecruitmentInterviewsPage() {
     useState(initialApplication);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<SelectionInterview | null>(null);
+  const [resultInterview, setResultInterview] =
+    useState<SelectionInterview | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -377,13 +380,24 @@ export function TenantRecruitmentInterviewsPage() {
                           </a>
                         )}
                         {canManage && (
-                          <button
-                            type="button"
-                            className="button button--ghost button--small"
-                            onClick={() => openEdit(item)}
-                          >
-                            Editar
-                          </button>
+                          <>
+                            {item.status === 'scheduled' && (
+                              <button
+                                type="button"
+                                className="button button--primary button--small"
+                                onClick={() => setResultInterview(item)}
+                              >
+                                Marcar realizada
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="button button--ghost button--small"
+                              onClick={() => openEdit(item)}
+                            >
+                              Editar
+                            </button>
+                          </>
                         )}
                       </div>
                     </td>
@@ -410,6 +424,17 @@ export function TenantRecruitmentInterviewsPage() {
           setNotice(editing ? 'Entrevista actualizada.' : 'Entrevista agendada.');
           setDialogOpen(false);
           setEditing(null);
+          void refetch();
+          void refetchApplications();
+        }}
+      />
+      <InterviewResultDialog
+        open={Boolean(resultInterview)}
+        interview={resultInterview}
+        onClose={() => setResultInterview(null)}
+        onSaved={() => {
+          setNotice('Entrevista marcada como realizada.');
+          setResultInterview(null);
           void refetch();
           void refetchApplications();
         }}
