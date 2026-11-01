@@ -84,6 +84,7 @@ export function TenantAffiliationsPage() {
         document_number: string | null;
         site_id: string | null;
         site_name: string | null;
+        has_account: boolean;
         affiliations: Affiliation[];
       }
     >();
@@ -95,6 +96,7 @@ export function TenantAffiliationsPage() {
         document_number: item.document_number ?? employee?.document_number ?? null,
         site_id: employee?.site_id ?? null,
         site_name: employee?.site_name ?? null,
+        has_account: item.has_account,
         affiliations: [],
       };
       current.affiliations.push(item);
@@ -128,8 +130,9 @@ export function TenantAffiliationsPage() {
           item.status !== 'terminated' &&
           (!item.start_date || !item.document_path),
       ).length,
+      without_account: grouped.filter((group) => !group.has_account).length,
     }),
-    [items],
+    [items, grouped],
   );
 
   function openEdit(item: Affiliation) {
@@ -283,6 +286,10 @@ export function TenantAffiliationsPage() {
           <strong className="stat-value">{summary.active}</strong>
         </article>
         <article className="stat-card stat-card--module">
+          <span className="stat-label">Colaboradores sin cuenta</span>
+          <strong className="stat-value">{summary.without_account}</strong>
+        </article>
+        <article className="stat-card stat-card--module">
           <span className="stat-label">Pendientes por fecha/certificado</span>
           <strong className="stat-value">{summary.incomplete}</strong>
         </article>
@@ -312,6 +319,19 @@ export function TenantAffiliationsPage() {
             >
               Reintentar
             </button>
+          </Alert>
+        </div>
+      )}
+
+      {summary.without_account > 0 && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="warning">
+            {summary.without_account}{' '}
+            {summary.without_account === 1
+              ? 'colaborador aún no tiene cuenta'
+              : 'colaboradores aún no tienen cuenta'}
+            . Créala en Colaboradores para que pueda subir sus documentos desde
+            Mis documentos.
           </Alert>
         </div>
       )}
@@ -402,6 +422,14 @@ export function TenantAffiliationsPage() {
               <tr key={group.employee_id}>
                 <td>
                   <div className="table-primary">{group.employee_name}</div>
+                  {!group.has_account && (
+                    <>
+                      <span className="badge badge--pending">Sin cuenta</span>
+                      <div className="table-secondary">
+                        Crea la cuenta para que suba sus documentos.
+                      </div>
+                    </>
+                  )}
                 </td>
                 <td>{group.document_number ?? '—'}</td>
                 <td>{group.site_name ?? '—'}</td>

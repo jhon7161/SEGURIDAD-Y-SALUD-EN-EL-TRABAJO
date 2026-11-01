@@ -40,6 +40,7 @@ export async function listAffiliations(
         `SELECT a.id, a.employee_id,
                 e.first_name || ' ' || COALESCE(e.last_name, '') AS employee_name,
                 e.document_number, e.email::text AS email,
+                (e.user_id IS NOT NULL) AS has_account,
                 a.contract_id, c.contract_number,
                 a.entity_type::text AS entity_type,
                 a.entity_name, a.affiliation_number,

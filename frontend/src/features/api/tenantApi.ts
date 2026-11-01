@@ -1751,6 +1751,7 @@ export interface Affiliation {
   employee_name: string;
   document_number: string | null;
   email: string | null;
+  has_account: boolean;
   contract_id: string | null;
   contract_number: string | null;
   entity_type: string;
