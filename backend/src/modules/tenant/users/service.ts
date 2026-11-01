@@ -192,20 +192,6 @@ export async function createTenantUser(
         400,
       );
     }
-    const onboarding = await withTransaction(pool, async (client) => {
-      await setContext(client, actor);
-      return client.query<{ complete: boolean }>(
-        'SELECT app.employee_onboarding_complete($1,$2) AS complete',
-        [actor.tenantId, input.employee_id],
-      );
-    });
-    if (!onboarding.rows[0]?.complete) {
-      throw new AppError(
-        'conflict',
-        'Faltan documentos de vinculación obligatorios (ARL, EPS, pensión, caja, inducción y certificado). Súbelos antes de crear el usuario.',
-        409,
-      );
-    }
   }
 
   const auth = await upsertAuthUser({

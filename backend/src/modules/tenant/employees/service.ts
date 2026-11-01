@@ -1531,17 +1531,6 @@ export async function createEmployeeAccount(
         400,
       );
     }
-    const onboarding = await client.query<{ complete: boolean }>(
-      'SELECT app.employee_onboarding_complete($1,$2) AS complete',
-      [actor.tenantId, employeeId],
-    );
-    if (!onboarding.rows[0]?.complete) {
-      throw new AppError(
-        'conflict',
-        'Faltan documentos de vinculación obligatorios (ARL, EPS, pensión, caja, inducción y certificado). Súbelos antes de crear la cuenta.',
-        409,
-      );
-    }
     if (basic.user_id) {
       throw new AppError(
         'conflict',
