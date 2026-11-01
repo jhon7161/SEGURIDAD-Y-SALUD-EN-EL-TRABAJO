@@ -68,6 +68,7 @@ export interface EmployeeProfileRequirement {
   kind: string;
   description: string | null;
   is_required: boolean;
+  validity_months: number | null;
   sort_order: number;
   document_id: string | null;
   file_name: string | null;
@@ -75,6 +76,9 @@ export interface EmployeeProfileRequirement {
   mime_type: string | null;
   size_bytes: number | null;
   uploaded_at: Date | null;
+  issued_at: string | null;
+  expires_at: string | null;
+  expiry_status: 'pending' | 'date_pending' | 'valid' | 'expiring' | 'expired';
 }
 
 export interface EmployeeContract {
@@ -104,6 +108,11 @@ export interface EmployeeLifecycleEvent {
   reason: string | null;
   notes: string | null;
   created_at: Date;
+}
+
+export interface EmployeeShiftReadiness {
+  ready: boolean;
+  blockers: Array<{ code: string; label: string }>;
 }
 
 export interface EmployeeDiscAssessment {
@@ -147,6 +156,7 @@ export interface EmployeeProfile {
   sociodemographic: Awaited<ReturnType<typeof getEmployeeSociodemographic>>;
   stability_cases: Awaited<ReturnType<typeof listStabilityCasesForEmployee>>;
   disc_assessments: EmployeeDiscAssessment[];
+  shift_readiness: EmployeeShiftReadiness;
 }
 
 type EmployeeRow = EmployeeSummary;
@@ -774,14 +784,35 @@ async function buildEmployeeProfile(
   if (profile) {
     const requirementsResult = await client.query<EmployeeProfileRequirement>(
       `SELECT r.id, r.name, r.kind::text AS kind, r.description,
-              r.is_required, r.sort_order,
+              r.is_required, r.validity_months, r.sort_order,
               d.id AS document_id, d.file_name, d.storage_path,
               d.mime_type, d.size_bytes::int AS size_bytes,
-              d.created_at AS uploaded_at
+              d.created_at AS uploaded_at,
+              d.issued_at::text AS issued_at,
+              d.computed_expiry::text AS expires_at,
+              CASE
+                WHEN d.id IS NULL THEN 'pending'
+                WHEN r.validity_months IS NOT NULL
+                  AND d.issued_at IS NULL
+                  AND d.computed_expiry IS NULL THEN 'date_pending'
+                WHEN d.computed_expiry IS NULL THEN 'valid'
+                WHEN d.computed_expiry < current_date THEN 'expired'
+                WHEN d.computed_expiry <= current_date + 30 THEN 'expiring'
+                ELSE 'valid'
+              END AS expiry_status
          FROM hr.job_profile_requirements r
          LEFT JOIN LATERAL (
            SELECT ed.id, ed.file_name, ed.storage_path, ed.mime_type,
-                  ed.size_bytes, ed.created_at
+                  ed.size_bytes, ed.created_at, ed.issued_at,
+                  COALESCE(
+                    ed.expires_at,
+                    CASE
+                      WHEN r.validity_months IS NOT NULL
+                        AND ed.issued_at IS NOT NULL
+                        THEN (ed.issued_at + make_interval(months => r.validity_months))::date
+                      ELSE NULL
+                    END
+                  ) AS computed_expiry
              FROM hr.employee_documents ed
             WHERE ed.employee_id = $2
               AND ed.requirement_id = r.id
@@ -855,6 +886,10 @@ async function buildEmployeeProfile(
       ORDER BY d.completed_at DESC`,
     [tenantId, employeeId],
   );
+  const readiness = await client.query<{ shift_readiness: EmployeeShiftReadiness }>(
+    `SELECT app.employee_shift_readiness($1, $2) AS shift_readiness`,
+    [tenantId, employeeId],
+  );
 
   return {
     employee: {
@@ -876,6 +911,10 @@ async function buildEmployeeProfile(
     sociodemographic,
     stability_cases: stabilityCases,
     disc_assessments: discAssessments.rows,
+    shift_readiness: readiness.rows[0]?.shift_readiness ?? {
+      ready: false,
+      blockers: [],
+    },
   };
 }
 
@@ -1007,8 +1046,12 @@ async function insertRequirementDocument(
     );
   }
 
-  const requirement = await client.query<{ id: string; name: string }>(
-    `SELECT id, name
+  const requirement = await client.query<{
+    id: string;
+    name: string;
+    validity_months: number | null;
+  }>(
+    `SELECT id, name, validity_months
        FROM hr.job_profile_requirements
       WHERE id = $1
         AND tenant_id = $2
@@ -1020,6 +1063,14 @@ async function insertRequirementDocument(
     throw new AppError(
       'bad_request',
       'El requisito no pertenece al perfil de cargo del colaborador',
+      400,
+    );
+  }
+  const requirementRow = requirement.rows[0]!;
+  if (requirementRow.validity_months !== null && !input.issued_at) {
+    throw new AppError(
+      'bad_request',
+      `Indica la fecha del documento para calcular la vigencia de "${requirementRow.name}"`,
       400,
     );
   }
@@ -1040,8 +1091,15 @@ async function insertRequirementDocument(
   }>(
     `INSERT INTO hr.employee_documents
        (tenant_id, employee_id, document_type, file_name, storage_path,
-        mime_type, size_bytes, uploaded_by, requirement_id)
-     VALUES ($1, $2, 'profile_requirement', $3, $4, $5, $6, $7, $8)
+        mime_type, size_bytes, uploaded_by, requirement_id, issued_at,
+        expires_at)
+     VALUES ($1, $2, 'profile_requirement', $3, $4, $5, $6, $7, $8,
+             $9::date,
+             CASE
+               WHEN $9::date IS NOT NULL AND $10::int IS NOT NULL
+                 THEN ($9::date + make_interval(months => $10::int))::date
+               ELSE NULL
+             END)
      RETURNING id, requirement_id, storage_path`,
     [
       actor.tenantId,
@@ -1052,6 +1110,8 @@ async function insertRequirementDocument(
       input.size_bytes,
       actor.userId,
       input.requirement_id,
+      input.issued_at ?? null,
+      requirementRow.validity_months,
     ],
   );
 

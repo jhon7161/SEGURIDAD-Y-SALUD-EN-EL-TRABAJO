@@ -76,6 +76,10 @@ interface EmployeeRow {
   pants_size: string | null;
   boot_size: string | null;
   completed_at: string | null;
+  shift_readiness: {
+    ready: boolean;
+    blockers: Array<{ code: string; label: string }>;
+  };
 }
 
 interface ContractRow {
@@ -381,6 +385,30 @@ function buildChecks(employee: EmployeeRow, data: OnboardingData): OnboardingChe
     }),
   );
 
+  const readiness = employee.shift_readiness ?? {
+    ready: false,
+    blockers: [],
+  };
+  checks.push(
+    check({
+      key: 'shift_readiness',
+      label: 'Habilitación para el cuadro de turnos',
+      description:
+        'Puesto de trabajo, perfil de cargo, afiliaciones ARL/EPS/pensión y cursos o diplomas vigentes.',
+      status: readiness.ready ? 'complete' : 'pending',
+      detail: readiness.ready
+        ? 'El colaborador cumple los requisitos para programar turnos.'
+        : readiness.blockers.length > 0
+          ? `Pendiente: ${readiness.blockers
+              .map((blocker) => blocker.label)
+              .slice(0, 5)
+              .join(', ')}.`
+          : 'Aún no se puede determinar la habilitación para turnos.',
+      action_path: employeePath,
+      action_label: readiness.ready ? 'Ver perfil' : 'Revisar requisitos',
+    }),
+  );
+
   const sociodemographic = sociodemographicCompletion(employee, data.fields);
   checks.push(
     check({
@@ -667,7 +695,8 @@ async function loadOnboardingData(
             e.city, e.department,
             coalesce(sp.data, '{}'::jsonb) AS data,
             sp.shirt_size, sp.pants_size, sp.boot_size,
-            sp.completed_at::text AS completed_at
+            sp.completed_at::text AS completed_at,
+            app.employee_shift_readiness(e.tenant_id, e.id) AS shift_readiness
        FROM hr.employees e
        JOIN core.sites s ON s.id = e.site_id
        LEFT JOIN core.areas a ON a.id = e.area_id AND a.deleted_at IS NULL

@@ -60,6 +60,22 @@ function RequirementRow({
   onError: (message: string) => void;
 }) {
   const uploaded = Boolean(requirement.document_id);
+  const requirementStatusLabel: Record<
+    EmployeeProfileRequirement['expiry_status'],
+    string
+  > = {
+    pending: 'Pendiente',
+    date_pending: 'Falta fecha',
+    valid: 'Vigente',
+    expiring: 'Por vencer',
+    expired: 'Vencido',
+  };
+  const statusClass =
+    requirement.expiry_status === 'valid'
+      ? 'badge badge--approved'
+      : requirement.expiry_status === 'expired'
+        ? 'badge badge--rejected'
+        : 'badge badge--pending';
 
   return (
     <li className="requirement-row">
@@ -91,24 +107,31 @@ function RequirementRow({
             <p className="requirement-meta">
               {requirement.file_name} · {formatBytes(requirement.size_bytes)} ·
               cargado el {formatDate(requirement.uploaded_at)}
+              {requirement.issued_at
+                ? ` · documento del ${formatDate(requirement.issued_at)}`
+                : ''}
+              {requirement.expires_at
+                ? ` · vence el ${formatDate(requirement.expires_at)}`
+                : requirement.validity_months !== null
+                  ? ` · vigencia ${requirement.validity_months} meses`
+                  : ''}
             </p>
           ) : (
             <p className="requirement-meta">
               {requirement.is_required
                 ? 'Documento obligatorio pendiente'
                 : 'Documento opcional sin cargar'}
+              {requirement.validity_months !== null
+                ? ` · vigencia ${requirement.validity_months} meses`
+                : ''}
             </p>
           )}
         </div>
       </div>
 
       <div className="requirement-actions">
-        <span
-          className={
-            uploaded ? 'badge badge--approved' : 'badge badge--pending'
-          }
-        >
-          {uploaded ? 'Cargado' : 'Pendiente'}
+        <span className={statusClass}>
+          {requirementStatusLabel[requirement.expiry_status]}
         </span>
         {uploaded && requirement.storage_path && (
           <OpenFileButton
@@ -205,6 +228,7 @@ export function EmployeeProfileView({
     sociodemographic,
     stability_cases,
     disc_assessments = [],
+    shift_readiness = { ready: false, blockers: [] },
   } = data;
   const socioFieldByCode = new Map(
     sociodemographic.fields.map((field) => [field.code, field]),
@@ -408,6 +432,54 @@ export function EmployeeProfileView({
           </section>
         </>
       )}
+
+      <section className="panel" aria-labelledby="shift-readiness-title">
+        <div className="panel-header">
+          <div>
+            <span className="module-chip">SST · Habilitación</span>
+            <h2 id="shift-readiness-title">Habilitación para el cuadro de turnos</h2>
+            <p>
+              El contrato firmado no habilita turnos por sí solo. Se validan el
+              cargo, el perfil, las afiliaciones ARL/EPS/pensión y los cursos o
+              diplomas vigentes del perfil.
+            </p>
+          </div>
+          <span
+            className={
+              shift_readiness.ready
+                ? 'badge badge--approved'
+                : 'badge badge--pending'
+            }
+          >
+            {shift_readiness.ready ? 'Habilitado' : 'No habilitado'}
+          </span>
+        </div>
+        {shift_readiness.ready ? (
+          <p className="form-note">
+            El colaborador cumple los requisitos para ser programado en turnos.
+          </p>
+        ) : shift_readiness.blockers.length > 0 ? (
+          <ul className="requirement-list">
+            {shift_readiness.blockers.map((blocker) => (
+              <li className="requirement-row" key={blocker.code}>
+                <div className="requirement-status">
+                  <span
+                    className="requirement-dot requirement-dot--pending"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <div className="requirement-title">{blocker.label}</div>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="form-note">
+            Aún no se puede determinar la habilitación del colaborador.
+          </p>
+        )}
+      </section>
 
       <section className="panel" aria-labelledby="sociodemographic-title">
         <div className="panel-header">

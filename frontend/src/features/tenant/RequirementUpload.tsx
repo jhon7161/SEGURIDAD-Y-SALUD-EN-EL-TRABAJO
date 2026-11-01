@@ -28,9 +28,16 @@ export function RequirementUpload({
   const [registerMyDocument] = useRegisterMyDocumentMutation();
   const [registerEmployeeDocument] = useRegisterEmployeeDocumentMutation();
   const [uploading, setUploading] = useState(false);
+  const [issuedAt, setIssuedAt] = useState(requirement.issued_at ?? '');
 
   async function handleFile(file: File) {
     onError('');
+    if (requirement.validity_months !== null && !issuedAt) {
+      onError(
+        `Indica la fecha del documento para calcular la vigencia de "${requirement.name}".`,
+      );
+      return;
+    }
     const mime = allowedMime(file);
     if (!mime) {
       onError('Solo se permiten archivos PDF, PNG, JPG o WEBP.');
@@ -60,6 +67,7 @@ export function RequirementUpload({
         storage_path: upload.path,
         mime_type: mime,
         size_bytes: file.size,
+        issued_at: issuedAt || null,
       };
 
       if (employeeId) {
@@ -77,8 +85,31 @@ export function RequirementUpload({
     }
   }
 
+  const today = new Date().toISOString().slice(0, 10);
+
   return (
-    <>
+    <div className="requirement-upload">
+      <label className="field field--compact">
+        <span>
+          Fecha del documento
+          {requirement.validity_months !== null ? ' *' : ''}
+        </span>
+        <input
+          className="input"
+          type="date"
+          aria-label={`Fecha del documento: ${requirement.name}`}
+          value={issuedAt}
+          max={today}
+          onChange={(event) => setIssuedAt(event.target.value)}
+          disabled={disabled || uploading}
+        />
+      </label>
+      {requirement.validity_months !== null && (
+        <span className="field-hint">
+          Vigencia del perfil: {requirement.validity_months} meses desde la
+          fecha del documento.
+        </span>
+      )}
       <input
         ref={inputRef}
         type="file"
@@ -102,6 +133,6 @@ export function RequirementUpload({
             ? 'Reemplazar'
             : 'Cargar documento'}
       </button>
-    </>
+    </div>
   );
 }

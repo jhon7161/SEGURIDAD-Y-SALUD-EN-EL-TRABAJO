@@ -124,6 +124,21 @@ test('contrato HTTP: endpoints críticos mantienen su forma', async ({
   expect(Array.isArray(emergencyBody.drills)).toBe(true);
 });
 
+test('jurídica centraliza la contratación de seleccionados', async ({
+  page,
+}) => {
+  await page.goto('/app/juridica');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Seleccionados pendientes de contrato',
+    }),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.goto('/app/reclutamiento');
+  await expect(
+    page.getByRole('button', { name: 'Contratar', exact: true }),
+  ).toHaveCount(0);
+});
+
 test('el formulario público solicita referencias laborales', async ({
   page,
 }) => {

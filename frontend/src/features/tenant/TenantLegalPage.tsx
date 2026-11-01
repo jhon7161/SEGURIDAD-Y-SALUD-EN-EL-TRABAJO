@@ -1,15 +1,19 @@
 import { useState } from 'react';
+import { useAppSelector } from '../../app/hooks';
 import { Alert } from '../../components/Alert';
 import { queryErrorMessage } from '../../lib/api';
 import {
   useExhaustLegalContractMutation,
+  useGetApplicationsQuery,
   useGetEmployeesQuery,
   useGetLegalContractsQuery,
   useGetLegalContractTypesQuery,
   useReopenLegalContractMutation,
+  type Application,
   type LegalContract,
   type LegalContractState,
 } from '../api/tenantApi';
+import { HireCandidateDialog } from './HireCandidateDialog';
 import { LegalContractDialog } from './LegalContractDialog';
 import { LegalContractTypeDialog } from './LegalContractTypeDialog';
 
@@ -62,16 +66,24 @@ function countdown(contract: LegalContract) {
 }
 
 export function TenantLegalPage() {
+  const context = useAppSelector((state) => state.auth.context);
   const [search, setSearch] = useState('');
   const [stateFilter, setStateFilter] = useState<LegalContractState | 'all'>(
     'all',
   );
   const [typeFilter, setTypeFilter] = useState('');
-  const { data, isError } = useGetLegalContractsQuery({
-    search: search || undefined,
-    expiry_state: stateFilter,
-    contract_type_code: typeFilter || undefined,
-  });
+  const { data, isError, refetch: refetchContracts } =
+    useGetLegalContractsQuery({
+      search: search || undefined,
+      expiry_state: stateFilter,
+      contract_type_code: typeFilter || undefined,
+    });
+  const { data: applicationsData, refetch: refetchApplications } =
+    useGetApplicationsQuery();
+  const [hireOpen, setHireOpen] = useState(false);
+  const [hireApplication, setHireApplication] = useState<Application | null>(
+    null,
+  );
   const { data: typesData } = useGetLegalContractTypesQuery();
   const { data: employeesData } = useGetEmployeesQuery({});
   const [exhaustContract, { isLoading: exhausting }] =
@@ -94,6 +106,27 @@ export function TenantLegalPage() {
       employee.employment_status !== 'terminated' &&
       employee.employment_status !== 'inactive',
   );
+  const selectedApplications = (applicationsData?.items ?? []).filter(
+    (application) => application.status === 'selected',
+  );
+  const canHireLegal =
+    (context?.permissions.includes('hiring.legal') ?? false) &&
+    !context?.read_only;
+
+  function openHire(application: Application) {
+    setHireApplication(application);
+    setHireOpen(true);
+  }
+
+  function handleHired() {
+    const name = hireApplication?.full_name ?? 'El candidato';
+    setSuccess(
+      `${name} quedó contratado. Continúa con afiliaciones, inducción y los documentos obligatorios antes de programar turnos.`,
+    );
+    setHireApplication(null);
+    void refetchApplications();
+    void refetchContracts();
+  }
 
   async function handleExhaust(contract: LegalContract) {
     setError(null);
@@ -173,6 +206,78 @@ export function TenantLegalPage() {
       {isError && (
         <div style={{ padding: '12px 16px' }}>
           <Alert tone="error">No se pudieron cargar los contratos.</Alert>
+        </div>
+      )}
+
+      {canHireLegal && (
+        <div className="form-section">
+          <div className="form-section-heading form-section-heading--row">
+            <div>
+              <h3>Seleccionados pendientes de contrato</h3>
+              <p>
+                Solo Jurídica puede vincular al candidato seleccionado. Carga el
+                contrato firmado para iniciar afiliaciones, inducción y
+                documentos obligatorios.
+              </p>
+            </div>
+            <span className="count-pill">
+              {selectedApplications.length}{' '}
+              {selectedApplications.length === 1 ? 'candidato' : 'candidatos'}
+            </span>
+          </div>
+          {selectedApplications.length === 0 ? (
+            <p className="form-note">
+              No hay candidatos seleccionados pendientes de contratación.
+            </p>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Candidato</th>
+                    <th>Documento</th>
+                    <th>Vacante / contexto</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedApplications.map((application) => (
+                    <tr key={application.id}>
+                      <td>
+                        <div className="table-primary">
+                          {application.full_name}
+                        </div>
+                        <div className="table-secondary">
+                          {application.email}
+                        </div>
+                      </td>
+                      <td>
+                        {application.document_type ?? 'DOC'}{' '}
+                        {application.document_number ?? 'sin documento'}
+                      </td>
+                      <td>
+                        <div>{application.vacancy_title ?? 'Vacante'}</div>
+                        <div className="table-secondary">
+                          {[application.site_name, application.area_name, application.position_name]
+                            .filter(Boolean)
+                            .join(' · ') || 'Sin contexto'}
+                        </div>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="button button--primary button--small"
+                          onClick={() => openHire(application)}
+                        >
+                          Cargar contrato y contratar
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
@@ -389,6 +494,16 @@ export function TenantLegalPage() {
         open={typesOpen}
         types={types}
         onClose={() => setTypesOpen(false)}
+      />
+
+      <HireCandidateDialog
+        open={hireOpen}
+        application={hireApplication}
+        onClose={() => {
+          setHireOpen(false);
+          setHireApplication(null);
+        }}
+        onHired={handleHired}
       />
     </section>
   );

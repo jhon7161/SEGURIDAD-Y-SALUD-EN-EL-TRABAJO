@@ -942,11 +942,37 @@ export async function hire(
           if (area.rowCount === 0) throw new AppError('bad_request', 'El área no existe en la empresa', 400);
         }
         if (emp.position_id) {
-          const pos = await client.query<{ id: string }>(
-            `SELECT id FROM core.positions WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+          const pos = await client.query<{
+            id: string;
+            job_profile_id: string | null;
+          }>(
+            `SELECT p.id, jp.id AS job_profile_id
+               FROM core.positions p
+               LEFT JOIN hr.job_profiles jp
+                 ON jp.position_id = p.id
+                AND jp.tenant_id = p.tenant_id
+                AND jp.deleted_at IS NULL
+              WHERE p.id = $1
+                AND p.tenant_id = $2
+                AND p.deleted_at IS NULL`,
             [emp.position_id, actor.tenantId],
           );
           if (pos.rowCount === 0) throw new AppError('bad_request', 'El cargo no existe en la empresa', 400);
+          const positionProfile = pos.rows[0]!.job_profile_id;
+          if (
+            positionProfile &&
+            emp.job_profile_id &&
+            positionProfile !== emp.job_profile_id
+          ) {
+            throw new AppError(
+              'bad_request',
+              'El perfil de cargo no coincide con el perfil configurado para el puesto',
+              400,
+            );
+          }
+          if (!emp.job_profile_id && positionProfile) {
+            emp.job_profile_id = positionProfile;
+          }
         }
         if (emp.job_profile_id) {
           const profile = await client.query<{ id: string }>(

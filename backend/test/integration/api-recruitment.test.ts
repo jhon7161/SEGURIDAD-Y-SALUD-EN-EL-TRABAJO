@@ -714,6 +714,20 @@ describeDb('integración HTTP: reclutamiento, selección y contratación', () =>
   });
 
   it('contrata al candidato y crea el colaborador con contrato', async () => {
+    const legalPermission = await h.superuser.query<{
+      allowed: boolean;
+    }>(
+      `SELECT EXISTS (
+         SELECT 1
+           FROM core.role_permissions rp
+           JOIN core.roles r ON r.id = rp.role_id
+          WHERE r.tenant_id IS NULL
+            AND r.code = 'jr_manager'
+            AND rp.permission_code = 'hiring.legal'
+       ) AS allowed`,
+    );
+    expect(legalPermission.rows[0]?.allowed).toBe(true);
+
     const hired = await expectStatus(
       h,
       'POST',

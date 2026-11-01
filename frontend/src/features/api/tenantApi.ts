@@ -802,6 +802,7 @@ export interface JobProfileRequirement {
   kind: JobRequirementKind;
   description: string | null;
   is_required: boolean;
+  validity_months: number | null;
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -830,6 +831,7 @@ export interface JobProfileRequirementInput {
   kind: JobRequirementKind;
   description?: string;
   is_required: boolean;
+  validity_months?: number | null;
   sort_order?: number;
 }
 
@@ -1897,6 +1899,8 @@ export interface ShiftGridCell {
 export interface ShiftGridRow {
   employee_id: string;
   employee_name: string;
+  position_name: string | null;
+  job_profile_name: string | null;
   group_id: string | null;
   group_code: string | null;
   group_name: string | null;
@@ -1904,6 +1908,8 @@ export interface ShiftGridRow {
   contract_days_remaining: number | null;
   contract_state: string;
   contract_blocked: boolean;
+  shift_ready: boolean;
+  shift_blockers: Array<{ code: string; label: string }>;
   cells: ShiftGridCell[];
 }
 
@@ -2119,6 +2125,7 @@ export interface EmployeeProfileRequirement {
   kind: JobRequirementKind;
   description: string | null;
   is_required: boolean;
+  validity_months: number | null;
   sort_order: number;
   document_id: string | null;
   file_name: string | null;
@@ -2126,6 +2133,9 @@ export interface EmployeeProfileRequirement {
   mime_type: string | null;
   size_bytes: number | null;
   uploaded_at: string | null;
+  issued_at: string | null;
+  expires_at: string | null;
+  expiry_status: 'pending' | 'date_pending' | 'valid' | 'expiring' | 'expired';
 }
 
 export interface EmployeeContractRecord {
@@ -2247,6 +2257,11 @@ export interface EmployeeLifecycleEvent {
   created_at: string;
 }
 
+export interface EmployeeShiftReadiness {
+  ready: boolean;
+  blockers: Array<{ code: string; label: string }>;
+}
+
 export interface EmployeeDiscAssessment {
   id: string;
   profile_code: string;
@@ -2291,6 +2306,7 @@ export interface EmployeeProfileResponse {
   sociodemographic: SociodemographicProfile;
   stability_cases: StabilityCase[];
   disc_assessments: EmployeeDiscAssessment[];
+  shift_readiness: EmployeeShiftReadiness;
 }
 
 export type SociodemographicFieldType =
@@ -2644,6 +2660,7 @@ export interface RegisterEmployeeDocumentInput {
   storage_path: string;
   mime_type: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp';
   size_bytes: number;
+  issued_at?: string | null;
 }
 
 export type EmployeeRequestType =

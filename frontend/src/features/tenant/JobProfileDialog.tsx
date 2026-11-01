@@ -27,6 +27,7 @@ interface RequirementDraft {
   kind: JobRequirementKind;
   description: string;
   is_required: boolean;
+  validityMonths: string;
 }
 
 const KIND_OPTIONS: JobRequirementKind[] = [
@@ -44,6 +45,7 @@ function emptyRequirement(): RequirementDraft {
     kind: 'diploma',
     description: '',
     is_required: true,
+    validityMonths: '',
   };
 }
 
@@ -80,6 +82,10 @@ export function JobProfileDialog({
         kind: requirement.kind,
         description: requirement.description ?? '',
         is_required: requirement.is_required,
+        validityMonths:
+          requirement.validity_months === null
+            ? ''
+            : String(requirement.validity_months),
       })),
     );
     setPdfFile(null);
@@ -119,12 +125,26 @@ export function JobProfileDialog({
         );
         return;
       }
+      const validity = requirement.validityMonths.trim();
+      const parsedValidity = validity === '' ? null : Number(validity);
+      if (
+        parsedValidity !== null &&
+        (!Number.isInteger(parsedValidity) ||
+          parsedValidity < 1 ||
+          parsedValidity > 120)
+      ) {
+        setError(
+          'La vigencia debe ser un número entero de meses entre 1 y 120, o quedar vacía si no vence.',
+        );
+        return;
+      }
       cleaned.push({
         id: requirement.id,
         name: requirementName,
         kind: requirement.kind,
         description: requirement.description.trim() || undefined,
         is_required: requirement.is_required,
+        validity_months: parsedValidity,
         sort_order: index,
       });
     }
@@ -397,6 +417,22 @@ export function JobProfileDialog({
                         </option>
                       ))}
                     </select>
+                  </label>
+                  <label className="field">
+                    <span>Vigencia (meses)</span>
+                    <input
+                      className="input"
+                      type="number"
+                      min={1}
+                      max={120}
+                      value={requirement.validityMonths}
+                      onChange={(event) =>
+                        updateRequirement(requirement.key, {
+                          validityMonths: event.target.value,
+                        })
+                      }
+                      placeholder="Sin vencimiento"
+                    />
                   </label>
                   <label className="field requirement-description">
                     <span>Descripción</span>

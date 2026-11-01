@@ -243,6 +243,29 @@ export async function assignShift(
           409,
         );
       }
+      const readiness = await client.query<{
+        readiness: {
+          ready: boolean;
+          blockers: Array<{ code: string; label: string }>;
+        };
+      }>(
+        'SELECT app.employee_shift_readiness($1, $2) AS readiness',
+        [actor.tenantId, input.employee_id],
+      );
+      const status = readiness.rows[0]?.readiness;
+      if (!status?.ready) {
+        const labels = (status?.blockers ?? [])
+          .map((blocker) => blocker.label)
+          .slice(0, 4)
+          .join('; ');
+        throw new AppError(
+          'conflict',
+          labels
+            ? `El colaborador aún no está habilitado para el cuadro de turnos: ${labels}.`
+            : 'El colaborador aún no está habilitado para el cuadro de turnos.',
+          409,
+        );
+      }
       const r = await client.query<{ id: string }>(
         `INSERT INTO nm.shift_assignments
            (tenant_id, employee_id, site_id, shift_date, start_time, end_time, notes, created_by)

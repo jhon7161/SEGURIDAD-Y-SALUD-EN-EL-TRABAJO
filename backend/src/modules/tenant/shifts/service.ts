@@ -139,9 +139,21 @@ interface ShiftGridCell {
   additional: boolean;
 }
 
+interface ShiftReadinessBlocker {
+  code: string;
+  label: string;
+}
+
+interface ShiftReadiness {
+  ready: boolean;
+  blockers: ShiftReadinessBlocker[];
+}
+
 interface ShiftGridRow {
   employee_id: string;
   employee_name: string;
+  position_name: string | null;
+  job_profile_name: string | null;
   group_id: string | null;
   group_code: string | null;
   group_name: string | null;
@@ -149,6 +161,8 @@ interface ShiftGridRow {
   contract_days_remaining: number | null;
   contract_state: string;
   contract_blocked: boolean;
+  shift_ready: boolean;
+  shift_blockers: ShiftReadinessBlocker[];
   cells: ShiftGridCell[];
 }
 
@@ -372,6 +386,32 @@ async function assertContractNotBlocked(
       409,
     );
   }
+}
+
+async function assertEmployeeShiftReady(
+  client: PoolClient,
+  tenantId: string,
+  employeeId: string,
+): Promise<void> {
+  await client.query('SELECT app.refresh_compliance_statuses($1)', [tenantId]);
+  const result = await client.query<{ readiness: ShiftReadiness }>(
+    'SELECT app.employee_shift_readiness($1, $2) AS readiness',
+    [tenantId, employeeId],
+  );
+  const readiness = result.rows[0]?.readiness;
+  if (readiness?.ready) return;
+
+  const labels = (readiness?.blockers ?? [])
+    .map((blocker) => blocker.label)
+    .slice(0, 4)
+    .join('; ');
+  throw new AppError(
+    'conflict',
+    labels
+      ? `El colaborador aún no está habilitado para el cuadro de turnos: ${labels}.`
+      : 'El colaborador aún no está habilitado para el cuadro de turnos.',
+    409,
+  );
 }
 
 function settingsPayload(input: ShiftSettingsInput): ShiftSettingsInput {
@@ -926,6 +966,7 @@ export async function assignShift(
           409,
         );
       }
+      await assertEmployeeShiftReady(client, actor.tenantId, input.employee_id);
 
       let startTime = input.start_time;
       let endTime = input.end_time;
@@ -1219,6 +1260,7 @@ export async function fillShiftSequence(
       await ensureGroups(client, actor.tenantId);
       await ensureTemplates(client, actor.tenantId, actor.userId);
       await assertContractNotBlocked(client, input.employee_id);
+      await assertEmployeeShiftReady(client, actor.tenantId, input.employee_id);
 
       const groupResult = input.group_id
         ? await client.query<{
@@ -1400,6 +1442,7 @@ export async function fillAdministrativeMonth(
         );
       }
       await assertContractNotBlocked(client, input.employee_id);
+      await assertEmployeeShiftReady(client, actor.tenantId, input.employee_id);
 
       const template = await client.query<{
         id: string;
@@ -1806,6 +1849,8 @@ export async function getShiftGrid(
       const employees = await client.query<{
         employee_id: string;
         employee_name: string;
+        position_name: string | null;
+        job_profile_name: string | null;
         group_id: string | null;
         group_code: string | null;
         group_name: string | null;
@@ -1813,9 +1858,13 @@ export async function getShiftGrid(
         contract_days_remaining: number | null;
         contract_state: string;
         contract_blocked: boolean;
+        shift_ready: boolean;
+        shift_blockers: ShiftReadinessBlocker[];
       }>(
         `SELECT e.id AS employee_id,
                 trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
+                p.name AS position_name,
+                jp.name AS job_profile_name,
                 g.id AS group_id, g.code AS group_code, g.name AS group_name,
                 contract.end_date::text AS contract_end_date,
                 (contract.end_date - current_date)::int AS contract_days_remaining,
@@ -1843,8 +1892,24 @@ export async function getShiftGrid(
                     )
                     THEN true
                   ELSE false
-                END AS contract_blocked
+                END AS contract_blocked,
+                coalesce(
+                  (readiness.readiness->>'ready')::boolean,
+                  false
+                ) AS shift_ready,
+                coalesce(
+                  readiness.readiness->'blockers',
+                  '[]'::jsonb
+                ) AS shift_blockers
            FROM hr.employees e
+           LEFT JOIN core.positions p
+             ON p.id = e.position_id
+            AND p.tenant_id = e.tenant_id
+            AND p.deleted_at IS NULL
+           LEFT JOIN hr.job_profiles jp
+             ON jp.id = e.job_profile_id
+            AND jp.tenant_id = e.tenant_id
+            AND jp.deleted_at IS NULL
            LEFT JOIN nm.shift_group_members gm
              ON gm.employee_id = e.id AND gm.tenant_id = e.tenant_id
            LEFT JOIN nm.shift_groups g ON g.id = gm.group_id
@@ -1859,6 +1924,9 @@ export async function getShiftGrid(
               ORDER BY c.start_date DESC, c.created_at DESC
               LIMIT 1
            ) contract ON true
+           LEFT JOIN LATERAL (
+             SELECT app.employee_shift_readiness(e.tenant_id, e.id) AS readiness
+           ) readiness ON true
           WHERE e.tenant_id = $1
             AND e.deleted_at IS NULL
             AND e.employment_status NOT IN ('terminated', 'inactive')
@@ -1999,6 +2067,8 @@ export async function getShiftGrid(
         return {
           employee_id: employee.employee_id,
           employee_name: employee.employee_name,
+          position_name: employee.position_name,
+          job_profile_name: employee.job_profile_name,
           group_id: employee.group_id,
           group_code: employee.group_code,
           group_name: employee.group_name,
@@ -2006,6 +2076,8 @@ export async function getShiftGrid(
           contract_days_remaining: employee.contract_days_remaining,
           contract_state: employee.contract_state,
           contract_blocked: employee.contract_blocked,
+          shift_ready: employee.shift_ready,
+          shift_blockers: employee.shift_blockers,
           cells,
         };
       });

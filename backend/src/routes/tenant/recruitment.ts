@@ -301,7 +301,7 @@ const recruitmentRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // Hiring
-  app.post('/recruitment/applications/:id/hire', tenantDbGuard('hiring.manage'), async (request, reply) => {
+  app.post('/recruitment/applications/:id/hire', tenantDbGuard('hiring.legal'), async (request, reply) => {
     const params = applicationParamsSchema.parse(request.params);
     const input = hireSchema.parse(request.body);
     const ctx = tenantContext(request);

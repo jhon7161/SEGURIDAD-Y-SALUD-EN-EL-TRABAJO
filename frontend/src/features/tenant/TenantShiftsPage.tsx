@@ -909,6 +909,15 @@ export function TenantShiftsPage() {
             </Alert>
           </div>
         )}
+        {gridRows.filter((row) => !row.shift_ready).length > 0 && (
+          <div style={{ marginBottom: 12 }}>
+            <Alert tone="warning">
+              {gridRows.filter((row) => !row.shift_ready).length}{' '}
+              colaborador(es) aún no están habilitados para turnos. Revisa
+              cargo, perfil, afiliaciones ARL/EPS/pensión y cursos vigentes.
+            </Alert>
+          </div>
+        )}
         <div className="table-wrap shift-grid-wrap">
           <table className="data-table shift-grid-table">
             <thead>
@@ -929,8 +938,26 @@ export function TenantShiftsPage() {
                   <td>
                     <div className="table-primary">{row.employee_name}</div>
                     <div className="table-secondary">
+                      {row.position_name ?? 'Sin cargo'} ·{' '}
+                      {row.job_profile_name ?? 'Sin perfil'} ·{' '}
                       {row.group_name ?? 'Sin grupo'}
                     </div>
+                    {row.shift_ready ? (
+                      <div className="table-secondary" style={{ color: '#15803d' }}>
+                        Habilitado para turnos
+                      </div>
+                    ) : (
+                      <div style={{ marginTop: 4 }}>
+                        <span className="badge badge--pending">
+                          No habilitado para turnos
+                        </span>
+                        <ul className="table-secondary" style={{ margin: '4px 0 0 16px' }}>
+                          {row.shift_blockers.slice(0, 4).map((blocker) => (
+                            <li key={blocker.code}>{blocker.label}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                     {row.contract_state === 'bloqueado' && (
                       <div
                         className="table-secondary"
@@ -1004,7 +1031,8 @@ export function TenantShiftsPage() {
                         disabled={
                           fillingSequence ||
                           !row.group_id ||
-                          row.contract_blocked
+                          row.contract_blocked ||
+                          !row.shift_ready
                         }
                       >
                         {fillingSequence ? 'Programando…' : 'Programar mes'}
@@ -1013,7 +1041,11 @@ export function TenantShiftsPage() {
                         type="button"
                         className="button button--ghost button--small"
                         onClick={() => handleFillAdministrative(row.employee_id)}
-                        disabled={fillingAdministrative || row.contract_blocked}
+                        disabled={
+                          fillingAdministrative ||
+                          row.contract_blocked ||
+                          !row.shift_ready
+                        }
                       >
                         {fillingAdministrative
                           ? 'Programando…'

@@ -21,6 +21,7 @@ export interface JobProfileRequirement {
   kind: JobRequirementKind;
   description: string | null;
   is_required: boolean;
+  validity_months: number | null;
   sort_order: number;
   created_at: Date;
   updated_at: Date;
@@ -96,7 +97,7 @@ async function fetchRequirements(
 
   const result = await client.query<JobProfileRequirement>(
     `SELECT id, job_profile_id, name, kind, description, is_required,
-            sort_order, created_at, updated_at
+            validity_months, sort_order, created_at, updated_at
        FROM hr.job_profile_requirements
       WHERE tenant_id = $1
         AND job_profile_id = ANY($2::uuid[])
@@ -273,8 +274,8 @@ export async function createJobProfile(
         await client.query(
           `INSERT INTO hr.job_profile_requirements
              (tenant_id, job_profile_id, name, kind, description, is_required,
-              sort_order, created_by, updated_by)
-           VALUES ($1, $2, $3, $4::app.job_requirement_kind, $5, $6, $7, $8, $8)`,
+              validity_months, sort_order, created_by, updated_by)
+           VALUES ($1, $2, $3, $4::app.job_requirement_kind, $5, $6, $7, $8, $9, $9)`,
           [
             actor.tenantId,
             profileId,
@@ -282,6 +283,7 @@ export async function createJobProfile(
             requirement.kind,
             requirement.description ?? null,
             requirement.is_required,
+            requirement.validity_months ?? null,
             requirement.sort_order ?? index,
             actor.userId,
           ],
@@ -414,17 +416,19 @@ export async function updateJobProfile(
                       kind = $2::app.job_requirement_kind,
                       description = $3,
                       is_required = $4,
-                      sort_order = $5,
-                      updated_by = $6,
+                      validity_months = $5,
+                      sort_order = $6,
+                      updated_by = $7,
                       updated_at = now()
-                WHERE id = $7
-                  AND tenant_id = $8
-                  AND job_profile_id = $9`,
+                WHERE id = $8
+                  AND tenant_id = $9
+                  AND job_profile_id = $10`,
               [
                 requirement.name,
                 requirement.kind,
                 requirement.description ?? null,
                 requirement.is_required,
+                requirement.validity_months ?? null,
                 requirement.sort_order ?? index,
                 actor.userId,
                 requirement.id,
@@ -436,8 +440,8 @@ export async function updateJobProfile(
             const inserted = await client.query<{ id: string }>(
               `INSERT INTO hr.job_profile_requirements
                  (tenant_id, job_profile_id, name, kind, description,
-                  is_required, sort_order, created_by, updated_by)
-               VALUES ($1, $2, $3, $4::app.job_requirement_kind, $5, $6, $7, $8, $8)
+                  is_required, validity_months, sort_order, created_by, updated_by)
+               VALUES ($1, $2, $3, $4::app.job_requirement_kind, $5, $6, $7, $8, $9, $9)
                RETURNING id`,
               [
                 actor.tenantId,
@@ -446,6 +450,7 @@ export async function updateJobProfile(
                 requirement.kind,
                 requirement.description ?? null,
                 requirement.is_required,
+                requirement.validity_months ?? null,
                 requirement.sort_order ?? index,
                 actor.userId,
               ],

@@ -27,8 +27,6 @@ import {
   useGetPlantNeedsQuery,
   useAddStageMutation,
   useDecideApplicationMutation,
-  useHireApplicationMutation,
-  useCreateUploadUrlMutation,
   type Application,
 } from '../api/tenantApi';
 const APPLICATION_STATUS_LABELS: Record<string, string> = {
@@ -102,8 +100,6 @@ export function TenantRecruitmentPage() {
   const [unpublishVac] = useUnpublishVacancyMutation();
   const [addStage] = useAddStageMutation();
   const [decide] = useDecideApplicationMutation();
-  const [hire] = useHireApplicationMutation();
-  const [createUploadUrl] = useCreateUploadUrlMutation();
   const [getResumeUrl] = useLazyGetResumeUrlQuery();
   void addStage;
 
@@ -125,8 +121,6 @@ export function TenantRecruitmentPage() {
   const [vacTitle, setVacTitle] = useState('');
   const [vacSlug, setVacSlug] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [hireOpen, setHireOpen] = useState(false);
-  const [hireCandidate, setHireCandidate] = useState<Application | null>(null);
   const [interviewApplication, setInterviewApplication] =
     useState<Application | null>(null);
   const [interviewOpen, setInterviewOpen] = useState(false);
@@ -135,21 +129,9 @@ export function TenantRecruitmentPage() {
   const [stagesOpen, setStagesOpen] = useState(false);
   const [stagesInitialType, setStagesInitialType] =
     useState<SelectionStageType>('screening');
-  const [contractFile, setContractFile] = useState<File | null>(null);
-  const [hireForm, setHireForm] = useState({
-    site_id: '',
-    area_id: '',
-    position_id: '',
-    job_profile_id: '',
-    contract_type: 'indefinido',
-    start_date: '',
-    end_date: '',
-    salary: '',
-  });
 
   const canCreate = (context?.permissions.includes('recruitment.create') ?? false) && !context?.read_only;
   const canUpdate = (context?.permissions.includes('recruitment.update') ?? false) && !context?.read_only;
-  const canHire = (context?.permissions.includes('hiring.manage') ?? false) && !context?.read_only;
   const vacancyTitle = (id: string) =>
     vacs?.items.find((v) => v.id === id)?.title ?? id;
   const reqAreas = (areasData?.items ?? []).filter(
@@ -226,22 +208,6 @@ export function TenantRecruitmentPage() {
     }
   }
 
-  function openHire(application: Application) {
-    setHireCandidate(application);
-    setContractFile(null);
-    setHireForm({
-      site_id: '',
-      area_id: '',
-      position_id: '',
-      job_profile_id: '',
-      contract_type: 'indefinido',
-      start_date: new Date().toISOString().slice(0, 10),
-      end_date: '',
-      salary: '',
-    });
-    setHireOpen(true);
-  }
-
   function openStages(
     application: Application,
     type: SelectionStageType = 'screening',
@@ -249,63 +215,6 @@ export function TenantRecruitmentPage() {
     setStagesApplication(application);
     setStagesInitialType(type);
     setStagesOpen(true);
-  }
-
-  async function handleHire(e: React.FormEvent) {
-    e.preventDefault();
-    if (!hireCandidate) return;
-    if (!hireForm.site_id) {
-      setError('Selecciona la sede del colaborador.');
-      return;
-    }
-    if (!hireCandidate.document_number) {
-      setError('El candidato no registró su documento en la postulación.');
-      return;
-    }
-    if (!contractFile) {
-      setError('Sube el PDF del contrato firmado antes de contratar.');
-      return;
-    }
-    setError(null);
-    try {
-      const signed = await createUploadUrl({
-        purpose: 'contract',
-        file_name: contractFile.name,
-        mime_type: 'application/pdf',
-        size_bytes: contractFile.size,
-      }).unwrap();
-      const upload = await fetch(signed.signed_url, {
-        method: 'PUT',
-        body: contractFile,
-        headers: { 'Content-Type': 'application/pdf' },
-      });
-      if (!upload.ok) throw new Error('No se pudo subir el contrato firmado');
-      const fallbackName = hireCandidate.full_name.split(' ');
-      await hire({
-        applicationId: hireCandidate.id,
-        employee: {
-          site_id: hireForm.site_id,
-          area_id: hireForm.area_id || null,
-          position_id: hireForm.position_id || null,
-          job_profile_id: hireForm.job_profile_id || null,
-          document_type: hireCandidate.document_type ?? 'CC',
-          document_number: hireCandidate.document_number,
-          first_name: hireCandidate.first_name ?? fallbackName[0] ?? hireCandidate.full_name,
-          last_name: hireCandidate.last_name ?? fallbackName.slice(1).join(' ') ?? null,
-          email: hireCandidate.email,
-          phone: hireCandidate.phone,
-          hire_date: hireForm.start_date,
-        },
-        contract_type: hireForm.contract_type,
-        contract_file_path: signed.path,
-        start_date: hireForm.start_date,
-        end_date: hireForm.end_date || null,
-        salary: hireForm.salary ? Number(hireForm.salary) : null,
-      }).unwrap();
-      setHireOpen(false);
-    } catch (err) {
-      setError(queryErrorMessage(err, 'No se pudo contratar al candidato.'));
-    }
   }
 
   return (
@@ -526,11 +435,10 @@ export function TenantRecruitmentPage() {
                     >
                       Agenda
                     </Link>
-                    {canHire && a.status === 'selected' && (
-                      <>
-                        <span className="badge badge--active">Seleccionado</span>
-                        <button className="button button--primary button--small" onClick={() => openHire(a)}>Contratar</button>
-                      </>
+                    {a.status === 'selected' && (
+                      <span className="badge badge--active" title="La contratación la realiza Jurídica con el contrato firmado">
+                        Seleccionado · contratación en Jurídica
+                      </span>
                     )}
                   </div>
                 </td>
@@ -620,77 +528,6 @@ export function TenantRecruitmentPage() {
           <div className="form-actions">
             <button type="button" className="button button--ghost" onClick={() => setVacOpen(false)}>Cancelar</button>
             <button type="submit" className="button button--primary">Crear</button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={hireOpen} title="Contratar candidato" eyebrow="Vinculación" onClose={() => setHireOpen(false)} wide>
-        <form className="form-section" onSubmit={handleHire}>
-          {hireCandidate && (
-            <Alert tone="info">
-              <strong>{hireCandidate.full_name}</strong> ·{' '}
-              {hireCandidate.document_type ?? 'DOC'} {hireCandidate.document_number ?? 'sin documento'} ·{' '}
-              {hireCandidate.email} · {hireCandidate.phone ?? 'sin teléfono'}
-              <div className="form-note">
-                Estos datos se tomaron de la postulación y no requieren digitación.
-              </div>
-            </Alert>
-          )}
-          <div className="form-grid form-grid--two">
-            <label className="field"><span>Sede</span>
-              <select className="input" value={hireForm.site_id} onChange={(e) => setHireForm({ ...hireForm, site_id: e.target.value })} required>
-                <option value="">Selecciona…</option>
-                {(sitesData?.items ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </label>
-            <label className="field"><span>Área</span>
-              <select className="input" value={hireForm.area_id} onChange={(e) => setHireForm({ ...hireForm, area_id: e.target.value })}>
-                <option value="">Sin área</option>
-                {(areasData?.items ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
-            </label>
-            <label className="field"><span>Cargo</span>
-              <select className="input" value={hireForm.position_id} onChange={(e) => setHireForm({ ...hireForm, position_id: e.target.value })}>
-                <option value="">Sin cargo</option>
-                {(positionsData?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </label>
-            <label className="field"><span>Perfil de cargo</span>
-              <select className="input" value={hireForm.job_profile_id} onChange={(e) => setHireForm({ ...hireForm, job_profile_id: e.target.value })}>
-                <option value="">Sin perfil</option>
-                {(profilesData ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </label>
-            <label className="field"><span>Tipo de contrato</span>
-              <select className="input" value={hireForm.contract_type} onChange={(e) => setHireForm({ ...hireForm, contract_type: e.target.value })}>
-                <option value="indefinido">Indefinido</option><option value="fijo">Fijo</option><option value="obra_labor">Obra o labor</option><option value="aprendizaje">Aprendizaje</option><option value="prestacion_servicios">Prestación de servicios</option><option value="practicante">Practicante</option>
-              </select>
-            </label>
-            <label className="field"><span>Fecha de inicio</span>
-              <input className="input" type="date" value={hireForm.start_date} onChange={(e) => setHireForm({ ...hireForm, start_date: e.target.value })} required />
-            </label>
-            <label className="field"><span>Fecha de fin (opcional)</span>
-              <input className="input" type="date" value={hireForm.end_date} onChange={(e) => setHireForm({ ...hireForm, end_date: e.target.value })} />
-            </label>
-            <label className="field"><span>Salario (COP)</span>
-              <input className="input" type="number" min="0" value={hireForm.salary} onChange={(e) => setHireForm({ ...hireForm, salary: e.target.value })} />
-            </label>
-            <label className="field field--span-2"><span>Contrato firmado (PDF) *</span>
-              <input
-                className="input"
-                type="file"
-                accept="application/pdf"
-                onChange={(e) => setContractFile(e.target.files?.[0] ?? null)}
-                required
-              />
-              <span className="field-hint">
-                Obligatorio antes de contratar. Inicia el cronómetro del contrato.
-              </span>
-            </label>
-          </div>
-          <div className="form-actions">
-            <button type="button" className="button button--ghost" onClick={() => setHireOpen(false)}>Cancelar</button>
-            <button type="submit" className="button button--primary">Contratar y vincular</button>
           </div>
         </form>
       </Modal>

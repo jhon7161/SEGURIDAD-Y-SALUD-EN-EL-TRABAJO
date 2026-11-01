@@ -228,6 +228,7 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
             name: 'Curso de trabajo seguro',
             kind: 'curso',
             is_required: true,
+            validity_months: 24,
           },
         ],
       },
@@ -454,6 +455,7 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
           storage_path: `${h.tenantA.tenantId}/${secondSiteId}/${employeeId}/requirements/curso.pdf`,
           mime_type: 'application/pdf',
           size_bytes: 1024,
+          issued_at: dateOffset(-30),
         },
       },
     );
@@ -467,6 +469,9 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
       { token: employeeToken },
     );
     expect(refreshed.body.requirements[0].document_id).toBeTruthy();
+    expect(refreshed.body.requirements[0].expires_at).toBeTruthy();
+    expect(refreshed.body.requirements[0].expiry_status).toBe('valid');
+    expect(refreshed.body.shift_readiness.ready).toBe(false);
   });
 
   it('completa el ciclo de egreso y reingreso con contrato', async () => {
@@ -518,7 +523,21 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
       profile.body.lifecycle.some(
         (event: { event_type: string }) => event.event_type === 'rehire',
       ),
-    ).toBe(true);  });
+    ).toBe(true);
+    expect(profile.body.shift_readiness.ready).toBe(false);
+
+    const blockedShift = await h.call('POST', '/v1/tenant/nm/shifts', {
+      token: adminToken,
+      body: {
+        employee_id: employeeId,
+        site_id: secondSiteId,
+        shift_date: dateOffset(1),
+        start_time: '08:00',
+        end_time: '17:00',
+      },
+    });
+    expect(blockedShift.statusCode).toBe(409);
+  });
 
   it('consulta y gestiona afiliaciones de seguridad social', async () => {
     const affiliations = await expectStatus(
@@ -530,26 +549,37 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
     );
     expect(affiliations.body.items.length).toBeGreaterThanOrEqual(4);
 
-    const first = affiliations.body.items[0];
-    const updated = await expectStatus(
-      h,
-      'PATCH',
-      `/v1/tenant/affiliations/${first.id}`,
-      200,
-      {
-        token: adminToken,
-        body: {
-          entity_name: 'Entidad de prueba',
-          affiliation_number: 'AFF-001',
+    for (const entityType of ['eps', 'arl', 'pension']) {
+      const affiliation = affiliations.body.items.find(
+        (item: { entity_type: string; status: string }) =>
+          item.entity_type === entityType && item.status === 'active',
+      );
+      expect(affiliation).toBeTruthy();
+      const updated = await expectStatus(
+        h,
+        'PATCH',
+        `/v1/tenant/affiliations/${affiliation.id}`,
+        200,
+        {
+          token: adminToken,
+          body: {
+            entity_name: `Entidad ${entityType.toUpperCase()} de prueba`,
+            affiliation_number: `AFF-${entityType.toUpperCase()}`,
+          },
         },
-      },
-    );
-    expect(updated.body.id).toBe(first.id);
+      );
+      expect(updated.body.id).toBe(affiliation.id);
+    }
 
+    const compensationFund = affiliations.body.items.find(
+      (item: { entity_type: string }) =>
+        item.entity_type === 'compensation_fund',
+    );
+    expect(compensationFund).toBeTruthy();
     const terminated = await expectStatus(
       h,
       'POST',
-      `/v1/tenant/affiliations/${first.id}/terminate`,
+      `/v1/tenant/affiliations/${compensationFund.id}/terminate`,
       200,
       {
         token: adminToken,
@@ -557,6 +587,15 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
       },
     );
     expect(terminated.body.status).toBe('terminated');
+
+    const profile = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/employees/${employeeId}/profile`,
+      200,
+      { token: adminToken },
+    );
+    expect(profile.body.shift_readiness.ready).toBe(true);
   });
 
   it('gestiona documentos de cumplimiento y turnos', async () => {
@@ -1412,6 +1451,51 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
       },
     );
     expect(renewed.body.blocked).toBe(false);
+
+    const legalAffiliations = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/affiliations?employee_id=${legalEmployeeId}`,
+      200,
+      { token: adminToken },
+    );
+    for (const entityType of ['eps', 'arl', 'pension']) {
+      const affiliation = legalAffiliations.body.items.find(
+        (item: { entity_type: string; status: string }) =>
+          item.entity_type === entityType && item.status === 'active',
+      );
+      expect(affiliation).toBeTruthy();
+      await expectStatus(
+        h,
+        'PATCH',
+        `/v1/tenant/affiliations/${affiliation.id}`,
+        200,
+        {
+          token: adminToken,
+          body: {
+            entity_name: `Entidad ${entityType.toUpperCase()} legal`,
+            affiliation_number: `LEGAL-${entityType.toUpperCase()}`,
+          },
+        },
+      );
+    }
+    await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/employees/${legalEmployeeId}/documents`,
+      201,
+      {
+        token: adminToken,
+        body: {
+          requirement_id: requirementId,
+          file_name: 'curso-legal.pdf',
+          storage_path: `${h.tenantA.tenantId}/${secondSiteId}/${legalEmployeeId}/requirements/curso-legal.pdf`,
+          mime_type: 'application/pdf',
+          size_bytes: 1024,
+          issued_at: dateOffset(-30),
+        },
+      },
+    );
 
     const allowedShift = await expectStatus(
       h,

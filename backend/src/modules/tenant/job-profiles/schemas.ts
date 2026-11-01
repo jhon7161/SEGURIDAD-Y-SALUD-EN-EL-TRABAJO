@@ -20,6 +20,7 @@ export const jobProfileRequirementSchema = z.object({
   kind: jobRequirementKindSchema.default('otro'),
   description: z.string().trim().max(600).optional(),
   is_required: z.boolean().default(true),
+  validity_months: z.number().int().min(1).max(120).nullable().optional(),
   sort_order: z.number().int().min(0).max(10_000).optional(),
 });
 

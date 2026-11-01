@@ -137,6 +137,7 @@ export const registerEmployeeDocumentSchema = z.object({
     'image/webp',
   ]),
   size_bytes: z.number().int().nonnegative().max(10_485_760),
+  issued_at: dateSchema.optional().nullable(),
 });
 
 export type RegisterEmployeeDocumentInput = z.infer<
