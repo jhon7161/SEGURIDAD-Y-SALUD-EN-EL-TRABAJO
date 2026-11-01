@@ -2429,6 +2429,8 @@ export interface EmployeeProfileResponse {
     job_profile_id: string | null;
     termination_date: string | null;
     termination_reason: string | null;
+    photo_path: string | null;
+    photo_file_name: string | null;
   };
   profile: {
     id: string;
@@ -3125,6 +3127,7 @@ export interface CreateUploadUrlInput {
     | 'requirement'
     | 'employee_request'
     | 'affiliation_certificate'
+    | 'employee_photo'
     | 'induction_material'
     | 'contract'
     | 'compliance'
@@ -5082,6 +5085,17 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: ['Employees', 'JobProfiles', 'EmployeeProfile'],
     }),
+    updateMyEmployeePhoto: builder.mutation<
+      { photo_path: string; photo_file_name: string },
+      { storage_path: string; file_name: string }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/employees/me/photo',
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['EmployeeProfile'],
+    }),
     terminateEmployee: builder.mutation<
       TenantEmployee,
       {
@@ -6040,6 +6054,7 @@ export const {
   useGetEmployeesQuery,
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
+  useUpdateMyEmployeePhotoMutation,
   useTerminateEmployeeMutation,
   useRehireEmployeeMutation,
   useCreateEmployeeAccountMutation,

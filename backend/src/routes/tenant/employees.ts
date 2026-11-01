@@ -11,11 +11,13 @@ import {
   rehireEmployee,
   terminateEmployee,
   updateEmployee,
+  updateMyPhoto,
 } from '../../modules/tenant/employees/service.js';
 import {
   createEmployeeSchema,
   employeeParamsSchema,
   employeePasswordSchema,
+  employeePhotoSchema,
   listEmployeesQuerySchema,
   registerEmployeeDocumentSchema,
   rehireEmployeeSchema,
@@ -99,6 +101,21 @@ const tenantEmployeeRoutes: FastifyPluginAsync = async (app) => {
         requestId: context.requestId,
       });
       return reply.status(201).send(result);
+    },
+  );
+
+  app.patch(
+    '/employees/me/photo',
+    tenantSessionGuard(),
+    async (request, reply) => {
+      const input = employeePhotoSchema.parse(request.body);
+      const context = tenantContext(request);
+      const result = await updateMyPhoto(app.db, input, {
+        tenantId: context.tenantId,
+        userId: context.userId,
+        requestId: context.requestId,
+      });
+      return reply.send(result);
     },
   );
 

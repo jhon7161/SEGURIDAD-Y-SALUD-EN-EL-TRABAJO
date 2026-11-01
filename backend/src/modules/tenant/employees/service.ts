@@ -1,6 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
-import { env } from '../../../config/env.js';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
@@ -14,6 +13,7 @@ import { getEmployeeSociodemographic } from './sociodemographic-service.js';
 import { listStabilityCasesForEmployee } from './stability-service.js';
 import type {
   CreateEmployeeInput,
+  EmployeePhotoInput,
   RegisterEmployeeDocumentInput,
   RehireEmployeeInput,
   TerminateEmployeeInput,
@@ -153,6 +153,8 @@ export interface EmployeeProfile {
     job_profile_id: string | null;
     termination_date: string | null;
     termination_reason: string | null;
+    photo_path: string | null;
+    photo_file_name: string | null;
   };
   profile: {
     id: string;
@@ -185,6 +187,8 @@ interface EmployeeBasicRow {
   employment_status: EmploymentStatus;
   termination_date: string | null;
   termination_reason: string | null;
+  photo_path: string | null;
+  photo_file_name: string | null;
 }
 
 interface ProfileRow {
@@ -757,7 +761,7 @@ async function fetchEmployeeBasic(
             e.site_id, s.name AS site_name, e.job_profile_id, e.user_id,
             e.employment_status::text AS employment_status,
             e.termination_date::text AS termination_date,
-            e.termination_reason
+            e.termination_reason, e.photo_path, e.photo_file_name
        FROM hr.employees e
        JOIN core.sites s ON s.id = e.site_id
       WHERE e.id = $1
@@ -925,6 +929,8 @@ async function buildEmployeeProfile(
       job_profile_id: employee.job_profile_id,
       termination_date: employee.termination_date,
       termination_reason: employee.termination_reason,
+      photo_path: employee.photo_path,
+      photo_file_name: employee.photo_file_name,
     },
     profile,
     requirements,
@@ -968,6 +974,66 @@ export async function getMyEmployeeProfile(
         }
       }
       return buildEmployeeProfile(client, actor.tenantId, employeeId);
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function updateMyPhoto(
+  pool: Pool,
+  input: EmployeePhotoInput,
+  actor: EmployeeActor,
+): Promise<{ photo_path: string; photo_file_name: string }> {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId ?? '',
+      );
+      const employeeId = await resolveOwnEmployeeId(client, actor);
+      const expectedFragment = `/${employeeId}/photo/`;
+      if (
+        !input.storage_path.startsWith(`${actor.tenantId}/`) ||
+        !input.storage_path.includes(expectedFragment) ||
+        input.storage_path.includes('..')
+      ) {
+        throw new AppError(
+          'bad_request',
+          'La ruta de la foto no corresponde al colaborador',
+          400,
+        );
+      }
+
+      const updated = await client.query<{
+        photo_path: string;
+        photo_file_name: string;
+      }>(
+        `UPDATE hr.employees
+            SET photo_path = $1,
+                photo_file_name = $2,
+                updated_by = $3,
+                updated_at = now()
+          WHERE id = $4
+            AND tenant_id = $5
+            AND deleted_at IS NULL
+        RETURNING photo_path, photo_file_name`,
+        [
+          input.storage_path,
+          input.file_name,
+          actor.userId,
+          employeeId,
+          actor.tenantId,
+        ],
+      );
+
+      const row = updated.rows[0];
+      if (!row) {
+        throw new AppError('not_found', 'Colaborador no encontrado', 404);
+      }
+      return row;
     });
   } catch (error) {
     throw mapPostgresError(error);

@@ -182,6 +182,20 @@ function buildPlan(
       };
     }
 
+    case 'employee_photo': {
+      if (!employee) {
+        throw new AppError(
+          'internal_error',
+          'No se pudo resolver el colaborador',
+          500,
+        );
+      }
+      return {
+        bucket: 'employee-documents',
+        path: `${tenantId}/${employee.site_id}/${employee.id}/photo/${randomUUID()}.${extension}`,
+      };
+    }
+
     case 'induction_material':
       return {
         bucket: 'employee-documents',
@@ -363,6 +377,16 @@ async function planUpload(
         );
       }
       return buildPlan(actor.tenantId, input, null);
+    }
+
+    if (input.purpose === 'employee_photo') {
+      const employee = await resolveEmployeeForUpload(
+        client,
+        actor,
+        input.employee_id,
+        'employee.update',
+      );
+      return buildPlan(actor.tenantId, input, employee);
     }
 
     if (input.purpose === 'committee_candidate_photo') {
@@ -733,6 +757,20 @@ async function assertDownloadAllowed(
       }
       return;
     }
+
+    const photo = await client.query<{ id: string }>(
+      `SELECT e.id
+         FROM hr.employees e
+        WHERE e.tenant_id = $1
+          AND e.photo_path = $2
+          AND e.deleted_at IS NULL
+          AND (
+            app.has_permission('employee.read')
+            OR e.user_id = $3
+          )`,
+      [actor.tenantId, input.path, actor.userId],
+    );
+    if ((photo.rowCount ?? 0) > 0) return;
 
     const evidence = await client.query<{ id: string }>(
       `SELECT ae.id

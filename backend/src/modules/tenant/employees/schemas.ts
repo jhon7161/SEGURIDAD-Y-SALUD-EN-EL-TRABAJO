@@ -64,6 +64,13 @@ export const updateEmployeeSchema = z
 
 export type UpdateEmployeeInput = z.infer<typeof updateEmployeeSchema>;
 
+export const employeePhotoSchema = z.object({
+  storage_path: z.string().trim().min(1).max(600),
+  file_name: z.string().trim().min(1).max(255),
+});
+
+export type EmployeePhotoInput = z.infer<typeof employeePhotoSchema>;
+
 export const employeePasswordSchema = z.object({
   password: z
     .string()

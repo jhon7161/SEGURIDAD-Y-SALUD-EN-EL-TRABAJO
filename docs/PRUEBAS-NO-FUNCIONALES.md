@@ -17,7 +17,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Backup y restauración | Supabase CLI + SQL | `tests/backup/verify-backup.ps1` | **13/13 tablas, 0 fallos** |
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
-La suite funcional completa del backend pasa a **96/96** y las unitarias siguen en
+La suite funcional completa del backend pasa a **97/97** y las unitarias siguen en
 **108/108**. Los comandos están en `README.md`.
 
 ## 1. End-to-end y accesibilidad
@@ -64,7 +64,8 @@ npx playwright show-report
   certificado y material en SST.
 - Cuadro de turnos y nómina propia en el perfil del colaborador, con alcance
   configurable por el administrador (turnos propios, área del mes o área con
-  selector de mes).
+  selector de mes). El colaborador también puede subir o cambiar su foto de
+  perfil.
 - Bloqueo de turnos por habilitación de cargo, afiliaciones y cursos vigentes.
 - Accesibilidad WCAG 2 A/AA con Axe en panel, turnos, jurídica y emergencias.
 

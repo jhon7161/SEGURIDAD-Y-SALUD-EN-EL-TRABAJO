@@ -39,6 +39,16 @@ export const createUploadUrlSchema = z.discriminatedUnion('purpose', [
     employee_id: z.string().uuid(),
     mime_type: z.literal('application/pdf'),
   }),
+  fileSchema
+    .extend({
+      purpose: z.literal('employee_photo'),
+      employee_id: z.string().uuid().optional(),
+      mime_type: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+    })
+    .refine((value) => value.size_bytes <= 5_242_880, {
+      message: 'La foto del perfil no puede superar 5 MB',
+      path: ['size_bytes'],
+    }),
   fileSchema.extend({
     purpose: z.literal('induction_material'),
     course_id: z.string().uuid(),

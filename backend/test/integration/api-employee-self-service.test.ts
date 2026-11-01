@@ -185,4 +185,43 @@ describeDb('integración HTTP: turnos y nómina propias', () => {
     );
     expect([401, 403]).toContain(forbidden.statusCode);
   });
+
+  it('permite cargar la foto del propio perfil', async () => {
+    const photoPath = `${h.tenantA.tenantId}/${h.tenantA.siteId}/${employeeId}/photo/${crypto.randomUUID()}.png`;
+    const saved = await expectStatus(
+      h,
+      'PATCH',
+      '/v1/tenant/employees/me/photo',
+      200,
+      {
+        token: employeeToken,
+        body: {
+          storage_path: photoPath,
+          file_name: 'foto-perfil.png',
+        },
+      },
+    );
+    expect(saved.body.photo_path).toBe(photoPath);
+    expect(saved.body.photo_file_name).toBe('foto-perfil.png');
+
+    const profile = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/employees/me/profile',
+      200,
+      { token: employeeToken },
+    );
+    expect(profile.body.employee.photo_path).toBe(photoPath);
+
+    const otherPath = `${h.tenantA.tenantId}/${h.tenantA.siteId}/${colleagueId}/photo/otra.png`;
+    const invalid = await h.call(
+      'PATCH',
+      '/v1/tenant/employees/me/photo',
+      {
+        token: employeeToken,
+        body: { storage_path: otherPath, file_name: 'otra.png' },
+      },
+    );
+    expect(invalid.statusCode).toBe(400);
+  });
 });

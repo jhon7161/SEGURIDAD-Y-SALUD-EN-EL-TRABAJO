@@ -12,6 +12,7 @@ import {
   type StabilityCaseStatus,
 } from '../api/tenantApi';
 import { OpenFileButton } from './OpenFileButton';
+import { EmployeeProfilePhoto } from './EmployeeProfilePhoto';
 import {
   EmployeePayrollSection,
   EmployeeShiftBoardSection,
@@ -298,17 +299,25 @@ export function EmployeeProfileView({
       )}
 
       <div className="page-heading page-heading--row">
-        <div>
-          <span className="eyebrow">
-            {employeeId ? 'Perfil del colaborador' : 'Mi perfil'}
-          </span>
-          <h1>{employeeName}</h1>
-          <p>
-            {employee.site_name} ·{' '}
-            {employmentStatusLabels[employee.employment_status] ??
-              employee.employment_status}
-            {employee.email ? ` · ${employee.email}` : ''}
-          </p>
+        <div className="profile-identity">
+          <EmployeeProfilePhoto
+            photoPath={employee.photo_path ?? null}
+            employeeName={employeeName}
+            canEdit={!employeeId && canUpload}
+            onError={setActionError}
+          />
+          <div>
+            <span className="eyebrow">
+              {employeeId ? 'Perfil del colaborador' : 'Mi perfil'}
+            </span>
+            <h1>{employeeName}</h1>
+            <p>
+              {employee.site_name} ·{' '}
+              {employmentStatusLabels[employee.employment_status] ??
+                employee.employment_status}
+              {employee.email ? ` · ${employee.email}` : ''}
+            </p>
+          </div>
         </div>
         <div className="row-actions">
           <span
