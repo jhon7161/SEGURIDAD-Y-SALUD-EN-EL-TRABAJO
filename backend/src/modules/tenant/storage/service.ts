@@ -168,6 +168,20 @@ function buildPlan(
       };
     }
 
+    case 'affiliation_certificate': {
+      if (!employee) {
+        throw new AppError(
+          'internal_error',
+          'No se pudo resolver el colaborador',
+          500,
+        );
+      }
+      return {
+        bucket: 'employee-documents',
+        path: `${tenantId}/${employee.site_id}/${employee.id}/affiliations/${randomUUID()}.pdf`,
+      };
+    }
+
     case 'contract': {
       if (!employee) {
         return {
@@ -484,6 +498,25 @@ async function planUpload(
       return buildPlan(actor.tenantId, input, employee);
     }
 
+    if (input.purpose === 'affiliation_certificate') {
+      const canUpload =
+        (await hasPermission(client, 'employee.update')) ||
+        (await hasPermission(client, 'document.create'));
+      if (!canUpload) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para cargar certificados de afiliación',
+          403,
+        );
+      }
+      const employee = await resolveEmployeeForUpload(
+        client,
+        actor,
+        input.employee_id,
+      );
+      return buildPlan(actor.tenantId, input, employee);
+    }
+
     if (input.purpose === 'relocation') {
       const canUpload = await hasPermission(client, 'sst.manage');
       if (!canUpload) {
@@ -754,6 +787,17 @@ async function assertDownloadAllowed(
       [actor.tenantId, input.path, actor.userId],
     );
     if (document.rowCount && document.rowCount > 0) return;
+
+    const affiliation = await client.query<{ id: string }>(
+      `SELECT a.id
+         FROM hr.social_security_affiliations a
+        WHERE a.tenant_id = $1
+          AND a.document_path = $2
+          AND a.deleted_at IS NULL
+          AND app.has_permission('employee.read')`,
+      [actor.tenantId, input.path],
+    );
+    if (affiliation.rowCount && affiliation.rowCount > 0) return;
 
     const request = await client.query<{ id: string }>(
       `SELECT er.id

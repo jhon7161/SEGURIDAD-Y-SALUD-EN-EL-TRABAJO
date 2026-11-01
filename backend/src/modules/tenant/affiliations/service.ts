@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
+import { assertTenantStoragePath } from '../../../lib/storage-path.js';
 import type {
   TerminateAffiliationInput,
   UpdateAffiliationInput,
@@ -65,10 +66,18 @@ export async function updateAffiliation(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      if (typeof input.document_path === 'string') {
+        assertTenantStoragePath(actor.tenantId, input.document_path);
+      }
       const fields: string[] = [];
       const vals: unknown[] = [];
       let i = 1;
-      for (const key of ['entity_name', 'affiliation_number', 'notes'] as const) {
+      for (const key of [
+        'entity_name',
+        'affiliation_number',
+        'document_path',
+        'notes',
+      ] as const) {
         if (input[key] !== undefined) {
           fields.push(`${key} = $${i++}`);
           vals.push(input[key]);

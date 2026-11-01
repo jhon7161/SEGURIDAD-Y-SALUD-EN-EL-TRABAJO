@@ -34,21 +34,26 @@ function monthLabel(value: string) {
 export function TenantRecruitmentMetricsPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [month, setMonth] = useState(
+    new Date().toISOString().slice(0, 7),
+  );
   const { data, isLoading, isError } = useGetRecruitmentMetricsQuery({
     from: from || undefined,
     to: to || undefined,
+    month,
   });
 
   const summary = data?.summary;
   const funnel = data?.funnel ?? [];
   const byPosition = data?.by_position ?? [];
-  const byMonth = data?.by_month ?? [];
   const interviews = data?.interviews;
   const recentHires = data?.recent_hires ?? [];
-  const maxMonthApplications = Math.max(
-    1,
-    ...byMonth.map((item) => item.applications),
-  );
+  const monthly = data?.monthly;
+  const monthlySeries = data?.monthly_series ?? [];
+  const resignationShare =
+    monthly && monthly.terminated > 0
+      ? Math.round((monthly.resignations / monthly.terminated) * 100)
+      : 0;
 
   return (
     <section className="panel panel--module">
@@ -57,8 +62,8 @@ export function TenantRecruitmentMetricsPage() {
           <span className="module-chip">Talento humano · Selección</span>
           <h2>Métricas de selección</h2>
           <p>
-            Tiempo de contratación, conversión por etapa, desempeño por cargo y
-            tendencia mensual del proceso de selección.
+            Tiempo de contratación, conversión por etapa, desempeño por cargo,
+            indicadores mensuales de ingresos y egresos, y áreas con renuncias.
           </p>
         </div>
         <div className="row-actions">
@@ -134,6 +139,76 @@ export function TenantRecruitmentMetricsPage() {
           </strong>
           <span className="stat-hint">Mínimo y máximo observado</span>
         </article>
+      </div>
+
+      <div className="form-section">
+        <div className="form-section-heading form-section-heading--row">
+          <div>
+            <h3>Indicadores del mes</h3>
+            <p>
+              Postulaciones, selección, contratación y egresos del mes elegido.
+              El porcentaje de áreas usa como base las áreas con personal
+              vigente en el mes.
+            </p>
+          </div>
+          <label className="field" style={{ minWidth: 180 }}>
+            <span>Mes</span>
+            <input
+              className="input"
+              type="month"
+              value={month}
+              onChange={(event) => setMonth(event.target.value)}
+            />
+          </label>
+        </div>
+        <div className="stats-grid" style={{ padding: '0 0 16px' }}>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Postulaciones</span>
+            <strong className="stat-value">
+              {monthly?.applications ?? 0}
+            </strong>
+            <span className="stat-hint">Recibidas en el mes</span>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Seleccionados</span>
+            <strong className="stat-value">{monthly?.selected ?? 0}</strong>
+            <span className="stat-hint">Pasaron a selección</span>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Contratados</span>
+            <strong className="stat-value">{monthly?.hired ?? 0}</strong>
+            <span className="stat-hint">Ingresos del mes</span>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Egresados</span>
+            <strong className="stat-value">{monthly?.terminated ?? 0}</strong>
+            <span className="stat-hint">Salidas del mes</span>
+          </article>
+          <article className="stat-card stat-card--accent">
+            <span className="stat-label">Por renuncia</span>
+            <strong className="stat-value">
+              {monthly?.resignations ?? 0}
+            </strong>
+            <span className="stat-hint">
+              {resignationShare}% de los egresos del mes
+            </span>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Fin de contrato</span>
+            <strong className="stat-value">{monthly?.contract_end ?? 0}</strong>
+            <span className="stat-hint">Egresos por terminación</span>
+          </article>
+          <article className="stat-card stat-card--accent">
+            <span className="stat-label">Áreas con renuncia</span>
+            <strong className="stat-value">
+              {monthly?.resignation_area_pct ?? 0}%
+            </strong>
+            <span className="stat-hint">
+              {monthly?.areas_with_resignations ?? 0} de{' '}
+              {monthly?.areas_with_employees ?? 0} áreas con personal
+            </span>
+          </article>
+        </div>
       </div>
 
       <div className="form-section">
@@ -260,39 +335,55 @@ export function TenantRecruitmentMetricsPage() {
 
       <div className="form-section">
         <div className="form-section-heading">
-          <h3>Tendencia mensual</h3>
-          <p>Postulaciones recibidas y contrataciones cerradas por mes.</p>
+          <h3>Indicadores mensuales</h3>
+          <p>
+            Comparativo de los últimos seis meses hasta el mes seleccionado.
+          </p>
         </div>
-        <div style={{ display: 'grid', gap: 10 }}>
-          {byMonth.map((item) => (
-            <div
-              key={item.month}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '110px 1fr 180px',
-                alignItems: 'center',
-                gap: 12,
-              }}
-            >
-              <strong>{monthLabel(item.month)}</strong>
-              <div className="progress-track">
-                <span
-                  className="progress-fill"
-                  style={{
-                    width: `${Math.round(
-                      (item.applications / maxMonthApplications) * 100,
-                    )}%`,
-                  }}
-                />
-              </div>
-              <span className="table-secondary">
-                {item.applications} postulaciones · {item.hires} contratados
-              </span>
-            </div>
-          ))}
-          {byMonth.length === 0 && (
-            <p className="table-secondary">Sin datos mensuales.</p>
-          )}
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Mes</th>
+                <th>Postulaciones</th>
+                <th>Seleccionados</th>
+                <th>Contratados</th>
+                <th>Egresados</th>
+                <th>Renuncias</th>
+                <th>Fin de contrato</th>
+                <th>% áreas con renuncia</th>
+              </tr>
+            </thead>
+            <tbody>
+              {monthlySeries.map((item) => (
+                <tr key={item.month}>
+                  <td>
+                    <strong>{monthLabel(item.month)}</strong>
+                  </td>
+                  <td>{item.applications}</td>
+                  <td>{item.selected}</td>
+                  <td>{item.hired}</td>
+                  <td>{item.terminated}</td>
+                  <td>{item.resignations}</td>
+                  <td>{item.contract_end}</td>
+                  <td>
+                    {item.resignation_area_pct}%
+                    <div className="table-secondary">
+                      {item.areas_with_resignations} de{' '}
+                      {item.areas_with_employees} áreas
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {monthlySeries.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="table-empty">
+                    Sin datos mensuales.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 

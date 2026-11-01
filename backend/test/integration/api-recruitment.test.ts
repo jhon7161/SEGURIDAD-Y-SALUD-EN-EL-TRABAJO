@@ -856,10 +856,44 @@ describeDb('integración HTTP: reclutamiento, selección y contratación', () =>
   });
 
   it('calcula tiempo de contratación, conversión por etapa y métricas por cargo', async () => {
+    const resigning = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/employees',
+      201,
+      {
+        token: adminToken,
+        body: {
+          site_id: h.tenantA.siteId,
+          area_id: areaId,
+          position_id: positionId,
+          document_type: 'CC',
+          document_number: `RES${suffix}`,
+          first_name: 'Egreso',
+          last_name: `Renuncia ${suffix}`,
+          email: `egreso.${suffix}@example.com`,
+          hire_date: dateOffset(-15),
+        },
+      },
+    );
+    await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/employees/${resigning.body.id}/terminate`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          termination_date: dateOffset(0),
+          termination_reason: 'Renuncia voluntaria',
+        },
+      },
+    );
+
     const metrics = await expectStatus(
       h,
       'GET',
-      '/v1/tenant/recruitment/metrics',
+      `/v1/tenant/recruitment/metrics?month=${dateOffset(0).slice(0, 7)}`,
       200,
       { token: adminToken },
     );
@@ -874,6 +908,17 @@ describeDb('integración HTTP: reclutamiento, selección y contratación', () =>
     expect(metrics.body.by_position.length).toBeGreaterThan(0);
     expect(metrics.body.recent_hires.length).toBeGreaterThan(0);
     expect(metrics.body.interviews.scheduled).toBeGreaterThanOrEqual(0);
+    expect(metrics.body.monthly_series).toHaveLength(6);
+    expect(metrics.body.monthly.month).toBe(dateOffset(0).slice(0, 7));
+    expect(metrics.body.monthly.applications).toBeGreaterThan(0);
+    expect(metrics.body.monthly.selected).toBeGreaterThan(0);
+    expect(metrics.body.monthly.hired).toBeGreaterThan(0);
+    expect(metrics.body.monthly.terminated).toBeGreaterThan(0);
+    expect(metrics.body.monthly.resignations).toBeGreaterThan(0);
+    expect(metrics.body.monthly.contract_end).toBe(0);
+    expect(metrics.body.monthly.areas_with_employees).toBeGreaterThan(0);
+    expect(metrics.body.monthly.areas_with_resignations).toBeGreaterThan(0);
+    expect(metrics.body.monthly.resignation_area_pct).toBeGreaterThan(0);
 
     const emptyPeriod = await expectStatus(
       h,

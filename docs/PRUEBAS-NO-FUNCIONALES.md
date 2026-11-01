@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **13/13** |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **14/14** |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
 | Carga | k6 | `tests/load/run.ps1 -Profile load` | **100 % checks, p95 1.25 s** |
 | Estrés | k6 | `tests/load/run.ps1 -Profile stress` | **100 % checks, p95 1.50 s, 20 VUs** |
@@ -56,6 +56,8 @@ npx playwright show-report
 - Contrato HTTP de `/health`, settings, turnos, contratos y emergencias.
 - Formulario público de postulación con referencias laborales.
 - Contrato indefinido sin fecha de terminación y término fijo con fecha exigida.
+- Indicadores mensuales de TH: postulaciones, seleccionados, contratados,
+  egresos, renuncias, fin de contrato y porcentaje de áreas con renuncia.
 - Bloqueo de turnos por habilitación de cargo, afiliaciones y cursos vigentes.
 - Accesibilidad WCAG 2 A/AA con Axe en panel, turnos, jurídica y emergencias.
 

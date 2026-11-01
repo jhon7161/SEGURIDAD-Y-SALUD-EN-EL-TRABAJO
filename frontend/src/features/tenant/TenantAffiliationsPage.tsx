@@ -4,6 +4,7 @@ import { queryErrorMessage } from '../../lib/api';
 import { Modal } from '../../components/Modal';
 import { Alert } from '../../components/Alert';
 import {
+  useCreateUploadUrlMutation,
   useGetAffiliationsQuery,
   useGetEmployeesQuery,
   useGetTenantSitesQuery,
@@ -11,6 +12,8 @@ import {
   useUpdateAffiliationMutation,
   type Affiliation,
 } from '../api/tenantApi';
+import { uploadFileToSignedUrl } from './files';
+import { OpenFileButton } from './OpenFileButton';
 
 const ENTITY_LABELS: Record<string, string> = {
   eps: 'EPS',
@@ -18,6 +21,12 @@ const ENTITY_LABELS: Record<string, string> = {
   pension: 'Pensión / Cesantías',
   compensation_fund: 'Caja de compensación',
 };
+
+function toDateInput(value: unknown): string {
+  if (!value) return '';
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+}
 
 const STATUS_LABELS: Record<string, string> = {
   scheduled: 'Programada',
@@ -34,6 +43,8 @@ export function TenantAffiliationsPage() {
   const { data: sitesData } = useGetTenantSitesQuery();
   const [updateAffiliation, { isLoading: updating }] =
     useUpdateAffiliationMutation();
+  const [createUploadUrl, { isLoading: uploadingCertificate }] =
+    useCreateUploadUrlMutation();
   const [terminateAffiliation, { isLoading: terminating }] =
     useTerminateAffiliationMutation();
 
@@ -45,6 +56,7 @@ export function TenantAffiliationsPage() {
     end_date: '',
     notes: '',
   });
+  const [certificateFile, setCertificateFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [siteFilter, setSiteFilter] = useState('');
@@ -109,6 +121,11 @@ export function TenantAffiliationsPage() {
       pending: items.filter((item) => item.status === 'pending_disaffiliation')
         .length,
       terminated: items.filter((item) => item.status === 'terminated').length,
+      incomplete: items.filter(
+        (item) =>
+          item.status !== 'terminated' &&
+          (!item.start_date || !item.document_path),
+      ).length,
     }),
     [items],
   );
@@ -118,10 +135,11 @@ export function TenantAffiliationsPage() {
     setForm({
       entity_name: item.entity_name ?? '',
       affiliation_number: item.affiliation_number ?? '',
-      start_date: item.start_date ?? '',
-      end_date: item.end_date ?? '',
+      start_date: toDateInput(item.start_date),
+      end_date: toDateInput(item.end_date),
       notes: item.notes ?? '',
     });
+    setCertificateFile(null);
     setError(null);
   }
 
@@ -130,12 +148,33 @@ export function TenantAffiliationsPage() {
     if (!editing) return;
     setError(null);
     try {
+      let documentPath = editing.document_path;
+      if (certificateFile) {
+        if (certificateFile.type !== 'application/pdf') {
+          setError('El certificado de afiliación debe ser un PDF.');
+          return;
+        }
+        if (certificateFile.size > 10 * 1024 * 1024) {
+          setError('El certificado supera el límite de 10 MB.');
+          return;
+        }
+        const upload = await createUploadUrl({
+          purpose: 'affiliation_certificate',
+          employee_id: editing.employee_id,
+          file_name: certificateFile.name,
+          mime_type: 'application/pdf',
+          size_bytes: certificateFile.size,
+        }).unwrap();
+        await uploadFileToSignedUrl(upload, certificateFile);
+        documentPath = upload.path;
+      }
       await updateAffiliation({
         id: editing.id,
         entity_name: form.entity_name || null,
         affiliation_number: form.affiliation_number || null,
         start_date: form.start_date || null,
         end_date: form.end_date || null,
+        document_path: documentPath,
         notes: form.notes || null,
       }).unwrap();
       setEditing(null);
@@ -175,15 +214,34 @@ export function TenantAffiliationsPage() {
         </div>
       );
     }
+    const incomplete =
+      item.status !== 'terminated' &&
+      (!item.start_date || !item.document_path);
+    const missing = [
+      !item.start_date ? 'falta fecha' : null,
+      !item.document_path ? 'falta certificado' : null,
+    ].filter(Boolean);
     return (
       <div className="affiliation-cell">
         <strong>{item.entity_name ?? ENTITY_LABELS[entityType]}</strong>
         <div className="table-secondary">
           {item.affiliation_number ?? 'Sin número'}
         </div>
-        <span className={`badge badge--${item.status}`}>
-          {STATUS_LABELS[item.status] ?? item.status}
-        </span>
+        {incomplete ? (
+          <>
+            <span className="badge badge--rejected">Pendiente</span>
+            <div className="table-secondary" style={{ color: '#b11226' }}>
+              {missing.join(' · ')}
+            </div>
+          </>
+        ) : (
+          <span className={`badge badge--${item.status}`}>
+            {STATUS_LABELS[item.status] ?? item.status}
+          </span>
+        )}
+        {item.document_path && (
+          <div className="table-secondary">Certificado cargado</div>
+        )}
         {canManage && (
           <div className="affiliation-cell-actions">
             <button
@@ -218,6 +276,10 @@ export function TenantAffiliationsPage() {
         <article className="stat-card stat-card--module">
           <span className="stat-label">Activas</span>
           <strong className="stat-value">{summary.active}</strong>
+        </article>
+        <article className="stat-card stat-card--module">
+          <span className="stat-label">Pendientes por fecha/certificado</span>
+          <strong className="stat-value">{summary.incomplete}</strong>
         </article>
         <article className="stat-card stat-card--module">
           <span className="stat-label">Desafiliación pendiente</span>
@@ -363,9 +425,18 @@ export function TenantAffiliationsPage() {
             ? `${editing.employee_name} · ${ENTITY_LABELS[editing.entity_type] ?? editing.entity_type}`
             : undefined
         }
-        onClose={() => setEditing(null)}
+        onClose={() => {
+          setEditing(null);
+          setCertificateFile(null);
+          setError(null);
+        }}
       >
         <form className="form-section" onSubmit={handleSave}>
+          {error && (
+            <Alert tone="error" onClose={() => setError(null)}>
+              {error}
+            </Alert>
+          )}
           <div className="form-grid form-grid--two">
             <label className="field"><span>Entidad</span>
               <input className="input" value={form.entity_name} onChange={(e) => setForm({ ...form, entity_name: e.target.value })} />
@@ -379,12 +450,47 @@ export function TenantAffiliationsPage() {
             <label className="field"><span>Fin</span>
               <input className="input" type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
             </label>
+            <div className="field field--span-2">
+              <span>Certificado de afiliación (PDF)</span>
+              {editing?.document_path && (
+                <div className="row-actions" style={{ marginBottom: 4 }}>
+                  <OpenFileButton
+                    bucket="employee-documents"
+                    path={editing.document_path}
+                    label="Ver certificado"
+                    onError={setError}
+                  />
+                </div>
+              )}
+              <input
+                className="input"
+                type="file"
+                accept="application/pdf"
+                onChange={(event) =>
+                  setCertificateFile(event.target.files?.[0] ?? null)
+                }
+              />
+              <span className="field-hint">
+                Sin fecha de afiliación o sin certificado, la afiliación queda
+                marcada como pendiente en rojo.
+              </span>
+            </div>
             <label className="field field--span-2"><span>Notas</span>
               <textarea className="input textarea" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
             </label>
           </div>
           <div className="form-actions">
-            <button type="button" className="button button--ghost" onClick={() => setEditing(null)}>Cancelar</button>
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => {
+                setEditing(null);
+                setCertificateFile(null);
+                setError(null);
+              }}
+            >
+              Cancelar
+            </button>
             {editing && editing.status !== 'terminated' && (
               <button
                 type="button"
@@ -395,8 +501,12 @@ export function TenantAffiliationsPage() {
                 {terminating ? 'Desafiliando…' : 'Desafiliar'}
               </button>
             )}
-            <button type="submit" className="button button--primary" disabled={updating}>
-              {updating ? 'Guardando…' : 'Guardar'}
+            <button
+              type="submit"
+              className="button button--primary"
+              disabled={updating || uploadingCertificate}
+            >
+              {updating || uploadingCertificate ? 'Guardando…' : 'Guardar'}
             </button>
           </div>
         </form>

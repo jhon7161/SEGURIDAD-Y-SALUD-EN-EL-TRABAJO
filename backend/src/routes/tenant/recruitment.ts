@@ -122,7 +122,7 @@ const recruitmentRoutes: FastifyPluginAsync = async (app) => {
     const r = await getRecruitmentMetrics(
       app.db,
       { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
-      { from: query.from, to: query.to },
+      { from: query.from, to: query.to, month: query.month },
     );
     return reply.header('Cache-Control', 'no-store').send(r);
   });

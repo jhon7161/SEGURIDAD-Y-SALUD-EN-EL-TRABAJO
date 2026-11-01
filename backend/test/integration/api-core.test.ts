@@ -571,6 +571,33 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
       expect(updated.body.id).toBe(affiliation.id);
     }
 
+    const epsAffiliation = affiliations.body.items.find(
+      (item: { entity_type: string }) => item.entity_type === 'eps',
+    );
+    const certificatePath = `${h.tenantA.tenantId}/${secondSiteId}/${employeeId}/affiliations/afiliacion-eps.pdf`;
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/affiliations/${epsAffiliation.id}`,
+      200,
+      {
+        token: adminToken,
+        body: { document_path: certificatePath },
+      },
+    );
+    const affiliationsWithCertificate = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/affiliations?employee_id=${employeeId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(
+      affiliationsWithCertificate.body.items.find(
+        (item: { entity_type: string }) => item.entity_type === 'eps',
+      ).document_path,
+    ).toBe(certificatePath);
+
     const compensationFund = affiliations.body.items.find(
       (item: { entity_type: string }) =>
         item.entity_type === 'compensation_fund',

@@ -8,6 +8,7 @@ export const updateAffiliationSchema = z
     affiliation_number: z.string().trim().max(80).nullable().optional(),
     start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
     end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    document_path: z.string().trim().max(600).nullable().optional(),
     notes: z.string().trim().max(2000).nullable().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {

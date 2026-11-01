@@ -8,6 +8,10 @@ export const recruitmentMetricsQuerySchema = z
   .object({
     from: dateQuerySchema.optional(),
     to: dateQuerySchema.optional(),
+    month: z
+      .string()
+      .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'El mes debe tener formato AAAA-MM')
+      .optional(),
   })
   .refine(
     (value) => !value.from || !value.to || value.from <= value.to,

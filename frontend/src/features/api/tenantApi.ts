@@ -1158,6 +1158,19 @@ export interface Application {
   references?: CandidateReference[];
 }
 
+export interface MonthlyHrIndicators {
+  month: string;
+  applications: number;
+  selected: number;
+  hired: number;
+  terminated: number;
+  resignations: number;
+  contract_end: number;
+  areas_with_employees: number;
+  areas_with_resignations: number;
+  resignation_area_pct: number;
+}
+
 export interface RecruitmentMetricsResponse {
   summary: {
     applications: number;
@@ -1207,6 +1220,8 @@ export interface RecruitmentMetricsResponse {
     hired_at: string | null;
     days_to_hire: number | null;
   }>;
+  monthly: MonthlyHrIndicators;
+  monthly_series: MonthlyHrIndicators[];
 }
 
 export type SelectionInterviewPlatform =
@@ -2986,6 +3001,7 @@ export interface CreateUploadUrlInput {
     | 'job_profile_pdf'
     | 'requirement'
     | 'employee_request'
+    | 'affiliation_certificate'
     | 'contract'
     | 'compliance'
     | 'relocation'
@@ -4520,7 +4536,7 @@ export const tenantApi = createApi({
     }),
     getRecruitmentMetrics: builder.query<
       RecruitmentMetricsResponse,
-      { from?: string; to?: string } | void
+      { from?: string; to?: string; month?: string } | void
     >({
       query: (args) => ({
         url: '/v1/tenant/recruitment/metrics',

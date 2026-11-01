@@ -37,6 +37,19 @@ interface InterviewRow {
   status: string;
 }
 
+export interface MonthlyHrIndicators {
+  month: string;
+  applications: number;
+  selected: number;
+  hired: number;
+  terminated: number;
+  resignations: number;
+  contract_end: number;
+  areas_with_employees: number;
+  areas_with_resignations: number;
+  resignation_area_pct: number;
+}
+
 const FUNNEL_STEPS = [
   { key: 'received', label: 'Recibidas', rank: 0 },
   { key: 'screening', label: 'Filtro', rank: 1 },
@@ -92,10 +105,149 @@ function monthKey(value: string): string {
   return value.slice(0, 7);
 }
 
+async function loadMonthlyIndicators(
+  client: PoolClient,
+  tenantId: string,
+  month: string,
+): Promise<{
+  current: MonthlyHrIndicators;
+  series: MonthlyHrIndicators[];
+}> {
+  const result = await client.query<MonthlyHrIndicators>(
+    `WITH bounds AS (
+       SELECT generate_series(
+         ($2::date - interval '5 months')::date,
+         $2::date,
+         interval '1 month'
+       )::date AS month_start
+     ),
+     ranges AS (
+       SELECT month_start,
+              (month_start + interval '1 month')::date AS next_month,
+              (month_start + interval '1 month - 1 day')::date AS month_end
+         FROM bounds
+     ),
+     applications AS (
+       SELECT date_trunc('month', a.applied_at)::date AS month_start,
+              count(*)::int AS applications
+         FROM hr.applications a
+        WHERE a.tenant_id = $1
+          AND a.deleted_at IS NULL
+          AND a.applied_at >= (SELECT min(month_start) FROM ranges)
+        GROUP BY 1
+     ),
+     selected AS (
+       SELECT date_trunc('month', st.completed_at)::date AS month_start,
+              count(DISTINCT st.application_id)::int AS selected
+         FROM hr.selection_stages st
+         JOIN hr.applications a
+           ON a.id = st.application_id
+          AND a.deleted_at IS NULL
+        WHERE st.tenant_id = $1
+          AND st.stage_type = 'selected'
+          AND st.status = 'passed'
+          AND st.completed_at IS NOT NULL
+          AND st.completed_at >= (SELECT min(month_start) FROM ranges)
+        GROUP BY 1
+     ),
+     hires AS (
+       SELECT date_trunc('month', e.hire_date)::date AS month_start,
+              count(*)::int AS hired
+         FROM hr.employees e
+        WHERE e.tenant_id = $1
+          AND e.deleted_at IS NULL
+          AND e.hire_date IS NOT NULL
+          AND e.hire_date >= (SELECT min(month_start) FROM ranges)
+        GROUP BY 1
+     ),
+     terminations AS (
+       SELECT date_trunc('month', e.termination_date)::date AS month_start,
+              count(*)::int AS terminated,
+              count(*) FILTER (
+                WHERE e.termination_reason ILIKE 'renuncia%'
+              )::int AS resignations,
+              count(*) FILTER (
+                WHERE e.termination_reason = 'Fin de contrato'
+              )::int AS contract_end
+         FROM hr.employees e
+        WHERE e.tenant_id = $1
+          AND e.deleted_at IS NULL
+          AND e.termination_date IS NOT NULL
+          AND e.termination_date >= (SELECT min(month_start) FROM ranges)
+        GROUP BY 1
+     ),
+     area_staff AS (
+       SELECT r.month_start,
+              count(DISTINCT e.area_id)::int AS areas_with_employees
+         FROM ranges r
+         JOIN hr.employees e
+           ON e.tenant_id = $1
+          AND e.deleted_at IS NULL
+          AND e.area_id IS NOT NULL
+          AND coalesce(e.hire_date, e.created_at::date) <= r.month_end
+          AND (e.termination_date IS NULL OR e.termination_date >= r.month_start)
+        GROUP BY r.month_start
+     ),
+     area_resignations AS (
+       SELECT date_trunc('month', e.termination_date)::date AS month_start,
+              count(DISTINCT e.area_id)::int AS areas_with_resignations
+         FROM hr.employees e
+        WHERE e.tenant_id = $1
+          AND e.deleted_at IS NULL
+          AND e.area_id IS NOT NULL
+          AND e.termination_date IS NOT NULL
+          AND e.termination_date >= (SELECT min(month_start) FROM ranges)
+          AND e.termination_reason ILIKE 'renuncia%'
+        GROUP BY 1
+     )
+     SELECT to_char(r.month_start, 'YYYY-MM') AS month,
+            coalesce(ap.applications, 0)::int AS applications,
+            coalesce(sel.selected, 0)::int AS selected,
+            coalesce(h.hired, 0)::int AS hired,
+            coalesce(t.terminated, 0)::int AS terminated,
+            coalesce(t.resignations, 0)::int AS resignations,
+            coalesce(t.contract_end, 0)::int AS contract_end,
+            coalesce(staff.areas_with_employees, 0)::int AS areas_with_employees,
+            coalesce(res.areas_with_resignations, 0)::int AS areas_with_resignations,
+            CASE
+              WHEN coalesce(staff.areas_with_employees, 0) = 0 THEN 0
+              ELSE round(
+                coalesce(res.areas_with_resignations, 0) * 100.0 /
+                staff.areas_with_employees,
+                1
+              )::float8
+            END AS resignation_area_pct
+       FROM ranges r
+       LEFT JOIN applications ap ON ap.month_start = r.month_start
+       LEFT JOIN selected sel ON sel.month_start = r.month_start
+       LEFT JOIN hires h ON h.month_start = r.month_start
+       LEFT JOIN terminations t ON t.month_start = r.month_start
+       LEFT JOIN area_staff staff ON staff.month_start = r.month_start
+       LEFT JOIN area_resignations res ON res.month_start = r.month_start
+      ORDER BY r.month_start`,
+    [tenantId, `${month}-01`],
+  );
+
+  const series = result.rows;
+  const current = series[series.length - 1] ?? {
+    month,
+    applications: 0,
+    selected: 0,
+    hired: 0,
+    terminated: 0,
+    resignations: 0,
+    contract_end: 0,
+    areas_with_employees: 0,
+    areas_with_resignations: 0,
+    resignation_area_pct: 0,
+  };
+  return { current, series };
+}
+
 async function loadMetrics(
   client: PoolClient,
   actor: RecruitmentMetricsActor,
-  filters: { from?: string; to?: string },
+  filters: { from?: string; to?: string; month?: string },
 ) {
   const params: unknown[] = [actor.tenantId];
   const where = [
@@ -167,6 +319,12 @@ async function loadMetrics(
        FROM hr.vacancies
       WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'published'`,
     [actor.tenantId],
+  );
+
+  const monthlyIndicators = await loadMonthlyIndicators(
+    client,
+    actor.tenantId,
+    filters.month ?? new Date().toISOString().slice(0, 7),
   );
 
   const decisionByApplication = new Map<string, string>();
@@ -337,13 +495,15 @@ async function loadMetrics(
     by_month: byMonth,
     interviews: interviewCounts,
     recent_hires: recentHires,
+    monthly: monthlyIndicators.current,
+    monthly_series: monthlyIndicators.series,
   };
 }
 
 export async function getRecruitmentMetrics(
   pool: Pool,
   actor: RecruitmentMetricsActor,
-  filters: { from?: string; to?: string } = {},
+  filters: { from?: string; to?: string; month?: string } = {},
 ) {
   try {
     return await withTransaction(pool, async (client) => {

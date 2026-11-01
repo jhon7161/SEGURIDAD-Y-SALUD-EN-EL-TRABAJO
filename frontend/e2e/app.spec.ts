@@ -143,6 +143,18 @@ test('el contrato indefinido no solicita fecha de terminación', async ({
   await modal.getByRole('button', { name: 'Cancelar' }).click();
 });
 
+test('muestra los indicadores mensuales de TH', async ({ page }) => {
+  await page.goto('/app/reclutamiento/metricas');
+  await expect(
+    page.getByRole('heading', { name: 'Indicadores del mes' }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Por renuncia').first()).toBeVisible();
+  await expect(page.getByText('Áreas con renuncia').first()).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Indicadores mensuales' }),
+  ).toBeVisible();
+});
+
 test('el formulario público solicita referencias laborales', async ({
   page,
 }) => {
