@@ -457,7 +457,8 @@ export async function listApplications(pool: Pool, actor: RecruitmentActor, vaca
                 ni.scheduled_at::text AS next_interview_at,
                 ni.platform AS next_interview_platform,
                 ni.meeting_url AS next_interview_url,
-                ni.status AS next_interview_status
+                ni.status AS next_interview_status,
+                coalesce(cr.references, '[]'::jsonb) AS references
            FROM hr.applications a
            JOIN hr.candidates c ON c.id = a.candidate_id
            JOIN hr.vacancies v ON v.id = a.vacancy_id
@@ -477,6 +478,20 @@ export async function listApplications(pool: Pool, actor: RecruitmentActor, vaca
               ORDER BY i.scheduled_at ASC
               LIMIT 1
            ) ni ON true
+           LEFT JOIN LATERAL (
+             SELECT jsonb_agg(
+                      jsonb_build_object(
+                        'id', r.id,
+                        'name', r.name,
+                        'company', r.company,
+                        'phone', r.phone,
+                        'relationship', r.relationship
+                      ) ORDER BY r.sort_order
+                    ) AS references
+               FROM hr.candidate_references r
+              WHERE r.application_id = a.id
+                AND r.tenant_id = a.tenant_id
+           ) cr ON true
           WHERE a.tenant_id = $1 ${vacancyId ? 'AND a.vacancy_id = $2' : ''}
             AND a.deleted_at IS NULL
             AND a.status NOT IN ('rejected','hired')
@@ -493,22 +508,31 @@ export async function applyToVacancy(pool: Pool, slug: string, vacancySlug: stri
     const fullName =
       input.full_name?.trim() ||
       `${input.first_name} ${input.last_name}`.trim();
-    const r = await pool.query<{ apply_to_vacancy: string }>(
-      `SELECT app.apply_to_vacancy($1,$2,$3,$4,$5,$6,$7::app.document_type,$8,$9,$10) AS apply_to_vacancy`,
-      [
-        slug,
-        vacancySlug,
-        fullName,
-        input.email,
-        input.phone ?? null,
-        input.resume_path ?? null,
-        input.document_type,
-        input.document_number,
-        input.first_name,
-        input.last_name,
-      ],
-    );
-    return { id: r.rows[0]!.apply_to_vacancy };
+    return await withTransaction(pool, async (client) => {
+      const r = await client.query<{ apply_to_vacancy: string }>(
+        `SELECT app.apply_to_vacancy($1,$2,$3,$4,$5,$6,$7::app.document_type,$8,$9,$10) AS apply_to_vacancy`,
+        [
+          slug,
+          vacancySlug,
+          fullName,
+          input.email,
+          input.phone ?? null,
+          input.resume_path ?? null,
+          input.document_type,
+          input.document_number,
+          input.first_name,
+          input.last_name,
+        ],
+      );
+      const applicationId = r.rows[0]!.apply_to_vacancy;
+      if (input.references?.length) {
+        await client.query(
+          `SELECT app.add_application_references($1, $2::jsonb)`,
+          [applicationId, JSON.stringify(input.references)],
+        );
+      }
+      return { id: applicationId };
+    });
   } catch (e) {
     const msg = (e as { message?: string })?.message ?? '';
     if (msg.includes('tenant_not_found')) throw new AppError('not_found', 'Empresa no encontrada', 404);
@@ -1022,6 +1046,12 @@ export async function hire(
       await client.query(
         `UPDATE hr.applications SET status = 'hired', updated_at = now() WHERE id = $1`,
         [applicationId],
+      );
+      await client.query(
+        `UPDATE hr.selection_disc_assessments
+            SET employee_id = $1, updated_at = now()
+          WHERE tenant_id = $2 AND application_id = $3`,
+        [employeeId, actor.tenantId, applicationId],
       );
       await client.query(
         `INSERT INTO hr.selection_decisions (tenant_id, application_id, decision, reason, decided_by)

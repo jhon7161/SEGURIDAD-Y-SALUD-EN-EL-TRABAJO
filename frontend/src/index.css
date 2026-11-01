@@ -7019,3 +7019,54 @@ h3 {
     grid-template-columns: 1fr;
   }
 }
+
+.reference-form-card {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.reference-form-card legend {
+  padding: 0 6px;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.reference-suggestions {
+  margin-bottom: 6px;
+  padding: 12px 14px;
+  border: 1px solid rgba(0, 71, 171, 0.16);
+  border-radius: 12px;
+  background: rgba(0, 71, 171, 0.035);
+}
+
+.reference-suggestions h4 {
+  margin: 0 0 4px;
+}
+
+.reference-suggestion-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.reference-suggestion {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.reference-suggestion strong {
+  color: var(--text);
+  font-size: 13px;
+}

@@ -193,6 +193,16 @@ export async function submitDiscAssessment(
       );
 
       await client.query(
+        `UPDATE hr.selection_disc_assessments d
+            SET candidate_id = a.candidate_id
+           FROM hr.applications a
+          WHERE d.id = $1
+            AND a.id = d.application_id
+            AND d.candidate_id IS NULL`,
+        [result.rows[0]!.id],
+      );
+
+      await client.query(
         `UPDATE hr.selection_stages
             SET metadata = metadata || $3::jsonb,
                 reviewer_id = $4,

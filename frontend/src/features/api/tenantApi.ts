@@ -1110,6 +1110,21 @@ export interface Vacancy {
   closes_at: string | null;
 }
 
+export interface CandidateReference {
+  id: string;
+  name: string;
+  company: string | null;
+  phone: string | null;
+  relationship: string | null;
+}
+
+export interface CandidateReferenceInput {
+  name: string;
+  company?: string | null;
+  phone?: string | null;
+  relationship?: string | null;
+}
+
 export interface Application {
   id: string;
   status: string;
@@ -1138,6 +1153,7 @@ export interface Application {
   next_interview_platform?: string | null;
   next_interview_url?: string | null;
   next_interview_status?: string | null;
+  references?: CandidateReference[];
 }
 
 export interface RecruitmentMetricsResponse {
@@ -2231,6 +2247,24 @@ export interface EmployeeLifecycleEvent {
   created_at: string;
 }
 
+export interface EmployeeDiscAssessment {
+  id: string;
+  profile_code: string;
+  profile_name: string;
+  scores: {
+    raw?: Record<string, number>;
+    percentages?: Record<string, number>;
+  } & Record<string, unknown>;
+  score: number | null;
+  interpretation: string | null;
+  strengths: string | null;
+  risks: string | null;
+  recommendation: 'advance' | 'hold' | 'reject' | null;
+  interpreted_by_name: string | null;
+  interpreted_at: string | null;
+  completed_at: string;
+}
+
 export interface EmployeeProfileResponse {
   employee: {
     id: string;
@@ -2256,6 +2290,7 @@ export interface EmployeeProfileResponse {
   lifecycle: EmployeeLifecycleEvent[];
   sociodemographic: SociodemographicProfile;
   stability_cases: StabilityCase[];
+  disc_assessments: EmployeeDiscAssessment[];
 }
 
 export type SociodemographicFieldType =
@@ -4639,6 +4674,7 @@ export const tenantApi = createApi({
         email: string;
         phone?: string | null;
         resume_path?: string | null;
+        references?: CandidateReferenceInput[];
       }
     >({
       query: ({ slug, vacancySlug, ...body }) => ({

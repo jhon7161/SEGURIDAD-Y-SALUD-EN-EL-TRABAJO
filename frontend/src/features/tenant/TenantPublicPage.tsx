@@ -21,6 +21,10 @@ export function TenantPublicPage() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const [references, setReferences] = useState([
+    { name: '', company: '', phone: '', relationship: '' },
+    { name: '', company: '', phone: '', relationship: '' },
+  ]);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,6 +48,12 @@ export function TenantPublicPage() {
     if (!selectedVacancy || !slug) return;
     setError(null);
     setSuccess(null);
+    if (!references[0]!.name.trim() || !references[0]!.phone.trim()) {
+      setError(
+        'Registra el nombre y el teléfono de al menos una referencia laboral.',
+      );
+      return;
+    }
     try {
       let resumePath: string | null = null;
       if (resumeFile) {
@@ -62,17 +72,41 @@ export function TenantPublicPage() {
         email,
         phone: phone || null,
         resume_path: resumePath,
+        references: references
+          .filter((reference) => reference.name.trim())
+          .map((reference) => ({
+            name: reference.name.trim(),
+            company: reference.company.trim() || null,
+            phone: reference.phone.trim() || null,
+            relationship: reference.relationship.trim() || null,
+          })),
       }).unwrap();
       setSuccess('Postulación enviada correctamente.');
       setApplyOpen(false);
       setFirstName(''); setLastName(''); setDocumentNumber('');
       setEmail(''); setPhone(''); setResumeFile(null);
+      setReferences([
+        { name: '', company: '', phone: '', relationship: '' },
+        { name: '', company: '', phone: '', relationship: '' },
+      ]);
     } catch (err) {
       setError(queryErrorMessage(err, 'No se pudo enviar la postulación.'));
     }
   }
 
   const vacancies = (vacData?.items ?? []) as { slug: string; title: string; description?: string }[];
+
+  function updateReference(
+    index: number,
+    field: 'name' | 'company' | 'phone' | 'relationship',
+    value: string,
+  ) {
+    setReferences((current) =>
+      current.map((reference, currentIndex) =>
+        currentIndex === index ? { ...reference, [field]: value } : reference,
+      ),
+    );
+  }
 
   return (
     <main className="auth-shell">
@@ -151,6 +185,66 @@ export function TenantPublicPage() {
               <input className="input" type="file" accept="application/pdf" onChange={(e) => setResumeFile(e.target.files?.[0] ?? null)} />
             </label>
           </div>
+
+          <div className="form-section-heading" style={{ marginTop: 8 }}>
+            <h3>Referencias laborales</h3>
+            <p>
+              Comparte al menos una referencia para que TH pueda verificar tu
+              experiencia sin pedirte la información después.
+            </p>
+          </div>
+          <div className="form-grid form-grid--two">
+            {references.map((reference, index) => (
+              <fieldset className="reference-form-card" key={index}>
+                <legend>
+                  {index === 0 ? 'Referencia principal *' : 'Referencia adicional'}
+                </legend>
+                <label className="field">
+                  <span>Nombre completo</span>
+                  <input
+                    className="input"
+                    value={reference.name}
+                    onChange={(event) =>
+                      updateReference(index, 'name', event.target.value)
+                    }
+                    required={index === 0}
+                  />
+                </label>
+                <label className="field">
+                  <span>Empresa</span>
+                  <input
+                    className="input"
+                    value={reference.company}
+                    onChange={(event) =>
+                      updateReference(index, 'company', event.target.value)
+                    }
+                  />
+                </label>
+                <label className="field">
+                  <span>Teléfono</span>
+                  <input
+                    className="input"
+                    value={reference.phone}
+                    onChange={(event) =>
+                      updateReference(index, 'phone', event.target.value)
+                    }
+                    required={index === 0}
+                  />
+                </label>
+                <label className="field">
+                  <span>Cargo o relación</span>
+                  <input
+                    className="input"
+                    value={reference.relationship}
+                    onChange={(event) =>
+                      updateReference(index, 'relationship', event.target.value)
+                    }
+                  />
+                </label>
+              </fieldset>
+            ))}
+          </div>
+
           <div className="form-actions">
             <button type="button" className="button button--ghost" onClick={() => setApplyOpen(false)}>Cancelar</button>
             <button type="submit" className="button button--primary">Enviar postulación</button>

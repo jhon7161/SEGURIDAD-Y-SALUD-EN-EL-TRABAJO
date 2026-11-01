@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **11/11** |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **12/12** |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
 | Carga | k6 | `tests/load/run.ps1 -Profile load` | **100 % checks, p95 1.25 s** |
 | Estrés | k6 | `tests/load/run.ps1 -Profile stress` | **100 % checks, p95 1.50 s, 20 VUs** |
@@ -54,6 +54,7 @@ npx playwright show-report
 - Actualización manual de notificaciones.
 - Plan de emergencias, brigadas y simulacros.
 - Contrato HTTP de `/health`, settings, turnos, contratos y emergencias.
+- Formulario público de postulación con referencias laborales.
 - Accesibilidad WCAG 2 A/AA con Axe en panel, turnos, jurídica y emergencias.
 
 La sesión de Supabase se guarda en `sessionStorage`, que `storageState` no

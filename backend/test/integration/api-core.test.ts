@@ -992,7 +992,8 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
   });
 
   it('programa turno administrativo y liquida licencias no remuneradas', async () => {
-    const adminMonth = dateOffset(150).slice(0, 7);
+    // Lejos de los meses usados por las pruebas de turnos superpuestos y licencias.
+    const adminMonth = dateOffset(300).slice(0, 7);
     const adminFill = await expectStatus(
       h,
       'POST',

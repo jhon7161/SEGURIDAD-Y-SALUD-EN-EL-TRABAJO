@@ -79,6 +79,17 @@ export const createVacancySchema = z.object({
 
 export type CreateVacancyInput = z.infer<typeof createVacancySchema>;
 
+export const candidateReferenceSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  company: z.string().trim().max(160).optional().nullable(),
+  phone: z.string().trim().max(40).optional().nullable(),
+  relationship: z.string().trim().max(120).optional().nullable(),
+});
+
+export type CandidateReferenceInput = z.infer<
+  typeof candidateReferenceSchema
+>;
+
 export const applySchema = z.object({
   full_name: z.string().trim().min(2).max(200).optional(),
   document_type: z.enum(['CC', 'CE', 'NIT', 'PASSPORT', 'OTHER']),
@@ -88,6 +99,7 @@ export const applySchema = z.object({
   email: z.string().trim().email().max(255),
   phone: z.string().trim().max(40).optional().nullable(),
   resume_path: z.string().trim().max(600).optional().nullable(),
+  references: z.array(candidateReferenceSchema).max(3).optional(),
 });
 
 export type ApplyInput = z.infer<typeof applySchema>;

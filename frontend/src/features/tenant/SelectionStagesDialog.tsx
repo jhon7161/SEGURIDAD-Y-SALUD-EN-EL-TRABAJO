@@ -162,6 +162,7 @@ export function SelectionStagesDialog({
   function startEdit(stage: SelectionStage) {
     setEditing(stage);
     const metadata = stage.metadata ?? {};
+    const firstReference = application?.references?.[0];
     setForm({
       stage_type: stage.stage_type,
       stage_name: stage.stage_name,
@@ -170,10 +171,16 @@ export function SelectionStagesDialog({
       scheduled_at: toLocalInput(stage.scheduled_at),
       completed_at: toLocalInput(stage.completed_at),
       notes: stage.notes ?? '',
-      reference_name: String(metadata.reference_name ?? ''),
-      reference_company: String(metadata.reference_company ?? ''),
-      reference_phone: String(metadata.reference_phone ?? ''),
-      reference_relationship: String(metadata.reference_relationship ?? ''),
+      reference_name: String(metadata.reference_name ?? firstReference?.name ?? ''),
+      reference_company: String(
+        metadata.reference_company ?? firstReference?.company ?? '',
+      ),
+      reference_phone: String(
+        metadata.reference_phone ?? firstReference?.phone ?? '',
+      ),
+      reference_relationship: String(
+        metadata.reference_relationship ?? firstReference?.relationship ?? '',
+      ),
       salary: metadata.salary === undefined ? '' : String(metadata.salary),
       start_date: String(metadata.start_date ?? ''),
     });
@@ -535,6 +542,51 @@ export function SelectionStagesDialog({
 
           {form.stage_type === 'references' && (
             <div className="form-grid form-grid--two">
+              <div className="reference-suggestions field--span-2">
+                <h4>Referencias aportadas por el candidato</h4>
+                {application?.references && application.references.length > 0 ? (
+                  <>
+                    <p className="table-secondary">
+                      Úsalas para verificar la información y completar el
+                      resultado de la etapa.
+                    </p>
+                    <div className="reference-suggestion-grid">
+                      {application.references.map((reference) => (
+                        <div className="reference-suggestion" key={reference.id}>
+                          <strong>{reference.name}</strong>
+                          <span>
+                            {[reference.company, reference.relationship]
+                              .filter(Boolean)
+                              .join(' · ') || 'Sin empresa o relación'}
+                          </span>
+                          <span>{reference.phone ?? 'Sin teléfono'}</span>
+                          <button
+                            type="button"
+                            className="link-button"
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                reference_name: reference.name,
+                                reference_company: reference.company ?? '',
+                                reference_phone: reference.phone ?? '',
+                                reference_relationship:
+                                  reference.relationship ?? '',
+                              }))
+                            }
+                          >
+                            Usar esta referencia
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="form-note">
+                    El candidato no registró referencias al postularse. Puedes
+                    solicitarlas y registrarlas manualmente.
+                  </p>
+                )}
+              </div>
               <label className="field">
                 <span>Nombre de la referencia</span>
                 <input

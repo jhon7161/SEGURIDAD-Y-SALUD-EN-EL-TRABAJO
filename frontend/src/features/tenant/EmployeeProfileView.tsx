@@ -204,6 +204,7 @@ export function EmployeeProfileView({
     lifecycle,
     sociodemographic,
     stability_cases,
+    disc_assessments = [],
   } = data;
   const socioFieldByCode = new Map(
     sociodemographic.fields.map((field) => [field.code, field]),
@@ -708,6 +709,61 @@ export function EmployeeProfileView({
           </table>
         </div>
       </section>
+
+      {disc_assessments.length > 0 && (
+        <section className="panel" aria-labelledby="disc-title">
+          <div className="panel-header">
+            <div>
+              <span className="module-chip">Selección</span>
+              <h2 id="disc-title">Evaluación DISC</h2>
+              <p>
+                Resultados y lectura psicológica conservados desde el proceso
+                de selección.
+              </p>
+            </div>
+            <span className="count-pill">
+              {disc_assessments.length}{' '}
+              {disc_assessments.length === 1 ? 'evaluación' : 'evaluaciones'}
+            </span>
+          </div>
+          {disc_assessments.map((assessment) => (
+            <div className="disc-reading" key={assessment.id}>
+              <div className="row-actions">
+                <strong>
+                  Perfil {assessment.profile_code} · {assessment.profile_name}
+                </strong>
+                <span className="badge badge--self-compliant">
+                  {assessment.score === null
+                    ? 'Sin puntaje'
+                    : `Ajuste ${assessment.score}`}
+                </span>
+              </div>
+              <p className="table-secondary">
+                Realizada el {formatDate(assessment.completed_at)}
+                {assessment.interpreted_by_name
+                  ? ` · Psicólogo: ${assessment.interpreted_by_name}`
+                  : ''}
+              </p>
+              <p className="disc-reading-text">
+                {assessment.interpretation ??
+                  'Pendiente de lectura psicológica.'}
+              </p>
+              {assessment.strengths && (
+                <>
+                  <h4>Fortalezas</h4>
+                  <p className="disc-reading-text">{assessment.strengths}</p>
+                </>
+              )}
+              {assessment.risks && (
+                <>
+                  <h4>Aspectos a observar</h4>
+                  <p className="disc-reading-text">{assessment.risks}</p>
+                </>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="panel" aria-labelledby="lifecycle-title">
         <div className="panel-header">

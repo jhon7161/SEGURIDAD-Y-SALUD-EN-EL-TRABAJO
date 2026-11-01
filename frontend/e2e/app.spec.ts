@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { e2eApiUrl, e2eCompanyName } from './config';
+import { e2eApiUrl, e2eCompanyName, e2eTenantSlug } from './config';
 import { expect, test } from './fixtures';
 
 test('carga el panel principal de la empresa', async ({ page }) => {
@@ -122,6 +122,20 @@ test('contrato HTTP: endpoints críticos mantienen su forma', async ({
   expect(Array.isArray(emergencyBody.brigades)).toBe(true);
   expect(Array.isArray(emergencyBody.members)).toBe(true);
   expect(Array.isArray(emergencyBody.drills)).toBe(true);
+});
+
+test('el formulario público solicita referencias laborales', async ({
+  page,
+}) => {
+  await page.goto(`/empresa/${e2eTenantSlug}`);
+  await page.getByRole('button', { name: 'Postularse' }).first().click();
+  await expect(page.getByText('Referencias laborales')).toBeVisible();
+  await expect(page.getByText('Referencia principal *')).toBeVisible();
+  await expect(
+    page.getByText('Referencia adicional').first(),
+  ).toBeVisible();
+  await expect(page.getByLabel('Nombre completo').first()).toBeVisible();
+  await expect(page.getByLabel('Teléfono').last()).toBeVisible();
 });
 
 const accessiblePages = [

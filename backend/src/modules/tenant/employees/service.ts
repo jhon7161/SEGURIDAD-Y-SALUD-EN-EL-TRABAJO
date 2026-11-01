@@ -106,6 +106,21 @@ export interface EmployeeLifecycleEvent {
   created_at: Date;
 }
 
+export interface EmployeeDiscAssessment {
+  id: string;
+  profile_code: string;
+  profile_name: string;
+  scores: Record<string, unknown>;
+  score: number | null;
+  interpretation: string | null;
+  strengths: string | null;
+  risks: string | null;
+  recommendation: 'advance' | 'hold' | 'reject' | null;
+  interpreted_by_name: string | null;
+  interpreted_at: string | null;
+  completed_at: string;
+}
+
 export interface EmployeeProfile {
   employee: {
     id: string;
@@ -131,6 +146,7 @@ export interface EmployeeProfile {
   lifecycle: EmployeeLifecycleEvent[];
   sociodemographic: Awaited<ReturnType<typeof getEmployeeSociodemographic>>;
   stability_cases: Awaited<ReturnType<typeof listStabilityCasesForEmployee>>;
+  disc_assessments: EmployeeDiscAssessment[];
 }
 
 type EmployeeRow = EmployeeSummary;
@@ -826,6 +842,19 @@ async function buildEmployeeProfile(
     tenantId,
     employeeId,
   );
+  const discAssessments = await client.query<EmployeeDiscAssessment>(
+    `SELECT d.id, d.profile_code, d.profile_name, d.scores,
+            d.score::float8, d.interpretation, d.strengths, d.risks,
+            d.recommendation, d.interpreted_at::text,
+            d.completed_at::text,
+            coalesce(m.full_name, m.email) AS interpreted_by_name
+       FROM hr.selection_disc_assessments d
+       LEFT JOIN core.memberships m
+         ON m.user_id = d.interpreted_by AND m.tenant_id = d.tenant_id
+      WHERE d.tenant_id = $1 AND d.employee_id = $2
+      ORDER BY d.completed_at DESC`,
+    [tenantId, employeeId],
+  );
 
   return {
     employee: {
@@ -846,6 +875,7 @@ async function buildEmployeeProfile(
     lifecycle: lifecycleResult.rows,
     sociodemographic,
     stability_cases: stabilityCases,
+    disc_assessments: discAssessments.rows,
   };
 }
 

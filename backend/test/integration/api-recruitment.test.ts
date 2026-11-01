@@ -163,6 +163,20 @@ describeDb('integración HTTP: reclutamiento, selección y contratación', () =>
           last_name: `Candidata ${suffix}`,
           email: `laura.${suffix}@example.com`,
           phone: '3001234567',
+          references: [
+            {
+              name: 'Carolina Mejía',
+              company: 'Clínica del Norte',
+              phone: '3001234567',
+              relationship: 'Jefa directa',
+            },
+            {
+              name: 'Andrés Ruiz',
+              company: 'Hospital Central',
+              phone: '3007654321',
+              relationship: 'Coordinador',
+            },
+          ],
         },
       },
     );
@@ -196,6 +210,14 @@ describeDb('integración HTTP: reclutamiento, selección y contratación', () =>
         (item: { id: string }) => item.id === applicationId,
       ),
     ).toBe(true);
+    const applicationRow = applications.body.items.find(
+      (item: { id: string }) => item.id === applicationId,
+    );
+    expect(applicationRow.references).toHaveLength(2);
+    expect(applicationRow.references[0]).toMatchObject({
+      name: 'Carolina Mejía',
+      company: 'Clínica del Norte',
+    });
   });
 
   it('avanza la selección hasta candidato seleccionado', async () => {
@@ -744,6 +766,9 @@ describeDb('integración HTTP: reclutamiento, selección y contratación', () =>
       { token: adminToken },
     );
     expect(profile.body.contracts.length).toBeGreaterThan(0);
+    expect(profile.body.disc_assessments).toHaveLength(1);
+    expect(profile.body.disc_assessments[0].profile_code).toBeTruthy();
+    expect(profile.body.disc_assessments[0].interpretation).toBeTruthy();
     expect(
       profile.body.lifecycle.some(
         (event: { event_type: string }) => event.event_type === 'hire',
