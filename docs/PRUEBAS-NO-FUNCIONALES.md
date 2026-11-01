@@ -65,7 +65,7 @@ npx playwright show-report
 - Cuadro de turnos y nómina propia en el perfil del colaborador, con alcance
   configurable por el administrador (turnos propios, área del mes o área con
   selector de mes). El colaborador también puede subir o cambiar su foto de
-  perfil.
+  perfil, que se muestra en el avatar del encabezado.
 - Bloqueo de turnos por habilitación de cargo, afiliaciones y cursos vigentes.
 - Accesibilidad WCAG 2 A/AA con Axe en panel, turnos, jurídica y emergencias.
 

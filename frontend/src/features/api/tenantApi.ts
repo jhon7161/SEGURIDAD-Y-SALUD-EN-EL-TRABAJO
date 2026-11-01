@@ -5186,6 +5186,17 @@ export const tenantApi = createApi({
       query: () => '/v1/tenant/employees/me/profile',
       providesTags: ['EmployeeProfile'],
     }),
+    getMyPhoto: builder.query<
+      {
+        photo_path: string | null;
+        photo_file_name: string | null;
+        photo_url: string | null;
+      },
+      void
+    >({
+      query: () => '/v1/tenant/employees/me/photo',
+      providesTags: ['EmployeeProfile'],
+    }),
     getEmployeeProfile: builder.query<EmployeeProfileResponse, string>({
       query: (id) => `/v1/tenant/employees/${id}/profile`,
       providesTags: ['EmployeeProfile'],
@@ -6060,6 +6071,7 @@ export const {
   useCreateEmployeeAccountMutation,
   useResetEmployeePasswordMutation,
   useGetMyEmployeeProfileQuery,
+  useGetMyPhotoQuery,
   useGetEmployeeProfileQuery,
   useGetOnboardingQuery,
   useGetEmployeeOnboardingQuery,

@@ -4,6 +4,7 @@ import {
   createEmployeeAccount,
   getEmployeeProfileById,
   getMyEmployeeProfile,
+  getMyPhoto,
   listEmployees,
   registerEmployeeDocument,
   registerMyDocument,
@@ -101,6 +102,20 @@ const tenantEmployeeRoutes: FastifyPluginAsync = async (app) => {
         requestId: context.requestId,
       });
       return reply.status(201).send(result);
+    },
+  );
+
+  app.get(
+    '/employees/me/photo',
+    tenantSessionGuard(),
+    async (request, reply) => {
+      const context = tenantContext(request);
+      const result = await getMyPhoto(app.db, {
+        tenantId: context.tenantId,
+        userId: context.userId,
+        requestId: context.requestId,
+      });
+      return reply.header('Cache-Control', 'no-store').send(result);
     },
   );
 

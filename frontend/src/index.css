@@ -525,16 +525,32 @@ code {
 }
 
 .avatar {
+  position: relative;
   display: grid;
   place-items: center;
   width: 32px;
   height: 32px;
+  overflow: hidden;
   border: 1px solid rgba(45, 212, 191, 0.3);
   border-radius: 50%;
   color: var(--brand);
   font-size: 12px;
   font-weight: 800;
   background: rgba(45, 212, 191, 0.1);
+}
+
+.avatar-initial {
+  position: relative;
+  z-index: 0;
+}
+
+.avatar img {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .header-email {

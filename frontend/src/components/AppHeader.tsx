@@ -7,7 +7,10 @@ import {
   switchAccount,
 } from '../features/auth/authSlice';
 import { platformApi } from '../features/api/platformApi';
-import { tenantApi } from '../features/api/tenantApi';
+import {
+  tenantApi,
+  useGetMyPhotoQuery,
+} from '../features/api/tenantApi';
 import { Brand } from './Brand';
 import { PrimeClaim } from './PrimeClaim';
 
@@ -20,14 +23,20 @@ export function AppHeader({ surface }: AppHeaderProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const session = useAppSelector((state) => state.auth.session);
+  const context = useAppSelector((state) => state.auth.context);
   const accounts = useAppSelector((state) => state.auth.accounts);
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [switchError, setSwitchError] = useState<string | null>(null);
+  const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
+  const { data: myPhoto } = useGetMyPhotoQuery(undefined, {
+    skip: surface !== 'tenant' || !context?.employee_id,
+  });
 
   const email = session?.user.email ?? '';
   const activeUserId = session?.user.id ?? null;
   const initial = email.slice(0, 1).toUpperCase() || 'V';
+  const avatarUrl = myPhoto?.photo_url ?? null;
   const surfaceLabel = surface === 'platform' ? 'Plataforma' : 'Empresa';
   const returnTo = `${location.pathname}${location.search}`;
 
@@ -132,7 +141,14 @@ export function AppHeader({ surface }: AppHeaderProps) {
               aria-haspopup="menu"
             >
               <span className="avatar" aria-hidden="true">
-                {initial}
+                <span className="avatar-initial">{initial}</span>
+                {avatarUrl && failedAvatar !== avatarUrl && (
+                  <img
+                    src={avatarUrl}
+                    alt=""
+                    onError={() => setFailedAvatar(avatarUrl)}
+                  />
+                )}
               </span>
               <span className="header-email" title={email}>
                 {email || 'Sin sesión'}

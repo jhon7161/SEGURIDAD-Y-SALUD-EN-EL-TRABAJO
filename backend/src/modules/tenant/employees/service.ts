@@ -9,6 +9,7 @@ import {
   setAuthUserPassword,
   upsertAuthUser,
 } from '../../../lib/auth-admin.js';
+import { createSignedUrlForPath } from '../storage/service.js';
 import { getEmployeeSociodemographic } from './sociodemographic-service.js';
 import { listStabilityCasesForEmployee } from './stability-service.js';
 import type {
@@ -974,6 +975,54 @@ export async function getMyEmployeeProfile(
         }
       }
       return buildEmployeeProfile(client, actor.tenantId, employeeId);
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function getMyPhoto(
+  pool: Pool,
+  actor: EmployeeActor,
+): Promise<{
+  photo_path: string | null;
+  photo_file_name: string | null;
+  photo_url: string | null;
+}> {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId ?? '',
+      );
+      const employeeId = await resolveOwnEmployeeId(client, actor);
+      const result = await client.query<{
+        photo_path: string | null;
+        photo_file_name: string | null;
+      }>(
+        `SELECT photo_path, photo_file_name
+           FROM hr.employees
+          WHERE id = $1
+            AND tenant_id = $2
+            AND deleted_at IS NULL`,
+        [employeeId, actor.tenantId],
+      );
+      const row = result.rows[0];
+      if (!row) {
+        throw new AppError('not_found', 'Colaborador no encontrado', 404);
+      }
+      return {
+        ...row,
+        photo_url: row.photo_path
+          ? await createSignedUrlForPath(
+              'employee-documents',
+              row.photo_path,
+              3600,
+            )
+          : null,
+      };
     });
   } catch (error) {
     throw mapPostgresError(error);

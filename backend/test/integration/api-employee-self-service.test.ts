@@ -213,6 +213,19 @@ describeDb('integración HTTP: turnos y nómina propias', () => {
     );
     expect(profile.body.employee.photo_path).toBe(photoPath);
 
+    const myPhoto = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/employees/me/photo',
+      200,
+      { token: employeeToken },
+    );
+    expect(myPhoto.body.photo_path).toBe(photoPath);
+    expect(
+      myPhoto.body.photo_url === null ||
+        typeof myPhoto.body.photo_url === 'string',
+    ).toBe(true);
+
     const otherPath = `${h.tenantA.tenantId}/${h.tenantA.siteId}/${colleagueId}/photo/otra.png`;
     const invalid = await h.call(
       'PATCH',
