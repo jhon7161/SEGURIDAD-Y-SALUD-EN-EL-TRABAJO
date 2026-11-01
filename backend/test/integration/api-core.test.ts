@@ -1174,6 +1174,11 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
     expect(settlement.body.totals.regular_day_hours).toBeGreaterThanOrEqual(0);
     expect(settlement.body.totals.night_surcharge).toBeGreaterThanOrEqual(0);
     expect(settlement.body.totals.holiday_surcharge).toBeGreaterThanOrEqual(0);
+    expect(settlement.body.settings.night_surcharge_pct).toBeGreaterThan(0);
+    expect(settlement.body.settings.night_start_time).toBeTruthy();
+    expect(
+      settlement.body.totals.extra_regular_day_surcharge,
+    ).toBeGreaterThanOrEqual(0);
     expect(
       settlement.body.items.some(
         (item: { id: string }) => item.id === shift.body.id,

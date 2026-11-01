@@ -70,8 +70,9 @@ npx playwright show-report
   grupo y publicación del cuadro individual o de la malla del área.
 - Contrato vigente en el perfil, edición de salario, finalización e inicio de
   un nuevo contrato.
-- Desglose de horas ordinarias, festivas y extras con recargos, y aceptación
-  mensual de la liquidación por parte de nómina.
+- Desglose de horas ordinarias, festivas y extras con horario, porcentaje y
+  valor de cada recargo, y aceptación mensual de la liquidación por parte de
+  nómina.
 - Bloqueo de turnos por habilitación de cargo, afiliaciones y cursos vigentes.
 - Accesibilidad WCAG 2 A/AA con Axe en panel, turnos, jurídica y emergencias.
 

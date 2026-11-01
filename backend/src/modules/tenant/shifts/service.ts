@@ -833,17 +833,43 @@ function settleShift(row: ShiftRow, settings: ShiftSettingsRow) {
   const holidayNightPay = hourlyRate * holidayNightHours * nightFactor;
   const nightSurcharge =
     regularNightHours * hourlyRate * (nightFactor - 1);
-  const holidaySurcharge =
-    holidayDayHours * hourlyRate * (dayFactor - 1) +
+  const holidayDaySurcharge =
+    holidayDayHours * hourlyRate * (dayFactor - 1);
+  const holidayNightSurcharge =
     holidayNightHours * hourlyRate * (nightFactor - 1);
+  const holidaySurcharge = holidayDaySurcharge + holidayNightSurcharge;
   const ordinaryPay =
     regularDayPay + regularNightPay + holidayDayPay + holidayNightPay;
-  const extraDayPay = absence
+  const extraRegularDayHours = holiday ? 0 : extraDayHours;
+  const extraRegularNightHours = holiday ? 0 : extraNightHours;
+  const extraHolidayDayHours = holiday ? extraDayHours : 0;
+  const extraHolidayNightHours = holiday ? extraNightHours : 0;
+  const extraRegularDayPay = absence
     ? 0
-    : hourlyRate * extraDayHours * extraDayFactor;
-  const extraNightPay = absence
+    : hourlyRate * extraRegularDayHours * extraDayFactor;
+  const extraRegularNightPay = absence
     ? 0
-    : hourlyRate * extraNightHours * extraNightFactor;
+    : hourlyRate * extraRegularNightHours * extraNightFactor;
+  const extraHolidayDayPay = absence
+    ? 0
+    : hourlyRate * extraHolidayDayHours * extraDayFactor;
+  const extraHolidayNightPay = absence
+    ? 0
+    : hourlyRate * extraHolidayNightHours * extraNightFactor;
+  const extraRegularDaySurcharge = absence
+    ? 0
+    : extraRegularDayHours * hourlyRate * (extraDayFactor - 1);
+  const extraRegularNightSurcharge = absence
+    ? 0
+    : extraRegularNightHours * hourlyRate * (extraNightFactor - 1);
+  const extraHolidayDaySurcharge = absence
+    ? 0
+    : extraHolidayDayHours * hourlyRate * (extraDayFactor - 1);
+  const extraHolidayNightSurcharge = absence
+    ? 0
+    : extraHolidayNightHours * hourlyRate * (extraNightFactor - 1);
+  const extraDayPay = extraRegularDayPay + extraHolidayDayPay;
+  const extraNightPay = extraRegularNightPay + extraHolidayNightPay;
   const extraPay = extraDayPay + extraNightPay;
   const basePay = ordinaryPay + extraPay;
   const payment = resolvePayment(row, settings);
@@ -883,9 +909,23 @@ function settleShift(row: ShiftRow, settings: ShiftSettingsRow) {
     holiday_day_pay: round(holidayDayPay),
     holiday_night_pay: round(holidayNightPay),
     night_surcharge: round(nightSurcharge),
+    holiday_day_surcharge: round(holidayDaySurcharge),
+    holiday_night_surcharge: round(holidayNightSurcharge),
     holiday_surcharge: round(holidaySurcharge),
     extra_day_hours: round(extraDayHours),
     extra_night_hours: round(extraNightHours),
+    extra_regular_day_hours: round(extraRegularDayHours),
+    extra_regular_night_hours: round(extraRegularNightHours),
+    extra_holiday_day_hours: round(extraHolidayDayHours),
+    extra_holiday_night_hours: round(extraHolidayNightHours),
+    extra_regular_day_pay: round(extraRegularDayPay),
+    extra_regular_night_pay: round(extraRegularNightPay),
+    extra_holiday_day_pay: round(extraHolidayDayPay),
+    extra_holiday_night_pay: round(extraHolidayNightPay),
+    extra_regular_day_surcharge: round(extraRegularDaySurcharge),
+    extra_regular_night_surcharge: round(extraRegularNightSurcharge),
+    extra_holiday_day_surcharge: round(extraHolidayDaySurcharge),
+    extra_holiday_night_surcharge: round(extraHolidayNightSurcharge),
     extra_day_pay: round(extraDayPay),
     extra_night_pay: round(extraNightPay),
     holiday,
@@ -2288,6 +2328,18 @@ export async function getEmployeeSettlement(
             0,
           ),
         ),
+        holiday_day_surcharge: round(
+          combinedItems.reduce(
+            (total, item) => total + item.holiday_day_surcharge,
+            0,
+          ),
+        ),
+        holiday_night_surcharge: round(
+          combinedItems.reduce(
+            (total, item) => total + item.holiday_night_surcharge,
+            0,
+          ),
+        ),
         holiday_surcharge: round(
           combinedItems.reduce(
             (total, item) => total + item.holiday_surcharge,
@@ -2318,6 +2370,78 @@ export async function getEmployeeSettlement(
         extra_night_pay: round(
           combinedItems.reduce(
             (total, item) => total + item.extra_night_pay,
+            0,
+          ),
+        ),
+        extra_regular_day_hours: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_regular_day_hours,
+            0,
+          ),
+        ),
+        extra_regular_night_hours: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_regular_night_hours,
+            0,
+          ),
+        ),
+        extra_holiday_day_hours: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_holiday_day_hours,
+            0,
+          ),
+        ),
+        extra_holiday_night_hours: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_holiday_night_hours,
+            0,
+          ),
+        ),
+        extra_regular_day_pay: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_regular_day_pay,
+            0,
+          ),
+        ),
+        extra_regular_night_pay: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_regular_night_pay,
+            0,
+          ),
+        ),
+        extra_holiday_day_pay: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_holiday_day_pay,
+            0,
+          ),
+        ),
+        extra_holiday_night_pay: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_holiday_night_pay,
+            0,
+          ),
+        ),
+        extra_regular_day_surcharge: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_regular_day_surcharge,
+            0,
+          ),
+        ),
+        extra_regular_night_surcharge: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_regular_night_surcharge,
+            0,
+          ),
+        ),
+        extra_holiday_day_surcharge: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_holiday_day_surcharge,
+            0,
+          ),
+        ),
+        extra_holiday_night_surcharge: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_holiday_night_surcharge,
             0,
           ),
         ),
@@ -2369,6 +2493,17 @@ export async function getEmployeeSettlement(
         items: combinedItems,
         absences: absences.rows,
         totals,
+        settings: {
+          night_start_time: settings.night_start_time,
+          night_end_time: settings.night_end_time,
+          night_surcharge_pct: settings.night_surcharge_pct,
+          extra_day_pct: settings.extra_day_pct,
+          extra_night_pct: settings.extra_night_pct,
+          sunday_day_pct: settings.sunday_day_pct,
+          sunday_night_pct: settings.sunday_night_pct,
+          extra_sunday_day_pct: settings.extra_sunday_day_pct,
+          extra_sunday_night_pct: settings.extra_sunday_night_pct,
+        },
         acceptance: acceptanceResult.rows[0] ?? null,
       };
     });

@@ -80,6 +80,10 @@ export function EmployeeSettlementDialog({
   const totals = data?.totals;
   const employee = data?.employee;
   const title = employee?.name ?? employeeName ?? 'Liquidación del trabajador';
+  const nightStart = data?.settings.night_start_time.slice(0, 5) ?? '19:00';
+  const nightEnd = data?.settings.night_end_time.slice(0, 5) ?? '06:00';
+  const nightRange = `${nightStart} a ${nightEnd}`;
+  const dayRange = `${nightEnd} a ${nightStart}`;
   const canAccept = Boolean(
     context?.permissions.includes('nm.payroll.manage') && !context.read_only,
   );
@@ -221,53 +225,91 @@ export function EmployeeSettlementDialog({
                 <thead>
                   <tr>
                     <th>Concepto</th>
+                    <th>Horario</th>
+                    <th>% recargo</th>
                     <th>Horas</th>
-                    <th>Valor</th>
+                    <th>Valor recargo</th>
+                    <th>Valor liquidado</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
                     <td>Ordinarias diurnas</td>
+                    <td>{dayRange}</td>
+                    <td>—</td>
                     <td>{totals?.regular_day_hours ?? 0}</td>
+                    <td>—</td>
                     <td>{formatMoney(totals?.regular_day_pay ?? 0)}</td>
                   </tr>
                   <tr>
                     <td>Ordinarias nocturnas</td>
+                    <td>{nightRange}</td>
+                    <td>{data.settings.night_surcharge_pct}%</td>
                     <td>{totals?.regular_night_hours ?? 0}</td>
+                    <td>{formatMoney(totals?.night_surcharge ?? 0)}</td>
                     <td>{formatMoney(totals?.regular_night_pay ?? 0)}</td>
                   </tr>
                   <tr>
-                    <td>Recargo nocturno</td>
-                    <td>—</td>
-                    <td>{formatMoney(totals?.night_surcharge ?? 0)}</td>
-                  </tr>
-                  <tr>
                     <td>Festivas / dominicales diurnas</td>
+                    <td>{dayRange}</td>
+                    <td>{data.settings.sunday_day_pct}%</td>
                     <td>{totals?.holiday_day_hours ?? 0}</td>
+                    <td>{formatMoney(totals?.holiday_day_surcharge ?? 0)}</td>
                     <td>{formatMoney(totals?.holiday_day_pay ?? 0)}</td>
                   </tr>
                   <tr>
                     <td>Festivas / dominicales nocturnas</td>
+                    <td>{nightRange}</td>
+                    <td>{data.settings.sunday_night_pct}%</td>
                     <td>{totals?.holiday_night_hours ?? 0}</td>
+                    <td>{formatMoney(totals?.holiday_night_surcharge ?? 0)}</td>
                     <td>{formatMoney(totals?.holiday_night_pay ?? 0)}</td>
                   </tr>
                   <tr>
-                    <td>Recargo festivo / dominical</td>
-                    <td>—</td>
-                    <td>{formatMoney(totals?.holiday_surcharge ?? 0)}</td>
-                  </tr>
-                  <tr>
                     <td>Extras diurnas</td>
-                    <td>{totals?.extra_day_hours ?? 0}</td>
-                    <td>{formatMoney(totals?.extra_day_pay ?? 0)}</td>
+                    <td>{dayRange}</td>
+                    <td>{data.settings.extra_day_pct}%</td>
+                    <td>{totals?.extra_regular_day_hours ?? 0}</td>
+                    <td>
+                      {formatMoney(totals?.extra_regular_day_surcharge ?? 0)}
+                    </td>
+                    <td>{formatMoney(totals?.extra_regular_day_pay ?? 0)}</td>
                   </tr>
                   <tr>
                     <td>Extras nocturnas</td>
-                    <td>{totals?.extra_night_hours ?? 0}</td>
-                    <td>{formatMoney(totals?.extra_night_pay ?? 0)}</td>
+                    <td>{nightRange}</td>
+                    <td>{data.settings.extra_night_pct}%</td>
+                    <td>{totals?.extra_regular_night_hours ?? 0}</td>
+                    <td>
+                      {formatMoney(totals?.extra_regular_night_surcharge ?? 0)}
+                    </td>
+                    <td>{formatMoney(totals?.extra_regular_night_pay ?? 0)}</td>
+                  </tr>
+                  <tr>
+                    <td>Extras festivas diurnas</td>
+                    <td>{dayRange}</td>
+                    <td>{data.settings.extra_sunday_day_pct}%</td>
+                    <td>{totals?.extra_holiday_day_hours ?? 0}</td>
+                    <td>
+                      {formatMoney(totals?.extra_holiday_day_surcharge ?? 0)}
+                    </td>
+                    <td>{formatMoney(totals?.extra_holiday_day_pay ?? 0)}</td>
+                  </tr>
+                  <tr>
+                    <td>Extras festivas nocturnas</td>
+                    <td>{nightRange}</td>
+                    <td>{data.settings.extra_sunday_night_pct}%</td>
+                    <td>{totals?.extra_holiday_night_hours ?? 0}</td>
+                    <td>
+                      {formatMoney(totals?.extra_holiday_night_surcharge ?? 0)}
+                    </td>
+                    <td>{formatMoney(totals?.extra_holiday_night_pay ?? 0)}</td>
                   </tr>
                   <tr>
                     <td>Auxilio de transporte</td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td>—</td>
                     <td>—</td>
                     <td>{formatMoney(totals?.transport_allowance ?? 0)}</td>
                   </tr>
@@ -275,7 +317,19 @@ export function EmployeeSettlementDialog({
                     <td>
                       <strong>Total estimado</strong>
                     </td>
+                    <td>—</td>
+                    <td>—</td>
                     <td>{totals?.hours ?? 0}</td>
+                    <td>
+                      {formatMoney(
+                        (totals?.night_surcharge ?? 0) +
+                          (totals?.holiday_surcharge ?? 0) +
+                          (totals?.extra_regular_day_surcharge ?? 0) +
+                          (totals?.extra_regular_night_surcharge ?? 0) +
+                          (totals?.extra_holiday_day_surcharge ?? 0) +
+                          (totals?.extra_holiday_night_surcharge ?? 0),
+                      )}
+                    </td>
                     <td>
                       <strong>{formatMoney(totals?.estimated_pay ?? 0)}</strong>
                     </td>
@@ -283,6 +337,11 @@ export function EmployeeSettlementDialog({
                 </tbody>
               </table>
             </div>
+            <p className="field-hint" style={{ marginTop: 10 }}>
+              El porcentaje y el horario corresponden a la configuración de
+              recargos de la empresa. “Valor recargo” es el valor adicional y
+              “Valor liquidado” incluye el salario base más el recargo.
+            </p>
           </div>
 
           {data.absences.length > 0 && (
@@ -335,7 +394,7 @@ export function EmployeeSettlementDialog({
                     <th>Turno</th>
                     <th>Horas</th>
                     <th>Pago ordinario</th>
-                    <th>Recargos</th>
+                    <th>Recargos ordinarios</th>
                     <th>Extras</th>
                     <th>Auxilio</th>
                     <th>Regla</th>

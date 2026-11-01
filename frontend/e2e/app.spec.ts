@@ -40,6 +40,18 @@ test('muestra el cuadro de turnos y la programación mensual', async ({
     timeout: 15_000,
   });
   await expect(
+    page
+      .locator('.modal')
+      .last()
+      .getByRole('columnheader', { name: 'Horario' }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator('.modal')
+      .last()
+      .getByRole('columnheader', { name: '% recargo' }),
+  ).toBeVisible();
+  await expect(
     page.getByRole('button', { name: /Aceptar liquidación del mes/ }),
   ).toBeVisible();
   await page
