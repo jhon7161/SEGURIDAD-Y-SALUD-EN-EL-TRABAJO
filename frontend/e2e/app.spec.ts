@@ -155,6 +155,22 @@ test('muestra los indicadores mensuales de TH', async ({ page }) => {
   ).toBeVisible();
 });
 
+test('vencimientos permite delegar el documento por área', async ({
+  page,
+}) => {
+  await page.goto('/app/vencimientos');
+  await expect(
+    page.getByRole('heading', { name: 'Documentos y cronómetros' }),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Subir documento' }).first().click();
+  const modal = page.locator('.modal').last();
+  await expect(
+    modal.getByRole('heading', { name: 'Actualizar documento' }),
+  ).toBeVisible();
+  await expect(modal.getByLabel('Área responsable')).toBeVisible();
+  await modal.getByRole('button', { name: 'Cancelar' }).click();
+});
+
 test('el formulario público solicita referencias laborales', async ({
   page,
 }) => {

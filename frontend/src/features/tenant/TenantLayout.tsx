@@ -108,6 +108,11 @@ interface NavGroup {
               ? [
                   { to: '/app/mi-perfil', label: 'Mi perfil', end: false },
                   {
+                    to: '/app/vencimientos',
+                    label: 'Mis documentos',
+                    end: false,
+                  },
+                  {
                     to: '/app/comites',
                     label: 'Comités y elecciones',
                     end: false,

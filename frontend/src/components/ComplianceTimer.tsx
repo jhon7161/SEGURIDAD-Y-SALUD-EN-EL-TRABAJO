@@ -3,6 +3,7 @@ import type { ComplianceItem } from '../features/api/tenantApi';
 interface ComplianceTimerProps {
   item: ComplianceItem;
   canManage?: boolean;
+  canUpload?: boolean;
   onUnlock?: (item: ComplianceItem) => void;
   onUpload?: (item: ComplianceItem) => void;
 }
@@ -45,6 +46,7 @@ function barPercent(item: ComplianceItem): number {
 export function ComplianceTimer({
   item,
   canManage,
+  canUpload,
   onUnlock,
   onUpload,
 }: ComplianceTimerProps) {
@@ -96,13 +98,13 @@ export function ComplianceTimer({
         {item.file_path && (
           <span className="table-secondary">Documento cargado</span>
         )}
-        {canManage && onUpload && (
+        {canUpload && onUpload && (
           <button
             type="button"
             className="button button--ghost button--small"
             onClick={() => onUpload(item)}
           >
-            Actualizar documento
+            Subir documento
           </button>
         )}
         {canManage && status === 'blocked' && onUnlock && (

@@ -483,7 +483,9 @@ async function planUpload(
 
     if (input.purpose === 'compliance') {
       const canUpload = await hasPermission(client, 'document.create');
-      if (!canUpload) {
+      const own = await findOwnEmployee(client, actor);
+      const isOwn = Boolean(own && input.employee_id === own.id);
+      if (!canUpload && !isOwn) {
         throw new AppError(
           'forbidden',
           'No tienes permiso para cargar documentos de cumplimiento',
@@ -766,7 +768,10 @@ async function assertDownloadAllowed(
         WHERE c.tenant_id = $1
           AND (c.file_path = $2 OR c.commitment_file_path = $2)
           AND c.deleted_at IS NULL
-          AND app.has_permission('employee.read')`,
+          AND (
+            app.has_permission('employee.read')
+            OR c.employee_id = app.current_employee_id()
+          )`,
       [actor.tenantId, input.path],
     );
     if (compliance.rowCount && compliance.rowCount > 0) return;

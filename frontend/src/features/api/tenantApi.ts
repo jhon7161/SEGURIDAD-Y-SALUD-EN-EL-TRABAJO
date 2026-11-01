@@ -4229,6 +4229,17 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: ['Compliance'],
     }),
+    uploadOwnCompliance: builder.mutation<
+      { id: string },
+      { id: string; file_path: string; issued_at?: string | null }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/v1/tenant/compliance/${id}/self-upload`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Compliance'],
+    }),
     unlockCompliance: builder.mutation<
       { id: string; expires_at: string; unlock_count: number },
       {
@@ -5731,6 +5742,7 @@ export const {
   useGetComplianceQuery,
   useCreateComplianceMutation,
   useUpdateComplianceMutation,
+  useUploadOwnComplianceMutation,
   useUnlockComplianceMutation,
   useGetShiftsQuery,
   useGetShiftSettingsQuery,

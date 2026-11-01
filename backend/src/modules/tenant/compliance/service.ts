@@ -14,6 +14,7 @@ export interface ComplianceActor {
   tenantId: string;
   userId: string;
   requestId: string;
+  employeeId?: string | null;
 }
 
 async function ctx(client: PoolClient, actor: ComplianceActor) {
@@ -33,8 +34,55 @@ export async function listCompliance(
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
       await refresh(client, actor.tenantId);
+
+      const wide = await client.query<{ wide: boolean }>(
+        'SELECT app.has_tenant_wide_access() AS wide',
+      );
+      const roleRows = await client.query<{ code: string }>(
+        `SELECT DISTINCT r.code
+           FROM core.memberships m
+           JOIN core.membership_roles mr ON mr.membership_id = m.id
+           JOIN core.roles r ON r.id = mr.role_id
+          WHERE m.tenant_id = $1
+            AND m.user_id = $2
+            AND m.status = 'active'
+            AND m.deleted_at IS NULL
+            AND r.deleted_at IS NULL`,
+        [actor.tenantId, actor.userId],
+      );
+      const roles = new Set(roleRows.rows.map((row) => row.code));
+      const isCompanyAdmin =
+        Boolean(wide.rows[0]?.wide) || roles.has('company_admin');
+      const areaByRole: Record<string, string> = {
+        th_manager: 'th',
+        th_analyst: 'th',
+        hr_manager: 'th',
+        sst_manager: 'sst',
+        national_sst_coordinator: 'sst',
+        nm_manager: 'nm',
+        jr_manager: 'jr',
+      };
+      const allowedAreas = [
+        ...new Set(
+          [...roles]
+            .map((role) => areaByRole[role])
+            .filter((area): area is string => Boolean(area)),
+        ),
+      ];
+
       const params: unknown[] = [actor.tenantId];
       const where = ['c.tenant_id = $1', 'c.deleted_at IS NULL'];
+      if (!isCompanyAdmin) {
+        if (allowedAreas.length > 0) {
+          params.push(allowedAreas);
+          where.push(`c.responsible_area::text = ANY($${params.length}::text[])`);
+        } else if (actor.employeeId) {
+          params.push(actor.employeeId);
+          where.push(`c.employee_id = $${params.length}`);
+        } else {
+          where.push('1 = 0');
+        }
+      }
       if (filters.employeeId) {
         params.push(filters.employeeId);
         where.push(`c.employee_id = $${params.length}`);
@@ -126,6 +174,10 @@ export async function updateCompliance(
         fields.push(`status = 'valid'::app.compliance_status`);
       }
       if (input.notes !== undefined) { fields.push(`notes = $${i++}`); vals.push(input.notes); }
+      if (input.responsible_area !== undefined) {
+        fields.push(`responsible_area = $${i++}::app.compliance_area`);
+        vals.push(input.responsible_area);
+      }
       if (input.document_type !== undefined) { fields.push(`document_type = $${i++}::app.compliance_document_type`); vals.push(input.document_type); }
       if (fields.length === 0) throw new AppError('bad_request', 'Sin campos para actualizar', 400);
       vals.push(id, actor.tenantId);
@@ -137,6 +189,53 @@ export async function updateCompliance(
       if (r.rowCount === 0) throw new AppError('not_found', 'Documento no encontrado', 404);
       await refresh(client, actor.tenantId);
       return { id: r.rows[0].id };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+export async function uploadOwnCompliance(
+  pool: Pool,
+  actor: ComplianceActor,
+  id: string,
+  input: { file_path: string; issued_at?: string | null },
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      assertTenantStoragePath(actor.tenantId, input.file_path);
+      const own = await client.query<{ id: string }>(
+        `SELECT id FROM hr.employees
+          WHERE tenant_id = $1 AND user_id = $2 AND deleted_at IS NULL
+          ORDER BY created_at
+          LIMIT 1`,
+        [actor.tenantId, actor.userId],
+      );
+      const employee = own.rows[0];
+      if (!employee) {
+        throw new AppError(
+          'not_found',
+          'Tu usuario no está vinculado a un colaborador de la empresa',
+          404,
+        );
+      }
+      const updated = await client.query<{ id: string }>(
+        `UPDATE hr.document_compliance
+            SET file_path = $1,
+                issued_at = COALESCE($2::date, issued_at),
+                last_uploaded_at = now(),
+                updated_at = now()
+          WHERE id = $3
+            AND tenant_id = $4
+            AND employee_id = $5
+            AND deleted_at IS NULL
+          RETURNING id`,
+        [input.file_path, input.issued_at ?? null, id, actor.tenantId, employee.id],
+      );
+      if (updated.rowCount === 0) {
+        throw new AppError('not_found', 'Documento no encontrado', 404);
+      }
+      await refresh(client, actor.tenantId);
+      return { id: updated.rows[0]!.id };
     });
   } catch (e) { throw mapPostgresError(e); }
 }

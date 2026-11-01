@@ -40,6 +40,15 @@ export const updateComplianceSchema = createComplianceSchema.partial().omit({ em
 
 export type UpdateComplianceInput = z.infer<typeof updateComplianceSchema>;
 
+export const selfComplianceUploadSchema = z.object({
+  file_path: z.string().trim().min(1).max(600),
+  issued_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+});
+
+export type SelfComplianceUploadInput = z.infer<
+  typeof selfComplianceUploadSchema
+>;
+
 export const unlockComplianceSchema = z.object({
   expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   notes: z.string().trim().max(2000).nullable().optional(),

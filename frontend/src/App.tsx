@@ -121,8 +121,20 @@ export default function App() {
                 element={<TenantSociodemographicPage />}
               />
               <Route path="estabilidad-laboral" element={<TenantStabilityPage />} />
-              <Route path="vencimientos" element={<TenantCompliancePage />} />
               <Route path="afiliaciones" element={<TenantAffiliationsPage />} />
+            </Route>
+
+            <Route
+              element={
+                <RequirePermission
+                  extra={(context) =>
+                    Boolean(context.employee_id) ||
+                    context.permissions.includes('employee.read')
+                  }
+                />
+              }
+            >
+              <Route path="vencimientos" element={<TenantCompliancePage />} />
             </Route>
 
             <Route

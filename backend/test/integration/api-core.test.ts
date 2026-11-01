@@ -655,6 +655,60 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
       ),
     ).toBe(true);
 
+    const ownList = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/compliance',
+      200,
+      { token: employeeToken },
+    );
+    expect(ownList.body.items.length).toBeGreaterThan(0);
+    expect(
+      ownList.body.items.every(
+        (item: { employee_id: string }) => item.employee_id === employeeId,
+      ),
+    ).toBe(true);
+
+    const selfDocument = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/compliance',
+      201,
+      {
+        token: adminToken,
+        body: {
+          employee_id: employeeId,
+          document_type: 'certificate',
+          responsible_area: 'th',
+          is_required: false,
+          title: 'Documento para autoservicio',
+        },
+      },
+    );
+    const selfPath = `${h.tenantA.tenantId}/${secondSiteId}/${employeeId}/compliance/autoservicio.pdf`;
+    await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/compliance/${selfDocument.body.id}/self-upload`,
+      200,
+      {
+        token: employeeToken,
+        body: { file_path: selfPath, issued_at: dateOffset(0) },
+      },
+    );
+    const ownListAfterUpload = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/compliance',
+      200,
+      { token: employeeToken },
+    );
+    expect(
+      ownListAfterUpload.body.items.find(
+        (item: { id: string }) => item.id === selfDocument.body.id,
+      ).file_path,
+    ).toBe(selfPath);
+
     const updated = await expectStatus(
       h,
       'PATCH',

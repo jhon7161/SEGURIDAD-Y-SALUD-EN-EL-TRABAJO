@@ -12,6 +12,7 @@ import {
   useGetTenantSitesQuery,
   useUnlockComplianceMutation,
   useUpdateComplianceMutation,
+  useUploadOwnComplianceMutation,
   type ComplianceItem,
 } from '../api/tenantApi';
 
@@ -52,12 +53,21 @@ const emptyCreate = {
 
 export function TenantCompliancePage() {
   const context = useAppSelector((state) => state.auth.context);
+  const canManage =
+    (context?.permissions.includes('document.create') ?? false) &&
+    !context?.read_only;
+  const isSelfService = Boolean(context?.employee_id) && !canManage;
   const { data, isError } = useGetComplianceQuery();
-  const { data: employeesData } = useGetEmployeesQuery({});
+  const { data: employeesData } = useGetEmployeesQuery(
+    {},
+    { skip: !canManage },
+  );
   const { data: sitesData } = useGetTenantSitesQuery();
   const [createDoc, { isLoading: creating }] = useCreateComplianceMutation();
   const [updateDoc, { isLoading: updating }] = useUpdateComplianceMutation();
   const [unlockDoc, { isLoading: unlocking }] = useUnlockComplianceMutation();
+  const [uploadOwnCompliance, { isLoading: uploadingOwn }] =
+    useUploadOwnComplianceMutation();
   const [createUploadUrl] = useCreateUploadUrlMutation();
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -67,7 +77,13 @@ export function TenantCompliancePage() {
 
   const [editing, setEditing] = useState<ComplianceItem | null>(null);
   const [editExpires, setEditExpires] = useState('');
+  const [editArea, setEditArea] = useState('th');
   const [editFile, setEditFile] = useState<File | null>(null);
+
+  const [selfUploadItem, setSelfUploadItem] =
+    useState<ComplianceItem | null>(null);
+  const [selfUploadFile, setSelfUploadFile] = useState<File | null>(null);
+  const [selfUploadIssuedAt, setSelfUploadIssuedAt] = useState('');
 
   const [unlockItem, setUnlockItem] = useState<ComplianceItem | null>(null);
   const [unlockDate, setUnlockDate] = useState('');
@@ -78,9 +94,6 @@ export function TenantCompliancePage() {
   const [includeValid, setIncludeValid] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
-  const canManage =
-    (context?.permissions.includes('document.create') ?? false) &&
-    !context?.read_only;
   const employees = employeesData?.items ?? [];
   const sites = sitesData?.items ?? [];
   const employeeById = useMemo(
@@ -172,6 +185,7 @@ export function TenantCompliancePage() {
         id: editing.id,
         file_path: path,
         expires_at: editExpires || null,
+        responsible_area: editArea,
       }).unwrap();
       setEditing(null);
       setEditFile(null);
@@ -212,15 +226,49 @@ export function TenantCompliancePage() {
     }
   }
 
+  async function handleSelfUpload(event: React.FormEvent) {
+    event.preventDefault();
+    if (!selfUploadItem) return;
+    if (!selfUploadFile) {
+      setError('Selecciona el PDF del documento.');
+      return;
+    }
+    if (selfUploadFile.type !== 'application/pdf') {
+      setError('El documento debe ser un PDF.');
+      return;
+    }
+    setError(null);
+    try {
+      const path = await uploadPdf(
+        'compliance',
+        selfUploadItem.employee_id,
+        selfUploadFile,
+      );
+      await uploadOwnCompliance({
+        id: selfUploadItem.id,
+        file_path: path,
+        issued_at: selfUploadIssuedAt || null,
+      }).unwrap();
+      setSelfUploadItem(null);
+      setSelfUploadFile(null);
+      setSelfUploadIssuedAt('');
+    } catch (err) {
+      setError(queryErrorMessage(err, 'No se pudo subir el documento.'));
+    }
+  }
+
   return (
     <section className="panel panel--module">
       <div className="panel-header">
         <div>
-          <span className="module-chip">TH · Vencimientos</span>
-          <h2>Documentos y cronómetros</h2>
+          <span className="module-chip">
+            {isSelfService ? 'Mi espacio' : 'TH · Vencimientos'}
+          </span>
+          <h2>{isSelfService ? 'Mis documentos' : 'Documentos y cronómetros'}</h2>
           <p>
-            Contratos, compromisos, exámenes, cursos y vacunas. El cronómetro
-            controla el vencimiento, la gracia de 30 días y el bloqueo de turnos.
+            {isSelfService
+              ? 'Aquí aparecen únicamente los documentos que debes subir o actualizar.'
+              : 'Contratos, compromisos, exámenes, cursos y vacunas. El cronómetro controla el vencimiento, la gracia de 30 días y el bloqueo de turnos. Cada documento se puede delegar al área responsable.'}
           </p>
         </div>
         {canManage && (
@@ -317,9 +365,17 @@ export function TenantCompliancePage() {
               key={item.id}
               item={item}
               canManage={canManage}
+              canUpload={canManage || isSelfService}
               onUpload={(doc) => {
+                if (!canManage) {
+                  setSelfUploadItem(doc);
+                  setSelfUploadFile(null);
+                  setSelfUploadIssuedAt(doc.issued_at ?? '');
+                  return;
+                }
                 setEditing(doc);
                 setEditExpires(doc.expires_at ?? '');
+                setEditArea(doc.responsible_area);
                 setEditFile(null);
               }}
               onUnlock={(doc) => {
@@ -403,6 +459,22 @@ export function TenantCompliancePage() {
           <label className="field"><span>Nuevo vencimiento</span>
             <input className="input" type="date" value={editExpires} onChange={(e) => setEditExpires(e.target.value)} />
           </label>
+          <label className="field"><span>Área responsable</span>
+            <select
+              className="input"
+              value={editArea}
+              onChange={(event) => setEditArea(event.target.value)}
+            >
+              <option value="th">TH · Talento Humano</option>
+              <option value="sst">SST · Seguridad y Salud</option>
+              <option value="nm">NM · Nómina</option>
+              <option value="jr">JR · Jurídica</option>
+            </select>
+            <span className="field-hint">
+              El coordinador de esta área será quien vea y gestione el
+              documento.
+            </span>
+          </label>
           <label className="field"><span>PDF actualizado</span>
             <input className="input" type="file" accept="application/pdf" onChange={(e) => setEditFile(e.target.files?.[0] ?? null)} />
           </label>
@@ -410,6 +482,64 @@ export function TenantCompliancePage() {
             <button type="button" className="button button--ghost" onClick={() => setEditing(null)}>Cancelar</button>
             <button type="submit" className="button button--primary" disabled={updating}>
               {updating ? 'Guardando…' : 'Guardar actualización'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(selfUploadItem)}
+        title="Subir mi documento"
+        onClose={() => {
+          setSelfUploadItem(null);
+          setSelfUploadFile(null);
+          setSelfUploadIssuedAt('');
+        }}
+      >
+        <form className="form-section" onSubmit={handleSelfUpload}>
+          <p className="form-note">
+            {selfUploadItem?.title} · {selfUploadItem?.employee_name}
+          </p>
+          <label className="field">
+            <span>PDF del documento *</span>
+            <input
+              className="input"
+              type="file"
+              accept="application/pdf"
+              onChange={(event) =>
+                setSelfUploadFile(event.target.files?.[0] ?? null)
+              }
+              required
+            />
+          </label>
+          <label className="field">
+            <span>Fecha del documento</span>
+            <input
+              className="input"
+              type="date"
+              value={selfUploadIssuedAt}
+              max={new Date().toISOString().slice(0, 10)}
+              onChange={(event) => setSelfUploadIssuedAt(event.target.value)}
+            />
+          </label>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => {
+                setSelfUploadItem(null);
+                setSelfUploadFile(null);
+                setSelfUploadIssuedAt('');
+              }}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="button button--primary"
+              disabled={uploadingOwn}
+            >
+              {uploadingOwn ? 'Subiendo…' : 'Subir documento'}
             </button>
           </div>
         </form>

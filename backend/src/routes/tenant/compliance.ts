@@ -3,12 +3,14 @@ import {
   createCompliance,
   listCompliance,
   unlockCompliance,
+  uploadOwnCompliance,
   updateCompliance,
 } from '../../modules/tenant/compliance/service.js';
 import {
   complianceListQuerySchema,
   complianceParamsSchema,
   createComplianceSchema,
+  selfComplianceUploadSchema,
   unlockComplianceSchema,
   updateComplianceSchema,
 } from '../../modules/tenant/compliance/schemas.js';
@@ -39,15 +41,24 @@ import {
   shiftTemplateSchema,
   shiftsQuerySchema,
 } from '../../modules/tenant/shifts/schemas.js';
-import { tenantContext, tenantDbGuard } from './guards.js';
+import {
+  tenantContext,
+  tenantDbGuard,
+  tenantSessionGuard,
+} from './guards.js';
 
 const complianceRoutes: FastifyPluginAsync = async (app) => {
-  app.get('/compliance', tenantDbGuard('employee.read'), async (request, reply) => {
+  app.get('/compliance', tenantSessionGuard(), async (request, reply) => {
     const ctx = tenantContext(request);
     const query = complianceListQuerySchema.parse(request.query);
     const result = await listCompliance(
       app.db,
-      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+      {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        requestId: ctx.requestId,
+        employeeId: ctx.employeeId,
+      },
       { employeeId: query.employee_id, status: query.status },
     );
     return reply.send(result);
@@ -76,6 +87,28 @@ const complianceRoutes: FastifyPluginAsync = async (app) => {
     );
     return reply.send(result);
   });
+
+  app.post(
+    '/compliance/:id/self-upload',
+    tenantSessionGuard(),
+    async (request, reply) => {
+      const params = complianceParamsSchema.parse(request.params);
+      const input = selfComplianceUploadSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await uploadOwnCompliance(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.id,
+        input,
+      );
+      return reply.send(result);
+    },
+  );
 
   app.post('/compliance/:id/unlock', tenantDbGuard('document.create'), async (request, reply) => {
     const params = complianceParamsSchema.parse(request.params);
