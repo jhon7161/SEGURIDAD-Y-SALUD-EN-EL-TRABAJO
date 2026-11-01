@@ -5,8 +5,11 @@ import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { isColombianHoliday, isColombianSunday } from './holidays.js';
 import type {
   AdministrativeFillInput,
+  ShiftAreaSequenceFillInput,
   ShiftAssignmentInput,
   ShiftGroupAssignInput,
+  ShiftGroupUpdateInput,
+  ShiftPublicationInput,
   ShiftSequenceFillInput,
   ShiftSettingsInput,
   ShiftTemplateInput,
@@ -178,12 +181,14 @@ interface ShiftGridRow {
   group_id: string | null;
   group_code: string | null;
   group_name: string | null;
+  rotation_start_date: string | null;
   contract_end_date: string | null;
   contract_days_remaining: number | null;
   contract_state: string;
   contract_blocked: boolean;
   shift_ready: boolean;
   shift_blockers: ShiftReadinessBlocker[];
+  published_at: string | null;
   cells: ShiftGridCell[];
 }
 
@@ -246,6 +251,22 @@ function dayDiff(from: string, to: string): number {
   const end = Date.parse(`${to}T00:00:00Z`);
   if (!Number.isFinite(start) || !Number.isFinite(end)) return 1;
   return Math.floor((end - start) / 86_400_000) + 1;
+}
+
+function dayOffset(from: string, to: string): number {
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const end = Date.parse(`${to}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return 0;
+  return Math.floor((end - start) / 86_400_000);
+}
+
+function positiveModulo(value: number, divisor: number): number {
+  if (divisor <= 0) return 0;
+  return ((value % divisor) + divisor) % divisor;
+}
+
+function monthStart(month: string): string {
+  return `${month}-01`;
 }
 
 async function ensureSettings(
@@ -1274,17 +1295,263 @@ export async function assignShiftGroup(
         throw new AppError('not_found', 'Grupo de turno no encontrado', 404);
       }
       await client.query(
-        `INSERT INTO nm.shift_group_members (tenant_id, group_id, employee_id)
-         VALUES ($1,$2,$3)
+        `INSERT INTO nm.shift_group_members
+           (tenant_id, group_id, employee_id, rotation_start_date)
+         VALUES ($1, $2, $3, coalesce($4::date, date_trunc('month', current_date)::date))
          ON CONFLICT (tenant_id, employee_id) DO UPDATE
-           SET group_id = EXCLUDED.group_id`,
-        [actor.tenantId, input.group_id, input.employee_id],
+           SET group_id = EXCLUDED.group_id,
+               rotation_start_date = EXCLUDED.rotation_start_date`,
+        [
+          actor.tenantId,
+          input.group_id,
+          input.employee_id,
+          input.rotation_start_date ?? null,
+        ],
       );
       return { ok: true };
     });
   } catch (error) {
     throw mapPostgresError(error);
   }
+}
+
+interface ShiftGroupSequenceRow {
+  id: string;
+  code: string;
+  sequence: string;
+  start_offset: number;
+}
+
+async function clearEmployeePublication(
+  client: PoolClient,
+  tenantId: string,
+  employeeId: string,
+  month: string,
+): Promise<void> {
+  await client.query(
+    `DELETE FROM nm.shift_board_publications p
+      USING hr.employees e
+      WHERE p.tenant_id = $1
+        AND p.month = $2::date
+        AND e.id = $3
+        AND e.tenant_id = p.tenant_id
+        AND (
+          (p.scope = 'employee' AND p.employee_id = e.id)
+          OR (p.scope = 'area' AND p.area_id = e.area_id)
+        )`,
+    [tenantId, monthStart(month), employeeId],
+  );
+}
+
+async function loadSequenceGroup(
+  client: PoolClient,
+  tenantId: string,
+  employeeId: string,
+  groupId?: string,
+): Promise<ShiftGroupSequenceRow> {
+  const result = groupId
+    ? await client.query<ShiftGroupSequenceRow>(
+        `SELECT id, code, sequence, start_offset
+           FROM nm.shift_groups
+          WHERE id = $1 AND tenant_id = $2`,
+        [groupId, tenantId],
+      )
+    : await client.query<ShiftGroupSequenceRow>(
+        `SELECT g.id, g.code, g.sequence, g.start_offset
+           FROM nm.shift_group_members gm
+           JOIN nm.shift_groups g ON g.id = gm.group_id
+          WHERE gm.tenant_id = $1 AND gm.employee_id = $2`,
+        [tenantId, employeeId],
+      );
+  const group = result.rows[0];
+  if (!group) {
+    throw new AppError(
+      'bad_request',
+      'Asigna primero el colaborador a un grupo de rotación',
+      400,
+    );
+  }
+  return group;
+}
+
+async function fillEmployeeSequence(
+  client: PoolClient,
+  actor: ShiftActor,
+  employeeId: string,
+  month: string,
+  options: {
+    groupId?: string;
+    replaceGenerated: boolean;
+  },
+) {
+  await assertContractNotBlocked(client, employeeId);
+  await assertEmployeeShiftReady(client, actor.tenantId, employeeId);
+
+  const group = await loadSequenceGroup(
+    client,
+    actor.tenantId,
+    employeeId,
+    options.groupId,
+  );
+  const anchorResult = await client.query<{ rotation_start_date: string | null }>(
+    `SELECT rotation_start_date::text
+       FROM nm.shift_group_members
+      WHERE tenant_id = $1 AND employee_id = $2
+      LIMIT 1`,
+    [actor.tenantId, employeeId],
+  );
+  const anchor =
+    anchorResult.rows[0]?.rotation_start_date ?? monthStart(month);
+  const { start, end, days } = monthBounds(month);
+  const templates = await client.query<{
+    id: string;
+    code: string;
+    start_time: string;
+    end_time: string;
+    break_minutes: number;
+    hours: number;
+    kind: string;
+  }>(
+    `SELECT id, code, start_time::text, end_time::text, break_minutes,
+            hours::float8, kind
+       FROM nm.shift_templates
+      WHERE tenant_id = $1
+        AND code = ANY($2::text[])
+        AND deleted_at IS NULL
+        AND is_active`,
+    [actor.tenantId, ['OFICINA-6H', 'OFICINA-6H-T', 'OFICINA-12H-N']],
+  );
+  const templateByCode = new Map(templates.rows.map((row) => [row.code, row]));
+
+  const absences = await client.query<{
+    start_date: string;
+    end_date: string | null;
+  }>(
+    `SELECT start_date::text, end_date::text
+       FROM hr.employee_requests
+      WHERE tenant_id = $1
+        AND employee_id = $2
+        AND deleted_at IS NULL
+        AND status = 'approved'
+        AND request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso')
+        AND start_date <= $4::date
+        AND COALESCE(end_date, start_date) >= $3::date`,
+    [actor.tenantId, employeeId, start, end],
+  );
+  const absenceDates = new Set<string>();
+  for (const absence of absences.rows) {
+    const absenceStart = absence.start_date;
+    const absenceEnd = absence.end_date ?? absence.start_date;
+    for (const date of days) {
+      if (date >= absenceStart && date <= absenceEnd) {
+        absenceDates.add(date);
+      }
+    }
+  }
+
+  let replaced = 0;
+  if (options.replaceGenerated) {
+    const deleted = await client.query(
+      `UPDATE nm.shift_assignments
+          SET deleted_at = now(), updated_at = now()
+        WHERE tenant_id = $1
+          AND employee_id = $2
+          AND shift_date BETWEEN $3::date AND $4::date
+          AND deleted_at IS NULL
+          AND is_additional = false
+          AND (
+            notes LIKE 'Secuencia %'
+            OR notes LIKE 'Administrativo %'
+          )`,
+      [actor.tenantId, employeeId, start, end],
+    );
+    replaced = deleted.rowCount ?? 0;
+  }
+
+  const existing = await client.query<{ shift_date: string }>(
+    `SELECT shift_date::text
+       FROM nm.shift_assignments
+      WHERE tenant_id = $1
+        AND employee_id = $2
+        AND shift_date BETWEEN $3::date AND $4::date
+        AND deleted_at IS NULL
+        AND is_additional = false`,
+    [actor.tenantId, employeeId, start, end],
+  );
+  const existingDates = new Set(existing.rows.map((row) => row.shift_date));
+  const sequence = group.sequence
+    .split(',')
+    .map((code) => code.trim().toUpperCase())
+    .filter(Boolean);
+
+  let created = 0;
+  let skipped = 0;
+  for (const date of days) {
+    if (absenceDates.has(date) || existingDates.has(date)) {
+      skipped += 1;
+      continue;
+    }
+    const code =
+      sequence[
+        positiveModulo(
+          dayOffset(anchor, date) + group.start_offset,
+          sequence.length,
+        )
+      ];
+    if (!code || code === 'L') {
+      skipped += 1;
+      continue;
+    }
+    const templateCode = templateCodeForSequence(code);
+    const template = templateCode ? templateByCode.get(templateCode) : null;
+    if (!template) {
+      skipped += 1;
+      continue;
+    }
+    const hours = calculateHours(
+      template.start_time.slice(0, 5),
+      template.end_time.slice(0, 5),
+      template.break_minutes,
+    );
+    const inserted = await client.query(
+      `INSERT INTO nm.shift_assignments
+         (tenant_id, employee_id, shift_date, start_time, end_time,
+          status, notes, template_id, hours, break_minutes, shift_kind,
+          created_by)
+       VALUES ($1,$2,$3::date,$4::time,$5::time,'scheduled',$6,$7,$8,$9,'oficina',$10)
+       ON CONFLICT DO NOTHING`,
+      [
+        actor.tenantId,
+        employeeId,
+        date,
+        template.start_time.slice(0, 5),
+        template.end_time.slice(0, 5),
+        `Secuencia ${group.code} ${month}`,
+        template.id,
+        hours,
+        template.break_minutes,
+        actor.userId,
+      ],
+    );
+    if (inserted.rowCount) {
+      created += 1;
+    } else {
+      skipped += 1;
+    }
+  }
+
+  if (created > 0 || replaced > 0) {
+    await clearEmployeePublication(client, actor.tenantId, employeeId, month);
+  }
+
+  return {
+    group: group.code,
+    created,
+    skipped,
+    replaced,
+    days: days.length,
+    anchor,
+  };
 }
 
 export async function fillShiftSequence(
@@ -1297,158 +1564,190 @@ export async function fillShiftSequence(
       await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
       await ensureGroups(client, actor.tenantId);
       await ensureTemplates(client, actor.tenantId, actor.userId);
-      await assertContractNotBlocked(client, input.employee_id);
-      await assertEmployeeShiftReady(client, actor.tenantId, input.employee_id);
+      return fillEmployeeSequence(
+        client,
+        actor,
+        input.employee_id,
+        input.month,
+        {
+          groupId: input.group_id,
+          replaceGenerated: input.replace_generated,
+        },
+      );
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
 
-      const groupResult = input.group_id
-        ? await client.query<{
-            id: string;
-            code: string;
-            sequence: string;
-            start_offset: number;
-          }>(
-            `SELECT id, code, sequence, start_offset
-               FROM nm.shift_groups
-              WHERE id = $1 AND tenant_id = $2`,
-            [input.group_id, actor.tenantId],
-          )
-        : await client.query<{
-            id: string;
-            code: string;
-            sequence: string;
-            start_offset: number;
-          }>(
-            `SELECT g.id, g.code, g.sequence, g.start_offset
-               FROM nm.shift_group_members gm
-               JOIN nm.shift_groups g ON g.id = gm.group_id
-              WHERE gm.tenant_id = $1 AND gm.employee_id = $2`,
-            [actor.tenantId, input.employee_id],
-          );
-      const group = groupResult.rows[0];
-      if (!group) {
-        throw new AppError(
-          'bad_request',
-          'Asigna primero el colaborador a un grupo de rotación',
-          400,
-        );
+export async function fillAreaShiftSequences(
+  pool: Pool,
+  actor: ShiftActor,
+  input: ShiftAreaSequenceFillInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
+      await ensureGroups(client, actor.tenantId);
+      await ensureTemplates(client, actor.tenantId, actor.userId);
+      const area = await client.query<{ id: string }>(
+        `SELECT id FROM core.areas
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [input.area_id, actor.tenantId],
+      );
+      if (area.rowCount === 0) {
+        throw new AppError('not_found', 'Área no encontrada', 404);
       }
 
-      const { start, end, days } = monthBounds(input.month);
-      const templates = await client.query<{
-        id: string;
-        code: string;
-        start_time: string;
-        end_time: string;
-        break_minutes: number;
-        hours: number;
-        kind: string;
-      }>(
-        `SELECT id, code, start_time::text, end_time::text, break_minutes,
-                hours::float8, kind
-           FROM nm.shift_templates
-          WHERE tenant_id = $1
-            AND code = ANY($2::text[])
-            AND deleted_at IS NULL
-            AND is_active`,
-        [actor.tenantId, ['OFICINA-6H', 'OFICINA-6H-T', 'OFICINA-12H-N']],
+      const employees = await client.query<{ id: string }>(
+        `SELECT e.id
+           FROM hr.employees e
+           JOIN nm.shift_group_members gm
+             ON gm.employee_id = e.id AND gm.tenant_id = e.tenant_id
+          WHERE e.tenant_id = $1
+            AND e.area_id = $2
+            AND e.deleted_at IS NULL
+            AND e.employment_status NOT IN ('terminated', 'inactive')
+            AND (app.employee_shift_readiness(e.tenant_id, e.id)->>'ready')::boolean
+            AND NOT app.employee_contract_blocked(e.id)
+          ORDER BY e.first_name, e.last_name`,
+        [actor.tenantId, input.area_id],
       );
-      const templateByCode = new Map(templates.rows.map((row) => [row.code, row]));
-
-      const absences = await client.query<{ start_date: string; end_date: string | null }>(
-        `SELECT start_date::text, end_date::text
-           FROM hr.employee_requests
-          WHERE tenant_id = $1
-            AND employee_id = $2
-            AND deleted_at IS NULL
-            AND status = 'approved'
-            AND request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso')
-            AND start_date <= $4::date
-            AND COALESCE(end_date, start_date) >= $3::date`,
-        [actor.tenantId, input.employee_id, start, end],
-      );
-      const absenceDates = new Set<string>();
-      for (const absence of absences.rows) {
-        const absenceStart = absence.start_date;
-        const absenceEnd = absence.end_date ?? absence.start_date;
-        for (const date of days) {
-          if (date >= absenceStart && date <= absenceEnd) {
-            absenceDates.add(date);
-          }
-        }
-      }
-
-      const existing = await client.query<{ shift_date: string }>(
-        `SELECT shift_date::text
-           FROM nm.shift_assignments
-          WHERE tenant_id = $1
-            AND employee_id = $2
-            AND shift_date BETWEEN $3::date AND $4::date
-            AND deleted_at IS NULL
-            AND is_additional = false`,
-        [actor.tenantId, input.employee_id, start, end],
-      );
-      const existingDates = new Set(existing.rows.map((row) => row.shift_date));
-      const sequence = group.sequence
-        .split(',')
-        .map((code) => code.trim().toUpperCase())
-        .filter(Boolean);
 
       let created = 0;
       let skipped = 0;
-      for (let index = 0; index < days.length; index += 1) {
-        const date = days[index]!;
-        if (absenceDates.has(date) || existingDates.has(date)) {
-          skipped += 1;
-          continue;
-        }
-        const code = sequence[(index + group.start_offset) % sequence.length];
-        if (!code || code === 'L') {
-          skipped += 1;
-          continue;
-        }
-        const templateCode = templateCodeForSequence(code);
-        const template = templateCode ? templateByCode.get(templateCode) : null;
-        if (!template) {
-          skipped += 1;
-          continue;
-        }
-        const hours = calculateHours(
-          template.start_time.slice(0, 5),
-          template.end_time.slice(0, 5),
-          template.break_minutes,
+      let replaced = 0;
+      for (const employee of employees.rows) {
+        const result = await fillEmployeeSequence(
+          client,
+          actor,
+          employee.id,
+          input.month,
+          { replaceGenerated: input.replace_generated },
         );
-        const inserted = await client.query(
-          `INSERT INTO nm.shift_assignments
-             (tenant_id, employee_id, shift_date, start_time, end_time,
-              status, notes, template_id, hours, break_minutes, shift_kind,
-              created_by)
-           VALUES ($1,$2,$3::date,$4::time,$5::time,'scheduled',$6,$7,$8,$9,'oficina',$10)
-           ON CONFLICT DO NOTHING`,
-          [
-            actor.tenantId,
-            input.employee_id,
-            date,
-            template.start_time.slice(0, 5),
-            template.end_time.slice(0, 5),
-            `Secuencia ${group.code} ${input.month}`,
-            template.id,
-            hours,
-            template.break_minutes,
-            actor.userId,
-          ],
-        );
-        if (inserted.rowCount) {
-          created += 1;
-        } else {
-          skipped += 1;
-        }
+        created += result.created;
+        skipped += result.skipped;
+        replaced += result.replaced;
       }
 
       return {
-        group: group.code,
+        area_id: input.area_id,
+        month: input.month,
+        employees: employees.rows.length,
         created,
         skipped,
-        days: days.length,
+        replaced,
+      };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function updateShiftGroup(
+  pool: Pool,
+  actor: ShiftActor,
+  groupId: string,
+  input: ShiftGroupUpdateInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
+      const updated = await client.query<ShiftGroupSequenceRow>(
+        `UPDATE nm.shift_groups
+            SET name = coalesce($1, name),
+                sequence = coalesce($2, sequence),
+                start_offset = coalesce($3, start_offset),
+                updated_at = now()
+          WHERE id = $4 AND tenant_id = $5
+          RETURNING id, code, sequence, start_offset`,
+        [
+          input.name ?? null,
+          input.sequence ?? null,
+          input.start_offset ?? null,
+          groupId,
+          actor.tenantId,
+        ],
+      );
+      const group = updated.rows[0];
+      if (!group) {
+        throw new AppError('not_found', 'Grupo de turno no encontrado', 404);
+      }
+      return group;
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function publishShiftBoard(
+  pool: Pool,
+  actor: ShiftActor,
+  input: ShiftPublicationInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
+      if (input.employee_id) {
+        const employee = await client.query<{ id: string }>(
+          `SELECT id FROM hr.employees
+            WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+          [input.employee_id, actor.tenantId],
+        );
+        if (employee.rowCount === 0) {
+          throw new AppError('not_found', 'Colaborador no encontrado', 404);
+        }
+      } else if (input.area_id) {
+        const area = await client.query<{ id: string }>(
+          `SELECT id FROM core.areas
+            WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+          [input.area_id, actor.tenantId],
+        );
+        if (area.rowCount === 0) {
+          throw new AppError('not_found', 'Área no encontrada', 404);
+        }
+      }
+
+      const scope = input.employee_id ? 'employee' : 'area';
+      await client.query(
+        `DELETE FROM nm.shift_board_publications
+          WHERE tenant_id = $1
+            AND month = $2::date
+            AND (
+              (scope = 'employee' AND employee_id = $3)
+              OR (scope = 'area' AND area_id = $4)
+            )`,
+        [
+          actor.tenantId,
+          monthStart(input.month),
+          input.employee_id ?? null,
+          input.area_id ?? null,
+        ],
+      );
+      const inserted = await client.query<{
+        id: string;
+        published_at: string;
+      }>(
+        `INSERT INTO nm.shift_board_publications
+           (tenant_id, month, scope, employee_id, area_id, published_by)
+         VALUES ($1, $2::date, $3, $4, $5, $6)
+         RETURNING id, published_at::text`,
+        [
+          actor.tenantId,
+          monthStart(input.month),
+          scope,
+          input.employee_id ?? null,
+          input.area_id ?? null,
+          actor.userId,
+        ],
+      );
+      return {
+        id: inserted.rows[0]!.id,
+        scope,
+        month: input.month,
+        employee_id: input.employee_id ?? null,
+        area_id: input.area_id ?? null,
+        published_at: inserted.rows[0]!.published_at,
       };
     });
   } catch (error) {
@@ -1534,6 +1833,25 @@ export async function fillAdministrativeMonth(
         }
       }
 
+      let replaced = 0;
+      if (input.replace_generated) {
+        const deleted = await client.query(
+          `UPDATE nm.shift_assignments
+              SET deleted_at = now(), updated_at = now()
+            WHERE tenant_id = $1
+              AND employee_id = $2
+              AND shift_date BETWEEN $3::date AND $4::date
+              AND deleted_at IS NULL
+              AND is_additional = false
+              AND (
+                notes LIKE 'Secuencia %'
+                OR notes LIKE 'Administrativo %'
+              )`,
+          [actor.tenantId, input.employee_id, start, end],
+        );
+        replaced = deleted.rowCount ?? 0;
+      }
+
       const existing = await client.query<{ shift_date: string }>(
         `SELECT shift_date::text
            FROM nm.shift_assignments
@@ -1595,10 +1913,20 @@ export async function fillAdministrativeMonth(
         }
       }
 
+      if (created > 0 || replaced > 0) {
+        await clearEmployeePublication(
+          client,
+          actor.tenantId,
+          input.employee_id,
+          input.month,
+        );
+      }
+
       return {
         template: 'ADMIN-8H',
         created,
         skipped,
+        replaced,
         days: days.length,
       };
     });
@@ -1892,11 +2220,13 @@ export async function getShiftGrid(
       const employees = await client.query<{
         employee_id: string;
         employee_name: string;
+        area_id: string | null;
         position_name: string | null;
         job_profile_name: string | null;
         group_id: string | null;
         group_code: string | null;
         group_name: string | null;
+        rotation_start_date: string | null;
         contract_end_date: string | null;
         contract_days_remaining: number | null;
         contract_state: string;
@@ -1906,9 +2236,11 @@ export async function getShiftGrid(
       }>(
         `SELECT e.id AS employee_id,
                 trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
+                e.area_id,
                 p.name AS position_name,
                 jp.name AS job_profile_name,
                 g.id AS group_id, g.code AS group_code, g.name AS group_name,
+                gm.rotation_start_date::text AS rotation_start_date,
                 contract.end_date::text AS contract_end_date,
                 (contract.end_date - current_date)::int AS contract_days_remaining,
                 CASE
@@ -2025,6 +2357,31 @@ export async function getShiftGrid(
         [actor.tenantId, start, end, areaId ?? null],
       );
 
+      const publications = await client.query<{
+        scope: string;
+        employee_id: string | null;
+        area_id: string | null;
+        published_at: string;
+      }>(
+        `SELECT scope, employee_id, area_id, published_at::text
+           FROM nm.shift_board_publications
+          WHERE tenant_id = $1
+            AND month = $2::date`,
+        [actor.tenantId, monthStart(month)],
+      );
+      const employeePublications = new Map<string, string>();
+      const areaPublications = new Map<string, string>();
+      for (const publication of publications.rows) {
+        if (publication.scope === 'employee' && publication.employee_id) {
+          employeePublications.set(
+            publication.employee_id,
+            publication.published_at,
+          );
+        } else if (publication.area_id) {
+          areaPublications.set(publication.area_id, publication.published_at);
+        }
+      }
+
       const shiftsByEmployeeDate = new Map<string, typeof shifts.rows>();
       for (const shift of shifts.rows) {
         const key = `${shift.employee_id}|${shift.shift_date}`;
@@ -2115,12 +2472,18 @@ export async function getShiftGrid(
           group_id: employee.group_id,
           group_code: employee.group_code,
           group_name: employee.group_name,
+          rotation_start_date: employee.rotation_start_date,
           contract_end_date: employee.contract_end_date,
           contract_days_remaining: employee.contract_days_remaining,
           contract_state: employee.contract_state,
           contract_blocked: employee.contract_blocked,
           shift_ready: employee.shift_ready,
           shift_blockers: employee.shift_blockers,
+          published_at:
+            employeePublications.get(employee.employee_id) ??
+            (employee.area_id
+              ? areaPublications.get(employee.area_id) ?? null
+              : null),
           cells,
         };
       });
@@ -2128,6 +2491,9 @@ export async function getShiftGrid(
       return {
         month,
         days,
+        area_published_at: areaId
+          ? areaPublications.get(areaId) ?? null
+          : null,
         groups: (
           await client.query<ShiftGroupRow>(
             `SELECT g.id, g.code, g.name, g.sequence, g.start_offset, g.color,

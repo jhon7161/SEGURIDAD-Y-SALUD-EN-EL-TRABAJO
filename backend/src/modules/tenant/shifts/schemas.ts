@@ -109,23 +109,77 @@ export const shiftGroupAutoAssignSchema = z.object({
 export const shiftGroupAssignSchema = z.object({
   employee_id: z.string().uuid(),
   group_id: z.string().uuid(),
+  rotation_start_date: dateSchema.optional(),
 });
 
 export type ShiftGroupAssignInput = z.infer<typeof shiftGroupAssignSchema>;
+
+export const shiftGroupParamsSchema = z.object({ id: z.string().uuid() });
+
+export const shiftGroupUpdateSchema = z
+  .object({
+    name: z.string().trim().min(3).max(120).optional(),
+    sequence: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(
+        /^[MTNL](,[MTNL])*$/,
+        'Usa códigos M, T, N o L separados por coma',
+      )
+      .refine(
+        (value) => value.split(',').some((code) => code !== 'L'),
+        'La secuencia debe incluir al menos un turno M, T o N',
+      )
+      .optional(),
+    start_offset: z.coerce.number().int().min(0).max(20).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, {
+    message: 'Envía al menos un campo para actualizar',
+  });
+
+export type ShiftGroupUpdateInput = z.infer<typeof shiftGroupUpdateSchema>;
 
 export const shiftSequenceFillSchema = z.object({
   employee_id: z.string().uuid(),
   month: z.string().regex(/^\d{4}-\d{2}$/),
   group_id: z.string().uuid().optional(),
+  replace_generated: z.boolean().default(false),
 });
 
 export type ShiftSequenceFillInput = z.infer<
   typeof shiftSequenceFillSchema
 >;
 
+export const shiftAreaSequenceFillSchema = z.object({
+  area_id: z.string().uuid(),
+  month: z.string().regex(/^\d{4}-\d{2}$/),
+  replace_generated: z.boolean().default(true),
+});
+
+export type ShiftAreaSequenceFillInput = z.infer<
+  typeof shiftAreaSequenceFillSchema
+>;
+
+export const shiftPublicationSchema = z
+  .object({
+    month: z.string().regex(/^\d{4}-\d{2}$/),
+    employee_id: z.string().uuid().optional(),
+    area_id: z.string().uuid().optional(),
+  })
+  .refine(
+    (value) => Boolean(value.employee_id) !== Boolean(value.area_id),
+    {
+      message: 'Selecciona un colaborador o un área, no ambos',
+    },
+  );
+
+export type ShiftPublicationInput = z.infer<typeof shiftPublicationSchema>;
+
 export const administrativeFillSchema = z.object({
   employee_id: z.string().uuid(),
   month: z.string().regex(/^\d{4}-\d{2}$/),
+  replace_generated: z.boolean().default(false),
 });
 
 export type AdministrativeFillInput = z.infer<typeof administrativeFillSchema>;

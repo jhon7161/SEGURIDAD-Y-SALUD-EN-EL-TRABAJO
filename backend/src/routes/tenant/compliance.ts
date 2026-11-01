@@ -20,6 +20,7 @@ import {
   autoAssignShiftGroups,
   createShiftTemplate,
   fillAdministrativeMonth,
+  fillAreaShiftSequences,
   fillShiftSequence,
   getEmployeeSettlement,
   getShiftGrid,
@@ -27,15 +28,21 @@ import {
   listShiftBoard,
   listShiftGroups,
   listShiftTemplates,
+  publishShiftBoard,
+  updateShiftGroup,
   updateShiftSettings,
 } from '../../modules/tenant/shifts/service.js';
 import {
   administrativeFillSchema,
   employeeSettlementQuerySchema,
+  shiftAreaSequenceFillSchema,
   shiftAssignmentSchema,
   shiftGridQuerySchema,
   shiftGroupAssignSchema,
   shiftGroupAutoAssignSchema,
+  shiftGroupParamsSchema,
+  shiftGroupUpdateSchema,
+  shiftPublicationSchema,
   shiftSequenceFillSchema,
   shiftSettingsSchema,
   shiftTemplateSchema,
@@ -197,6 +204,23 @@ const complianceRoutes: FastifyPluginAsync = async (app) => {
     return reply.send(result);
   });
 
+  app.patch(
+    '/nm/shift-groups/:id',
+    tenantDbGuard('nm.shift.manage'),
+    async (request, reply) => {
+      const params = shiftGroupParamsSchema.parse(request.params);
+      const input = shiftGroupUpdateSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await updateShiftGroup(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+        input,
+      );
+      return reply.send(result);
+    },
+  );
+
   app.get('/nm/shifts/settlement', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
     const query = employeeSettlementQuerySchema.parse(request.query);
     const ctx = tenantContext(request);
@@ -243,6 +267,36 @@ const complianceRoutes: FastifyPluginAsync = async (app) => {
     );
     return reply.send(result);
   });
+
+  app.post(
+    '/nm/shifts/fill-area',
+    tenantDbGuard('nm.shift.manage'),
+    async (request, reply) => {
+      const input = shiftAreaSequenceFillSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await fillAreaShiftSequences(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        input,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.post(
+    '/nm/shifts/publish',
+    tenantDbGuard('nm.shift.manage'),
+    async (request, reply) => {
+      const input = shiftPublicationSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await publishShiftBoard(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        input,
+      );
+      return reply.status(201).send(result);
+    },
+  );
 
   app.get('/nm/shifts', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
     const ctx = tenantContext(request);

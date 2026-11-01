@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
+import { Modal } from '../../components/Modal';
 import { EmployeeSettlementDialog } from './EmployeeSettlementDialog';
 import {
   useAssignShiftGroupMutation,
   useAssignShiftMutation,
   useAutoAssignShiftGroupsMutation,
   useFillAdministrativeMonthMutation,
+  useFillAreaShiftSequencesMutation,
   useFillShiftSequenceMutation,
   useGetAreasQuery,
   useGetEmployeesQuery,
@@ -15,6 +17,8 @@ import {
   useGetShiftSettingsQuery,
   useGetShiftsQuery,
   useGetShiftTemplatesQuery,
+  usePublishShiftBoardMutation,
+  useUpdateShiftGroupMutation,
   useUpdateShiftSettingsMutation,
   type IncapacityRule,
   type ShiftGridCode,
@@ -150,10 +154,23 @@ export function TenantShiftsPage() {
   const [autoAssignGroups, { isLoading: assigningGroups }] =
     useAutoAssignShiftGroupsMutation();
   const [assignShiftGroup] = useAssignShiftGroupMutation();
+  const [updateShiftGroup, { isLoading: savingSequence }] =
+    useUpdateShiftGroupMutation();
   const [fillSequence, { isLoading: fillingSequence }] =
     useFillShiftSequenceMutation();
+  const [fillArea, { isLoading: fillingArea }] =
+    useFillAreaShiftSequencesMutation();
+  const [publishBoard] = usePublishShiftBoardMutation();
   const [fillAdministrative, { isLoading: fillingAdministrative }] =
     useFillAdministrativeMonthMutation();
+  const [sequenceOpen, setSequenceOpen] = useState(false);
+  const [groupDrafts, setGroupDrafts] = useState<
+    Record<string, { sequence: string; startOffset: string }>
+  >({});
+  const [publishingEmployee, setPublishingEmployee] = useState<string | null>(
+    null,
+  );
+  const [publishingArea, setPublishingArea] = useState(false);
 
   const [form, setForm] = useState({
     employee_id: '',
@@ -279,9 +296,28 @@ export function TenantShiftsPage() {
   async function handleGroupChange(employeeId: string, groupId: string) {
     if (!groupId) return;
     setError(null);
+    setSuccess(null);
     try {
-      await assignShiftGroup({ employee_id: employeeId, group_id: groupId }).unwrap();
-      setSuccess('Grupo de rotación actualizado.');
+      await assignShiftGroup({
+        employee_id: employeeId,
+        group_id: groupId,
+        rotation_start_date: `${month}-01`,
+      }).unwrap();
+      const row = gridRows.find((item) => item.employee_id === employeeId);
+      if (!row?.shift_ready || row.contract_blocked) {
+        setSuccess(
+          'Grupo de rotación actualizado. El colaborador aún no está habilitado para programar turnos.',
+        );
+        return;
+      }
+      const result = await fillSequence({
+        employee_id: employeeId,
+        month,
+        replace_generated: true,
+      }).unwrap();
+      setSuccess(
+        `Grupo ${result.group} actualizado. Se reprogramó el mes: ${result.created} turnos creados y ${result.replaced} reemplazados.`,
+      );
     } catch (err) {
       setError(
         queryErrorMessage(err, 'No se pudo asignar el grupo de rotación.'),
@@ -296,13 +332,116 @@ export function TenantShiftsPage() {
       const result = await fillSequence({
         employee_id: employeeId,
         month,
+        replace_generated: true,
       }).unwrap();
       setSuccess(
-        `Secuencia ${result.group}: ${result.created} turnos creados, ${result.skipped} días omitidos.`,
+        `Secuencia ${result.group}: ${result.created} turnos creados, ${result.replaced} reemplazados y ${result.skipped} días omitidos.`,
       );
     } catch (err) {
       setError(
         queryErrorMessage(err, 'No se pudo programar la secuencia del mes.'),
+      );
+    }
+  }
+
+  async function handleFillArea() {
+    if (!effectiveAreaId) {
+      setError('Selecciona un área para programar la malla completa.');
+      return;
+    }
+    if (
+      !window.confirm(
+        'Se reprogramará la malla del área para el mes seleccionado. Se reemplazarán los turnos generados automáticamente y se conservarán los turnos manuales y las novedades. ¿Continuar?',
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    setSuccess(null);
+    try {
+      const result = await fillArea({
+        area_id: effectiveAreaId,
+        month,
+        replace_generated: true,
+      }).unwrap();
+      setSuccess(
+        `Malla del área programada: ${result.employees} colaboradores, ${result.created} turnos creados y ${result.replaced} reemplazados.`,
+      );
+    } catch (err) {
+      setError(
+        queryErrorMessage(err, 'No se pudo programar la malla del área.'),
+      );
+    }
+  }
+
+  async function handlePublishEmployee(employeeId: string) {
+    setError(null);
+    setSuccess(null);
+    setPublishingEmployee(employeeId);
+    try {
+      await publishBoard({ month, employee_id: employeeId }).unwrap();
+      setSuccess('Cuadro de turnos del colaborador publicado.');
+    } catch (err) {
+      setError(
+        queryErrorMessage(err, 'No se pudo publicar el cuadro de turnos.'),
+      );
+    } finally {
+      setPublishingEmployee(null);
+    }
+  }
+
+  async function handlePublishArea() {
+    if (!effectiveAreaId) {
+      setError('Selecciona un área para publicar la malla.');
+      return;
+    }
+    setError(null);
+    setSuccess(null);
+    setPublishingArea(true);
+    try {
+      await publishBoard({ month, area_id: effectiveAreaId }).unwrap();
+      setSuccess('Malla del área publicada para el mes seleccionado.');
+    } catch (err) {
+      setError(queryErrorMessage(err, 'No se pudo publicar la malla del área.'));
+    } finally {
+      setPublishingArea(false);
+    }
+  }
+
+  function openSequences() {
+    setGroupDrafts(
+      Object.fromEntries(
+        groups.map((group) => [
+          group.id,
+          {
+            sequence: group.sequence,
+            startOffset: String(group.start_offset),
+          },
+        ]),
+      ),
+    );
+    setError(null);
+    setSequenceOpen(true);
+  }
+
+  async function handleSaveSequences() {
+    setError(null);
+    setSuccess(null);
+    try {
+      for (const group of groups) {
+        const draft = groupDrafts[group.id];
+        if (!draft) continue;
+        await updateShiftGroup({
+          id: group.id,
+          sequence: draft.sequence,
+          start_offset: Number(draft.startOffset),
+        }).unwrap();
+      }
+      setSequenceOpen(false);
+      setSuccess('Secuencias de rotación actualizadas.');
+    } catch (err) {
+      setError(
+        queryErrorMessage(err, 'No se pudieron guardar las secuencias.'),
       );
     }
   }
@@ -314,9 +453,10 @@ export function TenantShiftsPage() {
       const result = await fillAdministrative({
         employee_id: employeeId,
         month,
+        replace_generated: true,
       }).unwrap();
       setSuccess(
-        `Turno administrativo: ${result.created} días creados, ${result.skipped} días omitidos (fines de semana, festivos o novedades).`,
+        `Turno administrativo: ${result.created} días creados, ${result.replaced} reemplazados y ${result.skipped} días omitidos (fines de semana, festivos o novedades).`,
       );
     } catch (err) {
       setError(
@@ -883,6 +1023,33 @@ export function TenantShiftsPage() {
           >
             {assigningGroups ? 'Distribuyendo…' : 'Distribuir en 4 grupos'}
           </button>
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={openSequences}
+            disabled={groups.length === 0}
+          >
+            Secuencias
+          </button>
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={() => void handleFillArea()}
+            disabled={fillingArea || !effectiveAreaId}
+          >
+            {fillingArea ? 'Programando…' : 'Programar mes del área'}
+          </button>
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() => void handlePublishArea()}
+            disabled={publishingArea || !effectiveAreaId}
+          >
+            {publishingArea ? 'Publicando…' : 'Publicar malla del área'}
+          </button>
+          {gridData?.area_published_at && (
+            <span className="badge badge--approved">Malla publicada</span>
+          )}
         </div>
         <div className="shift-grid-legend">
           {(['M', 'T', 'N', 'ADM', 'L', 'A', 'I', 'LIC', 'VAC', 'PER'] as ShiftGridCode[]).map(
@@ -993,6 +1160,13 @@ export function TenantShiftsPage() {
                         </option>
                       ))}
                     </select>
+                    {row.published_at && (
+                      <div style={{ marginTop: 6 }}>
+                        <span className="badge badge--approved">
+                          Publicado
+                        </span>
+                      </div>
+                    )}
                   </td>
                   {row.cells.map((cell) => {
                     const codes =
@@ -1063,6 +1237,18 @@ export function TenantShiftsPage() {
                         }
                       >
                         Ver liquidación
+                      </button>
+                      <button
+                        type="button"
+                        className="button button--primary button--small"
+                        onClick={() => void handlePublishEmployee(row.employee_id)}
+                        disabled={publishingEmployee === row.employee_id}
+                      >
+                        {publishingEmployee === row.employee_id
+                          ? 'Publicando…'
+                          : row.published_at
+                            ? 'Republicar'
+                            : 'Publicar'}
                       </button>
                     </div>
                   </td>
@@ -1510,6 +1696,111 @@ export function TenantShiftsPage() {
           </button>
         </div>
       </form>
+
+      <Modal
+        open={sequenceOpen}
+        title="Secuencias de rotación"
+        eyebrow="Turnos · Grupos A / B / C / D"
+        wide
+        onClose={() => setSequenceOpen(false)}
+      >
+        <div className="form-section">
+          <p className="form-note">
+            Define el patrón de cada grupo. Usa M (mañana), T (tarde), N
+            (noche) y L (libre). La secuencia avanza día a día y continúa
+            automáticamente en los meses siguientes desde la fecha de inicio de
+            cada colaborador.
+          </p>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Grupo</th>
+                  <th>Secuencia</th>
+                  <th>Desplazamiento inicial</th>
+                </tr>
+              </thead>
+              <tbody>
+                {groups.map((group) => (
+                  <tr key={group.id}>
+                    <td>
+                      <div className="table-primary">{group.code}</div>
+                      <div className="table-secondary">{group.name}</div>
+                    </td>
+                    <td>
+                      <input
+                        className="input"
+                        value={
+                          groupDrafts[group.id]?.sequence ?? group.sequence
+                        }
+                        onChange={(event) =>
+                          setGroupDrafts((current) => ({
+                            ...current,
+                            [group.id]: {
+                              ...(current[group.id] ?? {
+                                sequence: group.sequence,
+                                startOffset: String(group.start_offset),
+                              }),
+                              sequence: event.target.value.toUpperCase(),
+                              startOffset:
+                                current[group.id]?.startOffset ??
+                                String(group.start_offset),
+                            },
+                          }))
+                        }
+                        placeholder="M,T,N,L"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className="input"
+                        type="number"
+                        min={0}
+                        max={20}
+                        value={
+                          groupDrafts[group.id]?.startOffset ??
+                          String(group.start_offset)
+                        }
+                        onChange={(event) =>
+                          setGroupDrafts((current) => ({
+                            ...current,
+                            [group.id]: {
+                              ...(current[group.id] ?? {
+                                sequence: group.sequence,
+                                startOffset: String(group.start_offset),
+                              }),
+                              sequence:
+                                current[group.id]?.sequence ?? group.sequence,
+                              startOffset: event.target.value,
+                            },
+                          }))
+                        }
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => setSequenceOpen(false)}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => void handleSaveSequences()}
+              disabled={savingSequence}
+            >
+              {savingSequence ? 'Guardando…' : 'Guardar secuencias'}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       <EmployeeSettlementDialog
         open={Boolean(settlementEmployee)}

@@ -66,6 +66,8 @@ npx playwright show-report
   configurable por el administrador (turnos propios, área del mes o área con
   selector de mes). El colaborador también puede subir o cambiar su foto de
   perfil, que se muestra en el avatar del encabezado.
+- Secuencias de rotación continuas entre meses, regeneración al cambiar de
+  grupo y publicación del cuadro individual o de la malla del área.
 - Bloqueo de turnos por habilitación de cargo, afiliaciones y cursos vigentes.
 - Accesibilidad WCAG 2 A/AA con Axe en panel, turnos, jurídica y emergencias.
 

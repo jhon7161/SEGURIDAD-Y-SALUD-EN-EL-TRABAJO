@@ -2010,18 +2010,21 @@ export interface ShiftGridRow {
   group_id: string | null;
   group_code: string | null;
   group_name: string | null;
+  rotation_start_date: string | null;
   contract_end_date: string | null;
   contract_days_remaining: number | null;
   contract_state: string;
   contract_blocked: boolean;
   shift_ready: boolean;
   shift_blockers: Array<{ code: string; label: string }>;
+  published_at: string | null;
   cells: ShiftGridCell[];
 }
 
 export interface ShiftGridResponse {
   month: string;
   days: string[];
+  area_published_at: string | null;
   groups: ShiftGroup[];
   rows: ShiftGridRow[];
 }
@@ -4517,10 +4520,66 @@ export const tenantApi = createApi({
     }),
     assignShiftGroup: builder.mutation<
       { ok: boolean },
-      { employee_id: string; group_id: string }
+      {
+        employee_id: string;
+        group_id: string;
+        rotation_start_date?: string;
+      }
     >({
       query: (body) => ({
         url: '/v1/tenant/nm/shift-groups/assign',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Shifts'],
+    }),
+    updateShiftGroup: builder.mutation<
+      { id: string; code: string; sequence: string; start_offset: number },
+      {
+        id: string;
+        name?: string;
+        sequence?: string;
+        start_offset?: number;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/v1/tenant/nm/shift-groups/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Shifts'],
+    }),
+    fillAreaShiftSequences: builder.mutation<
+      {
+        area_id: string;
+        month: string;
+        employees: number;
+        created: number;
+        skipped: number;
+        replaced: number;
+      },
+      { area_id: string; month: string; replace_generated?: boolean }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/nm/shifts/fill-area',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Shifts'],
+    }),
+    publishShiftBoard: builder.mutation<
+      {
+        id: string;
+        scope: 'employee' | 'area';
+        month: string;
+        employee_id: string | null;
+        area_id: string | null;
+        published_at: string;
+      },
+      { month: string; employee_id?: string; area_id?: string }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/nm/shifts/publish',
         method: 'POST',
         body,
       }),
@@ -4567,8 +4626,20 @@ export const tenantApi = createApi({
       providesTags: ['Shifts'],
     }),
     fillShiftSequence: builder.mutation<
-      { group: string; created: number; skipped: number; days: number },
-      { employee_id: string; month: string; group_id?: string }
+      {
+        group: string;
+        created: number;
+        skipped: number;
+        replaced: number;
+        days: number;
+        anchor: string;
+      },
+      {
+        employee_id: string;
+        month: string;
+        group_id?: string;
+        replace_generated?: boolean;
+      }
     >({
       query: (body) => ({
         url: '/v1/tenant/nm/shifts/fill',
@@ -4582,9 +4653,10 @@ export const tenantApi = createApi({
         template: string;
         created: number;
         skipped: number;
+        replaced: number;
         days: number;
       },
-      { employee_id: string; month: string }
+      { employee_id: string; month: string; replace_generated?: boolean }
     >({
       query: (body) => ({
         url: '/v1/tenant/nm/shifts/admin-fill',
@@ -6000,6 +6072,9 @@ export const {
   useGetShiftGroupsQuery,
   useAutoAssignShiftGroupsMutation,
   useAssignShiftGroupMutation,
+  useUpdateShiftGroupMutation,
+  useFillAreaShiftSequencesMutation,
+  usePublishShiftBoardMutation,
   useGetShiftGridQuery,
   useGetEmployeeSettlementQuery,
   useGetMyShiftBoardQuery,

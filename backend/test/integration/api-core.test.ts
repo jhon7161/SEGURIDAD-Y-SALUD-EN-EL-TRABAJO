@@ -820,6 +820,150 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
     expect(grid.body.groups).toHaveLength(4);
     expect(grid.body.rows.length).toBeGreaterThan(0);
     expect(grid.body.rows[0].cells.length).toBeGreaterThanOrEqual(28);
+    const employeeRow = grid.body.rows.find(
+      (row: { employee_id: string }) => row.employee_id === employeeId,
+    );
+    expect(employeeRow.rotation_start_date).toBeTruthy();
+    expect(employeeRow.published_at).toBeNull();
+
+    const employeeGroup = groups.body.items.find(
+      (group: { id: string }) => group.id === employeeRow.group_id,
+    );
+    expect(employeeGroup).toBeTruthy();
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/nm/shift-groups/${employeeGroup.id}`,
+      200,
+      {
+        token: adminToken,
+        body: { sequence: 'M,T,N,L,L', start_offset: 0 },
+      },
+    );
+    const updatedGroups = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/nm/shift-groups',
+      200,
+      { token: adminToken },
+    );
+    expect(
+      updatedGroups.body.items.find(
+        (group: { id: string }) => group.id === employeeGroup.id,
+      ).sequence,
+    ).toBe('M,T,N,L,L');
+
+    const refilled = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/nm/shifts/fill',
+      200,
+      {
+        token: adminToken,
+        body: {
+          employee_id: employeeId,
+          month,
+          replace_generated: true,
+        },
+      },
+    );
+    expect(refilled.body.replaced).toBeGreaterThan(0);
+
+    const adminFilled = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/nm/shifts/admin-fill',
+      200,
+      {
+        token: adminToken,
+        body: {
+          employee_id: employeeId,
+          month,
+          replace_generated: true,
+        },
+      },
+    );
+    expect(adminFilled.body.created).toBeGreaterThan(0);
+    const rotationAfterAdmin = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/nm/shifts/fill',
+      200,
+      {
+        token: adminToken,
+        body: {
+          employee_id: employeeId,
+          month,
+          replace_generated: true,
+        },
+      },
+    );
+    expect(rotationAfterAdmin.body.replaced).toBeGreaterThan(0);
+
+    const nextMonth = dateOffset(90).slice(0, 7);
+    const nextFilled = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/nm/shifts/fill',
+      200,
+      {
+        token: adminToken,
+        body: {
+          employee_id: employeeId,
+          month: nextMonth,
+          replace_generated: true,
+        },
+      },
+    );
+    expect(nextFilled.body.anchor).toBe(refilled.body.anchor);
+    expect(nextFilled.body.created).toBeGreaterThan(0);
+
+    const publishedEmployee = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/nm/shifts/publish',
+      201,
+      {
+        token: adminToken,
+        body: { month, employee_id: employeeId },
+      },
+    );
+    expect(publishedEmployee.body.scope).toBe('employee');
+    const publishedArea = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/nm/shifts/publish',
+      201,
+      {
+        token: adminToken,
+        body: { month, area_id: areaId },
+      },
+    );
+    expect(publishedArea.body.scope).toBe('area');
+    const publishedGrid = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts/grid?month=${month}&area_id=${areaId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(publishedGrid.body.area_published_at).toBeTruthy();
+    expect(
+      publishedGrid.body.rows.find(
+        (row: { employee_id: string }) => row.employee_id === employeeId,
+      ).published_at,
+    ).toBeTruthy();
+
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/nm/shift-groups/${employeeGroup.id}`,
+      200,
+      {
+        token: adminToken,
+        body: { sequence: 'M,T,N,L', start_offset: employeeGroup.start_offset },
+      },
+    );
 
     const emptyGrid = await expectStatus(
       h,

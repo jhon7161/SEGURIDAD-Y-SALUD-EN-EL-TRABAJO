@@ -22,6 +22,19 @@ test('muestra el cuadro de turnos y la programación mensual', async ({
     page.getByRole('heading', { name: /Programación mensual/ }),
   ).toBeVisible();
   await expect(page.locator('.shift-grid-table tbody tr').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Secuencias' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Publicar malla del área' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Secuencias' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Secuencias de rotación' }),
+  ).toBeVisible();
+  await page
+    .locator('.modal')
+    .last()
+    .getByRole('button', { name: 'Cancelar' })
+    .click();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
