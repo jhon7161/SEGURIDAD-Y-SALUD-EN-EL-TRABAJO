@@ -38,7 +38,9 @@ const STATUS_LABELS: Record<string, string> = {
 
 export function TenantAffiliationsPage() {
   const context = useAppSelector((state) => state.auth.context);
-  const { data, isError, refetch } = useGetAffiliationsQuery();
+  const { data, isError, refetch } = useGetAffiliationsQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
   const { data: employeesData } = useGetEmployeesQuery({});
   const { data: sitesData } = useGetTenantSitesQuery();
   const [updateAffiliation, { isLoading: updating }] =
@@ -136,7 +138,10 @@ export function TenantAffiliationsPage() {
       entity_name: item.entity_name ?? '',
       affiliation_number: item.affiliation_number ?? '',
       start_date: toDateInput(item.start_date),
-      end_date: toDateInput(item.end_date),
+      end_date:
+        item.status === 'active' || item.status === 'scheduled'
+          ? ''
+          : toDateInput(item.end_date),
       notes: item.notes ?? '',
     });
     setCertificateFile(null);
@@ -447,9 +452,29 @@ export function TenantAffiliationsPage() {
             <label className="field"><span>Inicio</span>
               <input className="input" type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
             </label>
-            <label className="field"><span>Fin</span>
-              <input className="input" type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
-            </label>
+            {editing &&
+            (editing.status === 'active' ||
+              editing.status === 'scheduled') ? (
+              <div className="field">
+                <span>Fin</span>
+                <p className="form-note">
+                  La afiliación activa no lleva fecha de fin. Se registra
+                  únicamente al desafiliar o terminar el contrato.
+                </p>
+              </div>
+            ) : (
+              <label className="field">
+                <span>Fin</span>
+                <input
+                  className="input"
+                  type="date"
+                  value={form.end_date}
+                  onChange={(event) =>
+                    setForm({ ...form, end_date: event.target.value })
+                  }
+                />
+              </label>
+            )}
             <div className="field field--span-2">
               <span>Certificado de afiliación (PDF)</span>
               {editing?.document_path && (
