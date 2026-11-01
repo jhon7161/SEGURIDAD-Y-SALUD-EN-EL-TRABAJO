@@ -1171,11 +1171,37 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
     );
     expect(settlement.body.employee.id).toBe(employeeId);
     expect(settlement.body.totals.absences).toBeGreaterThan(0);
+    expect(settlement.body.totals.regular_day_hours).toBeGreaterThanOrEqual(0);
+    expect(settlement.body.totals.night_surcharge).toBeGreaterThanOrEqual(0);
+    expect(settlement.body.totals.holiday_surcharge).toBeGreaterThanOrEqual(0);
     expect(
       settlement.body.items.some(
         (item: { id: string }) => item.id === shift.body.id,
       ),
     ).toBe(true);
+
+    const acceptance = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/nm/shifts/settlement/accept',
+      201,
+      {
+        token: adminToken,
+        body: {
+          employee_id: employeeId,
+          month: shiftDate.slice(0, 7),
+        },
+      },
+    );
+    expect(acceptance.body.accepted_at).toBeTruthy();
+    const acceptedSettlement = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/nm/shifts/settlement?employee_id=${employeeId}&month=${shiftDate.slice(0, 7)}&area_id=${areaId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(acceptedSettlement.body.acceptance.id).toBe(acceptance.body.id);
 
     await expectStatus(h, 'POST', '/v1/tenant/nm/shifts', 409, {
       token: adminToken,
@@ -1771,6 +1797,26 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
       },
     );
     expect(allowedShift.body.id).toBeTruthy();
+
+    const finalized = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/legal/contracts/${expired.body.id}/finalize`,
+      200,
+      {
+        token: adminToken,
+        body: { end_date: dateOffset(0), notes: 'Finalización de prueba' },
+      },
+    );
+    expect(finalized.body.end_date).toBe(dateOffset(0));
+    const finalizedContracts = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/legal/contracts?employee_id=${legalEmployeeId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(finalizedContracts.body.items[0].end_date).toBe(dateOffset(0));
 
     await expectStatus(
       h,

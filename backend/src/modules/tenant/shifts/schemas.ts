@@ -94,6 +94,13 @@ export const employeeSettlementQuerySchema = z.object({
   area_id: z.string().uuid().optional(),
 });
 
+export const payrollAcceptanceSchema = z.object({
+  employee_id: z.string().uuid(),
+  month: z.string().regex(/^\d{4}-\d{2}$/),
+});
+
+export type PayrollAcceptanceInput = z.infer<typeof payrollAcceptanceSchema>;
+
 export const myShiftBoardQuerySchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
 });

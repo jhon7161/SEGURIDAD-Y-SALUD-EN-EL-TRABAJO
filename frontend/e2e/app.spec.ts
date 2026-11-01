@@ -35,7 +35,33 @@ test('muestra el cuadro de turnos y la programación mensual', async ({
     .last()
     .getByRole('button', { name: 'Cancelar' })
     .click();
+  await page.getByRole('button', { name: 'Ver liquidación' }).first().click();
+  await expect(page.getByText('Horas trabajadas y recargos')).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(
+    page.getByRole('button', { name: /Aceptar liquidación del mes/ }),
+  ).toBeVisible();
+  await page
+    .locator('.modal')
+    .last()
+    .getByRole('button', { name: 'Cerrar', exact: true })
+    .last()
+    .click();
   await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('el perfil del colaborador muestra contrato y salario', async ({
+  page,
+}) => {
+  await page.goto('/app/colaboradores');
+  await page.getByRole('button', { name: 'Perfil' }).first().click();
+  await expect(
+    page.getByRole('heading', { name: 'Contratos y salario' }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByRole('button', { name: 'Iniciar nuevo contrato' }),
+  ).toBeVisible();
 });
 
 test('muestra el módulo jurídico y los contratos', async ({ page }) => {

@@ -15,6 +15,7 @@ import {
   updateComplianceSchema,
 } from '../../modules/tenant/compliance/schemas.js';
 import {
+  acceptPayrollSettlement,
   assignShift,
   assignShiftGroup,
   autoAssignShiftGroups,
@@ -35,6 +36,7 @@ import {
 import {
   administrativeFillSchema,
   employeeSettlementQuerySchema,
+  payrollAcceptanceSchema,
   shiftAreaSequenceFillSchema,
   shiftAssignmentSchema,
   shiftGridQuerySchema,
@@ -50,6 +52,7 @@ import {
 } from '../../modules/tenant/shifts/schemas.js';
 import {
   tenantContext,
+  tenantDbAnyGuard,
   tenantDbGuard,
   tenantSessionGuard,
 } from './guards.js';
@@ -221,18 +224,37 @@ const complianceRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
-  app.get('/nm/shifts/settlement', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
-    const query = employeeSettlementQuerySchema.parse(request.query);
-    const ctx = tenantContext(request);
-    const result = await getEmployeeSettlement(
-      app.db,
-      { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
-      query.employee_id,
-      query.month,
-      query.area_id,
-    );
-    return reply.send(result);
-  });
+  app.get(
+    '/nm/shifts/settlement',
+    tenantDbAnyGuard(['nm.shift.manage', 'nm.payroll.manage']),
+    async (request, reply) => {
+      const query = employeeSettlementQuerySchema.parse(request.query);
+      const ctx = tenantContext(request);
+      const result = await getEmployeeSettlement(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        query.employee_id,
+        query.month,
+        query.area_id,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.post(
+    '/nm/shifts/settlement/accept',
+    tenantDbGuard('nm.payroll.manage'),
+    async (request, reply) => {
+      const input = payrollAcceptanceSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await acceptPayrollSettlement(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        input,
+      );
+      return reply.status(201).send(result);
+    },
+  );
 
   app.get('/nm/shifts/grid', tenantDbGuard('nm.shift.manage'), async (request, reply) => {
     const query = shiftGridQuerySchema.parse(request.query);

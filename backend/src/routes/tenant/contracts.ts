@@ -3,6 +3,7 @@ import {
   createContractType,
   createLegalContract,
   exhaustContract,
+  finalizeLegalContract,
   listContractTypes,
   listLegalContracts,
   reopenContract,
@@ -12,6 +13,7 @@ import {
 import {
   contractTypeSchema,
   createLegalContractSchema,
+  finalizeLegalContractSchema,
   legalContractParamsSchema,
   legalContractsQuerySchema,
   updateContractTypeSchema,
@@ -109,6 +111,23 @@ const tenantContractRoutes: FastifyPluginAsync = async (app) => {
       const input = updateLegalContractSchema.parse(request.body);
       const ctx = tenantContext(request);
       const result = await updateLegalContract(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+        input,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.post(
+    '/legal/contracts/:id/finalize',
+    tenantDbGuard('contract.update'),
+    async (request, reply) => {
+      const params = legalContractParamsSchema.parse(request.params);
+      const input = finalizeLegalContractSchema.parse(request.body ?? {});
+      const ctx = tenantContext(request);
+      const result = await finalizeLegalContract(
         app.db,
         { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
         params.id,

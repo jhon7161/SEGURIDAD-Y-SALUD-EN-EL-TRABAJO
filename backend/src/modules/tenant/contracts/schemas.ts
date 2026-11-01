@@ -95,6 +95,15 @@ export type UpdateLegalContractInput = z.infer<
   typeof updateLegalContractSchema
 >;
 
+export const finalizeLegalContractSchema = z.object({
+  end_date: dateSchema.optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
+});
+
+export type FinalizeLegalContractInput = z.infer<
+  typeof finalizeLegalContractSchema
+>;
+
 export const legalContractParamsSchema = z.object({
   id: z.string().uuid(),
 });

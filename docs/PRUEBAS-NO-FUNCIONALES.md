@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **17/17** |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **18/18** |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
 | Carga | k6 | `tests/load/run.ps1 -Profile load` | **100 % checks, p95 1.25 s** |
 | Estrés | k6 | `tests/load/run.ps1 -Profile stress` | **100 % checks, p95 1.50 s, 20 VUs** |
@@ -68,6 +68,10 @@ npx playwright show-report
   perfil, que se muestra en el avatar del encabezado.
 - Secuencias de rotación continuas entre meses, regeneración al cambiar de
   grupo y publicación del cuadro individual o de la malla del área.
+- Contrato vigente en el perfil, edición de salario, finalización e inicio de
+  un nuevo contrato.
+- Desglose de horas ordinarias, festivas y extras con recargos, y aceptación
+  mensual de la liquidación por parte de nómina.
 - Bloqueo de turnos por habilitación de cargo, afiliaciones y cursos vigentes.
 - Accesibilidad WCAG 2 A/AA con Axe en panel, turnos, jurídica y emergencias.
 

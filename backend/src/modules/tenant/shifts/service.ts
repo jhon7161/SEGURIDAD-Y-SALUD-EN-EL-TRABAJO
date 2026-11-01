@@ -9,6 +9,7 @@ import type {
   ShiftAssignmentInput,
   ShiftGroupAssignInput,
   ShiftGroupUpdateInput,
+  PayrollAcceptanceInput,
   ShiftPublicationInput,
   ShiftSequenceFillInput,
   ShiftSettingsInput,
@@ -822,13 +823,28 @@ function settleShift(row: ShiftRow, settings: ShiftSettingsRow) {
       ? 1 + settings.extra_sunday_night_pct / 100
       : 1 + settings.extra_night_pct / 100;
 
+  const regularDayHours = holiday ? 0 : ordinaryDayHours;
+  const regularNightHours = holiday ? 0 : ordinaryNightHours;
+  const holidayDayHours = holiday ? ordinaryDayHours : 0;
+  const holidayNightHours = holiday ? ordinaryNightHours : 0;
+  const regularDayPay = hourlyRate * regularDayHours * dayFactor;
+  const regularNightPay = hourlyRate * regularNightHours * nightFactor;
+  const holidayDayPay = hourlyRate * holidayDayHours * dayFactor;
+  const holidayNightPay = hourlyRate * holidayNightHours * nightFactor;
+  const nightSurcharge =
+    regularNightHours * hourlyRate * (nightFactor - 1);
+  const holidaySurcharge =
+    holidayDayHours * hourlyRate * (dayFactor - 1) +
+    holidayNightHours * hourlyRate * (nightFactor - 1);
   const ordinaryPay =
-    hourlyRate *
-    (ordinaryDayHours * dayFactor + ordinaryNightHours * nightFactor);
-  const extraPay = absence
+    regularDayPay + regularNightPay + holidayDayPay + holidayNightPay;
+  const extraDayPay = absence
     ? 0
-    : hourlyRate *
-      (extraDayHours * extraDayFactor + extraNightHours * extraNightFactor);
+    : hourlyRate * extraDayHours * extraDayFactor;
+  const extraNightPay = absence
+    ? 0
+    : hourlyRate * extraNightHours * extraNightFactor;
+  const extraPay = extraDayPay + extraNightPay;
   const basePay = ordinaryPay + extraPay;
   const payment = resolvePayment(row, settings);
   let paid = basePay * (payment.percentage / 100);
@@ -858,8 +874,20 @@ function settleShift(row: ShiftRow, settings: ShiftSettingsRow) {
     extra_pay: round(extraPay),
     day_hours: round(ordinaryDayHours),
     night_hours: round(ordinaryNightHours),
+    regular_day_hours: round(regularDayHours),
+    regular_night_hours: round(regularNightHours),
+    holiday_day_hours: round(holidayDayHours),
+    holiday_night_hours: round(holidayNightHours),
+    regular_day_pay: round(regularDayPay),
+    regular_night_pay: round(regularNightPay),
+    holiday_day_pay: round(holidayDayPay),
+    holiday_night_pay: round(holidayNightPay),
+    night_surcharge: round(nightSurcharge),
+    holiday_surcharge: round(holidaySurcharge),
     extra_day_hours: round(extraDayHours),
     extra_night_hours: round(extraNightHours),
+    extra_day_pay: round(extraDayPay),
+    extra_night_pay: round(extraNightPay),
     holiday,
     payment_rule: payment.rule,
     payment_percentage: round(payment.percentage),
@@ -1125,6 +1153,19 @@ export async function assignShift(
           actor.userId,
         ],
       );
+      const shiftMonth = input.shift_date.slice(0, 7);
+      await clearEmployeePublication(
+        client,
+        actor.tenantId,
+        input.employee_id,
+        shiftMonth,
+      );
+      await clearEmployeePayrollAcceptance(
+        client,
+        actor.tenantId,
+        input.employee_id,
+        shiftMonth,
+      );
       return { id: result.rows[0]!.id, hours };
     });
   } catch (error) {
@@ -1320,6 +1361,21 @@ interface ShiftGroupSequenceRow {
   code: string;
   sequence: string;
   start_offset: number;
+}
+
+async function clearEmployeePayrollAcceptance(
+  client: PoolClient,
+  tenantId: string,
+  employeeId: string,
+  month: string,
+): Promise<void> {
+  await client.query(
+    `DELETE FROM nm.payroll_acceptances
+      WHERE tenant_id = $1
+        AND employee_id = $2
+        AND month = $3::date`,
+    [tenantId, employeeId, monthStart(month)],
+  );
 }
 
 async function clearEmployeePublication(
@@ -1542,6 +1598,12 @@ async function fillEmployeeSequence(
 
   if (created > 0 || replaced > 0) {
     await clearEmployeePublication(client, actor.tenantId, employeeId, month);
+    await clearEmployeePayrollAcceptance(
+      client,
+      actor.tenantId,
+      employeeId,
+      month,
+    );
   }
 
   return {
@@ -1920,6 +1982,12 @@ export async function fillAdministrativeMonth(
           input.employee_id,
           input.month,
         );
+        await clearEmployeePayrollAcceptance(
+          client,
+          actor.tenantId,
+          input.employee_id,
+          input.month,
+        );
       }
 
       return {
@@ -2166,8 +2234,92 @@ export async function getEmployeeSettlement(
         night_hours: round(
           combinedItems.reduce((total, item) => total + item.night_hours, 0),
         ),
+        regular_day_hours: round(
+          combinedItems.reduce(
+            (total, item) => total + item.regular_day_hours,
+            0,
+          ),
+        ),
+        regular_night_hours: round(
+          combinedItems.reduce(
+            (total, item) => total + item.regular_night_hours,
+            0,
+          ),
+        ),
+        holiday_day_hours: round(
+          combinedItems.reduce(
+            (total, item) => total + item.holiday_day_hours,
+            0,
+          ),
+        ),
+        holiday_night_hours: round(
+          combinedItems.reduce(
+            (total, item) => total + item.holiday_night_hours,
+            0,
+          ),
+        ),
+        regular_day_pay: round(
+          combinedItems.reduce(
+            (total, item) => total + item.regular_day_pay,
+            0,
+          ),
+        ),
+        regular_night_pay: round(
+          combinedItems.reduce(
+            (total, item) => total + item.regular_night_pay,
+            0,
+          ),
+        ),
+        holiday_day_pay: round(
+          combinedItems.reduce(
+            (total, item) => total + item.holiday_day_pay,
+            0,
+          ),
+        ),
+        holiday_night_pay: round(
+          combinedItems.reduce(
+            (total, item) => total + item.holiday_night_pay,
+            0,
+          ),
+        ),
+        night_surcharge: round(
+          combinedItems.reduce(
+            (total, item) => total + item.night_surcharge,
+            0,
+          ),
+        ),
+        holiday_surcharge: round(
+          combinedItems.reduce(
+            (total, item) => total + item.holiday_surcharge,
+            0,
+          ),
+        ),
         extra_hours: round(
           combinedItems.reduce((total, item) => total + item.extra_hours, 0),
+        ),
+        extra_day_hours: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_day_hours,
+            0,
+          ),
+        ),
+        extra_night_hours: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_night_hours,
+            0,
+          ),
+        ),
+        extra_day_pay: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_day_pay,
+            0,
+          ),
+        ),
+        extra_night_pay: round(
+          combinedItems.reduce(
+            (total, item) => total + item.extra_night_pay,
+            0,
+          ),
         ),
         base_pay: round(
           combinedItems.reduce((total, item) => total + item.base_pay, 0),
@@ -2191,6 +2343,25 @@ export async function getEmployeeSettlement(
         absence_days: absences.rows.reduce((total, item) => total + item.days, 0),
       };
 
+      const acceptanceResult = await client.query<{
+        id: string;
+        accepted_at: string;
+        accepted_by_name: string | null;
+        totals: Record<string, unknown>;
+      }>(
+        `SELECT a.id, a.accepted_at::text,
+                coalesce(m.full_name, m.email) AS accepted_by_name,
+                a.totals
+           FROM nm.payroll_acceptances a
+           LEFT JOIN core.memberships m
+             ON m.user_id = a.accepted_by AND m.tenant_id = a.tenant_id
+          WHERE a.tenant_id = $1
+            AND a.employee_id = $2
+            AND a.month = $3::date
+          LIMIT 1`,
+        [actor.tenantId, employeeId, monthStart(month)],
+      );
+
       return {
         employee,
         month,
@@ -2198,6 +2369,69 @@ export async function getEmployeeSettlement(
         items: combinedItems,
         absences: absences.rows,
         totals,
+        acceptance: acceptanceResult.rows[0] ?? null,
+      };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function acceptPayrollSettlement(
+  pool: Pool,
+  actor: ShiftActor,
+  input: PayrollAcceptanceInput,
+) {
+  try {
+    const settlement = await getEmployeeSettlement(
+      pool,
+      actor,
+      input.employee_id,
+      input.month,
+      undefined,
+      false,
+    );
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+      const result = await client.query<{
+        id: string;
+        accepted_at: string;
+        accepted_by_name: string | null;
+        totals: Record<string, unknown>;
+      }>(
+        `INSERT INTO nm.payroll_acceptances
+           (tenant_id, employee_id, month, accepted_by, totals, updated_at)
+         VALUES ($1, $2, $3::date, $4, $5::jsonb, now())
+         ON CONFLICT (tenant_id, employee_id, month) DO UPDATE
+           SET accepted_by = EXCLUDED.accepted_by,
+               accepted_at = now(),
+               totals = EXCLUDED.totals,
+               updated_at = now()
+         RETURNING id, accepted_at::text, totals`,
+        [
+          actor.tenantId,
+          input.employee_id,
+          monthStart(input.month),
+          actor.userId,
+          JSON.stringify(settlement.totals),
+        ],
+      );
+      const membership = await client.query<{ name: string | null }>(
+        `SELECT coalesce(full_name, email) AS name
+           FROM core.memberships
+          WHERE tenant_id = $1 AND user_id = $2
+          ORDER BY created_at
+          LIMIT 1`,
+        [actor.tenantId, actor.userId],
+      );
+      return {
+        ...result.rows[0]!,
+        accepted_by_name: membership.rows[0]?.name ?? null,
       };
     });
   } catch (error) {

@@ -2071,8 +2071,20 @@ export interface EmployeeSettlementItem {
   extra_pay: number;
   day_hours: number;
   night_hours: number;
+  regular_day_hours: number;
+  regular_night_hours: number;
+  holiday_day_hours: number;
+  holiday_night_hours: number;
+  regular_day_pay: number;
+  regular_night_pay: number;
+  holiday_day_pay: number;
+  holiday_night_pay: number;
+  night_surcharge: number;
+  holiday_surcharge: number;
   extra_day_hours: number;
   extra_night_hours: number;
+  extra_day_pay: number;
+  extra_night_pay: number;
   holiday: boolean;
   payment_rule: string | null;
   payment_percentage: number;
@@ -2119,7 +2131,21 @@ export interface EmployeeSettlementResponse {
     hours: number;
     day_hours: number;
     night_hours: number;
+    regular_day_hours: number;
+    regular_night_hours: number;
+    holiday_day_hours: number;
+    holiday_night_hours: number;
+    regular_day_pay: number;
+    regular_night_pay: number;
+    holiday_day_pay: number;
+    holiday_night_pay: number;
+    night_surcharge: number;
+    holiday_surcharge: number;
     extra_hours: number;
+    extra_day_hours: number;
+    extra_night_hours: number;
+    extra_day_pay: number;
+    extra_night_pay: number;
     base_pay: number;
     ordinary_pay: number;
     extra_pay: number;
@@ -2128,6 +2154,12 @@ export interface EmployeeSettlementResponse {
     absences: number;
     absence_days: number;
   };
+  acceptance: {
+    id: string;
+    accepted_at: string;
+    accepted_by_name: string | null;
+    totals: Record<string, unknown>;
+  } | null;
 }
 
 export interface TenantUser {
@@ -4605,6 +4637,22 @@ export const tenantApi = createApi({
       }),
       providesTags: ['Shifts'],
     }),
+    acceptPayrollSettlement: builder.mutation<
+      {
+        id: string;
+        accepted_at: string;
+        accepted_by_name: string | null;
+        totals: Record<string, unknown>;
+      },
+      { employee_id: string; month: string }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/nm/shifts/settlement/accept',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Shifts'],
+    }),
     getMyShiftBoard: builder.query<
       MyShiftBoardResponse,
       { month?: string } | void
@@ -4730,7 +4778,12 @@ export const tenantApi = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['LegalContracts', 'Employees', 'Shifts'],
+      invalidatesTags: [
+        'LegalContracts',
+        'Employees',
+        'EmployeeProfile',
+        'Shifts',
+      ],
     }),
     updateLegalContract: builder.mutation<
       { id: string; blocked: boolean },
@@ -4757,7 +4810,23 @@ export const tenantApi = createApi({
         method: 'PATCH',
         body,
       }),
-      invalidatesTags: ['LegalContracts', 'Employees', 'Shifts'],
+      invalidatesTags: [
+        'LegalContracts',
+        'Employees',
+        'EmployeeProfile',
+        'Shifts',
+      ],
+    }),
+    finalizeLegalContract: builder.mutation<
+      { id: string; end_date: string; blocked: boolean },
+      { id: string; end_date?: string; notes?: string | null }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/v1/tenant/legal/contracts/${id}/finalize`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['LegalContracts', 'Employees', 'EmployeeProfile', 'Shifts'],
     }),
     exhaustLegalContract: builder.mutation<
       { id: string; blocked: boolean },
@@ -6077,6 +6146,7 @@ export const {
   usePublishShiftBoardMutation,
   useGetShiftGridQuery,
   useGetEmployeeSettlementQuery,
+  useAcceptPayrollSettlementMutation,
   useGetMyShiftBoardQuery,
   useGetMyPayrollQuery,
   useFillShiftSequenceMutation,
@@ -6085,6 +6155,7 @@ export const {
   useGetLegalContractTypesQuery,
   useCreateLegalContractMutation,
   useUpdateLegalContractMutation,
+  useFinalizeLegalContractMutation,
   useCreateLegalContractTypeMutation,
   useUpdateLegalContractTypeMutation,
   useExhaustLegalContractMutation,

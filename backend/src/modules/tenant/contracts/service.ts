@@ -6,6 +6,7 @@ import { assertTenantStoragePath } from '../../../lib/storage-path.js';
 import type {
   ContractTypeInput,
   CreateLegalContractInput,
+  FinalizeLegalContractInput,
   UpdateContractTypeInput,
   UpdateLegalContractInput,
 } from './schemas.js';
@@ -600,6 +601,60 @@ export async function updateLegalContract(
         [contract.employee_id],
       );
       return { id, blocked: Boolean(blocked.rows[0]?.blocked) };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function finalizeLegalContract(
+  pool: Pool,
+  actor: ContractActor,
+  id: string,
+  input: FinalizeLegalContractInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const current = await client.query<{
+        id: string;
+        employee_id: string;
+        start_date: string;
+        end_date: string | null;
+      }>(
+        `SELECT id, employee_id, start_date::text, end_date::text
+           FROM hr.contracts
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [id, actor.tenantId],
+      );
+      const contract = current.rows[0];
+      if (!contract) {
+        throw new AppError('not_found', 'Contrato no encontrado', 404);
+      }
+      const endDate = input.end_date ?? today();
+      if (endDate < contract.start_date) {
+        throw new AppError(
+          'bad_request',
+          'La fecha de finalización no puede ser anterior al inicio del contrato',
+          400,
+        );
+      }
+      const result = await client.query<{ id: string }>(
+        `UPDATE hr.contracts
+            SET end_date = $1::date,
+                status = 'expired'::app.contract_status,
+                correction_status = 'corrected',
+                legal_notes = coalesce($2, legal_notes),
+                updated_by = $3,
+                updated_at = now()
+          WHERE id = $4 AND tenant_id = $5 AND deleted_at IS NULL
+          RETURNING id`,
+        [endDate, input.notes ?? null, actor.userId, id, actor.tenantId],
+      );
+      if (result.rowCount === 0) {
+        throw new AppError('not_found', 'Contrato no encontrado', 404);
+      }
+      return { id, end_date: endDate, blocked: false };
     });
   } catch (error) {
     throw mapPostgresError(error);

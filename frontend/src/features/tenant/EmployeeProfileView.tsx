@@ -5,14 +5,20 @@ import { queryErrorMessage } from '../../lib/api';
 import { formatBytes, formatDate } from '../../lib/format';
 import { Modal } from '../../components/Modal';
 import {
+  useFinalizeLegalContractMutation,
   useGetEmployeeProfileQuery,
+  useGetEmployeesQuery,
+  useGetLegalContractTypesQuery,
   useGetMyEmployeeProfileQuery,
+  useUpdateLegalContractMutation,
+  type EmployeeContractRecord,
   type EmployeeProfileRequirement,
   type StabilityCase,
   type StabilityCaseStatus,
 } from '../api/tenantApi';
 import { OpenFileButton } from './OpenFileButton';
 import { EmployeeProfilePhoto } from './EmployeeProfilePhoto';
+import { LegalContractDialog } from './LegalContractDialog';
 import {
   EmployeePayrollSection,
   EmployeeShiftBoardSection,
@@ -182,12 +188,35 @@ export function EmployeeProfileView({
   const [stabilityEditing, setStabilityEditing] = useState<StabilityCase | null>(
     null,
   );
+  const [newContractOpen, setNewContractOpen] = useState(false);
+  const [salaryContract, setSalaryContract] =
+    useState<EmployeeContractRecord | null>(null);
+  const [salaryDraft, setSalaryDraft] = useState('');
+  const [finalizingContractId, setFinalizingContractId] = useState<
+    string | null
+  >(null);
+  const { data: contractTypesData } = useGetLegalContractTypesQuery(undefined, {
+    skip: !employeeId,
+  });
+  const { data: contractEmployeesData } = useGetEmployeesQuery(
+    {},
+    { skip: !employeeId },
+  );
+  const [updateLegalContract, { isLoading: savingSalary }] =
+    useUpdateLegalContractMutation();
+  const [finalizeLegalContract] = useFinalizeLegalContractMutation();
 
   const permissions = context?.permissions ?? [];
   const readOnly = Boolean(context?.read_only);
   const canUpload = employeeId
     ? permissions.includes('document.create') && !readOnly
     : !readOnly;
+  const canManageContract = Boolean(
+    employeeId && permissions.includes('contract.update') && !readOnly,
+  );
+  const canCreateContract = Boolean(
+    employeeId && permissions.includes('contract.create') && !readOnly,
+  );
 
   if (isLoading) {
     return (
@@ -283,6 +312,62 @@ export function EmployeeProfileView({
           currency: 'COP',
           maximumFractionDigits: 0,
         }).format(value);
+  const activeContract =
+    contracts.find((contract) => contract.status === 'active') ??
+    contracts[0] ??
+    null;
+
+  function openSalaryDialog(contract: EmployeeContractRecord) {
+    setSalaryContract(contract);
+    setSalaryDraft(
+      contract.base_salary_cop === null
+        ? ''
+        : String(contract.base_salary_cop),
+    );
+    setActionError(null);
+  }
+
+  async function handleSaveSalary(event: React.FormEvent) {
+    event.preventDefault();
+    if (!salaryContract) return;
+    setActionError(null);
+    try {
+      await updateLegalContract({
+        id: salaryContract.id,
+        body: {
+          base_salary_cop: salaryDraft ? Number(salaryDraft) : null,
+        },
+      }).unwrap();
+      setSalaryContract(null);
+      void refetch();
+    } catch (error) {
+      setActionError(
+        queryErrorMessage(error, 'No se pudo actualizar el salario.'),
+      );
+    }
+  }
+
+  async function handleFinalizeContract(contract: EmployeeContractRecord) {
+    if (
+      !window.confirm(
+        `¿Finalizar el contrato ${contract.contract_number ?? ''} de ${employeeName}? Podrás iniciar uno nuevo después.`,
+      )
+    ) {
+      return;
+    }
+    setActionError(null);
+    setFinalizingContractId(contract.id);
+    try {
+      await finalizeLegalContract({ id: contract.id }).unwrap();
+      void refetch();
+    } catch (error) {
+      setActionError(
+        queryErrorMessage(error, 'No se pudo finalizar el contrato.'),
+      );
+    } finally {
+      setFinalizingContractId(null);
+    }
+  }
 
   return (
     <>
@@ -728,14 +813,99 @@ export function EmployeeProfileView({
       <section className="panel" aria-labelledby="contracts-title">
         <div className="panel-header">
           <div>
-            <h2 id="contracts-title">Historial de contratos</h2>
-            <p>Vigencias contractuales y documento firmado de cada ingreso o reingreso.</p>
+            <h2 id="contracts-title">Contratos y salario</h2>
+            <p>
+              Consulta el contrato vigente, su documento y salario. Puedes
+              finalizarlo e iniciar uno nuevo.
+            </p>
           </div>
-          <span className="count-pill">
-            {contracts.length}{' '}
-            {contracts.length === 1 ? 'contrato' : 'contratos'}
-          </span>
+          <div className="row-actions">
+            <span className="count-pill">
+              {contracts.length}{' '}
+              {contracts.length === 1 ? 'contrato' : 'contratos'}
+            </span>
+            {canCreateContract && (
+              <button
+                type="button"
+                className="button button--primary button--small"
+                onClick={() => setNewContractOpen(true)}
+              >
+                Iniciar nuevo contrato
+              </button>
+            )}
+          </div>
         </div>
+        {activeContract ? (
+          <div className="form-section" style={{ paddingBottom: 0 }}>
+            <div className="form-section-heading">
+              <h3>
+                Contrato {activeContract.status === 'active' ? 'vigente' : 'más reciente'}
+              </h3>
+              <p>
+                {activeContract.contract_type_name ??
+                  contractTypeLabels[activeContract.contract_type] ??
+                  activeContract.contract_type}{' '}
+                · {activeContract.start_date} →{' '}
+                {activeContract.end_date ?? 'Indefinido'}
+              </p>
+            </div>
+            <div className="form-grid form-grid--three">
+              <div className="socio-summary-item">
+                <span>Número de contrato</span>
+                <strong>{activeContract.contract_number ?? 'Sin número'}</strong>
+              </div>
+              <div className="socio-summary-item">
+                <span>Salario base</span>
+                <strong>{formatSalary(activeContract.base_salary_cop)}</strong>
+              </div>
+              <div className="socio-summary-item">
+                <span>Estado</span>
+                <strong>
+                  {contractStatusLabels[activeContract.status] ??
+                    activeContract.status}
+                </strong>
+              </div>
+            </div>
+            <div className="row-actions" style={{ marginTop: 12 }}>
+              {activeContract.document_path && (
+                <OpenFileButton
+                  bucket="employee-documents"
+                  path={activeContract.document_path}
+                  label="Ver contrato"
+                  onError={setActionError}
+                />
+              )}
+              {canManageContract && (
+                <>
+                  <button
+                    type="button"
+                    className="button button--ghost button--small"
+                    onClick={() => openSalaryDialog(activeContract)}
+                  >
+                    Editar salario
+                  </button>
+                  {activeContract.status === 'active' && (
+                    <button
+                      type="button"
+                      className="button button--ghost button--small button--danger"
+                      onClick={() => void handleFinalizeContract(activeContract)}
+                      disabled={finalizingContractId === activeContract.id}
+                    >
+                      {finalizingContractId === activeContract.id
+                        ? 'Finalizando…'
+                        : 'Finalizar contrato'}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        ) : (
+          <p className="form-note" style={{ padding: '0 16px 16px' }}>
+            No hay contrato registrado. Usa “Iniciar nuevo contrato” para
+            crearlo.
+          </p>
+        )}
         <div className="table-wrap">
           <table className="data-table">
             <thead>
@@ -746,6 +916,7 @@ export function EmployeeProfileView({
                 <th>Salario</th>
                 <th>Estado</th>
                 <th>Documento</th>
+                <th>Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -785,11 +956,38 @@ export function EmployeeProfileView({
                       '—'
                     )}
                   </td>
+                  <td>
+                    {canManageContract ? (
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          onClick={() => openSalaryDialog(contract)}
+                        >
+                          Editar salario
+                        </button>
+                        {contract.status === 'active' && (
+                          <button
+                            type="button"
+                            className="button button--ghost button--small button--danger"
+                            onClick={() => void handleFinalizeContract(contract)}
+                            disabled={finalizingContractId === contract.id}
+                          >
+                            {finalizingContractId === contract.id
+                              ? 'Finalizando…'
+                              : 'Finalizar'}
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="table-secondary">Solo lectura</span>
+                    )}
+                  </td>
                 </tr>
               ))}
               {contracts.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="table-empty">
+                  <td colSpan={7} className="table-empty">
                     No hay contratos registrados.
                   </td>
                 </tr>
@@ -994,6 +1192,61 @@ export function EmployeeProfileView({
           onError={setActionError}
         />
       </Modal>
+
+      <Modal
+        open={Boolean(salaryContract)}
+        title="Editar salario base"
+        eyebrow={`${employeeName} · Contrato`}
+        onClose={() => setSalaryContract(null)}
+      >
+        <form className="form-section" onSubmit={handleSaveSalary}>
+          <label className="field">
+            <span>Salario base (COP)</span>
+            <input
+              className="input"
+              type="number"
+              min={0}
+              step="0.01"
+              value={salaryDraft}
+              onChange={(event) => setSalaryDraft(event.target.value)}
+              autoFocus
+            />
+            <span className="field-hint">
+              El cambio aplica a la liquidación de los turnos del contrato.
+            </span>
+          </label>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => setSalaryContract(null)}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="button button--primary"
+              disabled={savingSalary}
+            >
+              {savingSalary ? 'Guardando…' : 'Guardar salario'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <LegalContractDialog
+        open={newContractOpen}
+        contract={null}
+        defaultEmployeeId={employeeId}
+        employees={contractEmployeesData?.items ?? []}
+        contractTypes={contractTypesData?.items ?? []}
+        onClose={() => setNewContractOpen(false)}
+        onSaved={() => {
+          setNewContractOpen(false);
+          setActionError(null);
+          void refetch();
+        }}
+      />
 
       <StabilityReportDialog
         open={stabilityOpen}

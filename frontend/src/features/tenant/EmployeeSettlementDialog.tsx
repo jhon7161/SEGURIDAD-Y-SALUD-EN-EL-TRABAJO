@@ -1,6 +1,12 @@
+import { useState } from 'react';
+import { useAppSelector } from '../../app/hooks';
+import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
 import { Modal } from '../../components/Modal';
-import { useGetEmployeeSettlementQuery } from '../api/tenantApi';
+import {
+  useAcceptPayrollSettlementMutation,
+  useGetEmployeeSettlementQuery,
+} from '../api/tenantApi';
 
 interface EmployeeSettlementDialogProps {
   open: boolean;
@@ -61,14 +67,46 @@ export function EmployeeSettlementDialog({
   areaId,
   onClose,
 }: EmployeeSettlementDialogProps) {
+  const context = useAppSelector((state) => state.auth.context);
   const { data, isLoading, isError } = useGetEmployeeSettlementQuery(
     { employee_id: employeeId, month, area_id: areaId },
     { skip: !open || !employeeId },
   );
+  const [acceptSettlement, { isLoading: accepting }] =
+    useAcceptPayrollSettlementMutation();
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   const totals = data?.totals;
   const employee = data?.employee;
   const title = employee?.name ?? employeeName ?? 'Liquidación del trabajador';
+  const canAccept = Boolean(
+    context?.permissions.includes('nm.payroll.manage') && !context.read_only,
+  );
+
+  async function handleAccept() {
+    if (!data) return;
+    if (
+      !window.confirm(
+        `¿Aceptar la liquidación de ${title} para ${formatMonth(data.month)}?`,
+      )
+    ) {
+      return;
+    }
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await acceptSettlement({
+        employee_id: employeeId,
+        month: data.month,
+      }).unwrap();
+      setActionSuccess('Liquidación aceptada por nómina.');
+    } catch (error) {
+      setActionError(
+        queryErrorMessage(error, 'No se pudo aceptar la liquidación.'),
+      );
+    }
+  }
 
   return (
     <Modal
@@ -111,7 +149,36 @@ export function EmployeeSettlementDialog({
               <span className="settlement-dialog__label">Salario base</span>
               <strong>{formatMoney(employee?.salary ?? 0)}</strong>
             </div>
+            <div>
+              <span className="settlement-dialog__label">Aceptación de nómina</span>
+              <strong>
+                {data.acceptance
+                  ? `Aceptada por ${
+                      data.acceptance.accepted_by_name ?? 'nómina'
+                    }`
+                  : 'Pendiente'}
+              </strong>
+              {data.acceptance && (
+                <div className="table-secondary">
+                  {new Intl.DateTimeFormat('es-CO', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  }).format(new Date(data.acceptance.accepted_at))}
+                </div>
+              )}
+            </div>
           </div>
+
+          {actionError && (
+            <Alert tone="error" onClose={() => setActionError(null)}>
+              {actionError}
+            </Alert>
+          )}
+          {actionSuccess && (
+            <Alert tone="success" onClose={() => setActionSuccess(null)}>
+              {actionSuccess}
+            </Alert>
+          )}
 
           <div className="stats-grid settlement-dialog__stats">
             <article className="stat-card stat-card--module">
@@ -145,6 +212,77 @@ export function EmployeeSettlementDialog({
                 {totals?.absence_days ?? 0} días aprobados
               </span>
             </article>
+          </div>
+
+          <div className="settlement-dialog__section">
+            <h3>Horas trabajadas y recargos</h3>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Concepto</th>
+                    <th>Horas</th>
+                    <th>Valor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Ordinarias diurnas</td>
+                    <td>{totals?.regular_day_hours ?? 0}</td>
+                    <td>{formatMoney(totals?.regular_day_pay ?? 0)}</td>
+                  </tr>
+                  <tr>
+                    <td>Ordinarias nocturnas</td>
+                    <td>{totals?.regular_night_hours ?? 0}</td>
+                    <td>{formatMoney(totals?.regular_night_pay ?? 0)}</td>
+                  </tr>
+                  <tr>
+                    <td>Recargo nocturno</td>
+                    <td>—</td>
+                    <td>{formatMoney(totals?.night_surcharge ?? 0)}</td>
+                  </tr>
+                  <tr>
+                    <td>Festivas / dominicales diurnas</td>
+                    <td>{totals?.holiday_day_hours ?? 0}</td>
+                    <td>{formatMoney(totals?.holiday_day_pay ?? 0)}</td>
+                  </tr>
+                  <tr>
+                    <td>Festivas / dominicales nocturnas</td>
+                    <td>{totals?.holiday_night_hours ?? 0}</td>
+                    <td>{formatMoney(totals?.holiday_night_pay ?? 0)}</td>
+                  </tr>
+                  <tr>
+                    <td>Recargo festivo / dominical</td>
+                    <td>—</td>
+                    <td>{formatMoney(totals?.holiday_surcharge ?? 0)}</td>
+                  </tr>
+                  <tr>
+                    <td>Extras diurnas</td>
+                    <td>{totals?.extra_day_hours ?? 0}</td>
+                    <td>{formatMoney(totals?.extra_day_pay ?? 0)}</td>
+                  </tr>
+                  <tr>
+                    <td>Extras nocturnas</td>
+                    <td>{totals?.extra_night_hours ?? 0}</td>
+                    <td>{formatMoney(totals?.extra_night_pay ?? 0)}</td>
+                  </tr>
+                  <tr>
+                    <td>Auxilio de transporte</td>
+                    <td>—</td>
+                    <td>{formatMoney(totals?.transport_allowance ?? 0)}</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>Total estimado</strong>
+                    </td>
+                    <td>{totals?.hours ?? 0}</td>
+                    <td>
+                      <strong>{formatMoney(totals?.estimated_pay ?? 0)}</strong>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
 
           {data.absences.length > 0 && (
@@ -196,7 +334,8 @@ export function EmployeeSettlementDialog({
                     <th>Fecha</th>
                     <th>Turno</th>
                     <th>Horas</th>
-                    <th>Pago base</th>
+                    <th>Pago ordinario</th>
+                    <th>Recargos</th>
                     <th>Extras</th>
                     <th>Auxilio</th>
                     <th>Regla</th>
@@ -231,13 +370,24 @@ export function EmployeeSettlementDialog({
                       <td>
                         {item.hours}
                         <div className="table-secondary">
-                          D {item.day_hours} · N {item.night_hours}
-                          {item.extra_hours > 0
-                            ? ` · Extra ${item.extra_hours}`
-                            : ''}
+                          Ordinarias: D {item.regular_day_hours} · N{' '}
+                          {item.regular_night_hours}
+                        </div>
+                        <div className="table-secondary">
+                          Festivas: D {item.holiday_day_hours} · N{' '}
+                          {item.holiday_night_hours}
+                        </div>
+                        <div className="table-secondary">
+                          Extras: D {item.extra_day_hours} · N{' '}
+                          {item.extra_night_hours}
                         </div>
                       </td>
                       <td>{formatMoney(item.ordinary_pay)}</td>
+                      <td>
+                        {formatMoney(
+                          item.night_surcharge + item.holiday_surcharge,
+                        )}
+                      </td>
                       <td>{formatMoney(item.extra_pay)}</td>
                       <td>{formatMoney(item.transport_allowance)}</td>
                       <td>
@@ -260,7 +410,7 @@ export function EmployeeSettlementDialog({
                   ))}
                   {data.items.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="table-empty">
+                      <td colSpan={9} className="table-empty">
                         No hay turnos programados en este periodo.
                       </td>
                     </tr>
@@ -272,6 +422,12 @@ export function EmployeeSettlementDialog({
                       <strong>Totales</strong>
                     </td>
                     <td>{formatMoney(totals?.ordinary_pay ?? 0)}</td>
+                    <td>
+                      {formatMoney(
+                        (totals?.night_surcharge ?? 0) +
+                          (totals?.holiday_surcharge ?? 0),
+                      )}
+                    </td>
                     <td>{formatMoney(totals?.extra_pay ?? 0)}</td>
                     <td>{formatMoney(totals?.transport_allowance ?? 0)}</td>
                     <td />
@@ -288,6 +444,30 @@ export function EmployeeSettlementDialog({
               novedad sin turno programado se liquidan sobre una jornada de 8
               horas.
             </p>
+          </div>
+
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={onClose}
+            >
+              Cerrar
+            </button>
+            {canAccept && (
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={() => void handleAccept()}
+                disabled={accepting}
+              >
+                {accepting
+                  ? 'Aceptando…'
+                  : data.acceptance
+                    ? 'Volver a aceptar liquidación'
+                    : 'Aceptar liquidación del mes'}
+              </button>
+            )}
           </div>
         </div>
       )}

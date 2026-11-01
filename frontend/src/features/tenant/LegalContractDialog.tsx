@@ -19,6 +19,7 @@ interface EmployeeOption {
 interface LegalContractDialogProps {
   open: boolean;
   contract: LegalContract | null;
+  defaultEmployeeId?: string;
   employees: EmployeeOption[];
   contractTypes: LegalContractType[];
   onClose: () => void;
@@ -38,6 +39,7 @@ function oneYearFromToday() {
 export function LegalContractDialog({
   open,
   contract,
+  defaultEmployeeId,
   employees,
   contractTypes,
   onClose,
@@ -65,7 +67,7 @@ export function LegalContractDialog({
   useEffect(() => {
     if (!open) return;
     setError(null);
-    setEmployeeId(contract?.employee_id ?? '');
+    setEmployeeId(contract?.employee_id ?? defaultEmployeeId ?? '');
     const initialTypeCode =
       contract?.contract_type_code ??
       contractTypes.find((type) => type.code === 'fijo')?.code ??
@@ -94,7 +96,7 @@ export function LegalContractDialog({
     setCorrectionDays(contract?.correction_days ?? 5);
     setDocumentPath(contract?.document_path ?? '');
     setNotes(contract?.legal_notes ?? '');
-  }, [open, contract, contractTypes]);
+  }, [open, contract, contractTypes, defaultEmployeeId]);
 
   const selectedType = contractTypes.find((type) => type.code === typeCode);
 
