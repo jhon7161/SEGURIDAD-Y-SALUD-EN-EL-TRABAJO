@@ -69,6 +69,7 @@ export interface TenantSettings {
   security: Record<string, unknown>;
   notifications: NotificationSettings;
   login_message: string | null;
+  employee_shift_board_scope: 'own_month' | 'area_month' | 'area_full';
   created_at: string;
   updated_at: string;
 }
@@ -104,6 +105,7 @@ export interface UpdateTenantSettingsInput {
   social?: SocialSettings;
   notifications?: NotificationSettings;
   login_message?: string | null;
+  employee_shift_board_scope?: 'own_month' | 'area_month' | 'area_full';
 }
 
 export interface TenantSite {
@@ -2022,6 +2024,26 @@ export interface ShiftGridResponse {
   days: string[];
   groups: ShiftGroup[];
   rows: ShiftGridRow[];
+}
+
+export type ShiftBoardScope = 'own_month' | 'area_month' | 'area_full';
+
+export interface MyShiftBoardRow {
+  employee_id: string;
+  employee_name: string;
+  position_name: string | null;
+  group_code: string | null;
+  group_name: string | null;
+  cells: ShiftGridCell[];
+}
+
+export interface MyShiftBoardResponse {
+  scope: ShiftBoardScope;
+  can_select_month: boolean;
+  month: string;
+  days: string[];
+  area_name: string | null;
+  rows: MyShiftBoardRow[];
 }
 
 export interface EmployeeSettlementItem {
@@ -4521,6 +4543,26 @@ export const tenantApi = createApi({
       }),
       providesTags: ['Shifts'],
     }),
+    getMyShiftBoard: builder.query<
+      MyShiftBoardResponse,
+      { month?: string } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/employees/me/shift-board',
+        params: args ?? {},
+      }),
+      providesTags: ['Shifts'],
+    }),
+    getMyPayroll: builder.query<
+      EmployeeSettlementResponse,
+      { month?: string } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/employees/me/payroll',
+        params: args ?? {},
+      }),
+      providesTags: ['Shifts'],
+    }),
     fillShiftSequence: builder.mutation<
       { group: string; created: number; skipped: number; days: number },
       { employee_id: string; month: string; group_id?: string }
@@ -5935,6 +5977,8 @@ export const {
   useAssignShiftGroupMutation,
   useGetShiftGridQuery,
   useGetEmployeeSettlementQuery,
+  useGetMyShiftBoardQuery,
+  useGetMyPayrollQuery,
   useFillShiftSequenceMutation,
   useFillAdministrativeMonthMutation,
   useGetLegalContractsQuery,

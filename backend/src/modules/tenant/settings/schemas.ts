@@ -67,6 +67,9 @@ export const updateTenantSettingsSchema = z
     social: socialSchema.optional(),
     notifications: notificationsSchema.optional(),
     login_message: z.string().trim().max(500).nullable().optional(),
+    employee_shift_board_scope: z
+      .enum(['own_month', 'area_month', 'area_full'])
+      .optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Debes enviar al menos un campo para actualizar',

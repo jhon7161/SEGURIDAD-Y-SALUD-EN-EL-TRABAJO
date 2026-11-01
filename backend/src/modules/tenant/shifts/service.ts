@@ -16,6 +16,27 @@ export interface ShiftActor {
   tenantId: string;
   userId: string;
   requestId: string;
+  employeeId?: string | null;
+}
+
+export type ShiftBoardScope = 'own_month' | 'area_month' | 'area_full';
+
+export interface MyShiftBoardRow {
+  employee_id: string;
+  employee_name: string;
+  position_name: string | null;
+  group_code: string | null;
+  group_name: string | null;
+  cells: ShiftGridCell[];
+}
+
+export interface MyShiftBoardResponse {
+  scope: ShiftBoardScope;
+  can_select_month: boolean;
+  month: string;
+  days: string[];
+  area_name: string | null;
+  rows: MyShiftBoardRow[];
 }
 
 interface IncapacityRule {
@@ -230,13 +251,16 @@ function dayDiff(from: string, to: string): number {
 async function ensureSettings(
   client: PoolClient,
   tenantId: string,
+  createIfMissing = true,
 ): Promise<ShiftSettingsRow> {
-  await client.query(
-    `INSERT INTO nm.shift_settings (tenant_id)
-     VALUES ($1)
-     ON CONFLICT (tenant_id) DO NOTHING`,
-    [tenantId],
-  );
+  if (createIfMissing) {
+    await client.query(
+      `INSERT INTO nm.shift_settings (tenant_id)
+       VALUES ($1)
+       ON CONFLICT (tenant_id) DO NOTHING`,
+      [tenantId],
+    );
+  }
   const result = await client.query<ShiftSettingsRow>(
     `SELECT tenant_id, smmlv::float8, monthly_hours::float8,
             transport_allowance::float8,
@@ -254,7 +278,21 @@ async function ensureSettings(
       WHERE tenant_id = $1`,
     [tenantId],
   );
-  return result.rows[0]!;
+  const row = result.rows[0];
+  if (row) return row;
+  if (createIfMissing) {
+    throw new AppError(
+      'internal_error',
+      'No se pudo cargar la configuración de turnos',
+      500,
+    );
+  }
+  return {
+    tenant_id: tenantId,
+    ...DEFAULT_SETTINGS,
+    incapacity_rules: DEFAULT_SETTINGS.incapacity_rules,
+    notes: DEFAULT_SETTINGS.notes ?? null,
+  };
 }
 
 async function ensureTemplates(
@@ -1575,11 +1613,16 @@ export async function getEmployeeSettlement(
   employeeId: string,
   month: string,
   areaId?: string,
+  createSettings = true,
 ) {
   try {
     return await withTransaction(pool, async (client) => {
       await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
-      const settings = await ensureSettings(client, actor.tenantId);
+      const settings = await ensureSettings(
+        client,
+        actor.tenantId,
+        createSettings,
+      );
       const { start, end } = monthBounds(month);
 
       const employeeResult = await client.query<{
@@ -2106,6 +2149,254 @@ export async function getShiftGrid(
         rows,
       };
     });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+interface OwnEmployeeRow {
+  employee_id: string;
+  employee_name: string;
+  area_id: string | null;
+  area_name: string | null;
+}
+
+interface VisibleShiftRow {
+  employee_id: string;
+  employee_name: string;
+  shift_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  status: string | null;
+  shift_kind: string | null;
+  template_code: string | null;
+  is_additional: boolean;
+  absence_type: string | null;
+  is_absence: boolean;
+}
+
+async function resolveOwnEmployee(
+  client: PoolClient,
+  actor: ShiftActor,
+): Promise<OwnEmployeeRow> {
+  const result = await client.query<OwnEmployeeRow>(
+    `SELECT e.id AS employee_id,
+            trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
+            e.area_id, a.name AS area_name
+       FROM hr.employees e
+       LEFT JOIN core.areas a
+         ON a.id = e.area_id AND a.tenant_id = e.tenant_id
+      WHERE e.tenant_id = $1
+        AND e.user_id = $2
+        AND e.deleted_at IS NULL
+      ORDER BY e.created_at
+      LIMIT 1`,
+    [actor.tenantId, actor.userId],
+  );
+  const employee = result.rows[0];
+  if (!employee) {
+    throw new AppError(
+      'not_found',
+      'Tu usuario no está vinculado a un colaborador de la empresa',
+      404,
+    );
+  }
+  return employee;
+}
+
+function currentMonth(): string {
+  return new Date().toISOString().slice(0, 7);
+}
+
+const ABSENCE_GRID_CODES: Record<string, ShiftGridCode> = {
+  incapacidad: 'I',
+  licencia: 'LIC',
+  vacaciones: 'VAC',
+  permiso: 'PER',
+};
+
+export async function getMyShiftBoard(
+  pool: Pool,
+  actor: ShiftActor,
+  requestedMonth?: string,
+): Promise<MyShiftBoardResponse> {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+      const me = await resolveOwnEmployee(client, actor);
+      const scopeResult = await client.query<{ scope: ShiftBoardScope }>(
+        `SELECT app.employee_shift_board_scope($1) AS scope`,
+        [actor.tenantId],
+      );
+      const configuredScope =
+        scopeResult.rows[0]?.scope ?? 'own_month';
+      // Sin área asignada no es posible compartir el cuadro del área.
+      const scope: ShiftBoardScope = me.area_id
+        ? configuredScope
+        : 'own_month';
+      const canSelectMonth = scope === 'area_full';
+      const month =
+        canSelectMonth && requestedMonth ? requestedMonth : currentMonth();
+      const { start, end, days } = monthBounds(month);
+
+      const employees = await client.query<{
+        employee_id: string;
+        employee_name: string;
+        position_name: string | null;
+        group_code: string | null;
+        group_name: string | null;
+      }>(
+        `SELECT employee_id, employee_name, position_name, group_code,
+                group_name
+           FROM app.employee_visible_shift_employees($1, $2)`,
+        [actor.tenantId, me.employee_id],
+      );
+
+      const visible = await client.query<VisibleShiftRow>(
+        `SELECT employee_id, employee_name, shift_date::text, start_time,
+                end_time, status, shift_kind, template_code, is_additional,
+                absence_type, is_absence
+           FROM app.employee_visible_shift_rows($1, $2, $3::date, $4::date)
+          ORDER BY shift_date, start_time NULLS LAST`,
+        [actor.tenantId, me.employee_id, start, end],
+      );
+
+      const byEmployeeDate = new Map<string, VisibleShiftRow[]>();
+      for (const row of visible.rows) {
+        const key = `${row.employee_id}|${row.shift_date}`;
+        const list = byEmployeeDate.get(key) ?? [];
+        list.push(row);
+        byEmployeeDate.set(key, list);
+      }
+
+      const rows: MyShiftBoardRow[] = employees.rows.map((employee) => {
+        const cells: ShiftGridCell[] = days.map((date) => {
+          const holiday =
+            isColombianSunday(date) || isColombianHoliday(date);
+          const dayRows =
+            byEmployeeDate.get(`${employee.employee_id}|${date}`) ?? [];
+          const absence = dayRows.find((row) => row.is_absence);
+          if (absence) {
+            const code =
+              ABSENCE_GRID_CODES[absence.absence_type ?? ''] ?? 'PER';
+            return {
+              date,
+              code,
+              codes: [code],
+              shift_id: null,
+              absence_id: null,
+              status: absence.absence_type,
+              holiday,
+              additional: false,
+            };
+          }
+
+          const shifts = dayRows.filter((row) => !row.is_absence);
+          if (shifts.length === 0) {
+            return {
+              date,
+              code: 'L',
+              codes: ['L'],
+              shift_id: null,
+              absence_id: null,
+              status: null,
+              holiday,
+              additional: false,
+            };
+          }
+
+          const normalShifts = shifts.filter((row) => !row.is_additional);
+          const additionalShifts = shifts.filter(
+            (row) => row.is_additional,
+          );
+          const codes: ShiftGridCode[] = [];
+          for (const shift of normalShifts) {
+            const code = shiftGridCode({
+              template_code: shift.template_code,
+              start_time: shift.start_time ?? '08:00',
+              shift_kind: shift.shift_kind ?? 'oficina',
+            });
+            if (!codes.includes(code)) codes.push(code);
+          }
+          if (normalShifts.length === 0) {
+            for (const shift of additionalShifts) {
+              const code = shiftGridCode({
+                template_code: shift.template_code,
+                start_time: shift.start_time ?? '08:00',
+                shift_kind: shift.shift_kind ?? 'oficina',
+              });
+              if (!codes.includes(code)) codes.push(code);
+            }
+          }
+          if (additionalShifts.length > 0) codes.push('A');
+          if (codes.length === 0) codes.push('A');
+
+          return {
+            date,
+            code: codes[0]!,
+            codes,
+            shift_id: null,
+            absence_id: null,
+            status: normalShifts[0]?.status ?? additionalShifts[0]?.status ?? null,
+            holiday,
+            additional: additionalShifts.length > 0,
+          };
+        });
+
+        return {
+          employee_id: employee.employee_id,
+          employee_name: employee.employee_name,
+          position_name: employee.position_name,
+          group_code: employee.group_code,
+          group_name: employee.group_name,
+          cells,
+        };
+      });
+
+      return {
+        scope,
+        can_select_month: canSelectMonth,
+        month,
+        days,
+        area_name: me.area_name,
+        rows,
+      };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function getMyPayroll(
+  pool: Pool,
+  actor: ShiftActor,
+  month?: string,
+) {
+  try {
+    const employee = await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+      return resolveOwnEmployee(client, actor);
+    });
+    // La nómina visible siempre es la del propio colaborador, sin importar el
+    // alcance del cuadro de turnos configurado por la empresa.
+    return await getEmployeeSettlement(
+      pool,
+      actor,
+      employee.employee_id,
+      month ?? currentMonth(),
+      undefined,
+      false,
+    );
   } catch (error) {
     throw mapPostgresError(error);
   }

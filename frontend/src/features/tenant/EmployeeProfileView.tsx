@@ -12,6 +12,10 @@ import {
   type StabilityCaseStatus,
 } from '../api/tenantApi';
 import { OpenFileButton } from './OpenFileButton';
+import {
+  EmployeePayrollSection,
+  EmployeeShiftBoardSection,
+} from './EmployeeShiftsPayroll';
 import { RequirementUpload } from './RequirementUpload';
 import { SociodemographicForm } from './SociodemographicForm';
 import { StabilityReportDialog } from './StabilityReportDialog';
@@ -481,6 +485,9 @@ export function EmployeeProfileView({
           </p>
         )}
       </section>
+
+      <EmployeeShiftBoardSection enabled={!employeeId} />
+      <EmployeePayrollSection enabled={!employeeId} />
 
       <section className="panel" aria-labelledby="sociodemographic-title">
         <div className="panel-header">

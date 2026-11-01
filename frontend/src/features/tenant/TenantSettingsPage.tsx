@@ -39,6 +39,7 @@ const emptyValues: TenantSettingsFormValues = {
     license_warning: true,
     contract_expiry: true,
   },
+  employee_shift_board_scope: 'own_month',
 };
 
 function settingsToForm(data: TenantSettingsResponse): TenantSettingsFormValues {
@@ -67,6 +68,8 @@ function settingsToForm(data: TenantSettingsResponse): TenantSettingsFormValues 
       license_warning: data.settings.notifications.license_warning ?? true,
       contract_expiry: data.settings.notifications.contract_expiry ?? true,
     },
+    employee_shift_board_scope:
+      data.settings.employee_shift_board_scope ?? 'own_month',
   };
 }
 
@@ -125,6 +128,7 @@ export function TenantSettingsPage() {
       },
       notifications: values.notifications,
       login_message: values.login_message || null,
+      employee_shift_board_scope: values.employee_shift_board_scope,
     };
 
     if (canUpdateTenant) {
@@ -173,8 +177,8 @@ export function TenantSettingsPage() {
         <span className="module-chip">Empresa · Configuración</span>
         <h1>Identidad y preferencias</h1>
         <p>
-          Actualiza los datos visibles de la empresa, el material de marca y las
-          preferencias de notificación.
+          Actualiza los datos visibles de la empresa, el material de marca, las
+          preferencias de notificación y el autoservicio de turnos.
         </p>
       </div>
 
@@ -354,6 +358,35 @@ export function TenantSettingsPage() {
               )}
             </label>
           </div>
+        </fieldset>
+
+        <fieldset className="form-section" disabled={!canEdit}>
+          <legend className="sr-only">Autoservicio del colaborador</legend>
+          <div className="form-section-heading">
+            <h3>Autoservicio del colaborador</h3>
+            <p>
+              Elige qué información de turnos puede ver el colaborador en su
+              perfil. La nómina siempre muestra únicamente sus propios valores.
+            </p>
+          </div>
+          <label className="field">
+            <span>Cuadro de turnos visible para el colaborador</span>
+            <select
+              className="input"
+              {...register('employee_shift_board_scope')}
+            >
+              <option value="own_month">Solo mis turnos del mes</option>
+              <option value="area_month">
+                Todo el cuadro del área, solo el mes actual
+              </option>
+              <option value="area_full">
+                Todo el cuadro del área con selector de mes
+              </option>
+            </select>
+            <span className="field-hint">
+              Si el colaborador no tiene área asignada, solo verá sus turnos.
+            </span>
+          </label>
         </fieldset>
 
         <fieldset className="form-section" disabled={!canEdit}>

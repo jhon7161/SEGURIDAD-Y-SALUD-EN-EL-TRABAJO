@@ -94,6 +94,14 @@ export const employeeSettlementQuerySchema = z.object({
   area_id: z.string().uuid().optional(),
 });
 
+export const myShiftBoardQuerySchema = z.object({
+  month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+});
+
+export const myPayrollQuerySchema = z.object({
+  month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+});
+
 export const shiftGroupAutoAssignSchema = z.object({
   area_id: z.string().uuid().optional(),
 });

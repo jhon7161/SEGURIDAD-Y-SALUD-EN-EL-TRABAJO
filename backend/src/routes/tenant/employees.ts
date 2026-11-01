@@ -23,6 +23,14 @@ import {
   updateEmployeeSchema,
 } from '../../modules/tenant/employees/schemas.js';
 import {
+  getMyPayroll,
+  getMyShiftBoard,
+} from '../../modules/tenant/shifts/service.js';
+import {
+  myPayrollQuerySchema,
+  myShiftBoardQuerySchema,
+} from '../../modules/tenant/shifts/schemas.js';
+import {
   tenantContext,
   tenantDbGuard,
   tenantSessionGuard,
@@ -91,6 +99,46 @@ const tenantEmployeeRoutes: FastifyPluginAsync = async (app) => {
         requestId: context.requestId,
       });
       return reply.status(201).send(result);
+    },
+  );
+
+  app.get(
+    '/employees/me/shift-board',
+    tenantSessionGuard(),
+    async (request, reply) => {
+      const query = myShiftBoardQuerySchema.parse(request.query);
+      const context = tenantContext(request);
+      const result = await getMyShiftBoard(
+        app.db,
+        {
+          tenantId: context.tenantId,
+          userId: context.userId,
+          requestId: context.requestId,
+          employeeId: context.employeeId,
+        },
+        query.month,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/employees/me/payroll',
+    tenantSessionGuard(),
+    async (request, reply) => {
+      const query = myPayrollQuerySchema.parse(request.query);
+      const context = tenantContext(request);
+      const result = await getMyPayroll(
+        app.db,
+        {
+          tenantId: context.tenantId,
+          userId: context.userId,
+          requestId: context.requestId,
+          employeeId: context.employeeId,
+        },
+        query.month,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
     },
   );
 

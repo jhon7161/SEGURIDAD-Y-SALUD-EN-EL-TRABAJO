@@ -2,13 +2,13 @@
 
 Este documento describe las suites que complementan las pruebas unitarias e
 integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
-**31 de octubre de 2026**.
+**1 de noviembre de 2026**.
 
 ## Resumen
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **16/16** |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **17/17** |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
 | Carga | k6 | `tests/load/run.ps1 -Profile load` | **100 % checks, p95 1.25 s** |
 | Estrés | k6 | `tests/load/run.ps1 -Profile stress` | **100 % checks, p95 1.50 s, 20 VUs** |
@@ -17,7 +17,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Backup y restauración | Supabase CLI + SQL | `tests/backup/verify-backup.ps1` | **13/13 tablas, 0 fallos** |
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
-La suite funcional completa del backend pasa a **95/95** y las unitarias siguen en
+La suite funcional completa del backend pasa a **96/96** y las unitarias siguen en
 **108/108**. Los comandos están en `README.md`.
 
 ## 1. End-to-end y accesibilidad
@@ -62,6 +62,9 @@ npx playwright show-report
   del colaborador.
 - Cursos de inducción y reinducción con preguntas, porcentaje de aprobación,
   certificado y material en SST.
+- Cuadro de turnos y nómina propia en el perfil del colaborador, con alcance
+  configurable por el administrador (turnos propios, área del mes o área con
+  selector de mes).
 - Bloqueo de turnos por habilitación de cargo, afiliaciones y cursos vigentes.
 - Accesibilidad WCAG 2 A/AA con Axe en panel, turnos, jurídica y emergencias.
 

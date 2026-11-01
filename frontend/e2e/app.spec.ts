@@ -171,6 +171,23 @@ test('vencimientos permite delegar el documento por área', async ({
   await modal.getByRole('button', { name: 'Cancelar' }).click();
 });
 
+test('configura el alcance del cuadro de turnos del colaborador', async ({
+  page,
+}) => {
+  await page.goto('/app/configuracion');
+  await expect(
+    page.getByRole('heading', { name: 'Identidad y preferencias' }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.locator('select[name="employee_shift_board_scope"]'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('option', {
+      name: 'Todo el cuadro del área con selector de mes',
+    }),
+  ).toBeAttached();
+});
+
 test('muestra el módulo de inducción y reinducción', async ({ page }) => {
   await page.goto('/app/sst/induccion');
   await expect(

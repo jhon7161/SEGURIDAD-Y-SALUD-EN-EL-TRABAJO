@@ -61,6 +61,11 @@ export const tenantSettingsFormSchema = z.object({
     license_warning: z.boolean(),
     contract_expiry: z.boolean(),
   }),
+  employee_shift_board_scope: z.enum([
+    'own_month',
+    'area_month',
+    'area_full',
+  ]),
 });
 
 export type TenantSettingsFormValues = z.infer<

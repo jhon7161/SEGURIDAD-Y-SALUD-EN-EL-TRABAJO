@@ -40,6 +40,7 @@ interface TenantSettingsRow {
   security: Record<string, unknown> | null;
   notifications: Record<string, unknown> | null;
   login_message: string | null;
+  employee_shift_board_scope: string;
   settings_created_at: Date;
   settings_updated_at: Date;
 }
@@ -106,6 +107,7 @@ function presentSettings(row: TenantSettingsRow) {
       security: row.security ?? {},
       notifications: row.notifications ?? {},
       login_message: row.login_message,
+      employee_shift_board_scope: row.employee_shift_board_scope,
       created_at: row.settings_created_at,
       updated_at: row.settings_updated_at,
     },
@@ -124,7 +126,8 @@ async function selectSettings(
             t.worker_count, t.timezone, t.currency, t.logo_url,
             t.primary_color, t.created_at, t.updated_at,
             s.branding, s.contact, s.social, s.security, s.notifications,
-            s.login_message, s.created_at AS settings_created_at,
+            s.login_message, s.employee_shift_board_scope,
+            s.created_at AS settings_created_at,
             s.updated_at AS settings_updated_at
        FROM core.tenants t
        JOIN core.tenant_settings s ON s.tenant_id = t.id
@@ -240,7 +243,8 @@ export async function updateTenantSettings(
         Object.keys(brandingPatch).length > 0 ||
         input.social !== undefined ||
         input.notifications !== undefined ||
-        input.login_message !== undefined;
+        input.login_message !== undefined ||
+        input.employee_shift_board_scope !== undefined;
 
       if (tenantChanges || hasSettingsChanges) {
         await assertWriteAllowed(client, actor.tenantId);
@@ -291,6 +295,10 @@ export async function updateTenantSettings(
         if (input.login_message !== undefined) {
           values.push(input.login_message);
           sets.push(`login_message = $${values.length}`);
+        }
+        if (input.employee_shift_board_scope !== undefined) {
+          values.push(input.employee_shift_board_scope);
+          sets.push(`employee_shift_board_scope = $${values.length}`);
         }
 
         values.push(actor.tenantId);
