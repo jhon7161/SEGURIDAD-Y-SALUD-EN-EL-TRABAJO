@@ -504,6 +504,7 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
           job_profile_id: jobProfileId,
           contract_type: 'indefinido',
           start_date: dateOffset(0),
+          salary: 1_750_905,
           contract_file_path: `${h.tenantA.tenantId}/${secondSiteId}/${employeeId}/contracts/contrato.pdf`,
           contract_file_name: 'contrato.pdf',
         },
@@ -1171,6 +1172,18 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
     );
     expect(settlement.body.employee.id).toBe(employeeId);
     expect(settlement.body.totals.absences).toBeGreaterThan(0);
+    expect(settlement.body.totals.absence_pay).toBeGreaterThan(0);
+    expect(
+      Math.abs(
+        settlement.body.totals.ordinary_pay +
+          settlement.body.totals.extra_pay +
+          settlement.body.totals.transport_allowance -
+          settlement.body.totals.estimated_pay,
+      ),
+    ).toBeLessThan(0.05);
+    expect(settlement.body.totals.ordinary_pay).toBeGreaterThanOrEqual(
+      settlement.body.totals.absence_pay,
+    );
     expect(settlement.body.totals.regular_day_hours).toBeGreaterThanOrEqual(0);
     expect(settlement.body.totals.night_surcharge).toBeGreaterThanOrEqual(0);
     expect(settlement.body.totals.holiday_surcharge).toBeGreaterThanOrEqual(0);

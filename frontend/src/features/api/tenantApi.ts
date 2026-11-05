@@ -2177,6 +2177,7 @@ export interface EmployeeSettlementResponse {
     base_pay: number;
     ordinary_pay: number;
     extra_pay: number;
+    absence_pay: number;
     transport_allowance: number;
     estimated_pay: number;
     absences: number;

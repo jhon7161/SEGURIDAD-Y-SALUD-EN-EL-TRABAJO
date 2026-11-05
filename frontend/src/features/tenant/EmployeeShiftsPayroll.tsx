@@ -344,7 +344,13 @@ export function EmployeePayrollSection({ enabled }: { enabled: boolean }) {
                   {item.start_time} - {item.end_time}
                 </td>
                 <td>{item.hours}</td>
-                <td>{formatMoney(item.ordinary_pay)}</td>
+                <td>
+                  {formatMoney(
+                    item.absence
+                      ? item.estimated_pay - item.transport_allowance
+                      : item.ordinary_pay,
+                  )}
+                </td>
                 <td>{formatMoney(item.extra_pay)}</td>
                 <td>{formatMoney(item.transport_allowance)}</td>
                 <td>{formatMoney(item.estimated_pay)}</td>

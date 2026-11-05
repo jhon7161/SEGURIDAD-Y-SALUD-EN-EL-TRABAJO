@@ -266,6 +266,17 @@ export function EmployeeSettlementDialog({
                     <td>{formatMoney(totals?.holiday_night_pay ?? 0)}</td>
                   </tr>
                   <tr>
+                    <td>Novedades liquidadas</td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td>
+                      {totals?.absence_days ?? 0}{' '}
+                      {(totals?.absence_days ?? 0) === 1 ? 'día' : 'días'}
+                    </td>
+                    <td>—</td>
+                    <td>{formatMoney(totals?.absence_pay ?? 0)}</td>
+                  </tr>
+                  <tr>
                     <td>Extras diurnas</td>
                     <td>{dayRange}</td>
                     <td>{data.settings.extra_day_pct}%</td>
@@ -441,10 +452,18 @@ export function EmployeeSettlementDialog({
                           {item.extra_night_hours}
                         </div>
                       </td>
-                      <td>{formatMoney(item.ordinary_pay)}</td>
                       <td>
                         {formatMoney(
-                          item.night_surcharge + item.holiday_surcharge,
+                          item.absence
+                            ? item.estimated_pay - item.transport_allowance
+                            : item.ordinary_pay,
+                        )}
+                      </td>
+                      <td>
+                        {formatMoney(
+                          item.absence
+                            ? 0
+                            : item.night_surcharge + item.holiday_surcharge,
                         )}
                       </td>
                       <td>{formatMoney(item.extra_pay)}</td>

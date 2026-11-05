@@ -2265,6 +2265,7 @@ export async function getEmployeeSettlement(
       const totals = {
         shifts: items.length,
         absence_items: estimatedAbsences.length,
+        absence_pay: 0,
         hours: round(
           combinedItems.reduce((total, item) => total + item.hours, 0),
         ),
@@ -2466,6 +2467,77 @@ export async function getEmployeeSettlement(
         absences: absences.rows.length,
         absence_days: absences.rows.reduce((total, item) => total + item.days, 0),
       };
+
+      // Las horas y recargos de la tabla superior son solo de los turnos
+      // efectivamente trabajados. Las novedades se muestran aparte con su
+      // valor ya liquidado según el porcentaje de la regla.
+      const workedItems = combinedItems.filter((item) => !item.absence);
+      const sumWorked = (
+        key: keyof (typeof combinedItems)[number],
+      ): number =>
+        round(
+          workedItems.reduce(
+            (total, item) => total + Number(item[key] ?? 0),
+            0,
+          ),
+        );
+      const absencePay = round(
+        combinedItems
+          .filter((item) => item.absence)
+          .reduce(
+            (total, item) =>
+              total + item.estimated_pay - item.transport_allowance,
+            0,
+          ),
+      );
+
+      totals.hours = sumWorked('hours');
+      totals.day_hours = sumWorked('day_hours');
+      totals.night_hours = sumWorked('night_hours');
+      totals.regular_day_hours = sumWorked('regular_day_hours');
+      totals.regular_night_hours = sumWorked('regular_night_hours');
+      totals.holiday_day_hours = sumWorked('holiday_day_hours');
+      totals.holiday_night_hours = sumWorked('holiday_night_hours');
+      totals.regular_day_pay = sumWorked('regular_day_pay');
+      totals.regular_night_pay = sumWorked('regular_night_pay');
+      totals.holiday_day_pay = sumWorked('holiday_day_pay');
+      totals.holiday_night_pay = sumWorked('holiday_night_pay');
+      totals.night_surcharge = sumWorked('night_surcharge');
+      totals.holiday_day_surcharge = sumWorked('holiday_day_surcharge');
+      totals.holiday_night_surcharge = sumWorked('holiday_night_surcharge');
+      totals.holiday_surcharge = sumWorked('holiday_surcharge');
+      totals.extra_hours = sumWorked('extra_hours');
+      totals.extra_day_hours = sumWorked('extra_day_hours');
+      totals.extra_night_hours = sumWorked('extra_night_hours');
+      totals.extra_regular_day_hours = sumWorked('extra_regular_day_hours');
+      totals.extra_regular_night_hours = sumWorked('extra_regular_night_hours');
+      totals.extra_holiday_day_hours = sumWorked('extra_holiday_day_hours');
+      totals.extra_holiday_night_hours = sumWorked('extra_holiday_night_hours');
+      totals.extra_regular_day_pay = sumWorked('extra_regular_day_pay');
+      totals.extra_regular_night_pay = sumWorked('extra_regular_night_pay');
+      totals.extra_holiday_day_pay = sumWorked('extra_holiday_day_pay');
+      totals.extra_holiday_night_pay = sumWorked('extra_holiday_night_pay');
+      totals.extra_regular_day_surcharge = sumWorked(
+        'extra_regular_day_surcharge',
+      );
+      totals.extra_regular_night_surcharge = sumWorked(
+        'extra_regular_night_surcharge',
+      );
+      totals.extra_holiday_day_surcharge = sumWorked(
+        'extra_holiday_day_surcharge',
+      );
+      totals.extra_holiday_night_surcharge = sumWorked(
+        'extra_holiday_night_surcharge',
+      );
+      totals.extra_day_pay = sumWorked('extra_day_pay');
+      totals.extra_night_pay = sumWorked('extra_night_pay');
+      totals.extra_pay = sumWorked('extra_pay');
+      totals.transport_allowance = sumWorked('transport_allowance');
+      totals.absence_pay = absencePay;
+      totals.base_pay = round(
+        totals.estimated_pay - totals.transport_allowance,
+      );
+      totals.ordinary_pay = round(totals.base_pay - totals.extra_pay);
 
       const acceptanceResult = await client.query<{
         id: string;
