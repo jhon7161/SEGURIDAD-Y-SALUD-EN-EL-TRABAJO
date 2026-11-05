@@ -16,15 +16,21 @@ import {
 } from '../../modules/tenant/employees/service.js';
 import {
   createEmployeeSchema,
+  employeeMonthlyHistoryQuerySchema,
   employeeParamsSchema,
   employeePasswordSchema,
   employeePhotoSchema,
   listEmployeesQuerySchema,
+  teamEmployeesQuerySchema,
   registerEmployeeDocumentSchema,
   rehireEmployeeSchema,
   terminateEmployeeSchema,
   updateEmployeeSchema,
 } from '../../modules/tenant/employees/schemas.js';
+import {
+  getEmployeeMonthlyHistory,
+  listTeamEmployees,
+} from '../../modules/tenant/employees/team-history-service.js';
 import {
   getMyPayroll,
   getMyShiftBoard,
@@ -169,6 +175,46 @@ const tenantEmployeeRoutes: FastifyPluginAsync = async (app) => {
           employeeId: context.employeeId,
         },
         query.month,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/employees/team',
+    tenantSessionGuard(),
+    async (request, reply) => {
+      const query = teamEmployeesQuerySchema.parse(request.query);
+      const context = tenantContext(request);
+      const result = await listTeamEmployees(
+        app.db,
+        {
+          tenantId: context.tenantId,
+          userId: context.userId,
+          requestId: context.requestId,
+        },
+        { search: query.search, areaId: query.area_id },
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/employees/:id/monthly-history',
+    tenantSessionGuard(),
+    async (request, reply) => {
+      const params = employeeParamsSchema.parse(request.params);
+      const query = employeeMonthlyHistoryQuerySchema.parse(request.query);
+      const context = tenantContext(request);
+      const result = await getEmployeeMonthlyHistory(
+        app.db,
+        {
+          tenantId: context.tenantId,
+          userId: context.userId,
+          requestId: context.requestId,
+        },
+        params.id,
+        query.months.split(','),
       );
       return reply.header('Cache-Control', 'no-store').send(result);
     },

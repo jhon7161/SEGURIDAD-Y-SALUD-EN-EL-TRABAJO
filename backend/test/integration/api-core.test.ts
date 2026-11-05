@@ -2019,6 +2019,46 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
     );
   });
 
+  it('consulta el equipo y el historial mensual del colaborador', async () => {
+    const team = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/employees/team?search=IT${suffix}`,
+      200,
+      { token: adminToken },
+    );
+    expect(
+      team.body.items.some(
+        (item: { id: string }) => item.id === employeeId,
+      ),
+    ).toBe(true);
+
+    const months = [
+      dateOffset(-30).slice(0, 7),
+      dateOffset(0).slice(0, 7),
+    ].join(',');
+    const history = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/employees/${employeeId}/monthly-history?months=${months}`,
+      200,
+      { token: adminToken },
+    );
+    expect(history.body.employee.id).toBe(employeeId);
+    expect(history.body.months).toHaveLength(2);
+    expect(
+      history.body.months.some(
+        (month: { events: Array<{ category: string }> }) =>
+          month.events.some(
+            (event) =>
+              event.category === 'affiliation' ||
+              event.category === 'contract' ||
+              event.category === 'lifecycle',
+          ),
+      ),
+    ).toBe(true);
+  });
+
   it('impide que otra empresa acceda a los datos', async () => {
     const otherToken = await h.tokenFor({
       tenantId: h.tenantB.tenantId,

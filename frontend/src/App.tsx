@@ -8,6 +8,7 @@ import { PlatformPage } from './features/platform/PlatformPage';
 import { EmployeeProfilePage } from './features/tenant/EmployeeProfilePage';
 import { EmployeeRequestsPage } from './features/tenant/EmployeeRequestsPage';
 import { TenantEmployeesPage } from './features/tenant/TenantEmployeesPage';
+import { TenantTeamHistoryPage } from './features/tenant/TenantTeamHistoryPage';
 import { TenantOnboardingPage } from './features/tenant/TenantOnboardingPage';
 import { EmployeeProfileByIdPage } from './features/tenant/EmployeeProfileByIdPage';
 import { TenantHomePage } from './features/tenant/TenantHomePage';
@@ -137,6 +138,20 @@ export default function App() {
               }
             >
               <Route path="vencimientos" element={<TenantCompliancePage />} />
+            </Route>
+
+            <Route
+              element={
+                <RequirePermission
+                  permission="employee.read"
+                  extra={(context) => Boolean(context.can_review_requests)}
+                />
+              }
+            >
+              <Route
+                path="equipo/historial"
+                element={<TenantTeamHistoryPage />}
+              />
             </Route>
 
             <Route

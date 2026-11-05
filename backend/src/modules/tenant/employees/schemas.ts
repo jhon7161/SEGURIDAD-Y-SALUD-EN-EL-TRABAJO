@@ -85,6 +85,21 @@ export const listEmployeesQuerySchema = z.object({
   site_id: z.string().uuid().optional(),
 });
 
+export const teamEmployeesQuerySchema = z.object({
+  search: z.string().trim().max(120).optional(),
+  area_id: z.string().uuid().optional(),
+});
+
+export const employeeMonthlyHistoryQuerySchema = z.object({
+  months: z
+    .string()
+    .trim()
+    .regex(
+      /^\d{4}-\d{2}(,\d{4}-\d{2}){0,11}$/,
+      'Usa hasta 12 meses en formato AAAA-MM separados por coma',
+    ),
+});
+
 export const terminateEmployeeSchema = z.object({
   termination_date: dateSchema,
   termination_reason: z.string().trim().min(3).max(500),

@@ -213,6 +213,15 @@ interface NavGroup {
                   },
                 ]
               : []),
+            ...(canSeeEmployees || canReviewRequests
+              ? [
+                  {
+                    to: '/app/equipo/historial',
+                    label: 'Historial del equipo',
+                    end: false,
+                  },
+                ]
+              : []),
             ...(canSeeSociodemographic
               ? [
                   {

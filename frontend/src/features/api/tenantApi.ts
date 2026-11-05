@@ -2491,6 +2491,67 @@ export interface EmployeeDiscAssessment {
   completed_at: string;
 }
 
+export type TeamHistoryCategory =
+  | 'affiliation'
+  | 'contract'
+  | 'request'
+  | 'document'
+  | 'shift'
+  | 'epp'
+  | 'exam'
+  | 'induction'
+  | 'lifecycle'
+  | 'payroll';
+
+export interface TeamHistoryEvent {
+  category: TeamHistoryCategory;
+  event_type: string;
+  event_date: string;
+  title: string;
+  detail: string | null;
+  status: string | null;
+  amount: number | null;
+}
+
+export interface TeamHistoryMonth {
+  month: string;
+  events: TeamHistoryEvent[];
+  summary: {
+    events: number;
+    affiliations: number;
+    contracts: number;
+    requests: number;
+    documents: number;
+    shifts: number;
+    hours: number;
+    epp: number;
+    exams: number;
+    induction: number;
+    lifecycle: number;
+    payroll: number;
+  };
+}
+
+export interface TeamHistoryEmployee {
+  id: string;
+  employee_name: string;
+  document_type: string;
+  document_number: string;
+  area_id: string | null;
+  area_name: string | null;
+  position_name: string | null;
+  site_id: string;
+  site_name: string;
+  employment_status: string;
+  hire_date: string | null;
+  termination_date: string | null;
+}
+
+export interface TeamHistoryResponse {
+  employee: TeamHistoryEmployee;
+  months: TeamHistoryMonth[];
+}
+
 export interface EmployeeProfileResponse {
   employee: {
     id: string;
@@ -5243,6 +5304,26 @@ export const tenantApi = createApi({
       }),
       providesTags: ['Employees'],
     }),
+    getTeamEmployees: builder.query<
+      { items: TeamHistoryEmployee[] },
+      { search?: string; area_id?: string } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/employees/team',
+        params: args ?? undefined,
+      }),
+      providesTags: ['Employees'],
+    }),
+    getEmployeeMonthlyHistory: builder.query<
+      TeamHistoryResponse,
+      { employeeId: string; months: string[] }
+    >({
+      query: ({ employeeId, months }) => ({
+        url: `/v1/tenant/employees/${employeeId}/monthly-history`,
+        params: { months: months.join(',') },
+      }),
+      providesTags: ['EmployeeProfile'],
+    }),
     createEmployee: builder.mutation<
       TenantEmployee,
       CreateTenantEmployeeInput
@@ -6248,6 +6329,8 @@ export const {
   useUpdateJobProfileMutation,
   useDeleteJobProfileMutation,
   useGetEmployeesQuery,
+  useGetTeamEmployeesQuery,
+  useGetEmployeeMonthlyHistoryQuery,
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
   useUpdateMyEmployeePhotoMutation,

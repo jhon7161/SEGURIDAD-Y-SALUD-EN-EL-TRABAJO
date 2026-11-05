@@ -63,6 +63,20 @@ test('muestra el cuadro de turnos y la programación mensual', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('muestra el historial mensual del equipo', async ({ page }) => {
+  await page.goto('/app/equipo/historial');
+  await expect(
+    page.getByRole('heading', { name: 'Historial del equipo' }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByRole('button', { name: 'Agregar mes anterior' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Ver historial' }).first().click();
+  await expect(page.getByLabel('Categoría')).toBeVisible({
+    timeout: 15_000,
+  });
+});
+
 test('el perfil del colaborador muestra contrato y salario', async ({
   page,
 }) => {
