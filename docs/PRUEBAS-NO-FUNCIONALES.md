@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **19/19** |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **20/20** |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
 | Carga | k6 | `tests/load/run.ps1 -Profile load` | **100 % checks, p95 1.25 s** |
 | Estrés | k6 | `tests/load/run.ps1 -Profile stress` | **100 % checks, p95 1.50 s, 20 VUs** |
@@ -73,6 +73,9 @@ npx playwright show-report
 - Desglose de horas ordinarias, festivas y extras con horario, porcentaje y
   valor de cada recargo, y aceptación mensual de la liquidación por parte de
   nómina.
+- Bandeja de novedades con filtro por mes (por defecto el actual, con acceso
+  rápido al anterior), estado y tipo, preset de incapacidades y licencias,
+  días y porcentaje de pago.
 - Historial mensual del equipo para coordinadores: filtros por colaborador y
   área, último mes y meses anteriores, con afiliaciones, desafiliaciones,
   contratos, novedades, documentos, turnos, EPP, EMO, inducción y nómina.

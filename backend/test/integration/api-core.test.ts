@@ -1264,6 +1264,62 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
       inbox.body.items.some((item: { id: string }) => item.id === requestId),
     ).toBe(true);
 
+    const requestMonth = created.body.start_date.slice(0, 7);
+    const monthOnly = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/employee-requests/inbox?month=${requestMonth}`,
+      200,
+      { token: adminToken },
+    );
+    expect(
+      monthOnly.body.items.some(
+        (item: { id: string }) => item.id === requestId,
+      ),
+    ).toBe(true);
+
+    const absencesOnly = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/employee-requests/inbox?month=${requestMonth}&request_types=incapacidad,licencia`,
+      200,
+      { token: adminToken },
+    );
+    expect(
+      absencesOnly.body.items.every(
+        (item: { request_type: string }) =>
+          item.request_type === 'incapacidad' || item.request_type === 'licencia',
+      ),
+    ).toBe(true);
+    expect(
+      absencesOnly.body.items.some(
+        (item: { id: string }) => item.id === requestId,
+      ),
+    ).toBe(false);
+
+    const mineAbsences = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/employee-requests/mine?month=${requestMonth}&request_types=incapacidad,licencia`,
+      200,
+      { token: employeeToken },
+    );
+    expect(
+      mineAbsences.body.items.every(
+        (item: { request_type: string }) =>
+          item.request_type === 'incapacidad' || item.request_type === 'licencia',
+      ),
+    ).toBe(true);
+
+    const emptyMonth = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/employee-requests/inbox?month=1999-01&request_types=incapacidad,licencia',
+      200,
+      { token: adminToken },
+    );
+    expect(emptyMonth.body.items).toHaveLength(0);
+
     const reviewed = await expectStatus(
       h,
       'POST',

@@ -6,10 +6,11 @@ import {
   useGetEmployeeRequestInboxQuery,
   useGetMyEmployeeRequestsQuery,
   type EmployeeRequestStatus,
-  type EmployeeRequestType,
   type TenantEmployeeRequest,
 } from '../api/tenantApi';
 import { EmployeeRequestDialog } from './EmployeeRequestDialog';
+import { EmployeeRequestFilters } from './EmployeeRequestFilters';
+import type { RequestTypeFilter } from './EmployeeRequestFilters';
 import { EmployeeRequestReviewDialog } from './EmployeeRequestReviewDialog';
 import { OpenFileButton } from './OpenFileButton';
 import {
@@ -20,25 +21,30 @@ import {
 
 type Tab = 'mine' | 'inbox';
 
-const STATUS_OPTIONS: EmployeeRequestStatus[] = [
-  'pending',
-  'approved',
-  'rejected',
-  'canceled',
-];
+function currentMonth(): string {
+  return new Date().toISOString().slice(0, 7);
+}
 
-const TYPE_OPTIONS: EmployeeRequestType[] = [
-  'incapacidad',
-  'licencia',
-  'permiso',
-  'vacaciones',
-  'otro',
-];
+function previousMonth(value: string): string {
+  const base = value || currentMonth();
+  const [year, monthNumber] = base.split('-').map(Number);
+  const date = new Date(Date.UTC(year!, monthNumber! - 2, 1));
+  return date.toISOString().slice(0, 7);
+}
 
 function dateRange(request: TenantEmployeeRequest): string {
   const start = formatDateOnly(request.start_date);
   if (!request.end_date || request.end_date === request.start_date) return start;
   return `${start} al ${formatDateOnly(request.end_date)}`;
+}
+
+function requestDays(request: TenantEmployeeRequest): number {
+  const start = Date.parse(`${request.start_date}T00:00:00Z`);
+  const end = Date.parse(
+    `${request.end_date ?? request.start_date}T00:00:00Z`,
+  );
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return 1;
+  return Math.max(1, Math.floor((end - start) / 86_400_000) + 1);
 }
 
 export function EmployeeRequestsPage() {
@@ -60,9 +66,10 @@ export function EmployeeRequestsPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | EmployeeRequestStatus>(
     'all',
   );
-  const [typeFilter, setTypeFilter] = useState<'all' | EmployeeRequestType>(
-    'all',
+  const [typeFilter, setTypeFilter] = useState<RequestTypeFilter>(
+    canReview ? 'absence' : 'all',
   );
+  const [monthFilter, setMonthFilter] = useState(() => currentMonth());
   const [createOpen, setCreateOpen] = useState(false);
   const [reviewing, setReviewing] = useState<TenantEmployeeRequest | null>(
     null,
@@ -76,7 +83,13 @@ export function EmployeeRequestsPage() {
 
   const filters = {
     status: statusFilter === 'all' ? undefined : statusFilter,
-    request_type: typeFilter === 'all' ? undefined : typeFilter,
+    request_type:
+      typeFilter !== 'all' && typeFilter !== 'absence'
+        ? typeFilter
+        : undefined,
+    request_types:
+      typeFilter === 'absence' ? 'incapacidad,licencia' : undefined,
+    month: monthFilter || undefined,
   };
 
   const mineQuery = useGetMyEmployeeRequestsQuery(filters, {
@@ -111,6 +124,7 @@ export function EmployeeRequestsPage() {
           <p>
             Reporta una novedad con su documento de soporte. Tu coordinador
             recibe una alerta, la revisa y su respuesta queda visible aquí.
+            Filtra por mes y tipo para revisar las incapacidades y licencias.
           </p>
         </div>
         {canCreate && (
@@ -186,46 +200,23 @@ export function EmployeeRequestsPage() {
                 </p>
               </div>
 
-              <div className="toolbar">
-                <select
-                  className="input select toolbar-select"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(
-                      event.target.value as 'all' | EmployeeRequestStatus,
-                    )
-                  }
-                  aria-label="Filtrar por estado"
-                >
-                  <option value="all">Todos los estados</option>
-                  {STATUS_OPTIONS.map((status) => (
-                    <option key={status} value={status}>
-                      {employeeRequestStatusLabels[status]}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="input select toolbar-select"
-                  value={typeFilter}
-                  onChange={(event) =>
-                    setTypeFilter(
-                      event.target.value as 'all' | EmployeeRequestType,
-                    )
-                  }
-                  aria-label="Filtrar por tipo"
-                >
-                  <option value="all">Todos los tipos</option>
-                  {TYPE_OPTIONS.map((type) => (
-                    <option key={type} value={type}>
-                      {employeeRequestTypeLabels[type]}
-                    </option>
-                  ))}
-                </select>
-                <span className="count-pill">
-                  {activeQuery.data?.total ?? 0}{' '}
-                  {activeQuery.data?.total === 1 ? 'novedad' : 'novedades'}
-                </span>
-              </div>
+              <EmployeeRequestFilters
+                month={monthFilter}
+                onMonthChange={setMonthFilter}
+                type={typeFilter}
+                onTypeChange={setTypeFilter}
+                status={statusFilter}
+                onStatusChange={setStatusFilter}
+                onPreviousMonth={() =>
+                  setMonthFilter(previousMonth(monthFilter))
+                }
+                onCurrentMonth={() => setMonthFilter(currentMonth())}
+                onAllMonths={() => setMonthFilter('')}
+              />
+              <span className="count-pill">
+                {activeQuery.data?.total ?? 0}{' '}
+                {activeQuery.data?.total === 1 ? 'novedad' : 'novedades'}
+              </span>
             </div>
 
             {activeQuery.isLoading ? (
@@ -249,7 +240,9 @@ export function EmployeeRequestsPage() {
                   ✉
                 </span>
                 <h3>
-                  {statusFilter !== 'all' || typeFilter !== 'all'
+                  {statusFilter !== 'all' ||
+                  typeFilter !== 'all' ||
+                  monthFilter !== currentMonth()
                     ? 'No hay novedades con ese filtro'
                     : activeTab === 'inbox'
                       ? 'No hay novedades por revisar'
@@ -320,8 +313,19 @@ export function EmployeeRequestsPage() {
                           <div className="table-secondary">
                             {request.subject ?? 'Sin asunto'}
                           </div>
+                          {request.payment_percentage !== null && (
+                            <div className="table-secondary">
+                              Pago: {request.payment_percentage}%
+                            </div>
+                          )}
                         </td>
-                        <td>{dateRange(request)}</td>
+                        <td>
+                          {dateRange(request)}
+                          <div className="table-secondary">
+                            {requestDays(request)}{' '}
+                            {requestDays(request) === 1 ? 'día' : 'días'}
+                          </div>
+                        </td>
                         <td className="table-secondary">
                           {formatDateTime(request.created_at)}
                         </td>

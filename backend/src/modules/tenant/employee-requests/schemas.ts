@@ -74,9 +74,26 @@ export type ReviewEmployeeRequestInput = z.infer<
   typeof reviewEmployeeRequestSchema
 >;
 
+const requestTypesQuerySchema = z.preprocess(
+  (value) => {
+    if (typeof value !== 'string') return value;
+    const items = value
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    return items.length > 0 ? items : undefined;
+  },
+  z.array(employeeRequestTypeSchema).min(1).max(5).optional(),
+);
+
 export const listEmployeeRequestsQuerySchema = z.object({
   status: employeeRequestStatusSchema.optional(),
   request_type: employeeRequestTypeSchema.optional(),
+  request_types: requestTypesQuerySchema,
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Usa el formato AAAA-MM')
+    .optional(),
 });
 
 export type ListEmployeeRequestsQuery = z.infer<

@@ -83,6 +83,17 @@ const REQUEST_TYPE_LABELS: Record<EmployeeRequestType, string> = {
   otro: 'Novedad',
 };
 
+function monthRange(month?: string): { start: string; end: string } | null {
+  if (!month) return null;
+  const [year, monthNumber] = month.split('-').map(Number);
+  if (!year || !monthNumber) return null;
+  const start = `${month}-01`;
+  const end = new Date(Date.UTC(year, monthNumber, 0))
+    .toISOString()
+    .slice(0, 10);
+  return { start, end };
+}
+
 const REQUEST_SELECT = `er.id, er.tenant_id, er.employee_id, er.site_id,
   er.request_type::text AS request_type,
   er.subject, er.description,
@@ -289,6 +300,7 @@ export async function listMyEmployeeRequests(
       );
 
       const employee = await resolveOwnEmployee(client, actor);
+      const range = monthRange(filters.month);
 
       const result = await client.query<EmployeeRequestRecord>(
         `SELECT ${REQUEST_SELECT}
@@ -300,6 +312,11 @@ export async function listMyEmployeeRequests(
                 OR er.status = $4::app.employee_request_status)
            AND ($5::app.employee_request_type IS NULL
                 OR er.request_type = $5::app.employee_request_type)
+           AND ($6::date IS NULL
+                OR (er.start_date <= $7::date
+                    AND COALESCE(er.end_date, er.start_date) >= $6::date))
+           AND ($8::text[] IS NULL
+                OR er.request_type::text = ANY($8::text[]))
          ORDER BY er.created_at DESC`,
         [
           actor.tenantId,
@@ -307,6 +324,9 @@ export async function listMyEmployeeRequests(
           employee.id,
           filters.status ?? null,
           filters.request_type ?? null,
+          range?.start ?? null,
+          range?.end ?? null,
+          filters.request_types ?? null,
         ],
       );
 
@@ -331,6 +351,8 @@ export async function listReviewInbox(
         actor.requestId,
       );
 
+      const range = monthRange(filters.month);
+
       const result = await client.query<EmployeeRequestRecord>(
         `SELECT ${REQUEST_SELECT}
          ${REQUEST_FROM}
@@ -340,6 +362,11 @@ export async function listReviewInbox(
                 OR er.status = $3::app.employee_request_status)
            AND ($4::app.employee_request_type IS NULL
                 OR er.request_type = $4::app.employee_request_type)
+           AND ($5::date IS NULL
+                OR (er.start_date <= $6::date
+                    AND COALESCE(er.end_date, er.start_date) >= $5::date))
+           AND ($7::text[] IS NULL
+                OR er.request_type::text = ANY($7::text[]))
          ORDER BY
            CASE WHEN er.status = 'pending' THEN 0 ELSE 1 END,
            er.created_at DESC`,
@@ -348,6 +375,9 @@ export async function listReviewInbox(
           actor.userId,
           filters.status ?? null,
           filters.request_type ?? null,
+          range?.start ?? null,
+          range?.end ?? null,
+          filters.request_types ?? null,
         ],
       );
 

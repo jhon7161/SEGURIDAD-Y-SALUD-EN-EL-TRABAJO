@@ -77,6 +77,23 @@ test('muestra el historial mensual del equipo', async ({ page }) => {
   });
 });
 
+test('filtra incapacidades y licencias por mes en novedades', async ({
+  page,
+}) => {
+  await page.goto('/app/novedades');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Incapacidades, licencias y permisos',
+    }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByLabel('Filtrar por mes')).not.toHaveValue('');
+  await page.getByLabel('Filtrar por tipo').selectOption('absence');
+  await expect(page.getByLabel('Filtrar por tipo')).toHaveValue('absence');
+  await page.getByRole('button', { name: 'Mes actual' }).click();
+  await expect(page.getByLabel('Filtrar por mes')).not.toHaveValue('');
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('el perfil del colaborador muestra contrato y salario', async ({
   page,
 }) => {

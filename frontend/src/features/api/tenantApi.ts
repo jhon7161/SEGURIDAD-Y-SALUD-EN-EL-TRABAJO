@@ -2996,6 +2996,8 @@ export interface EmployeeRequestsResponse {
 export interface ListEmployeeRequestsArgs {
   status?: EmployeeRequestStatus;
   request_type?: EmployeeRequestType;
+  request_types?: string;
+  month?: string;
 }
 
 export interface CreateEmployeeRequestInput {

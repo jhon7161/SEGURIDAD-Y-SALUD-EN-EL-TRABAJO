@@ -28,8 +28,8 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const PAYMENT_RULE_LABELS: Record<string, string> = {
-  eps_66: 'EPS según periodo',
-  eps_50: 'EPS 50%',
+  eps_66: 'Incapacidad según periodo',
+  eps_50: 'Incapacidad 50%',
   arl_100: 'ARL 100%',
   license_100: 'Licencia 100%',
   license_unpaid: 'Licencia no remunerada',
@@ -451,7 +451,7 @@ export function EmployeeSettlementDialog({
                       <td>{formatMoney(item.transport_allowance)}</td>
                       <td>
                         {item.absence
-                          ? `${item.payer} · ${item.payment_percentage}%`
+                          ? `${item.payment_percentage}%`
                           : item.shift_kind === 'administrativo'
                             ? item.is_additional
                               ? 'Administrativo adicional'
