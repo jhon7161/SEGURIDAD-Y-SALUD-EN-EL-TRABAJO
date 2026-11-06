@@ -107,6 +107,25 @@ test('el perfil del colaborador muestra contrato y salario', async ({
   ).toBeVisible();
 });
 
+test('muestra la nómina mensual y el detalle del periodo', async ({ page }) => {
+  await page.goto('/app/nomina');
+  await expect(
+    page.getByRole('heading', { name: 'Nómina mensual' }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByRole('heading', { name: 'Periodos de nómina' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir' }).first().click();
+  await expect(
+    page.getByRole('button', { name: 'Ver líneas' }).first(),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Ver líneas' }).first().click();
+  await expect(
+    page.getByRole('heading', { name: 'Detalle de líneas' }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('muestra el módulo jurídico y los contratos', async ({ page }) => {
   await page.goto('/app/juridica');
   await expect(

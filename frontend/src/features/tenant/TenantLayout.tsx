@@ -392,6 +392,10 @@ interface NavGroup {
             ...(hasPermission('nm.shift.manage')
               ? [{ to: '/app/turnos', label: 'Turnos', end: false }]
               : []),
+            ...(hasPermission('nm.payroll.read') ||
+            hasPermission('nm.payroll.manage')
+              ? [{ to: '/app/nomina', label: 'Nómina mensual', end: false }]
+              : []),
           ],
         },
         {

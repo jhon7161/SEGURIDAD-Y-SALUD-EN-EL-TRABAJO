@@ -22,6 +22,7 @@ import tenantEmployeeRoutes from './routes/tenant/employees.js';
 import tenantOnboardingRoutes from './routes/tenant/onboarding.js';
 import tenantRecruitmentRoutes from './routes/tenant/recruitment.js';
 import tenantComplianceRoutes from './routes/tenant/compliance.js';
+import tenantPayrollRoutes from './routes/tenant/payroll.js';
 import tenantAffiliationRoutes from './routes/tenant/affiliations.js';
 import tenantEmoRoutes from './routes/tenant/emo.js';
 import tenantRelocationRoutes from './routes/tenant/relocations.js';
@@ -125,6 +126,7 @@ export async function buildApp(
   await app.register(tenantOnboardingRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantRecruitmentRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantComplianceRoutes, { prefix: '/v1/tenant' });
+  await app.register(tenantPayrollRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantAffiliationRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantEmoRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantRelocationRoutes, { prefix: '/v1/tenant' });

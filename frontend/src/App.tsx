@@ -36,6 +36,7 @@ import { TenantStabilityPage } from './features/tenant/TenantStabilityPage';
 import { TenantSelfAssessmentPage } from './features/tenant/TenantSelfAssessmentPage';
 import { TenantCommitteesPage } from './features/tenant/TenantCommitteesPage';
 import { TenantShiftsPage } from './features/tenant/TenantShiftsPage';
+import { TenantPayrollPage } from './features/tenant/TenantPayrollPage';
 import { TenantLegalPage } from './features/tenant/TenantLegalPage';
 import { TenantEmergencyPage } from './features/tenant/emergency/TenantEmergencyPage';
 import { TenantStructurePage } from './features/th/TenantStructurePage';
@@ -211,6 +212,16 @@ export default function App() {
               element={<RequirePermission permission="nm.shift.manage" />}
             >
               <Route path="turnos" element={<TenantShiftsPage />} />
+            </Route>
+
+            <Route
+              element={
+                <RequirePermission
+                  permission={['nm.payroll.read', 'nm.payroll.manage']}
+                />
+              }
+            >
+              <Route path="nomina" element={<TenantPayrollPage />} />
             </Route>
 
             <Route element={<RequirePermission permission="contract.read" />}>

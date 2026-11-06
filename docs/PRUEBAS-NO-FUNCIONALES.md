@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **20/20** |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **21/21** |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
 | Carga | k6 | `tests/load/run.ps1 -Profile load` | **100 % checks, p95 1.25 s** |
 | Estrés | k6 | `tests/load/run.ps1 -Profile stress` | **100 % checks, p95 1.50 s, 20 VUs** |
@@ -17,8 +17,8 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Backup y restauración | Supabase CLI + SQL | `tests/backup/verify-backup.ps1` | **13/13 tablas, 0 fallos** |
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
-La suite funcional completa del backend pasa a **99/99** y las unitarias siguen en
-**108/108**. Los comandos están en `README.md`.
+La suite funcional completa del backend pasa a **101/101** y las unitarias a
+**113/113**. Los comandos están en `README.md`.
 
 ## 1. End-to-end y accesibilidad
 
@@ -76,6 +76,10 @@ npx playwright show-report
 - Bandeja de novedades con filtro por mes (por defecto el actual, con acceso
   rápido al anterior), estado y tipo, preset de incapacidades y licencias,
   días y porcentaje de pago.
+- Nómina mensual con periodos, conceptos configurables, cálculo de IBC,
+  aportes, parafiscales, provisiones, ajustes manuales, aprobación con
+  snapshot, cierre, reapertura y permisos separados de consulta, gestión,
+  aprobación y cierre.
 - Historial mensual del equipo para coordinadores: filtros por colaborador y
   área, último mes y meses anteriores, con afiliaciones, desafiliaciones,
   contratos, novedades, documentos, turnos, EPP, EMO, inducción y nómina.
