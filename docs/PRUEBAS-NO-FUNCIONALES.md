@@ -8,7 +8,8 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **24/24** |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **32/32** (incluye 8 de componentes SST) |
+| Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **5/5** integración, **8/8** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
 | Carga | k6 | `tests/load/run.ps1 -Profile load` | **100 % checks, p95 1.25 s** |
 | Estrés | k6 | `tests/load/run.ps1 -Profile stress` | **100 % checks, p95 1.50 s, 20 VUs** |
@@ -17,8 +18,10 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Backup y restauración | Supabase CLI + SQL | `tests/backup/verify-backup.ps1` | **13/13 tablas, 0 fallos** |
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
-La suite funcional completa del backend pasa a **108/108** y las unitarias a
-**120/120**. Los comandos están en `README.md`.
+La suite funcional completa del backend pasa a **113/113** y las unitarias a
+**124/124**. La suite E2E completa pasa a **32/32**, incluidos los ocho
+escenarios nuevos de componentes dedicados y sus pruebas Axe. Los comandos están
+en `README.md`.
 
 ## 1. End-to-end y accesibilidad
 
@@ -29,6 +32,28 @@ La suite funcional completa del backend pasa a **108/108** y las unitarias a
 - Google Chrome instalado (la suite usa `channel: 'chrome'`, no descarga
   navegadores de Playwright).
 - Dependencias de `frontend/package.json` instaladas.
+
+### Componentes dedicados de los 60 estándares SST
+
+La cobertura 1:1, el workspace y el paquete Ministerio tienen pruebas propias:
+
+```powershell
+cd frontend
+npm run test:standards
+
+cd ..\backend
+$env:RUN_DB_INTEGRATION='1'
+npx vitest run --config vitest.integration.config.ts test/integration/api-standard-workspaces.test.ts
+
+cd ..\frontend
+npx playwright test e2e/standard-workspaces.spec.ts
+```
+
+La ejecución focalizada deja **60/60** componentes cubiertos, **5/5** pruebas de
+integración y **8/8** escenarios E2E, incluidos Axe en 1.1.2, 1.1.3 y 1.1.5 sin
+violaciones `serious` o `critical`. El paquete Ministerio y los flujos de los
+tres componentes especiales se documentan en
+`docs/SST-COMPONENTES-ESTANDARES.md`.
 
 ### Actividad económica SST
 

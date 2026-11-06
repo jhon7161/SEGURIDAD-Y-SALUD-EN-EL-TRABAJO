@@ -16,9 +16,7 @@ import {
   useGetSstStandardEvidenceQuery,
   useGetTenantUsersQuery,
   useUpdateSstResponsibilityMutation,
-  useUpdateSstSelfAssessmentItemMutation,
   type SstResponsibilityAudience,
-  type SstStandardEvidence,
 } from '../api/tenantApi';
 
 const AUDIENCE_LABELS: Record<SstResponsibilityAudience, string> = {
@@ -98,8 +96,6 @@ export function TenantSstStandardsPage() {
   const [createResponsibility, { isLoading: savingResponsibility }] =
     useCreateSstResponsibilityMutation();
   const [updateResponsibility] = useUpdateSstResponsibilityMutation();
-  const [updateSelfAssessmentItem, { isLoading: markingCompliant }] =
-    useUpdateSstSelfAssessmentItemMutation();
   const [deleteResponsibility, { isLoading: deletingResponsibility }] =
     useDeleteSstResponsibilityMutation();
   const [createEvidence, { isLoading: savingEvidence }] =
@@ -260,33 +256,6 @@ export function TenantSstStandardsPage() {
     }
   }
 
-  async function markStandardCompliant(evidence: SstStandardEvidence) {
-    if (!selectedItem) return;
-    setError(null);
-    setNotice(null);
-    try {
-      await updateSelfAssessmentItem({
-        id: selectedItem.id,
-        body: {
-          status: 'compliant',
-          evidence: `Evidencia firmada: ${evidence.title}`,
-          evidence_url: evidence.file_path,
-          notes: evidence.notes ?? null,
-        },
-      }).unwrap();
-      setNotice(
-        `Estándar ${selectedItem.code} marcado como cumplido con la evidencia cargada.`,
-      );
-    } catch (err) {
-      setError(
-        queryErrorMessage(
-          err,
-          'No se pudo marcar el estándar como cumplido.',
-        ),
-      );
-    }
-  }
-
   if (isError) {
     return (
       <section className="panel panel--module">
@@ -313,6 +282,14 @@ export function TenantSstStandardsPage() {
           </p>
         </div>
         <div className="row-actions">
+          {activeStandard && (
+            <Link
+              to={`/app/sst/estandares/${activeStandard}`}
+              className="button button--primary button--small"
+            >
+              Abrir componente dedicado
+            </Link>
+          )}
           <Link
             to="/app/sst/autoevaluacion"
             className="button button--ghost button--small"
@@ -363,10 +340,17 @@ export function TenantSstStandardsPage() {
                 </p>
               </div>
               <div className="row-actions">
+                <Link
+                  className="button button--primary button--small"
+                  to={`/app/sst/estandares/${selectedItem.code}`}
+                >
+                  Abrir componente del estándar
+                </Link>
                 {selectedItem.action_path &&
-                  !selectedItem.action_path.includes('/sst/estandares') && (
+                  !selectedItem.action_path.includes('/sst/estandares') &&
+                  !selectedItem.action_path.includes('/sst/autoevaluacion') && (
                     <Link
-                      className="button button--primary button--small"
+                      className="button button--ghost button--small"
                       to={selectedItem.action_path}
                     >
                       {selectedItem.action_label ?? 'Ir al módulo'}
@@ -745,20 +729,12 @@ export function TenantSstStandardsPage() {
                   <td className="table-actions">
                     {canManage && (
                       <div className="row-actions">
-                        {selectedItem &&
-                          selectedItem.status !== 'compliant' &&
-                          assessment?.assessment.status !== 'finalized' && (
-                            <button
-                              type="button"
-                              className="button button--primary button--small"
-                              disabled={markingCompliant}
-                              onClick={() => void markStandardCompliant(item)}
-                            >
-                              {markingCompliant
-                                ? 'Marcando…'
-                                : 'Cumplir estándar'}
-                            </button>
-                          )}
+                        <Link
+                          className="button button--primary button--small"
+                          to={`/app/sst/estandares/${activeStandard}`}
+                        >
+                          Abrir componente
+                        </Link>
                         <button
                           type="button"
                           className="button button--ghost button--small"

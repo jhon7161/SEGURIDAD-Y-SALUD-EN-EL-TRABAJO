@@ -193,6 +193,18 @@ Todas las filas del mapa tienen un componente dedicado. La columna de evidencia 
 - [Riesgo] Crecimiento del alcance → fases explícitas y criterios de aceptación por fase.
 - [Riesgo] 60 componentes pueden duplicar lógica → primitivas compartidas, convención de nombres y prueba de cobertura 1:1 entre códigos y componentes.
 
+## Implementation update (entrega de los 60 componentes)
+
+La primera entrega completa la capa de UI y el marco de evidencia:
+
+- los 60 códigos tienen un componente dedicado registrado con carga diferida;
+- 1.1.1, 1.1.3 y 1.1.5 tienen módulos especiales;
+- el estado efectivo, el ajuste manual, el historial y el paquete Ministerio se resuelven sobre `sst.standard_records` y `sst.standard_record_history`;
+- 1.1.1 sigue usando `sst.responsibility_assignments`, que es la fuente de la regla automática `responsibility_sst`;
+- 1.1.3 y 1.1.5 guardan sus datos estructurados en el `payload` JSONB del registro, incluida la proyección de EPP y el registro de trabajadores, mediciones y pensión especial.
+
+Las tablas `sst.resource_allocations`, `sst.epp_projection_runs`, `sst.high_risk_workers` y `sst.special_measurements` quedan creadas para una segunda fase de reportes normalizados. No se usan todavía como fuente principal de la UI para no duplicar los 57 esquemas de registro. Los endpoints específicos de 1.1.1, 1.1.3 y 1.1.5 descritos abajo siguen pendientes; la entrega actual usa los endpoints de workspace, evidencia y ajuste manual.
+
 ## Migration Plan
 
 1. Migraciones aditivas: tablas, columnas, índices, RLS y seed de las 60 definiciones de espacio con su `component_key`.

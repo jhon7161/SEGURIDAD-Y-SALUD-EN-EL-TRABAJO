@@ -240,6 +240,21 @@ export async function createResponsibility(
       await assertEmployee(client, actor.tenantId, input.employee_id);
       await assertPosition(client, actor.tenantId, input.position_id);
       await assertMembership(client, actor.tenantId, input.user_id);
+
+      // Solo puede existir un responsable SST vigente. Al designar uno nuevo,
+      // la designación anterior pasa al historial como inactiva.
+      if (input.audience === 'sst_responsible' && input.status !== 'inactive') {
+        await client.query(
+          `UPDATE sst.responsibility_assignments
+              SET status = 'inactive', updated_at = now()
+            WHERE tenant_id = $1
+              AND audience = 'sst_responsible'
+              AND status = 'active'
+              AND deleted_at IS NULL`,
+          [actor.tenantId],
+        );
+      }
+
       const result = await client.query<{ id: string }>(
         `INSERT INTO sst.responsibility_assignments
            (tenant_id, standard_code, audience, user_id, employee_id,
@@ -304,6 +319,21 @@ export async function updateResponsibility(
       await assertEmployee(client, actor.tenantId, merged.employee_id);
       await assertPosition(client, actor.tenantId, merged.position_id);
       await assertMembership(client, actor.tenantId, merged.user_id);
+      if (
+        merged.audience === 'sst_responsible' &&
+        merged.status === 'active'
+      ) {
+        await client.query(
+          `UPDATE sst.responsibility_assignments
+              SET status = 'inactive', updated_at = now()
+            WHERE tenant_id = $1
+              AND id <> $2
+              AND audience = 'sst_responsible'
+              AND status = 'active'
+              AND deleted_at IS NULL`,
+          [actor.tenantId, id],
+        );
+      }
       await client.query(
         `UPDATE sst.responsibility_assignments
             SET standard_code = $2,

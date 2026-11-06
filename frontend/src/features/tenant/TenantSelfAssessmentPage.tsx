@@ -9,7 +9,6 @@ import {
   useGetSstEconomicActivityQuery,
   useGetSstSelfAssessmentQuery,
   useRecalculateSstSelfAssessmentMutation,
-  useUpdateSstSelfAssessmentItemMutation,
   type SstSelfAssessmentCycle,
   type SstSelfAssessmentItem,
   type SstSelfAssessmentItemStatus,
@@ -148,15 +147,6 @@ export function TenantSelfAssessmentPage() {
   const [cycleFilter, setCycleFilter] = useState<'all' | SstSelfAssessmentCycle>(
     'all',
   );
-  const [editing, setEditing] = useState<SstSelfAssessmentItem | null>(null);
-  const [form, setForm] = useState({
-    status: 'pending' as SstSelfAssessmentItemStatus,
-    evidence: '',
-    evidence_url: '',
-    responsible: '',
-    due_date: '',
-    notes: '',
-  });
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [finalizeOpen, setFinalizeOpen] = useState(false);
@@ -165,8 +155,6 @@ export function TenantSelfAssessmentPage() {
     year,
   });
   const { data: activityData } = useGetSstEconomicActivityQuery();
-  const [updateItem, { isLoading: saving }] =
-    useUpdateSstSelfAssessmentItemMutation();
   const [recalculate, { isLoading: recalculating }] =
     useRecalculateSstSelfAssessmentMutation();
   const [finalize, { isLoading: finalizing }] =
@@ -176,7 +164,6 @@ export function TenantSelfAssessmentPage() {
     (context?.permissions.includes('sst.manage') ?? false) &&
     !context?.read_only;
   const isFinalized = data?.assessment.status === 'finalized';
-  const formDisabled = isFinalized || !canManage;
   const items = data?.items ?? [];
   const summary = data?.summary;
   const assessment = data?.assessment;
@@ -232,42 +219,6 @@ export function TenantSelfAssessmentPage() {
     }
     return Array.from(cycles.values());
   }, [filteredItems]);
-
-  function openEdit(item: SstSelfAssessmentItem) {
-    setEditing(item);
-    setActionError(null);
-    setForm({
-      status: item.status,
-      evidence: item.evidence ?? '',
-      evidence_url: item.evidence_url ?? '',
-      responsible: item.responsible ?? '',
-      due_date: item.due_date ?? '',
-      notes: item.notes ?? '',
-    });
-  }
-
-  async function handleSave(event: React.FormEvent) {
-    event.preventDefault();
-    if (!editing || formDisabled) return;
-    setActionError(null);
-    try {
-      await updateItem({
-        id: editing.id,
-        body: {
-          status: form.status,
-          evidence: form.evidence.trim() || null,
-          evidence_url: form.evidence_url.trim() || null,
-          responsible: form.responsible.trim() || null,
-          due_date: form.due_date || null,
-          notes: form.notes.trim() || null,
-        },
-      }).unwrap();
-      setEditing(null);
-      setNotice('Estándar actualizado y porcentaje recalculado.');
-    } catch (err) {
-      setActionError(queryErrorMessage(err));
-    }
-  }
 
   async function handleRecalculate() {
     setActionError(null);
@@ -703,29 +654,22 @@ export function TenantSelfAssessmentPage() {
                                 'Sin evidencia registrada.'}
                             </div>
                             <div className="table-actions">
-                              <button
-                                type="button"
-                                className="button button--ghost button--small"
-                                onClick={() => openEdit(item)}
+                              <Link
+                                to={`/app/sst/estandares/${item.code}?year=${year}`}
+                                className="button button--primary button--small"
                               >
-                                {formDisabled
-                                  ? 'Ver detalle'
-                                  : item.status === 'pending'
-                                    ? 'Evaluar'
-                                    : 'Ajustar'}
-                              </button>
-                              {item.action_path && (
-                                <Link
-                                  to={
-                                    item.action_path.includes('/sst/autoevaluacion')
-                                      ? `/app/sst/estandares?standard=${item.code}`
-                                      : item.action_path
-                                  }
-                                  className="button button--ghost button--small"
-                                >
-                                  {item.action_label ?? 'Ir al módulo'}
-                                </Link>
-                              )}
+                                Abrir componente
+                              </Link>
+                              {item.action_path &&
+                                !item.action_path.includes('/sst/autoevaluacion') &&
+                                !item.action_path.includes('/sst/estandares') && (
+                                  <Link
+                                    to={item.action_path}
+                                    className="button button--ghost button--small"
+                                  >
+                                    {item.action_label ?? 'Ir al módulo'}
+                                  </Link>
+                                )}
                             </div>
                           </td>
                         </tr>
@@ -738,192 +682,6 @@ export function TenantSelfAssessmentPage() {
           </div>
         ))}
       </div>
-
-      <Modal
-        open={Boolean(editing)}
-        title={
-          editing
-            ? `${editing.code} · ${editing.title}`
-            : 'Evaluar estándar'
-        }
-        eyebrow="Autoevaluación SST"
-        onClose={() => {
-          setEditing(null);
-          setActionError(null);
-        }}
-        wide
-      >
-        {editing && (
-          <form className="self-assessment-form" onSubmit={handleSave}>
-            <Alert tone="info">
-              <strong>Criterio de verificación:</strong>{' '}
-              {editing.verification_criteria ?? editing.description}
-            </Alert>
-            {editing.action_path && (
-              <div className="row-actions" style={{ justifyContent: 'flex-start' }}>
-                <Link
-                  to={
-                    editing.action_path.includes('/sst/autoevaluacion')
-                      ? `/app/sst/estandares?standard=${editing.code}`
-                      : editing.action_path
-                  }
-                  className="button button--primary button--small"
-                >
-                  {editing.action_label ?? 'Ir al módulo que justifica este estándar'}
-                </Link>
-                <Link
-                  to="/app/sst/estandares"
-                  className="button button--ghost button--small"
-                >
-                  Gestionar responsables y evidencias
-                </Link>
-              </div>
-            )}
-            {editing.auto_detail?.summary && (
-              <Alert tone="info" title="Detección automática">
-                {editing.auto_detail.summary}
-                {editing.manual_override && (
-                  <div className="self-assessment-auto-note">
-                    Esta evaluación fue ajustada manualmente. El recálculo
-                    automático no la sobrescribirá.
-                  </div>
-                )}
-              </Alert>
-            )}
-            {formDisabled && (
-              <Alert tone="info" title="Solo lectura">
-                {isFinalized
-                  ? 'La autoevaluación está finalizada.'
-                  : 'Tu rol no tiene el permiso sst.manage.'}{' '}
-                Puedes consultar la evidencia, pero no modificar este estándar.
-              </Alert>
-            )}
-
-            <div className="self-assessment-form-grid">
-              <label className="field">
-                <span>Resultado *</span>
-                <select
-                  className="input"
-                  value={form.status}
-                  disabled={formDisabled}
-                  onChange={(event) =>
-                    setForm({ ...form, status: event.target.value as SstSelfAssessmentItemStatus })
-                  }
-                >
-                  {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span>Responsable</span>
-                <input
-                  className="input"
-                  value={form.responsible}
-                  disabled={formDisabled}
-                  onChange={(event) =>
-                    setForm({ ...form, responsible: event.target.value })
-                  }
-                  placeholder="Nombre o cargo"
-                  maxLength={160}
-                />
-              </label>
-              <label className="field">
-                <span>Fecha compromiso</span>
-                <input
-                  className="input"
-                  type="date"
-                  value={form.due_date}
-                  disabled={formDisabled}
-                  onChange={(event) =>
-                    setForm({ ...form, due_date: event.target.value })
-                  }
-                />
-              </label>
-              <label className="field">
-                <span>Enlace de evidencia</span>
-                <input
-                  className="input"
-                  value={form.evidence_url}
-                  disabled={formDisabled}
-                  onChange={(event) =>
-                    setForm({ ...form, evidence_url: event.target.value })
-                  }
-                  placeholder="URL o ruta del documento"
-                  maxLength={600}
-                />
-              </label>
-            </div>
-
-            <label className="field">
-              <span>Evidencia y notas de cumplimiento</span>
-              <textarea
-                className="input"
-                rows={4}
-                value={form.evidence}
-                disabled={formDisabled}
-                onChange={(event) =>
-                  setForm({ ...form, evidence: event.target.value })
-                }
-                placeholder="Describe el documento, acta, registro o acción que demuestra el cumplimiento."
-                maxLength={4000}
-              />
-            </label>
-            <label className="field">
-              <span>Observaciones internas</span>
-              <textarea
-                className="input"
-                rows={3}
-                value={form.notes}
-                disabled={formDisabled}
-                onChange={(event) =>
-                  setForm({ ...form, notes: event.target.value })
-                }
-                placeholder="Notas para el equipo SST, pendientes o próximos pasos."
-                maxLength={4000}
-              />
-            </label>
-
-            {actionError && (
-              <Alert tone="error" onClose={() => setActionError(null)}>
-                {actionError}
-              </Alert>
-            )}
-
-            <div className="row-actions">
-              {formDisabled ? (
-                <button
-                  type="button"
-                  className="button button--primary"
-                  onClick={() => setEditing(null)}
-                >
-                  Cerrar
-                </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="button button--ghost"
-                    onClick={() => setEditing(null)}
-                    disabled={saving}
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    className="button button--primary"
-                    disabled={saving}
-                  >
-                    {saving ? 'Guardando…' : 'Guardar evaluación'}
-                  </button>
-                </>
-              )}
-            </div>
-          </form>
-        )}
-      </Modal>
 
       <Modal
         open={finalizeOpen}

@@ -1,0 +1,157 @@
+# Componentes dedicados de los 60 estándares SST
+
+Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con
+un componente propio, evidencia firmada, trazabilidad y un paquete imprimible
+para auditoría del Ministerio del Trabajo.
+
+## 1. Regla de diseño
+
+Cada código del catálogo oficial (`sst.standards_catalog`) tiene un componente
+dedicado. No existe un selector genérico de resultado ni un formulario único que
+sustituya la evidencia específica.
+
+- **57 componentes de registro** (`workspace_type = 'record'`): formulario con
+  los campos propios del criterio, evidencia firmada, historial, ajuste manual y
+  paquete Ministerio.
+- **1.1.1 Responsable del SG-SST** (`responsible`): designación vigente,
+  historial de designaciones, acto firmado, licencia SST y curso de 50 horas.
+- **1.1.3 Asignación de recursos** (`resources`): rubros aprobados, ejecutados y
+  comprometidos, proyección de EPP desde la matriz por cargo y trabajadores
+  activos.
+- **1.1.5 Trabajadores de alto riesgo** (`high_risk`): exposición a actividades
+  críticas, pensión especial, mediciones periódicas y alertas de vencimiento.
+
+La definición de los 60 componentes vive en
+`sst.standard_workspace_definitions`. El frontend la replica en
+`frontend/src/features/tenant/sst/standardDefinitions.generated.ts` para evitar
+un viaje adicional al servidor.
+
+## 2. Fuente de datos
+
+### Registro estructurado
+
+`sst.standard_records` guarda un registro por empresa y estándar:
+
+- estado (`draft`, `in_progress`, `complete`, `verified`);
+- `payload` JSONB con los campos propios del componente;
+- responsable, fecha compromiso y resumen;
+- ajuste manual auditado con motivo, usuario y fecha.
+
+Cada guardado crea una fila en `sst.standard_record_history`, que conserva el
+estado, el payload, el resumen y el usuario. Esta es la trazabilidad que se
+imprime en el paquete Ministerio.
+
+### Evidencia firmada
+
+Los PDF se cargan con la ruta firmada del bucket `sst-evidence` y se registran
+en `sst.standard_evidence`. Cada evidencia tiene título, entidad, fecha de
+firma, notas, archivo y usuario que la cargó.
+
+### Estado derivado
+
+El estado efectivo del componente se resuelve en este orden:
+
+1. ajuste manual vigente sobre el registro;
+2. estado del registro (`complete`/`verified` = cumple, `in_progress` = parcial);
+3. regla automática del catálogo (`auto_evidence`);
+4. pendiente.
+
+El ajuste manual exige una justificación de al menos 10 caracteres, permiso
+`sst.manage` y queda incluido en el paquete Ministerio. Guardar nueva evidencia
+en el registro revoca el ajuste manual anterior.
+
+## 3. Rutas
+
+| Método | Ruta | Permiso | Uso |
+|---|---|---|---|
+| GET | `/v1/tenant/sst/standards/:code/workspace?year=2026` | `sst.read` | Componente, registro, evidencias, historial y estado |
+| PUT | `/v1/tenant/sst/standards/:code/record?year=2026` | `sst.manage` | Guardar avance o completar |
+| POST | `/v1/tenant/sst/standards/:code/override` | `sst.manage` | Ajuste manual justificado o revocación |
+| GET | `/v1/tenant/sst/standards/:code/ministry-package?year=2026` | `sst.read` | Paquete estructurado |
+| GET | `/v1/tenant/sst/standard-evidence?standard_code=1.1.1` | `sst.read` | Evidencias firmadas |
+| POST | `/v1/tenant/sst/standard-evidence` | `sst.manage` | Registrar PDF firmado |
+| DELETE | `/v1/tenant/sst/standard-evidence/:id` | `sst.manage` | Retirar evidencia |
+
+Frontend:
+
+- `/app/sst/autoevaluacion`: tablero de los estándares aplicables. Cada fila
+  abre el componente dedicado; no hay modal de resultado genérico.
+- `/app/sst/estandares`: administración de responsables y evidencias.
+- `/app/sst/estandares/:code`: componente dedicado del estándar.
+
+## 4. Paquete Ministerio
+
+El paquete incluye:
+
+- código, título, grupo, ciclo, peso y criterio de verificación;
+- estado efectivo y estado del registro;
+- responsable del estándar;
+- fecha compromiso y última actualización;
+- evidencias firmadas con entidad, fecha y archivo;
+- historial de cambios con fecha, estado y resumen;
+- advertencias por evidencia faltante, campos obligatorios pendientes, ajuste
+  manual vigente o autoevaluación finalizada;
+- datos completos del registro.
+
+La vista se imprime desde el navegador y se puede guardar como PDF. El endpoint
+`ministry-package` devuelve la misma información en JSON para integraciones o
+entregas electrónicas futuras.
+
+## 5. Fases
+
+| Fase | Estándares | Enfoque |
+|---|---|---|
+| 1 | 1.1.1, 1.1.3, 1.1.5 | Módulos especializados con lógica propia |
+| 2 | 17 estándares | Evidencia de módulos existentes: afiliaciones, comités, EMO, riesgos, EPP |
+| 3 | 38 estándares | Formularios específicos de gestión, accidentalidad, indicadores y mejora |
+| 4 | 4.1.3, 4.2.2 | Inventario de sustancias y verificación de controles por trabajadores |
+
+Los 60 códigos están registrados en `standardComponents.generated.tsx` con carga
+diferida. La prueba de cobertura falla si falta un código, si existe un
+componente sin estándar o si un especial no coincide con su definición.
+
+## 6. Validación
+
+```powershell
+# Cobertura 1:1 de los 60 componentes
+cd frontend
+npm run test:standards
+
+# Typecheck y build
+npm run typecheck
+npm run build
+
+# Pruebas unitarias del backend
+cd ..\backend
+npm test
+
+# Integración focalizada de los componentes
+$env:RUN_DB_INTEGRATION='1'
+npx vitest run --config vitest.integration.config.ts test/integration/api-standard-workspaces.test.ts
+
+# E2E y accesibilidad de los componentes
+cd ..\frontend
+npx playwright test e2e/standard-workspaces.spec.ts
+```
+
+Resultados de la última ejecución focalizada:
+
+- cobertura: **60/60** estándares y **60/60** componentes;
+- unitarias backend: **124/124**;
+- integración backend completa: **113/113**, incluida la suite de componentes;
+- E2E completa: **32/32**, incluidos 8 escenarios nuevos y Axe sin violaciones
+  `serious` o `critical`;
+- typecheck y build de backend y frontend correctos.
+
+## 7. Decisión sobre tablas especializadas
+
+La migración `20261106000500_sst_standard_workspaces.sql` crea tablas
+especializadas para responsables, recursos, proyección EPP, alto riesgo y
+mediciones. En esta entrega la fuente principal de los componentes es
+`sst.standard_records.payload`, porque permite conservar el formulario exacto de
+cada uno de los 57 estándares sin duplicar 57 esquemas relacionales.
+
+Las tablas especializadas quedan disponibles para reportes normalizados y para
+una futura migración de los flujos de 1.1.3 y 1.1.5. Mientras tanto, el
+responsable 1.1.1 se sigue registrando en `sst.responsibility_assignments`, que
+es la fuente que ya consume la regla automática `responsibility_sst`.

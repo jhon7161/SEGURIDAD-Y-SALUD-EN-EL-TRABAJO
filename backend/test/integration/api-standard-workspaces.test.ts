@@ -1,0 +1,218 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  createApiHarness,
+  expectStatus,
+  type ApiHarness,
+} from './api-harness.js';
+
+const RUN = process.env.RUN_DB_INTEGRATION === '1';
+const describeDb = RUN ? describe : describe.skip;
+
+describeDb('integración HTTP: componentes dedicados de los 60 estándares', () => {
+  let h: ApiHarness;
+  let adminToken: string;
+  const year = new Date().getUTCFullYear();
+
+  beforeAll(async () => {
+    h = await createApiHarness({ planCode: 'premium' });
+    adminToken = await h.tokenFor();
+    await h.superuser.query(
+      `UPDATE sst.tenant_profiles
+          SET risk_level = 'V', worker_count = 25,
+              standard_set = 'large_60', applicable_standard_count = 60,
+              rationale = 'Fixture de componentes dedicados'
+        WHERE tenant_id = $1`,
+      [h.tenantA.tenantId],
+    );
+    await h.superuser.query('SELECT app.refresh_tenant_standards($1)', [
+      h.tenantA.tenantId,
+    ]);
+    // Garantiza la autoevaluación y sus 60 ítems para el año en curso.
+    await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/sst/self-assessment?year=${year}`,
+      200,
+      { token: adminToken },
+    );
+  });
+
+  afterAll(async () => {
+    await h.close();
+  });
+
+  it('tiene 60 definiciones y resuelve los tres componentes especiales', async () => {
+    const definitions = await h.superuser.query<{
+      total: number;
+      components: number;
+      records: number;
+      responsible: number;
+      resources: number;
+      high_risk: number;
+    }>(
+      `SELECT count(*)::int AS total,
+              count(DISTINCT component_key)::int AS components,
+              count(*) FILTER (WHERE workspace_type = 'record')::int AS records,
+              count(*) FILTER (WHERE workspace_type = 'responsible')::int AS responsible,
+              count(*) FILTER (WHERE workspace_type = 'resources')::int AS resources,
+              count(*) FILTER (WHERE workspace_type = 'high_risk')::int AS high_risk
+         FROM sst.standard_workspace_definitions
+        WHERE is_active`,
+    );
+    expect(definitions.rows[0]).toMatchObject({
+      total: 60,
+      components: 60,
+      records: 57,
+      responsible: 1,
+      resources: 1,
+      high_risk: 1,
+    });
+
+    for (const [code, type] of [
+      ['1.1.1', 'responsible'],
+      ['1.1.3', 'resources'],
+      ['1.1.5', 'high_risk'],
+      ['1.1.2', 'record'],
+    ] as const) {
+      const workspace = await expectStatus(
+        h,
+        'GET',
+        `/v1/tenant/sst/standards/${code}/workspace?year=${year}`,
+        200,
+        { token: adminToken },
+      );
+      expect(workspace.body.standard.code).toBe(code);
+      expect(workspace.body.standard.workspace_type).toBe(type);
+      expect(workspace.body.standard.component_key).toBeTruthy();
+    }
+  });
+
+  it('guarda el registro, conserva historial y sincroniza la autoevaluación', async () => {
+    const payload = {
+      levels: 'Gerencia, jefaturas y todos los procesos',
+      responsibilities:
+        'La gerencia aprueba recursos; los jefes implementan controles; los trabajadores reportan peligros.',
+      approval_date: '2026-01-15',
+      communication_date: '2026-01-20',
+    };
+    const saved = await expectStatus(
+      h,
+      'PUT',
+      `/v1/tenant/sst/standards/1.1.2/record?year=${year}`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          payload,
+          status: 'complete',
+          summary: 'Matriz de responsabilidades aprobada y divulgada.',
+        },
+      },
+    );
+    expect(saved.body.record).toMatchObject({
+      status: 'complete',
+      summary: 'Matriz de responsabilidades aprobada y divulgada.',
+    });
+    expect(saved.body.record.payload).toMatchObject(payload);
+    expect(saved.body.effective_status).toBe('compliant');
+    expect(saved.body.history.length).toBeGreaterThanOrEqual(1);
+
+    const assessment = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/sst/self-assessment?year=${year}`,
+      200,
+      { token: adminToken },
+    );
+    const item = assessment.body.items.find(
+      (entry: { code: string }) => entry.code === '1.1.2',
+    );
+    expect(item).toMatchObject({ status: 'compliant' });
+  });
+
+  it('rechaza marcar completo un estándar sin sus campos obligatorios', async () => {
+    await expectStatus(
+      h,
+      'PUT',
+      `/v1/tenant/sst/standards/1.1.4/record?year=${year}`,
+      400,
+      {
+        token: adminToken,
+        body: { payload: {}, status: 'complete' },
+      },
+    );
+  });
+
+  it('audita el ajuste manual y lo incluye en el paquete Ministerio', async () => {
+    const overridden = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/sst/standards/1.1.2/override',
+      200,
+      {
+        token: adminToken,
+        body: {
+          status: 'partial',
+          reason: 'Interpretación jurídica pendiente de validar con la ARL.',
+          year,
+        },
+      },
+    );
+    expect(overridden.body.record.manual_override).toBe(true);
+    expect(overridden.body.record.override_status).toBe('partial');
+    expect(overridden.body.effective_status).toBe('partial');
+
+    const packageResponse = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/sst/standards/1.1.2/ministry-package?year=${year}`,
+      200,
+      { token: adminToken },
+    );
+    expect(packageResponse.body.generated_at).toBeTruthy();
+    expect(packageResponse.body.standard.code).toBe('1.1.2');
+    expect(packageResponse.body.record.override_reason).toContain(
+      'Interpretación jurídica',
+    );
+
+    const savedAgain = await expectStatus(
+      h,
+      'PUT',
+      `/v1/tenant/sst/standards/1.1.2/record?year=${year}`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          payload: {
+            levels: 'Gerencia, jefaturas y todos los procesos',
+            responsibilities:
+              'La gerencia aprueba recursos; los jefes implementan controles; los trabajadores reportan peligros.',
+            approval_date: '2026-01-15',
+            communication_date: '2026-01-20',
+          },
+          status: 'complete',
+          summary: 'Matriz de responsabilidades aprobada y divulgada.',
+        },
+      },
+    );
+    expect(savedAgain.body.record.manual_override).toBe(false);
+    expect(savedAgain.body.effective_status).toBe('compliant');
+  });
+
+  it('aísla registros y evidencias entre empresas', async () => {
+    const tokenB = await h.tokenFor({
+      tenantId: h.tenantB.tenantId,
+      userId: h.tenantB.userId,
+    });
+    const workspaceB = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/sst/standards/1.1.2/workspace?year=${year}`,
+      200,
+      { token: tokenB },
+    );
+    expect(workspaceB.body.record).toBeNull();
+    expect(workspaceB.body.evidence).toHaveLength(0);
+    expect(workspaceB.body.effective_status).toBe('non_compliant');
+  });
+});

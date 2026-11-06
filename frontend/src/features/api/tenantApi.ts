@@ -3659,6 +3659,105 @@ export interface SstSelfAssessmentCycleSummary {
   pending: number;
 }
 
+export type SstStandardWorkspaceStatus =
+  | 'pending'
+  | 'compliant'
+  | 'partial'
+  | 'non_compliant'
+  | 'not_applicable';
+
+export interface SstStandardWorkspaceRecord {
+  id: string;
+  status: 'draft' | 'in_progress' | 'complete' | 'verified';
+  payload: Record<string, unknown>;
+  summary: string | null;
+  responsible_user_id: string | null;
+  responsible_employee_id: string | null;
+  due_date: string | null;
+  completed_at: string | null;
+  manual_override: boolean;
+  override_status: SstStandardWorkspaceStatus | null;
+  override_reason: string | null;
+  override_by: string | null;
+  override_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SstStandardField {
+  key: string;
+  label: string;
+  type: 'text' | 'textarea' | 'date' | 'number' | 'select' | 'checkbox';
+  required: boolean;
+  options?: string[];
+}
+
+export interface SstStandardWorkspaceStandard {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  group_name: string | null;
+  cycle: string;
+  weight: number;
+  verification_criteria: string | null;
+  evidence_kind: string | null;
+  auto_rule: string | null;
+  module_hint: string | null;
+  action_path: string | null;
+  action_label: string | null;
+  sort_order: number;
+  component_key: string;
+  workspace_type: 'record' | 'responsible' | 'resources' | 'high_risk';
+  module_path: string;
+  required_fields: string[];
+  field_schema: SstStandardField[];
+  phase: number;
+}
+
+export interface SstStandardWorkspaceHistory {
+  id: string;
+  status: string;
+  summary: string | null;
+  payload: Record<string, unknown>;
+  changed_by: string | null;
+  created_at: string;
+}
+
+export interface SstStandardWorkspaceAssessmentItem {
+  id: string;
+  status: SstStandardWorkspaceStatus;
+  score: number;
+  evidence: string | null;
+  evidence_url: string | null;
+  responsible: string | null;
+  notes: string | null;
+  source: string;
+  manual_override: boolean;
+  override_reason: string | null;
+  due_date: string | null;
+  evaluated_at: string | null;
+  assessment_status: string;
+}
+
+export interface SstStandardWorkspaceResponse {
+  year: number;
+  definition: Record<string, unknown> | null;
+  standard: SstStandardWorkspaceStandard;
+  record: SstStandardWorkspaceRecord | null;
+  assessment_item: SstStandardWorkspaceAssessmentItem | null;
+  evidence: SstStandardEvidence[];
+  history: SstStandardWorkspaceHistory[];
+  auto_evidence: {
+    status: SstStandardWorkspaceStatus;
+    summary: string;
+    metrics: Record<string, number>;
+  } | null;
+  effective_status: SstStandardWorkspaceStatus;
+  assessment_finalized: boolean;
+  can_edit: boolean;
+}
+
 export type SstResponsibilityAudience =
   | 'sst_responsible'
   | 'manager'
@@ -4025,6 +4124,7 @@ export const tenantApi = createApi({
     'SstSelfAssessment',
     'SstStandards',
     'SstManagement',
+    'StandardWorkspace',
     'EconomicActivity',
     'Sociodemographic',
     'Stability',
@@ -4476,6 +4576,79 @@ export const tenantApi = createApi({
         method: 'DELETE',
       }),
       invalidatesTags: ['SstStandards', 'SstSelfAssessment'],
+    }),
+    getSstStandardWorkspace: builder.query<
+      SstStandardWorkspaceResponse,
+      { code: string; year?: number }
+    >({
+      query: ({ code, year }) => ({
+        url: `/v1/tenant/sst/standards/${code}/workspace`,
+        params: year ? { year } : undefined,
+      }),
+      providesTags: ['StandardWorkspace'],
+    }),
+    saveSstStandardRecord: builder.mutation<
+      SstStandardWorkspaceResponse,
+      {
+        code: string;
+        year?: number;
+        body: {
+          payload: Record<string, unknown>;
+          status?: 'draft' | 'in_progress' | 'complete' | 'verified';
+          summary?: string | null;
+          responsible_user_id?: string | null;
+          responsible_employee_id?: string | null;
+          due_date?: string | null;
+        };
+      }
+    >({
+      query: ({ code, year, body }) => ({
+        url: `/v1/tenant/sst/standards/${code}/record`,
+        method: 'PUT',
+        params: year ? { year } : undefined,
+        body,
+      }),
+      invalidatesTags: [
+        'StandardWorkspace',
+        'SstSelfAssessment',
+        'SstStandards',
+      ],
+    }),
+    overrideSstStandardStatus: builder.mutation<
+      SstStandardWorkspaceResponse,
+      {
+        code: string;
+        year?: number;
+        body: {
+          status: SstStandardWorkspaceStatus | null;
+          reason: string;
+        };
+      }
+    >({
+      query: ({ code, year, body }) => ({
+        url: `/v1/tenant/sst/standards/${code}/override`,
+        method: 'POST',
+        params: year ? { year } : undefined,
+        body: { ...body, year },
+      }),
+      invalidatesTags: [
+        'StandardWorkspace',
+        'SstSelfAssessment',
+        'SstStandards',
+      ],
+    }),
+    getSstMinistryPackage: builder.query<
+      SstStandardWorkspaceResponse & {
+        generated_at: string;
+        tenant_id: string;
+      },
+      { code: string; year?: number }
+    >({
+      query: ({ code, year }) => ({
+        url: `/v1/tenant/sst/standards/${code}/ministry-package`,
+        params: year ? { year } : undefined,
+      }),
+      providesTags: ['StandardWorkspace'],
     }),
     getSstResponsibilities: builder.query<
       { items: SstResponsibility[] },
@@ -6781,6 +6954,10 @@ export const {
   useGetSstStandardEvidenceQuery,
   useCreateSstStandardEvidenceMutation,
   useDeleteSstStandardEvidenceMutation,
+  useGetSstStandardWorkspaceQuery,
+  useSaveSstStandardRecordMutation,
+  useOverrideSstStandardStatusMutation,
+  useGetSstMinistryPackageQuery,
   useGetSstResponsibilitiesQuery,
   useCreateSstResponsibilityMutation,
   useUpdateSstResponsibilityMutation,

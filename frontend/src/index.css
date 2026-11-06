@@ -7211,3 +7211,342 @@ h3 {
     grid-template-columns: 1fr;
   }
 }
+
+/* ------------------------------------------------------------------------- */
+/* SST - Componentes dedicados de los 60 estandares                          */
+/* ------------------------------------------------------------------------- */
+
+.standard-workspace-body {
+  display: grid;
+  gap: 16px;
+  padding: 0 clamp(16px, 2.4vw, 24px) clamp(16px, 2.4vw, 24px);
+}
+
+.standard-workspace .form-section.standard-panel,
+.standard-workspace-body .form-section.standard-panel {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.standard-workspace-stats {
+  margin: 0;
+}
+
+.standard-criterion-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.standard-criterion-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.standard-criterion-card p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.standard-support-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(280px, 0.85fr);
+  gap: 16px;
+  align-items: start;
+  padding: 0 clamp(16px, 2.4vw, 24px) clamp(16px, 2.4vw, 24px);
+}
+
+.standard-support-grid__main,
+.standard-support-grid__side {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.standard-support-grid .standard-panel {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.standard-fields-grid .field textarea {
+  min-height: 88px;
+}
+
+.standard-form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.standard-form-footer .table-secondary {
+  max-width: 64ch;
+}
+
+.standard-evidence-form,
+.standard-override-form,
+.standard-special-form {
+  display: grid;
+  gap: 14px;
+}
+
+.standard-panel .alert {
+  margin-bottom: 12px;
+}
+
+.standard-history {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.standard-history__item {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.standard-history__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.standard-history__item p {
+  margin-bottom: 4px;
+}
+
+.standard-history__details {
+  margin-top: 8px;
+}
+
+.standard-history__details pre {
+  max-height: 260px;
+  overflow: auto;
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.standard-package {
+  display: grid;
+  gap: 14px;
+}
+
+.standard-package__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.standard-package__header h3 {
+  margin: 4px 0 6px;
+}
+
+.standard-package__header p {
+  max-width: 72ch;
+  color: var(--muted);
+}
+
+.standard-package__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.standard-package__grid div {
+  display: grid;
+  gap: 3px;
+}
+
+.standard-package-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.standard-responsible-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 14px;
+  background: #ecfdf5;
+}
+
+.standard-responsible-card h4 {
+  margin: 4px 0;
+  font-size: 18px;
+}
+
+.standard-responsible-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.standard-resource-stats,
+.standard-risk-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.standard-resource-stats > div,
+.standard-risk-summary > div {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.standard-resource-stats strong,
+.standard-risk-summary strong {
+  font-size: 18px;
+}
+
+.standard-add-row {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px dashed var(--line-strong, var(--line));
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.standard-inline-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.standard-projection {
+  display: grid;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.standard-projection__total {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid rgba(0, 71, 171, 0.2);
+  border-radius: 12px;
+  background: rgba(0, 71, 171, 0.04);
+}
+
+.standard-projection__total strong {
+  font-size: 20px;
+}
+
+.standard-risk-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto auto;
+  gap: 10px;
+}
+
+.standard-risk-list {
+  display: grid;
+  gap: 14px;
+}
+
+.standard-risk-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.standard-risk-card--closed {
+  opacity: 0.72;
+  background: #f8fafc;
+}
+
+.standard-risk-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.standard-risk-card h4 {
+  margin-bottom: 3px;
+  font-size: 15px;
+}
+
+.standard-measurement-form {
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.standard-workspace-loading {
+  padding: 24px;
+}
+
+@media (max-width: 1100px) {
+  .standard-support-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .standard-resource-stats,
+  .standard-risk-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .standard-criterion-grid,
+  .standard-package__grid,
+  .standard-resource-stats,
+  .standard-risk-summary,
+  .standard-risk-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .standard-responsible-card__meta {
+    justify-content: flex-start;
+  }
+}
