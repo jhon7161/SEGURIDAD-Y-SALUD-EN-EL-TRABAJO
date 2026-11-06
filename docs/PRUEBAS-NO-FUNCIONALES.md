@@ -2,13 +2,13 @@
 
 Este documento describe las suites que complementan las pruebas unitarias e
 integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
-**1 de noviembre de 2026**.
+**5 de noviembre de 2026**.
 
 ## Resumen
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **21/21** |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **24/24** |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
 | Carga | k6 | `tests/load/run.ps1 -Profile load` | **100 % checks, p95 1.25 s** |
 | Estrés | k6 | `tests/load/run.ps1 -Profile stress` | **100 % checks, p95 1.50 s, 20 VUs** |
@@ -17,8 +17,8 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Backup y restauración | Supabase CLI + SQL | `tests/backup/verify-backup.ps1` | **13/13 tablas, 0 fallos** |
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
-La suite funcional completa del backend pasa a **101/101** y las unitarias a
-**113/113**. Los comandos están en `README.md`.
+La suite funcional completa del backend pasa a **108/108** y las unitarias a
+**120/120**. Los comandos están en `README.md`.
 
 ## 1. End-to-end y accesibilidad
 
@@ -29,6 +29,19 @@ La suite funcional completa del backend pasa a **101/101** y las unitarias a
 - Google Chrome instalado (la suite usa `channel: 'chrome'`, no descarga
   navegadores de Playwright).
 - Dependencias de `frontend/package.json` instaladas.
+
+### Actividad económica SST
+
+La adaptación por actividad económica tiene pruebas propias:
+
+```powershell
+cd backend
+npx vitest run test/economic-activity.test.ts
+$env:RUN_DB_INTEGRATION='1'; npx vitest run --config vitest.integration.config.ts test/integration/api-economic-activity.test.ts
+
+cd ..\frontend
+npx playwright test --reporter=list -g "actividad económica|guarda la actividad principal"
+```
 
 ### Ejecución
 
@@ -73,6 +86,7 @@ npx playwright show-report
 - Desglose de horas ordinarias, festivas y extras con horario, porcentaje y
   valor de cada recargo, y aceptación mensual de la liquidación por parte de
   nómina.
+- Actividad económica y adaptación SST: catálogo oficial CIIU/SGRL, búsqueda por código y texto, configuración de actividad principal y por sede, riesgo efectivo con ajuste justificado, perfiles de peligros/EPP/EMO/actividades críticas y accesibilidad de la página.
 - Bandeja de novedades con filtro por mes (por defecto el actual, con acceso
   rápido al anterior), estado y tipo, preset de incapacidades y licencias,
   días y porcentaje de pago.

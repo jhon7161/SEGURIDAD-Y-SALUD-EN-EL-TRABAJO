@@ -303,6 +303,11 @@ interface NavGroup {
             ...(hasPermission('sst.read')
               ? [
                   {
+                    to: '/app/sst/actividad-economica',
+                    label: 'Actividad económica',
+                    end: false,
+                  },
+                  {
                     to: '/app/sst/autoevaluacion',
                     label: 'Autoevaluación',
                     end: false,

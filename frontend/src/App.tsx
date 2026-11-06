@@ -28,6 +28,7 @@ import { TenantEppPage } from './features/tenant/TenantEppPage';
 import { TenantEppDeliveryPage } from './features/tenant/TenantEppDeliveryPage';
 import { TenantSstStandardsPage } from './features/tenant/TenantSstStandardsPage';
 import { TenantSstManagementPage } from './features/tenant/TenantSstManagementPage';
+import { TenantEconomicActivityPage } from './features/tenant/TenantEconomicActivityPage';
 import { TenantInductionPage } from './features/tenant/TenantInductionPage';
 import { TenantMyInductionPage } from './features/tenant/TenantMyInductionPage';
 import { TenantSociodemographicPage } from './features/tenant/TenantSociodemographicPage';
@@ -195,6 +196,10 @@ export default function App() {
               <Route
                 path="sst/entrega-epp"
                 element={<TenantEppDeliveryPage />}
+              />
+              <Route
+                path="sst/actividad-economica"
+                element={<TenantEconomicActivityPage />}
               />
               <Route
                 path="sst/autoevaluacion"

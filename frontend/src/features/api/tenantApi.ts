@@ -3463,6 +3463,151 @@ export type SstSelfAssessmentCycle =
   | 'verificar'
   | 'actuar';
 
+export type SstRiskLevel = 'I' | 'II' | 'III' | 'IV' | 'V';
+
+export interface SstEconomicActivity {
+  code: string;
+  ciiu_class: string;
+  risk_class: number;
+  risk_level: SstRiskLevel;
+  additional_code: string;
+  description: string;
+  section_code: string;
+  section_name: string;
+  division_code: string;
+  division_name: string;
+  class_name: string;
+}
+
+export interface SstActivityProfile {
+  id: string;
+  profile_key: string;
+  name: string;
+  description: string;
+  source: string;
+  source_url: string | null;
+  hazards: Array<{
+    code: string;
+    name: string;
+    factor: string;
+    is_primary: boolean;
+    notes: string | null;
+  }>;
+  epp: Array<{
+    code: string;
+    name: string;
+    category: string | null;
+    configured: boolean;
+    notes: string | null;
+  }>;
+  exams: Array<{
+    code: string;
+    name: string;
+    category: string;
+    frequency_months: number | null;
+    notes: string | null;
+  }>;
+  critical_activities: Array<{
+    code: string;
+    name: string;
+    measurement_type: string | null;
+    frequency: string;
+    unit: string | null;
+    notes: string | null;
+  }>;
+  standards: Array<{
+    code: string;
+    title: string;
+    group_name: string | null;
+    cycle: string;
+    priority: number;
+    notes: string | null;
+  }>;
+}
+
+export interface SstTenantActivitySite {
+  id: string;
+  code: string;
+  name: string;
+  is_main: boolean;
+  base_risk: SstRiskLevel | null;
+  activity_code: string | null;
+  activity_description: string | null;
+  activity_risk: SstRiskLevel | null;
+  effective_risk: SstRiskLevel | null;
+  risk_source: 'override' | 'activity' | 'site' | 'tenant';
+  risk_override: SstRiskLevel | null;
+  risk_override_reason: string | null;
+}
+
+export interface SstCriticalActivityCatalogItem {
+  code: string;
+  name: string;
+  measurement_type: string | null;
+  frequency: string;
+  unit: string | null;
+  description: string | null;
+}
+
+export interface SstTenantCriticalActivity {
+  id: string;
+  activity_code: string;
+  name: string;
+  measurement_type: string | null;
+  frequency: string;
+  unit: string | null;
+  site_id: string | null;
+  site_name: string | null;
+  source: 'profile' | 'manual';
+  is_active: boolean;
+  start_date: string;
+  end_date: string | null;
+  notes: string | null;
+  evidence_path: string | null;
+}
+
+export interface SstTenantActivityResponse {
+  settings: {
+    main_activity_code: string | null;
+    use_activity_risk: boolean;
+    risk_override: SstRiskLevel | null;
+    risk_override_reason: string | null;
+    force_full_set_on_critical: boolean;
+  };
+  main_activity: SstEconomicActivity | null;
+  secondary_activities: SstEconomicActivity[];
+  sites: SstTenantActivitySite[];
+  risk: {
+    level: SstRiskLevel;
+    source: 'activity' | 'override' | 'legacy' | 'manual';
+    rationale: string;
+  };
+  standard_set: {
+    code: string;
+    count: number;
+    label: string;
+  };
+  profile: SstActivityProfile | null;
+  profile_pending: boolean;
+  critical_activities: SstTenantCriticalActivity[];
+  critical_catalog: SstCriticalActivityCatalogItem[];
+}
+
+export interface UpdateSstTenantActivityInput {
+  main_activity_code?: string | null;
+  use_activity_risk?: boolean;
+  risk_override?: SstRiskLevel | null;
+  risk_override_reason?: string | null;
+  force_full_set_on_critical?: boolean;
+  secondary_activity_codes?: string[];
+  sites?: Array<{
+    site_id: string;
+    activity_code?: string | null;
+    risk_override?: SstRiskLevel | null;
+    risk_override_reason?: string | null;
+  }>;
+}
+
 export interface SstSelfAssessmentAutoDetail {
   rule?: string;
   summary?: string;
@@ -3880,6 +4025,7 @@ export const tenantApi = createApi({
     'SstSelfAssessment',
     'SstStandards',
     'SstManagement',
+    'EconomicActivity',
     'Sociodemographic',
     'Stability',
     'Committees',
@@ -4470,6 +4616,107 @@ export const tenantApi = createApi({
         method: 'DELETE',
       }),
       invalidatesTags: ['SstManagement', 'SstSelfAssessment'],
+    }),
+    getSstEconomicActivities: builder.query<
+      {
+        items: SstEconomicActivity[];
+        total: number;
+        page: number;
+        page_size: number;
+      },
+      {
+        search?: string;
+        risk?: SstRiskLevel;
+        section?: string;
+        division?: string;
+        page?: number;
+        page_size?: number;
+      } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/economic-activities',
+        params: args ?? undefined,
+      }),
+      providesTags: ['EconomicActivity'],
+    }),
+    getSstEconomicActivity: builder.query<SstTenantActivityResponse, void>({
+      query: () => '/v1/tenant/sst/economic-activity',
+      providesTags: ['EconomicActivity'],
+    }),
+    updateSstEconomicActivity: builder.mutation<
+      SstTenantActivityResponse,
+      UpdateSstTenantActivityInput
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/economic-activity',
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['EconomicActivity', 'SstSelfAssessment', 'SstStandards'],
+    }),
+    updateSstSiteEconomicActivity: builder.mutation<
+      SstTenantActivityResponse,
+      {
+        siteId: string;
+        body: {
+          activity_code?: string | null;
+          risk_override?: SstRiskLevel | null;
+          risk_override_reason?: string | null;
+        };
+      }
+    >({
+      query: ({ siteId, body }) => ({
+        url: `/v1/tenant/sst/economic-activity/sites/${siteId}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['EconomicActivity', 'SstSelfAssessment', 'SstStandards'],
+    }),
+    getSstEconomicActivityPreview: builder.query<
+      {
+        activity: SstEconomicActivity;
+        profile: SstActivityProfile | null;
+        profile_pending: boolean;
+      },
+      string
+    >({
+      query: (code) => `/v1/tenant/sst/economic-activity/preview/${code}`,
+      providesTags: ['EconomicActivity'],
+    }),
+    getSstCriticalActivities: builder.query<
+      {
+        catalog: SstCriticalActivityCatalogItem[];
+        registered: SstTenantCriticalActivity[];
+      },
+      void
+    >({
+      query: () => '/v1/tenant/sst/critical-activities',
+      providesTags: ['EconomicActivity'],
+    }),
+    createSstCriticalActivity: builder.mutation<
+      { id: string },
+      {
+        activity_code: string;
+        site_id?: string | null;
+        start_date?: string;
+        end_date?: string | null;
+        notes?: string | null;
+        evidence_path?: string | null;
+      }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/critical-activities',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['EconomicActivity', 'SstSelfAssessment'],
+    }),
+    deleteSstCriticalActivity: builder.mutation<{ ok: boolean }, string>({
+      query: (id) => ({
+        url: `/v1/tenant/sst/critical-activities/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['EconomicActivity', 'SstSelfAssessment'],
     }),
     getCommittees: builder.query<CommitteesResponse, { year?: number } | void>({
       query: (args) => ({
@@ -6520,6 +6767,14 @@ export const {
   useCloseHygieneAlertMutation,
   useGetHygieneDashboardQuery,
   useGetSstSelfAssessmentQuery,
+  useGetSstEconomicActivitiesQuery,
+  useGetSstEconomicActivityQuery,
+  useUpdateSstEconomicActivityMutation,
+  useUpdateSstSiteEconomicActivityMutation,
+  useGetSstEconomicActivityPreviewQuery,
+  useGetSstCriticalActivitiesQuery,
+  useCreateSstCriticalActivityMutation,
+  useDeleteSstCriticalActivityMutation,
   useUpdateSstSelfAssessmentItemMutation,
   useRecalculateSstSelfAssessmentMutation,
   useFinalizeSstSelfAssessmentMutation,

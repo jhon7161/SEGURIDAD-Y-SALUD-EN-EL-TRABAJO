@@ -57,14 +57,16 @@ export interface ApiHarness {
  * Levanta Fastify con el pool real de app_backend, siembra dos empresas
  * aisladas y entrega helpers para firmar tokens y ejecutar HTTP in-process.
  */
-export async function createApiHarness(): Promise<ApiHarness> {
+export async function createApiHarness(
+  options: { planCode?: string; contractedUsers?: number } = {},
+): Promise<ApiHarness> {
   const urls = loadDbUrls();
   const superuser = newClient(urls.superuser);
   await superuser.connect();
 
   const seeded = await seedTwoTenants(superuser, {
-    contractedUsers: 50,
-    planCode: 'basic',
+    contractedUsers: options.contractedUsers ?? 50,
+    planCode: options.planCode ?? 'basic',
   });
 
   const permissionRows = await superuser.query<{ code: string }>(

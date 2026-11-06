@@ -126,6 +126,52 @@ test('muestra la nómina mensual y el detalle del periodo', async ({ page }) => 
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('muestra la actividad económica y el perfil SST', async ({ page }) => {
+  await page.goto('/app/sst/actividad-economica');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Actividad económica y adaptación SST',
+    }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Perfil sugerido:')).toBeVisible();
+  await expect(page.getByText('60 estándares').first()).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Configurar' }).first().click();
+  await expect(
+    page.getByRole('dialog').getByRole('heading', { name: 'Configurar sede' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page
+    .getByPlaceholder('Ej.: 8610, hospital, construcción')
+    .fill('8610');
+  await expect(page.getByText('3861001').first()).toBeVisible({
+    timeout: 15_000,
+  });
+});
+
+test('guarda la actividad principal desde el buscador CIIU', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/actividad-economica');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Actividad económica y adaptación SST',
+    }),
+  ).toBeVisible({ timeout: 15_000 });
+  await page
+    .getByPlaceholder('Ej.: 8610, hospital, construcción')
+    .fill('8610');
+  const row = page.getByRole('row', { name: /3861001/ }).first();
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await row.getByRole('button', { name: 'Usar como principal' }).click();
+  await page.getByRole('button', { name: 'Guardar configuración' }).click();
+  await expect(
+    page.getByText('Configuración de actividad guardada y perfil SST recalculado.'),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('muestra el módulo jurídico y los contratos', async ({ page }) => {
   await page.goto('/app/juridica');
   await expect(
@@ -318,6 +364,7 @@ const accessiblePages = [
   { path: '/app/turnos', name: 'turnos' },
   { path: '/app/juridica', name: 'jurídica' },
   { path: '/app/sst/emergencias', name: 'emergencias' },
+  { path: '/app/sst/actividad-economica', name: 'actividad económica' },
 ];
 
 for (const accessiblePage of accessiblePages) {

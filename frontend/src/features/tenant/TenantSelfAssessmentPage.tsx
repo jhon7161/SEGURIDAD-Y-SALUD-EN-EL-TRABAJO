@@ -6,6 +6,7 @@ import { Alert } from '../../components/Alert';
 import { Modal } from '../../components/Modal';
 import {
   useFinalizeSstSelfAssessmentMutation,
+  useGetSstEconomicActivityQuery,
   useGetSstSelfAssessmentQuery,
   useRecalculateSstSelfAssessmentMutation,
   useUpdateSstSelfAssessmentItemMutation,
@@ -163,6 +164,7 @@ export function TenantSelfAssessmentPage() {
   const { data, isLoading, isError, error } = useGetSstSelfAssessmentQuery({
     year,
   });
+  const { data: activityData } = useGetSstEconomicActivityQuery();
   const [updateItem, { isLoading: saving }] =
     useUpdateSstSelfAssessmentItemMutation();
   const [recalculate, { isLoading: recalculating }] =
@@ -412,6 +414,23 @@ export function TenantSelfAssessmentPage() {
           <span className="badge badge--none">
             {summary.total} estándares aplicables
           </span>
+          {activityData?.main_activity && (
+            <span className="badge badge--sst">
+              CIIU {activityData.main_activity.code} ·{' '}
+              {activityData.main_activity.class_name}
+            </span>
+          )}
+          {activityData?.profile && (
+            <span className="badge badge--custom">
+              Perfil {activityData.profile.name}
+            </span>
+          )}
+          <Link
+            to="/app/sst/actividad-economica"
+            className="button button--ghost button--small"
+          >
+            Actividad económica
+          </Link>
           {isFinalized ? (
             <span className="badge badge--self-finalized">
               Finalizada {finalizedDate ?? ''}
