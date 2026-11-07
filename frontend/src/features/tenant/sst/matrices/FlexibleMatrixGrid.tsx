@@ -24,6 +24,7 @@ interface FlexibleMatrixGridProps {
   onAddColumn: () => void;
   onEditColumn: (column: SstMatrixColumn) => void;
   readOnly?: boolean;
+  renderRowActions?: (row: SstMatrixRow, rowIndex: number) => ReactNode;
 }
 
 interface CellInputProps {
@@ -144,6 +145,7 @@ interface MatrixRowViewProps {
   rowIndex: number;
   columns: SstMatrixColumn[];
   readOnly: boolean;
+  renderRowActions?: (row: SstMatrixRow, rowIndex: number) => ReactNode;
   onCellChange: (
     rowId: string,
     columnKey: string,
@@ -157,6 +159,7 @@ const MatrixRowView = memo(function MatrixRowView({
   rowIndex,
   columns,
   readOnly,
+  renderRowActions,
   onCellChange,
   onRemove,
 }: MatrixRowViewProps) {
@@ -203,6 +206,7 @@ const MatrixRowView = memo(function MatrixRowView({
       })}
       {!readOnly && (
         <td className="flex-matrix__row-actions">
+          {renderRowActions?.(row, rowIndex)}
           <button
             type="button"
             className="flex-matrix__icon flex-matrix__icon--danger"
@@ -225,6 +229,7 @@ export function FlexibleMatrixGrid({
   onAddColumn,
   onEditColumn,
   readOnly = false,
+  renderRowActions,
 }: FlexibleMatrixGridProps) {
   const stateRef = useRef({ columns, rows });
 
@@ -429,6 +434,7 @@ export function FlexibleMatrixGrid({
                 rowIndex={rowIndex}
                 columns={columns}
                 readOnly={readOnly}
+                renderRowActions={renderRowActions}
                 onCellChange={updateCell}
                 onRemove={removeRow}
               />

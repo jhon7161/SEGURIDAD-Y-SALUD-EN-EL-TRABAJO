@@ -75,19 +75,30 @@ Los estándares convertidos a matriz usan `StandardMatrixRecord` y
 ejemplo** con filas de demostración editables. El registro se guarda en
 `sst.standard_records.payload` como `matrix_columns` y `matrix_rows`.
 
-Estándares convertidos:
+Hay **49 plantillas de matriz** que cubren los estándares tabulares y de
+seguimiento. Los otros 11 componentes son especializados, usan tableros propios
+o conservan el buscador de participantes: 1.1.1, 1.1.2, 1.1.3, 1.1.4, 1.1.5,
+1.2.2, 2.1.1, 3.1.1, 3.1.4, 3.1.6 y 4.1.2.
 
-- 1.2.1, 2.4.1, 2.5.1, 2.7.1, 3.1.3, 3.1.9, 3.2.1 y 3.3.1.
-- 1.1.6 y 1.1.8 usan la misma matriz para actas y agregan el resumen del comité.
-- 1.1.2 usa una matriz de responsabilidades con búsqueda de personas.
+Las plantillas incluyen, entre otras:
+
+- recursos y comités: 1.1.6, 1.1.7, 1.1.8, 1.2.1, 1.2.3;
+- planificación: 2.2.1, 2.3.1, 2.4.1, 2.5.1, 2.6.1, 2.7.1, 2.8.1, 2.9.1,
+  2.10.1, 2.11.1;
+- salud: 3.1.2, 3.1.3, 3.1.5, 3.1.7, 3.1.8, 3.1.9, 3.2.1, 3.2.2, 3.2.3;
+- indicadores: 3.3.1 a 3.3.6, 6.1.1;
+- peligros y controles: 4.1.1, 4.1.3, 4.1.4, 4.2.1 a 4.2.6;
+- emergencias: 5.1.1 y 5.1.2;
+- auditoría y mejora: 6.1.2, 6.1.3, 6.1.4, 7.1.1 a 7.1.4.
 
 ## 5. Límites actuales
 
-- **3.3.1** permite calcular el índice con la fórmula de la fila, pero las horas
-  hombre todavía se ingresan o ajustan manualmente. La conexión automática con
-  el cuadro de turnos y la nómina queda como siguiente iteración.
-- **1.1.6/1.1.8** guardan las actas mensuales en la matriz y permiten cargar el
-  PDF firmado en evidencias. No generan automáticamente el PDF del acta mensual.
+- **3.3.1** toma las horas programadas del cuadro de turnos y excluye las
+  novedades registradas como ausencia. No reemplaza la liquidación de nómina ni
+  calcula horas extra no reflejadas en el cuadro.
+- **1.1.6/1.1.8** permiten imprimir el acta mensual desde la fila de la matriz y
+  cargar el PDF firmado en evidencias. La impresión usa el navegador; no firma
+  digitalmente el documento.
 - **1.2.2** usa el módulo de inducción existente para cursos y certificados. Las
   listas físicas firmadas se cargan en evidencias.
 - **2.1.1** registra el acuse de usuarios con cuenta. Los trabajadores sin
@@ -106,4 +117,4 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **123/123**;
-- E2E + Axe: **51/51**.
+- E2E + Axe: **53/53**.

@@ -1,6 +1,10 @@
-import { StandardRecordComponent } from '../StandardRecordComponent';
+import { StandardMatrixRecord } from '../StandardMatrixRecord';
+import { getStandardMatrixTemplate } from '../standardMatrixTemplates';
 import type { StandardComponentProps } from '../standardComponentTypes';
 
+const template = getStandardMatrixTemplate('3.3.5');
+
 export function Standard335(props: StandardComponentProps) {
-  return <StandardRecordComponent {...props} standardCode="3.3.5" />;
+  if (!template) return null;
+  return <StandardMatrixRecord {...props} template={template} />;
 }

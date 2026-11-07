@@ -17,6 +17,7 @@ interface StandardMatrixRecordProps extends StandardComponentProps {
   template: StandardMatrixTemplate;
   headerContent?: ReactNode;
   footerContent?: ReactNode;
+  renderRowActions?: (row: SstMatrixRow, rowIndex: number) => ReactNode;
 }
 
 function matrixFromPayload(
@@ -41,6 +42,7 @@ export function StandardMatrixRecord({
   template,
   headerContent,
   footerContent,
+  renderRowActions,
 }: StandardMatrixRecordProps) {
   const form = useStandardRecordForm(workspace, onChanged);
   const [columns, setColumns] = useState<SstMatrixColumn[]>(
@@ -238,6 +240,7 @@ export function StandardMatrixRecord({
             setColumnDialogOpen(true);
           }}
           readOnly={!canEdit}
+          renderRowActions={renderRowActions}
         />
 
         {footerContent}

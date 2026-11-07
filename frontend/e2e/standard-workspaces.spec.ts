@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
+import { STANDARD_DEFINITIONS } from '../src/features/tenant/sst/standardDefinitions.generated';
 
 const specialCases = [
   {
@@ -46,12 +47,12 @@ test('renderiza un componente de registro con guía y campos propios', async ({
 
   await page.getByRole('tab', { name: '2. Registro y evidencias' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Evidencia específica del estándar' }),
+    page.getByRole('heading', { name: 'Capacitación del COPASST' }),
   ).toBeVisible();
-  await expect(page.getByLabel(/Temas tratados/)).toBeVisible();
+  await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
   await expect(
-    page.getByLabel('Buscar responsable por nombre, correo o cédula'),
-  ).toBeVisible();
+    page.locator('input[aria-label="Sesión"]').first(),
+  ).toHaveValue('Capacitación COPASST 01-2026');
 
   await page.getByRole('tab', { name: '5. Paquete Ministerio' }).click();
   await expect(
@@ -239,9 +240,11 @@ test('1.1.4 toma la ARL y los contratos de las afiliaciones existentes', async (
 }) => {
   await page.goto('/app/sst/estandares/1.1.4?tab=registro');
   await expect(
-    page.getByRole('heading', {
-      name: 'Afiliación al Sistema General de Riesgos Laborales',
-    }),
+    page
+      .getByRole('heading', {
+        name: 'Afiliación al Sistema General de Riesgos Laborales',
+      })
+      .first(),
   ).toBeVisible({ timeout: 20_000 });
   await expect(
     page.getByRole('heading', {
@@ -288,6 +291,11 @@ test('los comités usan integrantes del módulo y una matriz de actas', async ({
   await expect(
     page.locator('input[aria-label="Acta"]').first(),
   ).toHaveValue('ACTA COPASST 01-2026');
+  await expect(
+    page.getByRole('button', {
+      name: 'Imprimir acta ACTA COPASST 01-2026',
+    }),
+  ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Representantes del empleador' }),
   ).toBeVisible();
@@ -438,6 +446,42 @@ test('los estándares convertidos a matriz renderizan sin errores', async ({
     await page.goto(`/app/sst/estandares/${code}?tab=registro`);
     await expect(
       page.getByRole('heading', { name: title }).first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.alert--error')).toHaveCount(0);
+  }
+});
+
+test('3.3.1 toma las horas del cuadro de turnos para el indicador', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/estandares/3.3.1?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Medición de la frecuencia de accidentalidad',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('heading', {
+      name: 'Horas hombre desde el cuadro de turnos',
+    }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Usar horas del mes en la matriz' })
+    .click();
+  await expect(
+    page.locator('input[aria-label="Horas hombre trabajadas"]').first(),
+  ).not.toHaveValue('');
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('los 60 estándares abren su componente sin errores', async ({ page }) => {
+  test.setTimeout(600_000);
+  for (const standard of STANDARD_DEFINITIONS) {
+    await page.goto(`/app/sst/estandares/${standard.code}?tab=registro`);
+    await expect(
+      page.getByRole('heading', { name: standard.title }).first(),
     ).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.alert--error')).toHaveCount(0);
   }

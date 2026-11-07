@@ -157,7 +157,7 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **123/123**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **51/51**, incluidos los escenarios de componentes, auditoría,
+- E2E completa: **53/53**, incluidos los escenarios de componentes, auditoría,
   buscadores de personas y usuarios, y Axe sin violaciones `serious` o
   `critical`;
 - typecheck y build de backend y frontend correctos.
@@ -218,6 +218,8 @@ Cambios principales:
 - 3.1.4/3.1.6: exámenes por mes con IPS y restricciones desde EMO.
 - 1.2.1, 2.4.1, 2.5.1, 2.7.1, 3.1.3, 3.1.9, 3.2.1 y 3.3.1: matrices con
   ejemplo editable.
+- Los demás estándares de seguimiento también tienen plantilla de matriz con
+  ejemplo (`standardMatrixTemplatesExtra.ts`); en total son 49 plantillas.
 
 El detalle funcional, las integraciones y los límites están en
 `docs/SST-EXPERIENCIA-COMPONENTES.md`.

@@ -9236,3 +9236,36 @@ h3 {
   color: #8a4b00;
   background: #fff3d6;
 }
+.indicator-source-panel {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.indicator-source-panel__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+
+.indicator-source-panel__stats > div {
+  display: grid;
+  gap: 2px;
+}
+
+.indicator-source-panel__stats strong {
+  font-size: 16px;
+}
+.flex-matrix__icon--text {
+  width: auto;
+  min-width: 30px;
+  padding: 0 4px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}

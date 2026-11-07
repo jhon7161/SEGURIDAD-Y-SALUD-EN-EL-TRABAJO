@@ -5050,6 +5050,22 @@ export const tenantApi = createApi({
       query: () => '/v1/tenant/sst/policies/acknowledgements',
       providesTags: ['SstPolicies'],
     }),
+    getSstMonthlyHours: builder.query<
+      {
+        month: string;
+        total_hours: number;
+        workers: number;
+        shifts: number;
+        absences: number;
+      },
+      { month: string }
+    >({
+      query: ({ month }) => ({
+        url: '/v1/tenant/sst/indicators/monthly-hours',
+        params: { month },
+      }),
+      providesTags: ['Shifts'],
+    }),
     getSstManagementRecords: builder.query<
       { items: SstManagementRecord[] },
       {
@@ -7324,6 +7340,7 @@ export const {
   useGetSstPolicyStateQuery,
   useAcknowledgeSstPolicyMutation,
   useGetSstPolicyAcknowledgementsQuery,
+  useGetSstMonthlyHoursQuery,
   useGetSstManagementRecordsQuery,
   useCreateSstManagementRecordMutation,
   useUpdateSstManagementRecordMutation,

@@ -1,5 +1,6 @@
 import type { SstMatrixColumn, SstMatrixRow } from '../../api/tenantApi';
 import { newMatrixRowId } from './matrices/matrixUtils';
+import { EXTRA_MATRIX_TEMPLATES } from './standardMatrixTemplatesExtra';
 
 export interface StandardMatrixTemplate {
   code: string;
@@ -497,6 +498,8 @@ const TEMPLATES: StandardMatrixTemplate[] = [
     ],
   },
 ];
+
+TEMPLATES.push(...EXTRA_MATRIX_TEMPLATES);
 
 export const STANDARD_MATRIX_TEMPLATES = new Map(
   TEMPLATES.map((template) => [template.code, template]),
