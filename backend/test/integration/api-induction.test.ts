@@ -14,6 +14,7 @@ describeDb('integración HTTP: inducción y reinducción', () => {
   let adminToken: string;
   let employeeToken: string;
   let courseId = '';
+  let employeeId = '';
   const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
 
   beforeAll(async () => {
@@ -43,6 +44,7 @@ describeDb('integración HTTP: inducción y reinducción', () => {
       h.tenantA.siteId,
       `induccion-${suffix}`,
     );
+    employeeId = employee.body.id;
     employeeToken = await h.tokenFor({
       userId,
       employeeId: employee.body.id,
@@ -52,6 +54,83 @@ describeDb('integración HTTP: inducción y reinducción', () => {
 
   afterAll(async () => {
     await h.close();
+  });
+
+  it('deja un documento pendiente cuando no aprueba la inducción', async () => {
+    const course = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/induction/courses',
+      201,
+      {
+        token: adminToken,
+        body: {
+          title: `Inducción pendiente ${suffix}`,
+          kind: 'induccion',
+          passing_score: 80,
+          validity_months: 12,
+          questions: [
+            {
+              question: '¿Cuál es el conducto regular?',
+              options: ['Jefe inmediato', 'Redes sociales', 'Nadie', 'Otro'],
+              correct_index: 0,
+            },
+          ],
+        },
+      },
+    );
+    const myCourses = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/induction/my-courses',
+      200,
+      { token: employeeToken },
+    );
+    const assigned = myCourses.body.items.find(
+      (item: { id: string }) => item.id === course.body.id,
+    );
+    const attempt = await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/induction/my-courses/${course.body.id}/attempts`,
+      201,
+      {
+        token: employeeToken,
+        body: {
+          answers: [
+            {
+              question_id: assigned.questions[0].id,
+              selected_index: 1,
+            },
+          ],
+        },
+      },
+    );
+    expect(attempt.body.passed).toBe(false);
+    expect(attempt.body.certificate).toBeNull();
+
+    const compliance = await h.superuser.query<{
+      title: string;
+      status: string;
+      is_required: boolean;
+      blocks_shift: boolean;
+      source_type: string;
+    }>(
+      `SELECT title, status::text, is_required, blocks_shift, source_type
+         FROM hr.document_compliance
+        WHERE tenant_id = $1 AND employee_id = $2
+          AND document_type::text = 'induction'
+          AND deleted_at IS NULL
+        ORDER BY created_at DESC
+        LIMIT 1`,
+      [h.tenantA.tenantId, employeeId],
+    );
+    expect(compliance.rows[0]).toMatchObject({
+      status: 'blocked',
+      is_required: true,
+      blocks_shift: true,
+      source_type: 'induction_course',
+    });
   });
 
   it('crea el curso, presenta la prueba y guarda el certificado', async () => {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert } from '../../../components/Alert';
 import { StandardFieldInput } from './StandardFieldInput';
 import { StandardPeopleField } from './StandardPeopleField';
+import { StandardResponsiblePicker, type ResponsibleOption } from './StandardResponsiblePicker';
 import { StandardSupportPanels } from './StandardSupportPanels';
 import { STANDARD_BY_CODE } from './standardDefinitions.generated';
 import type { StandardComponentProps } from './standardComponentTypes';
@@ -42,6 +43,29 @@ export function StandardRecordComponent({
   const [validationError, setValidationError] = useState<string | null>(null);
   const canEdit = canManage && workspace.can_edit;
   const missing = missingRequiredFields(fields, form.payload);
+  const responsible: ResponsibleOption | null = form.responsibleUserId
+    ? {
+        kind: 'user',
+        id: form.responsibleUserId,
+        name: String(form.payload.responsible_name ?? 'Usuario del sistema'),
+        detail: 'Usuario del sistema',
+      }
+    : form.responsibleEmployeeId
+      ? {
+          kind: 'employee',
+          id: form.responsibleEmployeeId,
+          name: String(form.payload.responsible_name ?? 'Colaborador'),
+          detail: 'Colaborador de la empresa',
+        }
+      : null;
+
+  function selectResponsible(option: ResponsibleOption | null) {
+    form.setResponsibleUserId(option?.kind === 'user' ? option.id : null);
+    form.setResponsibleEmployeeId(
+      option?.kind === 'employee' ? option.id : null,
+    );
+    form.setField('responsible_name', option?.name ?? null);
+  }
 
   async function save(status: 'in_progress' | 'complete') {
     setNotice(null);
@@ -127,18 +151,11 @@ export function StandardRecordComponent({
           </div>
 
           <div className="form-grid form-grid--two">
-            <label className="field">
-              <span>Responsable del estándar</span>
-              <input
-                className="input"
-                disabled={!canEdit}
-                value={String(form.payload.responsible_name ?? '')}
-                onChange={(event) =>
-                  form.setField('responsible_name', event.target.value)
-                }
-                placeholder="Nombre o cargo responsable de demostrar este estándar"
-              />
-            </label>
+            <StandardResponsiblePicker
+              selected={responsible}
+              onSelect={selectResponsible}
+              disabled={!canEdit}
+            />
             <label className="field">
               <span>Resumen para el paquete Ministerio</span>
               <textarea

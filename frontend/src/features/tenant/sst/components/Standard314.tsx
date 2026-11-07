@@ -1,6 +1,1 @@
-import { StandardRecordComponent } from '../StandardRecordComponent';
-import type { StandardComponentProps } from '../standardComponentTypes';
-
-export function Standard314(props: StandardComponentProps) {
-  return <StandardRecordComponent {...props} standardCode="3.1.4" />;
-}
+export { Standard314Exams as Standard314 } from './Standard314Exams';

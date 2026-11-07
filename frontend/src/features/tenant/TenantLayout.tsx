@@ -176,7 +176,14 @@ interface NavGroup {
               {
                 id: 'principal',
                 label: 'Principal',
-                items: [{ to: '/app', label: 'Resumen', end: true }],
+                items: [
+                  { to: '/app', label: 'Resumen', end: true },
+                  {
+                    to: '/app/politica-sst',
+                    label: 'Política SST',
+                    end: false,
+                  },
+                ],
               },
             ]
           : []),

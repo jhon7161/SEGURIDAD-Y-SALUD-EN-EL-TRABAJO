@@ -200,6 +200,68 @@ async function uploadCertificateHtml(
   return storedPath;
 }
 
+async function upsertPendingInductionCompliance(
+  client: PoolClient,
+  actor: InductionActor,
+  employeeId: string,
+  course: CourseRow,
+  score: number,
+) {
+  const existing = await client.query<{
+    id: string;
+    file_path: string | null;
+  }>(
+    `SELECT id, file_path FROM hr.document_compliance
+      WHERE tenant_id = $1 AND employee_id = $2
+        AND document_type::text = 'induction'
+        AND deleted_at IS NULL
+      ORDER BY created_at DESC
+      LIMIT 1`,
+    [actor.tenantId, employeeId],
+  );
+  if (existing.rows[0]?.file_path) {
+    return;
+  }
+  const title = `${course.kind === 'reinduccion' ? 'Reinducción' : 'Inducción'} pendiente: ${course.title}`;
+  if (existing.rows[0]) {
+    await client.query(
+      `UPDATE hr.document_compliance
+          SET title = $1,
+              responsible_area = 'sst',
+              is_required = true,
+              source_type = 'induction_course',
+              source_id = $2,
+              status = 'blocked'::app.compliance_status,
+              notes = $3,
+              updated_at = now()
+        WHERE id = $4 AND tenant_id = $5`,
+      [
+        title,
+        course.id,
+        `No alcanzó el ${course.passing_score}% requerido. Resultado: ${score}%.`,
+        existing.rows[0].id,
+        actor.tenantId,
+      ],
+    );
+    return;
+  }
+  await client.query(
+    `INSERT INTO hr.document_compliance
+       (tenant_id, employee_id, document_type, responsible_area, is_required,
+        title, status, blocks_shift, source_type, source_id, notes, created_by)
+     VALUES ($1,$2,'induction','sst',true,$3,'blocked'::app.compliance_status,
+             true,'induction_course',$4,$5,$6)`,
+    [
+      actor.tenantId,
+      employeeId,
+      title,
+      course.id,
+      `No alcanzó el ${course.passing_score}% requerido. Resultado: ${score}%.`,
+      actor.userId,
+    ],
+  );
+}
+
 async function upsertInductionCompliance(
   client: PoolClient,
   actor: InductionActor,
@@ -555,6 +617,13 @@ export async function submitInductionAttempt(
       );
       const attemptId = attempt.rows[0]!.id;
       if (!passed) {
+        await upsertPendingInductionCompliance(
+          client,
+          actor,
+          employeeId,
+          course,
+          score,
+        );
         return {
           attempt_id: attemptId,
           score,
@@ -582,7 +651,7 @@ export async function submitInductionAttempt(
         ],
       );
       const certId = certificate.rows[0]!.id;
-      let certificatePath: string | null = null;
+      let certificatePath: string | null;
       try {
         certificatePath = await uploadCertificateHtml(client, actor, certId);
       } catch {
@@ -616,8 +685,7 @@ export async function submitInductionAttempt(
 export async function listMyInductionCertificates(
   pool: Pool,
   actor: InductionActor,
-): Promise<CertificateRow[]> {
-  try {
+): Promise<CertificateRow[]> {  try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
       const employeeId = await ownEmployeeId(client, actor);
@@ -637,6 +705,49 @@ export async function listMyInductionCertificates(
       return result.rows;
     });
   } catch (e) { throw mapPostgresError(e); }
+}
+
+export async function listInductionCertificates(
+  pool: Pool,
+  actor: InductionActor,
+  filters: { kind?: string; courseId?: string } = {},
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const result = await client.query<{
+        id: string;
+        employee_id: string;
+        employee_name: string;
+        document_number: string | null;
+        course_id: string;
+        course_title: string;
+        kind: string;
+        certificate_number: string;
+        score: number;
+        issued_at: string;
+        expires_at: string | null;
+        file_path: string | null;
+      }>(
+        `SELECT cert.id, cert.employee_id,
+                trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
+                e.document_number, cert.course_id, c.title AS course_title, c.kind,
+                cert.certificate_number, cert.score::float8,
+                cert.issued_at::text, cert.expires_at::text, cert.file_path
+           FROM hr.induction_certificates cert
+           JOIN hr.employees e ON e.id = cert.employee_id
+           JOIN sst.induction_courses c ON c.id = cert.course_id
+          WHERE cert.tenant_id = $1
+            AND ($2::text IS NULL OR c.kind = $2)
+            AND ($3::uuid IS NULL OR cert.course_id = $3)
+          ORDER BY cert.issued_at DESC`,
+        [actor.tenantId, filters.kind ?? null, filters.courseId ?? null],
+      );
+      return { items: result.rows };
+    });
+  } catch (e) {
+    throw mapPostgresError(e);
+  }
 }
 
 export async function listInductionCourseResults(

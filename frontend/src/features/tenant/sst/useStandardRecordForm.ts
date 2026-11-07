@@ -12,6 +12,8 @@ export interface StandardFormSaveOptions {
   status?: RecordStatus;
   summary?: string | null;
   due_date?: string | null;
+  responsible_user_id?: string | null;
+  responsible_employee_id?: string | null;
 }
 
 export function useStandardRecordForm(
@@ -26,6 +28,12 @@ export function useStandardRecordForm(
   );
   const [summary, setSummary] = useState(workspace.record?.summary ?? '');
   const [dueDate, setDueDate] = useState(workspace.record?.due_date ?? '');
+  const [responsibleUserId, setResponsibleUserId] = useState<string | null>(
+    workspace.record?.responsible_user_id ?? null,
+  );
+  const [responsibleEmployeeId, setResponsibleEmployeeId] = useState<
+    string | null
+  >(workspace.record?.responsible_employee_id ?? null);
   const [save, saveState] = useSaveSstStandardRecordMutation();
   const [error, setError] = useState<string | null>(null);
 
@@ -38,6 +46,8 @@ export function useStandardRecordForm(
     setStatus(record?.status ?? 'draft');
     setSummary(record?.summary ?? '');
     setDueDate(record?.due_date ?? '');
+    setResponsibleUserId(record?.responsible_user_id ?? null);
+    setResponsibleEmployeeId(record?.responsible_employee_id ?? null);
     setError(null);
   }, [
     record?.id,
@@ -46,6 +56,8 @@ export function useStandardRecordForm(
     record?.summary,
     record?.due_date,
     record?.payload,
+    record?.responsible_user_id,
+    record?.responsible_employee_id,
     workspace.standard.code,
   ]);
 
@@ -64,6 +76,10 @@ export function useStandardRecordForm(
           status: options.status ?? status,
           summary: options.summary ?? (summary.trim() || null),
           due_date: options.due_date ?? (dueDate || null),
+          responsible_user_id:
+            options.responsible_user_id ?? responsibleUserId,
+          responsible_employee_id:
+            options.responsible_employee_id ?? responsibleEmployeeId,
         },
       }).unwrap();
       onChanged();
@@ -91,6 +107,10 @@ export function useStandardRecordForm(
     setSummary,
     dueDate,
     setDueDate,
+    responsibleUserId,
+    setResponsibleUserId,
+    responsibleEmployeeId,
+    setResponsibleEmployeeId,
     saveRecord,
     saving: saveState.isLoading,
     error,

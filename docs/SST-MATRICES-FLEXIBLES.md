@@ -116,6 +116,10 @@ Ejemplo de vista previa:
 ## 7. Componentes frontend
 
 - `FlexibleMatrixGrid.tsx`: hoja editable reutilizable.
+- `StandardMatrixRecord.tsx`: matriz embebida en un componente de estándar, con
+  guardado en `payload.matrix_columns` y `payload.matrix_rows`.
+- `standardMatrixTemplates.ts`: columnas y ejemplos por estándar (1.1.6, 1.1.8,
+  1.2.1, 2.4.1, 2.5.1, 2.7.1, 3.1.3, 3.1.9, 3.2.1 y 3.3.1).
 - `MatrixColumnDialog.tsx`: configuración de columna y tipo de dato.
 - `NewMatrixDialog.tsx`: asistente de importación y creación.
 - `matrixUtils.ts`: fórmulas, formatos, anchos y exportación CSV.

@@ -24,18 +24,29 @@ import {
 import { TenantUserSearchPicker } from './TenantUserSearchPicker';
 
 const AUDIENCE_LABELS: Record<SstResponsibilityAudience, string> = {
-  sst_responsible: 'Responsable SST',
   manager: 'Gerente / alta dirección',
+  management: 'Alta dirección',
+  sst_responsible: 'Responsable SST',
   all_workers: 'Todos los trabajadores',
+  copasst: 'COPASST',
+  convivencia: 'Comité de convivencia',
+  arl: 'ARL',
+  contractor: 'Contratistas',
   standard: 'Responsabilidad por estándar',
   other: 'Otra responsabilidad',
 };
 
 const AUDIENCE_ORDER: SstResponsibilityAudience[] = [
-  'sst_responsible',
   'manager',
+  'management',
+  'sst_responsible',
   'all_workers',
+  'copasst',
+  'convivencia',
+  'arl',
+  'contractor',
   'standard',
+  'other',
 ];
 
 interface ResponsibilityForm {

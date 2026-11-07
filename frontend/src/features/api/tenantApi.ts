@@ -3906,12 +3906,49 @@ export interface SstMatrixInput {
   rows: SstMatrixRow[];
 }
 
+export interface SstPolicyContent {
+  exists: boolean;
+  title: string;
+  summary: string | null;
+  policy_date: string | null;
+  signed_by: string | null;
+  published_at: string | null;
+  version: string | null;
+}
+
+export interface SstPolicyState {
+  policy: SstPolicyContent;
+  my_acknowledged_at: string | null;
+  summary: {
+    acknowledged: number;
+    eligible: number;
+    pending: number;
+  };
+}
+
+export interface SstPolicyAcknowledgement {
+  id: string;
+  user_id: string;
+  employee_id: string | null;
+  employee_name: string | null;
+  document_number: string | null;
+  user_name: string | null;
+  user_email: string | null;
+  policy_version: string;
+  acknowledged_at: string;
+}
+
 export type SstResponsibilityAudience =
   | 'sst_responsible'
   | 'manager'
   | 'all_workers'
   | 'standard'
-  | 'other';
+  | 'other'
+  | 'arl'
+  | 'copasst'
+  | 'convivencia'
+  | 'contractor'
+  | 'management';
 
 export interface SstResponsibility {
   id: string;
@@ -4275,6 +4312,7 @@ export const tenantApi = createApi({
     'StandardWorkspace',
     'SstAudits',
     'SstMatrices',
+    'SstPolicies',
     'EconomicActivity',
     'Sociodemographic',
     'Stability',
@@ -4762,6 +4800,7 @@ export const tenantApi = createApi({
         'StandardWorkspace',
         'SstSelfAssessment',
         'SstStandards',
+        'SstPolicies',
       ],
     }),
     overrideSstStandardStatus: builder.mutation<
@@ -4988,6 +5027,28 @@ export const tenantApi = createApi({
         method: 'DELETE',
       }),
       invalidatesTags: ['SstMatrices'],
+    }),
+    getSstPolicyState: builder.query<SstPolicyState, void>({
+      query: () => '/v1/tenant/sst/policies/current',
+      providesTags: ['SstPolicies'],
+    }),
+    acknowledgeSstPolicy: builder.mutation<
+      { acknowledged_at: string; policy_version: string },
+      void
+    >({
+      query: () => ({
+        url: '/v1/tenant/sst/policies/acknowledge',
+        method: 'POST',
+        body: {},
+      }),
+      invalidatesTags: ['SstPolicies'],
+    }),
+    getSstPolicyAcknowledgements: builder.query<
+      { policy: SstPolicyContent; items: SstPolicyAcknowledgement[] },
+      void
+    >({
+      query: () => '/v1/tenant/sst/policies/acknowledgements',
+      providesTags: ['SstPolicies'],
     }),
     getSstManagementRecords: builder.query<
       { items: SstManagementRecord[] },
@@ -5368,6 +5429,16 @@ export const tenantApi = createApi({
     }),
     getInductionCourses: builder.query<{ items: InductionCourse[] }, void>({
       query: () => ({ url: '/v1/tenant/induction/courses' }),
+      providesTags: ['Induction'],
+    }),
+    getInductionCertificates: builder.query<
+      { items: InductionCertificate[] },
+      { kind?: InductionKind; course_id?: string } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/induction/certificates',
+        params: args ?? {},
+      }),
       providesTags: ['Induction'],
     }),
     createInductionCourse: builder.mutation<
@@ -7250,6 +7321,9 @@ export const {
   useCreateSstMatrixMutation,
   useUpdateSstMatrixMutation,
   useDeleteSstMatrixMutation,
+  useGetSstPolicyStateQuery,
+  useAcknowledgeSstPolicyMutation,
+  useGetSstPolicyAcknowledgementsQuery,
   useGetSstManagementRecordsQuery,
   useCreateSstManagementRecordMutation,
   useUpdateSstManagementRecordMutation,
@@ -7268,6 +7342,7 @@ export const {
   useGetAffiliationsQuery,
   useGetMyAffiliationsQuery,
   useGetInductionCoursesQuery,
+  useGetInductionCertificatesQuery,
   useCreateInductionCourseMutation,
   useUpdateInductionCourseMutation,
   useDeleteInductionCourseMutation,

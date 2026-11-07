@@ -49,6 +49,7 @@ export const inductionCertificateParamsSchema = z.object({
 
 export const inductionCertificateQuerySchema = z.object({
   course_id: z.string().uuid().optional(),
+  kind: inductionKindSchema.optional(),
   from: dateSchema.optional(),
   to: dateSchema.optional(),
 });

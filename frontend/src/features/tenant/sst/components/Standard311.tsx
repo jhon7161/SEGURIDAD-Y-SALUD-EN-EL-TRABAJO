@@ -1,6 +1,1 @@
-import { StandardRecordComponent } from '../StandardRecordComponent';
-import type { StandardComponentProps } from '../standardComponentTypes';
-
-export function Standard311(props: StandardComponentProps) {
-  return <StandardRecordComponent {...props} standardCode="3.1.1" />;
-}
+export { Standard311Sociodemographic as Standard311 } from './Standard311Sociodemographic';

@@ -14,6 +14,7 @@ import { getStandardComponent } from './standardComponents.generated';
 import { StandardGuidancePanel } from './StandardGuidancePanel';
 import { StandardHistoryPanel } from './StandardHistoryPanel';
 import { StandardMinistryPackage } from './StandardMinistryPackage';
+import { StandardNavigator } from './StandardNavigator';
 import {
   auditResultClass,
   auditResultLabel,
@@ -348,7 +349,9 @@ export function StandardWorkspacePage() {
         onOpenAudit={() => setTab('auditoria')}
       />
 
-      <div className="standard-tabbar" role="tablist" aria-label="Secciones del estándar">
+      <div className="standard-workspace-layout">
+        <div className="standard-workspace-main">
+          <div className="standard-tabbar" role="tablist" aria-label="Secciones del estándar">
         {TABS.map((item) => (
           <button
             key={item.id}
@@ -416,6 +419,13 @@ export function StandardWorkspacePage() {
             <StandardMinistryPackage workspace={data} />
           </div>
         )}
+          </div>
+        </div>
+        <StandardNavigator
+          currentCode={data.standard.code}
+          tab={tab}
+          year={year}
+        />
       </div>
     </section>
   );

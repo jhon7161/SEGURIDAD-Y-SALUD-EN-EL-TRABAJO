@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **41/41** (incluye componentes, auditoría y matrices) |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **51/51** (incluye componentes, auditoría y matrices) |
 | Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
 | Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
@@ -19,10 +19,11 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Backup y restauración | Supabase CLI + SQL | `tests/backup/verify-backup.ps1` | **13/13 tablas, 0 fallos** |
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
-La suite funcional completa del backend pasa a **122/122** y las unitarias a
-**127/127**. La suite E2E completa pasa a **41/41**, incluidos los escenarios de
+La suite funcional completa del backend pasa a **123/123** y las unitarias a
+**127/127**. La suite E2E completa pasa a **51/51**, incluidos los escenarios de
 componentes dedicados, auditoría del Ministerio, buscadores de integrantes,
-matrices flexibles y sus pruebas Axe. Los comandos están en `README.md`.
+matrices flexibles, política SST, comités, inducción, salud ocupacional y sus
+pruebas Axe. Los comandos están en `README.md`.
 
 ## 1. End-to-end y accesibilidad
 
@@ -69,11 +70,11 @@ npx playwright test e2e/standard-workspaces.spec.ts
 ```
 
 La ejecución focalizada deja **60/60** componentes cubiertos, **5/5** pruebas de
-integración y **13/13** escenarios E2E, incluidos los buscadores por nombre o
-cédula de 1.1.1, 1.1.5 y “Asignar responsabilidad SST”, además de Axe en 1.1.2,
-1.1.3 y 1.1.5 sin violaciones `serious` o `critical`. El paquete Ministerio y
-los flujos de los tres componentes especiales se documentan en
-`docs/SST-COMPONENTES-ESTANDARES.md`.
+integración y **23/23** escenarios E2E, incluidos los buscadores por nombre o
+cédula, la matriz de responsabilidades, ARL, comités, inducción, política, salud
+ocupacional, FURAT/FUREL y Axe en 1.1.2, 1.1.3 y 1.1.5 sin violaciones
+`serious` o `critical`. El paquete Ministerio y los flujos de los tres
+componentes especiales se documentan en `docs/SST-COMPONENTES-ESTANDARES.md`.
 
 ### Matrices flexibles SST
 
@@ -93,6 +94,32 @@ Resultado focalizado: **3/3** pruebas de integración y **2/2** escenarios E2E
 que crean una matriz desde la GTC 45, agregan columnas de lista y fórmula,
 guardan, recargan y eliminan. El diseño funcional está en
 `docs/SST-MATRICES-FLEXIBLES.md`.
+
+### Rediseño de componentes SST
+
+Los componentes de recursos, comités, inducción, política, salud ocupacional y
+reporte de accidentes tienen pruebas E2E propias dentro de
+`e2e/standard-workspaces.spec.ts`:
+
+```powershell
+cd frontend
+npx playwright test e2e/standard-workspaces.spec.ts
+```
+
+La suite cubre:
+
+- 1.1.2: asignar y retirar responsabilidades con búsqueda de personas.
+- 1.1.4: ARL y contratos tomados de afiliaciones, sin digitar la ARL.
+- 1.1.6/1.1.8: integrantes desde comités y matriz de actas mensuales.
+- 1.2.2: cursos, cuestionarios, certificados y filtro de reinducción.
+- 2.1.1: publicación y acuse de la política dentro de la app.
+- 3.1.1: datos agregados sin listar trabajadores.
+- 3.1.4/3.1.6: exámenes por mes con IPS y restricciones activas.
+- 3.2.1: eventos AT/EL y filtro de soportes FURAT/FUREL.
+- 1.2.1, 2.4.1, 2.5.1, 2.7.1, 3.1.3, 3.1.9, 3.3.1: matriz flexible con ejemplo.
+
+El detalle de cada cambio y los límites actuales están en
+`docs/SST-EXPERIENCIA-COMPONENTES.md`.
 
 ### Actividad económica SST
 

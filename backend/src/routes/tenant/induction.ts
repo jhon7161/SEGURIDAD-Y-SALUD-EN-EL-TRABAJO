@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import {
   createInductionCourse,
   deleteInductionCourse,
+  listInductionCertificates,
   listInductionCourseResults,
   listInductionCourses,
   listMyInductionCertificates,
@@ -12,6 +13,7 @@ import {
 import {
   createInductionCourseSchema,
   inductionAttemptSchema,
+  inductionCertificateQuerySchema,
   inductionCourseParamsSchema,
   updateInductionCourseSchema,
 } from '../../modules/tenant/induction/schemas.js';
@@ -144,6 +146,25 @@ const inductionRoutes: FastifyPluginAsync = async (app) => {
         input,
       );
       return reply.status(201).send(result);
+    },
+  );
+
+  app.get(
+    '/induction/certificates',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const query = inductionCertificateQuerySchema.parse(request.query);
+      const ctx = tenantContext(request);
+      const result = await listInductionCertificates(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        { kind: query.kind, courseId: query.course_id },
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
     },
   );
 

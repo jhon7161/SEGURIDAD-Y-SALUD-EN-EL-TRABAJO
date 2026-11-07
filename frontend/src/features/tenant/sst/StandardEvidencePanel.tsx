@@ -7,6 +7,7 @@ import {
   useDeleteSstStandardEvidenceMutation,
   type SstStandardWorkspaceResponse,
 } from '../../api/tenantApi';
+import { STANDARD_GUIDANCE } from './standardGuidance.generated';
 import { formatDate, formatDateTime } from './standardUi';
 import { useStandardEvidenceUpload } from './useStandardEvidenceUpload';
 
@@ -46,6 +47,11 @@ export function StandardEvidencePanel({
   const [deleteEvidence, deleteState] = useDeleteSstStandardEvidenceMutation();
   const { uploadPdf } = useStandardEvidenceUpload();
   const canEdit = canManage && workspace.can_edit;
+  const guidance = STANDARD_GUIDANCE.find(
+    (item) => item.code === workspace.standard.code,
+  );
+  const evidenceExamples = guidance?.evidence ?? [];
+  const primaryExample = evidenceExamples[0];
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -96,12 +102,37 @@ export function StandardEvidencePanel({
   return (
     <section className="form-section standard-panel" aria-labelledby="standard-evidence-title">
       <div className="form-section-heading">
-        <h3 id="standard-evidence-title">Evidencias firmadas</h3>
+        <h3 id="standard-evidence-title">
+          Evidencias específicas del estándar {workspace.standard.code}
+        </h3>
         <p>
-          Actas, políticas, certificados o soportes que demuestran el criterio de
-          verificación. Se conservan en el expediente SST de la empresa.
+          Carga únicamente los documentos que demuestran este criterio. No
+          adjuntes una política genérica si el estándar pide otro soporte.
         </p>
       </div>
+
+      {evidenceExamples.length > 0 && (
+        <div className="standard-evidence-examples">
+          <span className="table-secondary">
+            Soportes que el auditor espera para este estándar:
+          </span>
+          <div>
+            {evidenceExamples.map((example) => (
+              <button
+                key={example}
+                type="button"
+                className="standard-evidence-example"
+                disabled={!canEdit}
+                onClick={() =>
+                  setForm((current) => ({ ...current, title: example }))
+                }
+              >
+                {example}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {notice && (
         <Alert tone="success" onClose={() => setNotice(null)}>
@@ -126,11 +157,15 @@ export function StandardEvidencePanel({
                 onChange={(event) =>
                   setForm((current) => ({ ...current, title: event.target.value }))
                 }
-                placeholder="Ej.: Política SST firmada 2026"
+                placeholder={
+                  primaryExample
+                    ? `Ej.: ${primaryExample}`
+                    : 'Ej.: acta, certificado o soporte firmado'
+                }
               />
             </label>
             <label className="field">
-              <span>Entidad, IPS o responsable</span>
+              <span>Entidad, IPS o persona que firma</span>
               <input
                 className="input"
                 value={form.entity_name}
@@ -141,7 +176,7 @@ export function StandardEvidencePanel({
                     entity_name: event.target.value,
                   }))
                 }
-                placeholder="Ej.: ARL, IPS o representante legal"
+                placeholder="Ej.: ARL, IPS, representante legal o responsable"
               />
             </label>
             <label className="field">

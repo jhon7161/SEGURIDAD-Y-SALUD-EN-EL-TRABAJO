@@ -31,6 +31,11 @@ export const responsibilityAudienceSchema = z.enum([
   'all_workers',
   'standard',
   'other',
+  'arl',
+  'copasst',
+  'convivencia',
+  'contractor',
+  'management',
 ]);
 
 export const responsibilityQuerySchema = z.object({

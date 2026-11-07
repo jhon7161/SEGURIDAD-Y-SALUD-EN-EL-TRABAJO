@@ -155,9 +155,9 @@ Resultados de la última ejecución focalizada:
 
 - cobertura: **60/60** estándares, **60/60** componentes y **60/60** guías;
 - unitarias backend: **127/127**;
-- integración backend completa: **122/122**, incluidas las suites de componentes
+- integración backend completa: **123/123**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **41/41**, incluidos los escenarios de componentes, auditoría,
+- E2E completa: **51/51**, incluidos los escenarios de componentes, auditoría,
   buscadores de personas y usuarios, y Axe sin violaciones `serious` o
   `critical`;
 - typecheck y build de backend y frontend correctos.
@@ -199,3 +199,25 @@ RLS por empresa, borrado lógico y auditoría de cambios. La Matriz GTC 45
 conserva su estructura regulatoria y ofrece el botón **Crear matriz flexible**
 para abrir el creador con los riesgos preseleccionados. El diseño funcional y
 los endpoints están en `docs/SST-MATRICES-FLEXIBLES.md`.
+
+## 9. Rediseño de la experiencia
+
+Los componentes dejaron de ser formularios genéricos. Las evidencias se toman
+de la guía de cada estándar, el responsable se busca en usuarios o colaboradores,
+y los estándares con estructura tabular usan `StandardMatrixRecord`.
+
+Cambios principales:
+
+- 1.1.1: evidencias propias del responsable, sin ejemplo de política genérica.
+- 1.1.2: matriz de responsabilidades por actor, con búsqueda de personas.
+- 1.1.4: ARL, contrato y certificados tomados de Afiliaciones.
+- 1.1.6/1.1.8: integrantes desde comités y matriz de actas mensuales.
+- 1.2.2: cursos, cuestionarios y certificados del módulo de inducción.
+- 2.1.1: publicación de la política y acuse de recibo en `/app/politica-sst`.
+- 3.1.1: tablero agregado sin listar trabajadores.
+- 3.1.4/3.1.6: exámenes por mes con IPS y restricciones desde EMO.
+- 1.2.1, 2.4.1, 2.5.1, 2.7.1, 3.1.3, 3.1.9, 3.2.1 y 3.3.1: matrices con
+  ejemplo editable.
+
+El detalle funcional, las integraciones y los límites están en
+`docs/SST-EXPERIENCIA-COMPONENTES.md`.

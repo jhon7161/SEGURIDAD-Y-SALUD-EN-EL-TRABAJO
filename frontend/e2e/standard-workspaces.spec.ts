@@ -35,9 +35,9 @@ test('la autoevaluación enlaza los 60 componentes dedicados', async ({
 test('renderiza un componente de registro con guía y campos propios', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/1.1.2');
+  await page.goto('/app/sst/estandares/1.1.7');
   await expect(
-    page.getByRole('heading', { name: 'Responsabilidades en el SG-SST' }),
+    page.getByRole('heading', { name: 'Capacitación COPASST' }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(
     page.getByRole('heading', { name: 'Cómo implementar este estándar' }),
@@ -48,10 +48,9 @@ test('renderiza un componente de registro con guía y campos propios', async ({
   await expect(
     page.getByRole('heading', { name: 'Evidencia específica del estándar' }),
   ).toBeVisible();
+  await expect(page.getByLabel(/Temas tratados/)).toBeVisible();
   await expect(
-    page.getByLabel(
-      /Niveles, cargos o procesos con responsabilidad asignada/,
-    ),
+    page.getByLabel('Buscar responsable por nombre, correo o cédula'),
   ).toBeVisible();
 
   await page.getByRole('tab', { name: '5. Paquete Ministerio' }).click();
@@ -80,12 +79,16 @@ for (const special of specialCases) {
 test('los integrantes se buscan y agregan desde el directorio de colaboradores', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/1.1.6?tab=registro');
+  await page.goto('/app/sst/estandares/4.1.2?tab=registro');
   await expect(
-    page.getByRole('heading', { name: 'Conformación COPASST' }).first(),
+    page
+      .getByRole('heading', {
+        name: 'Identificación de peligros con participación de todos los niveles',
+      })
+      .first(),
   ).toBeVisible({ timeout: 20_000 });
 
-  const search = page.getByLabel('Buscar colaborador para Integrantes y cargos');
+  const search = page.getByLabel('Buscar colaborador para Participantes');
   await search.fill('Camila');
   await expect(
     page.getByRole('option', { name: /Camila Ramírez/ }),
@@ -100,7 +103,7 @@ test('los integrantes se buscan y agregan desde el directorio de colaboradores',
   await selected.getByRole('button', { name: /Quitar/ }).click();
   await expect(selected).toHaveCount(0);
 
-  const manual = page.getByLabel('Agregar texto manual a Integrantes y cargos');
+  const manual = page.getByLabel('Agregar texto manual a Participantes');
   await manual.fill('Asesor externo del COPASST');
   await page.getByRole('button', { name: 'Agregar', exact: true }).click();
   await expect(
@@ -201,6 +204,243 @@ test('asignar responsabilidad busca personas y usuarios sin listas completas', a
     page.getByText('admin@demo-integral.com').first(),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('1.1.2 asigna responsabilidades desde la matriz y las retira', async ({
+  page,
+}) => {
+  const responsibility = `E2E responsabilidad ${Date.now()}`;
+  await page.goto('/app/sst/estandares/1.1.2?tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Matriz de responsabilidades SST' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('heading', {
+      name: 'Evidencias específicas del estándar 1.1.2',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Acto de designación, aprobación o asignación firmado'),
+  ).toBeVisible();
+
+  await page.getByLabel('Responsabilidad *').fill(responsibility);
+  await page.getByRole('button', { name: 'Asignar responsabilidad' }).click();
+  await expect(page.getByText(responsibility)).toBeVisible();
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  const row = page.getByRole('row', { name: new RegExp(responsibility) });
+  await row.getByRole('button', { name: 'Retirar' }).click();
+  await expect(page.getByText(responsibility)).toHaveCount(0);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('1.1.4 toma la ARL y los contratos de las afiliaciones existentes', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/estandares/1.1.4?tab=registro');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Afiliación al Sistema General de Riesgos Laborales',
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('heading', {
+      name: 'Afiliaciones ARL de los trabajadores',
+    }),
+  ).toBeVisible();
+  await expect(page.getByLabel('ARL (tomada del sistema)')).toHaveValue(
+    /ARL/,
+  );
+  await expect(page.getByText('ARL Sura').first()).toBeVisible();
+  await expect(page.getByText('CT-DEMO-004').first()).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('los estándares de matriz usan la hoja flexible con ejemplo', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/estandares/2.7.1?tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Matriz legal SST' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
+  await expect(
+    page.locator('input[aria-label="Norma"]').first(),
+  ).toHaveValue('Decreto 1072 de 2015');
+  await expect(
+    page.locator('input[aria-label="Norma"]').nth(1),
+  ).toHaveValue('Resolución 0312 de 2019');
+  await expect(
+    page.getByRole('columnheader', { name: /Requisito aplicable/ }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Cumplimiento').first()).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('los comités usan integrantes del módulo y una matriz de actas', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/estandares/1.1.6?tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Actas y participación del COPASST' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
+  await expect(
+    page.locator('input[aria-label="Acta"]').first(),
+  ).toHaveValue('ACTA COPASST 01-2026');
+  await expect(
+    page.getByRole('heading', { name: 'Representantes del empleador' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Representantes de los trabajadores' }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('1.2.2 integra cursos, cuestionarios y certificados de inducción', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/estandares/1.2.2?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Inducción y reinducción en SST',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('link', { name: 'Crear o editar curso y cuestionario' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Cursos y material de inducción' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Certificados de trabajadores aprobados',
+    }),
+  ).toBeVisible();
+  await page.getByLabel('Filtro').selectOption('reinduccion');
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('3.1.1 muestra datos agregados y no la lista de trabajadores', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/estandares/3.1.1?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Descripción sociodemográfica y diagnóstico de condiciones de salud',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('heading', { name: 'Distribución por sexo' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Rangos de edad' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Variables configuradas por la empresa',
+    }),
+  ).toBeVisible();
+  await expect(page.locator('.sociodemographic-summary')).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('3.1.4 y 3.1.6 muestran exámenes y restricciones desde EMO', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/estandares/3.1.4?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Evaluaciones médicas ocupacionales',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('IPS reportantes')).toBeVisible();
+  await expect(page.getByText('Reporte por IPS')).toBeVisible();
+  await page.getByRole('link', { name: 'Ver restricciones' }).click();
+  await expect(page).toHaveURL(/\/app\/sst\/estandares\/3\.1\.6/);
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Restricciones y recomendaciones médico-laborales',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Recomendaciones activas')).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('2.1.1 publica la política y la divulga dentro de la app', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/estandares/2.1.1?tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Política del SG-SST' }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Publicada', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Abrir vista del trabajador' }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Abrir vista del trabajador' }).click();
+  await expect(page).toHaveURL(/\/app\/politica-sst$/);
+  await expect(
+    page.getByRole('heading', { name: 'Política del SG-SST' }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Clínica Demo Integral se compromete/),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Ya registraste tu acuse|He leído y acepto la política/),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('3.2.1 registra eventos y filtra soportes FURAT y FUREL', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/estandares/3.2.1?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Reporte de accidentes de trabajo y enfermedades laborales',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
+  await expect(
+    page.locator('input[aria-label="Trabajador"]').first(),
+  ).toHaveValue('Nombre del trabajador');
+  await expect(
+    page.getByRole('heading', { name: 'Soportes FURAT y FUREL' }),
+  ).toBeVisible();
+  await page.getByLabel('Tipo de soporte').selectOption('FURAT');
+  await expect(page.getByLabel('Buscar por trabajador o archivo')).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('los estándares convertidos a matriz renderizan sin errores', async ({
+  page,
+}) => {
+  const standards = [
+    ['1.2.1', 'Programa de capacitación de promoción y prevención'],
+    ['2.4.1', 'Plan Anual de Trabajo'],
+    ['2.5.1', 'Archivo y retención documental'],
+    ['3.1.3', 'Información al médico de los perfiles de cargo'],
+    ['3.1.9', 'Eliminación de residuos y sistema globalmente armonizado'],
+    ['3.3.1', 'Medición de la frecuencia de accidentalidad'],
+  ] as const;
+  for (const [code, title] of standards) {
+    await page.goto(`/app/sst/estandares/${code}?tab=registro`);
+    await expect(
+      page.getByRole('heading', { name: title }).first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.alert--error')).toHaveCount(0);
+  }
 });
 
 test('la empresa consulta la auditoría en modo solo lectura', async ({

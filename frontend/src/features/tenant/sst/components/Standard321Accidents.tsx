@@ -1,0 +1,149 @@
+import { useMemo, useState } from 'react';
+import { Alert } from '../../../../components/Alert';
+import { OpenFileButton } from '../../OpenFileButton';
+import { formatDate } from '../../../../lib/format';
+import {
+  useGetSstStandardEvidenceQuery,
+  type SstStandardEvidence,
+} from '../../../api/tenantApi';
+import { StandardMatrixRecord } from '../StandardMatrixRecord';
+import type { StandardComponentProps } from '../standardComponentTypes';
+import { getStandardMatrixTemplate } from '../standardMatrixTemplates';
+
+function evidenceKind(item: SstStandardEvidence): 'FURAT' | 'FUREL' | 'Otro' {
+  const text = `${item.title} ${item.notes ?? ''} ${item.file_name ?? ''}`.toLowerCase();
+  if (text.includes('furat')) return 'FURAT';
+  if (text.includes('furel')) return 'FUREL';
+  return 'Otro';
+}
+
+export function Standard321Accidents({
+  workspace,
+  canManage,
+  onChanged,
+}: StandardComponentProps) {
+  const template = getStandardMatrixTemplate('3.2.1');
+  const { data, isLoading, isError } = useGetSstStandardEvidenceQuery({
+    standard_code: '3.2.1',
+  });
+  const [search, setSearch] = useState('');
+  const [kindFilter, setKindFilter] = useState<'todos' | 'FURAT' | 'FUREL'>(
+    'todos',
+  );
+
+  const evidence = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return (data?.items ?? [])
+      .filter((item) => {
+        if (kindFilter !== 'todos' && evidenceKind(item) !== kindFilter) {
+          return false;
+        }
+        if (!term) return true;
+        return `${item.title} ${item.notes ?? ''} ${item.file_name ?? ''}`
+          .toLowerCase()
+          .includes(term);
+      })
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }, [data?.items, kindFilter, search]);
+
+  if (!template) return null;
+
+  const footerContent = (
+    <div className="furat-panel">
+      <div className="form-section-heading">
+        <h4>Soportes FURAT y FUREL</h4>
+        <p>
+          Filtra los PDF cargados en evidencias. Escribe FURAT o FUREL en el
+          título de la evidencia y el nombre del trabajador para encontrarlo
+          después.
+        </p>
+      </div>
+      <div className="form-grid form-grid--two">
+        <label className="field">
+          <span>Buscar por trabajador o archivo</span>
+          <input
+            className="input"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Ej.: Camila, FURAT o ARL-2026-001"
+          />
+        </label>
+        <label className="field">
+          <span>Tipo de soporte</span>
+          <select
+            className="input"
+            value={kindFilter}
+            onChange={(event) =>
+              setKindFilter(event.target.value as 'todos' | 'FURAT' | 'FUREL')
+            }
+          >
+            <option value="todos">FURAT y FUREL</option>
+            <option value="FURAT">Solo FURAT</option>
+            <option value="FUREL">Solo FUREL</option>
+          </select>
+        </label>
+      </div>
+
+      {isLoading && <p className="table-secondary">Cargando soportes…</p>}
+      {isError && (
+        <Alert tone="error">
+          No se pudieron cargar las evidencias del estándar.
+        </Alert>
+      )}
+      {!isLoading && evidence.length === 0 && (
+        <Alert tone="info">
+          No hay PDF de FURAT o FUREL con ese criterio. Carga el soporte en la
+          sección de evidencias del estándar.
+        </Alert>
+      )}
+      {evidence.length > 0 && (
+        <div className="table-wrap" tabIndex={0}>
+          <table className="data-table data-table--wide">
+            <thead>
+              <tr>
+                <th>Tipo</th>
+                <th>Evidencia</th>
+                <th>Trabajador / referencia</th>
+                <th>Fecha de firma</th>
+                <th>Archivo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {evidence.map((item) => (
+                <tr key={item.id}>
+                  <td>{evidenceKind(item)}</td>
+                  <td>
+                    <div className="table-primary">{item.title}</div>
+                    <div className="table-secondary">
+                      {item.notes ?? 'Sin notas'}
+                    </div>
+                  </td>
+                  <td>{item.entity_name ?? 'Sin referencia'}</td>
+                  <td>{formatDate(item.signed_date)}</td>
+                  <td>
+                    <OpenFileButton
+                      bucket="sst-evidence"
+                      path={item.file_path}
+                      label="Abrir PDF"
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <StandardMatrixRecord
+      workspace={workspace}
+      canManage={canManage}
+      onChanged={onChanged}
+      template={template}
+      footerContent={footerContent}
+    />
+  );
+}
