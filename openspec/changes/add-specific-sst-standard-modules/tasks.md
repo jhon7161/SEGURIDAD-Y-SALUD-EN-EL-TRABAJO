@@ -85,6 +85,7 @@
 - [x] 9.7 Reorganizar el componente en pestañas Guía, Registro y evidencias, Historial, Auditoría y Paquete Ministerio.
 - [x] 9.8 Crear la cuenta demo del auditor y documentar credenciales y flujo en `docs/SST-AUDITORIA-MINISTERIO.md`.
 - [x] 9.9 Ejecutar unitarias, integración, E2E y Axe del perfil de auditor y de las guías.
+- [x] 9.10 Reemplazar el texto libre de integrantes y participantes por un buscador de colaboradores activos con agregado automático, selector de cargo/documento y opción de texto externo.
 
 ## Workflow follow-up
 

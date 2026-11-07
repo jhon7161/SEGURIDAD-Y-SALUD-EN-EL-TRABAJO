@@ -17,6 +17,11 @@ Ministerio y el paquete en pestañas. La guía de los 60 estándares se valida e
 la prueba de cobertura. El perfil de auditor se documenta en
 `docs/SST-AUDITORIA-MINISTERIO.md`.
 
+Los campos de **integrantes** y **participantes** usan un buscador de
+colaboradores activos por nombre, documento, cargo o área. Al seleccionar una
+persona se agrega automáticamente con su cargo y documento; también se puede
+escribir un nombre externo o un detalle adicional.
+
 - **57 componentes de registro** (`workspace_type = 'record'`): formulario con
   los campos propios del criterio, evidencia firmada, historial, ajuste manual y
   paquete Ministerio.
@@ -150,8 +155,8 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **119/119**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **35/35**, incluidos los escenarios de componentes, auditoría y
-  Axe sin violaciones `serious` o `critical`;
+- E2E completa: **37/37**, incluidos los escenarios de componentes, auditoría,
+  buscador de integrantes y Axe sin violaciones `serious` o `critical`;
 - typecheck y build de backend y frontend correctos.
 
 ## 7. Decisión sobre tablas especializadas

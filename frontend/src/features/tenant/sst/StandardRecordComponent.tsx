@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert } from '../../../components/Alert';
 import { StandardFieldInput } from './StandardFieldInput';
+import { StandardPeopleField } from './StandardPeopleField';
 import { StandardSupportPanels } from './StandardSupportPanels';
 import { STANDARD_BY_CODE } from './standardDefinitions.generated';
 import type { StandardComponentProps } from './standardComponentTypes';
@@ -9,6 +10,20 @@ import { useStandardRecordForm } from './useStandardRecordForm';
 
 interface StandardRecordComponentProps extends StandardComponentProps {
   standardCode: string;
+}
+
+function isPeopleField(field: {
+  key: string;
+  label: string;
+  type: string;
+}): boolean {
+  if (field.type !== 'textarea') return false;
+  return (
+    field.key === 'members' ||
+    field.key === 'participants' ||
+    field.key === 'copasst_participants' ||
+    /integrantes|participantes/i.test(field.label)
+  );
 }
 
 export function StandardRecordComponent({
@@ -90,15 +105,25 @@ export function StandardRecordComponent({
           }}
         >
           <div className="form-grid form-grid--two standard-fields-grid">
-            {fields.map((field) => (
-              <StandardFieldInput
-                key={field.key}
-                field={field}
-                value={form.payload[field.key]}
-                disabled={!canEdit}
-                onChange={(value) => form.setField(field.key, value)}
-              />
-            ))}
+            {fields.map((field) =>
+              isPeopleField(field) ? (
+                <StandardPeopleField
+                  key={field.key}
+                  field={field}
+                  value={form.payload[field.key]}
+                  disabled={!canEdit}
+                  onChange={(value) => form.setField(field.key, value)}
+                />
+              ) : (
+                <StandardFieldInput
+                  key={field.key}
+                  field={field}
+                  value={form.payload[field.key]}
+                  disabled={!canEdit}
+                  onChange={(value) => form.setField(field.key, value)}
+                />
+              ),
+            )}
           </div>
 
           <div className="form-grid form-grid--two">

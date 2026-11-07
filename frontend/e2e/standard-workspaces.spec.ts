@@ -77,6 +77,40 @@ for (const special of specialCases) {
   });
 }
 
+test('los integrantes se buscan y agregan desde el directorio de colaboradores', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/estandares/1.1.6?tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Conformación COPASST' }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+
+  const search = page.getByLabel('Buscar colaborador para Integrantes y cargos');
+  await search.fill('Camila');
+  await expect(
+    page.getByRole('option', { name: /Camila Ramírez/ }),
+  ).toBeVisible();
+  await page.getByRole('option', { name: /Camila Ramírez/ }).click();
+
+  const selected = page
+    .locator('.standard-people-list li')
+    .filter({ hasText: 'Camila Ramírez' });
+  await expect(selected).toBeVisible();
+  await expect(selected).toContainText('10101004');
+  await selected.getByRole('button', { name: /Quitar/ }).click();
+  await expect(selected).toHaveCount(0);
+
+  const manual = page.getByLabel('Agregar texto manual a Integrantes y cargos');
+  await manual.fill('Asesor externo del COPASST');
+  await page.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(
+    page.locator('.standard-people-list li').filter({
+      hasText: 'Asesor externo del COPASST',
+    }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('1.1.5 lista trabajadores activos y configura alto riesgo desde la fila', async ({
   page,
 }) => {
