@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { Modal } from '../../components/Modal';
@@ -250,13 +251,21 @@ export function TenantRisksPage() {
           </p>
         </div>
         {canManage && (
-          <button
-            type="button"
-            className="button button--primary button--small"
-            onClick={openCreate}
-          >
-            Nuevo peligro
-          </button>
+          <div className="row-actions">
+            <Link
+              to="/app/sst/matrices?source=risks"
+              className="button button--ghost button--small"
+            >
+              Crear matriz flexible
+            </Link>
+            <button
+              type="button"
+              className="button button--primary button--small"
+              onClick={openCreate}
+            >
+              Nuevo peligro
+            </button>
+          </div>
         )}
       </div>
 

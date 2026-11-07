@@ -129,7 +129,7 @@ npx playwright test
 Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
-- integración backend: **119/119**;
-- E2E completa + Axe: **39/39**;
+- integración backend: **122/122**;
+- E2E completa + Axe: **41/41**;
 - cobertura de guías y componentes: **60/60**;
 - typecheck y build correctos.

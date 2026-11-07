@@ -387,6 +387,11 @@ interface NavGroup {
                     end: false,
                   },
                   {
+                    to: '/app/sst/matrices',
+                    label: 'Matrices flexibles',
+                    end: false,
+                  },
+                  {
                     to: '/app/sst/profesiograma',
                     label: 'Profesiograma',
                     end: false,

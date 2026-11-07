@@ -155,9 +155,9 @@ Resultados de la última ejecución focalizada:
 
 - cobertura: **60/60** estándares, **60/60** componentes y **60/60** guías;
 - unitarias backend: **127/127**;
-- integración backend completa: **119/119**, incluidas las suites de componentes
+- integración backend completa: **122/122**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **39/39**, incluidos los escenarios de componentes, auditoría,
+- E2E completa: **41/41**, incluidos los escenarios de componentes, auditoría,
   buscadores de personas y usuarios, y Axe sin violaciones `serious` o
   `critical`;
 - typecheck y build de backend y frontend correctos.
@@ -174,3 +174,28 @@ Las tablas especializadas quedan disponibles para reportes normalizados y para
 una futura migración de los flujos de 1.1.3 y 1.1.5. Mientras tanto, el
 responsable 1.1.1 se sigue registrando en `sst.responsibility_assignments`, que
 es la fuente que ya consume la regla automática `responsibility_sst`.
+
+## 8. Matrices flexibles
+
+Además de la matriz GTC 45 formal, la empresa puede crear matrices propias en
+`/app/sst/matrices`. La hoja reutilizable `FlexibleMatrixGrid` permite agregar,
+editar, mover y eliminar columnas y filas, elegir el tipo de dato de cada
+columna y exportar a CSV.
+
+Fuentes disponibles para importar filas y columnas iniciales:
+
+- riesgos de la Matriz GTC 45;
+- colaboradores activos;
+- EPP asignado por cargo;
+- estándares SST con estado de autoevaluación.
+
+Cada columna puede ser texto, texto largo, número, moneda, porcentaje, fecha,
+lista de opciones, sí/no o fórmula. Las fórmulas usan referencias como
+`{probabilidad} * {consecuencia}` y se calculan en el navegador con una
+validación que solo admite números y operaciones aritméticas.
+
+Los datos se guardan en `sst.custom_matrices` como columnas y filas JSONB, con
+RLS por empresa, borrado lógico y auditoría de cambios. La Matriz GTC 45
+conserva su estructura regulatoria y ofrece el botón **Crear matriz flexible**
+para abrir el creador con los riesgos preseleccionados. El diseño funcional y
+los endpoints están en `docs/SST-MATRICES-FLEXIBLES.md`.

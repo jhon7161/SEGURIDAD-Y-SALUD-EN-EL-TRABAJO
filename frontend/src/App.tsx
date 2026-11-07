@@ -30,6 +30,8 @@ import { TenantSstStandardsPage } from './features/tenant/TenantSstStandardsPage
 import { TenantSstAuditPage } from './features/tenant/TenantSstAuditPage';
 import { StandardWorkspacePage } from './features/tenant/sst/StandardWorkspacePage';
 import { TenantSstManagementPage } from './features/tenant/TenantSstManagementPage';
+import { TenantSstMatricesPage } from './features/tenant/TenantSstMatricesPage';
+import { TenantSstMatrixEditorPage } from './features/tenant/TenantSstMatrixEditorPage';
 import { TenantEconomicActivityPage } from './features/tenant/TenantEconomicActivityPage';
 import { TenantInductionPage } from './features/tenant/TenantInductionPage';
 import { TenantMyInductionPage } from './features/tenant/TenantMyInductionPage';
@@ -212,6 +214,11 @@ export default function App() {
               <Route
                 path="sst/estandares/:code"
                 element={<StandardWorkspacePage />}
+              />
+              <Route path="sst/matrices" element={<TenantSstMatricesPage />} />
+              <Route
+                path="sst/matrices/:id"
+                element={<TenantSstMatrixEditorPage />}
               />
               <Route path="sst/gestion" element={<TenantSstManagementPage />} />
               <Route

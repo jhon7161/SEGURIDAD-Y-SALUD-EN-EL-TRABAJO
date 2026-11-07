@@ -3820,6 +3820,92 @@ export interface SstStandardWorkspaceResponse {
   can_edit: boolean;
 }
 
+export type SstMatrixColumnType =
+  | 'text'
+  | 'textarea'
+  | 'number'
+  | 'currency'
+  | 'percent'
+  | 'date'
+  | 'select'
+  | 'checkbox'
+  | 'formula';
+
+export interface SstMatrixColumn {
+  key: string;
+  label: string;
+  type: SstMatrixColumnType;
+  width?: number;
+  options?: string[];
+  formula?: string | null;
+  required?: boolean;
+}
+
+export type SstMatrixCell = string | number | boolean | null;
+
+export interface SstMatrixRow {
+  id: string;
+  cells: Record<string, SstMatrixCell>;
+  source_ref?: string | null;
+}
+
+export interface SstMatrixSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  source_key: string | null;
+  source_label: string | null;
+  column_count: number;
+  row_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SstMatrixDetail extends SstMatrixSummary {
+  columns: SstMatrixColumn[];
+  rows: SstMatrixRow[];
+}
+
+export interface SstMatrixSourceField {
+  key: string;
+  label: string;
+  type: SstMatrixColumnType;
+  width: number;
+  options?: string[];
+  default_selected: boolean;
+}
+
+export interface SstMatrixSource {
+  key: 'risks' | 'employees' | 'epp' | 'standards';
+  label: string;
+  description: string;
+  count: number;
+  fields: SstMatrixSourceField[];
+}
+
+export interface SstMatrixSourcesResponse {
+  year: number;
+  sources: SstMatrixSource[];
+}
+
+export interface SstMatrixPreviewResponse {
+  source_key: SstMatrixSource['key'];
+  source_label: string;
+  columns: SstMatrixColumn[];
+  rows: SstMatrixRow[];
+  total: number;
+  truncated: boolean;
+}
+
+export interface SstMatrixInput {
+  name: string;
+  description?: string | null;
+  source_key?: string | null;
+  source_label?: string | null;
+  columns: SstMatrixColumn[];
+  rows: SstMatrixRow[];
+}
+
 export type SstResponsibilityAudience =
   | 'sst_responsible'
   | 'manager'
@@ -4188,6 +4274,7 @@ export const tenantApi = createApi({
     'SstManagement',
     'StandardWorkspace',
     'SstAudits',
+    'SstMatrices',
     'EconomicActivity',
     'Sociodemographic',
     'Stability',
@@ -4838,6 +4925,69 @@ export const tenantApi = createApi({
         method: 'DELETE',
       }),
       invalidatesTags: ['SstStandards', 'SstSelfAssessment'],
+    }),
+    getSstMatrices: builder.query<
+      { items: SstMatrixSummary[] },
+      void
+    >({
+      query: () => '/v1/tenant/sst/matrices',
+      providesTags: ['SstMatrices'],
+    }),
+    getSstMatrixSources: builder.query<
+      SstMatrixSourcesResponse,
+      { year?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/matrices/sources',
+        params: args ?? {},
+      }),
+      providesTags: ['SstMatrices'],
+    }),
+    previewSstMatrix: builder.mutation<
+      SstMatrixPreviewResponse,
+      {
+        source_key: SstMatrixSource['key'];
+        fields: string[];
+        search?: string;
+        limit?: number;
+        year?: number;
+      }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/matrices/preview',
+        method: 'POST',
+        body,
+      }),
+    }),
+    getSstMatrix: builder.query<SstMatrixDetail, string>({
+      query: (id) => `/v1/tenant/sst/matrices/${id}`,
+      providesTags: ['SstMatrices'],
+    }),
+    createSstMatrix: builder.mutation<SstMatrixDetail, SstMatrixInput>({
+      query: (body) => ({
+        url: '/v1/tenant/sst/matrices',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstMatrices'],
+    }),
+    updateSstMatrix: builder.mutation<
+      SstMatrixDetail,
+      { id: string; body: Partial<SstMatrixInput> }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/sst/matrices/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['SstMatrices'],
+    }),
+    deleteSstMatrix: builder.mutation<{ id: string; deleted: boolean }, string>({
+      query: (id) => ({
+        url: `/v1/tenant/sst/matrices/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['SstMatrices'],
     }),
     getSstManagementRecords: builder.query<
       { items: SstManagementRecord[] },
@@ -7093,6 +7243,13 @@ export const {
   useCreateSstResponsibilityMutation,
   useUpdateSstResponsibilityMutation,
   useDeleteSstResponsibilityMutation,
+  useGetSstMatricesQuery,
+  useGetSstMatrixSourcesQuery,
+  usePreviewSstMatrixMutation,
+  useGetSstMatrixQuery,
+  useCreateSstMatrixMutation,
+  useUpdateSstMatrixMutation,
+  useDeleteSstMatrixMutation,
   useGetSstManagementRecordsQuery,
   useCreateSstManagementRecordMutation,
   useUpdateSstManagementRecordMutation,
