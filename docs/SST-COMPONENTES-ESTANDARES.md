@@ -155,7 +155,7 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **119/119**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **37/37**, incluidos los escenarios de componentes, auditoría,
+- E2E completa: **38/38**, incluidos los escenarios de componentes, auditoría,
   buscador de integrantes y Axe sin violaciones `serious` o `critical`;
 - typecheck y build de backend y frontend correctos.
 

@@ -111,7 +111,7 @@ test('los integrantes se buscan y agregan desde el directorio de colaboradores',
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('1.1.5 lista trabajadores activos y configura alto riesgo desde la fila', async ({
+test('1.1.5 busca por cédula o nombre y configura alto riesgo', async ({
   page,
 }) => {
   await page.goto('/app/sst/estandares/1.1.5?tab=registro');
@@ -123,28 +123,46 @@ test('1.1.5 lista trabajadores activos y configura alto riesgo desde la fila', a
       .first(),
   ).toBeVisible({ timeout: 20_000 });
   await expect(
-    page.getByRole('heading', {
-      name: 'Directorio de trabajadores activos',
-    }),
+    page.getByRole('heading', { name: 'Agregar trabajador de alto riesgo' }),
   ).toBeVisible();
 
-  const action = page
-    .getByRole('button', { name: /Marcar alto riesgo|Editar/ })
-    .first();
-  await expect(action).toBeVisible();
-  await action.click();
+  const search = page.getByLabel('Buscar trabajador por nombre o cédula');
+  await search.fill('Camila');
+  await expect(page.getByText('Camila Ramírez').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Agregar', exact: true }).first().click();
+
+  const dialog = page.getByRole('dialog');
   await expect(
-    page.getByRole('dialog').getByRole('heading', {
+    dialog.getByRole('heading', {
       name: 'Configurar trabajador de alto riesgo',
     }),
   ).toBeVisible();
-  const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Actividad crítica *')).toBeVisible();
   await expect(
     dialog.getByRole('combobox', { name: /Pensión especial/ }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Cancelar' }).last().click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('1.1.1 busca el responsable por cédula o nombre', async ({ page }) => {
+  await page.goto('/app/sst/estandares/1.1.1?tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Responsable vigente del SG-SST' }),
+  ).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole('button', { name: 'Cambiar' }).click();
+  const search = page.getByLabel(
+    'Buscar colaborador designado por nombre o cédula',
+  );
+  await search.fill('Camila');
+  await expect(
+    page.getByRole('option', { name: /Camila Ramírez/ }),
+  ).toBeVisible();
+  await page.getByRole('option', { name: /Camila Ramírez/ }).click();
+  await expect(page.getByText('Camila Ramírez').first()).toBeVisible();
+  await expect(page.getByText('10101004').first()).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

@@ -9,6 +9,10 @@ import {
   useGetEmployeesQuery,
   useGetSstCriticalActivitiesQuery,
 } from '../../../api/tenantApi';
+import {
+  employeeOptionFromTenant,
+  type EmployeeOption,
+} from '../EmployeeSearchPicker';
 import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import {
@@ -130,7 +134,13 @@ export function Standard115HighRisk({
 }: StandardComponentProps) {
   const payload = workspace.record?.payload ?? {};
   const formHook = useStandardRecordForm(workspace, onChanged);
-  const { data: employeesData } = useGetEmployeesQuery({});
+  const [workerSearch, setWorkerSearch] = useState('');
+  const workerSearchTerm = workerSearch.trim();
+  const { data: employeeSearchData, isFetching: searchingEmployees } =
+    useGetEmployeesQuery(
+      { search: workerSearchTerm },
+      { skip: workerSearchTerm.length < 2 },
+    );
   const { data: activitiesData } = useGetSstCriticalActivitiesQuery();
   const [createEvidence, createEvidenceState] =
     useCreateSstStandardEvidenceMutation();
@@ -144,9 +154,8 @@ export function Standard115HighRisk({
   const [search, setSearch] = useState('');
   const [riskFilter, setRiskFilter] = useState('');
   const [activityFilter, setActivityFilter] = useState('');
-  const [showAllEmployees, setShowAllEmployees] = useState(false);
   const [configuring, setConfiguring] = useState<{
-    employeeId: string;
+    employee: EmployeeOption;
     workerId: string | null;
   } | null>(null);
   const [configDraft, setConfigDraft] = useState({
@@ -168,10 +177,6 @@ export function Standard115HighRisk({
   const [saving, setSaving] = useState(false);
   const canEdit = canManage && workspace.can_edit;
 
-  const employees = employeesData?.items ?? [];
-  const activeEmployees = employees.filter(
-    (employee) => employee.employment_status === 'active',
-  );
   const catalog = activitiesData?.catalog ?? [];
   const registered = activitiesData?.registered ?? [];
   const activityOptions =
@@ -237,36 +242,14 @@ export function Standard115HighRisk({
     withMeasurements.length === activeWorkers.length &&
     withPension.length > 0;
 
-  const workerByEmployee = new Map(
-    activeWorkers.map((worker) => [worker.employee_id, worker]),
+  const configuredEmployeeIds = new Set(
+    activeWorkers.map((worker) => worker.employee_id),
   );
-  const directory = activeEmployees.filter((employee) => {
-    const worker = workerByEmployee.get(employee.id);
-    const term = search.trim().toLowerCase();
-    if (riskFilter && (!worker || worker.risk_level !== riskFilter)) {
-      return false;
-    }
-    if (
-      activityFilter &&
-      (!worker || worker.critical_activity_code !== activityFilter)
-    ) {
-      return false;
-    }
-    if (!term) return true;
-    const name = `${employee.first_name} ${employee.last_name ?? ''}`.toLowerCase();
-    return (
-      name.includes(term) ||
-      employee.document_number.toLowerCase().includes(term) ||
-      (employee.position_name ?? '').toLowerCase().includes(term) ||
-      (employee.area_name ?? '').toLowerCase().includes(term) ||
-      (worker?.critical_activity_name ?? '').toLowerCase().includes(term)
-    );
-  });
-  const visibleDirectory =
-    search.trim() || showAllEmployees ? directory : directory.slice(0, 25);
-  const configuringEmployee = employees.find(
-    (employee) => employee.id === configuring?.employeeId,
-  );
+  const candidateEmployees = (employeeSearchData?.items ?? [])
+    .filter((employee) => employee.employment_status === 'active')
+    .filter((employee) => !configuredEmployeeIds.has(employee.id))
+    .slice(0, 8);
+  const configuringEmployee = configuring?.employee ?? null;
   const configuringWorker = configuring?.workerId
     ? workers.find((worker) => worker.id === configuring.workerId) ?? null
     : null;
@@ -281,8 +264,21 @@ export function Standard115HighRisk({
     );
   }
 
-  function openWorkerConfig(employeeId: string) {
-    const existing = activeWorkerFor(employeeId);
+  function workerOption(worker: RiskWorker): EmployeeOption {
+    return {
+      id: worker.employee_id,
+      full_name: worker.employee_name,
+      document_number: worker.document_number,
+      position_id: null,
+      position_name: worker.position_name,
+      area_id: null,
+      area_name: worker.area_name,
+      site_name: null,
+    };
+  }
+
+  function openWorkerConfig(employee: EmployeeOption) {
+    const existing = activeWorkerFor(employee.id);
     setConfigDraft({
       critical_activity_code: existing?.critical_activity_code ?? '',
       risk_level: existing?.risk_level ?? 'IV',
@@ -292,7 +288,7 @@ export function Standard115HighRisk({
       notes: existing?.notes ?? '',
       pension_file: null,
     });
-    setConfiguring({ employeeId, workerId: existing?.id ?? null });
+    setConfiguring({ employee, workerId: existing?.id ?? null });
     setError(null);
     setNotice(null);
   }
@@ -310,13 +306,7 @@ export function Standard115HighRisk({
     setError(null);
     setNotice(null);
     if (!configuring) return;
-    const employee = employees.find(
-      (item) => item.id === configuring.employeeId,
-    );
-    if (!employee) {
-      setError('El trabajador no está disponible en el directorio.');
-      return;
-    }
+    const employee = configuring.employee;
     if (!configDraft.critical_activity_code) {
       setError('Selecciona la actividad crítica o el factor de riesgo.');
       return;
@@ -336,7 +326,7 @@ export function Standard115HighRisk({
         pensionEvidencePath = await uploadPdf(configDraft.pension_file);
         await createEvidence({
           standard_code: '1.1.5',
-          title: `Pensión especial · ${employee.first_name} ${employee.last_name ?? ''}`,
+          title: `Pensión especial · ${employee.full_name}`,
           entity_name: configDraft.pension_entity || null,
           file_path: pensionEvidencePath,
           file_name: configDraft.pension_file.name,
@@ -348,7 +338,7 @@ export function Standard115HighRisk({
       const nextWorker: RiskWorker = {
         id: workerId,
         employee_id: employee.id,
-        employee_name: `${employee.first_name} ${employee.last_name ?? ''}`.trim(),
+        employee_name: employee.full_name,
         document_number: employee.document_number,
         position_name: employee.position_name ?? '',
         area_name: employee.area_name ?? '',
@@ -565,15 +555,12 @@ export function Standard115HighRisk({
 
         <div className="standard-risk-summary">
           <div>
-            <span className="stat-label">Directorio activo</span>
-            <strong>{activeEmployees.length}</strong>
+            <span className="stat-label">Trabajadores de alto riesgo</span>
+            <strong>{activeWorkers.length}</strong>
           </div>
           <div>
-            <span className="stat-label">Marcados alto riesgo</span>
-            <strong>{activeWorkers.length}</strong>
-            <span className="stat-hint">
-              {withMeasurements.length} con mediciones
-            </span>
+            <span className="stat-label">Con mediciones</span>
+            <strong>{withMeasurements.length}</strong>
           </div>
           <div>
             <span className="stat-label">Con pensión especial</span>
@@ -642,168 +629,69 @@ export function Standard115HighRisk({
           </select>
         </div>
 
-        <div className="standard-worker-directory">
+        <div className="standard-worker-search">
           <div className="form-section-heading">
-            <h4>Directorio de trabajadores activos</h4>
+            <h4>Agregar trabajador de alto riesgo</h4>
             <p>
-              Busca al trabajador y marca solo a quienes estén expuestos a una
-              actividad crítica. Desde la misma fila puedes registrar la pensión
-              especial y las mediciones periódicas.
+              Busca por nombre o cédula. Solo se muestran coincidencias, no todo
+              el directorio, para que funcione igual con 10 o con 500
+              trabajadores.
             </p>
           </div>
-          <div className="table-wrap" tabIndex={0}>
-            <table className="data-table data-table--wide">
-              <thead>
-                <tr>
-                  <th>Trabajador</th>
-                  <th>Cargo / área</th>
-                  <th>Alto riesgo</th>
-                  <th>Pensión especial</th>
-                  <th>Mediciones</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleDirectory.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="table-empty">
-                      No hay trabajadores activos con esos filtros.
-                    </td>
-                  </tr>
-                )}
-                {visibleDirectory.map((employee) => {
-                  const worker = workerByEmployee.get(employee.id) ?? null;
-                  const workerExpired = worker?.measurements.some((measurement) =>
-                    isDateExpired(measurement.next_date),
-                  );
-                  const workerSoon = worker?.measurements.some(
-                    (measurement) =>
-                      !isDateExpired(measurement.next_date) &&
-                      isDateSoon(measurement.next_date),
-                  );
-                  return (
-                    <tr key={employee.id}>
-                      <td>
-                        <div className="table-primary">
-                          {employee.first_name} {employee.last_name ?? ''}
-                        </div>
-                        <div className="table-secondary">
-                          {employee.document_number}
-                        </div>
-                      </td>
-                      <td>
-                        <div>{employee.position_name ?? 'Sin cargo'}</div>
-                        <div className="table-secondary">
-                          {employee.area_name ?? 'Sin área'}
-                        </div>
-                      </td>
-                      <td>
-                        {worker ? (
-                          <>
-                            <span className="badge badge--sst">
-                              Riesgo {worker.risk_level}
-                            </span>
-                            <div className="table-secondary">
-                              {worker.critical_activity_name}
-                            </div>
-                          </>
-                        ) : (
-                          <span className="badge badge--self-pending">
-                            No marcado
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        {worker ? (
-                          <>
-                            <span
-                              className={
-                                worker.pension_scheme === 'Pensión especial'
-                                  ? 'badge badge--self-compliant'
-                                  : 'badge badge--self-partial'
-                              }
-                            >
-                              {worker.pension_scheme}
-                            </span>
-                            <div className="table-secondary">
-                              {worker.pension_entity || 'Sin entidad'}
-                            </div>
-                          </>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td>
-                        {worker ? (
-                          <>
-                            <span
-                              className={
-                                workerExpired
-                                  ? 'badge badge--self-non-compliant'
-                                  : workerSoon
-                                    ? 'badge badge--self-partial'
-                                    : 'badge badge--none'
-                              }
-                            >
-                              {worker.measurements.length} registrada(s)
-                            </span>
-                            <div className="table-secondary">
-                              {workerExpired
-                                ? 'Próxima fecha vencida'
-                                : workerSoon
-                                  ? 'Próxima fecha cercana'
-                                  : 'Sin alerta'}
-                            </div>
-                          </>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td>
-                        <div className="row-actions">
-                          {canEdit && (
-                            <button
-                              type="button"
-                              className={
-                                worker
-                                  ? 'button button--ghost button--small'
-                                  : 'button button--primary button--small'
-                              }
-                              onClick={() => openWorkerConfig(employee.id)}
-                            >
-                              {worker ? 'Editar' : 'Marcar alto riesgo'}
-                            </button>
-                          )}
-                          {worker && canEdit && (
-                            <button
-                              type="button"
-                              className="button button--ghost button--small"
-                              onClick={() => focusWorker(worker.id)}
-                            >
-                              Mediciones
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          {!search.trim() &&
-            !showAllEmployees &&
-            directory.length > visibleDirectory.length && (
-              <div className="row-actions">
-                <button
-                  type="button"
-                  className="button button--ghost button--small"
-                  onClick={() => setShowAllEmployees(true)}
-                >
-                  Mostrar los {directory.length} trabajadores
-                </button>
-              </div>
-            )}
+          <label className="field">
+            <span>Buscar trabajador</span>
+            <input
+              className="input"
+              type="search"
+              value={workerSearch}
+              onChange={(event) => setWorkerSearch(event.target.value)}
+              placeholder="Ej.: 10101004 o Camila"
+              aria-label="Buscar trabajador por nombre o cédula"
+            />
+          </label>
+          {workerSearchTerm.length === 1 && (
+            <span className="table-secondary">
+              Escribe al menos 2 caracteres para buscar.
+            </span>
+          )}
+          {workerSearchTerm.length >= 2 && (
+            <div className="standard-worker-candidates" aria-live="polite">
+              {searchingEmployees && (
+                <p className="table-secondary">Buscando trabajadores…</p>
+              )}
+              {!searchingEmployees && candidateEmployees.length === 0 && (
+                <p className="table-secondary">
+                  No se encontraron trabajadores activos con ese nombre o
+                  cédula, o ya están marcados como alto riesgo.
+                </p>
+              )}
+              {candidateEmployees.map((employee) => {
+                const option = employeeOptionFromTenant(employee);
+                return (
+                  <article
+                    key={employee.id}
+                    className="standard-worker-candidate"
+                  >
+                    <div>
+                      <strong>{option.full_name}</strong>
+                      <span>
+                        {option.document_number} ·{' '}
+                        {option.position_name ?? 'Sin cargo'} ·{' '}
+                        {option.area_name ?? 'Sin área'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="button button--primary button--small"
+                      onClick={() => openWorkerConfig(option)}
+                    >
+                      Agregar
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {filteredWorkers.length === 0 ? (
@@ -878,13 +766,22 @@ export function Standard115HighRisk({
                         />
                       )}
                       {!worker.end_date && canEdit && (
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => closeExposure(worker.id)}
-                        >
-                          Cerrar exposición
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => openWorkerConfig(workerOption(worker))}
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => closeExposure(worker.id)}
+                          >
+                            Cerrar exposición
+                          </button>
+                        </>
                       )}
                       {canEdit && !worker.end_date && (
                         <label className="button button--ghost button--small">
@@ -1159,11 +1056,7 @@ export function Standard115HighRisk({
       <Modal
         open={Boolean(configuring)}
         title="Configurar trabajador de alto riesgo"
-        eyebrow={
-          configuringEmployee
-            ? `${configuringEmployee.first_name} ${configuringEmployee.last_name ?? ''}`
-            : 'Trabajador'
-        }
+        eyebrow={configuringEmployee?.full_name ?? 'Trabajador'}
         wide
         onClose={() => setConfiguring(null)}
       >

@@ -4,10 +4,13 @@ import { queryErrorMessage } from '../../../../lib/api';
 import {
   useCreateSstResponsibilityMutation,
   useCreateSstStandardEvidenceMutation,
-  useGetEmployeesQuery,
   useGetSstResponsibilitiesQuery,
   useUpdateSstResponsibilityMutation,
 } from '../../../api/tenantApi';
+import {
+  EmployeeSearchPicker,
+  type EmployeeOption,
+} from '../EmployeeSearchPicker';
 import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import {
@@ -99,7 +102,6 @@ export function Standard111Responsible({
   onChanged,
 }: StandardComponentProps) {
   const payload = workspace.record?.payload ?? {};
-  const { data: employeesData } = useGetEmployeesQuery({});
   const {
     data: responsibilitiesData,
     refetch: refetchResponsibilities,
@@ -116,15 +118,13 @@ export function Standard111Responsible({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [selectedEmployee, setSelectedEmployee] =
+    useState<EmployeeOption | null>(null);
 
-  const employees = employeesData?.items ?? [];
   const responsibilities = responsibilitiesData?.items ?? [];
   const active =
     responsibilities.find((item) => item.status === 'active') ?? null;
   const history = responsibilities.filter((item) => item.status !== 'active');
-  const selectedEmployee = employees.find(
-    (employee) => employee.id === form.employee_id,
-  );
   const canEdit = canManage && workspace.can_edit;
   const actPath =
     textValue(payload.act_file_path) || active?.evidence_path || '';
@@ -136,7 +136,22 @@ export function Standard111Responsible({
     Boolean(actPath || form.act_file);
 
   useEffect(() => {
-    setForm(payloadToForm(payload, active));
+    const nextForm = payloadToForm(payload, active);
+    setForm(nextForm);
+    if (nextForm.employee_id) {
+      setSelectedEmployee({
+        id: nextForm.employee_id,
+        full_name: nextForm.full_name,
+        document_number: nextForm.document_number,
+        position_id: active?.position_id ?? null,
+        position_name: nextForm.position_name,
+        area_id: null,
+        area_name: null,
+        site_name: active?.site_name ?? null,
+      });
+    } else {
+      setSelectedEmployee(null);
+    }
     // Solo se reinicia cuando cambia el registro o la designación vigente.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspace.record?.updated_at, active?.id]);
@@ -286,14 +301,12 @@ export function Standard111Responsible({
     }
   }
 
-  function selectEmployee(employeeId: string) {
-    const employee = employees.find((item) => item.id === employeeId);
+  function selectEmployee(employee: EmployeeOption | null) {
+    setSelectedEmployee(employee);
     setForm((current) => ({
       ...current,
-      employee_id: employeeId,
-      full_name: employee
-        ? `${employee.first_name} ${employee.last_name ?? ''}`.trim()
-        : current.full_name,
+      employee_id: employee?.id ?? '',
+      full_name: employee?.full_name ?? current.full_name,
       document_number: employee?.document_number ?? current.document_number,
       position_name: employee?.position_name ?? current.position_name,
     }));
@@ -384,23 +397,12 @@ export function Standard111Responsible({
 
         <form onSubmit={handleSubmit} className="standard-special-form">
           <div className="form-grid form-grid--two">
-            <label className="field">
-              <span>Colaborador designado</span>
-              <select
-                className="input"
-                value={form.employee_id}
-                disabled={!canEdit}
-                onChange={(event) => selectEmployee(event.target.value)}
-              >
-                <option value="">Selecciona un colaborador</option>
-                {employees.map((employee) => (
-                  <option key={employee.id} value={employee.id}>
-                    {employee.first_name} {employee.last_name ?? ''} ·{' '}
-                    {employee.document_number}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <EmployeeSearchPicker
+              selected={selectedEmployee}
+              onSelect={selectEmployee}
+              disabled={!canEdit}
+              label="Colaborador designado"
+            />
             <label className="field">
               <span>Nombre completo *</span>
               <input

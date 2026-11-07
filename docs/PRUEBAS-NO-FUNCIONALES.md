@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **37/37** (incluye componentes y auditoría) |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **38/38** (incluye componentes y auditoría) |
 | Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
 | Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
@@ -20,7 +20,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
 La suite funcional completa del backend pasa a **119/119** y las unitarias a
-**127/127**. La suite E2E completa pasa a **37/37**, incluidos los escenarios de
+**127/127**. La suite E2E completa pasa a **38/38**, incluidos los escenarios de
 componentes dedicados, auditoría del Ministerio, buscador de integrantes y sus
 pruebas Axe. Los comandos están en `README.md`.
 
@@ -69,7 +69,7 @@ npx playwright test e2e/standard-workspaces.spec.ts
 ```
 
 La ejecución focalizada deja **60/60** componentes cubiertos, **5/5** pruebas de
-integración y **10/10** escenarios E2E, incluidos Axe en 1.1.2, 1.1.3 y 1.1.5 sin
+integración y **12/12** escenarios E2E, incluidos Axe en 1.1.2, 1.1.3 y 1.1.5 sin
 violaciones `serious` o `critical`. El paquete Ministerio y los flujos de los
 tres componentes especiales se documentan en
 `docs/SST-COMPONENTES-ESTANDARES.md`.

@@ -31,46 +31,33 @@ export function StandardPeopleField({
   disabled,
   onChange,
 }: StandardPeopleFieldProps) {
-  const { data } = useGetEmployeesQuery({});
   const [entries, setEntries] = useState<string[]>(() => parseEntries(value));
   const [search, setSearch] = useState('');
   const [manual, setManual] = useState('');
   const [focused, setFocused] = useState(false);
+  const term = search.trim();
+  const { data, isFetching } = useGetEmployeesQuery(
+    { search: term },
+    { skip: term.length < 2 },
+  );
 
   useEffect(() => {
     setEntries(parseEntries(value));
   }, [value]);
 
-  const employees = data?.items ?? [];
-  const activeEmployees = useMemo(
+  const matches = useMemo(
     () =>
-      employees.filter(
-        (employee) => employee.employment_status === 'active',
-      ),
-    [employees],
+      (data?.items ?? [])
+        .filter((employee) => employee.employment_status === 'active')
+        .filter(
+          (employee) =>
+            !entries.some((entry) =>
+              entry.includes(`(${employee.document_number})`),
+            ),
+        )
+        .slice(0, 8),
+    [data?.items, entries],
   );
-
-  const matches = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (term.length < 2) return [];
-    return activeEmployees
-      .filter((employee) => {
-        const name = `${employee.first_name} ${employee.last_name ?? ''}`.toLowerCase();
-        return (
-          name.includes(term) ||
-          employee.document_number.toLowerCase().includes(term) ||
-          (employee.position_name ?? '').toLowerCase().includes(term) ||
-          (employee.area_name ?? '').toLowerCase().includes(term)
-        );
-      })
-      .filter(
-        (employee) =>
-          !entries.some((entry) =>
-            entry.includes(`(${employee.document_number})`),
-          ),
-      )
-      .slice(0, 8);
-  }, [activeEmployees, entries, search]);
 
   function updateEntries(next: string[]) {
     setEntries(next);
@@ -158,7 +145,10 @@ export function StandardPeopleField({
               role="listbox"
               aria-label="Resultados de colaboradores"
             >
-              {matches.length === 0 ? (
+              {isFetching && (
+                <p className="table-secondary">Buscando colaboradores…</p>
+              )}
+              {!isFetching && matches.length === 0 ? (
                 <p className="table-secondary">
                   No se encontraron colaboradores activos.
                 </p>
@@ -185,6 +175,11 @@ export function StandardPeopleField({
                 ))
               )}
             </div>
+          )}
+          {focused && search.trim().length === 1 && (
+            <span className="table-secondary">
+              Escribe al menos 2 caracteres para buscar.
+            </span>
           )}
 
           <div className="standard-people-field__manual">
