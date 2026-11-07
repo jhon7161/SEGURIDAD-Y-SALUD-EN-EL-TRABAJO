@@ -166,6 +166,43 @@ test('1.1.1 busca el responsable por cédula o nombre', async ({ page }) => {
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('asignar responsabilidad busca personas y usuarios sin listas completas', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/estandares');
+  await expect(
+    page.getByRole('heading', { name: 'Asignar responsabilidad SST' }),
+  ).toBeVisible({ timeout: 20_000 });
+
+  await expect(
+    page.getByRole('combobox', { name: 'Colaborador' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('combobox', { name: 'Usuario del sistema' }),
+  ).toHaveCount(0);
+
+  const employeeSearch = page.getByLabel(
+    'Buscar colaborador por nombre o cédula',
+  );
+  await employeeSearch.fill('Camila');
+  await expect(
+    page.getByRole('option', { name: /Camila Ramírez/ }),
+  ).toBeVisible();
+  await page.getByRole('option', { name: /Camila Ramírez/ }).click();
+  await expect(page.getByText('Camila Ramírez').first()).toBeVisible();
+
+  const userSearch = page.getByLabel('Buscar usuario por nombre o correo');
+  await userSearch.fill('admin@demo-integral.com');
+  await expect(
+    page.getByRole('option', { name: /admin@demo-integral\.com/ }),
+  ).toBeVisible();
+  await page.getByRole('option', { name: /admin@demo-integral\.com/ }).click();
+  await expect(
+    page.getByText('admin@demo-integral.com').first(),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('la empresa consulta la auditoría en modo solo lectura', async ({
   page,
 }) => {

@@ -10,14 +10,18 @@ import {
   useCreateUploadUrlMutation,
   useDeleteSstResponsibilityMutation,
   useDeleteSstStandardEvidenceMutation,
-  useGetEmployeesQuery,
   useGetSstResponsibilitiesQuery,
   useGetSstSelfAssessmentQuery,
   useGetSstStandardEvidenceQuery,
-  useGetTenantUsersQuery,
   useUpdateSstResponsibilityMutation,
   type SstResponsibilityAudience,
+  type TenantUser,
 } from '../api/tenantApi';
+import {
+  EmployeeSearchPicker,
+  type EmployeeOption,
+} from './sst/EmployeeSearchPicker';
+import { TenantUserSearchPicker } from './TenantUserSearchPicker';
 
 const AUDIENCE_LABELS: Record<SstResponsibilityAudience, string> = {
   sst_responsible: 'Responsable SST',
@@ -83,8 +87,6 @@ export function TenantSstStandardsPage() {
   const { data: assessment, isError } = useGetSstSelfAssessmentQuery({
     year: currentYear,
   });
-  const { data: employeesData } = useGetEmployeesQuery({});
-  const { data: usersData } = useGetTenantUsersQuery();
   const { data: responsibilitiesData, refetch: refetchResponsibilities } =
     useGetSstResponsibilitiesQuery();
   const [selectedStandard, setSelectedStandard] = useState('');
@@ -105,6 +107,10 @@ export function TenantSstStandardsPage() {
 
   const [responsibilityForm, setResponsibilityForm] =
     useState<ResponsibilityForm>(emptyResponsibility);
+  const [selectedResponsibilityEmployee, setSelectedResponsibilityEmployee] =
+    useState<EmployeeOption | null>(null);
+  const [selectedResponsibilityUser, setSelectedResponsibilityUser] =
+    useState<TenantUser | null>(null);
   const [evidenceForm, setEvidenceForm] = useState<EvidenceForm>(
     emptyEvidence(''),
   );
@@ -115,8 +121,6 @@ export function TenantSstStandardsPage() {
     (context?.permissions.includes('sst.manage') ?? false) &&
     !context?.read_only;
   const standards = assessment?.items ?? [];
-  const employees = employeesData?.items ?? [];
-  const users = usersData?.items ?? [];
   const responsibilities = responsibilitiesData?.items ?? [];
   const evidence = evidenceData?.items ?? [];
 
@@ -203,6 +207,8 @@ export function TenantSstStandardsPage() {
         audience: prev.audience,
         standard_code: activeStandard,
       }));
+      setSelectedResponsibilityEmployee(null);
+      setSelectedResponsibilityUser(null);
       await refetchResponsibilities();
       setNotice('Responsabilidad registrada. La autoevaluación la detectará automáticamente.');
     } catch (err) {
@@ -378,18 +384,28 @@ export function TenantSstStandardsPage() {
         </div>
         {canManage ? (
           <form onSubmit={handleResponsibility}>
-            <div className="form-grid form-grid--three">
+            <div className="form-grid form-grid--two">
               <label className="field">
                 <span>Tipo de responsabilidad</span>
                 <select
                   className="input"
                   value={responsibilityForm.audience}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    const audience = event.target
+                      .value as SstResponsibilityAudience;
                     setResponsibilityForm((prev) => ({
                       ...prev,
-                      audience: event.target.value as SstResponsibilityAudience,
-                    }))
-                  }
+                      audience,
+                      employee_id:
+                        audience === 'all_workers' ? '' : prev.employee_id,
+                      user_id:
+                        audience === 'all_workers' ? '' : prev.user_id,
+                    }));
+                    if (audience === 'all_workers') {
+                      setSelectedResponsibilityEmployee(null);
+                      setSelectedResponsibilityUser(null);
+                    }
+                  }}
                 >
                   {AUDIENCE_ORDER.map((audience) => (
                     <option key={audience} value={audience}>
@@ -398,49 +414,33 @@ export function TenantSstStandardsPage() {
                   ))}
                 </select>
               </label>
-              <label className="field">
-                <span>Colaborador</span>
-                <select
-                  className="input"
-                  value={responsibilityForm.employee_id}
-                  disabled={responsibilityForm.audience === 'all_workers'}
-                  onChange={(event) =>
-                    setResponsibilityForm((prev) => ({
-                      ...prev,
-                      employee_id: event.target.value,
-                    }))
-                  }
-                >
-                  <option value="">Sin colaborador específico</option>
-                  {employees.map((employee) => (
-                    <option key={employee.id} value={employee.id}>
-                      {employee.first_name} {employee.last_name ?? ''} ·{' '}
-                      {employee.document_number}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span>Usuario del sistema</span>
-                <select
-                  className="input"
-                  value={responsibilityForm.user_id}
-                  disabled={responsibilityForm.audience === 'all_workers'}
-                  onChange={(event) =>
-                    setResponsibilityForm((prev) => ({
-                      ...prev,
-                      user_id: event.target.value,
-                    }))
-                  }
-                >
-                  <option value="">Sin usuario específico</option>
-                  {users.map((user) => (
-                    <option key={user.membership_id} value={user.user_id ?? ''}>
-                      {user.full_name} · {user.email}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <EmployeeSearchPicker
+                selected={selectedResponsibilityEmployee}
+                onSelect={(employee) => {
+                  setSelectedResponsibilityEmployee(employee);
+                  setSelectedResponsibilityUser(null);
+                  setResponsibilityForm((prev) => ({
+                    ...prev,
+                    employee_id: employee?.id ?? '',
+                    user_id: '',
+                  }));
+                }}
+                disabled={responsibilityForm.audience === 'all_workers'}
+                label="Colaborador"
+              />
+              <TenantUserSearchPicker
+                selected={selectedResponsibilityUser}
+                onSelect={(user) => {
+                  setSelectedResponsibilityUser(user);
+                  setSelectedResponsibilityEmployee(null);
+                  setResponsibilityForm((prev) => ({
+                    ...prev,
+                    user_id: user?.user_id ?? '',
+                    employee_id: '',
+                  }));
+                }}
+                disabled={responsibilityForm.audience === 'all_workers'}
+              />
               <label className="field">
                 <span>Fecha del acto</span>
                 <input

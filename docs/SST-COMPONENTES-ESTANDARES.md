@@ -17,10 +17,12 @@ Ministerio y el paquete en pestañas. La guía de los 60 estándares se valida e
 la prueba de cobertura. El perfil de auditor se documenta en
 `docs/SST-AUDITORIA-MINISTERIO.md`.
 
-Los campos de **integrantes** y **participantes** usan un buscador de
-colaboradores activos por nombre, documento, cargo o área. Al seleccionar una
-persona se agrega automáticamente con su cargo y documento; también se puede
-escribir un nombre externo o un detalle adicional.
+Los campos de **integrantes** y **participantes**, el responsable de 1.1.1, los
+trabajadores de alto riesgo de 1.1.5 y el formulario **Asignar responsabilidad
+SST** usan búsqueda por nombre, cédula, correo, cargo o área. Solo se muestran
+coincidencias (máximo 8) y la persona se agrega desde el resultado; nunca se
+descarga ni se muestra el directorio completo. En responsabilidades, colaborador
+y usuario del sistema son excluyentes.
 
 - **57 componentes de registro** (`workspace_type = 'record'`): formulario con
   los campos propios del criterio, evidencia firmada, historial, ajuste manual y
@@ -30,8 +32,8 @@ escribir un nombre externo o un detalle adicional.
 - **1.1.3 Asignación de recursos** (`resources`): rubros aprobados, ejecutados y
   comprometidos, proyección de EPP desde la matriz por cargo y trabajadores
   activos.
-- **1.1.5 Trabajadores de alto riesgo** (`high_risk`): directorio de trabajadores
-  activos para marcar el alto riesgo, registrar pensión especial y cargar
+- **1.1.5 Trabajadores de alto riesgo** (`high_risk`): búsqueda de trabajadores
+  activos para marcarlos como alto riesgo, registrar pensión especial y cargar
   mediciones periódicas con alertas de vencimiento.
 
 La definición de los 60 componentes vive en
@@ -155,8 +157,9 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **119/119**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **38/38**, incluidos los escenarios de componentes, auditoría,
-  buscador de integrantes y Axe sin violaciones `serious` o `critical`;
+- E2E completa: **39/39**, incluidos los escenarios de componentes, auditoría,
+  buscadores de personas y usuarios, y Axe sin violaciones `serious` o
+  `critical`;
 - typecheck y build de backend y frontend correctos.
 
 ## 7. Decisión sobre tablas especializadas
