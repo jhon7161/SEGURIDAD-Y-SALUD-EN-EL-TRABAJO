@@ -3,6 +3,7 @@ import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { loadAutoEvidence, type AutoResult } from './auto-evidence.js';
+import { loadStandardAudits } from './audit-service.js';
 import {
   STANDARD_BY_CODE,
   type StandardFieldDefinition,
@@ -328,6 +329,7 @@ async function buildWorkspace(
   const item = await loadAssessmentItem(client, actor.tenantId, year, code);
   const evidence = await loadEvidence(client, actor.tenantId, code);
   const history = await loadHistory(client, actor.tenantId, code);
+  const audits = await loadStandardAudits(client, actor.tenantId, code, year);
   const autoMap = await loadAutoEvidence(client, actor.tenantId, year);
   const auto = standard.auto_rule
     ? autoMap.get(standard.auto_rule)
@@ -364,6 +366,7 @@ async function buildWorkspace(
     assessment_item: item,
     evidence,
     history,
+    audits,
     auto_evidence: auto ?? null,
     effective_status: status,
     assessment_finalized: item?.assessment_status === 'finalized',

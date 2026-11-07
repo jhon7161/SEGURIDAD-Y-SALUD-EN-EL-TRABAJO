@@ -4,9 +4,11 @@ import { AppError } from '../../lib/errors.js';
 import {
   createTenant,
   createTenantAdmin,
+  createTenantAuditor,
   getLicenseUsage,
   getTenant,
   listTenantAdmins,
+  listTenantAuditors,
   listTenants,
   setTenantAdminPassword,
   updateSubscription,
@@ -80,6 +82,24 @@ const tenantRoutes: FastifyPluginAsync = async (app) => {
       return reply.send(result);
     },
   );
+
+  app.get('/tenants/:id/auditors', platformGuard, async (request, reply) => {
+    const params = tenantParamsSchema.parse(request.params);
+    const result = await listTenantAuditors(app.db, params.id, actorFrom(request));
+    return reply.header('Cache-Control', 'no-store').send(result);
+  });
+
+  app.post('/tenants/:id/auditors', platformGuard, async (request, reply) => {
+    const params = tenantParamsSchema.parse(request.params);
+    const body = createTenantAdminSchema.parse(request.body);
+    const result = await createTenantAuditor(
+      app.db,
+      params.id,
+      actorFrom(request),
+      body,
+    );
+    return reply.status(201).header('Cache-Control', 'no-store').send(result);
+  });
 
   app.get('/tenants', platformGuard, async (request, reply) => {
     const query = listTenantsQuerySchema.parse(request.query);

@@ -10,6 +10,13 @@ Cada código del catálogo oficial (`sst.standards_catalog`) tiene un componente
 dedicado. No existe un selector genérico de resultado ni un formulario único que
 sustituya la evidencia específica.
 
+Cada componente abre con una **guía práctica** (propósito, criterio, pasos,
+evidencia mínima, responsable, frecuencia, errores frecuentes y preguntas del
+auditor) y separa el registro, las evidencias, el historial, la auditoría del
+Ministerio y el paquete en pestañas. La guía de los 60 estándares se valida en
+la prueba de cobertura. El perfil de auditor se documenta en
+`docs/SST-AUDITORIA-MINISTERIO.md`.
+
 - **57 componentes de registro** (`workspace_type = 'record'`): formulario con
   los campos propios del criterio, evidencia firmada, historial, ajuste manual y
   paquete Ministerio.
@@ -89,6 +96,8 @@ El paquete incluye:
 - fecha compromiso y última actualización;
 - evidencias firmadas con entidad, fecha y archivo;
 - historial de cambios con fecha, estado y resumen;
+- evaluaciones del auditor del Ministerio con resultado, severidad, hallazgos,
+  recomendación y fecha compromiso;
 - advertencias por evidencia faltante, campos obligatorios pendientes, ajuste
   manual vigente o autoevaluación finalizada;
 - datos completos del registro.
@@ -136,11 +145,12 @@ npx playwright test e2e/standard-workspaces.spec.ts
 
 Resultados de la última ejecución focalizada:
 
-- cobertura: **60/60** estándares y **60/60** componentes;
-- unitarias backend: **124/124**;
-- integración backend completa: **113/113**, incluida la suite de componentes;
-- E2E completa: **32/32**, incluidos 8 escenarios nuevos y Axe sin violaciones
-  `serious` o `critical`;
+- cobertura: **60/60** estándares, **60/60** componentes y **60/60** guías;
+- unitarias backend: **127/127**;
+- integración backend completa: **119/119**, incluidas las suites de componentes
+  y auditoría del Ministerio;
+- E2E completa: **35/35**, incluidos los escenarios de componentes, auditoría y
+  Axe sin violaciones `serious` o `critical`;
 - typecheck y build de backend y frontend correctos.
 
 ## 7. Decisión sobre tablas especializadas

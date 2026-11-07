@@ -74,6 +74,18 @@
 - [x] 8.5 Actualizar README y `docs/PRUEBAS-NO-FUNCIONALES.md` con rutas, permisos, datos demo y mapa de fases; verificar que los comandos documentados funcionan.
 - [x] 8.6 Revisar que 1.1.1, 1.1.3 y 1.1.5 tengan componentes independientes, que los 60 estándares tengan un componente dedicado y que no quede un selector o formulario genérico como evaluación principal.
 
+## 9. Auditoría del Ministerio y guías
+
+- [x] 9.1 Crear el permiso `sst.audit` y la tabla `sst.standard_audits` con RLS, índices y bitácora; verificar que la empresa lee y solo el auditor escribe.
+- [x] 9.2 Implementar el perfil `auditor` como “Auditor del Ministerio del Trabajo”, asignable solo por el superadministrador desde la plataforma.
+- [x] 9.3 Implementar el panel `/app/sst/auditoria` con resumen, filtros, evaluaciones y recomendaciones.
+- [x] 9.4 Implementar la evaluación por estándar con resultado, severidad, hallazgos, recomendación, fecha compromiso y cierre.
+- [x] 9.5 Incluir las evaluaciones del auditor en el workspace y en el paquete Ministerio.
+- [x] 9.6 Generar la guía de implementación de los 60 estándares con propósito, pasos, evidencia, responsable, frecuencia, errores y preguntas de auditoría.
+- [x] 9.7 Reorganizar el componente en pestañas Guía, Registro y evidencias, Historial, Auditoría y Paquete Ministerio.
+- [x] 9.8 Crear la cuenta demo del auditor y documentar credenciales y flujo en `docs/SST-AUDITORIA-MINISTERIO.md`.
+- [x] 9.9 Ejecutar unitarias, integración, E2E y Axe del perfil de auditor y de las guías.
+
 ## Workflow follow-up
 
 - Archivar el change después de la revisión y aprobación del responsable SST.

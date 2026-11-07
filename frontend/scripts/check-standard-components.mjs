@@ -46,6 +46,41 @@ if (extra.length > 0) {
   throw new Error(`Componentes sin estándar: ${extra.join(', ')}`);
 }
 
+const guidanceSource = readFileSync(
+  join(sstDir, 'standardGuidance.generated.ts'),
+  'utf8',
+);
+const guidanceMarker = 'export const STANDARD_GUIDANCE: StandardGuidance[] = ';
+const guidanceStart = guidanceSource.indexOf(guidanceMarker);
+if (guidanceStart < 0) throw new Error('No se encontró la guía por estándar.');
+const guidanceJsonStart = guidanceStart + guidanceMarker.length;
+const guidanceJsonEnd = guidanceSource.indexOf('\n];', guidanceJsonStart);
+const guidance = JSON.parse(
+  guidanceSource.slice(guidanceJsonStart, guidanceJsonEnd + 2),
+);
+if (guidance.length !== 60) {
+  throw new Error(`La guía debe tener 60 estándares y tiene ${guidance.length}.`);
+}
+const guidanceCodes = new Set(guidance.map((item) => item.code));
+for (const definition of definitions) {
+  const item = guidance.find((entry) => entry.code === definition.code);
+  if (!item) {
+    throw new Error(`Falta la guía del estándar ${definition.code}.`);
+  }
+  if (item.steps.length < 4 || item.evidence.length < 3) {
+    throw new Error(`La guía de ${definition.code} no tiene pasos o evidencia suficiente.`);
+  }
+  if (!item.responsible || !item.frequency || item.auditQuestions.length < 3) {
+    throw new Error(`La guía de ${definition.code} está incompleta.`);
+  }
+}
+if (guidanceCodes.size !== 60) {
+  throw new Error('Los códigos de la guía no son únicos.');
+}
+if (!guidanceSource.includes('SST_IMPLEMENTATION_PATH')) {
+  throw new Error('Falta la ruta general de implementación del SG-SST.');
+}
+
 const specials = {
   '1.1.1': 'Standard111Responsible',
   '1.1.3': 'Standard113Resources',

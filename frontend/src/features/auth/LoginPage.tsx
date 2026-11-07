@@ -18,6 +18,9 @@ function loginDestination(
   requestedPath: string | null,
 ): string {
   if (context.platform_admin) return '/plataforma';
+  if ((context.roles ?? []).includes('auditor')) {
+    return '/app/sst/auditoria';
+  }
   if (
     requestedPath &&
     requestedPath.startsWith('/') &&

@@ -1,4 +1,9 @@
-import type { SstStandardWorkspaceStatus } from '../../api/tenantApi';
+import type {
+  SstAuditResult,
+  SstAuditSeverity,
+  SstAuditStatus,
+  SstStandardWorkspaceStatus,
+} from '../../api/tenantApi';
 
 export function formatDate(value: string | null | undefined): string {
   if (!value) return 'Sin fecha';
@@ -97,6 +102,57 @@ export function statusLabelEs(status: SstStandardWorkspaceStatus): string {
     default:
       return 'Pendiente';
   }
+}
+
+export function auditResultLabel(result: SstAuditResult): string {
+  switch (result) {
+    case 'conforme':
+      return 'Conforme';
+    case 'conforme_con_observaciones':
+      return 'Conforme con observaciones';
+    case 'no_conforme':
+      return 'No conforme';
+    case 'no_aplica':
+      return 'No aplica';
+    default:
+      return result;
+  }
+}
+
+export function auditResultClass(result: SstAuditResult): string {
+  switch (result) {
+    case 'conforme':
+      return 'badge badge--self-compliant';
+    case 'conforme_con_observaciones':
+      return 'badge badge--self-partial';
+    case 'no_conforme':
+      return 'badge badge--self-non-compliant';
+    case 'no_aplica':
+      return 'badge badge--self-na';
+    default:
+      return 'badge badge--none';
+  }
+}
+
+export function auditSeverityLabel(
+  severity: SstAuditSeverity | null | undefined,
+): string {
+  switch (severity) {
+    case 'baja':
+      return 'Severidad baja';
+    case 'media':
+      return 'Severidad media';
+    case 'alta':
+      return 'Severidad alta';
+    case 'critica':
+      return 'Severidad crítica';
+    default:
+      return 'Sin severidad';
+  }
+}
+
+export function auditStatusLabel(status: SstAuditStatus): string {
+  return status === 'closed' ? 'Cerrada' : 'Abierta';
 }
 
 export function missingRequiredFields(

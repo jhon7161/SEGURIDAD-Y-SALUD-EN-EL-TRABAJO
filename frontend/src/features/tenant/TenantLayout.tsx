@@ -75,6 +75,11 @@ export function TenantLayout() {
   const canSeeOwnRequests =
     hasEmployee && hasPermission('employee_request.read');
   const isEmployeeView = !canReadSettings && !canSeeEmployees;
+  // El rol auditor es el perfil externo del Ministerio. Otros roles con
+  // `sst.audit` conservan la navegación normal de la empresa.
+  const isMinistryAuditor = Boolean(
+    (context?.roles ?? []).includes('auditor'),
+  );
 
   const { data } = useGetTenantSettingsQuery(undefined, {
     skip: !canReadSettings,
@@ -145,7 +150,27 @@ interface NavGroup {
           ],
         },
       ]
-    : [
+    : isMinistryAuditor
+      ? [
+          {
+            id: 'audit_ministry',
+            label: 'Auditoría Ministerio',
+            items: [
+              { to: '/app/sst/auditoria', label: 'Panel de auditoría' },
+              {
+                to: '/app/sst/estandares',
+                label: 'Estándares y evidencias',
+                end: false,
+              },
+              {
+                to: '/app/sst/autoevaluacion',
+                label: 'Autoevaluación',
+                end: false,
+              },
+            ],
+          },
+        ]
+      : [
         ...(canReadSettings
           ? [
               {
@@ -305,6 +330,11 @@ interface NavGroup {
                   {
                     to: '/app/sst/actividad-economica',
                     label: 'Actividad económica',
+                    end: false,
+                  },
+                  {
+                    to: '/app/sst/auditoria',
+                    label: 'Auditoría Ministerio',
                     end: false,
                   },
                   {

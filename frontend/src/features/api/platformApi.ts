@@ -128,6 +128,14 @@ export interface TenantAdmin {
   created_at: string;
 }
 
+export interface TenantAuditor {
+  user_id: string;
+  email: string;
+  full_name: string;
+  status: string;
+  created_at: string;
+}
+
 export interface CreatedTenantResponse {
   tenant: {
     id: string;
@@ -219,6 +227,21 @@ export const platformApi = createApi({
       }),
       invalidatesTags: ['Tenants'],
     }),
+    getTenantAuditors: builder.query<{ items: TenantAuditor[] }, string>({
+      query: (tenantId) => `/v1/platform/tenants/${tenantId}/auditors`,
+      providesTags: ['Tenants'],
+    }),
+    createTenantAuditor: builder.mutation<
+      { user_id: string; membership_id: string; email: string; full_name: string; created: boolean },
+      { tenantId: string; email: string; full_name: string; password: string }
+    >({
+      query: ({ tenantId, ...body }) => ({
+        url: `/v1/platform/tenants/${tenantId}/auditors`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Tenants'],
+    }),
     setAdminPassword: builder.mutation<
       { email: string; message: string },
       { tenantId: string; email: string; password: string }
@@ -288,6 +311,8 @@ export const {
   useGetTenantsQuery,
   useGetTenantAdminsQuery,
   useCreateTenantAdminMutation,
+  useGetTenantAuditorsQuery,
+  useCreateTenantAuditorMutation,
   useSetAdminPasswordMutation,
   useUpdateSubscriptionMutation,
   useUpdateTenantMutation,

@@ -9,6 +9,11 @@ export const e2ePassword = process.env.E2E_PASSWORD ?? 'DemoVamostio2026!';
 export const e2eCompanyName =
   process.env.E2E_COMPANY_NAME ?? 'Clínica Demo Integral';
 export const e2eTenantSlug = process.env.E2E_TENANT_SLUG ?? 'demo-integral';
+export const e2eAuditorEmail =
+  process.env.E2E_AUDITOR_EMAIL ??
+  'auditor.ministerio@demo-integral.com';
+export const e2eAuditorPassword =
+  process.env.E2E_AUDITOR_PASSWORD ?? 'AuditorMinisterio2026!';
 export const e2eApiUrl = (
   process.env.E2E_API_URL ?? 'http://localhost:3000'
 ).replace(/\/+$/, '');

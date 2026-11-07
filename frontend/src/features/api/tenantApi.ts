@@ -3659,6 +3659,67 @@ export interface SstSelfAssessmentCycleSummary {
   pending: number;
 }
 
+export type SstAuditResult =
+  | 'conforme'
+  | 'conforme_con_observaciones'
+  | 'no_conforme'
+  | 'no_aplica';
+
+export type SstAuditSeverity = 'baja' | 'media' | 'alta' | 'critica';
+export type SstAuditStatus = 'issued' | 'closed';
+
+export interface SstAuditReview {
+  id: string;
+  standard_code: string;
+  year: number;
+  auditor_user_id: string;
+  auditor_name: string;
+  auditor_email: string | null;
+  auditor_entity: string;
+  audit_date: string;
+  result: SstAuditResult;
+  severity: SstAuditSeverity | null;
+  findings: string;
+  recommendation: string;
+  due_date: string | null;
+  status: SstAuditStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SstAuditOverviewItem {
+  code: string;
+  title: string;
+  description: string;
+  group_name: string | null;
+  cycle: string;
+  sort_order: number;
+  assessment_status: SstStandardWorkspaceStatus;
+  record_status: string | null;
+  evidence_count: number;
+  audit_count: number;
+  latest_result: SstAuditResult | null;
+  latest_severity: SstAuditSeverity | null;
+  latest_audit_date: string | null;
+  latest_recommendation: string | null;
+  latest_due_date: string | null;
+  latest_status: SstAuditStatus | null;
+}
+
+export interface SstAuditOverviewResponse {
+  year: number;
+  items: SstAuditOverviewItem[];
+  summary: {
+    total: number;
+    audited: number;
+    conformes: number;
+    no_conformes: number;
+    observations: number;
+    pending: number;
+    open_recommendations: number;
+  };
+}
+
 export type SstStandardWorkspaceStatus =
   | 'pending'
   | 'compliant'
@@ -3748,6 +3809,7 @@ export interface SstStandardWorkspaceResponse {
   assessment_item: SstStandardWorkspaceAssessmentItem | null;
   evidence: SstStandardEvidence[];
   history: SstStandardWorkspaceHistory[];
+  audits: SstAuditReview[];
   auto_evidence: {
     status: SstStandardWorkspaceStatus;
     summary: string;
@@ -4125,6 +4187,7 @@ export const tenantApi = createApi({
     'SstStandards',
     'SstManagement',
     'StandardWorkspace',
+    'SstAudits',
     'EconomicActivity',
     'Sociodemographic',
     'Stability',
@@ -4636,6 +4699,70 @@ export const tenantApi = createApi({
         'SstSelfAssessment',
         'SstStandards',
       ],
+    }),
+    getSstAuditOverview: builder.query<
+      SstAuditOverviewResponse,
+      { year?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/audits/overview',
+        params: args ?? {},
+      }),
+      providesTags: ['SstAudits'],
+    }),
+    getSstAudits: builder.query<
+      { items: SstAuditReview[] },
+      { year?: number; standard_code?: string } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/audits',
+        params: args ?? {},
+      }),
+      providesTags: ['SstAudits'],
+    }),
+    createSstAudit: builder.mutation<
+      SstAuditReview,
+      {
+        standard_code: string;
+        year?: number;
+        audit_date?: string;
+        result: SstAuditResult;
+        severity?: SstAuditSeverity | null;
+        findings: string;
+        recommendation: string;
+        due_date?: string | null;
+        auditor_entity?: string;
+      }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/audits',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstAudits', 'StandardWorkspace'],
+    }),
+    updateSstAudit: builder.mutation<
+      SstAuditReview,
+      {
+        id: string;
+        body: Partial<{
+          audit_date: string;
+          result: SstAuditResult;
+          severity: SstAuditSeverity | null;
+          findings: string;
+          recommendation: string;
+          due_date: string | null;
+          status: SstAuditStatus;
+          auditor_entity: string;
+        }>;
+      }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/sst/audits/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['SstAudits', 'StandardWorkspace'],
     }),
     getSstMinistryPackage: builder.query<
       SstStandardWorkspaceResponse & {
@@ -6958,6 +7085,10 @@ export const {
   useSaveSstStandardRecordMutation,
   useOverrideSstStandardStatusMutation,
   useGetSstMinistryPackageQuery,
+  useGetSstAuditOverviewQuery,
+  useGetSstAuditsQuery,
+  useCreateSstAuditMutation,
+  useUpdateSstAuditMutation,
   useGetSstResponsibilitiesQuery,
   useCreateSstResponsibilityMutation,
   useUpdateSstResponsibilityMutation,

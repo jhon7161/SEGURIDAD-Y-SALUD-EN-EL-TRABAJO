@@ -8,8 +8,9 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **32/32** (incluye 8 de componentes SST) |
-| Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **5/5** integración, **8/8** E2E |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **35/35** (incluye componentes y auditoría) |
+| Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
+| Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
 | Carga | k6 | `tests/load/run.ps1 -Profile load` | **100 % checks, p95 1.25 s** |
 | Estrés | k6 | `tests/load/run.ps1 -Profile stress` | **100 % checks, p95 1.50 s, 20 VUs** |
@@ -18,10 +19,10 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Backup y restauración | Supabase CLI + SQL | `tests/backup/verify-backup.ps1` | **13/13 tablas, 0 fallos** |
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
-La suite funcional completa del backend pasa a **113/113** y las unitarias a
-**124/124**. La suite E2E completa pasa a **32/32**, incluidos los ocho
-escenarios nuevos de componentes dedicados y sus pruebas Axe. Los comandos están
-en `README.md`.
+La suite funcional completa del backend pasa a **119/119** y las unitarias a
+**127/127**. La suite E2E completa pasa a **35/35**, incluidos los escenarios de
+componentes dedicados, auditoría del Ministerio y sus pruebas Axe. Los comandos
+están en `README.md`.
 
 ## 1. End-to-end y accesibilidad
 
@@ -32,6 +33,24 @@ en `README.md`.
 - Google Chrome instalado (la suite usa `channel: 'chrome'`, no descarga
   navegadores de Playwright).
 - Dependencias de `frontend/package.json` instaladas.
+
+### Auditoría del Ministerio del Trabajo
+
+El perfil de auditor, las recomendaciones y el panel tienen pruebas propias:
+
+```powershell
+cd backend
+$env:RUN_DB_INTEGRATION='1'
+npx vitest run --config vitest.integration.config.ts test/integration/api-ministry-audits.test.ts
+npm test -- --run test/ministry-audit.test.ts
+
+cd ..\frontend
+npx playwright test e2e/ministry-audit.spec.ts
+```
+
+Resultado focalizado: **6/6** integración, **3/3** unitarias y **2/2** E2E con
+Axe. La documentación del perfil y la cuenta demo están en
+`docs/SST-AUDITORIA-MINISTERIO.md`.
 
 ### Componentes dedicados de los 60 estándares SST
 

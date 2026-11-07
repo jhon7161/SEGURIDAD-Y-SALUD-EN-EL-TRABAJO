@@ -1,4 +1,4 @@
-import type { Pool, QueryResult, QueryResultRow } from 'pg';
+import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { setPlatformContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { env } from '../../../config/env.js';
@@ -178,18 +178,20 @@ export interface TenantAdminAccount {
   created: boolean;
 }
 
-async function companyAdminRoleId(
-  client: import('pg').PoolClient,
+async function systemRoleId(
+  client: PoolClient,
+  code: string,
 ): Promise<string> {
   const role = await client.query<{ id: string }>(
     `SELECT id
        FROM core.roles
       WHERE tenant_id IS NULL
-        AND code = 'company_admin'
+        AND code = $1
         AND deleted_at IS NULL
       LIMIT 1`,
+    [code],
   );
-  return firstRow(role, 'No está configurado el rol company_admin').id;
+  return firstRow(role, `No está configurado el rol ${code}`).id;
 }
 
 /**
@@ -197,11 +199,12 @@ async function companyAdminRoleId(
  * membresía company_admin de la empresa. Se ejecuta después de crear la
  * empresa, fuera de la transacción principal.
  */
-async function provisionTenantAdmin(
+async function provisionTenantAccount(
   pool: Pool,
   tenantId: string,
   actor: PlatformActor,
   input: { email: string; full_name: string; password: string },
+  roleCode = 'company_admin',
 ): Promise<TenantAdminAccount> {
   // El superadmin es el único que puede definir la contraseña de una cuenta
   // existente (p. ej. al restablecer el acceso de un administrador).
@@ -217,13 +220,13 @@ async function provisionTenantAdmin(
   try {
     const membershipId = await withTransaction(pool, async (client) => {
       await setPlatformContext(client, actor.userId, actor.requestId);
-      const roleId = await companyAdminRoleId(client);
+      const roleId = await systemRoleId(client, roleCode);
       const result = await client.query<{ membership_id: string }>(
         `SELECT app.provision_user_membership($1, $2, $3, $4, NULL, NULL)
            AS membership_id`,
         [tenantId, auth.userId, input.full_name, roleId],
       );
-      return firstRow(result, 'No se pudo asignar el administrador').membership_id;
+      return firstRow(result, 'No se pudo asignar el rol').membership_id;
     });
 
     return {
@@ -288,7 +291,7 @@ export async function createTenant(
         );
       }
 
-      await companyAdminRoleId(client);
+      await systemRoleId(client, 'company_admin');
 
       const tenantResult = await client.query<TenantRow>(
         `INSERT INTO core.tenants (
@@ -379,7 +382,7 @@ export async function createTenant(
 
   let admin: TenantAdminAccount;
   try {
-    admin = await provisionTenantAdmin(pool, created.tenant.id, actor, {
+    admin = await provisionTenantAccount(pool, created.tenant.id, actor, {
       email: input.admin.email,
       full_name: input.admin.full_name,
       password: input.admin.password,
@@ -473,7 +476,76 @@ export async function createTenantAdmin(
   } catch (error) {
     throw mapPostgresError(error);
   }
-  return provisionTenantAdmin(pool, tenantId, actor, input);
+  return provisionTenantAccount(pool, tenantId, actor, input, 'company_admin');
+}
+
+/**
+ * Lista los auditores del Ministerio asignados a una empresa.
+ */
+export async function listTenantAuditors(
+  pool: Pool,
+  tenantId: string,
+  actor: PlatformActor,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setPlatformContext(client, actor.userId, actor.requestId);
+      firstRow(
+        await client.query<{ id: string }>(
+          'SELECT id FROM core.tenants WHERE id = $1 AND deleted_at IS NULL',
+          [tenantId],
+        ),
+        'Empresa no encontrada',
+      );
+      const result = await client.query<{
+        user_id: string;
+        email: string;
+        full_name: string;
+        status: string;
+        created_at: Date;
+      }>(
+        `SELECT DISTINCT m.user_id, m.email::text AS email, m.full_name,
+                m.status::text AS status, m.created_at
+           FROM core.memberships m
+           JOIN core.membership_roles mr ON mr.membership_id = m.id
+           JOIN core.roles r ON r.id = mr.role_id
+          WHERE m.tenant_id = $1
+            AND m.deleted_at IS NULL
+            AND r.code = 'auditor'
+          ORDER BY m.created_at`,
+        [tenantId],
+      );
+      return { items: result.rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+/**
+ * El superadmin crea una cuenta de auditor externo para una empresa.
+ */
+export async function createTenantAuditor(
+  pool: Pool,
+  tenantId: string,
+  actor: PlatformActor,
+  input: { email: string; full_name: string; password: string },
+) {
+  try {
+    await withTransaction(pool, async (client) => {
+      await setPlatformContext(client, actor.userId, actor.requestId);
+      firstRow(
+        await client.query<{ id: string }>(
+          'SELECT id FROM core.tenants WHERE id = $1 AND deleted_at IS NULL',
+          [tenantId],
+        ),
+        'Empresa no encontrada',
+      );
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+  return provisionTenantAccount(pool, tenantId, actor, input, 'auditor');
 }
 
 /**

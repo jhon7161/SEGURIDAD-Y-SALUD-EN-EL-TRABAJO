@@ -193,6 +193,19 @@ Todas las filas del mapa tienen un componente dedicado. La columna de evidencia 
 - [Riesgo] Crecimiento del alcance → fases explícitas y criterios de aceptación por fase.
 - [Riesgo] 60 componentes pueden duplicar lógica → primitivas compartidas, convención de nombres y prueba de cobertura 1:1 entre códigos y componentes.
 
+## Implementation update (auditoría del Ministerio y guías)
+
+Se añadió un perfil de auditor externo sobre el rol de sistema `auditor`:
+
+- permiso `sst.audit` para escribir únicamente evaluaciones y recomendaciones;
+- `sst.read` para consultar el workspace, la evidencia y el paquete;
+- sin `sst.manage`, por lo que no puede modificar la operación de la empresa;
+- tabla `sst.standard_audits` con RLS, auditor, fecha, resultado, severidad, hallazgos, recomendación, compromiso y estado;
+- panel `/app/sst/auditoria` y evaluación dentro de cada componente;
+- las evaluaciones se incluyen en el workspace y en el paquete Ministerio.
+
+También se generó una guía práctica para los 60 estándares y se reorganizó el componente en pestañas: Guía, Registro y evidencias, Historial, Auditoría y Paquete Ministerio. La guía es orientativa y debe adaptarse a la actividad, el riesgo y la normativa aplicable.
+
 ## Implementation update (entrega de los 60 componentes)
 
 La primera entrega completa la capa de UI y el marco de evidencia:

@@ -7,6 +7,10 @@ import {
   type SstStandardWorkspaceResponse,
 } from '../../api/tenantApi';
 import {
+  auditResultClass,
+  auditResultLabel,
+  auditSeverityLabel,
+  auditStatusLabel,
   escapeHtml,
   formatDate,
   formatDateTime,
@@ -65,6 +69,22 @@ export function StandardMinistryPackage({
             )
             .join('')
         : '<tr><td colspan="4">Sin evidencias firmadas cargadas.</td></tr>';
+    const auditRows =
+      current.audits.length > 0
+        ? current.audits
+            .map(
+              (audit) => `
+                <tr>
+                  <td>${escapeHtml(formatDate(audit.audit_date))}</td>
+                  <td>${escapeHtml(auditResultLabel(audit.result))}</td>
+                  <td>${escapeHtml(audit.auditor_name)} · ${escapeHtml(audit.auditor_entity)}</td>
+                  <td>${escapeHtml(audit.findings)}</td>
+                  <td>${escapeHtml(audit.recommendation)}</td>
+                  <td>${escapeHtml(formatDate(audit.due_date))}</td>
+                </tr>`,
+            )
+            .join('')
+        : '<tr><td colspan="6">Sin evaluaciones de auditoría registradas.</td></tr>';
     const historyRows =
       current.history.length > 0
         ? current.history
@@ -133,6 +153,11 @@ export function StandardMinistryPackage({
   <table>
     <thead><tr><th>Título</th><th>Entidad</th><th>Fecha de firma</th><th>Archivo</th></tr></thead>
     <tbody>${evidenceRows}</tbody>
+  </table>
+  <h2>Evaluaciones de auditoría</h2>
+  <table>
+    <thead><tr><th>Fecha</th><th>Resultado</th><th>Auditor</th><th>Hallazgos</th><th>Recomendación</th><th>Compromiso</th></tr></thead>
+    <tbody>${auditRows}</tbody>
   </table>
   <h2>Trazabilidad</h2>
   <table>
@@ -263,6 +288,54 @@ export function StandardMinistryPackage({
                     <td>{item.entity_name ?? '—'}</td>
                     <td>{formatDate(item.signed_date)}</td>
                     <td>{item.file_name ?? item.file_path}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="table-wrap" tabIndex={0}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Auditoría</th>
+                  <th>Resultado</th>
+                  <th>Hallazgos y recomendación</th>
+                  <th>Compromiso</th>
+                </tr>
+              </thead>
+              <tbody>
+                {current.audits.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="table-empty">
+                      Sin evaluaciones de auditoría registradas.
+                    </td>
+                  </tr>
+                )}
+                {current.audits.map((audit) => (
+                  <tr key={audit.id}>
+                    <td>
+                      <div className="table-primary">{audit.auditor_name}</div>
+                      <div className="table-secondary">
+                        {audit.auditor_entity} · {formatDate(audit.audit_date)}
+                      </div>
+                    </td>
+                    <td>
+                      <span className={auditResultClass(audit.result)}>
+                        {auditResultLabel(audit.result)}
+                      </span>
+                      <div className="table-secondary">
+                        {auditSeverityLabel(audit.severity)} ·{' '}
+                        {auditStatusLabel(audit.status)}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="table-primary">Hallazgos</div>
+                      <p>{audit.findings}</p>
+                      <div className="table-primary">Recomendación</div>
+                      <p>{audit.recommendation}</p>
+                    </td>
+                    <td>{formatDate(audit.due_date)}</td>
                   </tr>
                 ))}
               </tbody>

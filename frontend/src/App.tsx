@@ -27,6 +27,7 @@ import { TenantProfesiogramPage } from './features/tenant/TenantProfesiogramPage
 import { TenantEppPage } from './features/tenant/TenantEppPage';
 import { TenantEppDeliveryPage } from './features/tenant/TenantEppDeliveryPage';
 import { TenantSstStandardsPage } from './features/tenant/TenantSstStandardsPage';
+import { TenantSstAuditPage } from './features/tenant/TenantSstAuditPage';
 import { StandardWorkspacePage } from './features/tenant/sst/StandardWorkspacePage';
 import { TenantSstManagementPage } from './features/tenant/TenantSstManagementPage';
 import { TenantEconomicActivityPage } from './features/tenant/TenantEconomicActivityPage';
@@ -206,6 +207,7 @@ export default function App() {
                 path="sst/autoevaluacion"
                 element={<TenantSelfAssessmentPage />}
               />
+              <Route path="sst/auditoria" element={<TenantSstAuditPage />} />
               <Route path="sst/estandares" element={<TenantSstStandardsPage />} />
               <Route
                 path="sst/estandares/:code"

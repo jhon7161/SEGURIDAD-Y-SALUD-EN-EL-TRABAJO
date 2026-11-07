@@ -32,13 +32,19 @@ test('la autoevaluación enlaza los 60 componentes dedicados', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('renderiza un componente de registro con campos propios', async ({
+test('renderiza un componente de registro con guía y campos propios', async ({
   page,
 }) => {
   await page.goto('/app/sst/estandares/1.1.2');
   await expect(
     page.getByRole('heading', { name: 'Responsabilidades en el SG-SST' }),
   ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('heading', { name: 'Cómo implementar este estándar' }),
+  ).toBeVisible();
+  await expect(page.getByText('Evidencia mínima que debe existir')).toBeVisible();
+
+  await page.getByRole('tab', { name: '2. Registro y evidencias' }).click();
   await expect(
     page.getByRole('heading', { name: 'Evidencia específica del estándar' }),
   ).toBeVisible();
@@ -47,6 +53,8 @@ test('renderiza un componente de registro con campos propios', async ({
       /Niveles, cargos o procesos con responsabilidad asignada/,
     ),
   ).toBeVisible();
+
+  await page.getByRole('tab', { name: '5. Paquete Ministerio' }).click();
   await expect(
     page.getByRole('heading', { name: 'Paquete Ministerio' }),
   ).toBeVisible();
@@ -55,11 +63,13 @@ test('renderiza un componente de registro con campos propios', async ({
 
 for (const special of specialCases) {
   test(`renderiza el componente especial ${special.code}`, async ({ page }) => {
-    await page.goto(`/app/sst/estandares/${special.code}`);
+    await page.goto(`/app/sst/estandares/${special.code}?tab=registro`);
     await expect(
       page.getByRole('heading', { name: special.heading }).first(),
     ).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(special.panel).first()).toBeVisible();
+
+    await page.getByRole('tab', { name: '5. Paquete Ministerio' }).click();
     await expect(
       page.getByRole('heading', { name: 'Paquete Ministerio' }),
     ).toBeVisible();
@@ -67,9 +77,35 @@ for (const special of specialCases) {
   });
 }
 
+test('la empresa consulta la auditoría en modo solo lectura', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/auditoria');
+  await expect(
+    page.getByRole('heading', { name: 'Panel de auditoría del SG-SST' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Estándares evaluados')).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+
+  await page.goto('/app/sst/estandares/1.1.2?tab=auditoria');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Evaluación del auditor del Ministerio',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      'Solo un usuario con el permiso sst.audit puede registrar evaluaciones.',
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Nueva evaluación' }),
+  ).toHaveCount(0);
+});
+
 for (const code of ['1.1.2', '1.1.3', '1.1.5']) {
   test(`accesibilidad WCAG AA del componente ${code}`, async ({ page }) => {
-    await page.goto(`/app/sst/estandares/${code}`);
+    await page.goto(`/app/sst/estandares/${code}?tab=guia`);
     await page.waitForLoadState('networkidle');
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa'])
