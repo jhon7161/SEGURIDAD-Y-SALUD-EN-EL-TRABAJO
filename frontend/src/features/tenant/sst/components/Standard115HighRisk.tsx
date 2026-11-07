@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
+import { Modal } from '../../../../components/Modal';
 import { queryErrorMessage } from '../../../../lib/api';
 import { OpenFileButton } from '../../OpenFileButton';
 import {
@@ -143,8 +144,12 @@ export function Standard115HighRisk({
   const [search, setSearch] = useState('');
   const [riskFilter, setRiskFilter] = useState('');
   const [activityFilter, setActivityFilter] = useState('');
-  const [draft, setDraft] = useState({
-    employee_id: '',
+  const [showAllEmployees, setShowAllEmployees] = useState(false);
+  const [configuring, setConfiguring] = useState<{
+    employeeId: string;
+    workerId: string | null;
+  } | null>(null);
+  const [configDraft, setConfigDraft] = useState({
     critical_activity_code: '',
     risk_level: 'IV',
     start_date: todayIso(),
@@ -164,6 +169,9 @@ export function Standard115HighRisk({
   const canEdit = canManage && workspace.can_edit;
 
   const employees = employeesData?.items ?? [];
+  const activeEmployees = employees.filter(
+    (employee) => employee.employment_status === 'active',
+  );
   const catalog = activitiesData?.catalog ?? [];
   const registered = activitiesData?.registered ?? [];
   const activityOptions =
@@ -229,89 +237,153 @@ export function Standard115HighRisk({
     withMeasurements.length === activeWorkers.length &&
     withPension.length > 0;
 
-  async function addWorker() {
+  const workerByEmployee = new Map(
+    activeWorkers.map((worker) => [worker.employee_id, worker]),
+  );
+  const directory = activeEmployees.filter((employee) => {
+    const worker = workerByEmployee.get(employee.id);
+    const term = search.trim().toLowerCase();
+    if (riskFilter && (!worker || worker.risk_level !== riskFilter)) {
+      return false;
+    }
+    if (
+      activityFilter &&
+      (!worker || worker.critical_activity_code !== activityFilter)
+    ) {
+      return false;
+    }
+    if (!term) return true;
+    const name = `${employee.first_name} ${employee.last_name ?? ''}`.toLowerCase();
+    return (
+      name.includes(term) ||
+      employee.document_number.toLowerCase().includes(term) ||
+      (employee.position_name ?? '').toLowerCase().includes(term) ||
+      (employee.area_name ?? '').toLowerCase().includes(term) ||
+      (worker?.critical_activity_name ?? '').toLowerCase().includes(term)
+    );
+  });
+  const visibleDirectory =
+    search.trim() || showAllEmployees ? directory : directory.slice(0, 25);
+  const configuringEmployee = employees.find(
+    (employee) => employee.id === configuring?.employeeId,
+  );
+  const configuringWorker = configuring?.workerId
+    ? workers.find((worker) => worker.id === configuring.workerId) ?? null
+    : null;
+
+  function activeWorkerFor(employeeId: string): RiskWorker | null {
+    return (
+      workers.find(
+        (worker) => worker.employee_id === employeeId && !worker.end_date,
+      ) ??
+      workers.find((worker) => worker.employee_id === employeeId) ??
+      null
+    );
+  }
+
+  function openWorkerConfig(employeeId: string) {
+    const existing = activeWorkerFor(employeeId);
+    setConfigDraft({
+      critical_activity_code: existing?.critical_activity_code ?? '',
+      risk_level: existing?.risk_level ?? 'IV',
+      start_date: existing?.start_date ?? todayIso(),
+      pension_scheme: existing?.pension_scheme ?? 'Pensión especial',
+      pension_entity: existing?.pension_entity ?? '',
+      notes: existing?.notes ?? '',
+      pension_file: null,
+    });
+    setConfiguring({ employeeId, workerId: existing?.id ?? null });
     setError(null);
     setNotice(null);
+  }
+
+  function focusWorker(workerId: string) {
+    setMeasurementTarget(workerId);
+    window.setTimeout(() => {
+      document
+        .getElementById(`risk-worker-${workerId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 50);
+  }
+
+  async function saveWorkerConfig() {
+    setError(null);
+    setNotice(null);
+    if (!configuring) return;
     const employee = employees.find(
-      (item) => item.id === draft.employee_id,
+      (item) => item.id === configuring.employeeId,
     );
     if (!employee) {
-      setError('Selecciona el trabajador expuesto.');
+      setError('El trabajador no está disponible en el directorio.');
       return;
     }
-    if (!draft.critical_activity_code) {
+    if (!configDraft.critical_activity_code) {
       setError('Selecciona la actividad crítica o el factor de riesgo.');
       return;
     }
-    if (!draft.start_date) {
+    if (!configDraft.start_date) {
       setError('Registra la fecha de inicio de la exposición.');
       return;
     }
-    if (
-      workers.some(
-        (worker) =>
-          worker.employee_id === draft.employee_id &&
-          worker.critical_activity_code === draft.critical_activity_code &&
-          !worker.end_date,
-      )
-    ) {
-      setError(
-        'El trabajador ya está registrado con esa actividad crítica y exposición vigente.',
-      );
-      return;
-    }
     const activity = activityOptions.find(
-      (item) => item.code === draft.critical_activity_code,
+      (item) => item.code === configDraft.critical_activity_code,
     );
     setSaving(true);
     try {
-      let pensionEvidencePath = '';
-      if (draft.pension_file) {
-        pensionEvidencePath = await uploadPdf(draft.pension_file);
+      let pensionEvidencePath =
+        activeWorkerFor(employee.id)?.pension_evidence_path ?? '';
+      if (configDraft.pension_file) {
+        pensionEvidencePath = await uploadPdf(configDraft.pension_file);
         await createEvidence({
           standard_code: '1.1.5',
           title: `Pensión especial · ${employee.first_name} ${employee.last_name ?? ''}`,
-          entity_name: draft.pension_entity || null,
+          entity_name: configDraft.pension_entity || null,
           file_path: pensionEvidencePath,
-          file_name: draft.pension_file.name,
+          file_name: configDraft.pension_file.name,
           signed_date: todayIso(),
-          notes: `Soporte de pensión especial para la actividad ${activity?.name ?? draft.critical_activity_code}.`,
+          notes: `Soporte de pensión especial para la actividad ${activity?.name ?? configDraft.critical_activity_code}.`,
         }).unwrap();
       }
-      const worker: RiskWorker = {
-        id: uid(),
+      const workerId = configuring.workerId ?? uid();
+      const nextWorker: RiskWorker = {
+        id: workerId,
         employee_id: employee.id,
         employee_name: `${employee.first_name} ${employee.last_name ?? ''}`.trim(),
         document_number: employee.document_number,
         position_name: employee.position_name ?? '',
         area_name: employee.area_name ?? '',
-        critical_activity_code: draft.critical_activity_code,
-        critical_activity_name: activity?.name ?? draft.critical_activity_code,
-        risk_level: draft.risk_level,
-        start_date: draft.start_date,
+        critical_activity_code: configDraft.critical_activity_code,
+        critical_activity_name:
+          activity?.name ?? configDraft.critical_activity_code,
+        risk_level: configDraft.risk_level,
+        start_date: configDraft.start_date,
         end_date: '',
-        pension_scheme: draft.pension_scheme,
-        pension_entity: draft.pension_entity,
+        pension_scheme: configDraft.pension_scheme,
+        pension_entity: configDraft.pension_entity,
         pension_evidence_path: pensionEvidencePath,
-        notes: draft.notes,
-        measurements: [],
+        notes: configDraft.notes,
+        measurements: configuring.workerId
+          ? (workers.find((item) => item.id === configuring.workerId)
+              ?.measurements ?? [])
+          : [],
       };
-      setWorkers((current) => [...current, worker]);
-      setMeasurementTarget(worker.id);
-      setDraft((current) => ({
-        ...current,
-        employee_id: '',
-        critical_activity_code: '',
-        pension_entity: '',
-        notes: '',
-        pension_file: null,
-      }));
+      setWorkers((current) => {
+        const index = current.findIndex((item) => item.id === workerId);
+        if (index >= 0) {
+          return current.map((item) =>
+            item.id === workerId ? nextWorker : item,
+          );
+        }
+        return [...current, nextWorker];
+      });
+      setConfiguring(null);
       setNotice(
-        'Trabajador agregado. Registra al menos una medición periódica para completar el estándar.',
+        'Trabajador actualizado. Puedes registrar sus mediciones periódicas o cargar el soporte de pensión.',
       );
+      focusWorker(workerId);
     } catch (err) {
       setError(
-        queryErrorMessage(err, 'No se pudo agregar el trabajador de alto riesgo.'),
+        queryErrorMessage(err, 'No se pudo guardar el trabajador de alto riesgo.'),
       );
     } finally {
       setSaving(false);
@@ -493,12 +565,15 @@ export function Standard115HighRisk({
 
         <div className="standard-risk-summary">
           <div>
-            <span className="stat-label">Trabajadores activos</span>
-            <strong>{activeWorkers.length}</strong>
+            <span className="stat-label">Directorio activo</span>
+            <strong>{activeEmployees.length}</strong>
           </div>
           <div>
-            <span className="stat-label">Con mediciones</span>
-            <strong>{withMeasurements.length}</strong>
+            <span className="stat-label">Marcados alto riesgo</span>
+            <strong>{activeWorkers.length}</strong>
+            <span className="stat-hint">
+              {withMeasurements.length} con mediciones
+            </span>
           </div>
           <div>
             <span className="stat-label">Con pensión especial</span>
@@ -567,159 +642,169 @@ export function Standard115HighRisk({
           </select>
         </div>
 
-        {canEdit && (
-          <div className="standard-add-row">
-            <div className="form-grid form-grid--three">
-              <label className="field">
-                <span>Trabajador *</span>
-                <select
-                  className="input"
-                  value={draft.employee_id}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      employee_id: event.target.value,
-                    }))
-                  }
-                >
-                  <option value="">Selecciona un trabajador</option>
-                  {employees
-                    .filter(
-                      (employee) =>
-                        employee.employment_status === 'active',
-                    )
-                    .map((employee) => (
-                      <option key={employee.id} value={employee.id}>
-                        {employee.first_name} {employee.last_name ?? ''} ·{' '}
-                        {employee.document_number}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label className="field">
-                <span>Actividad crítica *</span>
-                <select
-                  className="input"
-                  value={draft.critical_activity_code}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      critical_activity_code: event.target.value,
-                    }))
-                  }
-                >
-                  <option value="">Selecciona la actividad</option>
-                  {activityOptions.map((activity) => (
-                    <option key={activity.code} value={activity.code}>
-                      {activity.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span>Nivel de riesgo *</span>
-                <select
-                  className="input"
-                  value={draft.risk_level}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      risk_level: event.target.value,
-                    }))
-                  }
-                >
-                  <option value="IV">Riesgo IV</option>
-                  <option value="V">Riesgo V</option>
-                </select>
-              </label>
-              <label className="field">
-                <span>Inicio de la exposición *</span>
-                <input
-                  className="input"
-                  type="date"
-                  value={draft.start_date}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      start_date: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <label className="field">
-                <span>Pensión especial</span>
-                <select
-                  className="input"
-                  value={draft.pension_scheme}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      pension_scheme: event.target.value,
-                    }))
-                  }
-                >
-                  {PENSION_SCHEMES.map((scheme) => (
-                    <option key={scheme} value={scheme}>
-                      {scheme}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span>Entidad de pensión</span>
-                <input
-                  className="input"
-                  value={draft.pension_entity}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      pension_entity: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-            </div>
-            <div className="form-grid form-grid--two">
-              <label className="field">
-                <span>Soporte de pensión especial</span>
-                <input
-                  className="input"
-                  type="file"
-                  accept="application/pdf"
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      pension_file: event.target.files?.[0] ?? null,
-                    }))
-                  }
-                />
-              </label>
-              <label className="field">
-                <span>Notas</span>
-                <input
-                  className="input"
-                  value={draft.notes}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      notes: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-            </div>
-            <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                className="button button--primary button--small"
-                disabled={saving || createEvidenceState.isLoading}
-                onClick={() => void addWorker()}
-              >
-                {saving ? 'Guardando…' : 'Agregar trabajador'}
-              </button>
-            </div>
+        <div className="standard-worker-directory">
+          <div className="form-section-heading">
+            <h4>Directorio de trabajadores activos</h4>
+            <p>
+              Busca al trabajador y marca solo a quienes estén expuestos a una
+              actividad crítica. Desde la misma fila puedes registrar la pensión
+              especial y las mediciones periódicas.
+            </p>
           </div>
-        )}
+          <div className="table-wrap" tabIndex={0}>
+            <table className="data-table data-table--wide">
+              <thead>
+                <tr>
+                  <th>Trabajador</th>
+                  <th>Cargo / área</th>
+                  <th>Alto riesgo</th>
+                  <th>Pensión especial</th>
+                  <th>Mediciones</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleDirectory.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="table-empty">
+                      No hay trabajadores activos con esos filtros.
+                    </td>
+                  </tr>
+                )}
+                {visibleDirectory.map((employee) => {
+                  const worker = workerByEmployee.get(employee.id) ?? null;
+                  const workerExpired = worker?.measurements.some((measurement) =>
+                    isDateExpired(measurement.next_date),
+                  );
+                  const workerSoon = worker?.measurements.some(
+                    (measurement) =>
+                      !isDateExpired(measurement.next_date) &&
+                      isDateSoon(measurement.next_date),
+                  );
+                  return (
+                    <tr key={employee.id}>
+                      <td>
+                        <div className="table-primary">
+                          {employee.first_name} {employee.last_name ?? ''}
+                        </div>
+                        <div className="table-secondary">
+                          {employee.document_number}
+                        </div>
+                      </td>
+                      <td>
+                        <div>{employee.position_name ?? 'Sin cargo'}</div>
+                        <div className="table-secondary">
+                          {employee.area_name ?? 'Sin área'}
+                        </div>
+                      </td>
+                      <td>
+                        {worker ? (
+                          <>
+                            <span className="badge badge--sst">
+                              Riesgo {worker.risk_level}
+                            </span>
+                            <div className="table-secondary">
+                              {worker.critical_activity_name}
+                            </div>
+                          </>
+                        ) : (
+                          <span className="badge badge--self-pending">
+                            No marcado
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        {worker ? (
+                          <>
+                            <span
+                              className={
+                                worker.pension_scheme === 'Pensión especial'
+                                  ? 'badge badge--self-compliant'
+                                  : 'badge badge--self-partial'
+                              }
+                            >
+                              {worker.pension_scheme}
+                            </span>
+                            <div className="table-secondary">
+                              {worker.pension_entity || 'Sin entidad'}
+                            </div>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td>
+                        {worker ? (
+                          <>
+                            <span
+                              className={
+                                workerExpired
+                                  ? 'badge badge--self-non-compliant'
+                                  : workerSoon
+                                    ? 'badge badge--self-partial'
+                                    : 'badge badge--none'
+                              }
+                            >
+                              {worker.measurements.length} registrada(s)
+                            </span>
+                            <div className="table-secondary">
+                              {workerExpired
+                                ? 'Próxima fecha vencida'
+                                : workerSoon
+                                  ? 'Próxima fecha cercana'
+                                  : 'Sin alerta'}
+                            </div>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td>
+                        <div className="row-actions">
+                          {canEdit && (
+                            <button
+                              type="button"
+                              className={
+                                worker
+                                  ? 'button button--ghost button--small'
+                                  : 'button button--primary button--small'
+                              }
+                              onClick={() => openWorkerConfig(employee.id)}
+                            >
+                              {worker ? 'Editar' : 'Marcar alto riesgo'}
+                            </button>
+                          )}
+                          {worker && canEdit && (
+                            <button
+                              type="button"
+                              className="button button--ghost button--small"
+                              onClick={() => focusWorker(worker.id)}
+                            >
+                              Mediciones
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {!search.trim() &&
+            !showAllEmployees &&
+            directory.length > visibleDirectory.length && (
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  onClick={() => setShowAllEmployees(true)}
+                >
+                  Mostrar los {directory.length} trabajadores
+                </button>
+              </div>
+            )}
+        </div>
 
         {filteredWorkers.length === 0 ? (
           <div className="empty-state empty-state--compact">
@@ -1070,6 +1155,198 @@ export function Standard115HighRisk({
         canManage={canManage}
         onChanged={onChanged}
       />
+
+      <Modal
+        open={Boolean(configuring)}
+        title="Configurar trabajador de alto riesgo"
+        eyebrow={
+          configuringEmployee
+            ? `${configuringEmployee.first_name} ${configuringEmployee.last_name ?? ''}`
+            : 'Trabajador'
+        }
+        wide
+        onClose={() => setConfiguring(null)}
+      >
+        {configuringEmployee && (
+          <div className="standard-worker-config">
+            <div className="standard-worker-config__summary">
+              <div>
+                <span className="stat-label">Documento</span>
+                <strong>{configuringEmployee.document_number}</strong>
+              </div>
+              <div>
+                <span className="stat-label">Cargo</span>
+                <strong>{configuringEmployee.position_name ?? 'Sin cargo'}</strong>
+              </div>
+              <div>
+                <span className="stat-label">Área</span>
+                <strong>{configuringEmployee.area_name ?? 'Sin área'}</strong>
+              </div>
+              <div>
+                <span className="stat-label">Sede</span>
+                <strong>{configuringEmployee.site_name}</strong>
+              </div>
+            </div>
+
+            <div className="form-grid form-grid--two">
+              <label className="field">
+                <span>Actividad crítica *</span>
+                <select
+                  className="input"
+                  value={configDraft.critical_activity_code}
+                  onChange={(event) =>
+                    setConfigDraft((current) => ({
+                      ...current,
+                      critical_activity_code: event.target.value,
+                    }))
+                  }
+                >
+                  <option value="">Selecciona la actividad</option>
+                  {activityOptions.map((activity) => (
+                    <option key={activity.code} value={activity.code}>
+                      {activity.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Nivel de riesgo *</span>
+                <select
+                  className="input"
+                  value={configDraft.risk_level}
+                  onChange={(event) =>
+                    setConfigDraft((current) => ({
+                      ...current,
+                      risk_level: event.target.value,
+                    }))
+                  }
+                >
+                  <option value="IV">Riesgo IV</option>
+                  <option value="V">Riesgo V</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Inicio de la exposición *</span>
+                <input
+                  className="input"
+                  type="date"
+                  value={configDraft.start_date}
+                  onChange={(event) =>
+                    setConfigDraft((current) => ({
+                      ...current,
+                      start_date: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Pensión especial</span>
+                <select
+                  className="input"
+                  value={configDraft.pension_scheme}
+                  onChange={(event) =>
+                    setConfigDraft((current) => ({
+                      ...current,
+                      pension_scheme: event.target.value,
+                    }))
+                  }
+                >
+                  {PENSION_SCHEMES.map((scheme) => (
+                    <option key={scheme} value={scheme}>
+                      {scheme}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Entidad de pensión</span>
+                <input
+                  className="input"
+                  value={configDraft.pension_entity}
+                  onChange={(event) =>
+                    setConfigDraft((current) => ({
+                      ...current,
+                      pension_entity: event.target.value,
+                    }))
+                  }
+                  placeholder="Ej.: Colpensiones, fondo privado o entidad"
+                />
+              </label>
+              <label className="field">
+                <span>Soporte de pensión especial</span>
+                <input
+                  className="input"
+                  type="file"
+                  accept="application/pdf"
+                  onChange={(event) =>
+                    setConfigDraft((current) => ({
+                      ...current,
+                      pension_file: event.target.files?.[0] ?? null,
+                    }))
+                  }
+                />
+              </label>
+            </div>
+
+            <label className="field">
+              <span>Notas</span>
+              <textarea
+                className="input"
+                rows={2}
+                value={configDraft.notes}
+                onChange={(event) =>
+                  setConfigDraft((current) => ({
+                    ...current,
+                    notes: event.target.value,
+                  }))
+                }
+                placeholder="Ej.: pensión especial aprobada, soporte pendiente, observaciones del caso."
+              />
+            </label>
+
+            {configuringWorker && (
+              <div className="standard-worker-config__current">
+                <span className="table-secondary">
+                  Este trabajador ya tiene{' '}
+                  {configuringWorker.measurements.length} medición(es)
+                  registrada(s) y pensión {configuringWorker.pension_scheme}.
+                </span>
+                {configuringWorker.pension_evidence_path && (
+                  <OpenFileButton
+                    bucket="sst-evidence"
+                    path={configuringWorker.pension_evidence_path}
+                    label="Abrir soporte de pensión"
+                  />
+                )}
+              </div>
+            )}
+
+            <div className="standard-form-footer">
+              <span className="table-secondary">
+                Después de guardar, registra al menos una medición periódica.
+              </span>
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  onClick={() => setConfiguring(null)}
+                  disabled={saving}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="button button--primary"
+                  onClick={() => void saveWorkerConfig()}
+                  disabled={saving || createEvidenceState.isLoading}
+                >
+                  {saving ? 'Guardando…' : 'Guardar trabajador'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
     </>
   );
 }

@@ -77,6 +77,43 @@ for (const special of specialCases) {
   });
 }
 
+test('1.1.5 lista trabajadores activos y configura alto riesgo desde la fila', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/estandares/1.1.5?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Trabajadores de alto riesgo y pensión especial',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('heading', {
+      name: 'Directorio de trabajadores activos',
+    }),
+  ).toBeVisible();
+
+  const action = page
+    .getByRole('button', { name: /Marcar alto riesgo|Editar/ })
+    .first();
+  await expect(action).toBeVisible();
+  await action.click();
+  await expect(
+    page.getByRole('dialog').getByRole('heading', {
+      name: 'Configurar trabajador de alto riesgo',
+    }),
+  ).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Actividad crítica *')).toBeVisible();
+  await expect(
+    dialog.getByRole('combobox', { name: /Pensión especial/ }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).last().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('la empresa consulta la auditoría en modo solo lectura', async ({
   page,
 }) => {

@@ -25,8 +25,9 @@ la prueba de cobertura. El perfil de auditor se documenta en
 - **1.1.3 Asignación de recursos** (`resources`): rubros aprobados, ejecutados y
   comprometidos, proyección de EPP desde la matriz por cargo y trabajadores
   activos.
-- **1.1.5 Trabajadores de alto riesgo** (`high_risk`): exposición a actividades
-  críticas, pensión especial, mediciones periódicas y alertas de vencimiento.
+- **1.1.5 Trabajadores de alto riesgo** (`high_risk`): directorio de trabajadores
+  activos para marcar el alto riesgo, registrar pensión especial y cargar
+  mediciones periódicas con alertas de vencimiento.
 
 La definición de los 60 componentes vive en
 `sst.standard_workspace_definitions`. El frontend la replica en
