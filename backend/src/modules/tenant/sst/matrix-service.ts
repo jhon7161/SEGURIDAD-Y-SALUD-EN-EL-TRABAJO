@@ -198,6 +198,7 @@ function normalizeRows(rows: MatrixRow[]): MatrixRow[] {
     id: row.id ?? randomUUID(),
     cells: row.cells ?? {},
     source_ref: row.source_ref ?? null,
+    attachment: row.attachment ?? null,
   }));
 }
 

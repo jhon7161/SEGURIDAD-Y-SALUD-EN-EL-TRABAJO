@@ -26,9 +26,15 @@ Después de crearla, la matriz se edita como una hoja de cálculo:
 - **+ Fila** y **+ Columna**;
 - editar el nombre, tipo, ancho, opciones o fórmula de una columna;
 - mover columnas a la izquierda o a la derecha;
+- subir **un PDF por fila** con el soporte de la actividad realizada, abrirlo o
+  quitarlo desde la columna **PDF actividad**;
 - eliminar filas o columnas con confirmación;
 - exportar a CSV compatible con Excel;
 - guardar los cambios de forma explícita.
+
+El PDF de la fila se sube al bucket `sst-evidence` y se guarda en la fila como
+`attachment: { path, name, uploaded_at }`. No reemplaza la evidencia firmada del
+estándar; es el soporte puntual de esa actividad o registro.
 
 Los cambios no guardados muestran la etiqueta **Sin guardar** y la aplicación
 advierte antes de cerrar la pestaña.

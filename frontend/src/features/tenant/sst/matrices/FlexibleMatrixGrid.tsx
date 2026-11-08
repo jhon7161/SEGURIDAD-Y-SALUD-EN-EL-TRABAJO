@@ -3,13 +3,17 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
   type ReactNode,
 } from 'react';
 import type {
+  SstMatrixAttachment,
   SstMatrixCell,
   SstMatrixColumn,
   SstMatrixRow,
+  StorageBucket,
 } from '../../../api/tenantApi';
+import { OpenFileButton } from '../../OpenFileButton';
 import {
   MATRIX_TYPE_LABELS,
   emptyRow,
@@ -25,6 +29,8 @@ interface FlexibleMatrixGridProps {
   onEditColumn: (column: SstMatrixColumn) => void;
   readOnly?: boolean;
   renderRowActions?: (row: SstMatrixRow, rowIndex: number) => ReactNode;
+  onUploadAttachment?: (file: File) => Promise<SstMatrixAttachment>;
+  attachmentBucket?: StorageBucket;
 }
 
 interface CellInputProps {
@@ -146,7 +152,14 @@ interface MatrixRowViewProps {
   columns: SstMatrixColumn[];
   readOnly: boolean;
   renderRowActions?: (row: SstMatrixRow, rowIndex: number) => ReactNode;
-  onCellChange: (
+  attachmentBucket: StorageBucket;
+  uploading: boolean;
+  attachmentError?: string;
+  onUploadAttachment?: (
+    row: SstMatrixRow,
+    file: File,
+  ) => Promise<void>;
+  onRemoveAttachment: (row: SstMatrixRow) => void;  onCellChange: (
     rowId: string,
     columnKey: string,
     value: SstMatrixCell,
@@ -160,6 +173,11 @@ const MatrixRowView = memo(function MatrixRowView({
   columns,
   readOnly,
   renderRowActions,
+  attachmentBucket,
+  uploading,
+  attachmentError,
+  onUploadAttachment,
+  onRemoveAttachment,
   onCellChange,
   onRemove,
 }: MatrixRowViewProps) {
@@ -204,6 +222,48 @@ const MatrixRowView = memo(function MatrixRowView({
           </td>
         );
       })}
+      <td className="flex-matrix__attachment">
+        {row.attachment ? (
+          <div className="matrix-attachment">
+            <OpenFileButton
+              bucket={attachmentBucket}
+              path={row.attachment.path}
+              label="Ver PDF"
+            />
+            {!readOnly && (
+              <button
+                type="button"
+                className="flex-matrix__icon flex-matrix__icon--danger"
+                title="Quitar PDF"
+                aria-label={`Quitar PDF de la fila ${rowIndex + 1}`}
+                onClick={() => onRemoveAttachment(row)}
+              >
+                ×
+              </button>
+            )}
+          </div>
+        ) : readOnly || !onUploadAttachment ? (
+          <span className="table-secondary">—</span>
+        ) : (
+          <label className="matrix-attachment__upload">
+            <input
+              type="file"
+              accept="application/pdf"
+              disabled={uploading}
+              aria-label={`Subir PDF de la actividad de la fila ${rowIndex + 1}`}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (file) void onUploadAttachment(row, file);
+              }}
+            />
+            <span>{uploading ? 'Subiendo…' : 'Subir PDF'}</span>
+          </label>
+        )}
+        {attachmentError && (
+          <span className="flex-matrix__error">{attachmentError}</span>
+        )}
+      </td>
       {!readOnly && (
         <td className="flex-matrix__row-actions">
           {renderRowActions?.(row, rowIndex)}
@@ -230,8 +290,14 @@ export function FlexibleMatrixGrid({
   onEditColumn,
   readOnly = false,
   renderRowActions,
+  onUploadAttachment,
+  attachmentBucket = 'sst-evidence',
 }: FlexibleMatrixGridProps) {
   const stateRef = useRef({ columns, rows });
+  const [uploadingRowId, setUploadingRowId] = useState<string | null>(null);
+  const [attachmentErrors, setAttachmentErrors] = useState<
+    Record<string, string>
+  >({});
 
   useEffect(() => {
     stateRef.current = { columns, rows };
@@ -261,6 +327,19 @@ export function FlexibleMatrixGrid({
       onChange(
         current.columns,
         current.rows.filter((item) => item.id !== row.id),
+      );
+    },
+    [onChange],
+  );
+
+  const updateAttachment = useCallback(
+    (rowId: string, attachment: SstMatrixAttachment | null) => {
+      const current = stateRef.current;
+      onChange(
+        current.columns,
+        current.rows.map((row) =>
+          row.id === rowId ? { ...row, attachment } : row,
+        ),
       );
     },
     [onChange],
@@ -304,6 +383,45 @@ export function FlexibleMatrixGrid({
         return { ...row, cells };
       }),
     );
+  }
+
+  const handleUploadAttachment = useCallback(
+    async (row: SstMatrixRow, file: File) => {
+      if (!onUploadAttachment) return;
+      if (file.type !== 'application/pdf') {
+        setAttachmentErrors((current) => ({
+          ...current,
+          [row.id]: 'El archivo debe ser un PDF.',
+        }));
+        return;
+      }
+      setAttachmentErrors((current) => {
+        const next = { ...current };
+        delete next[row.id];
+        return next;
+      });
+      setUploadingRowId(row.id);
+      try {
+        const attachment = await onUploadAttachment(file);
+        updateAttachment(row.id, attachment);
+      } catch (error) {
+        setAttachmentErrors((current) => ({
+          ...current,
+          [row.id]:
+            error instanceof Error
+              ? error.message
+              : 'No se pudo subir el PDF.',
+        }));
+      } finally {
+        setUploadingRowId(null);
+      }
+    },
+    [onUploadAttachment, updateAttachment],
+  );
+
+  function handleRemoveAttachment(row: SstMatrixRow) {
+    if (!window.confirm('¿Quitar el PDF de esta fila?')) return;
+    updateAttachment(row.id, null);
   }
 
   return (
@@ -399,6 +517,9 @@ export function FlexibleMatrixGrid({
                   </div>
                 </th>
               ))}
+              <th className="flex-matrix__attachment" scope="col">
+                PDF actividad
+              </th>
               {!readOnly && (
                 <th className="flex-matrix__row-actions" scope="col">
                   <button
@@ -419,7 +540,7 @@ export function FlexibleMatrixGrid({
               <tr>
                 <td
                   className="flex-matrix__empty"
-                  colSpan={columns.length + (readOnly ? 1 : 2)}
+                  colSpan={columns.length + (readOnly ? 2 : 3)}
                 >
                   {readOnly
                     ? 'La matriz no tiene filas.'
@@ -435,6 +556,13 @@ export function FlexibleMatrixGrid({
                 columns={columns}
                 readOnly={readOnly}
                 renderRowActions={renderRowActions}
+                attachmentBucket={attachmentBucket}
+                uploading={uploadingRowId === row.id}
+                attachmentError={attachmentErrors[row.id]}
+                onUploadAttachment={
+                  onUploadAttachment ? handleUploadAttachment : undefined
+                }
+                onRemoveAttachment={handleRemoveAttachment}
                 onCellChange={updateCell}
                 onRemove={removeRow}
               />

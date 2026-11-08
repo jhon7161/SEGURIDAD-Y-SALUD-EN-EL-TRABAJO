@@ -451,6 +451,41 @@ test('los estándares convertidos a matriz renderizan sin errores', async ({
   }
 });
 
+test('una fila de matriz permite subir y conservar el PDF de la actividad', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/estandares/2.2.1?tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Objetivos del SG-SST' }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+
+  const fileInput = page.getByLabel(
+    'Subir PDF de la actividad de la fila 1',
+  );
+  await fileInput.setInputFiles({
+    name: 'actividad-objetivo.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF'),
+  });
+  await expect(
+    page.getByRole('button', { name: 'Ver PDF' }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole('button', { name: 'Guardar avance' }).click();
+  await expect(page.getByText('Avance de la matriz guardado.')).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Ver PDF' }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByLabel('Quitar PDF de la fila 1').click();
+  await page.getByRole('button', { name: 'Guardar avance' }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Ver PDF' })).toHaveCount(0);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('3.3.1 toma las horas del cuadro de turnos para el indicador', async ({
   page,
 }) => {

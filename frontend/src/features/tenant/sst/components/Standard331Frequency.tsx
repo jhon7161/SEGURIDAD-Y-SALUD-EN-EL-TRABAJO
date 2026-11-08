@@ -14,6 +14,7 @@ import {
 import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { getStandardMatrixTemplate } from '../standardMatrixTemplates';
+import { useStandardEvidenceUpload } from '../useStandardEvidenceUpload';
 import { useStandardRecordForm } from '../useStandardRecordForm';
 
 function currentMonth(): string {
@@ -50,6 +51,7 @@ export function Standard331Frequency({
 }: StandardComponentProps) {
   const template = getStandardMatrixTemplate('3.3.1');
   const form = useStandardRecordForm(workspace, onChanged);
+  const { uploadPdf } = useStandardEvidenceUpload();
   const [columns, setColumns] = useState<SstMatrixColumn[]>(
     () => (template ? matrixFromPayload(form.payload, template).columns : []),
   );
@@ -162,6 +164,18 @@ export function Standard331Frequency({
     setEditingColumn(null);
     setDirty(true);
   }
+
+  const uploadAttachment = useCallback(
+    async (file: File) => {
+      const path = await uploadPdf(file);
+      return {
+        path,
+        name: file.name,
+        uploaded_at: new Date().toISOString(),
+      };
+    },
+    [uploadPdf],
+  );
 
   async function save(complete: boolean) {
     setError(null);
@@ -342,6 +356,7 @@ export function Standard331Frequency({
             setColumnDialogOpen(true);
           }}
           readOnly={!canEdit}
+          onUploadAttachment={canEdit ? uploadAttachment : undefined}
         />
       </section>
 

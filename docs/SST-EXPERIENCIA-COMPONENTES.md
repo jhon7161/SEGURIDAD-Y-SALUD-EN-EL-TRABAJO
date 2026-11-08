@@ -80,6 +80,10 @@ seguimiento. Los otros 11 componentes son especializados, usan tableros propios
 o conservan el buscador de participantes: 1.1.1, 1.1.2, 1.1.3, 1.1.4, 1.1.5,
 1.2.2, 2.1.1, 3.1.1, 3.1.4, 3.1.6 y 4.1.2.
 
+Cada fila tiene una columna **PDF actividad** para subir el soporte de la
+actividad realizada, abrirlo o reemplazarlo. El archivo queda en
+`sst-evidence` y se conserva al guardar y recargar la matriz.
+
 Las plantillas incluyen, entre otras:
 
 - recursos y comités: 1.1.6, 1.1.7, 1.1.8, 1.2.1, 1.2.3;
@@ -117,4 +121,4 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **123/123**;
-- E2E + Axe: **53/53**.
+- E2E + Axe: **54/54**.

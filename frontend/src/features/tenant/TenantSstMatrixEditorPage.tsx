@@ -13,6 +13,7 @@ import {
 import { FlexibleMatrixGrid } from './sst/matrices/FlexibleMatrixGrid';
 import { MatrixColumnDialog } from './sst/matrices/MatrixColumnDialog';
 import { downloadMatrixCsv } from './sst/matrices/matrixUtils';
+import { useStandardEvidenceUpload } from './sst/useStandardEvidenceUpload';
 
 export function TenantSstMatrixEditorPage() {
   const { id } = useParams<{ id: string }>();
@@ -26,6 +27,7 @@ export function TenantSstMatrixEditorPage() {
   });
   const [updateMatrix, updateState] = useUpdateSstMatrixMutation();
   const [deleteMatrix, deleteState] = useDeleteSstMatrixMutation();
+  const { uploadPdf } = useStandardEvidenceUpload();
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -108,9 +110,20 @@ export function TenantSstMatrixEditorPage() {
     markChanged();
   }
 
+  const uploadAttachment = useCallback(
+    async (file: File) => {
+      const path = await uploadPdf(file);
+      return {
+        path,
+        name: file.name,
+        uploaded_at: new Date().toISOString(),
+      };
+    },
+    [uploadPdf],
+  );
+
   async function save() {
-    if (!id) return;
-    setError(null);
+    if (!id) return;    setError(null);
     setNotice(null);
     if (name.trim().length < 3) {
       setError('El nombre de la matriz debe tener al menos 3 caracteres.');
@@ -282,6 +295,7 @@ export function TenantSstMatrixEditorPage() {
           onAddColumn={openAddColumn}
           onEditColumn={openEditColumn}
           readOnly={readOnly}
+          onUploadAttachment={readOnly ? undefined : uploadAttachment}
         />
       </div>
 

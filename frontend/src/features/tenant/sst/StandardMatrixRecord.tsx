@@ -11,6 +11,7 @@ import type { StandardComponentProps } from './standardComponentTypes';
 import type { StandardMatrixTemplate } from './standardMatrixTemplates';
 import { templateRows } from './standardMatrixTemplates';
 import { StandardSupportPanels } from './StandardSupportPanels';
+import { useStandardEvidenceUpload } from './useStandardEvidenceUpload';
 import { useStandardRecordForm } from './useStandardRecordForm';
 
 interface StandardMatrixRecordProps extends StandardComponentProps {
@@ -45,6 +46,7 @@ export function StandardMatrixRecord({
   renderRowActions,
 }: StandardMatrixRecordProps) {
   const form = useStandardRecordForm(workspace, onChanged);
+  const { uploadPdf } = useStandardEvidenceUpload();
   const [columns, setColumns] = useState<SstMatrixColumn[]>(
     () => matrixFromPayload(form.payload, template).columns,
   );
@@ -111,6 +113,18 @@ export function StandardMatrixRecord({
     setEditingColumn(null);
     setDirty(true);
   }
+
+  const uploadAttachment = useCallback(
+    async (file: File) => {
+      const path = await uploadPdf(file);
+      return {
+        path,
+        name: file.name,
+        uploaded_at: new Date().toISOString(),
+      };
+    },
+    [uploadPdf],
+  );
 
   async function save(complete: boolean) {
     setError(null);
@@ -241,6 +255,7 @@ export function StandardMatrixRecord({
           }}
           readOnly={!canEdit}
           renderRowActions={renderRowActions}
+          onUploadAttachment={canEdit ? uploadAttachment : undefined}
         />
 
         {footerContent}

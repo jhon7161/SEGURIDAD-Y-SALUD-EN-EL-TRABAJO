@@ -157,7 +157,7 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **123/123**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **53/53**, incluidos los escenarios de componentes, auditoría,
+- E2E completa: **54/54**, incluidos los escenarios de componentes, auditoría,
   buscadores de personas y usuarios, y Axe sin violaciones `serious` o
   `critical`;
 - typecheck y build de backend y frontend correctos.
@@ -193,6 +193,10 @@ Cada columna puede ser texto, texto largo, número, moneda, porcentaje, fecha,
 lista de opciones, sí/no o fórmula. Las fórmulas usan referencias como
 `{probabilidad} * {consecuencia}` y se calculan en el navegador con una
 validación que solo admite números y operaciones aritméticas.
+
+Cada fila incluye una columna **PDF actividad** para cargar el soporte de la
+actividad realizada. El PDF se guarda en `sst-evidence` y se referencia en la
+fila como `attachment`, por lo que se conserva al guardar y recargar.
 
 Los datos se guardan en `sst.custom_matrices` como columnas y filas JSONB, con
 RLS por empresa, borrado lógico y auditoría de cambios. La Matriz GTC 45

@@ -79,7 +79,7 @@ export function emptyRow(columns: SstMatrixColumn[]): SstMatrixRow {
   for (const column of columns) {
     cells[column.key] = column.type === 'checkbox' ? false : null;
   }
-  return { id: newMatrixRowId(), cells, source_ref: null };
+  return { id: newMatrixRowId(), cells, source_ref: null, attachment: null };
 }
 
 export function cellNumber(value: SstMatrixCell): number {

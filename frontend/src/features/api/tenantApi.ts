@@ -3843,10 +3843,17 @@ export interface SstMatrixColumn {
 
 export type SstMatrixCell = string | number | boolean | null;
 
+export interface SstMatrixAttachment {
+  path: string;
+  name: string;
+  uploaded_at?: string | null;
+}
+
 export interface SstMatrixRow {
   id: string;
   cells: Record<string, SstMatrixCell>;
   source_ref?: string | null;
+  attachment?: SstMatrixAttachment | null;
 }
 
 export interface SstMatrixSummary {

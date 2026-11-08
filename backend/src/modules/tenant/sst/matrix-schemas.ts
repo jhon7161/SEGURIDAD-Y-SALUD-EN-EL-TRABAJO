@@ -63,10 +63,17 @@ const cellValueSchema = z.union([
   z.null(),
 ]);
 
+export const matrixAttachmentSchema = z.object({
+  path: z.string().trim().min(1).max(600),
+  name: z.string().trim().min(1).max(255),
+  uploaded_at: z.string().trim().max(40).optional().nullable(),
+});
+
 export const matrixRowSchema = z.object({
   id: z.string().uuid().optional(),
   cells: z.record(z.string(), cellValueSchema).default({}),
   source_ref: z.string().trim().max(200).nullable().optional(),
+  attachment: matrixAttachmentSchema.nullable().optional(),
 });
 
 export type MatrixRow = z.infer<typeof matrixRowSchema>;
