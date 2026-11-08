@@ -123,6 +123,11 @@ interface NavGroup {
                     end: false,
                   },
                   {
+                    to: '/app/politica-sst',
+                    label: 'Política SST',
+                    end: false,
+                  },
+                  {
                     to: '/app/comites',
                     label: 'Comités y elecciones',
                     end: false,
@@ -176,14 +181,7 @@ interface NavGroup {
               {
                 id: 'principal',
                 label: 'Principal',
-                items: [
-                  { to: '/app', label: 'Resumen', end: true },
-                  {
-                    to: '/app/politica-sst',
-                    label: 'Política SST',
-                    end: false,
-                  },
-                ],
+                items: [{ to: '/app', label: 'Resumen', end: true }],
               },
             ]
           : []),
@@ -254,15 +252,6 @@ interface NavGroup {
                   },
                 ]
               : []),
-            ...(canSeeSociodemographic
-              ? [
-                  {
-                    to: '/app/perfil-sociodemografico',
-                    label: 'Perfil sociodemográfico',
-                    end: false,
-                  },
-                ]
-              : []),
             ...(canSeeStability
               ? [
                   {
@@ -329,53 +318,20 @@ interface NavGroup {
           ],
         },
         {
-          id: 'sst_management',
-          label: 'SST · Gestión',
+          id: 'sst_direction',
+          label: 'SST · Dirección',
           items: [
             ...(hasPermission('sst.read')
               ? [
+                  { to: '/app/sst', label: 'Tablero SST', end: true },
+                  {
+                    to: '/app/politica-sst',
+                    label: 'Política SST',
+                    end: false,
+                  },
                   {
                     to: '/app/sst/actividad-economica',
                     label: 'Actividad económica',
-                    end: false,
-                  },
-                  {
-                    to: '/app/sst/auditoria',
-                    label: 'Auditoría Ministerio',
-                    end: false,
-                  },
-                  {
-                    to: '/app/sst/autoevaluacion',
-                    label: 'Autoevaluación',
-                    end: false,
-                  },
-                  {
-                    to: '/app/sst/estandares',
-                    label: 'Estándares y responsables',
-                    end: false,
-                  },
-                  {
-                    to: '/app/sst/gestion',
-                    label: 'Planes y mejora',
-                    end: false,
-                  },
-                  {
-                    to: '/app/comites',
-                    label: 'Comités y elecciones',
-                    end: false,
-                  },
-                  {
-                    to: '/app/sst/emergencias',
-                    label: 'Plan de emergencias',
-                    end: false,
-                  },
-                ]
-              : []),
-            ...(hasPermission('sst.manage')
-              ? [
-                  {
-                    to: '/app/sst/induccion',
-                    label: 'Inducción y reinducción',
                     end: false,
                   },
                 ]
@@ -383,8 +339,8 @@ interface NavGroup {
           ],
         },
         {
-          id: 'sst_operation',
-          label: 'SST · Operación',
+          id: 'sst_risks',
+          label: 'SST · Riesgos y controles',
           items: [
             ...(hasPermission('sst.read')
               ? [
@@ -399,10 +355,74 @@ interface NavGroup {
                     end: false,
                   },
                   {
+                    to: '/app/higiene',
+                    label: 'Higiene ocupacional',
+                    end: false,
+                  },
+                ]
+              : []),
+          ],
+        },
+        {
+          id: 'sst_people',
+          label: 'SST · Personas y cultura',
+          items: [
+            ...(hasPermission('sst.manage')
+              ? [
+                  {
+                    to: '/app/sst/induccion',
+                    label: 'Inducción y reinducción',
+                    end: false,
+                  },
+                ]
+              : []),
+            ...(hasPermission('sst.read')
+              ? [
+                  {
+                    to: '/app/comites',
+                    label: 'Comités y elecciones',
+                    end: false,
+                  },
+                ]
+              : []),
+          ],
+        },
+        {
+          id: 'sst_health',
+          label: 'SST · Salud ocupacional',
+          items: [
+            ...(canSeeSociodemographic
+              ? [
+                  {
+                    to: '/app/perfil-sociodemografico',
+                    label: 'Perfil sociodemográfico',
+                    end: false,
+                  },
+                ]
+              : []),
+            ...(hasPermission('sst.read')
+              ? [
+                  {
                     to: '/app/sst/profesiograma',
                     label: 'Profesiograma',
                     end: false,
                   },
+                  { to: '/app/emo', label: 'Exámenes EMO', end: false },
+                  {
+                    to: '/app/reubicaciones',
+                    label: 'Reubicación laboral',
+                    end: false,
+                  },
+                ]
+              : []),
+          ],
+        },
+        {
+          id: 'sst_operations',
+          label: 'SST · Operación y contratistas',
+          items: [
+            ...(hasPermission('sst.read')
+              ? [
                   {
                     to: '/app/sst/epp',
                     label: 'EPP e inventario',
@@ -413,19 +433,59 @@ interface NavGroup {
                     label: 'Entrega de EPP',
                     end: false,
                   },
+                ]
+              : []),
+          ],
+        },
+        {
+          id: 'sst_emergency',
+          label: 'SST · Emergencias',
+          items: [
+            ...(hasPermission('sst.read')
+              ? [
                   {
-                    to: '/app/emo',
-                    label: 'Exámenes EMO',
+                    to: '/app/sst/emergencias',
+                    label: 'Plan de emergencias',
+                    end: false,
+                  },
+                ]
+              : []),
+          ],
+        },
+        {
+          id: 'sst_compliance',
+          label: 'SST · Cumplimiento y auditoría',
+          items: [
+            ...(hasPermission('sst.read')
+              ? [
+                  {
+                    to: '/app/sst/autoevaluacion',
+                    label: 'Autoevaluación',
                     end: false,
                   },
                   {
-                    to: '/app/reubicaciones',
-                    label: 'Reubicación laboral',
+                    to: '/app/sst/estandares',
+                    label: 'Estándares y responsabilidades 0312',
                     end: false,
                   },
                   {
-                    to: '/app/higiene',
-                    label: 'Higiene ocupacional',
+                    to: '/app/sst/auditoria',
+                    label: 'Auditoría Ministerio',
+                    end: false,
+                  },
+                ]
+              : []),
+          ],
+        },
+        {
+          id: 'sst_improvement',
+          label: 'SST · Mejora',
+          items: [
+            ...(hasPermission('sst.read')
+              ? [
+                  {
+                    to: '/app/sst/gestion',
+                    label: 'Planes y mejora',
                     end: false,
                   },
                 ]

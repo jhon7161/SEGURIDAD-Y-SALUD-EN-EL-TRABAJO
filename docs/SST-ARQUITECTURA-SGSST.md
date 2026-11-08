@@ -1,0 +1,105 @@
+# Arquitectura profesional del SG-SST
+
+## 1. Principio
+
+La Resolución 0312 de 2019 es un **instrumento de evaluación**, no un modelo
+de operación. Los 60 estándares sirven para verificar cumplimiento, pero el
+SG-SST se organiza por **procesos y ciclos de gestión**.
+
+Regla de diseño:
+
+> Primero el proceso, después el estándar.
+
+Cada dominio debe tener dueño, documentos, riesgos, controles, indicadores,
+evidencias y acciones de mejora. Los estándares son la capa de verificación.
+
+## 2. Dominios del SG-SST
+
+| Dominio | Propósito | Incluye |
+| --- | --- | --- |
+| Dirección y gobierno | Definir el rumbo, roles y recursos | Política, objetivos, responsabilidades, recursos, plan anual, rendición de cuentas |
+| Riesgos y controles | Identificar, valorar y controlar | GTC 45, metodología, peligros, controles, cambios, compras, contratistas, mediciones |
+| Personas y cultura | Lograr adopción y participación | Inducción, reinducción, capacitación, comités, comunicación, auto reporte |
+| Salud ocupacional | Proteger la salud de los trabajadores | Caracterización, profesiograma, EMO, restricciones, custodia, vigilancia, ausentismo |
+| Operación y contratistas | Ejecutar controles en el día a día | EPP, entregas, inspecciones, mantenimiento, residuos, saneamiento |
+| Emergencias | Preparar la respuesta | Plan de emergencias, brigada, simulacros |
+| Cumplimiento y auditoría | Verificar el deber ser | Matriz legal, archivo, autoevaluación, estándares 0312, auditoría del Ministerio |
+| Mejora | Convertir hallazgos en cambios | Acciones correctivas, preventivas, plan de mejora, revisión por la dirección |
+
+## 3. Arquitectura documental
+
+```text
+Manual del SG-SST
+  Políticas y objetivos
+    Procedimientos
+      Instructivos, protocolos y fichas
+        Matrices y formatos
+          Registros y evidencias
+```
+
+Cada documento debe tener código, versión, fecha, responsable, proceso, estado
+y evidencia asociada.
+
+## 4. Arquitectura de datos
+
+- **Datos maestros:** empresa, sedes, áreas, cargos, trabajadores, contratistas,
+  proveedores, peligros y requisitos legales.
+- **Matrices:** riesgos, legal, EPP, profesiograma, plan de trabajo e
+  indicadores.
+- **Transacciones:** capacitaciones, inducciones, exámenes, inspecciones,
+  mantenimientos, entregas, incidentes, actas y acciones.
+- **Evidencias:** PDFs firmados y soportes por actividad.
+- **Analítica:** indicadores, alertas, vencimientos y tableros.
+- **Trazabilidad:** historial de cambios, responsables, fechas y auditoría.
+
+## 5. Navegación en la aplicación
+
+La aplicación ahora abre el SG-SST en **SST → Dirección → Tablero SST**
+(`/app/sst`), con métricas y accesos por dominio.
+
+Grupos del menú:
+
+1. **SST · Dirección:** Tablero SST, Política SST, Actividad económica.
+2. **SST · Riesgos y controles:** Matriz GTC 45, Matrices flexibles, Higiene
+   ocupacional.
+3. **SST · Personas y cultura:** Inducción y reinducción, Comités y elecciones.
+4. **SST · Salud ocupacional:** Perfil sociodemográfico, Profesiograma, EMO,
+   Reubicación laboral.
+5. **SST · Operación y contratistas:** EPP e inventario, Entrega de EPP.
+6. **SST · Emergencias:** Plan de emergencias.
+7. **SST · Cumplimiento y auditoría:** Autoevaluación, Estándares y
+   responsabilidades 0312, Auditoría Ministerio.
+8. **SST · Mejora:** Planes y mejora.
+
+La vista **Estándares y responsabilidades 0312** conserva los 60 componentes y
+sus evidencias. Ya no es el menú principal: es la capa de verificación.
+
+## 6. Correspondencia con los 60 estándares
+
+| Dominio | Estándares |
+| --- | --- |
+| Dirección y gobierno | 1.1.1, 1.1.2, 1.1.3, 1.1.4, 1.2.3, 2.1.1, 2.2.1, 2.4.1, 2.6.1, 6.1.3 |
+| Riesgos y controles | 2.3.1, 2.9.1, 2.10.1, 2.11.1, 4.1.1–4.1.4, 4.2.1–4.2.6 |
+| Personas y cultura | 1.1.6, 1.1.7, 1.1.8, 1.2.1, 1.2.2, 2.8.1, 3.1.7, 4.1.2 |
+| Salud ocupacional | 1.1.5, 3.1.1–3.1.9, 3.2.1–3.2.3, 3.3.1–3.3.6 |
+| Operación y contratistas | 3.1.8, 3.1.9, 4.2.3–4.2.6, 5.1.1, 5.1.2 |
+| Emergencias | 5.1.1, 5.1.2 |
+| Cumplimiento y auditoría | 2.5.1, 2.7.1, 6.1.1, 6.1.2, 6.1.4 |
+| Mejora | 7.1.1–7.1.4 |
+
+Algunos estándares aparecen en más de un dominio porque son transversales; el
+dueño principal se define en la matriz de responsabilidades.
+
+## 7. Cómo se evalúa
+
+No se evalúa “si el menú tiene 60 códigos”. Se evalúa:
+
+- ¿Cada proceso tiene dueño y documento?
+- ¿Cada riesgo tiene control y evidencia?
+- ¿Cada trabajador tiene inducción, EPP y EMO según aplique?
+- ¿Cada comité tiene actas y participación?
+- ¿Cada hallazgo tiene acción, responsable y verificación?
+- ¿Cada estándar 0312 está cubierto por un proceso y una evidencia?
+
+La vista 0312 responde la última pregunta. El tablero y los dominios responden
+las anteriores.

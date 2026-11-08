@@ -522,6 +522,37 @@ test('los 60 estándares abren su componente sin errores', async ({ page }) => {
   }
 });
 
+test('el tablero SST organiza el sistema por dominios profesionales', async ({
+  page,
+}) => {
+  await page.goto('/app/sst');
+  await expect(
+    page.getByRole('heading', { name: 'Tablero del SG-SST' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('heading', { name: 'Dirección y gobierno' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Riesgos y controles' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Salud ocupacional' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Cumplimiento y auditoría' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'SST · Dirección' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'SST · Cumplimiento y auditoría' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Abrir estándares 0312' }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('la empresa consulta la auditoría en modo solo lectura', async ({
   page,
 }) => {

@@ -157,7 +157,7 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **123/123**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **54/54**, incluidos los escenarios de componentes, auditoría,
+- E2E completa: **55/55**, incluidos los escenarios de componentes, auditoría,
   buscadores de personas y usuarios, y Axe sin violaciones `serious` o
   `critical`;
 - typecheck y build de backend y frontend correctos.
@@ -226,4 +226,5 @@ Cambios principales:
   ejemplo (`standardMatrixTemplatesExtra.ts`); en total son 49 plantillas.
 
 El detalle funcional, las integraciones y los límites están en
-`docs/SST-EXPERIENCIA-COMPONENTES.md`.
+`docs/SST-EXPERIENCIA-COMPONENTES.md`. La arquitectura por procesos, el tablero
+SST y la reorganización del menú están en `docs/SST-ARQUITECTURA-SGSST.md`.

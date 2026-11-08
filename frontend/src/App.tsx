@@ -32,6 +32,7 @@ import { StandardWorkspacePage } from './features/tenant/sst/StandardWorkspacePa
 import { TenantSstManagementPage } from './features/tenant/TenantSstManagementPage';
 import { TenantSstMatricesPage } from './features/tenant/TenantSstMatricesPage';
 import { TenantSstMatrixEditorPage } from './features/tenant/TenantSstMatrixEditorPage';
+import { TenantSstOverviewPage } from './features/tenant/TenantSstOverviewPage';
 import { TenantPolicyPage } from './features/tenant/TenantPolicyPage';
 import { TenantEconomicActivityPage } from './features/tenant/TenantEconomicActivityPage';
 import { TenantInductionPage } from './features/tenant/TenantInductionPage';
@@ -203,6 +204,7 @@ export default function App() {
                 path="sst/entrega-epp"
                 element={<TenantEppDeliveryPage />}
               />
+              <Route path="sst" element={<TenantSstOverviewPage />} />
               <Route
                 path="sst/actividad-economica"
                 element={<TenantEconomicActivityPage />}

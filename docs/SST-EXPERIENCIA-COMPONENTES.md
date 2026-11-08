@@ -5,6 +5,10 @@ eliminar formularios genéricos, textos redundantes y listas completas de
 trabajadores. La regla es: cada componente muestra la información que ya existe
 en el sistema y solo pide lo que realmente falta.
 
+La organización por procesos y la navegación profesional del SG-SST están en
+`docs/SST-ARQUITECTURA-SGSST.md`. La vista 0312 es la capa de cumplimiento; el
+trabajo diario se organiza por dominios en **SST → Dirección → Tablero SST**.
+
 ## 1. Cambios transversales
 
 ### Evidencias específicas
@@ -121,4 +125,4 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **123/123**;
-- E2E + Axe: **54/54**.
+- E2E + Axe: **55/55**.
