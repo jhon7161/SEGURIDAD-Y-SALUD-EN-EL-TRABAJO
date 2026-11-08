@@ -89,10 +89,10 @@ en el registro revoca el ajuste manual anterior.
 
 Frontend:
 
-- `/app/sst/autoevaluacion`: tablero de los estándares aplicables. Cada fila
+- `/app/sst/cumplimiento/autoevaluacion`: tablero de los estándares aplicables. Cada fila
   abre el componente dedicado; no hay modal de resultado genérico.
-- `/app/sst/estandares`: administración de responsables y evidencias.
-- `/app/sst/estandares/:code`: componente dedicado del estándar.
+- `/app/sst/cumplimiento/estandares`: administración de responsables y evidencias.
+- `/app/sst/cumplimiento/estandares/:code`: componente dedicado del estándar.
 
 ## 4. Paquete Ministerio
 
@@ -157,7 +157,7 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **123/123**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **55/55**, incluidos los escenarios de componentes, auditoría,
+- E2E completa: **56/56**, incluidos los escenarios de componentes, auditoría,
   buscadores de personas y usuarios, y Axe sin violaciones `serious` o
   `critical`;
 - typecheck y build de backend y frontend correctos.
@@ -178,7 +178,7 @@ es la fuente que ya consume la regla automática `responsibility_sst`.
 ## 8. Matrices flexibles
 
 Además de la matriz GTC 45 formal, la empresa puede crear matrices propias en
-`/app/sst/matrices`. La hoja reutilizable `FlexibleMatrixGrid` permite agregar,
+`/app/sst/riesgos/matrices`. La hoja reutilizable `FlexibleMatrixGrid` permite agregar,
 editar, mover y eliminar columnas y filas, elegir el tipo de dato de cada
 columna y exportar a CSV.
 
@@ -217,7 +217,7 @@ Cambios principales:
 - 1.1.4: ARL, contrato y certificados tomados de Afiliaciones.
 - 1.1.6/1.1.8: integrantes desde comités y matriz de actas mensuales.
 - 1.2.2: cursos, cuestionarios y certificados del módulo de inducción.
-- 2.1.1: publicación de la política y acuse de recibo en `/app/politica-sst`.
+- 2.1.1: publicación de la política y acuse de recibo en `/app/sst/direccion/politica`.
 - 3.1.1: tablero agregado sin listar trabajadores.
 - 3.1.4/3.1.6: exámenes por mes con IPS y restricciones desde EMO.
 - 1.2.1, 2.4.1, 2.5.1, 2.7.1, 3.1.3, 3.1.9, 3.2.1 y 3.3.1: matrices con

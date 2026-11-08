@@ -152,7 +152,7 @@ export function TenantSstMatricesPage() {
               </div>
               <div className="matrix-list__actions">
                 <Link
-                  to={`/app/sst/matrices/${matrix.id}`}
+                  to={`/app/sst/riesgos/matrices/${matrix.id}`}
                   className="button button--primary button--small"
                 >
                   Abrir
@@ -182,7 +182,7 @@ export function TenantSstMatricesPage() {
         }}
         onCreated={(matrixId) => {
           setDialogOpen(false);
-          navigate(`/app/sst/matrices/${matrixId}`);
+          navigate(`/app/sst/riesgos/matrices/${matrixId}`);
         }}
       />
     </section>

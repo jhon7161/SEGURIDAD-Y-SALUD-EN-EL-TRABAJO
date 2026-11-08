@@ -54,25 +54,55 @@ y evidencia asociada.
 
 ## 5. Navegación en la aplicación
 
-La aplicación ahora abre el SG-SST en **SST → Dirección → Tablero SST**
-(`/app/sst`), con métricas y accesos por dominio.
+La aplicación tiene una sola entrada al SG-SST: **SST · SG-SST →
+/app/sst**. Dentro de esa ruta hay una navegación secundaria por dominios y
+subsecciones. El menú principal ya no repite los módulos de SST en varios
+grupos.
 
-Grupos del menú:
-
-1. **SST · Dirección:** Tablero SST, Política SST, Actividad económica.
-2. **SST · Riesgos y controles:** Matriz GTC 45, Matrices flexibles, Higiene
-   ocupacional.
-3. **SST · Personas y cultura:** Inducción y reinducción, Comités y elecciones.
-4. **SST · Salud ocupacional:** Perfil sociodemográfico, Profesiograma, EMO,
-   Reubicación laboral.
-5. **SST · Operación y contratistas:** EPP e inventario, Entrega de EPP.
-6. **SST · Emergencias:** Plan de emergencias.
-7. **SST · Cumplimiento y auditoría:** Autoevaluación, Estándares y
-   responsabilidades 0312, Auditoría Ministerio.
-8. **SST · Mejora:** Planes y mejora.
+```text
+/app/sst
+├── Dirección
+│   ├── Tablero SST
+│   ├── Política SST
+│   └── Actividad económica
+├── Riesgos y controles
+│   ├── Matriz GTC 45
+│   ├── Matrices flexibles
+│   └── Higiene ocupacional
+├── Personas y cultura
+│   ├── Inducción y reinducción
+│   └── Comités y elecciones
+├── Salud ocupacional
+│   ├── Perfil sociodemográfico
+│   ├── Profesiograma
+│   ├── Exámenes EMO
+│   └── Reubicación laboral
+├── Operación
+│   ├── EPP e inventario
+│   └── Entrega de EPP
+├── Emergencias
+│   └── Plan de emergencias
+├── Cumplimiento
+│   ├── Autoevaluación
+│   ├── Estándares y responsabilidades 0312
+│   └── Auditoría Ministerio
+└── Mejora
+    └── Planes y mejora
+```
 
 La vista **Estándares y responsabilidades 0312** conserva los 60 componentes y
 sus evidencias. Ya no es el menú principal: es la capa de verificación.
+
+Las rutas antiguas se conservan como redirecciones para no romper enlaces:
+
+- `/app/comites` → `/app/sst/personas/comites`
+- `/app/politica-sst` → `/app/sst/direccion/politica`
+- `/app/perfil-sociodemografico` → `/app/sst/salud/sociodemografico`
+- `/app/emo` → `/app/sst/salud/emo`
+- `/app/reubicaciones` → `/app/sst/salud/reubicaciones`
+- `/app/higiene` → `/app/sst/riesgos/higiene`
+- `/app/sst/estandares` → `/app/sst/cumplimiento/estandares`
+- `/app/sst/auditoria` → `/app/sst/cumplimiento/auditoria`
 
 ## 6. Correspondencia con los 60 estándares
 

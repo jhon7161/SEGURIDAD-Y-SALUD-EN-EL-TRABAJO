@@ -45,7 +45,7 @@ function CommitteeSummary({ committee }: { committee: Committee }) {
             {committee.status}
           </span>
         </div>
-        <Link to="/app/comites" className="button button--ghost button--small">
+        <Link to="/app/sst/personas/comites" className="button button--ghost button--small">
           Abrir comités y elecciones
         </Link>
       </div>
@@ -189,7 +189,7 @@ export function StandardCommitteeRecord({
     headerContent = (
       <Alert tone="info">
         Aún no hay un comité conformado para este año.{' '}
-        <Link to="/app/comites">Crea o conforma el comité</Link> y sus
+        <Link to="/app/sst/personas/comites">Crea o conforma el comité</Link> y sus
         integrantes aparecerán aquí automáticamente.
       </Alert>
     );

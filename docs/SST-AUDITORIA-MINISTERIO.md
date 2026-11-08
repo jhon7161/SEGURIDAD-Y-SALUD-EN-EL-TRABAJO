@@ -50,9 +50,9 @@ La empresa `demo-integral` tiene una cuenta de auditor creada:
 
 1. El auditor inicia sesión y ve una navegación enfocada en **Auditoría
    Ministerio**.
-2. Entra a `/app/sst/auditoria` y revisa el resumen: estándares evaluados,
+2. Entra a `/app/sst/cumplimiento/auditoria` y revisa el resumen: estándares evaluados,
    conformes, no conformes y recomendaciones abiertas.
-3. Abre un estándar en `/app/sst/estandares/:code?tab=auditoria`.
+3. Abre un estándar en `/app/sst/cumplimiento/estandares/:code?tab=auditoria`.
 4. Revisa la guía, el criterio, la evidencia firmada y el historial.
 5. Registra resultado, severidad, hallazgos, recomendación y fecha compromiso.
 6. La empresa consulta la evaluación en el panel y en el componente; no puede
@@ -130,6 +130,6 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **123/123**;
-- E2E completa + Axe: **55/55**;
+- E2E completa + Axe: **56/56**;
 - cobertura de guías y componentes: **60/60**;
 - typecheck y build correctos.

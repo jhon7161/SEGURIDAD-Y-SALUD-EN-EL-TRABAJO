@@ -14,7 +14,7 @@ test('el auditor del Ministerio evalúa un estándar y deja recomendación', asy
   await page.getByLabel('Contraseña').fill(e2eAuditorPassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
 
-  await expect(page).toHaveURL(/\/app\/sst\/auditoria/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/auditoria/, { timeout: 20_000 });
   await expect(page.locator('.workspace-company strong')).toHaveText(
     e2eCompanyName,
   );
@@ -22,14 +22,14 @@ test('el auditor del Ministerio evalúa un estándar y deja recomendación', asy
     page.getByRole('link', { name: 'Panel de auditoría' }),
   ).toBeVisible();
 
-  await page.goto('/app/sst/auditoria');
+  await page.goto('/app/sst/cumplimiento/auditoria');
   await expect(
     page.getByRole('heading', { name: 'Panel de auditoría del SG-SST' }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Estándares evaluados')).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 
-  await page.goto('/app/sst/estandares/1.1.2?tab=auditoria');
+  await page.goto('/app/sst/cumplimiento/estandares/1.1.2?tab=auditoria');
   await expect(
     page.getByRole('heading', {
       name: 'Evaluación del auditor del Ministerio',
@@ -56,7 +56,7 @@ test('el auditor del Ministerio evalúa un estándar y deja recomendación', asy
     ),
   ).toBeVisible({ timeout: 15_000 });
 
-  await page.goto('/app/sst/auditoria');
+  await page.goto('/app/sst/cumplimiento/auditoria');
   await expect(
     page.getByRole('heading', { name: 'Panel de auditoría del SG-SST' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -74,8 +74,8 @@ test('accesibilidad WCAG AA del panel y la guía de auditoría', async ({
   await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 20_000 });
 
   for (const path of [
-    '/app/sst/auditoria',
-    '/app/sst/estandares/1.1.2?tab=guia',
+    '/app/sst/cumplimiento/auditoria',
+    '/app/sst/cumplimiento/estandares/1.1.2?tab=guia',
   ]) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');

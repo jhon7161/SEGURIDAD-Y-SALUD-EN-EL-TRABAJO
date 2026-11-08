@@ -301,14 +301,14 @@ export function TenantSstStandardsPage() {
         <div className="row-actions">
           {activeStandard && (
             <Link
-              to={`/app/sst/estandares/${activeStandard}`}
+              to={`/app/sst/cumplimiento/estandares/${activeStandard}`}
               className="button button--primary button--small"
             >
               Abrir componente dedicado
             </Link>
           )}
           <Link
-            to="/app/sst/autoevaluacion"
+            to="/app/sst/cumplimiento/autoevaluacion"
             className="button button--ghost button--small"
           >
             Volver a autoevaluación
@@ -359,7 +359,7 @@ export function TenantSstStandardsPage() {
               <div className="row-actions">
                 <Link
                   className="button button--primary button--small"
-                  to={`/app/sst/estandares/${selectedItem.code}`}
+                  to={`/app/sst/cumplimiento/estandares/${selectedItem.code}`}
                 >
                   Abrir componente del estándar
                 </Link>
@@ -375,7 +375,7 @@ export function TenantSstStandardsPage() {
                   )}
                 <Link
                   className="button button--ghost button--small"
-                  to={`/app/sst/autoevaluacion?standard=${selectedItem.code}`}
+                  to={`/app/sst/cumplimiento/autoevaluacion?standard=${selectedItem.code}`}
                 >
                   Volver al estándar
                 </Link>
@@ -742,7 +742,7 @@ export function TenantSstStandardsPage() {
                       <div className="row-actions">
                         <Link
                           className="button button--primary button--small"
-                          to={`/app/sst/estandares/${activeStandard}`}
+                          to={`/app/sst/cumplimiento/estandares/${activeStandard}`}
                         >
                           Abrir componente
                         </Link>

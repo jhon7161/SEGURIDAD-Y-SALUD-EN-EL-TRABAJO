@@ -127,7 +127,7 @@ test('muestra la nómina mensual y el detalle del periodo', async ({ page }) => 
 });
 
 test('muestra la actividad económica y el perfil SST', async ({ page }) => {
-  await page.goto('/app/sst/actividad-economica');
+  await page.goto('/app/sst/direccion/actividad-economica');
   await expect(
     page.getByRole('heading', {
       name: 'Actividad económica y adaptación SST',
@@ -153,7 +153,7 @@ test('muestra la actividad económica y el perfil SST', async ({ page }) => {
 test('guarda la actividad principal desde el buscador CIIU', async ({
   page,
 }) => {
-  await page.goto('/app/sst/actividad-economica');
+  await page.goto('/app/sst/direccion/actividad-economica');
   await expect(
     page.getByRole('heading', {
       name: 'Actividad económica y adaptación SST',
@@ -336,7 +336,7 @@ test('configura el alcance del cuadro de turnos del colaborador', async ({
 });
 
 test('muestra el módulo de inducción y reinducción', async ({ page }) => {
-  await page.goto('/app/sst/induccion');
+  await page.goto('/app/sst/personas/induccion');
   await expect(
     page.getByRole('heading', { name: 'Inducción y reinducción' }),
   ).toBeVisible({ timeout: 15_000 });
@@ -364,7 +364,7 @@ const accessiblePages = [
   { path: '/app/turnos', name: 'turnos' },
   { path: '/app/juridica', name: 'jurídica' },
   { path: '/app/sst/emergencias', name: 'emergencias' },
-  { path: '/app/sst/actividad-economica', name: 'actividad económica' },
+  { path: '/app/sst/direccion/actividad-economica', name: 'actividad económica' },
 ];
 
 for (const accessiblePage of accessiblePages) {

@@ -72,7 +72,7 @@ export function StandardNavigator({
             {group.standards.map((standard) => (
               <Link
                 key={standard.code}
-                to={`/app/sst/estandares/${standard.code}?tab=${tab}&year=${year}`}
+                to={`/app/sst/cumplimiento/estandares/${standard.code}?tab=${tab}&year=${year}`}
                 className={`standard-navigator__item${
                   standard.code === currentCode
                     ? ' standard-navigator__item--active'

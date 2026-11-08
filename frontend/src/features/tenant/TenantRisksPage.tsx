@@ -253,7 +253,7 @@ export function TenantRisksPage() {
         {canManage && (
           <div className="row-actions">
             <Link
-              to="/app/sst/matrices?source=risks"
+              to="/app/sst/riesgos/matrices?source=risks"
               className="button button--ghost button--small"
             >
               Crear matriz flexible

@@ -243,7 +243,7 @@ export function Standard311Sociodemographic({
         {!isLoading && customFields.length === 0 && (
           <Alert tone="info">
             La empresa aún no tiene variables de selección o sí/no.{' '}
-            <Link to="/app/perfil-sociodemografico">
+            <Link to="/app/sst/salud/sociodemografico">
               Configura los campos del perfil
             </Link>
             .
@@ -282,7 +282,7 @@ export function Standard311Sociodemographic({
           <span className="table-secondary">{findings}</span>
           <div className="row-actions">
             <Link
-              to="/app/perfil-sociodemografico"
+              to="/app/sst/salud/sociodemografico"
               className="button button--ghost button--small"
             >
               Ver detalle y configurar campos

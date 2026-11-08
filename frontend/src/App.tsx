@@ -32,7 +32,12 @@ import { StandardWorkspacePage } from './features/tenant/sst/StandardWorkspacePa
 import { TenantSstManagementPage } from './features/tenant/TenantSstManagementPage';
 import { TenantSstMatricesPage } from './features/tenant/TenantSstMatricesPage';
 import { TenantSstMatrixEditorPage } from './features/tenant/TenantSstMatrixEditorPage';
-import { TenantSstOverviewPage } from './features/tenant/TenantSstOverviewPage';
+import { TenantSstLayout } from './features/tenant/sst/TenantSstLayout';
+import { TenantSstLandingPage } from './features/tenant/sst/TenantSstLandingPage';
+import {
+  LegacyMatrixRedirect,
+  LegacyStandardRedirect,
+} from './features/tenant/sst/LegacyRedirects';
 import { TenantPolicyPage } from './features/tenant/TenantPolicyPage';
 import { TenantEconomicActivityPage } from './features/tenant/TenantEconomicActivityPage';
 import { TenantInductionPage } from './features/tenant/TenantInductionPage';
@@ -108,8 +113,32 @@ export default function App() {
           <Route path="/app" element={<TenantLayout />}>
             <Route index element={<TenantHomePage />} />
 
-            <Route path="comites" element={<TenantCommitteesPage />} />
-            <Route path="politica-sst" element={<TenantPolicyPage />} />
+            <Route
+              path="comites"
+              element={<Navigate to="/app/sst/personas/comites" replace />}
+            />
+            <Route
+              path="politica-sst"
+              element={<Navigate to="/app/sst/direccion/politica" replace />}
+            />
+            <Route
+              path="perfil-sociodemografico"
+              element={
+                <Navigate to="/app/sst/salud/sociodemografico" replace />
+              }
+            />
+            <Route
+              path="emo"
+              element={<Navigate to="/app/sst/salud/emo" replace />}
+            />
+            <Route
+              path="reubicaciones"
+              element={<Navigate to="/app/sst/salud/reubicaciones" replace />}
+            />
+            <Route
+              path="higiene"
+              element={<Navigate to="/app/sst/riesgos/higiene" replace />}
+            />
 
             <Route element={<RequirePermission permission="site.read" />}>
               <Route path="sedes" element={<TenantSitesPage />} />
@@ -128,10 +157,6 @@ export default function App() {
                 element={<EmployeeProfileByIdPage />}
               />
               <Route path="onboarding" element={<TenantOnboardingPage />} />
-              <Route
-                path="perfil-sociodemografico"
-                element={<TenantSociodemographicPage />}
-              />
               <Route path="estabilidad-laboral" element={<TenantStabilityPage />} />
               <Route path="afiliaciones" element={<TenantAffiliationsPage />} />
             </Route>
@@ -182,53 +207,147 @@ export default function App() {
               <Route path="th/cargos/:id" element={<TenantPosition360Page />} />
             </Route>
 
-            <Route element={<RequirePermission permission="sst.manage" />}>
-              <Route
-                path="sst/induccion"
-                element={<TenantInductionPage />}
-              />
+            <Route element={<RequirePermission permission={['sst.read', 'employee.read']} />}>
+              <Route path="tallas" element={<TenantSizesPage />} />
             </Route>
 
-            <Route element={<RequirePermission permission="sst.read" />}>
-              <Route path="emo" element={<TenantEmoPage />} />
-              <Route path="reubicaciones" element={<TenantRelocationsPage />} />
-              <Route path="higiene" element={<TenantHygienePage />} />
-              <Route path="sst/riesgos" element={<TenantRisksPage />} />
+            <Route
+              path="sst/actividad-economica"
+              element={
+                <Navigate
+                  to="/app/sst/direccion/actividad-economica"
+                  replace
+                />
+              }
+            />
+            <Route
+              path="sst/autoevaluacion"
+              element={
+                <Navigate to="/app/sst/cumplimiento/autoevaluacion" replace />
+              }
+            />
+            <Route
+              path="sst/auditoria"
+              element={
+                <Navigate to="/app/sst/cumplimiento/auditoria" replace />
+              }
+            />
+            <Route
+              path="sst/estandares"
+              element={
+                <Navigate to="/app/sst/cumplimiento/estandares" replace />
+              }
+            />
+            <Route
+              path="sst/estandares/:code"
+              element={<LegacyStandardRedirect />}
+            />
+            <Route
+              path="sst/matrices"
+              element={<Navigate to="/app/sst/riesgos/matrices" replace />}
+            />
+            <Route path="sst/matrices/:id" element={<LegacyMatrixRedirect />} />
+            <Route
+              path="sst/gestion"
+              element={<Navigate to="/app/sst/mejora" replace />}
+            />
+            <Route
+              path="sst/induccion"
+              element={<Navigate to="/app/sst/personas/induccion" replace />}
+            />
+            <Route
+              path="sst/profesiograma"
+              element={<Navigate to="/app/sst/salud/profesiograma" replace />}
+            />
+            <Route
+              path="sst/epp"
+              element={<Navigate to="/app/sst/operacion/epp" replace />}
+            />
+            <Route
+              path="sst/entrega-epp"
+              element={<Navigate to="/app/sst/operacion/entrega-epp" replace />}
+            />
+
+            <Route path="sst" element={<TenantSstLayout />}>
+              <Route index element={<TenantSstLandingPage />} />
               <Route
-                path="sst/profesiograma"
-                element={<TenantProfesiogramPage />}
-              />
-              <Route path="sst/epp" element={<TenantEppPage />} />
-              <Route path="tallas" element={<TenantSizesPage />} />
-              <Route
-                path="sst/entrega-epp"
-                element={<TenantEppDeliveryPage />}
-              />
-              <Route path="sst" element={<TenantSstOverviewPage />} />
-              <Route
-                path="sst/actividad-economica"
-                element={<TenantEconomicActivityPage />}
+                path="direccion/politica"
+                element={<TenantPolicyPage />}
               />
               <Route
-                path="sst/autoevaluacion"
-                element={<TenantSelfAssessmentPage />}
+                path="personas/comites"
+                element={<TenantCommitteesPage />}
               />
-              <Route path="sst/auditoria" element={<TenantSstAuditPage />} />
-              <Route path="sst/estandares" element={<TenantSstStandardsPage />} />
               <Route
-                path="sst/estandares/:code"
-                element={<StandardWorkspacePage />}
-              />
-              <Route path="sst/matrices" element={<TenantSstMatricesPage />} />
+                element={<RequirePermission permission="employee.read" />}
+              >
+                <Route
+                  path="salud/sociodemografico"
+                  element={<TenantSociodemographicPage />}
+                />
+              </Route>
               <Route
-                path="sst/matrices/:id"
-                element={<TenantSstMatrixEditorPage />}
-              />
-              <Route path="sst/gestion" element={<TenantSstManagementPage />} />
-              <Route
-                path="sst/emergencias"
-                element={<TenantEmergencyPage />}
-              />
+                element={<RequirePermission permission="sst.manage" />}
+              >
+                <Route
+                  path="personas/induccion"
+                  element={<TenantInductionPage />}
+                />
+              </Route>
+              <Route element={<RequirePermission permission="sst.read" />}>
+                <Route
+                  path="direccion/actividad-economica"
+                  element={<TenantEconomicActivityPage />}
+                />
+                <Route path="riesgos" element={<TenantRisksPage />} />
+                <Route
+                  path="riesgos/matrices"
+                  element={<TenantSstMatricesPage />}
+                />
+                <Route
+                  path="riesgos/matrices/:id"
+                  element={<TenantSstMatrixEditorPage />}
+                />
+                <Route
+                  path="riesgos/higiene"
+                  element={<TenantHygienePage />}
+                />
+                <Route
+                  path="salud/profesiograma"
+                  element={<TenantProfesiogramPage />}
+                />
+                <Route path="salud/emo" element={<TenantEmoPage />} />
+                <Route
+                  path="salud/reubicaciones"
+                  element={<TenantRelocationsPage />}
+                />
+                <Route path="operacion/epp" element={<TenantEppPage />} />
+                <Route
+                  path="operacion/entrega-epp"
+                  element={<TenantEppDeliveryPage />}
+                />
+                <Route
+                  path="emergencias"
+                  element={<TenantEmergencyPage />}
+                />
+                <Route
+                  path="cumplimiento/autoevaluacion"
+                  element={<TenantSelfAssessmentPage />}
+                />
+                <Route
+                  path="cumplimiento/estandares"
+                  element={<TenantSstStandardsPage />}
+                />
+                <Route
+                  path="cumplimiento/estandares/:code"
+                  element={<StandardWorkspacePage />}
+                />
+                <Route
+                  path="cumplimiento/auditoria"
+                  element={<TenantSstAuditPage />}
+                />
+                <Route path="mejora" element={<TenantSstManagementPage />} />
+              </Route>
             </Route>
 
             <Route

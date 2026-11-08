@@ -8,7 +8,7 @@ desde datos que ya existen en OPTIMUS y luego ampliarse con columnas y filas
 propias.
 
 La función está disponible en **SST → Operación → Matrices flexibles**
-(`/app/sst/matrices`). La Matriz GTC 45 conserva su estructura regulatoria y
+(`/app/sst/riesgos/matrices`). La Matriz GTC 45 conserva su estructura regulatoria y
 agrega el botón **Crear matriz flexible**, que abre el creador con los riesgos
 preseleccionados.
 

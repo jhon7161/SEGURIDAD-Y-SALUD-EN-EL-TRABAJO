@@ -159,7 +159,7 @@ export function Standard122Induction({
         </div>
 
         <div className="row-actions" style={{ marginBottom: 12 }}>
-          <Link to="/app/sst/induccion" className="button button--primary button--small">
+          <Link to="/app/sst/personas/induccion" className="button button--primary button--small">
             Crear o editar curso y cuestionario
           </Link>
           <span className="table-secondary">

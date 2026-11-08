@@ -19,7 +19,7 @@ function loginDestination(
 ): string {
   if (context.platform_admin) return '/plataforma';
   if ((context.roles ?? []).includes('auditor')) {
-    return '/app/sst/auditoria';
+    return '/app/sst/cumplimiento/auditoria';
   }
   if (
     requestedPath &&

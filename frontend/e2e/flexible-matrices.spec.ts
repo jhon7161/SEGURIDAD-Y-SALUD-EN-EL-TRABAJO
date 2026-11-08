@@ -4,7 +4,7 @@ test('crea una matriz desde riesgos, agrega columnas y guarda', async ({
   page,
 }) => {
   const matrixName = `Matriz E2E ${Date.now()}`;
-  await page.goto('/app/sst/matrices');
+  await page.goto('/app/sst/riesgos/matrices');
   await expect(
     page.getByRole('heading', { name: 'Matrices flexibles' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -27,7 +27,7 @@ test('crea una matriz desde riesgos, agrega columnas y guarda', async ({
   await expect(dialog.getByText('Fuente')).toBeVisible();
   await dialog.getByRole('button', { name: 'Crear matriz' }).click();
 
-  await expect(page).toHaveURL(/\/app\/sst\/matrices\/[0-9a-f-]{36}$/, {
+  await expect(page).toHaveURL(/\/app\/sst\/riesgos\/matrices\/[0-9a-f-]{36}$/, {
     timeout: 20_000,
   });
   const nameInput = page.getByLabel('Nombre de la matriz');
@@ -86,7 +86,7 @@ test('crea una matriz desde riesgos, agrega columnas y guarda', async ({
 
   page.once('dialog', (confirmDialog) => void confirmDialog.accept());
   await page.getByRole('button', { name: 'Eliminar', exact: true }).click();
-  await expect(page).toHaveURL(/\/app\/sst\/matrices$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/app\/sst\/riesgos\/matrices$/, { timeout: 20_000 });
   await expect(page.getByText(matrixName)).toHaveCount(0);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
@@ -101,7 +101,7 @@ test('la Matriz GTC 45 abre el creador de matrices con riesgos preseleccionados'
     }),
   ).toBeVisible({ timeout: 20_000 });
   await page.getByRole('link', { name: 'Crear matriz flexible' }).click();
-  await expect(page).toHaveURL(/\/app\/sst\/matrices\?source=risks$/);
+  await expect(page).toHaveURL(/\/app\/sst\/riesgos\/matrices\?source=risks$/);
   await expect(
     page.getByRole('dialog').getByRole('heading', {
       name: 'Nueva matriz flexible',

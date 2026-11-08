@@ -148,7 +148,7 @@ export function Standard211Policy({
             </button>
           )}
           <Link
-            to="/app/politica-sst"
+            to="/app/sst/direccion/politica"
             className="button button--ghost button--small"
           >
             Abrir vista del trabajador

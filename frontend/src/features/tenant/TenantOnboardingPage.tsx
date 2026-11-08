@@ -168,7 +168,7 @@ export function TenantOnboardingPage() {
           <Link to="/app/reclutamiento" className="button button--ghost button--small">
             Reclutamiento
           </Link>
-          <Link to="/app/sst/estandares" className="button button--ghost button--small">
+          <Link to="/app/sst/cumplimiento/estandares" className="button button--ghost button--small">
             Estándares SST
           </Link>
         </div>

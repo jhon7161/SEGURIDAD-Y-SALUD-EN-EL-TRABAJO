@@ -168,11 +168,11 @@ export function Standard316Restrictions({
             />
           </label>
           <div className="row-actions" style={{ alignItems: 'end' }}>
-            <Link to="/app/emo" className="button button--ghost button--small">
+            <Link to="/app/sst/salud/emo" className="button button--ghost button--small">
               Abrir módulo EMO
             </Link>
             <Link
-              to="/app/sst/estandares/3.1.4?tab=registro"
+              to="/app/sst/cumplimiento/estandares/3.1.4?tab=registro"
               className="button button--ghost button--small"
             >
               Ver evaluaciones médicas

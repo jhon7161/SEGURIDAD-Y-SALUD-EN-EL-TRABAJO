@@ -591,7 +591,7 @@ export function Standard115HighRisk({
           <Alert tone="info">
             No hay actividades críticas registradas para la empresa. Puedes
             seleccionarlas del catálogo o configurarlas en{' '}
-            <Link to="/app/sst/actividad-economica">actividad económica</Link>.
+            <Link to="/app/sst/direccion/actividad-economica">actividad económica</Link>.
           </Alert>
         )}
 

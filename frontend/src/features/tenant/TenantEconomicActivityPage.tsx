@@ -363,7 +363,7 @@ export function TenantEconomicActivityPage() {
         </div>
         <div className="row-actions">
           <Link
-            to="/app/sst/autoevaluacion"
+            to="/app/sst/cumplimiento/autoevaluacion"
             className="button button--ghost button--small"
           >
             Ver autoevaluación
@@ -802,13 +802,13 @@ export function TenantEconomicActivityPage() {
               <Link to="/app/sst/riesgos" className="button button--ghost button--small">
                 Ir a matriz de riesgos
               </Link>
-              <Link to="/app/sst/epp" className="button button--ghost button--small">
+              <Link to="/app/sst/operacion/epp" className="button button--ghost button--small">
                 Ir a EPP
               </Link>
-              <Link to="/app/emo" className="button button--ghost button--small">
+              <Link to="/app/sst/salud/emo" className="button button--ghost button--small">
                 Ir a EMO
               </Link>
-              <Link to="/app/higiene" className="button button--ghost button--small">
+              <Link to="/app/sst/riesgos/higiene" className="button button--ghost button--small">
                 Ir a higiene
               </Link>
             </div>

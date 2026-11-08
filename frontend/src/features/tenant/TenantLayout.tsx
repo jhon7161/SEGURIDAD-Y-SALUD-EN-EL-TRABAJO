@@ -11,10 +11,10 @@ export function TenantLayout() {
   const standardContext = new URLSearchParams(location.search).get('standard');
   const showStandardContext =
     Boolean(standardContext) &&
-    !location.pathname.startsWith('/app/sst/estandares') &&
-    !location.pathname.startsWith('/app/sst/gestion');
+    !location.pathname.startsWith('/app/sst/cumplimiento/estandares') &&
+    !location.pathname.startsWith('/app/sst/mejora');
   const context = useAppSelector((state) => state.auth.context);
-  const moduleClass = ['/app/emo', '/app/reubicaciones', '/app/higiene', '/app/sst', '/app/comites'].some(
+  const moduleClass = ['/app/sst/salud/emo', '/app/sst/salud/reubicaciones', '/app/sst/riesgos/higiene', '/app/sst', '/app/sst/personas/comites'].some(
     (path) => location.pathname.startsWith(path),
   )
     ? 'workspace--sst'
@@ -63,7 +63,6 @@ export function TenantLayout() {
     (context?.roles ?? []).includes('company_admin') ||
       context?.platform_admin,
   );
-  const canSeeSociodemographic = hasPermission('employee.read');
   const canSeeStability =
     hasPermission('employee.read') || hasPermission('sst.manage');
   const canSeeSizes =
@@ -123,12 +122,12 @@ interface NavGroup {
                     end: false,
                   },
                   {
-                    to: '/app/politica-sst',
+                    to: '/app/sst/direccion/politica',
                     label: 'Política SST',
                     end: false,
                   },
                   {
-                    to: '/app/comites',
+                    to: '/app/sst/personas/comites',
                     label: 'Comités y elecciones',
                     end: false,
                   },
@@ -161,14 +160,14 @@ interface NavGroup {
             id: 'audit_ministry',
             label: 'Auditoría Ministerio',
             items: [
-              { to: '/app/sst/auditoria', label: 'Panel de auditoría' },
+              { to: '/app/sst/cumplimiento/auditoria', label: 'Panel de auditoría' },
               {
-                to: '/app/sst/estandares',
+                to: '/app/sst/cumplimiento/estandares',
                 label: 'Estándares y evidencias',
                 end: false,
               },
               {
-                to: '/app/sst/autoevaluacion',
+                to: '/app/sst/cumplimiento/autoevaluacion',
                 label: 'Autoevaluación',
                 end: false,
               },
@@ -318,178 +317,14 @@ interface NavGroup {
           ],
         },
         {
-          id: 'sst_direction',
-          label: 'SST · Dirección',
+          id: 'sst',
+          label: 'SST · SG-SST',
           items: [
-            ...(hasPermission('sst.read')
-              ? [
-                  { to: '/app/sst', label: 'Tablero SST', end: true },
-                  {
-                    to: '/app/politica-sst',
-                    label: 'Política SST',
-                    end: false,
-                  },
-                  {
-                    to: '/app/sst/actividad-economica',
-                    label: 'Actividad económica',
-                    end: false,
-                  },
-                ]
-              : []),
-          ],
-        },
-        {
-          id: 'sst_risks',
-          label: 'SST · Riesgos y controles',
-          items: [
-            ...(hasPermission('sst.read')
-              ? [
-                  {
-                    to: '/app/sst/riesgos',
-                    label: 'Matriz GTC 45',
-                    end: false,
-                  },
-                  {
-                    to: '/app/sst/matrices',
-                    label: 'Matrices flexibles',
-                    end: false,
-                  },
-                  {
-                    to: '/app/higiene',
-                    label: 'Higiene ocupacional',
-                    end: false,
-                  },
-                ]
-              : []),
-          ],
-        },
-        {
-          id: 'sst_people',
-          label: 'SST · Personas y cultura',
-          items: [
-            ...(hasPermission('sst.manage')
-              ? [
-                  {
-                    to: '/app/sst/induccion',
-                    label: 'Inducción y reinducción',
-                    end: false,
-                  },
-                ]
-              : []),
-            ...(hasPermission('sst.read')
-              ? [
-                  {
-                    to: '/app/comites',
-                    label: 'Comités y elecciones',
-                    end: false,
-                  },
-                ]
-              : []),
-          ],
-        },
-        {
-          id: 'sst_health',
-          label: 'SST · Salud ocupacional',
-          items: [
-            ...(canSeeSociodemographic
-              ? [
-                  {
-                    to: '/app/perfil-sociodemografico',
-                    label: 'Perfil sociodemográfico',
-                    end: false,
-                  },
-                ]
-              : []),
-            ...(hasPermission('sst.read')
-              ? [
-                  {
-                    to: '/app/sst/profesiograma',
-                    label: 'Profesiograma',
-                    end: false,
-                  },
-                  { to: '/app/emo', label: 'Exámenes EMO', end: false },
-                  {
-                    to: '/app/reubicaciones',
-                    label: 'Reubicación laboral',
-                    end: false,
-                  },
-                ]
-              : []),
-          ],
-        },
-        {
-          id: 'sst_operations',
-          label: 'SST · Operación y contratistas',
-          items: [
-            ...(hasPermission('sst.read')
-              ? [
-                  {
-                    to: '/app/sst/epp',
-                    label: 'EPP e inventario',
-                    end: false,
-                  },
-                  {
-                    to: '/app/sst/entrega-epp',
-                    label: 'Entrega de EPP',
-                    end: false,
-                  },
-                ]
-              : []),
-          ],
-        },
-        {
-          id: 'sst_emergency',
-          label: 'SST · Emergencias',
-          items: [
-            ...(hasPermission('sst.read')
-              ? [
-                  {
-                    to: '/app/sst/emergencias',
-                    label: 'Plan de emergencias',
-                    end: false,
-                  },
-                ]
-              : []),
-          ],
-        },
-        {
-          id: 'sst_compliance',
-          label: 'SST · Cumplimiento y auditoría',
-          items: [
-            ...(hasPermission('sst.read')
-              ? [
-                  {
-                    to: '/app/sst/autoevaluacion',
-                    label: 'Autoevaluación',
-                    end: false,
-                  },
-                  {
-                    to: '/app/sst/estandares',
-                    label: 'Estándares y responsabilidades 0312',
-                    end: false,
-                  },
-                  {
-                    to: '/app/sst/auditoria',
-                    label: 'Auditoría Ministerio',
-                    end: false,
-                  },
-                ]
-              : []),
-          ],
-        },
-        {
-          id: 'sst_improvement',
-          label: 'SST · Mejora',
-          items: [
-            ...(hasPermission('sst.read')
-              ? [
-                  {
-                    to: '/app/sst/gestion',
-                    label: 'Planes y mejora',
-                    end: false,
-                  },
-                ]
-              : []),
+            {
+              to: '/app/sst',
+              label: 'Abrir SG-SST',
+              end: false,
+            },
           ],
         },
         {
@@ -651,13 +486,13 @@ interface NavGroup {
               </span>
               <div className="row-actions">
                 <Link
-                  to={`/app/sst/estandares?standard=${standardContext}`}
+                  to={`/app/sst/cumplimiento/estandares?standard=${standardContext}`}
                   className="button button--ghost button--small"
                 >
                   Volver al estándar
                 </Link>
                 <Link
-                  to={`/app/sst/autoevaluacion?standard=${standardContext}`}
+                  to={`/app/sst/cumplimiento/autoevaluacion?standard=${standardContext}`}
                   className="button button--ghost button--small"
                 >
                   Autoevaluación

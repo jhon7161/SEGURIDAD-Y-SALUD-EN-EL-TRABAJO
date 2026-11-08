@@ -90,13 +90,13 @@ export function TenantPosition360Page() {
             Abrir GTC 45
           </Link>
           <Link
-            to="/app/sst/epp"
+            to="/app/sst/operacion/epp"
             className="button button--ghost button--small"
           >
             Abrir EPP
           </Link>
           <Link
-            to="/app/sst/profesiograma"
+            to="/app/sst/salud/profesiograma"
             className="button button--ghost button--small"
           >
             Abrir profesiograma

@@ -97,7 +97,7 @@ export function TenantStabilityPage() {
         </div>
         <div className="row-actions">
           <Link
-            to="/app/perfil-sociodemografico"
+            to="/app/sst/salud/sociodemografico"
             className="button button--ghost button--small"
           >
             Perfil sociodemográfico

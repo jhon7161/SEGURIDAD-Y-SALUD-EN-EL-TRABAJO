@@ -1,0 +1,235 @@
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useAppSelector } from '../../../app/hooks';
+
+interface SstNavItem {
+  to: string;
+  label: string;
+  end?: boolean;
+}
+
+interface SstDomain {
+  id: string;
+  label: string;
+  items: SstNavItem[];
+}
+
+export function TenantSstLayout() {
+  const context = useAppSelector((state) => state.auth.context);
+  const location = useLocation();
+  const permissions = context?.permissions ?? [];
+  const canReadSst = permissions.includes('sst.read');
+  const canManageSst = permissions.includes('sst.manage');
+  const canReadEmployees = permissions.includes('employee.read');
+  const hasEmployee = Boolean(context?.employee_id);
+  const canSeeCommittees = canReadSst || canReadEmployees || hasEmployee;
+
+  const domains: SstDomain[] = [
+    {
+      id: 'direccion',
+      label: 'Dirección',
+      items: [
+        ...(canReadSst
+          ? [
+              {
+                to: '/app/sst',
+                label: 'Tablero SST',
+                end: true,
+              },
+            ]
+          : []),
+        {
+          to: '/app/sst/direccion/politica',
+          label: 'Política SST',
+        },
+        ...(canReadSst
+          ? [
+              {
+                to: '/app/sst/direccion/actividad-economica',
+                label: 'Actividad económica',
+              },
+            ]
+          : []),
+      ],
+    },
+    ...(canReadSst
+      ? [
+          {
+            id: 'riesgos',
+            label: 'Riesgos y controles',
+            items: [
+              { to: '/app/sst/riesgos', label: 'Matriz GTC 45' },
+              {
+                to: '/app/sst/riesgos/matrices',
+                label: 'Matrices flexibles',
+              },
+              {
+                to: '/app/sst/riesgos/higiene',
+                label: 'Higiene ocupacional',
+              },
+            ],
+          },
+        ]
+      : []),
+    ...(canManageSst || canSeeCommittees
+      ? [
+          {
+            id: 'personas',
+            label: 'Personas y cultura',
+            items: [
+              ...(canManageSst
+                ? [
+                    {
+                      to: '/app/sst/personas/induccion',
+                      label: 'Inducción y reinducción',
+                    },
+                  ]
+                : []),
+              ...(canSeeCommittees
+                ? [
+                    {
+                      to: '/app/sst/personas/comites',
+                      label: 'Comités y elecciones',
+                    },
+                  ]
+                : []),
+            ],
+          },
+        ]
+      : []),
+    ...(canReadEmployees || canReadSst
+      ? [
+          {
+            id: 'salud',
+            label: 'Salud ocupacional',
+            items: [
+              ...(canReadEmployees
+                ? [
+                    {
+                      to: '/app/sst/salud/sociodemografico',
+                      label: 'Perfil sociodemográfico',
+                    },
+                  ]
+                : []),
+              ...(canReadSst
+                ? [
+                    {
+                      to: '/app/sst/salud/profesiograma',
+                      label: 'Profesiograma',
+                    },
+                    { to: '/app/sst/salud/emo', label: 'Exámenes EMO' },
+                    {
+                      to: '/app/sst/salud/reubicaciones',
+                      label: 'Reubicación laboral',
+                    },
+                  ]
+                : []),
+            ],
+          },
+        ]
+      : []),
+    ...(canReadSst
+      ? [
+          {
+            id: 'operacion',
+            label: 'Operación',
+            items: [
+              { to: '/app/sst/operacion/epp', label: 'EPP e inventario' },
+              {
+                to: '/app/sst/operacion/entrega-epp',
+                label: 'Entrega de EPP',
+              },
+            ],
+          },
+          {
+            id: 'emergencias',
+            label: 'Emergencias',
+            items: [
+              {
+                to: '/app/sst/emergencias',
+                label: 'Plan de emergencias',
+              },
+            ],
+          },
+          {
+            id: 'cumplimiento',
+            label: 'Cumplimiento',
+            items: [
+              {
+                to: '/app/sst/cumplimiento/autoevaluacion',
+                label: 'Autoevaluación',
+              },
+              {
+                to: '/app/sst/cumplimiento/estandares',
+                label: 'Estándares 0312',
+              },
+              {
+                to: '/app/sst/cumplimiento/auditoria',
+                label: 'Auditoría Ministerio',
+              },
+            ],
+          },
+          {
+            id: 'mejora',
+            label: 'Mejora',
+            items: [{ to: '/app/sst/mejora', label: 'Planes y mejora' }],
+          },
+        ]
+      : []),
+  ];
+
+  const activeDomain =
+    domains.find((domain) =>
+      domain.items.some((item) =>
+        item.end
+          ? location.pathname === item.to
+          : location.pathname.startsWith(item.to),
+      ),
+    ) ?? domains[0];
+
+  return (
+    <div className="sst-workspace">
+      <nav className="sst-domain-tabs" aria-label="Dominios del SG-SST">
+        {domains.map((domain) => {
+          const first = domain.items[0];
+          const active = activeDomain?.id === domain.id;
+          return (
+            <NavLink
+              key={domain.id}
+              to={first.to}
+              end={first.end}
+              className={`sst-domain-tab${
+                active ? ' sst-domain-tab--active' : ''
+              }`}
+            >
+              {domain.label}
+            </NavLink>
+          );
+        })}
+      </nav>
+
+      {activeDomain && activeDomain.items.length > 1 && (
+        <nav
+          className="sst-subnav"
+          aria-label={`Secciones de ${activeDomain.label}`}
+        >
+          {activeDomain.items.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                `sst-subnav__link${isActive ? ' sst-subnav__link--active' : ''}`
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+      )}
+
+      <div className="sst-workspace__content">
+        <Outlet />
+      </div>
+    </div>
+  );
+}

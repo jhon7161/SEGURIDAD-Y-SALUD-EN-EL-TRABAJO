@@ -9396,3 +9396,80 @@ h3 {
   color: var(--brand-strong);
   outline: none;
 }
+/* ========================================================================== */
+/* Espacio único del SG-SST                                                   */
+/* ========================================================================== */
+.sst-workspace {
+  display: grid;
+  gap: 10px;
+}
+
+.sst-domain-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 0 16px 8px;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+
+.sst-domain-tab {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+
+.sst-domain-tab:hover,
+.sst-domain-tab:focus-visible {
+  color: var(--brand);
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  outline: none;
+}
+
+.sst-domain-tab--active {
+  color: #ffffff;
+  border-color: var(--brand);
+  background: var(--brand);
+}
+
+.sst-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 16px 10px;
+}
+
+.sst-subnav__link {
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sst-subnav__link:hover,
+.sst-subnav__link:focus-visible {
+  color: var(--text);
+  background: var(--surface-2);
+  outline: none;
+}
+
+.sst-subnav__link--active {
+  color: var(--brand);
+  border-color: var(--line);
+  background: var(--brand-soft);
+}
+
+.sst-workspace__content {
+  min-width: 0;
+}

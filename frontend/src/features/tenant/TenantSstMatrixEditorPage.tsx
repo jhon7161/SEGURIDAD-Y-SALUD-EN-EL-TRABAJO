@@ -158,7 +158,7 @@ export function TenantSstMatrixEditorPage() {
     setError(null);
     try {
       await deleteMatrix(id).unwrap();
-      navigate('/app/sst/matrices');
+      navigate('/app/sst/riesgos/matrices');
     } catch (err) {
       setError(queryErrorMessage(err, 'No se pudo eliminar la matriz.'));
     }
@@ -171,7 +171,7 @@ export function TenantSstMatrixEditorPage() {
           <Alert tone="error">
             No se encontró la matriz solicitada. Vuelve a la lista de matrices.
           </Alert>
-          <Link to="/app/sst/matrices" className="button button--ghost">
+          <Link to="/app/sst/riesgos/matrices" className="button button--ghost">
             Volver a matrices
           </Link>
         </div>
@@ -195,7 +195,7 @@ export function TenantSstMatrixEditorPage() {
     <section className="panel panel--module matrix-editor">
       <div className="panel-header matrix-editor__header">
         <div className="matrix-editor__identity">
-          <Link to="/app/sst/matrices" className="matrix-editor__back">
+          <Link to="/app/sst/riesgos/matrices" className="matrix-editor__back">
             ← Matrices flexibles
           </Link>
           <span className="module-chip">SST · Matriz flexible</span>

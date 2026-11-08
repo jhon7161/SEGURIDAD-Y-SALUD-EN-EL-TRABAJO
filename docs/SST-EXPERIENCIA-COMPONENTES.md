@@ -7,7 +7,7 @@ en el sistema y solo pide lo que realmente falta.
 
 La organización por procesos y la navegación profesional del SG-SST están en
 `docs/SST-ARQUITECTURA-SGSST.md`. La vista 0312 es la capa de cumplimiento; el
-trabajo diario se organiza por dominios en **SST → Dirección → Tablero SST**.
+trabajo diario se organiza por dominios dentro de la ruta única **`/app/sst`**.
 
 ## 1. Cambios transversales
 
@@ -69,7 +69,7 @@ volver a la autoevaluación.
   de turno hasta que se apruebe.
 - **EMO:** 3.1.4 y 3.1.6 leen exámenes, IPS, conceptos, próximos exámenes y
   recomendaciones/restricciones.
-- **Política:** 2.1.1 publica la política y `/app/politica-sst` permite el acuse
+- **Política:** 2.1.1 publica la política y `/app/sst/direccion/politica` permite el acuse
   a cualquier usuario de la empresa.
 
 ## 4. Matrices por estándar
@@ -125,4 +125,4 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **123/123**;
-- E2E + Axe: **55/55**.
+- E2E + Axe: **56/56**.

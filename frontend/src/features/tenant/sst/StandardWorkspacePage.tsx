@@ -100,13 +100,13 @@ function WorkspaceHeader({
           </button>
         )}
         <Link
-          to="/app/sst/auditoria"
+          to="/app/sst/cumplimiento/auditoria"
           className="button button--ghost button--small"
         >
           Panel de auditoría
         </Link>
         <Link
-          to={`/app/sst/autoevaluacion?standard=${standard.code}`}
+          to={`/app/sst/cumplimiento/autoevaluacion?standard=${standard.code}`}
           className="button button--ghost button--small"
         >
           Autoevaluación
@@ -330,7 +330,7 @@ export function StandardWorkspacePage() {
             )}
           </Alert>
           <div className="row-actions" style={{ marginTop: 12 }}>
-            <Link to="/app/sst/autoevaluacion" className="button button--ghost">
+            <Link to="/app/sst/cumplimiento/autoevaluacion" className="button button--ghost">
               Volver a autoevaluación
             </Link>
           </div>

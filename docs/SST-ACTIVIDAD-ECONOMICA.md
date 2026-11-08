@@ -113,7 +113,7 @@ Permisos: `sst.read` para consultar, `sst.manage` para modificar. El catálogo g
 
 ## UI
 
-`/app/sst/actividad-economica` permite:
+`/app/sst/direccion/actividad-economica` permite:
 
 - Buscar por código, clase CIIU o texto.
 - Seleccionar actividad principal y secundarias.

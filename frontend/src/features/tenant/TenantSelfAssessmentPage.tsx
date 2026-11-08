@@ -377,7 +377,7 @@ export function TenantSelfAssessmentPage() {
             </span>
           )}
           <Link
-            to="/app/sst/actividad-economica"
+            to="/app/sst/direccion/actividad-economica"
             className="button button--ghost button--small"
           >
             Actividad económica
@@ -655,7 +655,7 @@ export function TenantSelfAssessmentPage() {
                             </div>
                             <div className="table-actions">
                               <Link
-                                to={`/app/sst/estandares/${item.code}?year=${year}`}
+                                to={`/app/sst/cumplimiento/estandares/${item.code}?year=${year}`}
                                 className="button button--primary button--small"
                               >
                                 Abrir componente

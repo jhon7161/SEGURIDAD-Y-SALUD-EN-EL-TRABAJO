@@ -102,13 +102,13 @@ export function TenantSizesPage() {
         </div>
         <div className="row-actions">
           <Link
-            to="/app/sst/epp"
+            to="/app/sst/operacion/epp"
             className="button button--ghost button--small"
           >
             Ir a EPP
           </Link>
           <Link
-            to="/app/perfil-sociodemografico"
+            to="/app/sst/salud/sociodemografico"
             className="button button--ghost button--small"
           >
             Perfil sociodemográfico

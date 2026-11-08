@@ -23,7 +23,7 @@ const specialCases = [
 test('la autoevaluación enlaza los 60 componentes dedicados', async ({
   page,
 }) => {
-  await page.goto('/app/sst/autoevaluacion');
+  await page.goto('/app/sst/cumplimiento/autoevaluacion');
   await expect(
     page.getByRole('heading', { name: 'Autoevaluación de estándares mínimos' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -36,7 +36,7 @@ test('la autoevaluación enlaza los 60 componentes dedicados', async ({
 test('renderiza un componente de registro con guía y campos propios', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/1.1.7');
+  await page.goto('/app/sst/cumplimiento/estandares/1.1.7');
   await expect(
     page.getByRole('heading', { name: 'Capacitación COPASST' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -63,7 +63,7 @@ test('renderiza un componente de registro con guía y campos propios', async ({
 
 for (const special of specialCases) {
   test(`renderiza el componente especial ${special.code}`, async ({ page }) => {
-    await page.goto(`/app/sst/estandares/${special.code}?tab=registro`);
+    await page.goto(`/app/sst/cumplimiento/estandares/${special.code}?tab=registro`);
     await expect(
       page.getByRole('heading', { name: special.heading }).first(),
     ).toBeVisible({ timeout: 20_000 });
@@ -80,7 +80,7 @@ for (const special of specialCases) {
 test('los integrantes se buscan y agregan desde el directorio de colaboradores', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/4.1.2?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/4.1.2?tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -118,7 +118,7 @@ test('los integrantes se buscan y agregan desde el directorio de colaboradores',
 test('1.1.5 busca por cédula o nombre y configura alto riesgo', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/1.1.5?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/1.1.5?tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -151,7 +151,7 @@ test('1.1.5 busca por cédula o nombre y configura alto riesgo', async ({
 });
 
 test('1.1.1 busca el responsable por cédula o nombre', async ({ page }) => {
-  await page.goto('/app/sst/estandares/1.1.1?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/1.1.1?tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Responsable vigente del SG-SST' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -173,7 +173,7 @@ test('1.1.1 busca el responsable por cédula o nombre', async ({ page }) => {
 test('asignar responsabilidad busca personas y usuarios sin listas completas', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares');
+  await page.goto('/app/sst/cumplimiento/estandares');
   await expect(
     page.getByRole('heading', { name: 'Asignar responsabilidad SST' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -211,7 +211,7 @@ test('1.1.2 asigna responsabilidades desde la matriz y las retira', async ({
   page,
 }) => {
   const responsibility = `E2E responsabilidad ${Date.now()}`;
-  await page.goto('/app/sst/estandares/1.1.2?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/1.1.2?tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Matriz de responsabilidades SST' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -238,7 +238,7 @@ test('1.1.2 asigna responsabilidades desde la matriz y las retira', async ({
 test('1.1.4 toma la ARL y los contratos de las afiliaciones existentes', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/1.1.4?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/1.1.4?tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -262,7 +262,7 @@ test('1.1.4 toma la ARL y los contratos de las afiliaciones existentes', async (
 test('los estándares de matriz usan la hoja flexible con ejemplo', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/2.7.1?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/2.7.1?tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Matriz legal SST' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -283,7 +283,7 @@ test('los estándares de matriz usan la hoja flexible con ejemplo', async ({
 test('los comités usan integrantes del módulo y una matriz de actas', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/1.1.6?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/1.1.6?tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Actas y participación del COPASST' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -308,7 +308,7 @@ test('los comités usan integrantes del módulo y una matriz de actas', async ({
 test('1.2.2 integra cursos, cuestionarios y certificados de inducción', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/1.2.2?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/1.2.2?tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -334,7 +334,7 @@ test('1.2.2 integra cursos, cuestionarios y certificados de inducción', async (
 test('3.1.1 muestra datos agregados y no la lista de trabajadores', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/3.1.1?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/3.1.1?tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -360,7 +360,7 @@ test('3.1.1 muestra datos agregados y no la lista de trabajadores', async ({
 test('3.1.4 y 3.1.6 muestran exámenes y restricciones desde EMO', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/3.1.4?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/3.1.4?tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -371,7 +371,7 @@ test('3.1.4 y 3.1.6 muestran exámenes y restricciones desde EMO', async ({
   await expect(page.getByText('IPS reportantes')).toBeVisible();
   await expect(page.getByText('Reporte por IPS')).toBeVisible();
   await page.getByRole('link', { name: 'Ver restricciones' }).click();
-  await expect(page).toHaveURL(/\/app\/sst\/estandares\/3\.1\.6/);
+  await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/estandares\/3\.1\.6/);
   await expect(
     page
       .getByRole('heading', {
@@ -386,7 +386,7 @@ test('3.1.4 y 3.1.6 muestran exámenes y restricciones desde EMO', async ({
 test('2.1.1 publica la política y la divulga dentro de la app', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/2.1.1?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/2.1.1?tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Política del SG-SST' }).first(),
   ).toBeVisible({ timeout: 20_000 });
@@ -395,7 +395,7 @@ test('2.1.1 publica la política y la divulga dentro de la app', async ({
     page.getByRole('link', { name: 'Abrir vista del trabajador' }),
   ).toBeVisible();
   await page.getByRole('link', { name: 'Abrir vista del trabajador' }).click();
-  await expect(page).toHaveURL(/\/app\/politica-sst$/);
+  await expect(page).toHaveURL(/\/app\/sst\/direccion\/politica$/);
   await expect(
     page.getByRole('heading', { name: 'Política del SG-SST' }).first(),
   ).toBeVisible();
@@ -411,7 +411,7 @@ test('2.1.1 publica la política y la divulga dentro de la app', async ({
 test('3.2.1 registra eventos y filtra soportes FURAT y FUREL', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/3.2.1?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/3.2.1?tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -443,7 +443,7 @@ test('los estándares convertidos a matriz renderizan sin errores', async ({
     ['3.3.1', 'Medición de la frecuencia de accidentalidad'],
   ] as const;
   for (const [code, title] of standards) {
-    await page.goto(`/app/sst/estandares/${code}?tab=registro`);
+    await page.goto(`/app/sst/cumplimiento/estandares/${code}?tab=registro`);
     await expect(
       page.getByRole('heading', { name: title }).first(),
     ).toBeVisible({ timeout: 20_000 });
@@ -454,7 +454,7 @@ test('los estándares convertidos a matriz renderizan sin errores', async ({
 test('una fila de matriz permite subir y conservar el PDF de la actividad', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/2.2.1?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/2.2.1?tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Objetivos del SG-SST' }).first(),
   ).toBeVisible({ timeout: 20_000 });
@@ -489,7 +489,7 @@ test('una fila de matriz permite subir y conservar el PDF de la actividad', asyn
 test('3.3.1 toma las horas del cuadro de turnos para el indicador', async ({
   page,
 }) => {
-  await page.goto('/app/sst/estandares/3.3.1?tab=registro');
+  await page.goto('/app/sst/cumplimiento/estandares/3.3.1?tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -514,7 +514,7 @@ test('3.3.1 toma las horas del cuadro de turnos para el indicador', async ({
 test('los 60 estándares abren su componente sin errores', async ({ page }) => {
   test.setTimeout(600_000);
   for (const standard of STANDARD_DEFINITIONS) {
-    await page.goto(`/app/sst/estandares/${standard.code}?tab=registro`);
+    await page.goto(`/app/sst/cumplimiento/estandares/${standard.code}?tab=registro`);
     await expect(
       page.getByRole('heading', { name: standard.title }).first(),
     ).toBeVisible({ timeout: 20_000 });
@@ -522,7 +522,7 @@ test('los 60 estándares abren su componente sin errores', async ({ page }) => {
   }
 });
 
-test('el tablero SST organiza el sistema por dominios profesionales', async ({
+test('el tablero SST organiza el sistema en una sola ruta por dominios', async ({
   page,
 }) => {
   await page.goto('/app/sst');
@@ -542,28 +542,56 @@ test('el tablero SST organiza el sistema por dominios profesionales', async ({
     page.getByRole('heading', { name: 'Cumplimiento y auditoría' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'SST · Dirección' }),
+    page.getByRole('button', { name: 'SST · SG-SST' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'SST · Cumplimiento y auditoría' }),
-  ).toBeVisible();
+    page.getByRole('button', { name: 'SST · Dirección' }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole('link', { name: 'Abrir estándares 0312' }),
   ).toBeVisible();
+
+  const domains = page.getByRole('navigation', {
+    name: 'Dominios del SG-SST',
+  });
+  await expect(domains.getByRole('link', { name: 'Dirección' })).toBeVisible();
+  await expect(
+    domains.getByRole('link', { name: 'Riesgos y controles' }),
+  ).toBeVisible();
+  await domains.getByRole('link', { name: 'Cumplimiento' }).click();
+  await expect(page).toHaveURL(
+    /\/app\/sst\/cumplimiento\/autoevaluacion/,
+  );
+  await page.getByRole('link', { name: 'Estándares 0312' }).click();
+  await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/estandares$/);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
+
+test('las rutas antiguas redirigen a la ruta única del SG-SST', async ({
+  page,
+}) => {
+  await page.goto('/app/politica-sst');
+  await expect(page).toHaveURL(/\/app\/sst\/direccion\/politica$/);
+  await page.goto('/app/sst/estandares/1.1.2?tab=guia');
+  await expect(page).toHaveURL(
+    /\/app\/sst\/cumplimiento\/estandares\/1\.1\.2\?tab=guia$/,
+  );
+  await page.goto('/app/sst/matrices');
+  await expect(page).toHaveURL(/\/app\/sst\/riesgos\/matrices$/);
+});
+
 
 test('la empresa consulta la auditoría en modo solo lectura', async ({
   page,
 }) => {
-  await page.goto('/app/sst/auditoria');
+  await page.goto('/app/sst/cumplimiento/auditoria');
   await expect(
     page.getByRole('heading', { name: 'Panel de auditoría del SG-SST' }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Estándares evaluados')).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 
-  await page.goto('/app/sst/estandares/1.1.2?tab=auditoria');
+  await page.goto('/app/sst/cumplimiento/estandares/1.1.2?tab=auditoria');
   await expect(
     page.getByRole('heading', {
       name: 'Evaluación del auditor del Ministerio',
@@ -581,7 +609,7 @@ test('la empresa consulta la auditoría en modo solo lectura', async ({
 
 for (const code of ['1.1.2', '1.1.3', '1.1.5']) {
   test(`accesibilidad WCAG AA del componente ${code}`, async ({ page }) => {
-    await page.goto(`/app/sst/estandares/${code}?tab=guia`);
+    await page.goto(`/app/sst/cumplimiento/estandares/${code}?tab=guia`);
     await page.waitForLoadState('networkidle');
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa'])

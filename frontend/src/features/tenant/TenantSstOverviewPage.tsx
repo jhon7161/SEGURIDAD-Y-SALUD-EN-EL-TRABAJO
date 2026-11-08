@@ -27,9 +27,9 @@ const DOMAINS: SstDomain[] = [
     description:
       'Política, objetivos, responsabilidades, recursos, plan anual y rendición de cuentas.',
     links: [
-      { to: '/app/politica-sst', label: 'Política SST' },
-      { to: '/app/sst/actividad-economica', label: 'Actividad económica' },
-      { to: '/app/sst/estandares', label: 'Responsabilidades SST' },
+      { to: '/app/sst/direccion/politica', label: 'Política SST' },
+      { to: '/app/sst/direccion/actividad-economica', label: 'Actividad económica' },
+      { to: '/app/sst/cumplimiento/estandares', label: 'Responsabilidades SST' },
     ],
   },
   {
@@ -39,8 +39,8 @@ const DOMAINS: SstDomain[] = [
       'Identificación de peligros, valoración GTC 45, controles, mediciones y matrices propias.',
     links: [
       { to: '/app/sst/riesgos', label: 'Matriz GTC 45' },
-      { to: '/app/sst/matrices', label: 'Matrices flexibles' },
-      { to: '/app/higiene', label: 'Higiene ocupacional' },
+      { to: '/app/sst/riesgos/matrices', label: 'Matrices flexibles' },
+      { to: '/app/sst/riesgos/higiene', label: 'Higiene ocupacional' },
     ],
   },
   {
@@ -49,9 +49,9 @@ const DOMAINS: SstDomain[] = [
     description:
       'Inducción, reinducción, capacitación, comités, participación y comunicación.',
     links: [
-      { to: '/app/sst/induccion', label: 'Inducción y reinducción' },
-      { to: '/app/comites', label: 'Comités y elecciones' },
-      { to: '/app/sst/estandares/1.2.1?tab=registro', label: 'Programa de capacitación' },
+      { to: '/app/sst/personas/induccion', label: 'Inducción y reinducción' },
+      { to: '/app/sst/personas/comites', label: 'Comités y elecciones' },
+      { to: '/app/sst/cumplimiento/estandares/1.2.1?tab=registro', label: 'Programa de capacitación' },
     ],
   },
   {
@@ -61,12 +61,12 @@ const DOMAINS: SstDomain[] = [
       'Caracterización, profesiograma, exámenes médicos, restricciones y reubicación laboral.',
     links: [
       {
-        to: '/app/perfil-sociodemografico',
+        to: '/app/sst/salud/sociodemografico',
         label: 'Perfil sociodemográfico',
       },
-      { to: '/app/sst/profesiograma', label: 'Profesiograma' },
-      { to: '/app/emo', label: 'Exámenes EMO' },
-      { to: '/app/reubicaciones', label: 'Reubicación laboral' },
+      { to: '/app/sst/salud/profesiograma', label: 'Profesiograma' },
+      { to: '/app/sst/salud/emo', label: 'Exámenes EMO' },
+      { to: '/app/sst/salud/reubicaciones', label: 'Reubicación laboral' },
     ],
   },
   {
@@ -75,8 +75,8 @@ const DOMAINS: SstDomain[] = [
     description:
       'EPP, inventario, entregas, inspecciones, mantenimiento y control operacional.',
     links: [
-      { to: '/app/sst/epp', label: 'EPP e inventario' },
-      { to: '/app/sst/entrega-epp', label: 'Entrega de EPP' },
+      { to: '/app/sst/operacion/epp', label: 'EPP e inventario' },
+      { to: '/app/sst/operacion/entrega-epp', label: 'Entrega de EPP' },
     ],
   },
   {
@@ -86,7 +86,7 @@ const DOMAINS: SstDomain[] = [
       'Plan de prevención, preparación y respuesta, brigada y simulacros.',
     links: [
       { to: '/app/sst/emergencias', label: 'Plan de emergencias' },
-      { to: '/app/sst/estandares/5.1.2?tab=registro', label: 'Brigada de emergencias' },
+      { to: '/app/sst/cumplimiento/estandares/5.1.2?tab=registro', label: 'Brigada de emergencias' },
     ],
   },
   {
@@ -95,9 +95,9 @@ const DOMAINS: SstDomain[] = [
     description:
       'Matriz legal, archivo, autoevaluación, estándares 0312, evidencias y auditoría del Ministerio.',
     links: [
-      { to: '/app/sst/autoevaluacion', label: 'Autoevaluación' },
-      { to: '/app/sst/estandares', label: 'Estándares 0312' },
-      { to: '/app/sst/auditoria', label: 'Auditoría Ministerio' },
+      { to: '/app/sst/cumplimiento/autoevaluacion', label: 'Autoevaluación' },
+      { to: '/app/sst/cumplimiento/estandares', label: 'Estándares 0312' },
+      { to: '/app/sst/cumplimiento/auditoria', label: 'Auditoría Ministerio' },
     ],
   },
   {
@@ -106,9 +106,9 @@ const DOMAINS: SstDomain[] = [
     description:
       'Acciones preventivas, correctivas, planes de mejora y revisión por la dirección.',
     links: [
-      { to: '/app/sst/gestion', label: 'Planes y mejora' },
-      { to: '/app/sst/estandares/7.1.4?tab=registro', label: 'Plan de mejoramiento' },
-      { to: '/app/sst/estandares/6.1.3?tab=registro', label: 'Revisión por la dirección' },
+      { to: '/app/sst/mejora', label: 'Planes y mejora' },
+      { to: '/app/sst/cumplimiento/estandares/7.1.4?tab=registro', label: 'Plan de mejoramiento' },
+      { to: '/app/sst/cumplimiento/estandares/6.1.3?tab=registro', label: 'Revisión por la dirección' },
     ],
   },
 ];
@@ -152,7 +152,7 @@ export function TenantSstOverviewPage() {
           </p>
         </div>
         <Link
-          to="/app/sst/estandares"
+          to="/app/sst/cumplimiento/estandares"
           className="button button--primary button--small"
         >
           Abrir estándares 0312

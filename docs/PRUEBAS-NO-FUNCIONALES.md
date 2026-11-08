@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **55/55** (incluye componentes, auditoría y matrices) |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **56/56** (incluye componentes, auditoría y matrices) |
 | Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
 | Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
@@ -20,7 +20,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
 La suite funcional completa del backend pasa a **123/123** y las unitarias a
-**127/127**. La suite E2E completa pasa a **55/55**, incluidos los escenarios de
+**127/127**. La suite E2E completa pasa a **56/56**, incluidos los escenarios de
 componentes dedicados, auditoría del Ministerio, buscadores de integrantes,
 matrices flexibles, política SST, comités, inducción, salud ocupacional y sus
 pruebas Axe. Los comandos están en `README.md`.
@@ -70,7 +70,7 @@ npx playwright test e2e/standard-workspaces.spec.ts
 ```
 
 La ejecución focalizada deja **60/60** componentes cubiertos, **5/5** pruebas de
-integración y **27/27** escenarios E2E, incluidos los buscadores por nombre o
+integración y **28/28** escenarios E2E, incluidos los buscadores por nombre o
 cédula, la matriz de responsabilidades, ARL, comités, inducción, política, salud
 ocupacional, FURAT/FUREL, horas del cuadro de turnos, actas de comité y la
 apertura de los 60 componentes sin errores. Incluye Axe en 1.1.2, 1.1.3 y 1.1.5
@@ -123,6 +123,8 @@ La suite cubre:
   recargar.
 - Tablero SST: navegación por dominios (Dirección, Riesgos, Personas, Salud,
   Operación, Emergencias, Cumplimiento y Mejora) y acceso a la capa 0312.
+- Ruta única `/app/sst` con subnavegación interna y redirecciones desde las
+  rutas antiguas.
 
 El detalle de cada cambio y los límites actuales están en
 `docs/SST-EXPERIENCIA-COMPONENTES.md`.
