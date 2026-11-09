@@ -37,6 +37,24 @@ export function TenantLayout() {
       return [];
     }
   });
+  const [sidebarVisible, setSidebarVisible] = useState(() => {
+    try {
+      return window.localStorage.getItem('vamostio-sidebar-hidden') !== '1';
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'vamostio-sidebar-hidden',
+        sidebarVisible ? '0' : '1',
+      );
+    } catch {
+      // La preferencia es opcional.
+    }
+  }, [sidebarVisible]);
 
   useEffect(() => {
     try {
@@ -388,12 +406,26 @@ interface NavGroup {
   return (
     <div className="app-shell">
       <AppHeader surface="tenant" />
-      <div className={`workspace ${moduleClass}`}>
+      <div
+        className={`workspace ${moduleClass}${
+          sidebarVisible ? '' : ' workspace--sidebar-hidden'
+        }`}
+      >
+        {sidebarVisible && (
         <aside className="workspace-sidebar">
           <div className="workspace-company">
             <span className="eyebrow">Empresa</span>
             <strong>{companyName}</strong>
             {slug && <span className="workspace-slug">/{slug}</span>}
+            <button
+              type="button"
+              className="workspace-sidebar-hide"
+              onClick={() => setSidebarVisible(false)}
+              aria-label="Ocultar panel de empresa"
+              title="Ocultar panel"
+            >
+              «
+            </button>
           </div>
 
           <div className="workspace-nav-tools">
@@ -476,8 +508,18 @@ interface NavGroup {
             )}
           </div>
         </aside>
+        )}
 
         <main className="workspace-main">
+          {!sidebarVisible && (
+            <button
+              type="button"
+              className="workspace-sidebar-show button button--ghost button--small"
+              onClick={() => setSidebarVisible(true)}
+            >
+              Mostrar menú
+            </button>
+          )}
           {showStandardContext && standardContext && (
             <div className="standard-context-banner" role="status">
               <span>

@@ -106,6 +106,10 @@ export const createUploadUrlSchema = z.discriminatedUnion('purpose', [
     target_type: z.enum(['plan', 'brigade', 'member', 'drill']),
     target_id: z.string().uuid(),
   }),
+  fileSchema.extend({
+    purpose: z.literal('epp_photo'),
+    mime_type: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+  }),
 ]);
 
 export type CreateUploadUrlInput = z.infer<typeof createUploadUrlSchema>;

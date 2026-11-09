@@ -268,6 +268,7 @@ export function StandardWorkspacePage() {
     ? (requestedTab as WorkspaceTab)
     : 'guia';
   const [tab, setTab] = useState<WorkspaceTab>(initialTab);
+  const [navigatorOpen, setNavigatorOpen] = useState(true);
   const { data, isLoading, isError, error, refetch } =
     useGetSstStandardWorkspaceQuery(
       { code, year },
@@ -349,24 +350,38 @@ export function StandardWorkspacePage() {
         onOpenAudit={() => setTab('auditoria')}
       />
 
-      <div className="standard-workspace-layout">
+      <div
+        className={`standard-workspace-layout${
+          navigatorOpen ? '' : ' standard-workspace-layout--full'
+        }`}
+      >
         <div className="standard-workspace-main">
-          <div className="standard-tabbar" role="tablist" aria-label="Secciones del estándar">
-        {TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            id={`standard-tab-${item.id}`}
-            aria-selected={tab === item.id}
-            aria-controls={`standard-panel-${item.id}`}
-            className={`standard-tab${tab === item.id ? ' standard-tab--active' : ''}`}
-            onClick={() => setTab(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+          <div className="standard-toolbar">
+            <div className="standard-tabbar" role="tablist" aria-label="Secciones del estándar">
+              {TABS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  id={`standard-tab-${item.id}`}
+                  aria-selected={tab === item.id}
+                  aria-controls={`standard-panel-${item.id}`}
+                  className={`standard-tab${tab === item.id ? ' standard-tab--active' : ''}`}
+                  onClick={() => setTab(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="button button--ghost button--small standard-toolbar__toggle"
+              onClick={() => setNavigatorOpen((current) => !current)}
+              aria-pressed={!navigatorOpen}
+            >
+              {navigatorOpen ? 'Ocultar buscador' : 'Mostrar buscador'}
+            </button>
+          </div>
 
       <div
         role="tabpanel"
@@ -421,11 +436,13 @@ export function StandardWorkspacePage() {
         )}
           </div>
         </div>
-        <StandardNavigator
-          currentCode={data.standard.code}
-          tab={tab}
-          year={year}
-        />
+        {navigatorOpen && (
+          <StandardNavigator
+            currentCode={data.standard.code}
+            tab={tab}
+            year={year}
+          />
+        )}
       </div>
     </section>
   );

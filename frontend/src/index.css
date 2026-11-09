@@ -1393,10 +1393,45 @@ th.table-number {
 }
 
 .workspace-company {
+  position: relative;
   display: grid;
   gap: 5px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--line);
+}
+
+.workspace-sidebar-hide {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.workspace-sidebar-hide:hover,
+.workspace-sidebar-hide:focus-visible {
+  color: var(--brand);
+  border-color: var(--brand);
+  outline: none;
+}
+
+.workspace.workspace--sidebar-hidden {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workspace--sidebar-hidden .workspace-main {
+  grid-column: 1 / -1;
+}
+
+.workspace-sidebar-show {
+  margin-bottom: 10px;
 }
 
 .workspace-company strong {
@@ -7614,6 +7649,26 @@ h3 {
   border-bottom: 1px solid var(--line);
 }
 
+.standard-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.standard-toolbar .standard-tabbar {
+  flex: 1;
+  border-bottom: 0;
+}
+
+.standard-toolbar__toggle {
+  flex: 0 0 auto;
+  margin-top: 8px;
+  white-space: nowrap;
+}
+
 .standard-tab {
   padding: 11px 14px;
   border: 0;
@@ -8677,6 +8732,10 @@ h3 {
   gap: 18px;
   align-items: start;
   padding: 0 16px 20px;
+}
+
+.standard-workspace-layout--full {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .standard-workspace-main {

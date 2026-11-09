@@ -406,6 +406,42 @@ test('EMO muestra el informe IPS y el PDF de recomendaciones por trabajador', as
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('permite ocultar el menú lateral y el buscador de estándares', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/1.1.5?tab=registro');
+  await expect(
+    page.getByRole('button', { name: 'Ocultar buscador' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Ocultar buscador' }).click();
+  await expect(page.locator('.standard-navigator')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Mostrar buscador' }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Ocultar panel de empresa' })
+    .click();
+  await expect(page.locator('.workspace-sidebar')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Mostrar menú' }),
+  ).toBeVisible();
+});
+
+test('la matriz EPP se puede editar y el EPP especial tiene documentos', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/operacion/epp');
+  await page.getByRole('button', { name: 'Matriz por cargo' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Editar' }).first(),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'EPP especiales' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Documentos' }).first(),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('2.1.1 publica la política y la divulga dentro de la app', async ({
   page,
 }) => {

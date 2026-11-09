@@ -391,3 +391,73 @@ export async function deleteResponsibility(
     throw mapPostgresError(error);
   }
 }
+
+/**
+ * Sugiere trabajadores de alto riesgo combinando la matriz GTC 45 con el
+ * cargo y el área del colaborador. El frontend los incorpora al estándar 1.1.5.
+ */
+export async function listHighRiskCandidates(
+  pool: Pool,
+  actor: StandardsActor,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const result = await client.query(
+        `WITH high_risks AS (
+           SELECT r.position_id, r.area_id, r.risk_level::text AS risk_level,
+                  r.risk_score, h.name AS hazard_name, h.factor::text AS factor,
+                  CASE
+                    WHEN h.factor = 'biologico' THEN 'BIOLOGICAL'
+                    WHEN h.factor = 'psicosocial' THEN 'PSYCHOSOCIAL'
+                    WHEN h.factor = 'biomecanico' THEN 'ERGONOMIC'
+                    WHEN h.factor = 'quimico' THEN 'HAZARDOUS_CHEMICALS'
+                    WHEN h.name ILIKE '%ruido%' THEN 'NOISE'
+                    WHEN h.name ILIKE '%vibraci%' THEN 'VIBRATION'
+                    WHEN h.name ILIKE '%radiaciones ionizantes%' THEN 'IONIZING_RADIATION'
+                    WHEN h.name ILIKE '%altura%' THEN 'HEIGHTS'
+                    WHEN h.name ILIKE '%confinado%' THEN 'CONFINED_SPACES'
+                    WHEN h.name ILIKE '%el%ctric%' THEN 'ELECTRICAL'
+                    WHEN h.name ILIKE '%temperatura%' OR h.name ILIKE '%calor%' THEN 'HEAT'
+                    WHEN h.name ILIKE '%tr%nsito%' OR h.name ILIKE '%conducci%' THEN 'DRIVING'
+                    ELSE NULL
+                  END AS critical_activity_code
+             FROM sst.risk_assessments r
+             JOIN sst.hazard_catalog h ON h.id = r.hazard_id
+            WHERE r.tenant_id = $1
+              AND r.deleted_at IS NULL
+              AND r.risk_level IN ('importante','intolerable')
+         ),
+         mapped AS (
+           SELECT * FROM high_risks WHERE critical_activity_code IS NOT NULL
+         )
+         SELECT DISTINCT ON (e.id, m.critical_activity_code)
+                e.id AS employee_id,
+                trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
+                e.document_number,
+                e.position_id, p.name AS position_name,
+                e.area_id, a.name AS area_name,
+                m.critical_activity_code,
+                c.name AS critical_activity_name,
+                m.risk_level, m.hazard_name
+           FROM hr.employees e
+           JOIN mapped m ON (
+             (m.position_id IS NOT NULL AND m.position_id = e.position_id)
+             OR (m.area_id IS NOT NULL AND m.area_id = e.area_id)
+           )
+           JOIN sst.critical_activity_catalog c
+             ON c.code = m.critical_activity_code AND c.is_active
+           LEFT JOIN core.positions p ON p.id = e.position_id
+           LEFT JOIN core.areas a ON a.id = e.area_id
+          WHERE e.tenant_id = $1
+            AND e.deleted_at IS NULL
+            AND e.employment_status NOT IN ('terminated','inactive')
+          ORDER BY e.id, m.critical_activity_code, m.risk_score DESC`,
+        [actor.tenantId],
+      );
+      return { items: result.rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}

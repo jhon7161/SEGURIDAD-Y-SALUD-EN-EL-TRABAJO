@@ -93,20 +93,39 @@ export const specialItemSchema = z.object({
     .optional()
     .nullable(),
   inspection_frequency_days: z.coerce.number().int().min(1).max(3650),
+  next_inspection_at: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .nullable(),
   certificate_path: z.string().trim().max(600).optional().nullable(),
+  photo_path: z.string().trim().max(600).optional().nullable(),
   notes: z.string().trim().max(2000).optional().nullable(),
 });
 
 export const specialItemUpdateSchema = z.object({
   state: z.enum(['operativo', 'en_inspeccion', 'retirado', 'vencido']).optional(),
   assigned_employee_id: z.string().uuid().nullable().optional(),
+  serial_number: z.string().trim().min(1).max(120).optional(),
+  asset_tag: z.string().trim().max(120).nullable().optional(),
+  manufacture_date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
   expiration_date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable()
     .optional(),
   inspection_frequency_days: z.coerce.number().int().min(1).max(3650).optional(),
+  next_inspection_at: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
   certificate_path: z.string().trim().max(600).nullable().optional(),
+  photo_path: z.string().trim().max(600).nullable().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
 });
 
@@ -223,6 +242,9 @@ export type EppCatalogInput = z.infer<typeof eppCatalogSchema>;
 export type EppMatrixInput = z.infer<typeof eppMatrixSchema>;
 export type InventoryAdjustInput = z.infer<typeof inventoryAdjustSchema>;
 export type SpecialItemInput = z.infer<typeof specialItemSchema>;
+export type SpecialItemUpdateInput = z.infer<
+  typeof specialItemUpdateSchema
+>;
 export type InspectionInput = z.infer<typeof inspectionSchema>;
 export type PurchaseRequestInput = z.infer<typeof purchaseRequestSchema>;
 export type BiometricIdentifyInput = z.infer<typeof biometricIdentifySchema>;

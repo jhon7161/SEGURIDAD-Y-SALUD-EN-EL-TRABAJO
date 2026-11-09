@@ -108,6 +108,17 @@ de recomendaciones generado por SST. Ambos se pueden adjuntar, reemplazar y
 abrir desde la columna **Documentos** de la fila del examen y desde la tabla de
 recomendaciones.
 
+La **matriz de EPP por cargo** se puede editar y guardar desde Operación → EPP.
+Cada EPP especial permite cargar foto, ficha o certificado, PDFs de
+mantenimiento o revisión en cada inspección y programar el próximo control.
+
+El estándar **1.1.5** sugiere y agrega automáticamente trabajadores de alto
+riesgo combinando la matriz GTC 45 con el cargo y el área del colaborador.
+
+El panel lateral de empresa y el buscador derecho de estándares se pueden
+ocultar para ampliar el área de trabajo. La preferencia del panel lateral se
+conserva en el navegador.
+
 Las rutas antiguas se conservan como redirecciones para no romper enlaces:
 
 - `/app/comites` → `/app/sst/personas/comites`

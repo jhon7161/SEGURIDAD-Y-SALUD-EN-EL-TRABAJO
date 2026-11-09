@@ -14,6 +14,7 @@ import {
   listEppOverview,
   searchEppWorkers,
   updatePurchaseStatus,
+  updateSpecialItem,
   upsertEppBudget,
   upsertEppMatrix,
 } from '../../modules/tenant/epp/service.js';
@@ -32,6 +33,7 @@ import {
   purchaseRequestSchema,
   purchaseStatusUpdateSchema,
   specialItemSchema,
+  specialItemUpdateSchema,
 } from '../../modules/tenant/epp/schemas.js';
 import {
   tenantContext,
@@ -137,6 +139,28 @@ const eppRoutes: FastifyPluginAsync = async (app) => {
         input,
       );
       return reply.status(201).send(result);
+    },
+  );
+
+  app.patch(
+    '/sst/epp/special-items/:id',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = eppParamsSchema.parse(request.params);
+      const input = specialItemUpdateSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await updateSpecialItem(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.id,
+        input,
+      );
+      return reply.send(result);
     },
   );
 

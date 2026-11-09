@@ -5,6 +5,7 @@ import {
   recalculateSelfAssessment,
   updateSelfAssessmentItem,
 } from '../../modules/tenant/sst/service.js';
+import { listHighRiskCandidates } from '../../modules/tenant/sst/standards-service.js';
 import {
   selfAssessmentItemParamsSchema,
   selfAssessmentQuerySchema,
@@ -88,6 +89,20 @@ const sstRoutes: FastifyPluginAsync = async (app) => {
         },
         body.year,
       );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/sst/high-risk-candidates',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const ctx = tenantContext(request);
+      const result = await listHighRiskCandidates(app.db, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        requestId: ctx.requestId,
+      });
       return reply.header('Cache-Control', 'no-store').send(result);
     },
   );

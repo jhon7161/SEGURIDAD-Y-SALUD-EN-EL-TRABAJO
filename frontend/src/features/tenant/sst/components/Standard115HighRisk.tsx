@@ -8,6 +8,8 @@ import {
   useCreateSstStandardEvidenceMutation,
   useGetEmployeesQuery,
   useGetSstCriticalActivitiesQuery,
+  useGetSstHighRiskCandidatesQuery,
+  type SstHighRiskCandidate,
 } from '../../../api/tenantApi';
 import {
   employeeOptionFromTenant,
@@ -142,6 +144,10 @@ export function Standard115HighRisk({
       { skip: workerSearchTerm.length < 2 },
     );
   const { data: activitiesData } = useGetSstCriticalActivitiesQuery();
+  const {
+    data: highRiskCandidatesData,
+    refetch: refetchHighRiskCandidates,
+  } = useGetSstHighRiskCandidatesQuery();
   const [createEvidence, createEvidenceState] =
     useCreateSstStandardEvidenceMutation();
   const { uploadPdf } = useStandardEvidenceUpload();
@@ -261,6 +267,65 @@ export function Standard115HighRisk({
       ) ??
       workers.find((worker) => worker.employee_id === employeeId) ??
       null
+    );
+  }
+
+  function buildAutomaticWorkers(
+    candidates: SstHighRiskCandidate[],
+    currentWorkers: RiskWorker[],
+  ): RiskWorker[] {
+    const existing = new Set(
+      currentWorkers
+        .filter((worker) => !worker.end_date)
+        .map(
+          (worker) =>
+            `${worker.employee_id}|${worker.critical_activity_code}`,
+        ),
+    );
+    return candidates
+      .filter(
+        (candidate) =>
+          !existing.has(
+            `${candidate.employee_id}|${candidate.critical_activity_code}`,
+          ),
+      )
+      .map((candidate) => ({
+        id: uid(),
+        employee_id: candidate.employee_id,
+        employee_name: candidate.employee_name,
+        document_number: candidate.document_number,
+        position_name: candidate.position_name ?? '',
+        area_name: candidate.area_name ?? '',
+        critical_activity_code: candidate.critical_activity_code,
+        critical_activity_name: candidate.critical_activity_name,
+        risk_level: candidate.risk_level,
+        start_date: todayIso(),
+        end_date: '',
+        pension_scheme: 'Pendiente de trámite',
+        pension_entity: '',
+        pension_evidence_path: '',
+        notes: `Generado automáticamente desde la matriz de riesgos (${candidate.hazard_name}).`,
+        measurements: [],
+      }));
+  }
+
+  async function addAutomaticFromRisks() {
+    setError(null);
+    setNotice(null);
+    const result = await refetchHighRiskCandidates();
+    const additions = buildAutomaticWorkers(
+      result.data?.items ?? highRiskCandidatesData?.items ?? [],
+      workers,
+    );
+    if (additions.length === 0) {
+      setNotice(
+        'No hay trabajadores nuevos de alto riesgo según la matriz GTC 45.',
+      );
+      return;
+    }
+    setWorkers((current) => [...current, ...additions]);
+    setNotice(
+      `Se agregaron ${additions.length} trabajador(es) desde la matriz de riesgos. Completa pensión y mediciones.`,
     );
   }
 
@@ -628,6 +693,18 @@ export function Standard115HighRisk({
             ))}
           </select>
         </div>
+
+        {canEdit && (
+          <div className="row-actions" style={{ justifyContent: 'flex-start' }}>
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() => void addAutomaticFromRisks()}
+            >
+              Agregar automáticamente desde riesgos
+            </button>
+          </div>
+        )}
 
         <div className="standard-worker-search">
           <div className="form-section-heading">

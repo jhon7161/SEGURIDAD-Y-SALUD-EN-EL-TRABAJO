@@ -300,6 +300,12 @@ function buildPlan(
         bucket: 'sst-evidence',
         path: `${tenantId}/emergency/${input.target_type}/${input.target_id}/${randomUUID()}.${extension}`,
       };
+
+    case 'epp_photo':
+      return {
+        bucket: 'sst-evidence',
+        path: `${tenantId}/epp/photos/${randomUUID()}.${extension}`,
+      };
   }
 }
 
@@ -374,6 +380,18 @@ async function planUpload(
           'not_found',
           'El registro de emergencias no existe',
           404,
+        );
+      }
+      return buildPlan(actor.tenantId, input, null);
+    }
+
+    if (input.purpose === 'epp_photo') {
+      const canManage = await hasPermission(client, 'sst.manage');
+      if (!canManage) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para cargar fotos de EPP',
+          403,
         );
       }
       return buildPlan(actor.tenantId, input, null);
@@ -738,6 +756,33 @@ async function assertDownloadAllowed(
         [actor.tenantId, input.path],
       );
       if ((emergency.rowCount ?? 0) > 0) return;
+
+      const eppItem = await client.query<{ id: string }>(
+        `SELECT si.id
+           FROM sst.epp_special_items si
+          WHERE si.tenant_id = $1
+            AND (si.photo_path = $2 OR si.certificate_path = $2)
+            AND (
+              app.has_permission('sst.read')
+              OR app.has_permission('sst.manage')
+              OR si.assigned_employee_id = app.current_employee_id()
+            )`,
+        [actor.tenantId, input.path],
+      );
+      if ((eppItem.rowCount ?? 0) > 0) return;
+
+      const eppInspection = await client.query<{ id: string }>(
+        `SELECT i.id
+           FROM sst.epp_inspections i
+          WHERE i.tenant_id = $1
+            AND i.evidence_path = $2
+            AND (
+              app.has_permission('sst.read')
+              OR app.has_permission('sst.manage')
+            )`,
+        [actor.tenantId, input.path],
+      );
+      if ((eppInspection.rowCount ?? 0) > 0) return;
 
       throw new AppError('not_found', 'Archivo no encontrado', 404);
     }

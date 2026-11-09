@@ -4,25 +4,30 @@ import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { Modal } from '../../components/Modal';
 import { Alert } from '../../components/Alert';
+import { OpenFileButton } from './OpenFileButton';
 import {
   useAdjustEppInventoryMutation,
   useCreateEppCatalogItemMutation,
   useCreateEppInspectionMutation,
   useCreateEppSpecialItemMutation,
   useCreatePurchaseRequestMutation,
+  useCreateUploadUrlMutation,
   useGetEppOverviewQuery,
   useGetEppSpecialHistoryQuery,
   useGetAreasQuery,
   useGetPositionsQuery,
   useGetRiskMatrixQuery,
   useGetTenantSitesQuery,
+  useUpdateEppSpecialItemMutation,
   useUpdatePurchaseStatusMutation,
   useUpsertEppBudgetMutation,
   useUpsertEppMatrixMutation,
   type EppCategory,
   type EppInventoryItem,
+  type EppMatrixItem,
   type EppPurchase,
   type EppSpecialItem,
+  type UpdateEppSpecialItemInput,
 } from '../api/tenantApi';
 
 const CATEGORY_LABELS: Record<EppCategory, string> = {
@@ -109,6 +114,20 @@ function currency(value: string | number | null | undefined): string {
   }).format(Number(value ?? 0));
 }
 
+const emptySpecialForm = {
+  epp_id: '',
+  site_id: '',
+  serial_number: '',
+  asset_tag: '',
+  manufacture_date: '',
+  expiration_date: '',
+  inspection_frequency_days: '180',
+  next_inspection_at: '',
+  notes: '',
+  photo_file: null as File | null,
+  certificate_file: null as File | null,
+};
+
 export function TenantEppPage() {
   const context = useAppSelector((state) => state.auth.context);
   const canManage =
@@ -144,6 +163,8 @@ export function TenantEppPage() {
     useUpsertEppMatrixMutation();
   const [createSpecialItem, { isLoading: savingSpecial }] =
     useCreateEppSpecialItemMutation();
+  const [updateSpecialItem] = useUpdateEppSpecialItemMutation();
+  const [createUploadUrl] = useCreateUploadUrlMutation();
   const [createInspection, { isLoading: savingInspection }] =
     useCreateEppInspectionMutation();
   const [createPurchase, { isLoading: savingPurchase }] =
@@ -156,6 +177,9 @@ export function TenantEppPage() {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [matrixOpen, setMatrixOpen] = useState(false);
+  const [matrixEditing, setMatrixEditing] = useState<EppMatrixItem | null>(
+    null,
+  );
   const [specialOpen, setSpecialOpen] = useState(false);
   const [inspectionOpen, setInspectionOpen] = useState<EppSpecialItem | null>(
     null,
@@ -193,20 +217,12 @@ export function TenantEppPage() {
     area_id: '',
     epp_id: '',
     quantity: '1',
+    is_required: true,
     replacement_frequency_days: '',
     risk_assessment_id: '',
     notes: '',
   });
-  const [specialForm, setSpecialForm] = useState({
-    epp_id: '',
-    site_id: '',
-    serial_number: '',
-    asset_tag: '',
-    manufacture_date: '',
-    expiration_date: '',
-    inspection_frequency_days: '180',
-    notes: '',
-  });
+  const [specialForm, setSpecialForm] = useState(emptySpecialForm);
   const [inspectionForm, setInspectionForm] = useState({
     inspection_type: 'visual',
     inspected_at: todayLocal(),
@@ -216,6 +232,19 @@ export function TenantEppPage() {
     next_inspection_at: '',
     certificate_number: '',
   });
+  const [inspectionEvidenceFile, setInspectionEvidenceFile] =
+    useState<File | null>(null);
+  const [specialDocumentsItem, setSpecialDocumentsItem] =
+    useState<EppSpecialItem | null>(null);
+  const [specialPhotoFile, setSpecialPhotoFile] = useState<File | null>(null);
+  const [specialCertificateFile, setSpecialCertificateFile] =
+    useState<File | null>(null);
+  const [specialNextInspection, setSpecialNextInspection] = useState('');
+  const [specialFrequency, setSpecialFrequency] = useState('180');
+  const [specialDocumentsError, setSpecialDocumentsError] = useState<
+    string | null
+  >(null);
+  const [savingSpecialDocuments, setSavingSpecialDocuments] = useState(false);
   const [purchaseForm, setPurchaseForm] = useState({
     site_id: '',
     supplier: '',
@@ -233,6 +262,27 @@ export function TenantEppPage() {
   const specialCatalog = catalog.filter(
     (item) => item.is_special || item.requires_serial,
   );
+
+  async function uploadEppFile(file: File, kind: 'photo' | 'pdf'): Promise<string> {
+    const isPhoto = kind === 'photo';
+    const signed = await createUploadUrl({
+      purpose: isPhoto ? 'epp_photo' : 'standard_evidence',
+      file_name: file.name,
+      mime_type: isPhoto
+        ? (file.type as 'image/png' | 'image/jpeg' | 'image/webp')
+        : 'application/pdf',
+      size_bytes: file.size,
+    }).unwrap();
+    const response = await fetch(signed.signed_url, {
+      method: 'PUT',
+      body: file,
+      headers: { 'Content-Type': file.type },
+    });
+    if (!response.ok) {
+      throw new Error('No se pudo subir el archivo del EPP.');
+    }
+    return signed.path;
+  }
 
   const { data: specialHistory } = useGetEppSpecialHistoryQuery(
     inspectionOpen?.id ?? '',
@@ -354,7 +404,7 @@ export function TenantEppPage() {
         area_id: matrixForm.area_id || null,
         epp_id: matrixForm.epp_id,
         quantity: Number(matrixForm.quantity) || 1,
-        is_required: true,
+        is_required: matrixForm.is_required,
         replacement_frequency_days: matrixForm.replacement_frequency_days
           ? Number(matrixForm.replacement_frequency_days)
           : null,
@@ -362,7 +412,12 @@ export function TenantEppPage() {
         notes: matrixForm.notes.trim() || null,
       }).unwrap();
       setMatrixOpen(false);
-      setSuccess('Matriz de EPP actualizada para el cargo.');
+      setMatrixEditing(null);
+      setSuccess(
+        matrixEditing
+          ? 'EPP del cargo actualizado.'
+          : 'Matriz de EPP actualizada para el cargo.',
+      );
     } catch (err) {
       setFormError(queryErrorMessage(err, 'No se pudo guardar la matriz de EPP.'));
     }
@@ -375,6 +430,12 @@ export function TenantEppPage() {
       return;
     }
     try {
+      const photoPath = specialForm.photo_file
+        ? await uploadEppFile(specialForm.photo_file, 'photo')
+        : null;
+      const certificatePath = specialForm.certificate_file
+        ? await uploadEppFile(specialForm.certificate_file, 'pdf')
+        : null;
       await createSpecialItem({
         epp_id: specialForm.epp_id,
         site_id: specialForm.site_id,
@@ -384,10 +445,18 @@ export function TenantEppPage() {
         expiration_date: specialForm.expiration_date || null,
         inspection_frequency_days:
           Number(specialForm.inspection_frequency_days) || 180,
+        next_inspection_at: specialForm.next_inspection_at || null,
+        photo_path: photoPath,
+        certificate_path: certificatePath,
         notes: specialForm.notes.trim() || null,
       }).unwrap();
       setSpecialOpen(false);
-      setSuccess('EPP especial registrado con serial y hoja de vida.');
+      setSpecialForm((prev) => ({
+        ...prev,
+        photo_file: null,
+        certificate_file: null,
+      }));
+      setSuccess('EPP especial registrado con foto, documentos y control.');
     } catch (err) {
       setFormError(
         queryErrorMessage(err, 'No se pudo registrar el EPP especial.'),
@@ -403,6 +472,9 @@ export function TenantEppPage() {
       return;
     }
     try {
+      const evidencePath = inspectionEvidenceFile
+        ? await uploadEppFile(inspectionEvidenceFile, 'pdf')
+        : null;
       await createInspection({
         id: inspectionOpen.id,
         body: {
@@ -412,13 +484,53 @@ export function TenantEppPage() {
           result: inspectionForm.result,
           findings: inspectionForm.findings.trim() || null,
           next_inspection_at: inspectionForm.next_inspection_at || null,
+          evidence_path: evidencePath,
           certificate_number: inspectionForm.certificate_number.trim() || null,
         },
       }).unwrap();
       setInspectionOpen(null);
-      setSuccess('Inspección registrada en la hoja de vida del EPP.');
+      setInspectionEvidenceFile(null);
+      setSuccess('Inspección y evidencia registradas en la hoja de vida del EPP.');
     } catch (err) {
       setFormError(queryErrorMessage(err, 'No se pudo registrar la inspección.'));
+    }
+  }
+
+  async function saveSpecialDocuments() {
+    if (!specialDocumentsItem) return;
+    setSpecialDocumentsError(null);
+    setSavingSpecialDocuments(true);
+    try {
+      const body: UpdateEppSpecialItemInput = {};
+      if (specialPhotoFile) {
+        body.photo_path = await uploadEppFile(specialPhotoFile, 'photo');
+      }
+      if (specialCertificateFile) {
+        body.certificate_path = await uploadEppFile(
+          specialCertificateFile,
+          'pdf',
+        );
+      }
+      if (specialNextInspection) {
+        body.next_inspection_at = specialNextInspection;
+      }
+      if (specialFrequency) {
+        body.inspection_frequency_days = Number(specialFrequency) || 180;
+      }
+      await updateSpecialItem({
+        id: specialDocumentsItem.id,
+        body,
+      }).unwrap();
+      setSpecialDocumentsItem(null);
+      setSpecialPhotoFile(null);
+      setSpecialCertificateFile(null);
+      setSuccess('Documentos y programación del EPP actualizados.');
+    } catch (err) {
+      setSpecialDocumentsError(
+        queryErrorMessage(err, 'No se pudieron guardar los documentos del EPP.'),
+      );
+    } finally {
+      setSavingSpecialDocuments(false);
     }
   }
 
@@ -697,6 +809,17 @@ export function TenantEppPage() {
                 className="button button--primary button--small"
                 onClick={() => {
                   setFormError(null);
+                  setMatrixEditing(null);
+                  setMatrixForm({
+                    position_id: '',
+                    area_id: '',
+                    epp_id: '',
+                    quantity: '1',
+                    is_required: true,
+                    replacement_frequency_days: '',
+                    risk_assessment_id: '',
+                    notes: '',
+                  });
                   setMatrixOpen(true);
                 }}
               >
@@ -714,12 +837,13 @@ export function TenantEppPage() {
                   <th>Cantidad</th>
                   <th>Reposición</th>
                   <th>Tipo</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {matrix.length === 0 && (
                   <tr>
-                    <td colSpan={6}>
+                    <td colSpan={7}>
                       <span className="table-secondary">
                         Aún no hay EPP asignado por cargo.
                       </span>
@@ -747,6 +871,34 @@ export function TenantEppPage() {
                         <span className="badge badge--none">Estándar</span>
                       )}
                     </td>
+                    <td className="table-actions">
+                      {canManage && (
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          onClick={() => {
+                            setFormError(null);
+                            setMatrixEditing(item);
+                            setMatrixForm({
+                              position_id: item.position_id,
+                              area_id: item.area_id ?? '',
+                              epp_id: item.epp_id,
+                              quantity: String(item.quantity),
+                              is_required: item.is_required,
+                              replacement_frequency_days:
+                                item.replacement_frequency_days?.toString() ??
+                                '',
+                              risk_assessment_id:
+                                item.risk_assessment_id ?? '',
+                              notes: item.notes ?? '',
+                            });
+                            setMatrixOpen(true);
+                          }}
+                        >
+                          Editar
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -765,6 +917,7 @@ export function TenantEppPage() {
                 disabled={specialCatalog.length === 0}
                 onClick={() => {
                   setFormError(null);
+                  setSpecialForm(emptySpecialForm);
                   setSpecialOpen(true);
                 }}
               >
@@ -782,13 +935,14 @@ export function TenantEppPage() {
                   <th>Vencimiento</th>
                   <th>Inspección</th>
                   <th>Estado</th>
+                  <th>Documentos</th>
                   <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {specialItems.length === 0 && (
                   <tr>
-                    <td colSpan={7}>
+                    <td colSpan={8}>
                       <span className="table-secondary">
                         Sin EPP especiales registrados.
                       </span>
@@ -817,6 +971,46 @@ export function TenantEppPage() {
                       </span>
                     </td>
                     <td>{item.state}</td>
+                    <td>
+                      <div className="documents-cell">
+                        {item.photo_path ? (
+                          <OpenFileButton
+                            bucket="sst-evidence"
+                            path={item.photo_path}
+                            label="Foto"
+                          />
+                        ) : (
+                          <span className="table-secondary">Sin foto</span>
+                        )}
+                        {item.certificate_path ? (
+                          <OpenFileButton
+                            bucket="sst-evidence"
+                            path={item.certificate_path}
+                            label="Ficha PDF"
+                          />
+                        ) : null}
+                        {canManage && (
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => {
+                              setSpecialDocumentsItem(item);
+                              setSpecialPhotoFile(null);
+                              setSpecialCertificateFile(null);
+                              setSpecialNextInspection(
+                                item.next_inspection_at ?? '',
+                              );
+                              setSpecialFrequency(
+                                String(item.inspection_frequency_days),
+                              );
+                              setSpecialDocumentsError(null);
+                            }}
+                          >
+                            Documentos
+                          </button>
+                        )}
+                      </div>
+                    </td>
                     <td className="table-actions">
                       {canManage && (
                         <button
@@ -833,6 +1027,7 @@ export function TenantEppPage() {
                               certificate_number: '',
                             });
                             setFormError(null);
+                            setInspectionEvidenceFile(null);
                             setInspectionOpen(item);
                           }}
                         >
@@ -1358,10 +1553,13 @@ export function TenantEppPage() {
 
       <Modal
         open={matrixOpen}
-        title="Asignar EPP a cargo"
+        title={matrixEditing ? 'Editar EPP del cargo' : 'Asignar EPP a cargo'}
         eyebrow="SST · Matriz EPP"
         wide
-        onClose={() => setMatrixOpen(false)}
+        onClose={() => {
+          setMatrixOpen(false);
+          setMatrixEditing(null);
+        }}
       >
         <div className="form-grid form-grid--two">
           <label className="field">
@@ -1474,6 +1672,19 @@ export function TenantEppPage() {
               ))}
             </select>
           </label>
+          <label className="field checkbox-field checkbox-field--inline">
+            <input
+              type="checkbox"
+              checked={matrixForm.is_required}
+              onChange={(event) =>
+                setMatrixForm((prev) => ({
+                  ...prev,
+                  is_required: event.target.checked,
+                }))
+              }
+            />
+            <span>EPP obligatorio para el cargo</span>
+          </label>
         </div>
         <label className="field" style={{ marginTop: 12 }}>
           <span>Notas</span>
@@ -1490,7 +1701,10 @@ export function TenantEppPage() {
           <button
             type="button"
             className="button button--ghost"
-            onClick={() => setMatrixOpen(false)}
+            onClick={() => {
+              setMatrixOpen(false);
+              setMatrixEditing(null);
+            }}
           >
             Cancelar
           </button>
@@ -1500,7 +1714,11 @@ export function TenantEppPage() {
             disabled={savingMatrix}
             onClick={() => void submitMatrix()}
           >
-            {savingMatrix ? 'Guardando…' : 'Guardar en matriz'}
+            {savingMatrix
+              ? 'Guardando…'
+              : matrixEditing
+                ? 'Guardar cambios'
+                : 'Guardar en matriz'}
           </button>
         </div>
       </Modal>
@@ -1510,7 +1728,10 @@ export function TenantEppPage() {
         title="Registrar EPP especial"
         eyebrow="SST · Serial e inspección"
         wide
-        onClose={() => setSpecialOpen(false)}
+        onClose={() => {
+          setSpecialOpen(false);
+          setSpecialForm(emptySpecialForm);
+        }}
       >
         <div className="form-grid form-grid--two">
           <label className="field">
@@ -1623,6 +1844,48 @@ export function TenantEppPage() {
             />
           </label>
           <label className="field">
+            <span>Próximo control</span>
+            <input
+              className="input"
+              type="date"
+              value={specialForm.next_inspection_at}
+              onChange={(event) =>
+                setSpecialForm((prev) => ({
+                  ...prev,
+                  next_inspection_at: event.target.value,
+                }))
+              }
+            />
+          </label>
+          <label className="field">
+            <span>Foto del EPP</span>
+            <input
+              className="input"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(event) =>
+                setSpecialForm((prev) => ({
+                  ...prev,
+                  photo_file: event.target.files?.[0] ?? null,
+                }))
+              }
+            />
+          </label>
+          <label className="field">
+            <span>Ficha o certificado (PDF)</span>
+            <input
+              className="input"
+              type="file"
+              accept="application/pdf"
+              onChange={(event) =>
+                setSpecialForm((prev) => ({
+                  ...prev,
+                  certificate_file: event.target.files?.[0] ?? null,
+                }))
+              }
+            />
+          </label>
+          <label className="field">
             <span>Notas</span>
             <input
               className="input"
@@ -1638,7 +1901,10 @@ export function TenantEppPage() {
           <button
             type="button"
             className="button button--ghost"
-            onClick={() => setSpecialOpen(false)}
+            onClick={() => {
+              setSpecialOpen(false);
+              setSpecialForm(emptySpecialForm);
+            }}
           >
             Cancelar
           </button>
@@ -1654,6 +1920,112 @@ export function TenantEppPage() {
       </Modal>
 
       <Modal
+        open={Boolean(specialDocumentsItem)}
+        title="Documentos y control del EPP"
+        eyebrow={specialDocumentsItem?.epp_name}
+        onClose={() => {
+          setSpecialDocumentsItem(null);
+          setSpecialPhotoFile(null);
+          setSpecialCertificateFile(null);
+          setSpecialDocumentsError(null);
+        }}
+      >
+        <div className="form-section">
+          <p className="form-note">
+            Carga la foto del EPP, su ficha o certificado y programa la fecha
+            del próximo control. Los PDF de mantenimiento o revisión se cargan
+            desde la hoja de vida, en cada inspección.
+          </p>
+          {specialDocumentsError && (
+            <Alert tone="error">{specialDocumentsError}</Alert>
+          )}
+          <div className="documents-current">
+            {specialDocumentsItem?.photo_path && (
+              <OpenFileButton
+                bucket="sst-evidence"
+                path={specialDocumentsItem.photo_path}
+                label="Ver foto actual"
+              />
+            )}
+            {specialDocumentsItem?.certificate_path && (
+              <OpenFileButton
+                bucket="sst-evidence"
+                path={specialDocumentsItem.certificate_path}
+                label="Ver ficha actual"
+              />
+            )}
+          </div>
+          <div className="form-grid form-grid--two">
+            <label className="field">
+              <span>Foto del EPP</span>
+              <input
+                className="input"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(event) =>
+                  setSpecialPhotoFile(event.target.files?.[0] ?? null)
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Ficha o certificado (PDF)</span>
+              <input
+                className="input"
+                type="file"
+                accept="application/pdf"
+                onChange={(event) =>
+                  setSpecialCertificateFile(event.target.files?.[0] ?? null)
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Próximo control</span>
+              <input
+                className="input"
+                type="date"
+                value={specialNextInspection}
+                onChange={(event) =>
+                  setSpecialNextInspection(event.target.value)
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Inspección cada (días)</span>
+              <input
+                className="input"
+                type="number"
+                min={1}
+                value={specialFrequency}
+                onChange={(event) => setSpecialFrequency(event.target.value)}
+              />
+            </label>
+          </div>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => {
+                setSpecialDocumentsItem(null);
+                setSpecialPhotoFile(null);
+                setSpecialCertificateFile(null);
+                setSpecialDocumentsError(null);
+              }}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={savingSpecialDocuments}
+              onClick={() => void saveSpecialDocuments()}
+            >
+              {savingSpecialDocuments ? 'Guardando…' : 'Guardar documentos'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
         open={Boolean(inspectionOpen)}
         title={
           inspectionOpen
@@ -1661,7 +2033,10 @@ export function TenantEppPage() {
             : ''
         }
         eyebrow="SST · Hoja de vida"
-        onClose={() => setInspectionOpen(null)}
+        onClose={() => {
+          setInspectionOpen(null);
+          setInspectionEvidenceFile(null);
+        }}
       >
         {specialHistory &&
           specialHistory.item.id === inspectionOpen?.id && (
@@ -1714,13 +2089,14 @@ export function TenantEppPage() {
                     <th>Inspector</th>
                     <th>Resultado</th>
                     <th>Certificado</th>
+                    <th>Evidencia</th>
                     <th>Próxima</th>
                   </tr>
                 </thead>
                 <tbody>
                   {specialHistory.inspections.length === 0 && (
                     <tr>
-                      <td colSpan={6}>
+                      <td colSpan={7}>
                         <span className="table-secondary">
                           Sin inspecciones registradas.
                         </span>
@@ -1738,6 +2114,17 @@ export function TenantEppPage() {
                         </span>
                       </td>
                       <td>{inspection.certificate_number ?? '—'}</td>
+                      <td>
+                        {inspection.evidence_path ? (
+                          <OpenFileButton
+                            bucket="sst-evidence"
+                            path={inspection.evidence_path}
+                            label="Abrir PDF"
+                          />
+                        ) : (
+                          <span className="table-secondary">—</span>
+                        )}
+                      </td>
                       <td>{inspection.next_inspection_at ?? '—'}</td>
                     </tr>
                   ))}
@@ -1881,6 +2268,17 @@ export function TenantEppPage() {
               }
             />
           </label>
+          <label className="field">
+            <span>PDF de mantenimiento o revisión</span>
+            <input
+              className="input"
+              type="file"
+              accept="application/pdf"
+              onChange={(event) =>
+                setInspectionEvidenceFile(event.target.files?.[0] ?? null)
+              }
+            />
+          </label>
         </div>
         <label className="field" style={{ marginTop: 12 }}>
           <span>Hallazgos</span>
@@ -1901,7 +2299,10 @@ export function TenantEppPage() {
           <button
             type="button"
             className="button button--ghost"
-            onClick={() => setInspectionOpen(null)}
+            onClick={() => {
+              setInspectionOpen(null);
+              setInspectionEvidenceFile(null);
+            }}
           >
             Cancelar
           </button>

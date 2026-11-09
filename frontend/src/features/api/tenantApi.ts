@@ -425,6 +425,7 @@ export interface EppSpecialItem {
   state: string;
   assigned_employee_id: string | null;
   certificate_path: string | null;
+  photo_path: string | null;
   notes: string | null;
   epp_code: string;
   epp_name: string;
@@ -671,7 +672,23 @@ export interface CreateEppSpecialItemInput {
   manufacture_date?: string | null;
   expiration_date?: string | null;
   inspection_frequency_days: number;
+  next_inspection_at?: string | null;
   certificate_path?: string | null;
+  photo_path?: string | null;
+  notes?: string | null;
+}
+
+export interface UpdateEppSpecialItemInput {
+  state?: 'operativo' | 'en_inspeccion' | 'retirado' | 'vencido';
+  assigned_employee_id?: string | null;
+  serial_number?: string;
+  asset_tag?: string | null;
+  manufacture_date?: string | null;
+  expiration_date?: string | null;
+  inspection_frequency_days?: number;
+  next_inspection_at?: string | null;
+  certificate_path?: string | null;
+  photo_path?: string | null;
   notes?: string | null;
 }
 
@@ -3421,7 +3438,8 @@ export interface CreateUploadUrlInput {
     | 'standard_evidence'
     | 'stability_support'
     | 'recruitment_evidence'
-    | 'emergency_evidence';
+    | 'emergency_evidence'
+    | 'epp_photo';
   file_name: string;
   mime_type: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp';
   size_bytes: number;
@@ -3551,6 +3569,20 @@ export interface SstCriticalActivityCatalogItem {
   frequency: string;
   unit: string | null;
   description: string | null;
+}
+
+export interface SstHighRiskCandidate {
+  employee_id: string;
+  employee_name: string;
+  document_number: string;
+  position_id: string | null;
+  position_name: string | null;
+  area_id: string | null;
+  area_name: string | null;
+  critical_activity_code: string;
+  critical_activity_name: string;
+  risk_level: string;
+  hazard_name: string;
 }
 
 export interface SstTenantCriticalActivity {
@@ -5230,6 +5262,13 @@ export const tenantApi = createApi({
     >({
       query: () => '/v1/tenant/sst/critical-activities',
       providesTags: ['EconomicActivity'],
+    }),
+    getSstHighRiskCandidates: builder.query<
+      { items: SstHighRiskCandidate[] },
+      void
+    >({
+      query: () => '/v1/tenant/sst/high-risk-candidates',
+      providesTags: ['StandardWorkspace'],
     }),
     createSstCriticalActivity: builder.mutation<
       { id: string },
@@ -7008,6 +7047,17 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: ['EppOverview'],
     }),
+    updateEppSpecialItem: builder.mutation<
+      { id: string },
+      { id: string; body: UpdateEppSpecialItemInput }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/sst/epp/special-items/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['EppOverview'],
+    }),
     createEppInspection: builder.mutation<
       { id: string; next_inspection_at: string },
       { id: string; body: EppInspectionInput }
@@ -7332,6 +7382,7 @@ export const {
   useUpdateSstSiteEconomicActivityMutation,
   useGetSstEconomicActivityPreviewQuery,
   useGetSstCriticalActivitiesQuery,
+  useGetSstHighRiskCandidatesQuery,
   useCreateSstCriticalActivityMutation,
   useDeleteSstCriticalActivityMutation,
   useUpdateSstSelfAssessmentItemMutation,
@@ -7544,6 +7595,7 @@ export const {
   useUpsertEppMatrixMutation,
   useAdjustEppInventoryMutation,
   useCreateEppSpecialItemMutation,
+  useUpdateEppSpecialItemMutation,
   useCreateEppInspectionMutation,
   useGetEppSpecialHistoryQuery,
   useCreatePurchaseRequestMutation,

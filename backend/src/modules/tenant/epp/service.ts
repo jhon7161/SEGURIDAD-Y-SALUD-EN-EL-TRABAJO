@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
+import { assertTenantStoragePath } from '../../../lib/storage-path.js';
 import type {
   BiometricIdentifyInput,
   DeliveryInput,
@@ -12,6 +13,7 @@ import type {
   InventoryAdjustInput,
   PurchaseRequestInput,
   SpecialItemInput,
+  SpecialItemUpdateInput,
 } from './schemas.js';
 
 export interface EppActor {
@@ -274,7 +276,8 @@ export async function listEppOverview(
                 si.manufacture_date::text, si.expiration_date::text,
                 si.inspection_frequency_days, si.last_inspection_at::text,
                 si.next_inspection_at::text, si.state::text,
-                si.assigned_employee_id, si.certificate_path, si.notes,
+                si.assigned_employee_id, si.certificate_path, si.photo_path,
+                si.notes,
                 e.code AS epp_code, e.name AS epp_name,
                 s.name AS site_name,
                 trim(emp.first_name || ' ' || coalesce(emp.last_name, '')) AS assigned_employee_name,
@@ -574,6 +577,8 @@ export async function createSpecialItem(
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
       await assertSite(client, actor.tenantId, input.site_id);
+      assertTenantStoragePath(actor.tenantId, input.photo_path);
+      assertTenantStoragePath(actor.tenantId, input.certificate_path);
       const epp = await assertEpp(client, actor.tenantId, input.epp_id);
       if (!epp.is_special && !epp.requires_serial) {
         throw new AppError(
@@ -587,10 +592,10 @@ export async function createSpecialItem(
         `INSERT INTO sst.epp_special_items (
            tenant_id, epp_id, site_id, serial_number, asset_tag,
            manufacture_date, expiration_date, inspection_frequency_days,
-           next_inspection_at, state, certificate_path, notes
+           next_inspection_at, state, certificate_path, photo_path, notes
          ) VALUES (
            $1, $2, $3, $4, $5, $6::date, $7::date, $8,
-           current_date + $8::int, 'operativo', $9, $10
+           COALESCE($11::date, current_date + $8::int), 'operativo', $9, $10, $12
          ) RETURNING id`,
         [
           actor.tenantId,
@@ -602,6 +607,8 @@ export async function createSpecialItem(
           input.expiration_date ?? null,
           input.inspection_frequency_days,
           input.certificate_path ?? null,
+          input.photo_path ?? null,
+          input.next_inspection_at ?? null,
           input.notes ?? null,
         ],
       );
@@ -625,6 +632,60 @@ export async function createSpecialItem(
   }
 }
 
+export async function updateSpecialItem(
+  pool: Pool,
+  actor: EppActor,
+  id: string,
+  input: SpecialItemUpdateInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      assertTenantStoragePath(actor.tenantId, input.photo_path);
+      assertTenantStoragePath(actor.tenantId, input.certificate_path);
+      const fields: string[] = [];
+      const values: unknown[] = [];
+      let index = 1;
+      const simple: (keyof SpecialItemUpdateInput)[] = [
+        'state',
+        'assigned_employee_id',
+        'serial_number',
+        'asset_tag',
+        'manufacture_date',
+        'expiration_date',
+        'inspection_frequency_days',
+        'next_inspection_at',
+        'certificate_path',
+        'photo_path',
+        'notes',
+      ];
+      for (const key of simple) {
+        if (input[key] !== undefined) {
+          fields.push(`${key} = $${index++}`);
+          values.push(input[key]);
+        }
+      }
+      if (fields.length === 0) {
+        throw new AppError('bad_request', 'Sin campos para actualizar', 400);
+      }
+      values.push(id, actor.tenantId);
+      const result = await client.query<{ id: string }>(
+        `UPDATE sst.epp_special_items
+            SET ${fields.join(', ')}, updated_at = now()
+          WHERE id = $${index++} AND tenant_id = $${index}
+          RETURNING id`,
+        values,
+      );
+      if (result.rowCount === 0) {
+        throw new AppError('not_found', 'EPP especial no encontrado', 404);
+      }
+      return { id: result.rows[0]!.id };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
 export async function createEppInspection(
   pool: Pool,
   actor: EppActor,
@@ -634,6 +695,7 @@ export async function createEppInspection(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      assertTenantStoragePath(actor.tenantId, input.evidence_path);
       const item = await client.query<{
         id: string;
         next_inspection_at: string | null;
@@ -706,7 +768,8 @@ export async function getSpecialItemHistory(
                 si.manufacture_date::text, si.expiration_date::text,
                 si.inspection_frequency_days, si.last_inspection_at::text,
                 si.next_inspection_at::text, si.state::text,
-                si.assigned_employee_id, si.certificate_path, si.notes,
+                si.assigned_employee_id, si.certificate_path, si.photo_path,
+                si.notes,
                 e.code AS epp_code, e.name AS epp_name,
                 s.name AS site_name,
                 trim(emp.first_name || ' ' || coalesce(emp.last_name, '')) AS assigned_employee_name

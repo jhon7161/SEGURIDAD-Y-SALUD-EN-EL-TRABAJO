@@ -401,6 +401,19 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
     riskId = assessment.body.id;
     expect(assessment.body.risk_level).toBe('importante');
 
+    const highRiskCandidates = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/sst/high-risk-candidates',
+      200,
+      { token: adminToken },
+    );
+    expect(
+      highRiskCandidates.body.items.some(
+        (item: { employee_id: string }) => item.employee_id === employeeId,
+      ),
+    ).toBe(true);
+
     const patchedAssessment = await expectStatus(
       h,
       'PATCH',
@@ -582,6 +595,25 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
     );
     specialItemId = special.body.id;
 
+    const eppPhotoPath = `${h.tenantA.tenantId}/epp/photos/arnes-${suffix}.png`;
+    const eppInspectionPath = `${h.tenantA.tenantId}/epp/inspections/arnes-${suffix}.pdf`;
+    const nextControl = dateOffset(200);
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/sst/epp/special-items/${specialItemId}`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          state: 'operativo',
+          photo_path: eppPhotoPath,
+          next_inspection_at: nextControl,
+          inspection_frequency_days: 200,
+        },
+      },
+    );
+
     await expectStatus(
       h,
       'POST',
@@ -594,6 +626,7 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
           inspector_name: 'Inspector SST',
           result: 'aprobado',
           findings: 'Sin hallazgos',
+          evidence_path: eppInspectionPath,
         },
       },
     );
@@ -605,7 +638,10 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
       200,
       { token: adminToken },
     );
+    expect(history.body.item.photo_path).toBe(eppPhotoPath);
+    expect(history.body.item.next_inspection_at).toBe(nextControl);
     expect(history.body.inspections).toHaveLength(1);
+    expect(history.body.inspections[0].evidence_path).toBe(eppInspectionPath);
 
     const context = await expectStatus(
       h,
