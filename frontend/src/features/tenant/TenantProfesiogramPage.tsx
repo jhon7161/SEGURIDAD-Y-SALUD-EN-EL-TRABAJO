@@ -4,6 +4,7 @@ import { queryErrorMessage } from '../../lib/api';
 import { Modal } from '../../components/Modal';
 import { Alert } from '../../components/Alert';
 import {
+  useCreateSstParaclinicalMutation,
   useGetProfesiogramsQuery,
   useSaveProfesiogramMutation,
   type GtcRiskLevel,
@@ -99,6 +100,8 @@ export function TenantProfesiogramPage() {
 
   const { data, isLoading, isError } = useGetProfesiogramsQuery();
   const [saveProfesiogram, { isLoading: saving }] = useSaveProfesiogramMutation();
+  const [createParaclinical, { isLoading: creatingParaclinical }] =
+    useCreateSstParaclinicalMutation();
 
   const [selectedPositionId, setSelectedPositionId] = useState('');
   const [builderOpen, setBuilderOpen] = useState(false);
@@ -111,6 +114,10 @@ export function TenantProfesiogramPage() {
   const [search, setSearch] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [newExamTarget, setNewExamTarget] = useState<SstExamType | null>(null);
+  const [newExamName, setNewExamName] = useState('');
+  const [newExamCategory, setNewExamCategory] = useState('');
+  const [newExamError, setNewExamError] = useState<string | null>(null);
 
   const positions = data?.positions ?? [];
   const profesiograms = data?.profesiograms ?? [];
@@ -165,6 +172,7 @@ export function TenantProfesiogramPage() {
       activePositionId ??
       positions[0]?.id ??
       '';
+    cancelNewParaclinical();
     setBuilderPositionId(positionId);
     setEffectiveFrom(todayLocal());
     setNotes(base?.notes ?? '');
@@ -219,6 +227,56 @@ export function TenantProfesiogramPage() {
         },
       };
     });
+  }
+
+  function openNewParaclinical(type: SstExamType) {
+    setNewExamTarget(type);
+    setNewExamName('');
+    setNewExamCategory('');
+    setNewExamError(null);
+  }
+
+  function cancelNewParaclinical() {
+    setNewExamTarget(null);
+    setNewExamName('');
+    setNewExamCategory('');
+    setNewExamError(null);
+  }
+
+  async function saveNewParaclinical(type: SstExamType) {
+    const name = newExamName.trim();
+    if (name.length < 2) {
+      setNewExamError('Escribe un nombre de al menos 2 caracteres.');
+      return;
+    }
+    setNewExamError(null);
+    try {
+      const created = await createParaclinical({
+        name,
+        category: newExamCategory.trim() || null,
+      }).unwrap();
+      setExamDrafts((prev) => {
+        const current = prev[type];
+        return {
+          ...prev,
+          [type]: {
+            ...current,
+            enabled: true,
+            paraclinical_ids: current.paraclinical_ids.includes(created.id)
+              ? current.paraclinical_ids
+              : [...current.paraclinical_ids, created.id],
+          },
+        };
+      });
+      setNewExamTarget(null);
+      setNewExamName('');
+      setNewExamCategory('');
+      setSuccess(`Examen "${created.name}" agregado al catálogo y seleccionado.`);
+    } catch (err) {
+      setNewExamError(
+        queryErrorMessage(err, 'No se pudo agregar el examen personalizado.'),
+      );
+    }
   }
 
   function toggleRisk(riskId: string) {
@@ -628,8 +686,9 @@ export function TenantProfesiogramPage() {
           <div className="form-section-heading">
             <h3>Tipos de examen</h3>
             <p>
-              Activa los exámenes que aplican al cargo y define su
-              periodicidad.
+              Los cinco tipos de EMO son los definidos por la norma. Activa los
+              que aplican al cargo, define su periodicidad y agrega los exámenes
+              específicos que necesites en cada tipo.
             </p>
           </div>
           {EXAM_ORDER.map((type) => (
@@ -658,7 +717,64 @@ export function TenantProfesiogramPage() {
                     />
                   </label>
                   <div className="profesiogram-paraclinical-picker">
-                    <span className="eyebrow">Paraclínicos</span>
+                    <div className="profesiogram-paraclinical-head">
+                      <span className="eyebrow">Exámenes y paraclínicos</span>
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        onClick={() => openNewParaclinical(type)}
+                      >
+                        + Agregar examen
+                      </button>
+                    </div>
+                    {newExamTarget === type && (
+                      <div className="profesiogram-new-exam">
+                        <label className="field">
+                          <span>Nombre del examen *</span>
+                          <input
+                            className="input"
+                            value={newExamName}
+                            placeholder="Ej. Audiometría, visiometría, prueba de esfuerzo"
+                            onChange={(event) =>
+                              setNewExamName(event.target.value)
+                            }
+                          />
+                        </label>
+                        <label className="field">
+                          <span>Categoría</span>
+                          <input
+                            className="input"
+                            value={newExamCategory}
+                            placeholder="Auditivo, visual, laboratorio..."
+                            onChange={(event) =>
+                              setNewExamCategory(event.target.value)
+                            }
+                          />
+                        </label>
+                        <div className="row-actions">
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={cancelNewParaclinical}
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            className="button button--primary button--small"
+                            disabled={creatingParaclinical}
+                            onClick={() => void saveNewParaclinical(type)}
+                          >
+                            {creatingParaclinical
+                              ? 'Agregando…'
+                              : 'Agregar al catálogo'}
+                          </button>
+                        </div>
+                        {newExamError && (
+                          <p className="field-error">{newExamError}</p>
+                        )}
+                      </div>
+                    )}
                     <div className="checkbox-grid">
                       {paraclinicals.map((paraclinical) => (
                         <label
@@ -674,9 +790,18 @@ export function TenantProfesiogramPage() {
                               toggleParaclinical(type, paraclinical.id)
                             }
                           />
-                          <span>{paraclinical.name}</span>
+                          <span>
+                            {paraclinical.name}
+                            {paraclinical.tenant_id ? ' · Personalizado' : ''}
+                          </span>
                         </label>
                       ))}
+                      {paraclinicals.length === 0 && (
+                        <p className="table-secondary">
+                          Aún no hay exámenes en el catálogo. Agrega el primero
+                          con “+ Agregar examen”.
+                        </p>
+                      )}
                     </div>
                   </div>
                 </>

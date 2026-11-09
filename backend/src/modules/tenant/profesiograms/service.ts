@@ -2,7 +2,10 @@ import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
-import type { SaveProfesiogramInput } from './schemas.js';
+import type {
+  CreateParaclinicalExamInput,
+  SaveProfesiogramInput,
+} from './schemas.js';
 
 export interface ProfesiogramActor {
   tenantId: string;
@@ -238,10 +241,12 @@ export async function getProfesiogramOverview(
         [actor.tenantId],
       );
       const paraclinicals = await client.query(
-        `SELECT id, code, name, category, unit, reference_range
+        `SELECT id, code, name, category, unit, reference_range, tenant_id
            FROM sst.paraclinical_catalog
           WHERE is_active
-          ORDER BY name`,
+            AND (tenant_id IS NULL OR tenant_id = $1)
+          ORDER BY tenant_id NULLS FIRST, name`,
+        [actor.tenantId],
       );
       const risks = await client.query(
         `SELECT r.id, h.name AS hazard_name, h.factor::text AS factor,
@@ -340,6 +345,21 @@ export async function saveProfesiogram(
         );
         const examId = examInserted.rows[0]!.id;
         for (const paraclinicalId of exam.paraclinical_ids ?? []) {
+          const catalog = await client.query<{ id: string }>(
+            `SELECT id
+               FROM sst.paraclinical_catalog
+              WHERE id = $1
+                AND is_active
+                AND (tenant_id IS NULL OR tenant_id = $2)`,
+            [paraclinicalId, actor.tenantId],
+          );
+          if (catalog.rowCount === 0) {
+            throw new AppError(
+              'bad_request',
+              'El examen seleccionado no pertenece al catálogo de la empresa',
+              400,
+            );
+          }
           await client.query(
             `INSERT INTO sst.profesiogram_paraclinicals (
                tenant_id, profesiogram_exam_id, paraclinical_id,
@@ -377,6 +397,51 @@ export async function saveProfesiogram(
         input.position_id,
       );
       return profesiograms.find((row) => row.id === profesiogramId) ?? null;
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function createParaclinicalExam(
+  pool: Pool,
+  actor: ProfesiogramActor,
+  input: CreateParaclinicalExamInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+
+      const existing = await client.query(
+        `SELECT id, code, name, category, unit, reference_range, tenant_id
+           FROM sst.paraclinical_catalog
+          WHERE lower(name) = lower($2)
+            AND (tenant_id IS NULL OR tenant_id = $1)
+          ORDER BY tenant_id NULLS LAST
+          LIMIT 1`,
+        [actor.tenantId, input.name],
+      );
+      if (existing.rowCount && existing.rows[0]) {
+        return existing.rows[0];
+      }
+
+      const inserted = await client.query(
+        `INSERT INTO sst.paraclinical_catalog (
+           tenant_id, code, name, category
+         ) VALUES (
+           $1,
+           'CUSTOM-' || replace(gen_random_uuid()::text, '-', ''),
+           $2,
+           $3
+         )
+         RETURNING id, code, name, category, unit, reference_range, tenant_id`,
+        [
+          actor.tenantId,
+          input.name,
+          input.category?.trim() || 'personalizado',
+        ],
+      );
+      return inserted.rows[0];
     });
   } catch (error) {
     throw mapPostgresError(error);

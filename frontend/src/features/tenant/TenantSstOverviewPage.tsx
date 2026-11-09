@@ -5,8 +5,10 @@ import {
   useGetEppOverviewQuery,
   useGetRiskMatrixQuery,
   useGetSstManagementRecordsQuery,
+  useGetSstResponsibilitiesQuery,
   useGetSstSelfAssessmentQuery,
 } from '../api/tenantApi';
+import { formatDate } from './sst/standardUi';
 
 interface DomainLink {
   to: string;
@@ -29,6 +31,10 @@ const DOMAINS: SstDomain[] = [
     links: [
       { to: '/app/sst/direccion/politica', label: 'Política SST' },
       { to: '/app/sst/direccion/actividad-economica', label: 'Actividad económica' },
+      {
+        to: '/app/sst/cumplimiento/estandares/1.1.1?tab=registro',
+        label: 'Responsable SST e historial',
+      },
       { to: '/app/sst/cumplimiento/estandares', label: 'Responsabilidades SST' },
     ],
   },
@@ -120,6 +126,9 @@ export function TenantSstOverviewPage() {
   const { data: management } = useGetSstManagementRecordsQuery();
   const { data: epp } = useGetEppOverviewQuery();
   const { data: exams } = useGetEmoExamsQuery();
+  const { data: responsibilities } = useGetSstResponsibilitiesQuery({
+    audience: 'sst_responsible',
+  });
 
   const compliance = assessment?.summary.compliance_pct ?? 0;
   const riskTotal = risks?.summary.total ?? 0;
@@ -138,6 +147,16 @@ export function TenantSstOverviewPage() {
     (epp?.alerts.stock.length ?? 0) + (epp?.alerts.inspections.length ?? 0);
   const pendingExams =
     exams?.items.filter((exam) => exam.status === 'pending').length ?? 0;
+  const responsibilityItems = responsibilities?.items ?? [];
+  const activeResponsible =
+    responsibilityItems.find((item) => item.status === 'active') ?? null;
+  const responsibleHistory = responsibilityItems.filter(
+    (item) => item.status !== 'active',
+  );
+  const responsibleName =
+    activeResponsible?.employee_name ??
+    activeResponsible?.user_name ??
+    'Sin responsable vigente';
 
   return (
     <section className="panel panel--module sst-overview">
@@ -199,6 +218,55 @@ export function TenantSstOverviewPage() {
           evidencias. Los 60 estándares son la capa de verificación.
         </Alert>
       </div>
+
+      <section
+        className="sst-overview__responsible"
+        aria-labelledby="sst-responsible-title"
+      >
+        <div>
+          <span className="stat-label">Responsable del SG-SST</span>
+          <h3 id="sst-responsible-title">{responsibleName}</h3>
+          {activeResponsible ? (
+            <>
+              <p className="table-secondary">
+                {activeResponsible.document_number ?? 'Sin documento'} ·{' '}
+                {activeResponsible.position_name ?? 'Sin cargo'}
+              </p>
+              <p className="table-secondary">
+                Designado desde {formatDate(activeResponsible.signed_date)} ·{' '}
+                {activeResponsible.site_name ?? 'Toda la empresa'}
+              </p>
+            </>
+          ) : (
+            <p className="table-secondary">
+              Registra el acto de designación para habilitar el estándar 1.1.1 y
+              conservar el historial de cambios.
+            </p>
+          )}
+        </div>
+        <div className="sst-overview__responsible-actions">
+          <span
+            className={
+              activeResponsible
+                ? 'badge badge--self-compliant'
+                : 'badge badge--self-pending'
+            }
+          >
+            {activeResponsible ? 'Activo' : 'Pendiente'}
+          </span>
+          {responsibleHistory.length > 0 && (
+            <span className="badge badge--none">
+              {responsibleHistory.length} designación(es) en historial
+            </span>
+          )}
+          <Link
+            to="/app/sst/cumplimiento/estandares/1.1.1?tab=registro"
+            className="button button--ghost button--small"
+          >
+            Ver responsable e historial
+          </Link>
+        </div>
+      </section>
 
       <div className="sst-domain-grid">
         {DOMAINS.map((domain) => (

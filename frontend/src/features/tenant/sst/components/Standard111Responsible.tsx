@@ -620,7 +620,20 @@ export function Standard111Responsible({
           </div>
         </form>
 
-        {history.length > 0 && (
+        <div className="form-section-heading" style={{ marginTop: 16 }}>
+          <h3>Historial de designaciones</h3>
+          <p>
+            Las designaciones anteriores se conservan con la causa del cambio y
+            la fecha del acto.
+          </p>
+        </div>
+
+        {history.length === 0 ? (
+          <p className="table-secondary">
+            Aún no hay designaciones anteriores. Cuando cambies de responsable,
+            la designación vigente pasará a este historial.
+          </p>
+        ) : (
           <div className="table-wrap" tabIndex={0}>
             <table className="data-table">
               <thead>

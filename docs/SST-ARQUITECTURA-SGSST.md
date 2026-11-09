@@ -63,6 +63,7 @@ grupos.
 /app/sst
 ├── Dirección
 │   ├── Tablero SST
+│   ├── Responsable SST e historial
 │   ├── Política SST
 │   └── Actividad económica
 ├── Riesgos y controles
@@ -92,6 +93,15 @@ grupos.
 
 La vista **Estándares y responsabilidades 0312** conserva los 60 componentes y
 sus evidencias. Ya no es el menú principal: es la capa de verificación.
+
+El tablero muestra el **responsable vigente del SG-SST** y el número de
+designaciones anteriores. El componente 1.1.1 conserva el acto, la licencia, el
+curso de 50 horas y el historial de cambios.
+
+El **Profesiograma** mantiene los cinco tipos de EMO definidos por la norma y
+permite agregar exámenes o paraclínicos propios de la empresa. Los exámenes
+personalizados quedan en el catálogo de la empresa y se pueden asociar a
+cualquier tipo de examen.
 
 Las rutas antiguas se conservan como redirecciones para no romper enlaces:
 

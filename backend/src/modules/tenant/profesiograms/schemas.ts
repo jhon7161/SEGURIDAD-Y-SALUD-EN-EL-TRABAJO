@@ -28,6 +28,11 @@ export const saveProfesiogramSchema = z.object({
   risk_ids: z.array(z.string().uuid()).max(200).optional().default([]),
 });
 
+export const createParaclinicalExamSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  category: z.string().trim().max(80).optional().nullable(),
+});
+
 export const profesiogramQuerySchema = z.object({
   position_id: z.string().uuid().optional(),
 });
@@ -37,3 +42,6 @@ export const profesiogramParamsSchema = z.object({
 });
 
 export type SaveProfesiogramInput = z.infer<typeof saveProfesiogramSchema>;
+export type CreateParaclinicalExamInput = z.infer<
+  typeof createParaclinicalExamSchema
+>;

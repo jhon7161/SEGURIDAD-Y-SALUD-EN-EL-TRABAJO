@@ -35,6 +35,10 @@ export function TenantSstLayout() {
                 label: 'Tablero SST',
                 end: true,
               },
+              {
+                to: '/app/sst/cumplimiento/estandares/1.1.1?tab=registro',
+                label: 'Responsable SST',
+              },
             ]
           : []),
         {
@@ -179,11 +183,12 @@ export function TenantSstLayout() {
 
   const activeDomain =
     domains.find((domain) =>
-      domain.items.some((item) =>
-        item.end
-          ? location.pathname === item.to
-          : location.pathname.startsWith(item.to),
-      ),
+      domain.items.some((item) => {
+        const pathname = item.to.split('?')[0];
+        return item.end
+          ? location.pathname === pathname
+          : location.pathname.startsWith(pathname);
+      }),
     ) ?? domains[0];
 
   return (

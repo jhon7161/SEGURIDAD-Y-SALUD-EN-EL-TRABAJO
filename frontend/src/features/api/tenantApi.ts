@@ -259,6 +259,7 @@ export interface SstParaclinical {
   category: string;
   unit: string | null;
   reference_range: string | null;
+  tenant_id: string | null;
 }
 
 export interface SstProfesiogramExam {
@@ -6945,6 +6946,17 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: ['Profesiograms', 'EmoExams'],
     }),
+    createSstParaclinical: builder.mutation<
+      SstParaclinical,
+      { name: string; category?: string | null }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/profesiograms/paraclinicals',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Profesiograms'],
+    }),
     getEppOverview: builder.query<EppOverview, { site_id?: string } | void>({
       query: (args) => ({
         url: '/v1/tenant/sst/epp/overview',
@@ -7523,6 +7535,7 @@ export const {
   useUpdateRiskControlMutation,
   useGetProfesiogramsQuery,
   useSaveProfesiogramMutation,
+  useCreateSstParaclinicalMutation,
   useGetEppOverviewQuery,
   useCreateEppCatalogItemMutation,
   useUpsertEppMatrixMutation,

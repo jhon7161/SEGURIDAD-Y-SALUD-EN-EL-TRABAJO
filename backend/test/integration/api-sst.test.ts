@@ -424,6 +424,22 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
       },
     );
 
+    const customExam = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/sst/profesiograms/paraclinicals',
+      201,
+      {
+        token: adminToken,
+        body: {
+          name: `Examen personalizado ${suffix}`,
+          category: 'personalizado',
+        },
+      },
+    );
+    expect(customExam.body.id).toBeTruthy();
+    expect(customExam.body.tenant_id).toBe(h.tenantA.tenantId);
+
     const overview = await expectStatus(
       h,
       'GET',
@@ -434,6 +450,11 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
     const paraclinical = overview.body.paraclinicals.find(
       (item: { code: string }) => item.code === 'AUDIO',
     );
+    expect(
+      overview.body.paraclinicals.some(
+        (item: { id: string }) => item.id === customExam.body.id,
+      ),
+    ).toBe(true);
 
     const profesiogram = await expectStatus(
       h,
@@ -449,7 +470,7 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
             {
               exam_type: 'ingreso',
               is_required: true,
-              paraclinical_ids: [paraclinical.id],
+              paraclinical_ids: [paraclinical.id, customExam.body.id],
             },
             {
               exam_type: 'periodica',
@@ -464,6 +485,13 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
     );
     expect(profesiogram.body.version).toBe(1);
     expect(profesiogram.body.exams).toHaveLength(2);
+    expect(
+      profesiogram.body.exams
+        .find((exam: { exam_type: string }) => exam.exam_type === 'ingreso')
+        .paraclinicals.some(
+          (item: { id: string }) => item.id === customExam.body.id,
+        ),
+    ).toBe(true);
   });
 
   it('gestiona EPP, inventario, seriales y entrega con comprobante', async () => {

@@ -4801,6 +4801,30 @@ h3 {
   grid-column: 1 / -1;
 }
 
+.profesiogram-paraclinical-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.profesiogram-new-exam {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 8px;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.profesiogram-new-exam .row-actions,
+.profesiogram-new-exam .field-error {
+  grid-column: 1 / -1;
+}
+
 .checkbox-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
@@ -5179,6 +5203,10 @@ h3 {
   }
 
   .profesiogram-exam-editor {
+    grid-template-columns: 1fr;
+  }
+
+  .profesiogram-new-exam {
     grid-template-columns: 1fr;
   }
 
@@ -9342,6 +9370,36 @@ h3 {
 
 .sst-overview__guide {
   padding: 0 16px 14px;
+}
+
+.sst-overview__responsible {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 16px 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.sst-overview__responsible h3 {
+  margin: 2px 0;
+  font-size: 18px;
+}
+
+.sst-overview__responsible p {
+  margin: 2px 0;
+}
+
+.sst-overview__responsible-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 .sst-domain-grid {

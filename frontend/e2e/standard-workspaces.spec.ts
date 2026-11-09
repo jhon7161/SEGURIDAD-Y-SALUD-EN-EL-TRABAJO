@@ -550,11 +550,20 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
   await expect(
     page.getByRole('link', { name: 'Abrir estándares 0312' }),
   ).toBeVisible();
+  await expect(
+    page.getByText('Responsable del SG-SST', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Ver responsable e historial' }),
+  ).toBeVisible();
 
   const domains = page.getByRole('navigation', {
     name: 'Dominios del SG-SST',
   });
   await expect(domains.getByRole('link', { name: 'Dirección' })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Responsable SST', exact: true }),
+  ).toBeVisible();
   await expect(
     domains.getByRole('link', { name: 'Riesgos y controles' }),
   ).toBeVisible();
@@ -562,7 +571,10 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
   await expect(page).toHaveURL(
     /\/app\/sst\/cumplimiento\/autoevaluacion/,
   );
-  await page.getByRole('link', { name: 'Estándares 0312' }).click();
+  await page
+    .getByRole('navigation', { name: 'Secciones de Cumplimiento' })
+    .getByRole('link', { name: 'Estándares 0312' })
+    .click();
   await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/estandares$/);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
