@@ -34,6 +34,7 @@ import { TenantSstMatricesPage } from './features/tenant/TenantSstMatricesPage';
 import { TenantSstMatrixEditorPage } from './features/tenant/TenantSstMatrixEditorPage';
 import { TenantSstLayout } from './features/tenant/sst/TenantSstLayout';
 import { TenantSstLandingPage } from './features/tenant/sst/TenantSstLandingPage';
+import { SstStandardsMapPage } from './features/tenant/sst/SstStandardsMapPage';
 import {
   LegacyMatrixRedirect,
   LegacyStandardRedirect,
@@ -333,6 +334,10 @@ export default function App() {
                 <Route
                   path="cumplimiento/autoevaluacion"
                   element={<TenantSelfAssessmentPage />}
+                />
+                <Route
+                  path="cumplimiento/mapa"
+                  element={<SstStandardsMapPage />}
                 />
                 <Route
                   path="cumplimiento/estandares"

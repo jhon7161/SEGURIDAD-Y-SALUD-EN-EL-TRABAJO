@@ -127,6 +127,12 @@ firmas y el resultado del artículo 28. Cuando el resultado es crítico o
 moderadamente aceptable, la app muestra el plan de mejoramiento y la fecha
 límite del reporte de avances a la ARL.
 
+El **Mapa PHVA** (`/app/sst/cumplimiento/mapa`) es el índice único de los
+estándares: Planear (22), Hacer (30), Verificar (4) y Actuar (4). Cada estándar
+aparece una sola vez, agrupado por el subgrupo oficial, y abre su componente
+canónico. El tablero muestra los cuatro ciclos con su avance y enlaza al mapa,
+sin duplicar componentes.
+
 Las rutas antiguas se conservan como redirecciones para no romper enlaces:
 
 - `/app/comites` → `/app/sst/personas/comites`

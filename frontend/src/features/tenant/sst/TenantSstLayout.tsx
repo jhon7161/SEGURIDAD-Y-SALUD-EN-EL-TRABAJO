@@ -159,6 +159,10 @@ export function TenantSstLayout() {
             label: 'Cumplimiento',
             items: [
               {
+                to: '/app/sst/cumplimiento/mapa',
+                label: 'Mapa PHVA',
+              },
+              {
                 to: '/app/sst/cumplimiento/autoevaluacion',
                 label: 'Autoevaluación',
               },

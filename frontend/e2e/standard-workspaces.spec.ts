@@ -604,6 +604,32 @@ test('la autoevaluación muestra el formato oficial 0312 y el artículo 28', asy
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('el mapa PHVA agrupa los 60 estándares sin duplicados', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/mapa');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Los 60 estándares por ciclo PHVA',
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  for (const cycle of [
+    'I. Planear',
+    'II. Hacer',
+    'III. Verificar',
+    'IV. Actuar',
+  ]) {
+    await expect(page.getByRole('heading', { name: cycle })).toBeVisible();
+  }
+  await expect(
+    page.getByRole('link', { name: 'Abrir componente' }),
+  ).toHaveCount(60);
+  await expect(
+    page.getByText(/Validación: los 60 estándares están presentes/),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('el tablero SST organiza el sistema en una sola ruta por dominios', async ({
   page,
 }) => {
@@ -630,7 +656,10 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
     page.getByRole('button', { name: 'SST · Dirección' }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole('link', { name: 'Abrir estándares 0312' }),
+    page.getByRole('link', { name: 'Abrir mapa PHVA' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Gestionar estándares' }),
   ).toBeVisible();
   await expect(
     page.getByText('Responsable del SG-SST', { exact: true }),
@@ -650,9 +679,7 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
     domains.getByRole('link', { name: 'Riesgos y controles' }),
   ).toBeVisible();
   await domains.getByRole('link', { name: 'Cumplimiento' }).click();
-  await expect(page).toHaveURL(
-    /\/app\/sst\/cumplimiento\/autoevaluacion/,
-  );
+  await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/mapa/);
   await page
     .getByRole('navigation', { name: 'Secciones de Cumplimiento' })
     .getByRole('link', { name: 'Estándares 0312' })

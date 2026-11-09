@@ -157,6 +157,39 @@ export function TenantSstOverviewPage() {
     activeResponsible?.employee_name ??
     activeResponsible?.user_name ??
     'Sin responsable vigente';
+  const phvaCycles =
+    assessment?.cycles && assessment.cycles.length > 0
+      ? assessment.cycles
+      : [
+          {
+            cycle: 'planear' as const,
+            label: 'I. Planear',
+            total: 22,
+            weight: 25,
+            compliance_pct: 0,
+          },
+          {
+            cycle: 'hacer' as const,
+            label: 'II. Hacer',
+            total: 30,
+            weight: 60,
+            compliance_pct: 0,
+          },
+          {
+            cycle: 'verificar' as const,
+            label: 'III. Verificar',
+            total: 4,
+            weight: 5,
+            compliance_pct: 0,
+          },
+          {
+            cycle: 'actuar' as const,
+            label: 'IV. Actuar',
+            total: 4,
+            weight: 10,
+            compliance_pct: 0,
+          },
+        ];
 
   return (
     <section className="panel panel--module sst-overview">
@@ -170,12 +203,20 @@ export function TenantSstOverviewPage() {
             cumplimiento, no como menú principal.
           </p>
         </div>
-        <Link
-          to="/app/sst/cumplimiento/estandares"
-          className="button button--primary button--small"
-        >
-          Abrir estándares 0312
-        </Link>
+        <div className="row-actions">
+          <Link
+            to="/app/sst/cumplimiento/mapa"
+            className="button button--primary button--small"
+          >
+            Abrir mapa PHVA
+          </Link>
+          <Link
+            to="/app/sst/cumplimiento/estandares"
+            className="button button--ghost button--small"
+          >
+            Gestionar estándares
+          </Link>
+        </div>
       </div>
 
       <div className="sst-overview__metrics">
@@ -265,6 +306,41 @@ export function TenantSstOverviewPage() {
           >
             Ver responsable e historial
           </Link>
+        </div>
+      </section>
+
+      <section className="sst-phva-overview" aria-labelledby="sst-phva-title">
+        <div className="sst-phva-overview__head">
+          <div>
+            <span className="eyebrow">Organización oficial</span>
+            <h3 id="sst-phva-title">Ciclos PHVA · 60 estándares</h3>
+            <p className="table-secondary">
+              Planear, Hacer, Verificar y Actuar. Cada estándar aparece una
+              sola vez en el mapa.
+            </p>
+          </div>
+          <Link
+            to="/app/sst/cumplimiento/mapa"
+            className="button button--primary button--small"
+          >
+            Ver mapa completo
+          </Link>
+        </div>
+        <div className="sst-phva-overview__grid">
+          {phvaCycles.map((cycle) => (
+            <Link
+              key={cycle.cycle}
+              to={`/app/sst/cumplimiento/mapa#${cycle.cycle}`}
+              className="sst-phva-overview__card"
+            >
+              <span className="stat-label">{cycle.label}</span>
+              <strong>{cycle.total}</strong>
+              <span className="table-secondary">
+                {cycle.weight.toFixed(0)}% del plan ·{' '}
+                {cycle.compliance_pct.toFixed(1)}% cumplimiento
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
 
