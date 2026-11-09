@@ -259,6 +259,21 @@ export function TenantSstManagementPage() {
     } else if (standard) {
       setFilterType(typeForStandard(standard));
     }
+    if (
+      searchParams.get('new') === '1' &&
+      (context?.permissions.includes('sst.manage') ?? false) &&
+      !context?.read_only
+    ) {
+      openCreate(
+        (type in TYPE_META ? type : 'mejora') as SstManagementRecordType,
+        standard ? [standard] : undefined,
+        {
+          title: searchParams.get('title') ?? undefined,
+          description: searchParams.get('description') ?? undefined,
+        },
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   const canManage =
@@ -306,16 +321,26 @@ export function TenantSstManagementPage() {
     };
   }, [records]);
 
-  function openCreate() {
+  function openCreate(
+    recordType?: SstManagementRecordType,
+    standardCodes?: string[],
+    prefill?: { title?: string; description?: string },
+  ) {
     const type = (
+      recordType ||
       filterType ||
       (filterStandard ? typeForStandard(filterStandard) : 'capacitacion')
     ) as SstManagementRecordType;
-    const codes = filterStandard
-      ? [filterStandard]
-      : TYPE_META[type]?.codes ?? [];
+    const codes = standardCodes
+      ? standardCodes
+      : filterStandard
+        ? [filterStandard]
+        : TYPE_META[type]?.codes ?? [];
+    const nextForm = emptyForm(type, codes);
+    if (prefill?.title) nextForm.title = prefill.title;
+    if (prefill?.description) nextForm.description = prefill.description;
     setEditing(null);
-    setForm(emptyForm(type, codes));
+    setForm(nextForm);
     setError(null);
     setModalOpen(true);
   }
@@ -485,7 +510,7 @@ export function TenantSstManagementPage() {
             <button
               type="button"
               className="button button--primary button--small"
-              onClick={openCreate}
+              onClick={() => openCreate()}
             >
               Nuevo registro
             </button>

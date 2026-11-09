@@ -283,8 +283,7 @@ async function syncAssessmentItem(
     `UPDATE sst.self_assessment_items i
         SET status = $4::sst.self_assessment_item_status,
             score = CASE
-              WHEN $4 = 'compliant' THEN sc.weight
-              WHEN $4 = 'partial' THEN round(sc.weight * 0.5, 2)
+              WHEN $4 IN ('compliant', 'not_applicable') THEN sc.weight
               ELSE 0
             END,
             evidence = $5,

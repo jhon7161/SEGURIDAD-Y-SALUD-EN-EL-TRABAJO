@@ -3996,6 +3996,118 @@ h3 {
   line-height: 1.5;
 }
 
+.self-assessment-article28 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--warn);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.self-assessment-article28--critical {
+  border-left-color: var(--danger);
+}
+
+.self-assessment-article28--moderate {
+  border-left-color: var(--warn);
+}
+
+.self-assessment-article28--acceptable {
+  border-left-color: var(--ok);
+}
+
+.self-assessment-article28 h3 {
+  margin: 2px 0;
+}
+
+.self-assessment-article28 p {
+  margin: 4px 0;
+}
+
+.official-form {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.official-form h1 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.official-form__subtitle,
+.official-form__meta {
+  margin: 0 0 6px;
+  color: var(--muted);
+}
+
+.official-form__table {
+  min-width: 1100px;
+}
+
+.official-form__table td {
+  vertical-align: top;
+}
+
+.official-form__group {
+  font-weight: 700;
+}
+
+.official-form__subgroup,
+.official-form__group-weight {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.official-form__result {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.official-form__article28 {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.official-form__article28 h2 {
+  margin-top: 0;
+  font-size: 14px;
+}
+
+.official-form__signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  margin-top: 30px;
+}
+
+.official-form__signatures span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.official-form__line {
+  height: 28px;
+  margin-bottom: 6px;
+  border-top: 1px solid var(--text);
+}
+
+.official-form__legal {
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 .self-assessment-table {
   min-width: 860px;
   table-layout: fixed;

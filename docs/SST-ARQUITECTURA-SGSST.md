@@ -119,6 +119,14 @@ El panel lateral de empresa y el buscador derecho de estándares se pueden
 ocultar para ampliar el área de trabajo. La preferencia del panel lateral se
 conserva en el navegador.
 
+La **autoevaluación** aplica la Tabla de Valores del artículo 27: los ítems que
+cumplen y los que no aplican reciben el valor máximo; los ítems parciales o que
+no cumplen reciben cero. El **formato oficial 0312** imprimible incluye ciclos,
+grupos, valores, pesos porcentuales, puntajes posibles, calificación, totales,
+firmas y el resultado del artículo 28. Cuando el resultado es crítico o
+moderadamente aceptable, la app muestra el plan de mejoramiento y la fecha
+límite del reporte de avances a la ARL.
+
 Las rutas antiguas se conservan como redirecciones para no romper enlaces:
 
 - `/app/comites` → `/app/sst/personas/comites`

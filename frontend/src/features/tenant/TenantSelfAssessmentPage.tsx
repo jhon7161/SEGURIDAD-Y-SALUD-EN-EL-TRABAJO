@@ -13,11 +13,12 @@ import {
   type SstSelfAssessmentItem,
   type SstSelfAssessmentItemStatus,
 } from '../api/tenantApi';
+import { SelfAssessmentOfficialForm } from './sst/SelfAssessmentOfficialForm';
 
 const STATUS_LABELS: Record<SstSelfAssessmentItemStatus, string> = {
   pending: 'Pendiente',
   compliant: 'Cumple',
-  partial: 'Parcial',
+  partial: 'Parcial (no cumple)',
   non_compliant: 'No cumple',
   not_applicable: 'No aplica',
 };
@@ -63,6 +64,41 @@ function toneForPct(value: number): string {
   if (value < 60) return 'critical';
   if (value <= 85) return 'moderate';
   return 'acceptable';
+}
+
+function article28Info(rating: string): {
+  label: string;
+  action: string;
+  months: number | null;
+} {
+  if (rating === 'critico') {
+    return {
+      label: 'Crítico',
+      action:
+        'Plan de Mejoramiento inmediato y reporte de avances a la ARL en máximo 3 meses. Seguimiento anual y plan de visita del Ministerio del Trabajo.',
+      months: 3,
+    };
+  }
+  if (rating === 'moderadamente_aceptable') {
+    return {
+      label: 'Moderadamente aceptable',
+      action:
+        'Plan de Mejoramiento y reporte de avances a la ARL en máximo 6 meses. Plan de visita del Ministerio del Trabajo.',
+      months: 6,
+    };
+  }
+  return {
+    label: 'Aceptable',
+    action:
+      'Mantener la calificación y las evidencias a disposición del Ministerio. Incluir las mejoras detectadas en el Plan Anual de Trabajo.',
+    months: null,
+  };
+}
+
+function addMonths(date: Date, months: number): Date {
+  const result = new Date(date);
+  result.setMonth(result.getMonth() + months);
+  return result;
 }
 
 function planExplanation(
@@ -150,6 +186,7 @@ export function TenantSelfAssessmentPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [finalizeOpen, setFinalizeOpen] = useState(false);
+  const [officialOpen, setOfficialOpen] = useState(false);
 
   const { data, isLoading, isError, error } = useGetSstSelfAssessmentQuery({
     year,
@@ -278,6 +315,7 @@ export function TenantSelfAssessmentPage() {
   }
 
   const pendingCount = summary.pending;
+  const partialCount = summary.partial;
   const rating = assessment.rating ?? summary.rating ?? 'critico';
   const complianceTone = toneForPct(assessment.compliance_pct);
   const planLabel = PLAN_LABELS[assessment.standard_set] ?? assessment.standard_set;
@@ -287,6 +325,37 @@ export function TenantSelfAssessmentPage() {
         timeStyle: 'short',
       }).format(new Date(assessment.finalized_at))
     : null;
+  const article = article28Info(rating);
+  const articleTone =
+    rating === 'critico'
+      ? 'critical'
+      : rating === 'moderadamente_aceptable'
+        ? 'moderate'
+        : 'acceptable';
+  const articleDeadline = article.months
+    ? addMonths(
+        assessment.finalized_at
+          ? new Date(assessment.finalized_at)
+          : new Date(),
+        article.months,
+      )
+    : null;
+  const articleDeadlineLabel = articleDeadline
+    ? new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' }).format(
+        articleDeadline,
+      )
+    : null;
+  const planTitle = `Plan de mejoramiento ${assessment.year} · Artículo 28`;
+  const planDescription = `Resultado de autoevaluación: ${formatPct(
+    assessment.compliance_pct,
+  )} · ${article.label}. ${article.action}${
+    articleDeadlineLabel
+      ? ` Fecha límite del reporte de avances a la ARL: ${articleDeadlineLabel}.`
+      : ''
+  }`;
+  const planLink = `/app/sst/mejora?type=mejora&standard=7.1.4&new=1&title=${encodeURIComponent(
+    planTitle,
+  )}&description=${encodeURIComponent(planDescription)}`;
 
   return (
     <section className="panel panel--module">
@@ -320,6 +389,13 @@ export function TenantSelfAssessmentPage() {
             onClick={() => downloadCsv(items, year)}
           >
             Exportar CSV
+          </button>
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            onClick={() => setOfficialOpen(true)}
+          >
+            Formato oficial 0312
           </button>
           {canManage && !isFinalized && (
             <>
@@ -498,6 +574,39 @@ export function TenantSelfAssessmentPage() {
               </div>
             );
           })}
+        </div>
+
+        <div
+          className={`self-assessment-article28 self-assessment-article28--${articleTone}`}
+        >
+          <div>
+            <span className="eyebrow">Artículo 28 · Planes de mejoramiento</span>
+            <h3>{article.label}</h3>
+            <p>{article.action}</p>
+            {articleDeadlineLabel && (
+              <p>
+                <strong>Fecha límite del reporte de avances a la ARL:</strong>{' '}
+                {articleDeadlineLabel}
+              </p>
+            )}
+          </div>
+          <div className="row-actions">
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() => setOfficialOpen(true)}
+            >
+              Ver formato oficial 0312
+            </button>
+            {rating !== 'aceptable' && (
+              <Link
+                to={planLink}
+                className="button button--primary button--small"
+              >
+                Crear plan de mejoramiento
+              </Link>
+            )}
+          </div>
         </div>
 
         <div className="self-assessment-filters">
@@ -710,6 +819,13 @@ export function TenantSelfAssessmentPage() {
             Todos los estándares aplicables tienen un resultado registrado.
           </Alert>
         )}
+        {partialCount > 0 && (
+          <Alert tone="warning" title="Ítems parciales">
+            Los {partialCount} ítems parciales se calificarán como{' '}
+            <strong>No cumple</strong> en el formato oficial. Solo los ítems
+            Cumple y No aplica reciben puntaje.
+          </Alert>
+        )}
         {actionError && (
           <Alert tone="error" onClose={() => setActionError(null)}>
             {actionError}
@@ -734,6 +850,12 @@ export function TenantSelfAssessmentPage() {
           </button>
         </div>
       </Modal>
+
+      <SelfAssessmentOfficialForm
+        open={officialOpen}
+        onClose={() => setOfficialOpen(false)}
+        data={data}
+      />
     </section>
   );
 }

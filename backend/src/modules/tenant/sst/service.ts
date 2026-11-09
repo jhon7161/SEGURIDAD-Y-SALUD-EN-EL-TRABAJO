@@ -122,8 +122,12 @@ export function scoreFor(
   status: SelfAssessmentItemStatus,
   weight: number,
 ): number {
-  if (status === 'compliant') return Number(weight.toFixed(2));
-  if (status === 'partial') return Number((weight * 0.5).toFixed(2));
+  // Tabla de Valores del artículo 27: cumple = valor máximo; no cumple = 0.
+  // "Parcial" es un estado de avance interno y no otorga puntaje oficial.
+  // "No aplica" recibe el valor máximo del ítem, tal como en el formato.
+  if (status === 'compliant' || status === 'not_applicable') {
+    return Number(weight.toFixed(2));
+  }
   return 0;
 }
 
@@ -407,13 +411,13 @@ async function recalculateAssessment(
        SELECT
          coalesce(
            sum(sc.weight) FILTER (
-             WHERE i.is_applicable AND i.status <> 'not_applicable'
+             WHERE i.is_applicable
            ),
            0
          )::numeric(8,2) AS applicable_weight,
          coalesce(
            sum(i.score) FILTER (
-             WHERE i.is_applicable AND i.status <> 'not_applicable'
+             WHERE i.is_applicable
            ),
            0
          )::numeric(8,2) AS earned_score
@@ -530,9 +534,7 @@ async function buildResponse(
 
   const cycles = CYCLE_ORDER.map((cycle) => {
     const cycleItems = items.filter((item) => item.cycle === cycle);
-    const effective = cycleItems.filter(
-      (item) => item.status !== 'not_applicable',
-    );
+    const effective = cycleItems;
     const weight = effective.reduce((sum, item) => sum + item.weight, 0);
     const earned = effective.reduce((sum, item) => sum + item.score, 0);
     return {

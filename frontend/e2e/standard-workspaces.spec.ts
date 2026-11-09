@@ -581,6 +581,29 @@ test('los 60 estándares abren su componente sin errores', async ({ page }) => {
   }
 });
 
+test('la autoevaluación muestra el formato oficial 0312 y el artículo 28', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/autoevaluacion');
+  await expect(
+    page.getByText('Artículo 28 · Planes de mejoramiento', { exact: true }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Ver formato oficial 0312' }).click();
+  await expect(
+    page.getByText('Estándares mínimos del SG-SST', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('TOTALES', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Firma del empleador o contratante', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Firma del responsable de la ejecución del SG-SST', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('el tablero SST organiza el sistema en una sola ruta por dominios', async ({
   page,
 }) => {

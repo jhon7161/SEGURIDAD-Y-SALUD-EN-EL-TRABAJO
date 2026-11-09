@@ -11,15 +11,15 @@ describe('autoevaluación SST · cálculo', () => {
     expect(scoreFor('compliant', 2.5)).toBe(2.5);
   });
 
-  it('asigna la mitad del peso cuando el estándar es parcial', () => {
-    expect(scoreFor('partial', 4)).toBe(2);
-    expect(scoreFor('partial', 2.5)).toBe(1.25);
+  it('no otorga puntaje parcial: el formato oficial es binario', () => {
+    expect(scoreFor('partial', 4)).toBe(0);
+    expect(scoreFor('partial', 2.5)).toBe(0);
   });
 
-  it('no asigna puntaje a pendientes, no cumple o no aplica', () => {
+  it('no asigna puntaje a pendientes o no cumple y sí a no aplica', () => {
     expect(scoreFor('pending', 4)).toBe(0);
     expect(scoreFor('non_compliant', 4)).toBe(0);
-    expect(scoreFor('not_applicable', 4)).toBe(0);
+    expect(scoreFor('not_applicable', 4)).toBe(4);
   });
 
   it('normaliza a 100% los planes de 7, 21 y 60 estándares', () => {
