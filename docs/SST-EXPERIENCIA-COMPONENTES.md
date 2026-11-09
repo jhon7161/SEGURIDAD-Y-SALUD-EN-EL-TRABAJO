@@ -125,4 +125,4 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **123/123**;
-- E2E + Axe: **56/56**.
+- E2E + Axe: **57/57**.

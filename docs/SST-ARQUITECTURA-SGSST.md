@@ -103,6 +103,11 @@ permite agregar exámenes o paraclínicos propios de la empresa. Los exámenes
 personalizados quedan en el catálogo de la empresa y se pueden asociar a
 cualquier tipo de examen.
 
+La vista **Exámenes EMO** muestra por trabajador el informe de la IPS y el PDF
+de recomendaciones generado por SST. Ambos se pueden adjuntar, reemplazar y
+abrir desde la columna **Documentos** de la fila del examen y desde la tabla de
+recomendaciones.
+
 Las rutas antiguas se conservan como redirecciones para no romper enlaces:
 
 - `/app/comites` → `/app/sst/personas/comites`

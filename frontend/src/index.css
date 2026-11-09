@@ -6196,6 +6196,30 @@ code {
   border-color: var(--line-strong);
 }
 
+.documents-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 170px;
+}
+
+.documents-cell .file-link {
+  width: 100%;
+}
+
+.documents-cell .file-link button {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.documents-current {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
 .risk-pill {
   color: var(--brand-strong);
   background: var(--brand-soft);

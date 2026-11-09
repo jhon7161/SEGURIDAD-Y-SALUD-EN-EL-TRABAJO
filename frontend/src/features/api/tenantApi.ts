@@ -1538,6 +1538,7 @@ export interface EmoExam {
   concept: string | null;
   result_summary: string | null;
   document_path: string | null;
+  recommendations_document_path: string | null;
   next_exam_date: string | null;
   notes: string | null;
   active_restrictions: number;
@@ -1557,6 +1558,8 @@ export interface EmoRecommendation {
   max_risk_level: string | null;
   status: string;
   notes: string | null;
+  ips_document_path: string | null;
+  recommendations_document_path: string | null;
   created_at: string;
 }
 

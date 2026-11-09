@@ -383,6 +383,29 @@ test('3.1.4 y 3.1.6 muestran exámenes y restricciones desde EMO', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('EMO muestra el informe IPS y el PDF de recomendaciones por trabajador', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/salud/emo');
+  await expect(
+    page.getByRole('heading', { name: 'Exámenes Médicos Ocupacionales' }),
+  ).toBeVisible({ timeout: 20_000 });
+  const examTable = page
+    .locator('.data-table')
+    .filter({ has: page.getByRole('columnheader', { name: 'Restricciones' }) })
+    .first();
+  await expect(
+    examTable.getByRole('columnheader', { name: 'Documentos' }),
+  ).toBeVisible();
+  await expect(
+    examTable.getByRole('button', { name: 'Informe IPS' }).first(),
+  ).toBeVisible();
+  await expect(
+    examTable.getByRole('button', { name: 'Gestionar documentos' }).first(),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('2.1.1 publica la política y la divulga dentro de la app', async ({
   page,
 }) => {

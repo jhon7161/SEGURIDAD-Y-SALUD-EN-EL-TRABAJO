@@ -153,6 +153,7 @@ export async function listExams(
                 x.performed_date::text AS performed_date,
                 x.provider_name, x.concept::text AS concept,
                 x.result_summary, x.document_path,
+                x.recommendations_document_path,
                 x.next_exam_date::text AS next_exam_date, x.notes,
                 x.created_at,
                 (
@@ -198,9 +199,13 @@ export async function createExam(
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
       assertTenantStoragePath(actor.tenantId, input.document_path);
-      let employeeId = input.employee_id ?? null;
+      assertTenantStoragePath(
+        actor.tenantId,
+        input.recommendations_document_path,
+      );
       let siteId = input.site_id ?? null;
       let areaId = input.area_id ?? null;
+      const employeeId = input.employee_id ?? null;
 
       if (employeeId) {
         const employee = await client.query<{ id: string; site_id: string; area_id: string | null }>(
@@ -236,16 +241,17 @@ export async function createExam(
         `INSERT INTO sst.occupational_exams
            (tenant_id, employee_id, candidate_id, site_id, area_id, exam_type,
             status, scheduled_date, performed_date, provider_name, concept,
-            result_summary, document_path, next_exam_date, notes, created_by)
+            result_summary, document_path, recommendations_document_path,
+            next_exam_date, notes, created_by)
          VALUES ($1,$2,$3,$4,$5,$6::app.emo_type,$7::app.emo_status,$8,$9,$10,
-                 $11::app.emo_concept,$12,$13,$14,$15,$16)
+                 $11::app.emo_concept,$12,$13,$14,$15,$16,$17)
          RETURNING id`,
         [actor.tenantId, employeeId, input.candidate_id ?? null, siteId, areaId,
          input.exam_type, input.status, input.scheduled_date ?? null,
          input.performed_date ?? null, input.provider_name ?? null,
          input.concept ?? null, input.result_summary ?? null,
-         input.document_path ?? null, nextExamDate,
-         input.notes ?? null, actor.userId],
+         input.document_path ?? null, input.recommendations_document_path ?? null,
+         nextExamDate, input.notes ?? null, actor.userId],
       );
       const examId = r.rows[0]!.id;
 
@@ -277,11 +283,19 @@ export async function updateExam(
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
       assertTenantStoragePath(actor.tenantId, input.document_path);
+      assertTenantStoragePath(
+        actor.tenantId,
+        input.recommendations_document_path,
+      );
       const fields: string[] = [];
       const vals: unknown[] = [];
       let i = 1;
       const simple: (keyof UpdateExamInput)[] = [
-        'provider_name', 'result_summary', 'document_path', 'notes',
+        'provider_name',
+        'result_summary',
+        'document_path',
+        'recommendations_document_path',
+        'notes',
       ];
       for (const key of simple) {
         if (input[key] !== undefined) {
@@ -305,11 +319,17 @@ export async function updateExam(
       }
       if (fields.length === 0) throw new AppError('bad_request', 'Sin campos', 400);
       vals.push(id, actor.tenantId);
-      const r = await client.query<{ id: string; employee_id: string | null; exam_type: string }>(
+      const r = await client.query<{
+        id: string;
+        employee_id: string | null;
+        exam_type: string;
+        next_exam_date: string | null;
+      }>(
         `UPDATE sst.occupational_exams
             SET ${fields.join(', ')}, updated_at = now()
           WHERE id = $${i++} AND tenant_id = $${i} AND deleted_at IS NULL
-          RETURNING id, employee_id, exam_type::text AS exam_type`,
+          RETURNING id, employee_id, exam_type::text AS exam_type,
+                    next_exam_date::text AS next_exam_date`,
         vals,
       );
       if (r.rowCount === 0) throw new AppError('not_found', 'Examen no encontrado', 404);
@@ -318,7 +338,10 @@ export async function updateExam(
         await syncExamCompliance(client, actor, exam.id, exam.employee_id, {
           title: `EMO ${exam.exam_type}`,
           document_path: input.document_path ?? null,
-          next_exam_date: input.next_exam_date ?? null,
+          next_exam_date:
+            input.next_exam_date !== undefined
+              ? input.next_exam_date
+              : exam.next_exam_date,
         });
       }
       await refresh(client, actor.tenantId);
@@ -365,9 +388,15 @@ export async function listRecommendations(
                 r.start_date::text AS start_date, r.end_date::text AS end_date,
                 r.max_risk_level::text AS max_risk_level,
                 ${EFFECTIVE_RECOMMENDATION_STATUS} AS status,
-                r.notes, r.created_at
+                r.notes, r.created_at,
+                x.document_path AS ips_document_path,
+                x.recommendations_document_path
            FROM sst.occupational_recommendations r
            JOIN hr.employees e ON e.id = r.employee_id
+           LEFT JOIN sst.occupational_exams x
+             ON x.id = r.exam_id
+            AND x.tenant_id = r.tenant_id
+            AND x.deleted_at IS NULL
           WHERE ${where.join(' AND ')}
           ORDER BY r.created_at DESC`,
         params,

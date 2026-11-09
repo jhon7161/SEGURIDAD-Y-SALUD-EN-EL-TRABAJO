@@ -132,6 +132,23 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
     );
     expect(updated.body.id).toBe(examId);
 
+    const ipsDocumentPath = `${h.tenantA.tenantId}/employees/${employeeId}/compliance/informe-ips.pdf`;
+    const sstRecommendationsPath = `${h.tenantA.tenantId}/employees/${employeeId}/compliance/recomendaciones-sst.pdf`;
+    const documents = await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/sst/occupational-exams/${examId}`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          document_path: ipsDocumentPath,
+          recommendations_document_path: sstRecommendationsPath,
+        },
+      },
+    );
+    expect(documents.body.id).toBe(examId);
+
     const refreshed = await expectStatus(
       h,
       'GET',
@@ -139,10 +156,14 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
       200,
       { token: adminToken },
     );
-    expect(
-      refreshed.body.items.find((item: { id: string }) => item.id === examId)
-        ?.concept,
-    ).toBe('apto_con_restricciones');
+    const refreshedExam = refreshed.body.items.find(
+      (item: { id: string }) => item.id === examId,
+    );
+    expect(refreshedExam?.concept).toBe('apto_con_restricciones');
+    expect(refreshedExam?.document_path).toBe(ipsDocumentPath);
+    expect(refreshedExam?.recommendations_document_path).toBe(
+      sstRecommendationsPath,
+    );
 
     const recommendation = await expectStatus(
       h,
@@ -175,6 +196,13 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
         (item: { id: string }) => item.id === recommendation.body.id,
       ),
     ).toBe(true);
+    const recommendationRow = recommendations.body.items.find(
+      (item: { id: string }) => item.id === recommendation.body.id,
+    );
+    expect(recommendationRow?.ips_document_path).toBe(ipsDocumentPath);
+    expect(recommendationRow?.recommendations_document_path).toBe(
+      sstRecommendationsPath,
+    );
 
     await expectStatus(
       h,

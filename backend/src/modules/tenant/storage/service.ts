@@ -826,6 +826,21 @@ async function assertDownloadAllowed(
     );
     if (stageEvidence.rowCount && stageEvidence.rowCount > 0) return;
 
+    const emoDocument = await client.query<{ id: string }>(
+      `SELECT x.id
+         FROM sst.occupational_exams x
+        WHERE x.tenant_id = $1
+          AND (x.document_path = $2 OR x.recommendations_document_path = $2)
+          AND x.deleted_at IS NULL
+          AND (
+            app.has_permission('sst.read')
+            OR app.has_permission('sst.manage')
+            OR x.employee_id = app.current_employee_id()
+          )`,
+      [actor.tenantId, input.path],
+    );
+    if (emoDocument.rowCount && emoDocument.rowCount > 0) return;
+
     const compliance = await client.query<{ id: string }>(
       `SELECT c.id
          FROM hr.document_compliance c

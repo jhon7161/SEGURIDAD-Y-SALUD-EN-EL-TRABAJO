@@ -40,6 +40,12 @@ export const createExamSchema = z
     concept: emoConceptSchema.optional().nullable(),
     result_summary: z.string().trim().max(3000).optional().nullable(),
     document_path: z.string().trim().max(600).optional().nullable(),
+    recommendations_document_path: z
+      .string()
+      .trim()
+      .max(600)
+      .optional()
+      .nullable(),
     next_exam_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
     notes: z.string().trim().max(3000).optional().nullable(),
   })
@@ -59,6 +65,12 @@ export const updateExamSchema = z
     concept: emoConceptSchema.nullable().optional(),
     result_summary: z.string().trim().max(3000).nullable().optional(),
     document_path: z.string().trim().max(600).nullable().optional(),
+    recommendations_document_path: z
+      .string()
+      .trim()
+      .max(600)
+      .nullable()
+      .optional(),
     next_exam_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
     notes: z.string().trim().max(3000).nullable().optional(),
   })

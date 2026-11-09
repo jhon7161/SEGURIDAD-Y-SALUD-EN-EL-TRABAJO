@@ -118,7 +118,16 @@ export function TenantEmoPage() {
   const [examOpen, setExamOpen] = useState(false);
   const [examForm, setExamForm] = useState(emptyExam);
   const [examFile, setExamFile] = useState<File | null>(null);
+  const [recommendationFile, setRecommendationFile] = useState<File | null>(
+    null,
+  );
   const [recommendationExam, setRecommendationExam] = useState<EmoExam | null>(null);
+  const [documentsExam, setDocumentsExam] = useState<EmoExam | null>(null);
+  const [ipsFile, setIpsFile] = useState<File | null>(null);
+  const [recommendationsPdfFile, setRecommendationsPdfFile] =
+    useState<File | null>(null);
+  const [documentsError, setDocumentsError] = useState<string | null>(null);
+  const [savingDocuments, setSavingDocuments] = useState(false);
   const [recommendationForm, setRecommendationForm] = useState({
     kind: 'recommendation',
     description: '',
@@ -233,6 +242,13 @@ export function TenantEmoPage() {
     try {
       let path: string | null = null;
       if (examFile) path = await uploadPdf(examForm.employee_id, examFile);
+      let recommendationsPath: string | null = null;
+      if (recommendationFile) {
+        recommendationsPath = await uploadPdf(
+          examForm.employee_id,
+          recommendationFile,
+        );
+      }
       await createExam({
         employee_id: examForm.employee_id,
         exam_type: examForm.exam_type,
@@ -245,9 +261,11 @@ export function TenantEmoPage() {
         next_exam_date: examForm.next_exam_date || null,
         notes: examForm.notes || null,
         document_path: path,
+        recommendations_document_path: recommendationsPath,
       }).unwrap();
       setExamForm(emptyExam);
       setExamFile(null);
+      setRecommendationFile(null);
       setExamOpen(false);
     } catch (err) {
       setError(queryErrorMessage(err, 'No se pudo crear el examen.'));
@@ -271,7 +289,27 @@ export function TenantEmoPage() {
           : recommendationForm.end_date || null,
         max_risk_level: recommendationForm.max_risk_level || null,
       }).unwrap();
+      if (recommendationFile) {
+        try {
+          const path = await uploadPdf(
+            recommendationExam.employee_id,
+            recommendationFile,
+          );
+          await updateExam({
+            id: recommendationExam.id,
+            recommendations_document_path: path,
+          }).unwrap();
+        } catch (pdfError) {
+          setError(
+            queryErrorMessage(
+              pdfError,
+              'La recomendación se guardó, pero no se pudo adjuntar el PDF. Usa “Gestionar documentos”.',
+            ),
+          );
+        }
+      }
       setRecommendationExam(null);
+      setRecommendationFile(null);
       setRecommendationForm({
         kind: 'recommendation',
         description: '',
@@ -282,6 +320,45 @@ export function TenantEmoPage() {
       });
     } catch (err) {
       setError(queryErrorMessage(err, 'No se pudo guardar la recomendación.'));
+    }
+  }
+
+  async function handleSaveExamDocuments(event: React.FormEvent) {
+    event.preventDefault();
+    if (!documentsExam) return;
+    if (!ipsFile && !recommendationsPdfFile) {
+      setDocumentsError('Selecciona al menos un PDF para adjuntar.');
+      return;
+    }
+    setError(null);
+    setDocumentsError(null);
+    setSavingDocuments(true);
+    try {
+      const body: { id: string } & Record<string, unknown> = {
+        id: documentsExam.id,
+      };
+      if (ipsFile) {
+        body.document_path = await uploadPdf(
+          documentsExam.employee_id,
+          ipsFile,
+        );
+      }
+      if (recommendationsPdfFile) {
+        body.recommendations_document_path = await uploadPdf(
+          documentsExam.employee_id,
+          recommendationsPdfFile,
+        );
+      }
+      await updateExam(body).unwrap();
+      setDocumentsExam(null);
+      setIpsFile(null);
+      setRecommendationsPdfFile(null);
+    } catch (err) {
+      setDocumentsError(
+        queryErrorMessage(err, 'No se pudieron adjuntar los documentos.'),
+      );
+    } finally {
+      setSavingDocuments(false);
     }
   }
 
@@ -388,6 +465,8 @@ export function TenantEmoPage() {
             className="button button--primary button--small"
             onClick={() => {
               setExamForm({ ...emptyExam, employee_id: employees[0]?.id ?? '' });
+              setExamFile(null);
+              setRecommendationFile(null);
               setExamOpen(true);
             }}
           >
@@ -633,6 +712,7 @@ export function TenantEmoPage() {
               <th>Fechas</th>
               <th>Concepto</th>
               <th>Restricciones</th>
+              <th>Documentos</th>
               <th>Acciones</th>
             </tr>
           </thead>
@@ -680,6 +760,43 @@ export function TenantEmoPage() {
                     <span className="table-secondary">—</span>
                   )}
                 </td>
+                <td>
+                  <div className="documents-cell">
+                    {exam.document_path ? (
+                      <OpenFileButton
+                        bucket="employee-documents"
+                        path={exam.document_path}
+                        label="Informe IPS"
+                      />
+                    ) : (
+                      <span className="table-secondary">Sin informe IPS</span>
+                    )}
+                    {exam.recommendations_document_path ? (
+                      <OpenFileButton
+                        bucket="employee-documents"
+                        path={exam.recommendations_document_path}
+                        label="PDF SST"
+                      />
+                    ) : (
+                      <span className="table-secondary">Sin PDF SST</span>
+                    )}
+                    {canManage && (
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        aria-label="Gestionar documentos del examen"
+                        onClick={() => {
+                          setDocumentsExam(exam);
+                          setIpsFile(null);
+                          setRecommendationsPdfFile(null);
+                          setDocumentsError(null);
+                        }}
+                      >
+                        Gestionar
+                      </button>
+                    )}
+                  </div>
+                </td>
                 <td className="table-actions">
                   <div className="row-actions">
                     {canManage && exam.status !== 'finished' && (
@@ -697,6 +814,7 @@ export function TenantEmoPage() {
                         className="button button--ghost button--small"
                         onClick={() => {
                           setRecommendationExam(exam);
+                          setRecommendationFile(null);
                           setRecommendationForm({
                             kind: 'recommendation',
                             description: '',
@@ -716,7 +834,7 @@ export function TenantEmoPage() {
             ))}
             {exams.length === 0 && (
               <tr>
-                <td colSpan={6} className="table-empty">
+                <td colSpan={7} className="table-empty">
                   No hay exámenes registrados.
                 </td>
               </tr>
@@ -774,6 +892,7 @@ export function TenantEmoPage() {
               <th>Descripción</th>
               <th>Vigencia</th>
               <th>Estado</th>
+              <th>Documentos</th>
             </tr>
           </thead>
           <tbody>
@@ -796,11 +915,33 @@ export function TenantEmoPage() {
                     {RECOMMENDATION_STATUS[rec.status] ?? rec.status}
                   </span>
                 </td>
+                <td>
+                  <div className="documents-cell">
+                    {rec.ips_document_path ? (
+                      <OpenFileButton
+                        bucket="employee-documents"
+                        path={rec.ips_document_path}
+                        label="Informe IPS"
+                      />
+                    ) : null}
+                    {rec.recommendations_document_path ? (
+                      <OpenFileButton
+                        bucket="employee-documents"
+                        path={rec.recommendations_document_path}
+                        label="PDF SST"
+                      />
+                    ) : null}
+                    {!rec.ips_document_path &&
+                      !rec.recommendations_document_path && (
+                        <span className="table-secondary">—</span>
+                      )}
+                  </div>
+                </td>
               </tr>
             ))}
             {recommendations.length === 0 && (
               <tr>
-                <td colSpan={5} className="table-empty">
+                <td colSpan={6} className="table-empty">
                   Sin recomendaciones o restricciones.
                 </td>
               </tr>
@@ -896,7 +1037,7 @@ export function TenantEmoPage() {
         </form>
       </Modal>
 
-      <Modal open={examOpen} title="Nuevo examen médico ocupacional" eyebrow="SST · EMO" onClose={() => setExamOpen(false)} wide>
+      <Modal open={examOpen} title="Nuevo examen médico ocupacional" eyebrow="SST · EMO" onClose={() => { setExamOpen(false); setExamFile(null); setRecommendationFile(null); }} wide>
         <form className="form-section" onSubmit={handleCreateExam}>
           <div className="form-grid form-grid--two">
             <label className="field"><span>Colaborador *</span>
@@ -944,12 +1085,15 @@ export function TenantEmoPage() {
             <label className="field field--span-2"><span>Resultado / resumen</span>
               <textarea className="input textarea" rows={2} value={examForm.result_summary} onChange={(e) => setExamForm({ ...examForm, result_summary: e.target.value })} />
             </label>
-            <label className="field field--span-2"><span>PDF del examen</span>
+            <label className="field field--span-2"><span>Informe de la IPS (PDF)</span>
               <input className="input" type="file" accept="application/pdf" onChange={(e) => setExamFile(e.target.files?.[0] ?? null)} />
+            </label>
+            <label className="field field--span-2"><span>Recomendaciones SST (PDF)</span>
+              <input className="input" type="file" accept="application/pdf" onChange={(e) => setRecommendationFile(e.target.files?.[0] ?? null)} />
             </label>
           </div>
           <div className="form-actions">
-            <button type="button" className="button button--ghost" onClick={() => setExamOpen(false)}>Cancelar</button>
+            <button type="button" className="button button--ghost" onClick={() => { setExamOpen(false); setExamFile(null); setRecommendationFile(null); }}>Cancelar</button>
             <button type="submit" className="button button--primary" disabled={creatingExam}>
               {creatingExam ? 'Guardando…' : 'Crear examen'}
             </button>
@@ -957,7 +1101,7 @@ export function TenantEmoPage() {
         </form>
       </Modal>
 
-      <Modal open={Boolean(recommendationExam)} title="Recomendación o restricción" eyebrow={recommendationExam?.employee_name} onClose={() => setRecommendationExam(null)}>
+      <Modal open={Boolean(recommendationExam)} title="Recomendación o restricción" eyebrow={recommendationExam?.employee_name} onClose={() => { setRecommendationExam(null); setRecommendationFile(null); }}>
         <form className="form-section" onSubmit={handleCreateRecommendation}>
           <div className="form-grid form-grid--two">
             <label className="field"><span>Tipo</span>
@@ -989,11 +1133,98 @@ export function TenantEmoPage() {
                 <input className="input" type="date" value={recommendationForm.end_date} onChange={(e) => setRecommendationForm({ ...recommendationForm, end_date: e.target.value })} />
               </label>
             )}
+            <label className="field field--span-2"><span>PDF de recomendaciones SST</span>
+              <input className="input" type="file" accept="application/pdf" onChange={(e) => setRecommendationFile(e.target.files?.[0] ?? null)} />
+            </label>
           </div>
+          <p className="form-note">
+            Adjunta el PDF firmado por SST con las recomendaciones y
+            restricciones de este examen. Puedes reemplazarlo después desde
+            “Gestionar documentos”.
+          </p>
           <div className="form-actions">
-            <button type="button" className="button button--ghost" onClick={() => setRecommendationExam(null)}>Cancelar</button>
+            <button type="button" className="button button--ghost" onClick={() => { setRecommendationExam(null); setRecommendationFile(null); }}>Cancelar</button>
             <button type="submit" className="button button--primary" disabled={creatingRecommendation}>
               {creatingRecommendation ? 'Guardando…' : 'Guardar'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(documentsExam)}
+        title="Documentos del examen ocupacional"
+        eyebrow={documentsExam?.employee_name}
+        onClose={() => {
+          setDocumentsExam(null);
+          setIpsFile(null);
+          setRecommendationsPdfFile(null);
+          setDocumentsError(null);
+        }}
+      >
+        <form className="form-section" onSubmit={handleSaveExamDocuments}>
+          <p className="form-note">
+            Adjunta el informe firmado por la IPS y el PDF de recomendaciones
+            generado por el área de SST. Si ya existen, puedes reemplazarlos.
+          </p>
+          {documentsError && <Alert tone="error">{documentsError}</Alert>}
+          <div className="documents-current">
+            {documentsExam?.document_path && (
+              <OpenFileButton
+                bucket="employee-documents"
+                path={documentsExam.document_path}
+                label="Ver informe IPS actual"
+              />
+            )}
+            {documentsExam?.recommendations_document_path && (
+              <OpenFileButton
+                bucket="employee-documents"
+                path={documentsExam.recommendations_document_path}
+                label="Ver recomendaciones SST actuales"
+              />
+            )}
+          </div>
+          <div className="form-grid form-grid--two">
+            <label className="field field--span-2">
+              <span>Informe de la IPS (PDF)</span>
+              <input
+                className="input"
+                type="file"
+                accept="application/pdf"
+                onChange={(e) => setIpsFile(e.target.files?.[0] ?? null)}
+              />
+            </label>
+            <label className="field field--span-2">
+              <span>Recomendaciones SST (PDF)</span>
+              <input
+                className="input"
+                type="file"
+                accept="application/pdf"
+                onChange={(e) =>
+                  setRecommendationsPdfFile(e.target.files?.[0] ?? null)
+                }
+              />
+            </label>
+          </div>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => {
+                setDocumentsExam(null);
+                setIpsFile(null);
+                setRecommendationsPdfFile(null);
+                setDocumentsError(null);
+              }}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="button button--primary"
+              disabled={savingDocuments}
+            >
+              {savingDocuments ? 'Guardando…' : 'Guardar documentos'}
             </button>
           </div>
         </form>
