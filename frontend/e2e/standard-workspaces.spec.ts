@@ -20,7 +20,7 @@ const specialCases = [
   },
 ];
 
-test('renderiza un componente de registro con guía y campos propios', async ({
+test('abre en registro y evidencias y deja la guía como opción', async ({
   page,
 }) => {
   await page.goto('/app/sst/cumplimiento/estandares/1.1.7');
@@ -28,11 +28,8 @@ test('renderiza un componente de registro con guía y campos propios', async ({
     page.getByRole('heading', { name: 'Capacitación COPASST' }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(
-    page.getByRole('heading', { name: 'Cómo implementar este estándar' }),
-  ).toBeVisible();
-  await expect(page.getByText('Evidencia mínima que debe existir')).toBeVisible();
-
-  await page.getByRole('tab', { name: '2. Registro y evidencias' }).click();
+    page.getByRole('tab', { name: 'Registro y evidencias' }),
+  ).toHaveAttribute('aria-selected', 'true');
   await expect(
     page.getByRole('heading', { name: 'Capacitación del COPASST' }),
   ).toBeVisible();
@@ -41,7 +38,13 @@ test('renderiza un componente de registro con guía y campos propios', async ({
     page.locator('input[aria-label="Sesión"]').first(),
   ).toHaveValue('Capacitación COPASST 01-2026');
 
-  await page.getByRole('tab', { name: '5. Paquete Ministerio' }).click();
+  await page.getByRole('tab', { name: 'Guía' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Cómo implementar este estándar' }),
+  ).toBeVisible();
+  await expect(page.getByText('Evidencia mínima que debe existir')).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Paquete Ministerio' }).click();
   await expect(
     page.getByRole('heading', { name: 'Paquete Ministerio' }),
   ).toBeVisible();
@@ -56,7 +59,7 @@ for (const special of specialCases) {
     ).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(special.panel).first()).toBeVisible();
 
-    await page.getByRole('tab', { name: '5. Paquete Ministerio' }).click();
+    await page.getByRole('tab', { name: 'Paquete Ministerio' }).click();
     await expect(
       page.getByRole('heading', { name: 'Paquete Ministerio' }),
     ).toBeVisible();
@@ -176,6 +179,9 @@ test('el mapa PHVA filtra estándares y abre el componente', async ({
   await expect(
     page.getByRole('heading', { name: 'Responsable del SG-SST' }),
   ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('tab', { name: 'Registro y evidencias' }),
+  ).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

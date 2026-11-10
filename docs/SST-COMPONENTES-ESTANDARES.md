@@ -10,12 +10,12 @@ Cada código del catálogo oficial (`sst.standards_catalog`) tiene un componente
 dedicado. No existe un selector genérico de resultado ni un formulario único que
 sustituya la evidencia específica.
 
-Cada componente abre con una **guía práctica** (propósito, criterio, pasos,
+Cada componente abre en la pestaña **Registro y evidencias**, la vista principal
+para diligenciar el estándar. La **guía práctica** (propósito, criterio, pasos,
 evidencia mínima, responsable, frecuencia, errores frecuentes y preguntas del
-auditor) y separa el registro, las evidencias, el historial, la auditoría del
-Ministerio y el paquete en pestañas. La guía de los 60 estándares se valida en
-la prueba de cobertura. El perfil de auditor se documenta en
-`docs/SST-AUDITORIA-MINISTERIO.md`.
+auditor) queda como opción, junto con el historial, la auditoría del Ministerio y
+el paquete. La guía de los 60 estándares se valida en la prueba de cobertura. El
+perfil de auditor se documenta en `docs/SST-AUDITORIA-MINISTERIO.md`.
 
 Los campos de **integrantes** y **participantes**, el responsable de 1.1.1, los
 trabajadores de alto riesgo de 1.1.5 y el formulario **Asignar responsabilidad

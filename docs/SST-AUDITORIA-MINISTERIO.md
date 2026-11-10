@@ -63,7 +63,8 @@ La empresa `demo-integral` tiene una cuenta de auditor creada:
 
 ## 4. Guía clara por estándar
 
-Cada componente abre en la pestaña **1. Guía** con:
+Cada componente abre en la pestaña **Registro y evidencias**; la pestaña
+**Guía** contiene:
 
 - propósito del estándar;
 - criterio de verificación;
@@ -93,11 +94,11 @@ Cada estándar quedó organizado para evitar información amontonada:
 
 | Pestaña | Contenido |
 |---|---|
-| 1. Guía | Propósito, pasos, evidencia, responsable, errores y preguntas de auditoría. |
-| 2. Registro y evidencias | Formulario específico, evidencia firmada y ajuste manual. En 1.1.5 se listan los trabajadores activos para marcar alto riesgo, pensión especial y mediciones. |
-| 3. Historial | Trazabilidad de cambios del registro. |
-| 4. Auditoría | Evaluaciones del Ministerio, hallazgos y recomendaciones. |
-| 5. Paquete Ministerio | Vista imprimible con criterio, responsable, evidencias, fechas, auditorías y trazabilidad. |
+| Registro y evidencias | Formulario específico, evidencia firmada y ajuste manual. En 1.1.5 se listan los trabajadores activos para marcar alto riesgo, pensión especial y mediciones. |
+| Guía | Propósito, pasos, evidencia, responsable, errores y preguntas de auditoría. |
+| Historial | Trazabilidad de cambios del registro. |
+| Auditoría | Evaluaciones del Ministerio, hallazgos y recomendaciones. |
+| Paquete Ministerio | Vista imprimible con criterio, responsable, evidencias, fechas, auditorías y trazabilidad. |
 
 ## 6. API
 

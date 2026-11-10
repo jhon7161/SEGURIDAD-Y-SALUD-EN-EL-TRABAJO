@@ -34,8 +34,9 @@ guarda `responsible_user_id` o `responsible_employee_id`, no solo un nombre.
 
 El Mapa PHVA (`/app/sst/cumplimiento/mapa`) es el índice único: agrupa los 60
 estándares por ciclo y subgrupo, permite buscar por código o nombre y abre el
-componente dedicado. El componente ya no repite una lista lateral de estándares;
-esa lista se eliminó por redundante.
+componente dedicado. El componente abre en **Registro y evidencias** y deja
+Guía, Historial, Auditoría y Paquete Ministerio como opciones. Ya no repite una
+lista lateral de estándares; esa lista se eliminó por redundante.
 
 ## 2. Componentes rediseñados
 

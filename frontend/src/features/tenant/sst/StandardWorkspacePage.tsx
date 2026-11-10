@@ -1,4 +1,4 @@
-import { createElement, Suspense, useEffect, useState } from 'react';
+import { createElement, Suspense, useLayoutEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
@@ -24,14 +24,14 @@ import {
 } from './standardUi';
 import { workspaceStatusClass } from './useStandardRecordForm';
 
-type WorkspaceTab = 'guia' | 'registro' | 'historial' | 'auditoria' | 'paquete';
+type WorkspaceTab = 'registro' | 'guia' | 'historial' | 'auditoria' | 'paquete';
 
 const TABS: Array<{ id: WorkspaceTab; label: string }> = [
-  { id: 'guia', label: '1. Guía' },
-  { id: 'registro', label: '2. Registro y evidencias' },
-  { id: 'historial', label: '3. Historial' },
-  { id: 'auditoria', label: '4. Auditoría' },
-  { id: 'paquete', label: '5. Paquete Ministerio' },
+  { id: 'registro', label: 'Registro y evidencias' },
+  { id: 'guia', label: 'Guía' },
+  { id: 'historial', label: 'Historial' },
+  { id: 'auditoria', label: 'Auditoría' },
+  { id: 'paquete', label: 'Paquete Ministerio' },
 ];
 
 function currentYear(): number {
@@ -263,9 +263,10 @@ export function StandardWorkspacePage() {
   const context = useAppSelector((state) => state.auth.context);
   const year = Number(searchParams.get('year')) || currentYear();
   const requestedTab = searchParams.get('tab');
-  const initialTab: WorkspaceTab = TABS.some((tab) => tab.id === requestedTab)
-    ? (requestedTab as WorkspaceTab)
-    : 'guia';
+  const initialTab: WorkspaceTab =
+    requestedTab && TABS.some((tab) => tab.id === requestedTab)
+      ? (requestedTab as WorkspaceTab)
+      : 'registro';
   const [tab, setTab] = useState<WorkspaceTab>(initialTab);
   const { data, isLoading, isError, error, refetch } =
     useGetSstStandardWorkspaceQuery(
@@ -279,10 +280,13 @@ export function StandardWorkspacePage() {
     (context?.permissions.includes('sst.audit') ?? false) &&
     !context?.read_only;
 
-  useEffect(() => {
-    if (requestedTab && TABS.some((item) => item.id === requestedTab)) {
-      setTab(requestedTab as WorkspaceTab);
-    }
+  useLayoutEffect(() => {
+    const nextTab =
+      requestedTab && TABS.some((item) => item.id === requestedTab)
+        ? (requestedTab as WorkspaceTab)
+        : 'registro';
+    setTab(nextTab);
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [requestedTab, code]);
 
   if (!code || !/^\d+\.\d+\.\d+$/.test(code)) {
