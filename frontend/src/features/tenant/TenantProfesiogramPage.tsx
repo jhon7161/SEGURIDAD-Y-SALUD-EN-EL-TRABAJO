@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { Modal } from '../../components/Modal';
@@ -348,16 +349,24 @@ export function TenantProfesiogramPage() {
             reubicación, con paraclínicos, riesgos asociados y seguimiento EMO.
           </p>
         </div>
-        {canManage && (
-          <button
-            type="button"
-            className="button button--primary button--small"
-            disabled={positions.length === 0}
-            onClick={() => openBuilder(selectedProfesiogram)}
+        <div className="row-actions">
+          <Link
+            to="/app/sst/salud/sve"
+            className="button button--ghost button--small"
           >
-            {selectedProfesiogram ? 'Nueva versión' : 'Crear profesiograma'}
-          </button>
-        )}
+            Abrir SVE
+          </Link>
+          {canManage && (
+            <button
+              type="button"
+              className="button button--primary button--small"
+              disabled={positions.length === 0}
+              onClick={() => openBuilder(selectedProfesiogram)}
+            >
+              {selectedProfesiogram ? 'Nueva versión' : 'Crear profesiograma'}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="stats-grid" style={{ padding: '16px' }}>

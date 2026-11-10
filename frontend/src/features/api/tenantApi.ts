@@ -5156,6 +5156,7 @@ export const tenantApi = createApi({
         evidence_path?: string | null;
         evidence_name?: string | null;
         signed_date?: string | null;
+        metadata?: Record<string, unknown>;
       }
     >({
       query: (body) => ({
@@ -5184,6 +5185,7 @@ export const tenantApi = createApi({
           evidence_path: string | null;
           evidence_name: string | null;
           signed_date: string | null;
+          metadata: Record<string, unknown>;
         }>;
       }
     >({

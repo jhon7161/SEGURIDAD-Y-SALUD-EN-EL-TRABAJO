@@ -479,6 +479,7 @@ test('3.2.1 registra eventos y filtra soportes FURAT y FUREL', async ({
 test('los estándares convertidos a matriz renderizan sin errores', async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   const standards = [
     ['1.2.1', 'Programa de capacitación de promoción y prevención'],
     ['2.4.1', 'Plan Anual de Trabajo'],

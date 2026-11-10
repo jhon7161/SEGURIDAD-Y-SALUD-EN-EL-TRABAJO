@@ -168,8 +168,8 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **123/123**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **63/63**, incluidos los escenarios de componentes, Mapa PHVA,
-  matrices alimentadas por datos existentes, rendición de cuentas, auditoría,
+- E2E completa: **64/64**, incluidos los escenarios de componentes, Mapa PHVA,
+  matrices alimentadas por datos existentes, rendición de cuentas, SVE, auditoría,
   buscadores de personas y usuarios, y Axe sin violaciones `serious` o
   `critical`;
 - typecheck y build de backend y frontend correctos.

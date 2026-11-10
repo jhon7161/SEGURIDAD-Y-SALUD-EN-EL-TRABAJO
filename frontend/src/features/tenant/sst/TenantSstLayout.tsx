@@ -122,6 +122,10 @@ export function TenantSstLayout() {
                     },
                     { to: '/app/sst/salud/emo', label: 'Exámenes EMO' },
                     {
+                      to: '/app/sst/salud/sve',
+                      label: 'SVE · Vigilancia epidemiológica',
+                    },
+                    {
                       to: '/app/sst/salud/reubicaciones',
                       label: 'Reubicación laboral',
                     },

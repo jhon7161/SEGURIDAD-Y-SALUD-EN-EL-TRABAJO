@@ -9760,3 +9760,52 @@ h3 {
 .sst-workspace__content {
   min-width: 0;
 }
+
+/* ==========================================================================
+   SVE · Vigilancia epidemiológica
+   ========================================================================== */
+.sve-programs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  padding: 0 16px 14px;
+}
+
+.sve-program {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sve-program:hover,
+.sve-program:focus-visible {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  outline: none;
+}
+
+.sve-program--active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.sve-program strong {
+  font-size: 18px;
+}
+
+.sve-program small {
+  color: var(--muted);
+}
+
+.sve-program__counts {
+  margin-top: 4px;
+  color: var(--muted-2);
+  font-size: 11px;
+  font-weight: 700;
+}

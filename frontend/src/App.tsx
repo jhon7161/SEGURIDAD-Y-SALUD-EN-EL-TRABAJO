@@ -24,6 +24,7 @@ import { TenantRelocationsPage } from './features/tenant/TenantRelocationsPage';
 import { TenantHygienePage } from './features/tenant/TenantHygienePage';
 import { TenantRisksPage } from './features/tenant/TenantRisksPage';
 import { TenantProfesiogramPage } from './features/tenant/TenantProfesiogramPage';
+import { TenantSvePage } from './features/tenant/TenantSvePage';
 import { TenantEppPage } from './features/tenant/TenantEppPage';
 import { TenantEppDeliveryPage } from './features/tenant/TenantEppDeliveryPage';
 import { TenantSstAuditPage } from './features/tenant/TenantSstAuditPage';
@@ -320,6 +321,7 @@ export default function App() {
                   path="salud/reubicaciones"
                   element={<TenantRelocationsPage />}
                 />
+                <Route path="salud/sve" element={<TenantSvePage />} />
                 <Route path="operacion/epp" element={<TenantEppPage />} />
                 <Route
                   path="operacion/entrega-epp"

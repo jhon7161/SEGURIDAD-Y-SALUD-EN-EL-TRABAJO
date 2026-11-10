@@ -75,6 +75,7 @@ const DOMAINS: SstDomain[] = [
       },
       { to: '/app/sst/salud/profesiograma', label: 'Profesiograma' },
       { to: '/app/sst/salud/emo', label: 'Exámenes EMO' },
+      { to: '/app/sst/salud/sve', label: 'SVE · Vigilancia epidemiológica' },
       { to: '/app/sst/salud/reubicaciones', label: 'Reubicación laboral' },
     ],
   },
@@ -143,7 +144,9 @@ export function TenantSstOverviewPage() {
       .reduce((total, level) => total + level.count, 0) ?? 0;
   const openActions =
     management?.items.filter(
-      (item) => item.status === 'planned' || item.status === 'in_progress',
+      (item) =>
+        !item.metadata?.sve_program &&
+        (item.status === 'planned' || item.status === 'in_progress'),
     ).length ?? 0;
   const eppAlerts =
     (epp?.alerts.stock.length ?? 0) + (epp?.alerts.inspections.length ?? 0);

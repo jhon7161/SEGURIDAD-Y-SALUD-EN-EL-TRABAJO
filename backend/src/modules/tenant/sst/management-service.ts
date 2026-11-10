@@ -188,9 +188,10 @@ export async function createManagementRecord(
         `INSERT INTO sst.management_records
            (tenant_id, site_id, record_type, standard_codes, title, description,
             responsible_user_id, responsible_employee_id, start_date, due_date,
-            status, progress, evidence_path, evidence_name, signed_date, created_by)
+            status, progress, evidence_path, evidence_name, signed_date, created_by,
+            metadata)
          VALUES ($1,$2,$3,$4::text[],$5,$6,$7,$8,$9::date,$10::date,
-                 COALESCE($11,'planned'),$12,$13,$14,$15::date,$16)
+                 COALESCE($11,'planned'),$12,$13,$14,$15::date,$16,$17::jsonb)
          RETURNING id`,
         [
           actor.tenantId,
@@ -209,6 +210,7 @@ export async function createManagementRecord(
           input.evidence_name ?? null,
           input.signed_date ?? null,
           actor.userId,
+          input.metadata ?? {},
         ],
       );
       return { id: result.rows[0]!.id };
@@ -243,11 +245,12 @@ export async function updateManagementRecord(
         evidence_path: string | null;
         evidence_name: string | null;
         signed_date: string | null;
+        metadata: Record<string, unknown>;
       }>(
         `SELECT id, site_id, record_type, standard_codes, title, description,
                 responsible_user_id, responsible_employee_id,
                 start_date::text, due_date::text, status, progress,
-                evidence_path, evidence_name, signed_date::text
+                evidence_path, evidence_name, signed_date::text, metadata
            FROM sst.management_records
           WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
         [id, actor.tenantId],
@@ -288,6 +291,7 @@ export async function updateManagementRecord(
                 evidence_path = $14,
                 evidence_name = $15,
                 signed_date = $16::date,
+                metadata = $17::jsonb,
                 updated_at = now()
           WHERE id = $1 AND tenant_id = $2`,
         [
@@ -307,6 +311,7 @@ export async function updateManagementRecord(
           merged.evidence_path,
           merged.evidence_name,
           merged.signed_date,
+          merged.metadata ?? {},
         ],
       );
       return { id };

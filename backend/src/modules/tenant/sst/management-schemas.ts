@@ -69,6 +69,7 @@ const managementRecordFields = {
   evidence_path: z.string().trim().max(600).nullable().optional(),
   evidence_name: z.string().trim().max(255).nullable().optional(),
   signed_date: dateSchema.nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 };
 
 export const createManagementRecordSchema = z.object({

@@ -289,7 +289,9 @@ export function TenantSstManagementPage() {
     (user) => user.status === 'active' && Boolean(user.user_id),
   );
   const sites = sitesData?.items ?? [];
-  const records = recordsData?.items ?? [];
+  const records = (recordsData?.items ?? []).filter(
+    (item) => !item.metadata?.sve_program,
+  );
 
   const standardTitle = useMemo(
     () => new Map(standards.map((item) => [item.code, item.title])),

@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **63/63** (incluye componentes, auditoría y matrices) |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **64/64** (incluye SVE, componentes, auditoría y matrices) |
 | Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
 | Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
@@ -20,11 +20,12 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
 La suite funcional completa del backend pasa a **123/123** y las unitarias a
-**127/127**. La suite E2E completa pasa a **63/63**, incluidos los escenarios de
+**127/127**. La suite E2E completa pasa a **64/64**, incluidos los escenarios de
 componentes dedicados, Mapa PHVA, matrices alimentadas por datos existentes,
-rendición de cuentas, auditoría del Ministerio, buscadores de integrantes,
-matrices flexibles, política SST, comités, inducción, salud ocupacional y sus
-pruebas Axe. Los comandos están en `README.md`.
+rendición de cuentas, SVE visual/cardiovascular/osteomuscular, auditoría del
+Ministerio, buscadores de integrantes, matrices flexibles, política SST, comités,
+inducción, salud ocupacional y sus pruebas Axe. Los comandos están en
+`README.md`.
 
 ## 1. End-to-end y accesibilidad
 
@@ -78,7 +79,8 @@ la navegación anterior/siguiente, los buscadores por nombre o cédula, la matri
 de responsabilidades, ARL, comités, inducción, política, salud ocupacional,
 FURAT/FUREL, horas del cuadro de turnos, actas de comité y la apertura de los 60
 componentes sin errores. Incluye Axe en 1.1.2, 1.1.3 y 1.1.5 sin violaciones
-`serious` o `critical`. El paquete Ministerio y los flujos de los tres
+`serious` o `critical`. El SVE tiene su propia suite
+`e2e/sst-sve.spec.ts` (**1/1**). El paquete Ministerio y los flujos de los tres
 componentes especiales se documentan en `docs/SST-COMPONENTES-ESTANDARES.md`.
 
 ### Matrices flexibles SST

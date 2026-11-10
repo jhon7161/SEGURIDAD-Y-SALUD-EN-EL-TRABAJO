@@ -77,6 +77,7 @@ grupos.
 │   ├── Perfil sociodemográfico
 │   ├── Profesiograma
 │   ├── Exámenes EMO
+│   ├── SVE · Vigilancia epidemiológica
 │   └── Reubicación laboral
 ├── Operación
 │   ├── EPP e inventario
@@ -103,6 +104,13 @@ El **Profesiograma** mantiene los cinco tipos de EMO definidos por la norma y
 permite agregar exámenes o paraclínicos propios de la empresa. Los exámenes
 personalizados quedan en el catálogo de la empresa y se pueden asociar a
 cualquier tipo de examen.
+
+El **SVE · Vigilancia epidemiológica** (`/app/sst/salud/sve`) organiza los
+programas visual, cardiovascular y osteomuscular. Los candidatos se detectan
+desde el profesiograma (paraclínicos y riesgos del cargo), el EMO y las
+recomendaciones activas. Cada programa permite seguimiento, próxima evaluación,
+hallazgos, restricciones y PDF de evidencia sin crear una lista paralela de
+trabajadores. Ver `docs/SST-SVE.md`.
 
 La vista **Exámenes EMO** muestra por trabajador el informe de la IPS y el PDF
 de recomendaciones generado por SST. Ambos se pueden adjuntar, reemplazar y
