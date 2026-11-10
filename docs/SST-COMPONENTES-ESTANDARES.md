@@ -89,10 +89,16 @@ en el registro revoca el ajuste manual anterior.
 
 Frontend:
 
-- `/app/sst/cumplimiento/autoevaluacion`: tablero de los estándares aplicables. Cada fila
-  abre el componente dedicado; no hay modal de resultado genérico.
-- `/app/sst/cumplimiento/estandares`: administración de responsables y evidencias.
+- `/app/sst/cumplimiento/mapa`: **única ruta** de estándares y autoevaluación.
+  Agrupa los ciclos PHVA y muestra estado, puntaje, método, plan aplicable,
+  riesgo, trabajadores, actividad económica, perfil y cumplimiento por ciclo.
+  Permite filtrar por estado, ciclo y fuente, cambiar de año, recalcular,
+  finalizar, exportar CSV y abrir el formato oficial 0312 con el artículo 28.
+  Cada fila abre el componente dedicado; no hay modal de resultado genérico.
 - `/app/sst/cumplimiento/estandares/:code`: componente dedicado del estándar.
+  No repite la lista lateral de los 60 códigos.
+- `/app/sst/cumplimiento/autoevaluacion` y `/app/sst/cumplimiento/estandares`
+  redirigen al Mapa PHVA.
 
 ## 4. Paquete Ministerio
 
@@ -157,8 +163,8 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **123/123**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **61/61**, incluidos los escenarios de componentes, auditoría,
-  buscadores de personas y usuarios, y Axe sin violaciones `serious` o
+- E2E completa: **60/60**, incluidos los escenarios de componentes, Mapa PHVA,
+  auditoría, buscadores de personas y usuarios, y Axe sin violaciones `serious` o
   `critical`;
 - typecheck y build de backend y frontend correctos.
 

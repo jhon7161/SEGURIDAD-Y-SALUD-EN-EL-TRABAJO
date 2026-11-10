@@ -136,10 +136,10 @@ export function TenantSstAuditPage() {
             )}
           </select>
           <Link
-            to="/app/sst/cumplimiento/autoevaluacion"
+            to="/app/sst/cumplimiento/mapa"
             className="button button--ghost button--small"
           >
-            Autoevaluación
+            Mapa PHVA
           </Link>
         </div>
       </div>

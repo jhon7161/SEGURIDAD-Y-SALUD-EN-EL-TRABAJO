@@ -363,10 +363,10 @@ export function TenantEconomicActivityPage() {
         </div>
         <div className="row-actions">
           <Link
-            to="/app/sst/cumplimiento/autoevaluacion"
+            to="/app/sst/cumplimiento/mapa"
             className="button button--ghost button--small"
           >
-            Ver autoevaluación
+            Ver mapa PHVA
           </Link>
         </div>
       </div>

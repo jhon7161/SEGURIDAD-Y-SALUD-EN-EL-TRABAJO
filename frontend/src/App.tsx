@@ -26,7 +26,6 @@ import { TenantRisksPage } from './features/tenant/TenantRisksPage';
 import { TenantProfesiogramPage } from './features/tenant/TenantProfesiogramPage';
 import { TenantEppPage } from './features/tenant/TenantEppPage';
 import { TenantEppDeliveryPage } from './features/tenant/TenantEppDeliveryPage';
-import { TenantSstStandardsPage } from './features/tenant/TenantSstStandardsPage';
 import { TenantSstAuditPage } from './features/tenant/TenantSstAuditPage';
 import { StandardWorkspacePage } from './features/tenant/sst/StandardWorkspacePage';
 import { TenantSstManagementPage } from './features/tenant/TenantSstManagementPage';
@@ -46,7 +45,6 @@ import { TenantMyInductionPage } from './features/tenant/TenantMyInductionPage';
 import { TenantSociodemographicPage } from './features/tenant/TenantSociodemographicPage';
 import { TenantSizesPage } from './features/tenant/TenantSizesPage';
 import { TenantStabilityPage } from './features/tenant/TenantStabilityPage';
-import { TenantSelfAssessmentPage } from './features/tenant/TenantSelfAssessmentPage';
 import { TenantCommitteesPage } from './features/tenant/TenantCommitteesPage';
 import { TenantShiftsPage } from './features/tenant/TenantShiftsPage';
 import { TenantPayrollPage } from './features/tenant/TenantPayrollPage';
@@ -224,7 +222,7 @@ export default function App() {
             <Route
               path="sst/autoevaluacion"
               element={
-                <Navigate to="/app/sst/cumplimiento/autoevaluacion" replace />
+                <Navigate to="/app/sst/cumplimiento/mapa" replace />
               }
             />
             <Route
@@ -236,7 +234,7 @@ export default function App() {
             <Route
               path="sst/estandares"
               element={
-                <Navigate to="/app/sst/cumplimiento/estandares" replace />
+                <Navigate to="/app/sst/cumplimiento/mapa" replace />
               }
             />
             <Route
@@ -333,7 +331,9 @@ export default function App() {
                 />
                 <Route
                   path="cumplimiento/autoevaluacion"
-                  element={<TenantSelfAssessmentPage />}
+                  element={
+                    <Navigate to="/app/sst/cumplimiento/mapa" replace />
+                  }
                 />
                 <Route
                   path="cumplimiento/mapa"
@@ -341,7 +341,9 @@ export default function App() {
                 />
                 <Route
                   path="cumplimiento/estandares"
-                  element={<TenantSstStandardsPage />}
+                  element={
+                    <Navigate to="/app/sst/cumplimiento/mapa" replace />
+                  }
                 />
                 <Route
                   path="cumplimiento/estandares/:code"

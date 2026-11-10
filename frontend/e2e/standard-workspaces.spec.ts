@@ -20,19 +20,6 @@ const specialCases = [
   },
 ];
 
-test('la autoevaluación enlaza los 60 componentes dedicados', async ({
-  page,
-}) => {
-  await page.goto('/app/sst/cumplimiento/autoevaluacion');
-  await expect(
-    page.getByRole('heading', { name: 'Autoevaluación de estándares mínimos' }),
-  ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('link', { name: 'Abrir componente' })).toHaveCount(
-    60,
-  );
-  await expect(page.locator('.alert--error')).toHaveCount(0);
-});
-
 test('renderiza un componente de registro con guía y campos propios', async ({
   page,
 }) => {
@@ -170,40 +157,25 @@ test('1.1.1 busca el responsable por cédula o nombre', async ({ page }) => {
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('asignar responsabilidad busca personas y usuarios sin listas completas', async ({
+test('el mapa PHVA filtra estándares y abre el componente', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares');
+  await page.goto('/app/sst/cumplimiento/mapa');
   await expect(
-    page.getByRole('heading', { name: 'Asignar responsabilidad SST' }),
+    page.getByRole('heading', { name: 'Los 60 estándares por ciclo PHVA' }),
   ).toBeVisible({ timeout: 20_000 });
-
+  const search = page.getByLabel('Buscar estándar en el mapa PHVA');
+  await search.fill('1.1.1');
   await expect(
-    page.getByRole('combobox', { name: 'Colaborador' }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole('combobox', { name: 'Usuario del sistema' }),
-  ).toHaveCount(0);
-
-  const employeeSearch = page.getByLabel(
-    'Buscar colaborador por nombre o cédula',
+    page.getByRole('link', { name: 'Abrir componente' }),
+  ).toHaveCount(1);
+  await page.getByRole('link', { name: 'Abrir componente' }).click();
+  await expect(page).toHaveURL(
+    /\/app\/sst\/cumplimiento\/estandares\/1\.1\.1/,
   );
-  await employeeSearch.fill('Camila');
   await expect(
-    page.getByRole('option', { name: /Camila Ramírez/ }),
-  ).toBeVisible();
-  await page.getByRole('option', { name: /Camila Ramírez/ }).click();
-  await expect(page.getByText('Camila Ramírez').first()).toBeVisible();
-
-  const userSearch = page.getByLabel('Buscar usuario por nombre o correo');
-  await userSearch.fill('admin@demo-integral.com');
-  await expect(
-    page.getByRole('option', { name: /admin@demo-integral\.com/ }),
-  ).toBeVisible();
-  await page.getByRole('option', { name: /admin@demo-integral\.com/ }).click();
-  await expect(
-    page.getByText('admin@demo-integral.com').first(),
-  ).toBeVisible();
+    page.getByRole('heading', { name: 'Responsable del SG-SST' }),
+  ).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -406,18 +378,20 @@ test('EMO muestra el informe IPS y el PDF de recomendaciones por trabajador', as
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('permite ocultar el menú lateral y el buscador de estándares', async ({
+test('permite ocultar el menú lateral y el componente ya no repite la lista de estándares', async ({
   page,
 }) => {
   await page.goto('/app/sst/cumplimiento/estandares/1.1.5?tab=registro');
   await expect(
-    page.getByRole('button', { name: 'Ocultar buscador' }),
+    page.getByRole('heading', {
+      name: 'Trabajadores de alto riesgo y pensión especial',
+      level: 2,
+    }),
   ).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Ocultar buscador' }).click();
   await expect(page.locator('.standard-navigator')).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Mostrar buscador' }),
-  ).toBeVisible();
+    page.getByRole('button', { name: 'Ocultar buscador' }),
+  ).toHaveCount(0);
   await page
     .getByRole('button', { name: 'Ocultar panel de empresa' })
     .click();
@@ -584,7 +558,7 @@ test('los 60 estándares abren su componente sin errores', async ({ page }) => {
 test('la autoevaluación muestra el formato oficial 0312 y el artículo 28', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/autoevaluacion');
+  await page.goto('/app/sst/cumplimiento/mapa');
   await expect(
     page.getByText('Artículo 28 · Planes de mejoramiento', { exact: true }),
   ).toBeVisible({ timeout: 20_000 });
@@ -613,6 +587,9 @@ test('el mapa PHVA agrupa los 60 estándares sin duplicados', async ({
       name: 'Los 60 estándares por ciclo PHVA',
     }),
   ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel('Año de autoevaluación')).toBeVisible();
+  await expect(page.locator('.self-assessment-planbar')).toBeVisible();
+  await expect(page.locator('.sst-phva-summary__item')).toHaveCount(5);
   for (const cycle of [
     'I. Planear',
     'II. Hacer',
@@ -659,7 +636,7 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
     page.getByRole('link', { name: 'Abrir mapa PHVA' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('link', { name: 'Gestionar estándares' }),
+    page.getByRole('link', { name: 'Panel de auditoría' }),
   ).toBeVisible();
   await expect(
     page.getByText('Responsable del SG-SST', { exact: true }),
@@ -680,11 +657,18 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
   ).toBeVisible();
   await domains.getByRole('link', { name: 'Cumplimiento' }).click();
   await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/mapa/);
-  await page
-    .getByRole('navigation', { name: 'Secciones de Cumplimiento' })
-    .getByRole('link', { name: 'Estándares 0312' })
-    .click();
-  await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/estandares$/);
+  const complianceSubnav = page.getByRole('navigation', {
+    name: 'Secciones de Cumplimiento',
+  });
+  await expect(
+    complianceSubnav.getByRole('link', { name: 'Mapa PHVA' }),
+  ).toBeVisible();
+  await expect(
+    complianceSubnav.getByRole('link', { name: 'Autoevaluación' }),
+  ).toHaveCount(0);
+  await expect(
+    complianceSubnav.getByRole('link', { name: 'Estándares 0312' }),
+  ).toHaveCount(0);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -699,6 +683,10 @@ test('las rutas antiguas redirigen a la ruta única del SG-SST', async ({
   );
   await page.goto('/app/sst/matrices');
   await expect(page).toHaveURL(/\/app\/sst\/riesgos\/matrices$/);
+  await page.goto('/app/sst/cumplimiento/autoevaluacion');
+  await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/mapa$/);
+  await page.goto('/app/sst/cumplimiento/estandares');
+  await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/mapa$/);
 });
 
 

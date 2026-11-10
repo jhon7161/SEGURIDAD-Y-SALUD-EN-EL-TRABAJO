@@ -163,14 +163,6 @@ export function TenantSstLayout() {
                 label: 'Mapa PHVA',
               },
               {
-                to: '/app/sst/cumplimiento/autoevaluacion',
-                label: 'Autoevaluación',
-              },
-              {
-                to: '/app/sst/cumplimiento/estandares',
-                label: 'Estándares 0312',
-              },
-              {
                 to: '/app/sst/cumplimiento/auditoria',
                 label: 'Auditoría Ministerio',
               },

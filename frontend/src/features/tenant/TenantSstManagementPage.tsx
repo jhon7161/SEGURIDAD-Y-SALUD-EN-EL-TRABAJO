@@ -493,13 +493,13 @@ export function TenantSstManagementPage() {
           {activeStandard && (
             <>
               <Link
-                to={`/app/sst/cumplimiento/autoevaluacion?standard=${activeStandard.code}`}
+                to={`/app/sst/cumplimiento/estandares/${activeStandard.code}`}
                 className="button button--ghost button--small"
               >
                 Volver al estándar
               </Link>
               <Link
-                to={`/app/sst/cumplimiento/estandares?standard=${activeStandard.code}`}
+                to={`/app/sst/cumplimiento/estandares/${activeStandard.code}?tab=registro`}
                 className="button button--ghost button--small"
               >
                 Responsables y evidencias

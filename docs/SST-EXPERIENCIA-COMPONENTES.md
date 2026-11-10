@@ -32,9 +32,10 @@ guarda `responsible_user_id` o `responsible_employee_id`, no solo un nombre.
 
 ### Navegación entre estándares
 
-`StandardNavigator` agrega una lista lateral con los 60 estándares agrupados por
-fase, con búsqueda por código o nombre. Al hacer clic se abre el componente sin
-volver a la autoevaluación.
+El Mapa PHVA (`/app/sst/cumplimiento/mapa`) es el índice único: agrupa los 60
+estándares por ciclo y subgrupo, permite buscar por código o nombre y abre el
+componente dedicado. El componente ya no repite una lista lateral de estándares;
+esa lista se eliminó por redundante.
 
 ## 2. Componentes rediseñados
 
@@ -125,4 +126,4 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **123/123**;
-- E2E + Axe: **61/61**.
+- E2E + Axe: **60/60**.

@@ -35,7 +35,10 @@ const DOMAINS: SstDomain[] = [
         to: '/app/sst/cumplimiento/estandares/1.1.1?tab=registro',
         label: 'Responsable SST e historial',
       },
-      { to: '/app/sst/cumplimiento/estandares', label: 'Responsabilidades SST' },
+      {
+        to: '/app/sst/cumplimiento/estandares/1.1.2?tab=registro',
+        label: 'Responsabilidades SST',
+      },
     ],
   },
   {
@@ -101,8 +104,7 @@ const DOMAINS: SstDomain[] = [
     description:
       'Matriz legal, archivo, autoevaluación, estándares 0312, evidencias y auditoría del Ministerio.',
     links: [
-      { to: '/app/sst/cumplimiento/autoevaluacion', label: 'Autoevaluación' },
-      { to: '/app/sst/cumplimiento/estandares', label: 'Estándares 0312' },
+      { to: '/app/sst/cumplimiento/mapa', label: 'Mapa PHVA' },
       { to: '/app/sst/cumplimiento/auditoria', label: 'Auditoría Ministerio' },
     ],
   },
@@ -211,10 +213,10 @@ export function TenantSstOverviewPage() {
             Abrir mapa PHVA
           </Link>
           <Link
-            to="/app/sst/cumplimiento/estandares"
+            to="/app/sst/cumplimiento/auditoria"
             className="button button--ghost button--small"
           >
-            Gestionar estándares
+            Panel de auditoría
           </Link>
         </div>
       </div>

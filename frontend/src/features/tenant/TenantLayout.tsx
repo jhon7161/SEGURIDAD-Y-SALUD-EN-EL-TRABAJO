@@ -180,13 +180,8 @@ interface NavGroup {
             items: [
               { to: '/app/sst/cumplimiento/auditoria', label: 'Panel de auditoría' },
               {
-                to: '/app/sst/cumplimiento/estandares',
-                label: 'Estándares y evidencias',
-                end: false,
-              },
-              {
-                to: '/app/sst/cumplimiento/autoevaluacion',
-                label: 'Autoevaluación',
+                to: '/app/sst/cumplimiento/mapa',
+                label: 'Mapa PHVA',
                 end: false,
               },
             ],
@@ -528,16 +523,16 @@ interface NavGroup {
               </span>
               <div className="row-actions">
                 <Link
-                  to={`/app/sst/cumplimiento/estandares?standard=${standardContext}`}
+                  to={`/app/sst/cumplimiento/estandares/${standardContext}?tab=registro`}
                   className="button button--ghost button--small"
                 >
                   Volver al estándar
                 </Link>
                 <Link
-                  to={`/app/sst/cumplimiento/autoevaluacion?standard=${standardContext}`}
+                  to="/app/sst/cumplimiento/mapa"
                   className="button button--ghost button--small"
                 >
-                  Autoevaluación
+                  Mapa PHVA
                 </Link>
               </div>
             </div>

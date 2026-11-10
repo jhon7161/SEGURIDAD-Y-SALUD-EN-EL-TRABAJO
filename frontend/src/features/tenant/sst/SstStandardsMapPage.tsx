@@ -1,11 +1,19 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
+import { Modal } from '../../../components/Modal';
+import { useAppSelector } from '../../../app/hooks';
+import { queryErrorMessage } from '../../../lib/api';
 import {
+  useFinalizeSstSelfAssessmentMutation,
+  useGetSstEconomicActivityQuery,
   useGetSstSelfAssessmentQuery,
+  useRecalculateSstSelfAssessmentMutation,
   type SstSelfAssessmentCycle,
   type SstSelfAssessmentItem,
+  type SstSelfAssessmentItemStatus,
 } from '../../api/tenantApi';
+import { SelfAssessmentOfficialForm } from './SelfAssessmentOfficialForm';
 
 const CYCLE_ORDER: SstSelfAssessmentCycle[] = [
   'planear',
@@ -32,6 +40,36 @@ const CYCLE_DESCRIPTIONS: Record<SstSelfAssessmentCycle, string> = {
     'Acciones preventivas, correctivas y plan de mejoramiento para cerrar brechas.',
 };
 
+const STATUS_LABELS: Record<SstSelfAssessmentItemStatus, string> = {
+  pending: 'Pendiente',
+  compliant: 'Cumple',
+  partial: 'Parcial (no cumple)',
+  non_compliant: 'No cumple',
+  not_applicable: 'No aplica',
+};
+
+const STATUS_CLASSES: Record<SstSelfAssessmentItemStatus, string> = {
+  pending: 'badge badge--self-pending',
+  compliant: 'badge badge--self-compliant',
+  partial: 'badge badge--self-partial',
+  non_compliant: 'badge badge--self-non-compliant',
+  not_applicable: 'badge badge--self-na',
+};
+
+const RATING_LABELS: Record<string, string> = {
+  critico: 'Crítico',
+  moderadamente_aceptable: 'Moderadamente aceptable',
+  aceptable: 'Aceptable',
+};
+
+const PLAN_LABELS: Record<string, string> = {
+  small_7: 'Plan de 7 estándares',
+  medium_21: 'Plan de 21 estándares',
+  large_60: 'Plan de 60 estándares',
+};
+
+const CURRENT_YEAR = new Date().getFullYear();
+
 interface CycleGroup {
   key: string;
   name: string;
@@ -47,6 +85,106 @@ interface CycleView {
   items: SstSelfAssessmentItem[];
   groups: CycleGroup[];
   weight: number;
+}
+
+function article28Info(rating: string): {
+  label: string;
+  action: string;
+  months: number | null;
+} {
+  if (rating === 'critico') {
+    return {
+      label: 'Crítico',
+      action:
+        'Plan de Mejoramiento inmediato y reporte de avances a la ARL en máximo 3 meses. Seguimiento anual y plan de visita del Ministerio del Trabajo.',
+      months: 3,
+    };
+  }
+  if (rating === 'moderadamente_aceptable') {
+    return {
+      label: 'Moderadamente aceptable',
+      action:
+        'Plan de Mejoramiento y reporte de avances a la ARL en máximo 6 meses. Plan de visita del Ministerio del Trabajo.',
+      months: 6,
+    };
+  }
+  return {
+    label: 'Aceptable',
+    action:
+      'Mantener la calificación y las evidencias a disposición del Ministerio. Incluir las mejoras detectadas en el Plan Anual de Trabajo.',
+    months: null,
+  };
+}
+
+function addMonths(date: Date, months: number): Date {
+  const result = new Date(date);
+  result.setMonth(result.getMonth() + months);
+  return result;
+}
+
+function formatPct(value: number): string {
+  return `${Number(value).toFixed(1)}%`;
+}
+
+function planExplanation(set: string, risk: string, workers: number): string {
+  if (set === 'large_60') {
+    if (risk === 'IV' || risk === 'V') {
+      return `Por tener riesgo ${risk}, aplican los 60 estándares aunque la empresa tenga ${workers} ${
+        workers === 1 ? 'trabajador' : 'trabajadores'
+      }.`;
+    }
+    return 'Por tener más de 50 trabajadores, aplican los 60 estándares.';
+  }
+  if (set === 'medium_21') {
+    return `Por tener entre 11 y 50 trabajadores y riesgo ${risk}, aplican 21 estándares.`;
+  }
+  return `Por tener 10 o menos trabajadores y riesgo ${risk}, aplican 7 estándares.`;
+}
+
+function csvCell(value: string | number | null | undefined): string {
+  const text = String(value ?? '').replace(/\r?\n/g, ' ');
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function downloadCsv(items: SstSelfAssessmentItem[], year: number): void {
+  const header = [
+    'Código',
+    'Estándar',
+    'Ciclo',
+    'Grupo',
+    'Valor',
+    'Estado',
+    'Puntaje',
+    'Evidencia',
+    'Responsable',
+    'Fecha compromiso',
+    'Observaciones',
+  ];
+  const rows = items.map((item) => [
+    item.code,
+    item.title,
+    CYCLE_LABELS[item.cycle] ?? item.cycle,
+    item.group_name,
+    item.weight,
+    STATUS_LABELS[item.status],
+    item.score,
+    item.evidence ?? item.auto_detail?.summary ?? '',
+    item.responsible ?? '',
+    item.due_date ?? '',
+    item.notes ?? '',
+  ]);
+  const csv = [header, ...rows]
+    .map((row) => row.map((value) => csvCell(value)).join(';'))
+    .join('\r\n');
+  const blob = new Blob([`\uFEFF${csv}`], {
+    type: 'text/csv;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `autoevaluacion-sst-${year}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 function buildCycles(items: SstSelfAssessmentItem[]): CycleView[] {
@@ -78,30 +216,108 @@ function buildCycles(items: SstSelfAssessmentItem[]): CycleView[] {
       ),
       weight: cycleItems.reduce((sum, item) => sum + item.weight, 0),
     };
-  });
+  }).filter((cycle) => cycle.items.length > 0);
 }
 
 export function SstStandardsMapPage() {
-  const year = new Date().getFullYear();
+  const [year, setYear] = useState(CURRENT_YEAR);
   const location = useLocation();
+  const context = useAppSelector((state) => state.auth.context);
   const { data, isLoading, isError } = useGetSstSelfAssessmentQuery({
     year,
   });
+  const { data: activityData } = useGetSstEconomicActivityQuery();
+  const [recalculate, { isLoading: recalculating }] =
+    useRecalculateSstSelfAssessmentMutation();
+  const [finalize, { isLoading: finalizing }] =
+    useFinalizeSstSelfAssessmentMutation();
 
-  const items = data?.items ?? [];
-  const cycles = useMemo(() => buildCycles(items), [items]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | SstSelfAssessmentItemStatus
+  >('all');
+  const [cycleFilter, setCycleFilter] = useState<'all' | SstSelfAssessmentCycle>(
+    'all',
+  );
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'auto' | 'manual'>(
+    'all',
+  );
+  const [officialOpen, setOfficialOpen] = useState(false);
+  const [finalizeOpen, setFinalizeOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const canManage =
+    (context?.permissions.includes('sst.manage') ?? false) &&
+    !context?.read_only;
+  const allItems = useMemo(() => data?.items ?? [], [data?.items]);
+  const assessment = data?.assessment;
+  const summary = data?.summary;
+  const isFinalized = assessment?.status === 'finalized';
+  const rating = assessment?.rating ?? summary?.rating ?? 'critico';
+  const article = article28Info(rating);
+  const planLabel = assessment
+    ? (PLAN_LABELS[assessment.standard_set] ?? assessment.standard_set)
+    : null;
+  const finalizedDate = assessment?.finalized_at
+    ? new Intl.DateTimeFormat('es-CO', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(new Date(assessment.finalized_at))
+    : null;
+  const autoRefreshedDate = assessment?.auto_refreshed_at
+    ? new Intl.DateTimeFormat('es-CO', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      }).format(new Date(assessment.auto_refreshed_at))
+    : null;
+  const baseDate = assessment?.finalized_at
+    ? new Date(assessment.finalized_at)
+    : new Date();
+  const articleDeadline =
+    article.months != null ? addMonths(baseDate, article.months) : null;
+  const articleDeadlineLabel = articleDeadline
+    ? new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' }).format(
+        articleDeadline,
+      )
+    : null;
+
+  const filteredItems = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return allItems.filter((item) => {
+      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+      if (cycleFilter !== 'all' && item.cycle !== cycleFilter) return false;
+      if (sourceFilter !== 'all' && item.source !== sourceFilter) return false;
+      if (!term) return true;
+      return (
+        item.code.toLowerCase().includes(term) ||
+        item.title.toLowerCase().includes(term) ||
+        item.group_name.toLowerCase().includes(term) ||
+        (item.module_hint ?? '').toLowerCase().includes(term)
+      );
+    });
+  }, [allItems, search, statusFilter, cycleFilter, sourceFilter]);
+
+  const cycles = useMemo(() => buildCycles(filteredItems), [filteredItems]);
+  const allCycles = useMemo(() => buildCycles(allItems), [allItems]);
   const uniqueCodes = useMemo(
-    () => new Set(items.map((item) => item.code)).size,
-    [items],
+    () => new Set(allItems.map((item) => item.code)).size,
+    [allItems],
   );
   const totalWeight = useMemo(
-    () => items.reduce((sum, item) => sum + item.weight, 0),
-    [items],
+    () => allItems.reduce((sum, item) => sum + item.weight, 0),
+    [allItems],
   );
-  const expectedCount = data?.assessment.applicable_standard_count ?? 60;
+  const cycleSummaryByCycle = useMemo(
+    () => new Map((data?.cycles ?? []).map((cycle) => [cycle.cycle, cycle])),
+    [data?.cycles],
+  );
+  const expectedCount = assessment?.applicable_standard_count ?? 60;
   const isFullSet = expectedCount === 60;
   const complete =
-    items.length === expectedCount && uniqueCodes === items.length;
+    allItems.length === expectedCount && uniqueCodes === allItems.length;
+  const pendingCount = summary?.pending ?? 0;
+  const partialCount = summary?.partial ?? 0;
 
   useEffect(() => {
     if (!location.hash) return;
@@ -109,7 +325,36 @@ export function SstStandardsMapPage() {
     if (element) {
       element.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  }, [location.hash, items.length]);
+  }, [location.hash, allItems.length]);
+
+  async function handleRecalculate() {
+    setActionError(null);
+    setNotice(null);
+    try {
+      await recalculate({ year }).unwrap();
+      setNotice('Evidencias automáticas recalculadas.');
+    } catch (error) {
+      setActionError(
+        queryErrorMessage(error, 'No se pudo recalcular la autoevaluación.'),
+      );
+    }
+  }
+
+  async function handleFinalize() {
+    setActionError(null);
+    setNotice(null);
+    try {
+      await finalize({ year }).unwrap();
+      setFinalizeOpen(false);
+      setNotice(
+        'Autoevaluación finalizada. El mapa quedó en solo lectura para este año.',
+      );
+    } catch (error) {
+      setActionError(
+        queryErrorMessage(error, 'No se pudo finalizar la autoevaluación.'),
+      );
+    }
+  }
 
   if (isLoading) {
     return (
@@ -119,7 +364,7 @@ export function SstStandardsMapPage() {
     );
   }
 
-  if (isError) {
+  if (isError || !data || !assessment || !summary) {
     return (
       <section className="panel panel--module">
         <div style={{ padding: 16 }}>
@@ -143,45 +388,361 @@ export function SstStandardsMapPage() {
           </h2>
           <p>
             Planear, Hacer, Verificar y Actuar según la Tabla de Valores. Cada
-            estándar aparece una sola vez y abre su componente dedicado.
+            estándar aparece una sola vez, abre su componente y permite
+            completar la autoevaluación.
           </p>
         </div>
+        <div className="row-actions">
+          <select
+            className="input input--compact"
+            value={year}
+            onChange={(event) => setYear(Number(event.target.value))}
+            aria-label="Año de autoevaluación"
+          >
+            {Array.from({ length: 6 }, (_, index) => CURRENT_YEAR - index).map(
+              (value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ),
+            )}
+          </select>
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            onClick={() => downloadCsv(allItems, year)}
+          >
+            Exportar CSV
+          </button>
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            onClick={() => setOfficialOpen(true)}
+          >
+            Formato oficial 0312
+          </button>
+          {canManage && !isFinalized && (
+            <>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => void handleRecalculate()}
+                disabled={recalculating}
+              >
+                {recalculating ? 'Recalculando…' : 'Recalcular automáticos'}
+              </button>
+              <button
+                type="button"
+                className="button button--primary button--small"
+                onClick={() => {
+                  setActionError(null);
+                  setFinalizeOpen(true);
+                }}
+                disabled={pendingCount > 0}
+                title={
+                  pendingCount > 0
+                    ? `Completa ${pendingCount} estándares pendientes antes de finalizar`
+                    : 'Finalizar autoevaluación'
+                }
+              >
+                Finalizar
+              </button>
+            </>
+          )}
+          {isFinalized && (
+            <span className="badge badge--self-finalized">Finalizada</span>
+          )}
+        </div>
+      </div>
+
+      <div className="self-assessment-planbar" style={{ margin: '0 16px 14px' }}>
+        {planLabel && <span className="badge badge--sst">{planLabel}</span>}
+        <span className="badge badge--none">
+          Riesgo {assessment.risk_level}
+        </span>
+        <span className="badge badge--none">
+          {assessment.worker_count}{' '}
+          {assessment.worker_count === 1 ? 'trabajador' : 'trabajadores'}
+        </span>
+        <span className="badge badge--none">
+          {summary.total} estándares aplicables
+        </span>
+        {activityData?.main_activity && (
+          <span className="badge badge--sst">
+            CIIU {activityData.main_activity.code} ·{' '}
+            {activityData.main_activity.class_name}
+          </span>
+        )}
+        {activityData?.profile && (
+          <span className="badge badge--custom">
+            Perfil {activityData.profile.name}
+          </span>
+        )}
         <Link
-          to="/app/sst/cumplimiento/autoevaluacion"
+          to="/app/sst/direccion/actividad-economica"
           className="button button--ghost button--small"
         >
-          Ver autoevaluación
+          Actividad económica
         </Link>
+        {isFinalized ? (
+          <span className="badge badge--self-finalized">
+            Finalizada {finalizedDate ?? ''}
+          </span>
+        ) : (
+          <span className="badge badge--pending">Borrador</span>
+        )}
+        {autoRefreshedDate && (
+          <span className="self-assessment-auto-date">
+            Automáticos actualizados: {autoRefreshedDate}
+          </span>
+        )}
+      </div>
+      <p className="self-assessment-plan-note" style={{ margin: '0 16px 14px' }}>
+        {planExplanation(
+          assessment.standard_set,
+          assessment.risk_level,
+          assessment.worker_count,
+        )}{' '}
+        El porcentaje se calcula sobre esos estándares aplicables.
+      </p>
+
+      <div className="stats-grid" style={{ padding: '0 16px 14px' }}>
+        <article className="stat-card stat-card--accent">
+          <span className="stat-label">Cumplimiento del plan</span>
+          <strong className="stat-value">{formatPct(assessment.compliance_pct)}</strong>
+          <span className="stat-hint">
+            {RATING_LABELS[rating] ?? rating} · {summary.compliant} de{' '}
+            {summary.total} estándares cumplen
+          </span>
+          <div className="progress-track self-assessment-progress">
+            <span
+              className={`progress-fill progress-fill--${
+                rating === 'critico'
+                  ? 'critical'
+                  : rating === 'moderadamente_aceptable'
+                    ? 'moderate'
+                    : 'acceptable'
+              }`}
+              style={{ width: `${Math.min(100, assessment.compliance_pct)}%` }}
+            />
+          </div>
+        </article>
+        <article className="stat-card">
+          <span className="stat-label">Evaluados</span>
+          <strong className="stat-value">
+            {summary.evaluated}
+            <small>/{summary.total}</small>
+          </strong>
+          <span className="stat-hint">{pendingCount} pendientes</span>
+        </article>
+        <article className="stat-card">
+          <span className="stat-label">Cumplen</span>
+          <strong className="stat-value">{summary.compliant}</strong>
+          <span className="stat-hint">
+            {partialCount} parciales · {summary.non_compliant} no cumplen
+          </span>
+        </article>
+        <article className="stat-card">
+          <span className="stat-label">Evidencia automática</span>
+          <strong className="stat-value">{summary.auto}</strong>
+          <span className="stat-hint">
+            {summary.manual} manuales · {summary.not_applicable} no aplican
+          </span>
+        </article>
+      </div>
+
+      {notice && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="success" onClose={() => setNotice(null)}>
+            {notice}
+          </Alert>
+        </div>
+      )}
+      {actionError && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="error" onClose={() => setActionError(null)}>
+            {actionError}
+          </Alert>
+        </div>
+      )}
+      {isFinalized && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="info" title="Autoevaluación cerrada">
+            Esta evaluación quedó finalizada y es de solo lectura. Para un nuevo
+            periodo, selecciona otro año en el selector superior.
+          </Alert>
+        </div>
+      )}
+      {!canManage && !isFinalized && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="info">
+            Tienes acceso de consulta. Para evaluar estándares o finalizar la
+            autoevaluación necesitas el permiso <code>sst.manage</code>.
+          </Alert>
+        </div>
+      )}
+
+      <div
+        className={`self-assessment-article28 self-assessment-article28--${
+          rating === 'critico'
+            ? 'critical'
+            : rating === 'moderadamente_aceptable'
+              ? 'moderate'
+              : 'acceptable'
+        }`}
+        style={{ margin: '0 16px 14px' }}
+      >
+        <div>
+          <span className="eyebrow">Artículo 28 · Planes de mejoramiento</span>
+          <h3>{article.label}</h3>
+          <p>{article.action}</p>
+          {articleDeadlineLabel && (
+            <p>
+              <strong>Fecha límite del reporte de avances a la ARL:</strong>{' '}
+              {articleDeadlineLabel}
+            </p>
+          )}
+        </div>
+        <div className="row-actions">
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            onClick={() => setOfficialOpen(true)}
+          >
+            Ver formato oficial 0312
+          </button>
+          {rating !== 'aceptable' && (
+            <Link
+              to={`/app/sst/mejora?type=mejora&standard=7.1.4&new=1&title=${encodeURIComponent(
+                `Plan de mejoramiento ${assessment.year} · Artículo 28`,
+              )}&description=${encodeURIComponent(
+                `Resultado de autoevaluación: ${formatPct(
+                  assessment.compliance_pct,
+                )} · ${article.label}. ${article.action}${
+                  articleDeadlineLabel
+                    ? ` Fecha límite del reporte de avances a la ARL: ${articleDeadlineLabel}.`
+                    : ''
+                }`,
+              )}`}
+              className="button button--primary button--small"
+            >
+              Crear plan de mejoramiento
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className="sst-phva-summary">
-        {cycles.map((cycle) => (
-          <a key={cycle.cycle} href={`#${cycle.cycle}`} className="sst-phva-summary__item">
-            <span>{cycle.label}</span>
-            <strong>{cycle.items.length}</strong>
-            <small>{cycle.weight.toFixed(2)}% del plan</small>
-          </a>
-        ))}
+        {CYCLE_ORDER.map((cycle) => {
+          const cycleView = allCycles.find((item) => item.cycle === cycle);
+          if (!cycleView) return null;
+          const cycleSummary = cycleSummaryByCycle.get(cycle);
+          return (
+            <a
+              key={cycle}
+              href={`#${cycle}`}
+              className="sst-phva-summary__item"
+            >
+              <span>{cycleView.label}</span>
+              <strong>{cycleView.items.length}</strong>
+              <small>
+                {cycleView.weight.toFixed(2)}% del plan
+                {cycleSummary
+                  ? ` · ${formatPct(cycleSummary.compliance_pct)} cumplimiento`
+                  : ''}
+              </small>
+            </a>
+          );
+        })}
         <div className="sst-phva-summary__item sst-phva-summary__item--total">
           <span>Total</span>
-          <strong>{items.length}</strong>
-          <small>{totalWeight.toFixed(2)}% · {uniqueCodes} códigos únicos</small>
+          <strong>{allItems.length}</strong>
+          <small>
+            {totalWeight.toFixed(2)}% · {uniqueCodes} códigos únicos
+          </small>
         </div>
       </div>
 
       {complete ? (
-        <Alert tone="success">
-          Validación: {isFullSet ? 'los 60 estándares' : `los ${expectedCount} estándares aplicables`} están presentes una sola vez, sin duplicados ni faltantes.
-        </Alert>
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="success">
+            Validación: {isFullSet ? 'los 60 estándares' : `los ${expectedCount} estándares aplicables`} están presentes una sola vez, sin duplicados ni faltantes.
+          </Alert>
+        </div>
       ) : (
-        <Alert tone="warning">
-          El mapa tiene {items.length} estándares y {uniqueCodes} códigos únicos.
-          Se esperaban {expectedCount}. Revisa la configuración del año antes de
-          usarlo como índice oficial.
-        </Alert>
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="warning">
+            El mapa tiene {allItems.length} estándares y {uniqueCodes} códigos
+            únicos. Se esperaban {expectedCount}. Revisa la configuración del año
+            antes de usarlo como índice oficial.
+          </Alert>
+        </div>
       )}
 
+      <div className="self-assessment-filters" style={{ padding: '0 16px 12px' }}>
+        <input
+          className="input"
+          type="search"
+          placeholder="Buscar por código, estándar o grupo…"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          aria-label="Buscar estándar en el mapa PHVA"
+        />
+        <select
+          className="input input--compact"
+          value={statusFilter}
+          onChange={(event) =>
+            setStatusFilter(
+              event.target.value as 'all' | SstSelfAssessmentItemStatus,
+            )
+          }
+          aria-label="Filtrar por estado de autoevaluación"
+        >
+          <option value="all">Todos los estados</option>
+          <option value="pending">Pendientes</option>
+          <option value="compliant">Cumplen</option>
+          <option value="partial">Parciales</option>
+          <option value="non_compliant">No cumplen</option>
+          <option value="not_applicable">No aplica</option>
+        </select>
+        <select
+          className="input input--compact"
+          value={cycleFilter}
+          onChange={(event) =>
+            setCycleFilter(event.target.value as 'all' | SstSelfAssessmentCycle)
+          }
+          aria-label="Filtrar por ciclo PHVA"
+        >
+          <option value="all">Todos los ciclos</option>
+          <option value="planear">Planear</option>
+          <option value="hacer">Hacer</option>
+          <option value="verificar">Verificar</option>
+          <option value="actuar">Actuar</option>
+        </select>
+        <select
+          className="input input--compact"
+          value={sourceFilter}
+          onChange={(event) =>
+            setSourceFilter(event.target.value as 'all' | 'auto' | 'manual')
+          }
+          aria-label="Filtrar por fuente de evaluación"
+        >
+          <option value="all">Todas las fuentes</option>
+          <option value="auto">Automáticos</option>
+          <option value="manual">Manuales</option>
+        </select>
+        <span className="self-assessment-filter-count">
+          {filteredItems.length} de {allItems.length}
+        </span>
+      </div>
+
       <div className="sst-phva-cycles">
+        {cycles.length === 0 && (
+          <div className="empty-state empty-state--compact">
+            <h3>No hay estándares con esos filtros</h3>
+            <p>Ajusta la búsqueda o limpia los filtros.</p>
+          </div>
+        )}
         {cycles.map((cycle) => (
           <section
             key={cycle.cycle}
@@ -197,6 +758,11 @@ export function SstStandardsMapPage() {
               </div>
               <span className="sst-phva-cycle__count">
                 {cycle.items.length} estándares · {cycle.weight.toFixed(2)}%
+                {cycleSummaryByCycle.get(cycle.cycle)
+                  ? ` · ${formatPct(
+                      cycleSummaryByCycle.get(cycle.cycle)!.compliance_pct,
+                    )} cumplimiento`
+                  : ''}
               </span>
             </div>
 
@@ -215,6 +781,8 @@ export function SstStandardsMapPage() {
                         <th>Código</th>
                         <th>Estándar</th>
                         <th className="table-number">Valor</th>
+                        <th>Estado</th>
+                        <th className="table-number">Puntaje</th>
                         <th>Componente</th>
                       </tr>
                     </thead>
@@ -229,6 +797,18 @@ export function SstStandardsMapPage() {
                             </div>
                           </td>
                           <td className="table-number">{item.weight}</td>
+                          <td>
+                            <span className={STATUS_CLASSES[item.status]}>
+                              {STATUS_LABELS[item.status]}
+                            </span>
+                            <div className="table-secondary">
+                              {item.source === 'auto'
+                                ? 'Calculado con datos'
+                                : 'Evaluado manualmente'}
+                              {item.manual_override ? ' · ajustado' : ''}
+                            </div>
+                          </td>
+                          <td className="table-number">{item.score}</td>
                           <td className="table-actions">
                             <Link
                               to={`/app/sst/cumplimiento/estandares/${item.code}?year=${year}`}
@@ -247,6 +827,69 @@ export function SstStandardsMapPage() {
           </section>
         ))}
       </div>
+
+      <SelfAssessmentOfficialForm
+        open={officialOpen}
+        onClose={() => setOfficialOpen(false)}
+        data={data}
+      />
+
+      <Modal
+        open={finalizeOpen}
+        title="Finalizar autoevaluación"
+        eyebrow={`Año ${year}`}
+        onClose={() => setFinalizeOpen(false)}
+      >
+        <p>
+          Vas a cerrar la autoevaluación de <strong>{year}</strong> con{' '}
+          <strong>{formatPct(assessment.compliance_pct)}</strong> de
+          cumplimiento y concepto <strong>{RATING_LABELS[rating] ?? rating}</strong>.
+        </p>
+        <p>
+          Después de finalizar, los estándares y sus evidencias quedarán en solo
+          lectura. El resultado servirá para el plan de mejoramiento y para los
+          reportes del año.
+        </p>
+        {pendingCount > 0 ? (
+          <Alert tone="warning" title="Aún hay estándares pendientes">
+            Completa los {pendingCount} estándares pendientes antes de finalizar.
+          </Alert>
+        ) : (
+          <Alert tone="info">
+            Todos los estándares aplicables tienen un resultado registrado.
+          </Alert>
+        )}
+        {partialCount > 0 && (
+          <Alert tone="warning" title="Ítems parciales">
+            Los {partialCount} ítems parciales se calificarán como{' '}
+            <strong>No cumple</strong> en el formato oficial. Solo los ítems
+            Cumple y No aplica reciben puntaje.
+          </Alert>
+        )}
+        {actionError && (
+          <Alert tone="error" onClose={() => setActionError(null)}>
+            {actionError}
+          </Alert>
+        )}
+        <div className="row-actions">
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={() => setFinalizeOpen(false)}
+            disabled={finalizing}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() => void handleFinalize()}
+            disabled={finalizing || pendingCount > 0}
+          >
+            {finalizing ? 'Finalizando…' : 'Confirmar y finalizar'}
+          </button>
+        </div>
+      </Modal>
     </section>
   );
 }

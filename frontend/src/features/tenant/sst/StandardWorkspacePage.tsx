@@ -14,7 +14,6 @@ import { getStandardComponent } from './standardComponents.generated';
 import { StandardGuidancePanel } from './StandardGuidancePanel';
 import { StandardHistoryPanel } from './StandardHistoryPanel';
 import { StandardMinistryPackage } from './StandardMinistryPackage';
-import { StandardNavigator } from './StandardNavigator';
 import {
   auditResultClass,
   auditResultLabel,
@@ -106,10 +105,10 @@ function WorkspaceHeader({
           Panel de auditoría
         </Link>
         <Link
-          to={`/app/sst/cumplimiento/autoevaluacion?standard=${standard.code}`}
+          to={`/app/sst/cumplimiento/mapa#${standard.cycle}`}
           className="button button--ghost button--small"
         >
-          Autoevaluación
+          Mapa PHVA
         </Link>
       </div>
     </div>
@@ -268,7 +267,6 @@ export function StandardWorkspacePage() {
     ? (requestedTab as WorkspaceTab)
     : 'guia';
   const [tab, setTab] = useState<WorkspaceTab>(initialTab);
-  const [navigatorOpen, setNavigatorOpen] = useState(true);
   const { data, isLoading, isError, error, refetch } =
     useGetSstStandardWorkspaceQuery(
       { code, year },
@@ -331,8 +329,8 @@ export function StandardWorkspacePage() {
             )}
           </Alert>
           <div className="row-actions" style={{ marginTop: 12 }}>
-            <Link to="/app/sst/cumplimiento/autoevaluacion" className="button button--ghost">
-              Volver a autoevaluación
+            <Link to="/app/sst/cumplimiento/mapa" className="button button--ghost">
+              Volver al mapa PHVA
             </Link>
           </div>
         </div>
@@ -350,37 +348,23 @@ export function StandardWorkspacePage() {
         onOpenAudit={() => setTab('auditoria')}
       />
 
-      <div
-        className={`standard-workspace-layout${
-          navigatorOpen ? '' : ' standard-workspace-layout--full'
-        }`}
-      >
+      <div className="standard-workspace-layout standard-workspace-layout--full">
         <div className="standard-workspace-main">
-          <div className="standard-toolbar">
-            <div className="standard-tabbar" role="tablist" aria-label="Secciones del estándar">
-              {TABS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  id={`standard-tab-${item.id}`}
-                  aria-selected={tab === item.id}
-                  aria-controls={`standard-panel-${item.id}`}
-                  className={`standard-tab${tab === item.id ? ' standard-tab--active' : ''}`}
-                  onClick={() => setTab(item.id)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="button button--ghost button--small standard-toolbar__toggle"
-              onClick={() => setNavigatorOpen((current) => !current)}
-              aria-pressed={!navigatorOpen}
-            >
-              {navigatorOpen ? 'Ocultar buscador' : 'Mostrar buscador'}
-            </button>
+          <div className="standard-tabbar" role="tablist" aria-label="Secciones del estándar">
+            {TABS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                id={`standard-tab-${item.id}`}
+                aria-selected={tab === item.id}
+                aria-controls={`standard-panel-${item.id}`}
+                className={`standard-tab${tab === item.id ? ' standard-tab--active' : ''}`}
+                onClick={() => setTab(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
 
       <div
@@ -436,13 +420,6 @@ export function StandardWorkspacePage() {
         )}
           </div>
         </div>
-        {navigatorOpen && (
-          <StandardNavigator
-            currentCode={data.standard.code}
-            tab={tab}
-            year={year}
-          />
-        )}
       </div>
     </section>
   );

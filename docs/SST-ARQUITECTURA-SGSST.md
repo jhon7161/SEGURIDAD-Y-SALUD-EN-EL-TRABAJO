@@ -84,15 +84,16 @@ grupos.
 ├── Emergencias
 │   └── Plan de emergencias
 ├── Cumplimiento
-│   ├── Autoevaluación
-│   ├── Estándares y responsabilidades 0312
+│   ├── Mapa PHVA
 │   └── Auditoría Ministerio
 └── Mejora
     └── Planes y mejora
 ```
 
-La vista **Estándares y responsabilidades 0312** conserva los 60 componentes y
-sus evidencias. Ya no es el menú principal: es la capa de verificación.
+El **Mapa PHVA** (`/app/sst/cumplimiento/mapa`) es la única entrada a los
+estándares y a la autoevaluación. Conserva los 60 componentes, sus evidencias y
+el estado de cumplimiento. No hay páginas paralelas de autoevaluación o de
+listado de estándares.
 
 El tablero muestra el **responsable vigente del SG-SST** y el número de
 designaciones anteriores. El componente 1.1.1 conserva el acto, la licencia, el
@@ -115,9 +116,9 @@ mantenimiento o revisión en cada inspección y programar el próximo control.
 El estándar **1.1.5** sugiere y agrega automáticamente trabajadores de alto
 riesgo combinando la matriz GTC 45 con el cargo y el área del colaborador.
 
-El panel lateral de empresa y el buscador derecho de estándares se pueden
-ocultar para ampliar el área de trabajo. La preferencia del panel lateral se
-conserva en el navegador.
+El panel lateral de empresa se puede ocultar para ampliar el área de trabajo y
+la preferencia se conserva en el navegador. El componente del estándar ya no
+repite la lista lateral de los 60 códigos: esa función la cumple el Mapa PHVA.
 
 La **autoevaluación** aplica la Tabla de Valores del artículo 27: los ítems que
 cumplen y los que no aplican reciben el valor máximo; los ítems parciales o que
@@ -127,11 +128,15 @@ firmas y el resultado del artículo 28. Cuando el resultado es crítico o
 moderadamente aceptable, la app muestra el plan de mejoramiento y la fecha
 límite del reporte de avances a la ARL.
 
-El **Mapa PHVA** (`/app/sst/cumplimiento/mapa`) es el índice único de los
-estándares: Planear (22), Hacer (30), Verificar (4) y Actuar (4). Cada estándar
-aparece una sola vez, agrupado por el subgrupo oficial, y abre su componente
-canónico. El tablero muestra los cuatro ciclos con su avance y enlaza al mapa,
-sin duplicar componentes.
+El **Mapa PHVA** es el índice único de los estándares: Planear (22), Hacer (30),
+Verificar (4) y Actuar (4). Cada estándar aparece una sola vez, agrupado por el
+subgrupo oficial, y abre su componente canónico. El mapa concentra el estado, el
+puntaje, el método de evaluación, los filtros por estado, ciclo y fuente, el
+selector de año, la autoevaluación, el formato oficial y el artículo 28. También
+muestra el plan aplicable (7, 21 o 60 estándares), el riesgo, el número de
+trabajadores, la actividad económica, el perfil y el cumplimiento de cada ciclo.
+El tablero muestra los cuatro ciclos con su avance y enlaza al mapa, sin duplicar
+componentes.
 
 Las rutas antiguas se conservan como redirecciones para no romper enlaces:
 
@@ -141,8 +146,14 @@ Las rutas antiguas se conservan como redirecciones para no romper enlaces:
 - `/app/emo` → `/app/sst/salud/emo`
 - `/app/reubicaciones` → `/app/sst/salud/reubicaciones`
 - `/app/higiene` → `/app/sst/riesgos/higiene`
-- `/app/sst/estandares` → `/app/sst/cumplimiento/estandares`
+- `/app/sst/estandares` → `/app/sst/cumplimiento/mapa`
+- `/app/sst/autoevaluacion` → `/app/sst/cumplimiento/mapa`
+- `/app/sst/cumplimiento/estandares` → `/app/sst/cumplimiento/mapa`
+- `/app/sst/cumplimiento/autoevaluacion` → `/app/sst/cumplimiento/mapa`
 - `/app/sst/auditoria` → `/app/sst/cumplimiento/auditoria`
+
+La única ruta que conserva un componente individual es
+`/app/sst/cumplimiento/estandares/:code`.
 
 ## 6. Correspondencia con los 60 estándares
 
