@@ -681,4 +681,26 @@ export const EXTRA_MATRIX_TEMPLATES: StandardMatrixTemplate[] = [
       {"gap":"Hallazgo de auditoría","action":"Actualizar procedimiento de compras","objective":"Cumplir criterios SST en compras","responsible":"Compras y SST","start_date":"2026-10-31","due_date":"2026-12-15","status":"En ejecución","evidence":"Procedimiento actualizado"},
     ],
   },
+  {
+    code: "4.1.2",
+    title: "Identificación de peligros con participación de todos los niveles",
+    description:
+      "Matriz de identificación de peligros alimentada desde la matriz GTC 45, con la participación de los integrantes de los comités y del responsable SST.",
+    columns: [
+      {"key":"area","label":"Área","type":"text","width":160},
+      {"key":"process","label":"Proceso","type":"text","width":160},
+      {"key":"task","label":"Tarea","type":"textarea","width":240},
+      {"key":"hazard","label":"Peligro","type":"text","width":220},
+      {"key":"factor","label":"Factor de riesgo","type":"text","width":150},
+      {"key":"risk_level","label":"Nivel de riesgo","type":"text","width":120},
+      {"key":"existing_controls","label":"Controles existentes","type":"textarea","width":260},
+      {"key":"participants","label":"Participantes","type":"textarea","width":240},
+      {"key":"evaluation_date","label":"Fecha de evaluación","type":"date","width":140},
+      {"key":"review_date","label":"Próxima revisión","type":"date","width":140},
+      {"key":"evidence","label":"Evidencia","type":"text","width":220},
+    ],
+    exampleRows: [
+      {"area":"Área asistencial","process":"Atención al paciente","task":"Movilización de pacientes","hazard":"Movilización manual de pacientes","factor":"biomecánico","risk_level":"importante","existing_controls":"Ayudas mecánicas y capacitación","participants":"COPASST, Comité de Convivencia y Responsable SST","evaluation_date":"2026-01-31","review_date":"2026-12-31","evidence":"Acta de participación y matriz GTC 45"},
+    ],
+  },
 ];

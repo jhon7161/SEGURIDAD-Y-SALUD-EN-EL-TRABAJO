@@ -135,8 +135,16 @@ puntaje, el método de evaluación, los filtros por estado, ciclo y fuente, el
 selector de año, la autoevaluación, el formato oficial y el artículo 28. También
 muestra el plan aplicable (7, 21 o 60 estándares), el riesgo, el número de
 trabajadores, la actividad económica, el perfil y el cumplimiento de cada ciclo.
-El tablero muestra los cuatro ciclos con su avance y enlaza al mapa, sin duplicar
-componentes.
+El componente abre en Registro y evidencias, permite navegar al estándar anterior
+o siguiente y, al volver, el mapa conserva filtros y posición. El tablero muestra
+los cuatro ciclos con su avance y enlaza al mapa, sin duplicar componentes.
+
+Las matrices de los estándares se alimentan de los datos existentes: comités y
+licencia SST en 1.1.2; perfiles de cargo y profesiograma en 3.1.3; FURAT/FUREL en
+3.2.1; horas del cuadro de turnos y AT en 3.3.1; GTC 45 y participación de los
+comités en 4.1.2; mediciones de Higiene ocupacional en 4.1.4; y el informe de
+rendición de cuentas en 2.6.1. Así el encargado del SG-SST verifica y rinde
+cuentas sin crear matrices desde cero.
 
 Las rutas antiguas se conservan como redirecciones para no romper enlaces:
 

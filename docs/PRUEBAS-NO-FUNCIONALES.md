@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **60/60** (incluye componentes, auditoría y matrices) |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **63/63** (incluye componentes, auditoría y matrices) |
 | Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
 | Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
@@ -20,10 +20,11 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
 La suite funcional completa del backend pasa a **123/123** y las unitarias a
-**127/127**. La suite E2E completa pasa a **60/60**, incluidos los escenarios de
-componentes dedicados, Mapa PHVA, auditoría del Ministerio, buscadores de
-integrantes, matrices flexibles, política SST, comités, inducción, salud
-ocupacional y sus pruebas Axe. Los comandos están en `README.md`.
+**127/127**. La suite E2E completa pasa a **63/63**, incluidos los escenarios de
+componentes dedicados, Mapa PHVA, matrices alimentadas por datos existentes,
+rendición de cuentas, auditoría del Ministerio, buscadores de integrantes,
+matrices flexibles, política SST, comités, inducción, salud ocupacional y sus
+pruebas Axe. Los comandos están en `README.md`.
 
 ## 1. End-to-end y accesibilidad
 
@@ -70,9 +71,11 @@ npx playwright test e2e/standard-workspaces.spec.ts
 ```
 
 La ejecución focalizada deja **60/60** componentes cubiertos, **5/5** pruebas de
-integración y **32/32** escenarios E2E, incluidos el Mapa PHVA, el formato
-oficial 0312, las redirecciones, los buscadores por nombre o cédula, la matriz de
-responsabilidades, ARL, comités, inducción, política, salud ocupacional,
+integración y **35/35** escenarios E2E, incluidos el Mapa PHVA, el formato
+oficial 0312, las redirecciones, las matrices alimentadas por comités,
+profesiograma, GTC 45 e Higiene ocupacional, el informe de rendición de cuentas,
+la navegación anterior/siguiente, los buscadores por nombre o cédula, la matriz
+de responsabilidades, ARL, comités, inducción, política, salud ocupacional,
 FURAT/FUREL, horas del cuadro de turnos, actas de comité y la apertura de los 60
 componentes sin errores. Incluye Axe en 1.1.2, 1.1.3 y 1.1.5 sin violaciones
 `serious` o `critical`. El paquete Ministerio y los flujos de los tres

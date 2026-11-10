@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '../../../../components/Alert';
 import { queryErrorMessage } from '../../../../lib/api';
 import {
   useCreateSstResponsibilityMutation,
   useDeleteSstResponsibilityMutation,
+  useGetCommitteesQuery,
   useGetSstResponsibilitiesQuery,
   type SstResponsibility,
   type SstResponsibilityAudience,
@@ -52,6 +53,17 @@ function responsibilityOwner(responsibility: SstResponsibility): string {
   return 'Sin persona específica';
 }
 
+function committeeRoleLabel(member: {
+  role: string;
+  party: string;
+  seat: string;
+}): string {
+  if (member.role === 'president') return 'Presidente';
+  if (member.role === 'secretary') return 'Secretario';
+  const seat = member.seat === 'alternate' ? 'Suplente' : 'Principal';
+  return `${member.party === 'employer' ? 'Empleador' : 'Trabajadores'} · ${seat}`;
+}
+
 export function Standard112Responsibilities({
   workspace,
   canManage,
@@ -59,6 +71,7 @@ export function Standard112Responsibilities({
 }: StandardComponentProps) {
   const form = useStandardRecordForm(workspace, onChanged);
   const { data, refetch } = useGetSstResponsibilitiesQuery();
+  const { data: committeesData } = useGetCommitteesQuery({ year: workspace.year });
   const [createResponsibility, createState] =
     useCreateSstResponsibilityMutation();
   const [deleteResponsibility, deleteState] =
@@ -67,6 +80,8 @@ export function Standard112Responsibilities({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const autoSynced = useRef(false);
 
   const canEdit = canManage && workspace.can_edit;
   const responsibilities = data?.items ?? [];
@@ -79,6 +94,97 @@ export function Standard112Responsibilities({
       ),
     [],
   );
+  const suggested = useMemo(() => {
+    const items: Array<{
+      key: string;
+      audience: SstResponsibilityAudience;
+      employee_id: string | null;
+      user_id: string | null;
+      responsibility: string;
+      signed_date: string | null;
+    }> = [];
+    const seen = new Set<string>();
+    const add = (
+      audience: SstResponsibilityAudience,
+      employeeId: string | null,
+      userId: string | null,
+      responsibility: string,
+      signedDate: string | null,
+    ) => {
+      const key = `${audience}:${employeeId ?? userId ?? ''}`;
+      if (!employeeId && !userId) return;
+      if (seen.has(key)) return;
+      seen.add(key);
+      items.push({
+        key,
+        audience,
+        employee_id: employeeId,
+        user_id: userId,
+        responsibility,
+        signed_date: signedDate,
+      });
+    };
+
+    const sstResponsible = active.find(
+      (item) =>
+        item.audience === 'sst_responsible' &&
+        (item.employee_id || item.user_id),
+    );
+    if (sstResponsible) {
+      add(
+        'sst_responsible',
+        sstResponsible.employee_id,
+        sstResponsible.user_id,
+        'Mantener vigente la licencia SST y el curso de 50 horas; implementar, mantener y mejorar el SG-SST.',
+        sstResponsible.signed_date,
+      );
+    }
+
+    const copasst = committeesData?.items.find(
+      (committee) => committee.type === 'copasst',
+    );
+    if (copasst) {
+      const manager =
+        copasst.members.find(
+          (member) => member.party === 'employer' && member.seat === 'principal',
+        ) ?? copasst.members.find((member) => member.party === 'employer');
+      if (manager) {
+        add(
+          'manager',
+          manager.employee_id,
+          null,
+          'Aprobar los recursos del SG-SST, revisar el desempeño y responder por la rendición de cuentas ante la alta dirección.',
+          null,
+        );
+      }
+      for (const member of copasst.members) {
+        add(
+          'copasst',
+          member.employee_id,
+          null,
+          `Integrante del COPASST (${committeeRoleLabel(member)}): participar en la identificación de peligros, inspecciones, investigación de incidentes y vigilancia del SG-SST.`,
+          null,
+        );
+      }
+    }
+
+    const convivencia = committeesData?.items.find(
+      (committee) => committee.type === 'convivencia',
+    );
+    if (convivencia) {
+      for (const member of convivencia.members) {
+        add(
+          'convivencia',
+          member.employee_id,
+          null,
+          `Integrante del Comité de Convivencia (${committeeRoleLabel(member)}): prevenir, recibir y tramitar casos de acoso laboral y promover la convivencia.`,
+          null,
+        );
+      }
+    }
+
+    return items;
+  }, [active, committeesData?.items]);
   const levelsSummary = Array.from(
     new Set(active.map((item) => RESPONSIBILITY_AUDIENCE_LABELS[item.audience])),
   ).join(', ');
@@ -94,6 +200,70 @@ export function Standard112Responsibilities({
   function updateDraft(patch: Partial<ResponsibilityDraft>) {
     setDraft((current) => ({ ...current, ...patch }));
   }
+
+  async function syncSuggested(automatic = false) {
+    setError(null);
+    setNotice(null);
+    if (suggested.length === 0) {
+      if (!automatic) {
+        setNotice(
+          'No hay integrantes de comités ni responsable SST para incorporar.',
+        );
+      }
+      return;
+    }
+    const existing = new Set(
+      active.map(
+        (item) =>
+          `${item.audience}:${item.employee_id ?? item.user_id ?? ''}`,
+      ),
+    );
+    const pending = suggested.filter((item) => !existing.has(item.key));
+    if (pending.length === 0) {
+      if (!automatic) {
+        setNotice('La matriz ya tiene todos los responsables detectados.');
+      }
+      return;
+    }
+    setSyncing(true);
+    try {
+      for (const item of pending) {
+        await createResponsibility({
+          audience: item.audience,
+          employee_id: item.employee_id,
+          user_id: item.user_id,
+          responsibility: item.responsibility,
+          signed_date: item.signed_date,
+          status: 'active',
+        }).unwrap();
+      }
+      setNotice(
+        `${pending.length} responsable(s) incorporado(s) desde los comités y la licencia SST.`,
+      );
+      await refetch();
+    } catch (err) {
+      setError(
+        queryErrorMessage(err, 'No se pudieron incorporar los responsables.'),
+      );
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  useEffect(() => {
+    if (autoSynced.current || !canEdit) return;
+    const committeeSuggestions = suggested.filter(
+      (item) => item.audience === 'copasst' || item.audience === 'convivencia',
+    );
+    if (committeeSuggestions.length === 0) return;
+    const hasCommitteeRows = active.some(
+      (item) => item.audience === 'copasst' || item.audience === 'convivencia',
+    );
+    if (hasCommitteeRows) return;
+    autoSynced.current = true;
+    void syncSuggested(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, canEdit, suggested]);
 
   async function addResponsibility() {
     setError(null);
@@ -190,6 +360,23 @@ export function Standard112Responsibilities({
             SST, los trabajadores, la ARL, el COPASST y el Comité de Convivencia.
             Las personas se buscan en el sistema, no se escriben a mano.
           </p>
+          <div className="row-actions" style={{ marginTop: 8 }}>
+            {canEdit && (
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                disabled={syncing || createState.isLoading}
+                onClick={() => void syncSuggested()}
+              >
+                {syncing
+                  ? 'Sincronizando…'
+                  : 'Sincronizar comités y licencia SST'}
+              </button>
+            )}
+            <span className="table-secondary">
+              {suggested.length} persona(s) detectada(s) en comités y licencia.
+            </span>
+          </div>
         </div>
 
         {notice && (
@@ -233,6 +420,10 @@ export function Standard112Responsibilities({
                 ).length
               }
             </strong>
+          </div>
+          <div>
+            <span className="stat-label">Detectados en comités y licencia</span>
+            <strong>{suggested.length}</strong>
           </div>
         </div>
 

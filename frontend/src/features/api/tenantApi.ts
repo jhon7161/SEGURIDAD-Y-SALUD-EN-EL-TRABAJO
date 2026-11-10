@@ -4087,6 +4087,19 @@ export interface SstManagementRecord {
   updated_at: string;
 }
 
+export interface SstMonthlyWorkHours {
+  month: string;
+  total_hours: number;
+  workers: number;
+  shifts: number;
+  absences: number;
+}
+
+export interface SstYearWorkHours {
+  year: number;
+  months: SstMonthlyWorkHours[];
+}
+
 export interface SstSelfAssessmentResponse {
   assessment: {
     id: string;
@@ -5094,18 +5107,19 @@ export const tenantApi = createApi({
       providesTags: ['SstPolicies'],
     }),
     getSstMonthlyHours: builder.query<
-      {
-        month: string;
-        total_hours: number;
-        workers: number;
-        shifts: number;
-        absences: number;
-      },
+      SstMonthlyWorkHours,
       { month: string }
     >({
       query: ({ month }) => ({
         url: '/v1/tenant/sst/indicators/monthly-hours',
         params: { month },
+      }),
+      providesTags: ['Shifts'],
+    }),
+    getSstYearHours: builder.query<SstYearWorkHours, { year: number }>({
+      query: ({ year }) => ({
+        url: '/v1/tenant/sst/indicators/monthly-hours',
+        params: { year },
       }),
       providesTags: ['Shifts'],
     }),
@@ -7414,6 +7428,7 @@ export const {
   useAcknowledgeSstPolicyMutation,
   useGetSstPolicyAcknowledgementsQuery,
   useGetSstMonthlyHoursQuery,
+  useGetSstYearHoursQuery,
   useGetSstManagementRecordsQuery,
   useCreateSstManagementRecordMutation,
   useUpdateSstManagementRecordMutation,

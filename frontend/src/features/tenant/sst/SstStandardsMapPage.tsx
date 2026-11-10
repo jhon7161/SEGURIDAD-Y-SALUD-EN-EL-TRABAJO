@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
 import { Modal } from '../../../components/Modal';
@@ -69,6 +69,7 @@ const PLAN_LABELS: Record<string, string> = {
 };
 
 const CURRENT_YEAR = new Date().getFullYear();
+const MAP_STATE_KEY = 'sst-phva-map-return';
 
 interface CycleGroup {
   key: string;
@@ -246,6 +247,8 @@ export function SstStandardsMapPage() {
   const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pendingScroll, setPendingScroll] = useState<number | null>(null);
+  const restoredMapState = useRef(false);
 
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) &&
@@ -326,6 +329,61 @@ export function SstStandardsMapPage() {
       element.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [location.hash, allItems.length]);
+
+  useEffect(() => {
+    if (restoredMapState.current) return;
+    restoredMapState.current = true;
+    try {
+      const raw = sessionStorage.getItem(MAP_STATE_KEY);
+      if (!raw) return;
+      const state = JSON.parse(raw) as {
+        year?: number;
+        search?: string;
+        statusFilter?: 'all' | SstSelfAssessmentItemStatus;
+        cycleFilter?: 'all' | SstSelfAssessmentCycle;
+        sourceFilter?: 'all' | 'auto' | 'manual';
+        scrollY?: number;
+      };
+      if (state.year) setYear(state.year);
+      if (typeof state.search === 'string') setSearch(state.search);
+      if (state.statusFilter) setStatusFilter(state.statusFilter);
+      if (state.cycleFilter) setCycleFilter(state.cycleFilter);
+      if (state.sourceFilter) setSourceFilter(state.sourceFilter);
+      if (typeof state.scrollY === 'number' && state.scrollY > 0) {
+        setPendingScroll(state.scrollY);
+      }
+      sessionStorage.removeItem(MAP_STATE_KEY);
+    } catch {
+      sessionStorage.removeItem(MAP_STATE_KEY);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (pendingScroll == null || isLoading || cycles.length === 0) return;
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: pendingScroll, behavior: 'auto' });
+      setPendingScroll(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [cycles.length, isLoading, pendingScroll]);
+
+  function rememberMapState() {
+    try {
+      sessionStorage.setItem(
+        MAP_STATE_KEY,
+        JSON.stringify({
+          year,
+          search,
+          statusFilter,
+          cycleFilter,
+          sourceFilter,
+          scrollY: window.scrollY,
+        }),
+      );
+    } catch {
+      // Si el navegador bloquea el almacenamiento, el mapa sigue funcionando.
+    }
+  }
 
   async function handleRecalculate() {
     setActionError(null);
@@ -421,6 +479,12 @@ export function SstStandardsMapPage() {
           >
             Formato oficial 0312
           </button>
+          <Link
+            to={`/app/sst/cumplimiento/estandares/2.6.1?year=${year}&tab=registro`}
+            className="button button--ghost button--small"
+          >
+            Rendición de cuentas
+          </Link>
           {canManage && !isFinalized && (
             <>
               <button
@@ -813,6 +877,7 @@ export function SstStandardsMapPage() {
                             <Link
                               to={`/app/sst/cumplimiento/estandares/${item.code}?year=${year}`}
                               className="button button--primary button--small"
+                              onClick={rememberMapState}
                             >
                               Abrir componente
                             </Link>

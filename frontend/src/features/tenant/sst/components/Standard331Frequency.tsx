@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '../../../../components/Alert';
 import {
   useGetSstMonthlyHoursQuery,
+  useGetSstStandardEvidenceQuery,
+  useGetSstStandardWorkspaceQuery,
+  useGetSstYearHoursQuery,
   type SstMatrixColumn,
   type SstMatrixRow,
 } from '../../../api/tenantApi';
@@ -61,6 +64,16 @@ export function Standard331Frequency({
   const [month, setMonth] = useState(currentMonth());
   const { data: monthlyHours, isFetching: loadingHours } =
     useGetSstMonthlyHoursQuery({ month });
+  const { data: yearHours } = useGetSstYearHoursQuery({
+    year: workspace.year,
+  });
+  const { data: accidentWorkspace } = useGetSstStandardWorkspaceQuery({
+    code: '3.2.1',
+    year: workspace.year,
+  });
+  const { data: accidentEvidence } = useGetSstStandardEvidenceQuery({
+    standard_code: '3.2.1',
+  });
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -92,6 +105,33 @@ export function Standard331Frequency({
     [],
   );
 
+  const accidentsByMonth = useMemo(() => {
+    const result: Record<string, number> = {};
+    const seen = new Set<string>();
+    const add = (month: string, worker: string) => {
+      const key = `${month}:${worker}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      result[month] = (result[month] ?? 0) + 1;
+    };
+    for (const item of accidentEvidence?.items ?? []) {
+      const text = `${item.title} ${item.notes ?? ''}`.toLowerCase();
+      if (!text.includes('furat')) continue;
+      const date = item.signed_date ?? item.created_at;
+      add(date.slice(0, 7), item.entity_name ?? item.id);
+    }
+    const storedRows = accidentWorkspace?.record?.payload?.matrix_rows;
+    if (Array.isArray(storedRows)) {
+      for (const row of storedRows as SstMatrixRow[]) {
+        if (String(row.cells.event_type ?? '') !== 'AT') continue;
+        const date = String(row.cells.event_date ?? '');
+        if (!date) continue;
+        add(date.slice(0, 7), String(row.cells.worker ?? row.id));
+      }
+    }
+    return result;
+  }, [accidentEvidence?.items, accidentWorkspace?.record?.payload]);
+
   function loadExample() {
     if (!template) return;
     setRows(
@@ -106,16 +146,20 @@ export function Standard331Frequency({
   }
 
   function addMonthRow() {
-    if (!monthlyHours) return;
+    if (!monthlyHours && !yearHours) return;
+    const annualHours = yearHours?.months.find((item) => item.month === month);
+    const hours = monthlyHours?.total_hours ?? annualHours?.total_hours ?? 0;
+    const accidents = accidentsByMonth[month] ?? 0;
+    const workers = monthlyHours?.workers ?? annualHours?.workers ?? 0;
     const label = monthLabel(month);
     const newRow: SstMatrixRow = {
       id: newMatrixRowId(),
       cells: {
         period: label,
-        work_hours: monthlyHours.total_hours,
-        accidents: 0,
+        work_hours: hours,
+        accidents,
         goal: 2,
-        analysis: `Horas tomadas del cuadro de turnos: ${monthlyHours.total_hours} h en ${monthlyHours.workers} trabajador(es).`,
+        analysis: `Horas tomadas del cuadro de turnos: ${hours} h en ${workers} trabajador(es); AT reportados en 3.2.1: ${accidents}.`,
       },
       source_ref: `shifts:${month}`,
     };
@@ -128,7 +172,9 @@ export function Standard331Frequency({
                   ...row,
                   cells: {
                     ...row.cells,
-                    work_hours: monthlyHours.total_hours,
+                    work_hours: hours,
+                    accidents,
+                    analysis: newRow.cells.analysis,
                   },
                 }
               : row,
@@ -138,8 +184,56 @@ export function Standard331Frequency({
     setDirty(true);
     setNotice(
       existing >= 0
-        ? 'Horas del mes actualizadas en la fila existente.'
-        : 'Fila agregada con las horas del cuadro de turnos.',
+        ? 'Horas y accidentes del mes actualizados en la fila existente.'
+        : 'Fila agregada con las horas del cuadro de turnos y los AT de 3.2.1.',
+    );
+  }
+
+  function loadYearRows() {
+    if (!yearHours) return;
+    const monthsWithData = yearHours.months.filter(
+      (item) => item.total_hours > 0 || (accidentsByMonth[item.month] ?? 0) > 0,
+    );
+    if (monthsWithData.length === 0) {
+      setNotice('No hay horas de turnos ni AT reportados para el año.');
+      return;
+    }
+    const newRows = monthsWithData.map((item) => ({
+      id: newMatrixRowId(),
+      source_ref: `shifts:${item.month}`,
+      cells: {
+        period: monthLabel(item.month),
+        work_hours: item.total_hours,
+        accidents: accidentsByMonth[item.month] ?? 0,
+        goal: 2,
+        analysis: `Horas del cuadro de turnos (${item.workers} trabajador(es), ${item.shifts} turno(s)) y AT reportados en 3.2.1.`,
+      },
+    }));
+    setRows((current) => {
+      const next = [...current];
+      for (const newRow of newRows) {
+        const index = next.findIndex(
+          (row) => row.cells.period === newRow.cells.period,
+        );
+        if (index >= 0) {
+          next[index] = {
+            ...next[index],
+            cells: {
+              ...next[index].cells,
+              work_hours: newRow.cells.work_hours,
+              accidents: newRow.cells.accidents,
+              analysis: newRow.cells.analysis,
+            },
+          };
+        } else {
+          next.push(newRow);
+        }
+      }
+      return next;
+    });
+    setDirty(true);
+    setNotice(
+      `Se cargaron ${newRows.length} mes(es) desde el cuadro de turnos y el reporte 3.2.1.`,
     );
   }
 
@@ -212,13 +306,35 @@ export function Standard331Frequency({
 
   if (!template) return null;
 
+  const selectedAnnual = yearHours?.months.find((item) => item.month === month);
+  const selectedHours =
+    monthlyHours?.total_hours ?? selectedAnnual?.total_hours ?? 0;
+  const selectedWorkers =
+    monthlyHours?.workers ?? selectedAnnual?.workers ?? 0;
+  const selectedShifts = monthlyHours?.shifts ?? selectedAnnual?.shifts ?? 0;
+  const selectedAccidents = accidentsByMonth[month] ?? 0;
+
   const shiftPanel = (
     <div className="indicator-source-panel">
       <div className="form-section-heading">
-        <h4>Horas hombre desde el cuadro de turnos</h4>
+        <h4>Horas hombre y accidentes reportados</h4>
         <p>
-          Toma las horas programadas del mes en el cuadro de turnos y úsalas en
-          la fila del indicador. El número de accidentes se ajusta manualmente.
+          Las horas se toman del cuadro de turnos y los accidentes de trabajo
+          del reporte 3.2.1. Puedes cargar un mes o todos los meses del año en
+          la matriz.
+        </p>
+      </div>
+      <div className="indicator-formula">
+        <div>
+          <span className="stat-label">Fórmula del índice de frecuencia</span>
+          <strong>
+            IF = (número de AT / horas hombre trabajadas) × 200.000
+          </strong>
+        </div>
+        <p className="table-secondary">
+          El resultado se calcula automáticamente en la columna «Índice de
+          frecuencia» de la matriz. Los AT se cuentan desde 3.2.1 y las horas
+          desde el cuadro de turnos.
         </p>
       </div>
       <div className="form-grid form-grid--three">
@@ -237,28 +353,42 @@ export function Standard331Frequency({
             <strong>
               {loadingHours
                 ? '…'
-                : (monthlyHours?.total_hours ?? 0).toLocaleString('es-CO')}
+                : selectedHours.toLocaleString('es-CO')}
             </strong>
           </div>
           <div>
             <span className="stat-label">Trabajadores</span>
-            <strong>{monthlyHours?.workers ?? 0}</strong>
+            <strong>{selectedWorkers}</strong>
           </div>
           <div>
             <span className="stat-label">Turnos</span>
-            <strong>{monthlyHours?.shifts ?? 0}</strong>
+            <strong>{selectedShifts}</strong>
+          </div>
+          <div>
+            <span className="stat-label">AT reportados en 3.2.1</span>
+            <strong>{selectedAccidents}</strong>
           </div>
         </div>
         <div className="row-actions" style={{ alignItems: 'end' }}>
           {canEdit && (
-            <button
-              type="button"
-              className="button button--primary button--small"
-              disabled={loadingHours || !monthlyHours}
-              onClick={addMonthRow}
-            >
-              Usar horas del mes en la matriz
-            </button>
+            <>
+              <button
+                type="button"
+                className="button button--primary button--small"
+                disabled={loadingHours || (!monthlyHours && !selectedAnnual)}
+                onClick={addMonthRow}
+              >
+                Usar este mes en la matriz
+              </button>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                disabled={!yearHours?.months.length}
+                onClick={loadYearRows}
+              >
+                Cargar meses del año
+              </button>
+            </>
           )}
         </div>
       </div>

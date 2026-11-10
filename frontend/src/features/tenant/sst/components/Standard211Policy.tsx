@@ -171,8 +171,8 @@ export function Standard211Policy({
           <label className="field">
             <span>Resumen para el paquete Ministerio</span>
             <textarea
-              className="input"
-              rows={2}
+              className="input input--policy"
+              rows={8}
               value={form.summary}
               disabled={!canEdit}
               onChange={(event) => form.setSummary(event.target.value)}

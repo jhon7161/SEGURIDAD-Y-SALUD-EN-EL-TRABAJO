@@ -19,6 +19,8 @@ interface StandardMatrixRecordProps extends StandardComponentProps {
   headerContent?: ReactNode;
   footerContent?: ReactNode;
   renderRowActions?: (row: SstMatrixRow, rowIndex: number) => ReactNode;
+  seedRows?: SstMatrixRow[];
+  seedLabel?: string;
 }
 
 function matrixFromPayload(
@@ -44,6 +46,8 @@ export function StandardMatrixRecord({
   headerContent,
   footerContent,
   renderRowActions,
+  seedRows,
+  seedLabel,
 }: StandardMatrixRecordProps) {
   const form = useStandardRecordForm(workspace, onChanged);
   const { uploadPdf } = useStandardEvidenceUpload();
@@ -61,7 +65,9 @@ export function StandardMatrixRecord({
     null,
   );
   const lastLoaded = useRef<string | null>(null);
+  const seeded = useRef(false);
   const canEdit = canManage && workspace.can_edit;
+  const seedSourceLabel = seedLabel ?? 'la información existente';
 
   useEffect(() => {
     const key = workspace.record?.updated_at ?? 'new';
@@ -75,6 +81,26 @@ export function StandardMatrixRecord({
     setRows(loaded.rows);
     setDirty(false);
   }, [template, workspace.record?.payload, workspace.record?.updated_at]);
+
+  useEffect(() => {
+    if (seeded.current || !canEdit || !seedRows?.length) return;
+    seeded.current = true;
+    if (rows.length > 0) return;
+    setRows(seedRows);
+    setDirty(true);
+    setNotice(
+      `Se cargaron automáticamente ${seedRows.length} fila(s) desde ${seedSourceLabel}. Revisa y guarda el avance.`,
+    );
+  }, [canEdit, rows.length, seedRows, seedSourceLabel]);
+
+  function loadSeedRows() {
+    if (!seedRows?.length) return;
+    setRows(seedRows);
+    setDirty(true);
+    setNotice(
+      `Se cargaron ${seedRows.length} fila(s) desde ${seedSourceLabel}. Revisa y guarda el avance.`,
+    );
+  }
 
   const handleGridChange = useCallback(
     (nextColumns: SstMatrixColumn[], nextRows: SstMatrixRow[]) => {
@@ -197,6 +223,15 @@ export function StandardMatrixRecord({
 
         <div className="standard-matrix-toolbar">
           <div className="row-actions">
+            {canEdit && seedRows && seedRows.length > 0 && (
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={loadSeedRows}
+              >
+                Cargar desde {seedSourceLabel}
+              </button>
+            )}
             {canEdit && (
               <button
                 type="button"

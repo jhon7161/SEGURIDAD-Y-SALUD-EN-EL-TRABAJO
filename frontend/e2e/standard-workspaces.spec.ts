@@ -67,7 +67,7 @@ for (const special of specialCases) {
   });
 }
 
-test('los integrantes se buscan y agregan desde el directorio de colaboradores', async ({
+test('4.1.2 toma los participantes de los comités y los peligros de GTC 45', async ({
   page,
 }) => {
   await page.goto('/app/sst/cumplimiento/estandares/4.1.2?tab=registro');
@@ -78,28 +78,22 @@ test('los integrantes se buscan y agregan desde el directorio de colaboradores',
       })
       .first(),
   ).toBeVisible({ timeout: 20_000 });
-
-  const search = page.getByLabel('Buscar colaborador para Participantes');
-  await search.fill('Camila');
   await expect(
-    page.getByRole('option', { name: /Camila Ramírez/ }),
+    page.getByText(/Matriz alimentada por la aplicación/),
   ).toBeVisible();
-  await page.getByRole('option', { name: /Camila Ramírez/ }).click();
-
-  const selected = page
-    .locator('.standard-people-list li')
-    .filter({ hasText: 'Camila Ramírez' });
-  await expect(selected).toBeVisible();
-  await expect(selected).toContainText('10101004');
-  await selected.getByRole('button', { name: /Quitar/ }).click();
-  await expect(selected).toHaveCount(0);
-
-  const manual = page.getByLabel('Agregar texto manual a Participantes');
-  await manual.fill('Asesor externo del COPASST');
-  await page.getByRole('button', { name: 'Agregar', exact: true }).click();
+  const participants = page
+    .locator('textarea[aria-label="Participantes"]')
+    .first();
+  await expect(participants).not.toHaveValue('');
+  await expect(participants).toHaveValue(
+    /COPASST|Comité de Convivencia|Felipe|Laura/,
+  );
   await expect(
-    page.locator('.standard-people-list li').filter({
-      hasText: 'Asesor externo del COPASST',
+    page.locator('input[aria-label="Peligro"]').first(),
+  ).not.toHaveValue('');
+  await expect(
+    page.getByRole('button', {
+      name: /Cargar desde la matriz GTC 45 y los comités/,
     }),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
@@ -197,6 +191,14 @@ test('1.1.2 asigna responsabilidades desde la matriz y las retira', async ({
     page.getByRole('heading', {
       name: 'Evidencias específicas del estándar 1.1.2',
     }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: 'Sincronizar comités y licencia SST',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/persona\(s\) detectada\(s\) en comités y licencia/),
   ).toBeVisible();
   await expect(
     page.getByText('Acto de designación, aprobación o asignación firmado'),
@@ -429,6 +431,10 @@ test('2.1.1 publica la política y la divulga dentro de la app', async ({
   await expect(
     page.getByRole('heading', { name: 'Política del SG-SST' }).first(),
   ).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('#standard-field-policy_summary')).toHaveAttribute(
+    'rows',
+    '12',
+  );
   await expect(page.getByText('Publicada', { exact: true })).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Abrir vista del trabajador' }),
@@ -490,6 +496,87 @@ test('los estándares convertidos a matriz renderizan sin errores', async ({
   }
 });
 
+test('las matrices se alimentan de perfiles, peligros y mediciones existentes', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/3.1.3?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Información al médico de los perfiles de cargo',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('button', {
+      name: /Cargar desde los perfiles de cargo y el profesiograma/,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText(/Se cargaron automáticamente/)).toBeVisible();
+
+  await page.goto('/app/sst/cumplimiento/estandares/4.1.2?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Identificación de peligros con participación de todos los niveles',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Matriz alimentada por la aplicación/)).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: /Cargar desde la matriz GTC 45 y los comités/,
+    }),
+  ).toBeVisible();
+
+  await page.goto('/app/sst/cumplimiento/estandares/4.1.4?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Mediciones ambientales, químicas, físicas y biológicas',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText(/Matriz alimentada por Higiene ocupacional/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: /Cargar desde las mediciones de Higiene ocupacional/,
+    }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('2.6.1 genera el informe de rendición desde el PHVA', async ({ page }) => {
+  await page.goto('/app/sst/cumplimiento/estandares/2.6.1?tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Rendición de cuentas' }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Informe de rendición de cuentas/)).toBeVisible();
+  await expect(page.locator('.flex-matrix__table textarea').first()).toHaveValue(
+    /Cumplimiento del plan:/,
+  );
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('el estándar permite navegar al anterior y al siguiente', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/1.1.2?tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Responsabilidades en el SG-SST' }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('link', { name: '← 1.1.1' }).click();
+  await expect(page).toHaveURL(/estandares\/1\.1\.1/);
+  await expect(
+    page.getByRole('tab', { name: 'Registro y evidencias' }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('link', { name: '1.1.2 →' }).click();
+  await expect(page).toHaveURL(/estandares\/1\.1\.2/);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('una fila de matriz permite subir y conservar el PDF de la actividad', async ({
   page,
 }) => {
@@ -538,15 +625,21 @@ test('3.3.1 toma las horas del cuadro de turnos para el indicador', async ({
   ).toBeVisible({ timeout: 20_000 });
   await expect(
     page.getByRole('heading', {
-      name: 'Horas hombre desde el cuadro de turnos',
+      name: 'Horas hombre y accidentes reportados',
     }),
   ).toBeVisible();
+  await expect(
+    page.getByText('IF = (número de AT / horas hombre trabajadas) × 200.000'),
+  ).toBeVisible();
   await page
-    .getByRole('button', { name: 'Usar horas del mes en la matriz' })
+    .getByRole('button', { name: 'Usar este mes en la matriz' })
     .click();
   await expect(
     page.locator('input[aria-label="Horas hombre trabajadas"]').first(),
   ).not.toHaveValue('');
+  await expect(
+    page.getByRole('button', { name: 'Cargar meses del año' }),
+  ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

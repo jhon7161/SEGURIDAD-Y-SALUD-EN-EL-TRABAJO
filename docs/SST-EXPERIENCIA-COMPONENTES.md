@@ -34,9 +34,11 @@ guarda `responsible_user_id` o `responsible_employee_id`, no solo un nombre.
 
 El Mapa PHVA (`/app/sst/cumplimiento/mapa`) es el índice único: agrupa los 60
 estándares por ciclo y subgrupo, permite buscar por código o nombre y abre el
-componente dedicado. El componente abre en **Registro y evidencias** y deja
-Guía, Historial, Auditoría y Paquete Ministerio como opciones. Ya no repite una
-lista lateral de estándares; esa lista se eliminó por redundante.
+componente dedicado. El componente abre en **Registro y evidencias**, incluye
+navegación **anterior/siguiente** para revisar estándares sin volver al mapa y
+deja Guía, Historial, Auditoría y Paquete Ministerio como opciones. Al regresar,
+el mapa conserva los filtros y la posición de lectura. Ya no repite una lista
+lateral de estándares; esa lista se eliminó por redundante.
 
 ## 2. Componentes rediseñados
 
@@ -81,10 +83,28 @@ Los estándares convertidos a matriz usan `StandardMatrixRecord` y
 ejemplo** con filas de demostración editables. El registro se guarda en
 `sst.standard_records.payload` como `matrix_columns` y `matrix_rows`.
 
-Hay **49 plantillas de matriz** que cubren los estándares tabulares y de
-seguimiento. Los otros 11 componentes son especializados, usan tableros propios
+Hay **50 plantillas de matriz** que cubren los estándares tabulares y de
+seguimiento. Los otros 10 componentes son especializados, usan tableros propios
 o conservan el buscador de participantes: 1.1.1, 1.1.2, 1.1.3, 1.1.4, 1.1.5,
-1.2.2, 2.1.1, 3.1.1, 3.1.4, 3.1.6 y 4.1.2.
+1.2.2, 2.1.1, 3.1.1, 3.1.4 y 3.1.6.
+
+Además del ejemplo, las matrices se alimentan de la información que ya existe en
+la aplicación, sin crear listas nuevas:
+
+- **1.1.2** incorpora automáticamente a los integrantes del COPASST y del Comité
+  de Convivencia, al gerente y al responsable SST con licencia y curso de 50
+  horas.
+- **2.6.1** genera el informe de rendición de cuentas con el cumplimiento del
+  PHVA, los indicadores, los comités y las decisiones pendientes.
+- **3.1.3** toma los perfiles de cargo, el profesiograma, los riesgos y el EPP
+  por cargo.
+- **3.2.1** convierte los soportes FURAT/FUREL cargados en eventos de la matriz.
+- **3.3.1** toma las horas del cuadro de turnos y los AT reportados en 3.2.1 o
+  FURAT, muestra la fórmula `IF = (AT / horas hombre) × 200.000` y permite cargar
+  los meses del año.
+- **4.1.2** toma los peligros de la matriz GTC 45 y la participación de los
+  comités y del responsable SST.
+- **4.1.4** toma las mediciones de Higiene ocupacional con su límite y resultado.
 
 Cada fila tiene una columna **PDF actividad** para subir el soporte de la
 actividad realizada, abrirlo o reemplazarlo. El archivo queda en
@@ -127,4 +147,4 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **123/123**;
-- E2E + Axe: **60/60**.
+- E2E + Axe: **63/63**.

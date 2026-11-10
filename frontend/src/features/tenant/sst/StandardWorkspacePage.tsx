@@ -1,4 +1,4 @@
-import { createElement, Suspense, useLayoutEffect, useState } from 'react';
+import { createElement, Suspense, useLayoutEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
@@ -9,7 +9,10 @@ import {
 } from '../../api/tenantApi';
 import { StandardAuditPanel } from './StandardAuditPanel';
 import { StandardConfigurationPending } from './StandardConfigurationPending';
-import { STANDARD_BY_CODE } from './standardDefinitions.generated';
+import {
+  STANDARD_BY_CODE,
+  STANDARD_DEFINITIONS,
+} from './standardDefinitions.generated';
 import { getStandardComponent } from './standardComponents.generated';
 import { StandardGuidancePanel } from './StandardGuidancePanel';
 import { StandardHistoryPanel } from './StandardHistoryPanel';
@@ -50,10 +53,18 @@ function WorkspaceHeader({
   workspace,
   canAudit,
   onOpenAudit,
+  previous,
+  next,
+  year,
+  position,
 }: {
   workspace: SstStandardWorkspaceResponse;
   canAudit: boolean;
   onOpenAudit: () => void;
+  previous: { code: string; title: string } | null;
+  next: { code: string; title: string } | null;
+  year: number;
+  position: { index: number; total: number };
 }) {
   const standard = workspace.standard;
   const definition = STANDARD_BY_CODE.get(standard.code);
@@ -89,6 +100,27 @@ function WorkspaceHeader({
         </div>
       </div>
       <div className="row-actions">
+        {previous && (
+          <Link
+            to={`/app/sst/cumplimiento/estandares/${previous.code}?year=${year}`}
+            className="button button--ghost button--small"
+            title={`Anterior: ${previous.code} · ${previous.title}`}
+          >
+            ← {previous.code}
+          </Link>
+        )}
+        {next && (
+          <Link
+            to={`/app/sst/cumplimiento/estandares/${next.code}?year=${year}`}
+            className="button button--ghost button--small"
+            title={`Siguiente: ${next.code} · ${next.title}`}
+          >
+            {next.code} →
+          </Link>
+        )}
+        <span className="badge badge--none">
+          Estándar {position.index} de {position.total}
+        </span>
         {canAudit && (
           <button
             type="button"
@@ -105,7 +137,7 @@ function WorkspaceHeader({
           Panel de auditoría
         </Link>
         <Link
-          to={`/app/sst/cumplimiento/mapa#${standard.cycle}`}
+          to="/app/sst/cumplimiento/mapa"
           className="button button--ghost button--small"
         >
           Mapa PHVA
@@ -268,6 +300,13 @@ export function StandardWorkspacePage() {
       ? (requestedTab as WorkspaceTab)
       : 'registro';
   const [tab, setTab] = useState<WorkspaceTab>(initialTab);
+  const orderedStandards = useMemo(
+    () =>
+      [...STANDARD_DEFINITIONS].sort((a, b) =>
+        a.code.localeCompare(b.code, undefined, { numeric: true }),
+      ),
+    [],
+  );
   const { data, isLoading, isError, error, refetch } =
     useGetSstStandardWorkspaceQuery(
       { code, year },
@@ -343,6 +382,15 @@ export function StandardWorkspacePage() {
   }
 
   const Component = getStandardComponent(data.standard.code);
+  const standardIndex = orderedStandards.findIndex(
+    (standard) => standard.code === data.standard.code,
+  );
+  const previous =
+    standardIndex > 0 ? orderedStandards[standardIndex - 1] : null;
+  const next =
+    standardIndex >= 0 && standardIndex < orderedStandards.length - 1
+      ? orderedStandards[standardIndex + 1]
+      : null;
 
   return (
     <section className="panel panel--module standard-workspace">
@@ -350,6 +398,13 @@ export function StandardWorkspacePage() {
         workspace={data}
         canAudit={canAudit}
         onOpenAudit={() => setTab('auditoria')}
+        previous={previous}
+        next={next}
+        year={year}
+        position={{
+          index: standardIndex >= 0 ? standardIndex + 1 : 1,
+          total: orderedStandards.length,
+        }}
       />
 
       <div className="standard-workspace-layout standard-workspace-layout--full">

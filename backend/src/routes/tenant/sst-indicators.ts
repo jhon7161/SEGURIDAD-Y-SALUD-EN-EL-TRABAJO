@@ -1,11 +1,19 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { getMonthlyWorkHours } from '../../modules/tenant/sst/indicator-service.js';
+import {
+  getMonthlyWorkHours,
+  getYearWorkHours,
+} from '../../modules/tenant/sst/indicator-service.js';
 import { tenantContext, tenantDbGuard } from './guards.js';
 
-const monthlyHoursQuerySchema = z.object({
-  month: z.string().regex(/^\d{4}-\d{2}$/),
-});
+const monthlyHoursQuerySchema = z.union([
+  z.object({
+    month: z.string().regex(/^\d{4}-\d{2}$/),
+  }),
+  z.object({
+    year: z.coerce.number().int().min(2000).max(2100),
+  }),
+]);
 
 const sstIndicatorRoutes: FastifyPluginAsync = async (app) => {
   app.get(
@@ -14,15 +22,16 @@ const sstIndicatorRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const query = monthlyHoursQuerySchema.parse(request.query);
       const ctx = tenantContext(request);
-      const result = await getMonthlyWorkHours(
-        app.db,
-        {
-          tenantId: ctx.tenantId,
-          userId: ctx.userId,
-          requestId: ctx.requestId,
-        },
-        query.month,
-      );
+      const actor = {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        requestId: ctx.requestId,
+      };
+      if ('year' in query) {
+        const result = await getYearWorkHours(app.db, actor, query.year);
+        return reply.header('Cache-Control', 'no-store').send(result);
+      }
+      const result = await getMonthlyWorkHours(app.db, actor, query.month);
       return reply.header('Cache-Control', 'no-store').send(result);
     },
   );

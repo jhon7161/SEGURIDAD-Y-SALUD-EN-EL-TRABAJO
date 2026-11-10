@@ -46,6 +46,32 @@ export function Standard321Accidents({
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
   }, [data?.items, kindFilter, search]);
 
+  const seedRows = useMemo(
+    () =>
+      (data?.items ?? [])
+        .filter((item) => evidenceKind(item) !== 'Otro')
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .map((item) => {
+          const kind = evidenceKind(item);
+          const eventDate = item.signed_date ?? item.created_at.slice(0, 10);
+          return {
+            id: `evidence-${item.id}`,
+            source_ref: `evidence:${item.id}`,
+            cells: {
+              event_date: eventDate,
+              event_type: kind === 'FURAT' ? 'AT' : 'EL',
+              worker: item.entity_name ?? 'Trabajador',
+              report_date: item.created_at.slice(0, 10),
+              arl_report_number: item.notes ?? '',
+              furat_reference: kind === 'FURAT' ? item.title : '',
+              furel_reference: kind === 'FUREL' ? item.title : '',
+              notes: `${item.title}${item.notes ? ` · ${item.notes}` : ''}`,
+            },
+          };
+        }),
+    [data?.items],
+  );
+
   if (!template) return null;
 
   const footerContent = (
@@ -53,9 +79,10 @@ export function Standard321Accidents({
       <div className="form-section-heading">
         <h4>Soportes FURAT y FUREL</h4>
         <p>
-          Filtra los PDF cargados en evidencias. Escribe FURAT o FUREL en el
-          título de la evidencia y el nombre del trabajador para encontrarlo
-          después.
+          Los PDF cargados en evidencias se incorporan automáticamente a la
+          matriz como eventos del trabajador. Revisa la fecha, el tipo y el
+          número de reporte antes de guardar. Escribe FURAT o FUREL en el título
+          de la evidencia y el nombre del trabajador para encontrarlo después.
         </p>
       </div>
       <div className="form-grid form-grid--two">
@@ -144,6 +171,8 @@ export function Standard321Accidents({
       onChanged={onChanged}
       template={template}
       footerContent={footerContent}
+      seedRows={seedRows}
+      seedLabel="los soportes FURAT/FUREL"
     />
   );
 }

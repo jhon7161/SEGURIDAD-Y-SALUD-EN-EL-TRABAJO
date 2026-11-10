@@ -100,6 +100,11 @@ Frontend:
 - `/app/sst/cumplimiento/autoevaluacion` y `/app/sst/cumplimiento/estandares`
   redirigen al Mapa PHVA.
 
+Las matrices de 1.1.2, 2.6.1, 3.1.3, 3.2.1, 3.3.1, 4.1.2 y 4.1.4 se alimentan
+de datos existentes (comités, licencia, profesiograma, EPP, FURAT/FUREL, cuadro
+de turnos, GTC 45 y mediciones de Higiene ocupacional). El usuario revisa, ajusta
+y guarda; no necesita crear la matriz desde cero.
+
 ## 4. Paquete Ministerio
 
 El paquete incluye:
@@ -163,8 +168,9 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **123/123**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **60/60**, incluidos los escenarios de componentes, Mapa PHVA,
-  auditoría, buscadores de personas y usuarios, y Axe sin violaciones `serious` o
+- E2E completa: **63/63**, incluidos los escenarios de componentes, Mapa PHVA,
+  matrices alimentadas por datos existentes, rendición de cuentas, auditoría,
+  buscadores de personas y usuarios, y Axe sin violaciones `serious` o
   `critical`;
 - typecheck y build de backend y frontend correctos.
 
