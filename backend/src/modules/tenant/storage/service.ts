@@ -714,6 +714,21 @@ async function assertDownloadAllowed(
     );
 
     if (input.bucket === 'sst-evidence') {
+      // Las evidencias de estándares, matrices, AT/EL, SVE, alto riesgo y
+      // controles se cargan con el propósito standard_evidence y comparten
+      // el prefijo del tenant. Se autorizan para quienes pueden leer o
+      // administrar SST.
+      if (
+        input.path.startsWith(`${actor.tenantId}/standards/`) &&
+        !input.path.includes('..')
+      ) {
+        const canRead = await hasPermission(client, 'sst.read');
+        const canManage = canRead
+          ? false
+          : await hasPermission(client, 'sst.manage');
+        if (canRead || canManage) return;
+      }
+
       const candidate = await client.query<{ id: string }>(
         `SELECT c.id
            FROM sst.committee_candidates c
@@ -938,6 +953,47 @@ async function assertDownloadAllowed(
       [actor.tenantId, input.path],
     );
     if (inductionMaterial.rowCount && inductionMaterial.rowCount > 0) return;
+
+    const inductionCertificate = await client.query<{ id: string }>(
+      `SELECT cert.id
+         FROM hr.induction_certificates cert
+        WHERE cert.tenant_id = $1
+          AND cert.file_path = $2
+          AND (
+            app.has_permission('sst.read')
+            OR app.has_permission('sst.manage')
+            OR cert.employee_id = app.current_employee_id()
+          )`,
+      [actor.tenantId, input.path],
+    );
+    if ((inductionCertificate.rowCount ?? 0) > 0) return;
+
+    const hygieneMeasurement = await client.query<{ id: string }>(
+      `SELECT m.id
+         FROM sst.environmental_measurements m
+        WHERE m.tenant_id = $1
+          AND m.evidence_path = $2
+          AND (
+            app.has_permission('sst.read')
+            OR app.has_permission('sst.manage')
+          )`,
+      [actor.tenantId, input.path],
+    );
+    if ((hygieneMeasurement.rowCount ?? 0) > 0) return;
+
+    const dosimetry = await client.query<{ id: string }>(
+      `SELECT d.id
+         FROM sst.dosimetry_records d
+        WHERE d.tenant_id = $1
+          AND d.document_path = $2
+          AND (
+            app.has_permission('sst.read')
+            OR app.has_permission('sst.manage')
+            OR d.employee_id = app.current_employee_id()
+          )`,
+      [actor.tenantId, input.path],
+    );
+    if ((dosimetry.rowCount ?? 0) > 0) return;
 
     const request = await client.query<{ id: string }>(
       `SELECT er.id

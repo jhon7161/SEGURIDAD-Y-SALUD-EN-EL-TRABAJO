@@ -14,9 +14,16 @@ import { StandardSupportPanels } from './StandardSupportPanels';
 import { useStandardEvidenceUpload } from './useStandardEvidenceUpload';
 import { useStandardRecordForm } from './useStandardRecordForm';
 
+interface StandardMatrixHeaderState {
+  columns: SstMatrixColumn[];
+  rows: SstMatrixRow[];
+}
+
 interface StandardMatrixRecordProps extends StandardComponentProps {
   template: StandardMatrixTemplate;
-  headerContent?: ReactNode;
+  headerContent?:
+    | ReactNode
+    | ((state: StandardMatrixHeaderState) => ReactNode);
   footerContent?: ReactNode;
   renderRowActions?: (row: SstMatrixRow, rowIndex: number) => ReactNode;
   seedRows?: SstMatrixRow[];
@@ -196,7 +203,9 @@ export function StandardMatrixRecord({
           <p>{template.description}</p>
         </div>
 
-        {headerContent}
+        {typeof headerContent === 'function'
+          ? headerContent({ columns, rows })
+          : headerContent}
 
         {notice && (
           <Alert tone="success" onClose={() => setNotice(null)}>

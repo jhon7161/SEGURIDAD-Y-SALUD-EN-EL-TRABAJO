@@ -21,6 +21,35 @@ import {
   resolveCellValue,
 } from './matrixUtils';
 
+const SELECT_TONES: Record<string, string> = {
+  Ejecutada: 'ok',
+  Vigente: 'ok',
+  Activa: 'ok',
+  Evaluado: 'ok',
+  Cerrado: 'ok',
+  Completo: 'ok',
+  Norma: 'ok',
+  Sí: 'ok',
+  Apto: 'ok',
+  Cumple: 'ok',
+  Programada: 'warn',
+  Reprogramada: 'warn',
+  Pendiente: 'warn',
+  'Por incluir': 'warn',
+  Parcial: 'warn',
+  Proceso: 'warn',
+  'En ejecución': 'info',
+  'En seguimiento': 'info',
+  Semiautomático: 'info',
+  Automático: 'info',
+  Propio: 'info',
+  Cancelada: 'danger',
+  'No cumple': 'danger',
+  'No apto': 'danger',
+  Retirado: 'danger',
+  Inactiva: 'danger',
+};
+
 interface FlexibleMatrixGridProps {
   columns: SstMatrixColumn[];
   rows: SstMatrixRow[];
@@ -76,9 +105,10 @@ function CellInput({
   }
 
   if (column.type === 'select') {
+    const tone = SELECT_TONES[String(value ?? '')] ?? '';
     return (
       <select
-        className="flex-matrix__input"
+        className={`flex-matrix__input${tone ? ` flex-matrix__input--${tone}` : ''}`}
         value={value === null ? '' : String(value)}
         disabled={disabled}
         aria-label={column.label}

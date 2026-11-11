@@ -81,7 +81,7 @@ export function Standard112Responsibilities({
   const [notice, setNotice] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [syncing, setSyncing] = useState(false);
-  const autoSynced = useRef(false);
+  const autoAttempted = useRef(new Set<string>());
 
   const canEdit = canManage && workspace.can_edit;
   const responsibilities = data?.items ?? [];
@@ -251,16 +251,18 @@ export function Standard112Responsibilities({
   }
 
   useEffect(() => {
-    if (autoSynced.current || !canEdit) return;
-    const committeeSuggestions = suggested.filter(
-      (item) => item.audience === 'copasst' || item.audience === 'convivencia',
+    if (!canEdit) return;
+    const activeKeys = new Set(
+      active.map(
+        (item) =>
+          `${item.audience}:${item.employee_id ?? item.user_id ?? ''}`,
+      ),
     );
-    if (committeeSuggestions.length === 0) return;
-    const hasCommitteeRows = active.some(
-      (item) => item.audience === 'copasst' || item.audience === 'convivencia',
+    const pending = suggested.filter(
+      (item) => !activeKeys.has(item.key) && !autoAttempted.current.has(item.key),
     );
-    if (hasCommitteeRows) return;
-    autoSynced.current = true;
+    if (pending.length === 0) return;
+    for (const item of pending) autoAttempted.current.add(item.key);
     void syncSuggested(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, canEdit, suggested]);

@@ -86,6 +86,26 @@ export async function buildApp(
       });
     }
 
+    const statusCode = (error as { statusCode?: number }).statusCode;
+    if (statusCode && statusCode >= 400 && statusCode < 500) {
+      const code =
+        statusCode === 404
+          ? 'not_found'
+          : statusCode === 403
+            ? 'forbidden'
+            : statusCode === 401
+              ? 'unauthorized'
+              : 'bad_request';
+      return reply.status(statusCode).send({
+        error: {
+          code,
+          message: (error as Error).message,
+          details: null,
+          request_id: request.id,
+        },
+      });
+    }
+
     request.log.error({ err: error }, 'unhandled error');
     return reply.status(500).send({
       error: {

@@ -2,13 +2,13 @@
 
 Este documento describe las suites que complementan las pruebas unitarias e
 integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
-**9 de noviembre de 2026**.
+**11 de noviembre de 2026**.
 
 ## Resumen
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **64/64** (incluye SVE, componentes, auditoría y matrices) |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **70/70** (incluye SVE, indicadores, alto riesgo, EMO, capacitación, componentes, auditoría y matrices) |
 | Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
 | Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
@@ -19,10 +19,12 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Backup y restauración | Supabase CLI + SQL | `tests/backup/verify-backup.ps1` | **13/13 tablas, 0 fallos** |
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
-La suite funcional completa del backend pasa a **123/123** y las unitarias a
-**127/127**. La suite E2E completa pasa a **64/64**, incluidos los escenarios de
+La suite funcional completa del backend pasa a **124/124** y las unitarias a
+**127/127**. La suite E2E completa pasa a **70/70**, incluidos los escenarios de
 componentes dedicados, Mapa PHVA, matrices alimentadas por datos existentes,
-rendición de cuentas, SVE visual/cardiovascular/osteomuscular, auditoría del
+indicadores de la norma, alto riesgo automático, programa EMO semestral, tablero
+de capacitación, rendición de cuentas, SVE visual/cardiovascular/osteomuscular,
+investigaciones AT/EL, metodología GTC 45, acciones de mejora, auditoría del
 Ministerio, buscadores de integrantes, matrices flexibles, política SST, comités,
 inducción, salud ocupacional y sus pruebas Axe. Los comandos están en
 `README.md`.
@@ -72,16 +74,20 @@ npx playwright test e2e/standard-workspaces.spec.ts
 ```
 
 La ejecución focalizada deja **60/60** componentes cubiertos, **5/5** pruebas de
-integración y **35/35** escenarios E2E, incluidos el Mapa PHVA, el formato
+integración y **41/41** escenarios E2E, incluidos el Mapa PHVA, el formato
 oficial 0312, las redirecciones, las matrices alimentadas por comités,
-profesiograma, GTC 45 e Higiene ocupacional, el informe de rendición de cuentas,
-la navegación anterior/siguiente, los buscadores por nombre o cédula, la matriz
-de responsabilidades, ARL, comités, inducción, política, salud ocupacional,
-FURAT/FUREL, horas del cuadro de turnos, actas de comité y la apertura de los 60
-componentes sin errores. Incluye Axe en 1.1.2, 1.1.3 y 1.1.5 sin violaciones
-`serious` o `critical`. El SVE tiene su propia suite
-`e2e/sst-sve.spec.ts` (**1/1**). El paquete Ministerio y los flujos de los tres
-componentes especiales se documentan en `docs/SST-COMPONENTES-ESTANDARES.md`.
+profesiograma, GTC 45 e Higiene ocupacional, los indicadores de la norma, el
+alto riesgo automático, el programa EMO semestral, el tablero de capacitación,
+las investigaciones AT/EL en 3.2.1 y 3.2.2, la metodología 4.1.1 con GTC 45,
+las acciones de mejora de 7.1.3, el plan y las brigadas de Emergencias, el
+informe de rendición de cuentas, la navegación anterior/siguiente, los buscadores
+por nombre o cédula, la matriz de responsabilidades, ARL, comités, inducción,
+política, salud ocupacional, FURAT/FUREL, trabajadores del cuadro de turnos,
+actas de comité y la apertura de los 60 componentes sin errores. Incluye Axe en
+1.1.2, 1.1.3 y 1.1.5 sin violaciones `serious` o `critical`. El SVE tiene su
+propia suite `e2e/sst-sve.spec.ts` (**1/1**). El paquete Ministerio y los flujos
+de los tres componentes especiales se documentan en
+`docs/SST-COMPONENTES-ESTANDARES.md`.
 
 ### Matrices flexibles SST
 
@@ -117,13 +123,25 @@ La suite cubre:
 
 - 1.1.2: asignar y retirar responsabilidades con búsqueda de personas.
 - 1.1.4: ARL y contratos tomados de afiliaciones, sin digitar la ARL.
+- 1.1.5: trabajadores de alto riesgo detectados desde la actividad, el riesgo y
+  la matriz GTC 45.
 - 1.1.6/1.1.8: integrantes desde comités y matriz de actas mensuales.
+- 1.2.1: tablero de capacitación por estados, con tema, fecha y PDF por fila.
 - 1.2.2: cursos, cuestionarios, certificados y filtro de reinducción.
 - 2.1.1: publicación y acuse de la política dentro de la app.
 - 3.1.1: datos agregados sin listar trabajadores.
 - 3.1.4/3.1.6: exámenes por mes con IPS y restricciones activas.
-- 3.2.1: eventos AT/EL y filtro de soportes FURAT/FUREL.
-- 1.2.1, 2.4.1, 2.5.1, 2.7.1, 3.1.3, 3.1.9, 3.3.1: matriz flexible con ejemplo.
+- 3.2.1: eventos AT/EL, investigaciones cargadas por el colaborador y filtro de
+  soportes FURAT/FUREL.
+- 3.2.2: investigación de AT/EL/incidente con causas, acciones, COPASST y
+  cálculo de oportunidad frente a los 15 días de la Resolución 1401 de 2007.
+- 3.3.1: número de trabajadores del cuadro de turnos, AT de 3.2.1 e
+  investigaciones, con la fórmula `(AT / trabajadores) × 100` del artículo 30 de
+  la Resolución 0312 de 2019.
+- 4.1.1: resumen de la matriz GTC 45 y siembra de la metodología desde los
+  peligros, niveles y controles reales.
+- 7.1.3: acciones de mejora tomadas de las investigaciones AT/EL.
+- 1.2.1, 2.4.1, 2.5.1, 2.7.1, 3.1.3, 3.1.9: matriz flexible con ejemplo.
 - PDF por fila: carga real a `sst-evidence`, apertura y persistencia tras
   recargar.
 - Tablero SST: navegación por dominios (Dirección, Riesgos, Personas, Salud,

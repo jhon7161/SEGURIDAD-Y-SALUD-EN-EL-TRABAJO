@@ -180,6 +180,15 @@ interface RecordForm {
   status: SstManagementRecordStatus;
   progress: number;
   signed_date: string;
+  event_type: string;
+  arl_report_number: string;
+  investigation_date: string;
+  severity: string;
+  lost_days: string;
+  diagnosis: string;
+  causes: string;
+  actions: string;
+  copasst: string;
   file: File | null;
 }
 
@@ -200,6 +209,15 @@ function emptyForm(
     status: 'planned',
     progress: 0,
     signed_date: '',
+    event_type: recordType === 'atel' ? 'AT' : '',
+    arl_report_number: '',
+    investigation_date: '',
+    severity: '',
+    lost_days: '',
+    diagnosis: '',
+    causes: '',
+    actions: '',
+    copasst: '',
     file: null,
   };
 }
@@ -279,7 +297,10 @@ export function TenantSstManagementPage() {
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) &&
     !context?.read_only;
-  const standards = assessment?.items ?? [];
+  const standards = useMemo(
+    () => assessment?.items ?? [],
+    [assessment?.items],
+  );
   const employees = (employeesData?.items ?? []).filter(
     (employee) =>
       employee.employment_status !== 'terminated' &&
@@ -333,11 +354,15 @@ export function TenantSstManagementPage() {
       filterType ||
       (filterStandard ? typeForStandard(filterStandard) : 'capacitacion')
     ) as SstManagementRecordType;
-    const codes = standardCodes
+    const baseCodes = standardCodes
       ? standardCodes
       : filterStandard
         ? [filterStandard]
         : TYPE_META[type]?.codes ?? [];
+    const codes =
+      type === 'atel'
+        ? Array.from(new Set([...baseCodes, '3.2.1', '3.2.2']))
+        : baseCodes;
     const nextForm = emptyForm(type, codes);
     if (prefill?.title) nextForm.title = prefill.title;
     if (prefill?.description) nextForm.description = prefill.description;
@@ -348,6 +373,15 @@ export function TenantSstManagementPage() {
   }
 
   function openEdit(record: SstManagementRecord) {
+    const metadata = record.metadata ?? {};
+    const metaText = (key: string) =>
+      typeof metadata[key] === 'string' ? (metadata[key] as string) : '';
+    const metaNumber = (key: string) =>
+      typeof metadata[key] === 'number'
+        ? String(metadata[key])
+        : typeof metadata[key] === 'string'
+          ? (metadata[key] as string)
+          : '';
     setEditing(record);
     setForm({
       record_type: record.record_type,
@@ -362,6 +396,17 @@ export function TenantSstManagementPage() {
       status: record.status,
       progress: record.progress,
       signed_date: record.signed_date ?? '',
+      event_type:
+        metaText('event_type') ||
+        (record.record_type === 'atel' ? 'AT' : ''),
+      arl_report_number: metaText('arl_report_number'),
+      investigation_date: metaText('investigation_date'),
+      severity: metaText('severity'),
+      lost_days: metaNumber('lost_days'),
+      diagnosis: metaText('diagnosis'),
+      causes: metaText('causes'),
+      actions: metaText('actions'),
+      copasst: metaText('copasst'),
       file: null,
     });
     setError(null);
@@ -378,15 +423,23 @@ export function TenantSstManagementPage() {
   }
 
   function changeType(nextType: SstManagementRecordType) {
-    setForm((prev) => ({
-      ...prev,
-      record_type: nextType,
-      standard_codes: editing
+    setForm((prev) => {
+      const baseCodes = editing
         ? prev.standard_codes
         : filterStandard
           ? [filterStandard]
-          : TYPE_META[nextType].codes,
-    }));
+          : TYPE_META[nextType].codes;
+      return {
+        ...prev,
+        record_type: nextType,
+        standard_codes:
+          nextType === 'atel'
+            ? Array.from(new Set([...baseCodes, '3.2.1', '3.2.2']))
+            : baseCodes,
+        event_type:
+          nextType === 'atel' && !prev.event_type ? 'AT' : prev.event_type,
+      };
+    });
   }
 
   async function uploadEvidence(file: File): Promise<string> {
@@ -420,6 +473,21 @@ export function TenantSstManagementPage() {
         evidencePath = await uploadEvidence(form.file);
         evidenceName = form.file.name;
       }
+      const investigationMetadata =
+        form.record_type === 'atel'
+          ? {
+              ...(editing?.metadata ?? {}),
+              event_type: form.event_type || 'AT',
+              arl_report_number: form.arl_report_number.trim(),
+              investigation_date: form.investigation_date || null,
+              severity: form.severity.trim(),
+              lost_days: form.lost_days === '' ? 0 : Number(form.lost_days),
+              diagnosis: form.diagnosis.trim(),
+              causes: form.causes.trim(),
+              actions: form.actions.trim(),
+              copasst: form.copasst,
+            }
+          : undefined;
       const body = {
         record_type: form.record_type,
         standard_codes: form.standard_codes,
@@ -435,6 +503,7 @@ export function TenantSstManagementPage() {
         evidence_path: evidencePath,
         evidence_name: evidenceName,
         signed_date: form.signed_date || null,
+        ...(investigationMetadata ? { metadata: investigationMetadata } : {}),
       };
       if (editing) {
         await updateRecord({ id: editing.id, body }).unwrap();
@@ -861,7 +930,11 @@ export function TenantSstManagementPage() {
               </select>
             </label>
             <label className="field">
-              <span>Responsable (colaborador)</span>
+              <span>
+                {form.record_type === 'atel'
+                  ? 'Trabajador afectado (colaborador)'
+                  : 'Responsable (colaborador)'}
+              </span>
               <select
                 className="input"
                 value={form.responsible_employee_id}
@@ -976,6 +1049,172 @@ export function TenantSstManagementPage() {
               </span>
             </label>
           </div>
+          {form.record_type === 'atel' && (
+            <div className="form-section atel-investigation-form">
+              <div className="form-section-heading">
+                <div>
+                  <span className="module-chip">SST · AT/EL</span>
+                  <h4>Datos de la investigación del evento</h4>
+                  <p>
+                    Registra el trabajador afectado, las causas, las acciones y
+                    la participación del COPASST. Este registro alimenta
+                    automáticamente los estándares 3.2.1 y 3.2.2 y queda
+                    disponible para consulta en la matriz.
+                  </p>
+                </div>
+              </div>
+              <div className="form-grid form-grid--two">
+                <label className="field">
+                  <span>Tipo de evento *</span>
+                  <select
+                    className="input"
+                    value={form.event_type}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        event_type: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="AT">Accidente de trabajo (AT)</option>
+                    <option value="EL">Enfermedad laboral (EL)</option>
+                    <option value="Incidente">Incidente / casi accidente</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Número de reporte a la ARL</span>
+                  <input
+                    className="input"
+                    value={form.arl_report_number}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        arl_report_number: event.target.value,
+                      }))
+                    }
+                    placeholder="Ej. ARL-2026-0142"
+                  />
+                </label>
+                <label className="field">
+                  <span>Fecha de la investigación</span>
+                  <input
+                    className="input"
+                    type="date"
+                    value={form.investigation_date}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        investigation_date: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="field">
+                  <span>Severidad</span>
+                  <select
+                    className="input"
+                    value={form.severity}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        severity: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">Sin clasificar</option>
+                    <option value="Sin lesión">Sin lesión</option>
+                    <option value="Leve">Leve</option>
+                    <option value="Grave">Grave</option>
+                    <option value="Muy grave">Muy grave</option>
+                    <option value="Mortal">Mortal</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Días perdidos</span>
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    value={form.lost_days}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        lost_days: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="field">
+                  <span>Participación del COPASST</span>
+                  <select
+                    className="input"
+                    value={form.copasst}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        copasst: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">Sin registrar</option>
+                    <option value="Sí">Sí</option>
+                    <option value="Parcial">Parcial</option>
+                    <option value="No">No</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Diagnóstico o lesión</span>
+                  <input
+                    className="input"
+                    value={form.diagnosis}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        diagnosis: event.target.value,
+                      }))
+                    }
+                    placeholder="Ej. Lumbalgia ocupacional o contusión de rodilla"
+                  />
+                </label>
+              </div>
+              <label className="field">
+                <span>Causas del evento</span>
+                <textarea
+                  className="input"
+                  rows={3}
+                  value={form.causes}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      causes: event.target.value,
+                    }))
+                  }
+                  placeholder="Describe las causas inmediatas y básicas: condiciones, actos inseguros y fallas del sistema de gestión."
+                />
+              </label>
+              <label className="field">
+                <span>Acciones de mejora</span>
+                <textarea
+                  className="input"
+                  rows={3}
+                  value={form.actions}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      actions: event.target.value,
+                    }))
+                  }
+                  placeholder="Define controles, responsables y fechas de cierre."
+                />
+              </label>
+              <p className="form-note">
+                Resolución 1401 de 2007: reporta el evento a la ARL dentro de
+                los 2 días hábiles siguientes y realiza la investigación dentro
+                de los 15 días calendario. Adjunta el informe firmado y la
+                participación del COPASST.
+              </p>
+            </div>
+          )}
           <label className="field">
             <span>Descripción y resultados</span>
             <textarea

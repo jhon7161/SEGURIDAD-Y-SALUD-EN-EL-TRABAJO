@@ -277,4 +277,69 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
     );
     expect(item).toMatchObject({ status: 'non_compliant', source: 'auto' });
   });
+
+  it('registra una investigación AT/EL con metadatos y la expone por estándar', async () => {
+    const created = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/sst/management-records',
+      201,
+      {
+        token: adminToken,
+        body: {
+          record_type: 'atel',
+          standard_codes: ['3.2.1', '3.2.2'],
+          title: `Investigación AT ${suffix}`,
+          description: 'Caída en área administrativa con lesión leve.',
+          site_id: h.tenantA.siteId,
+          responsible_employee_id: employeeId,
+          start_date: dateOffset(-5),
+          due_date: dateOffset(10),
+          status: 'completed',
+          progress: 100,
+          signed_date: dateOffset(-1),
+          metadata: {
+            event_type: 'AT',
+            arl_report_number: `ARL-${suffix}`,
+            causes: 'Piso húmedo sin señalización.',
+            actions: 'Señalizar y ajustar la rutina de limpieza.',
+            copasst: 'Sí',
+            investigation_date: dateOffset(-2),
+            severity: 'Leve',
+            lost_days: 3,
+          },
+        },
+      },
+    );
+
+    const list = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/sst/management-records?record_type=atel&standard_code=3.2.2',
+      200,
+      { token: adminToken },
+    );
+    expect(list.body.items).toHaveLength(1);
+    expect(list.body.items[0]).toMatchObject({
+      id: created.body.id,
+      record_type: 'atel',
+      standard_codes: ['3.2.1', '3.2.2'],
+      employee_name: expect.stringContaining('Marta'),
+      metadata: {
+        event_type: 'AT',
+        arl_report_number: `ARL-${suffix}`,
+        copasst: 'Sí',
+        severity: 'Leve',
+        lost_days: 3,
+      },
+    });
+
+    await expectStatus(
+      h,
+      'DELETE',
+      `/v1/tenant/sst/management-records/${created.body.id}`,
+      200,
+      { token: adminToken },
+    );
+  });
 });

@@ -3,12 +3,18 @@ import { Alert } from '../../../../components/Alert';
 import { OpenFileButton } from '../../OpenFileButton';
 import { formatDate } from '../../../../lib/format';
 import {
+  useGetSstManagementRecordsQuery,
   useGetSstStandardEvidenceQuery,
+  type SstMatrixRow,
   type SstStandardEvidence,
 } from '../../../api/tenantApi';
 import { StandardMatrixRecord } from '../StandardMatrixRecord';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { getStandardMatrixTemplate } from '../standardMatrixTemplates';
+import {
+  AtelInvestigationsPanel,
+  buildAtelReportRows,
+} from './AtelInvestigationsPanel';
 
 function evidenceKind(item: SstStandardEvidence): 'FURAT' | 'FUREL' | 'Otro' {
   const text = `${item.title} ${item.notes ?? ''} ${item.file_name ?? ''}`.toLowerCase();
@@ -24,6 +30,10 @@ export function Standard321Accidents({
 }: StandardComponentProps) {
   const template = getStandardMatrixTemplate('3.2.1');
   const { data, isLoading, isError } = useGetSstStandardEvidenceQuery({
+    standard_code: '3.2.1',
+  });
+  const { data: investigationData } = useGetSstManagementRecordsQuery({
+    record_type: 'atel',
     standard_code: '3.2.1',
   });
   const [search, setSearch] = useState('');
@@ -46,31 +56,38 @@ export function Standard321Accidents({
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
   }, [data?.items, kindFilter, search]);
 
-  const seedRows = useMemo(
+  const investigationRecords = useMemo(
     () =>
-      (data?.items ?? [])
-        .filter((item) => evidenceKind(item) !== 'Otro')
-        .sort((a, b) => b.created_at.localeCompare(a.created_at))
-        .map((item) => {
-          const kind = evidenceKind(item);
-          const eventDate = item.signed_date ?? item.created_at.slice(0, 10);
-          return {
-            id: `evidence-${item.id}`,
-            source_ref: `evidence:${item.id}`,
-            cells: {
-              event_date: eventDate,
-              event_type: kind === 'FURAT' ? 'AT' : 'EL',
-              worker: item.entity_name ?? 'Trabajador',
-              report_date: item.created_at.slice(0, 10),
-              arl_report_number: item.notes ?? '',
-              furat_reference: kind === 'FURAT' ? item.title : '',
-              furel_reference: kind === 'FUREL' ? item.title : '',
-              notes: `${item.title}${item.notes ? ` · ${item.notes}` : ''}`,
-            },
-          };
-        }),
-    [data?.items],
+      (investigationData?.items ?? []).filter((record) =>
+        record.standard_codes.includes('3.2.1'),
+      ),
+    [investigationData?.items],
   );
+
+  const seedRows = useMemo<SstMatrixRow[]>(() => {
+    const evidenceRows: SstMatrixRow[] = (data?.items ?? [])
+      .filter((item) => evidenceKind(item) !== 'Otro')
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((item) => {
+        const kind = evidenceKind(item);
+        const eventDate = item.signed_date ?? item.created_at.slice(0, 10);
+        return {
+          id: `evidence-${item.id}`,
+          source_ref: `evidence:${item.id}`,
+          cells: {
+            event_date: eventDate,
+            event_type: kind === 'FURAT' ? 'AT' : 'EL',
+            worker: item.entity_name ?? 'Trabajador',
+            report_date: item.created_at.slice(0, 10),
+            arl_report_number: item.notes ?? '',
+            furat_reference: kind === 'FURAT' ? item.title : '',
+            furel_reference: kind === 'FUREL' ? item.title : '',
+            notes: `${item.title}${item.notes ? ` · ${item.notes}` : ''}`,
+          },
+        };
+      });
+    return [...buildAtelReportRows(investigationRecords), ...evidenceRows];
+  }, [data?.items, investigationRecords]);
 
   if (!template) return null;
 
@@ -170,9 +187,10 @@ export function Standard321Accidents({
       canManage={canManage}
       onChanged={onChanged}
       template={template}
+      headerContent={<AtelInvestigationsPanel standardCode="3.2.1" />}
       footerContent={footerContent}
       seedRows={seedRows}
-      seedLabel="los soportes FURAT/FUREL"
+      seedLabel="los soportes FURAT/FUREL y las investigaciones AT/EL"
     />
   );
 }

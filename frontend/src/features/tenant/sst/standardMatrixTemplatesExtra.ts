@@ -1,4 +1,5 @@
 import type { StandardMatrixTemplate } from './standardMatrixTemplates';
+import { INDICATOR_CATALOG } from './indicatorCatalog';
 
 export const EXTRA_MATRIX_TEMPLATES: StandardMatrixTemplate[] = [
   {
@@ -241,7 +242,7 @@ export const EXTRA_MATRIX_TEMPLATES: StandardMatrixTemplate[] = [
       {"key":"actions","label":"Acciones","type":"textarea","width":260},
       {"key":"copasst","label":"COPASST","type":"select","width":120,"options":["Sí","No","Parcial"]},
       {"key":"responsible","label":"Responsable","type":"text","width":180},
-      {"key":"status","label":"Estado","type":"select","width":130,"options":["Abierta","En ejecución","Cerrada"]},
+      {"key":"status","label":"Estado","type":"select","width":130,"options":["Abierta","En ejecución","Cerrada","Cancelada"]},
       {"key":"evidence","label":"Evidencia","type":"text","width":220},
     ],
     exampleRows: [
@@ -267,33 +268,33 @@ export const EXTRA_MATRIX_TEMPLATES: StandardMatrixTemplate[] = [
   {
     code: "3.3.2",
     title: "Medición de la severidad de accidentalidad",
-    description: "Matriz de severidad con días perdidos, horas hombre y fórmula automática.",
+    description: "Matriz de severidad con días perdidos, número de trabajadores y fórmula del artículo 30 de la Resolución 0312 de 2019.",
     columns: [
       {"key":"period","label":"Periodo","type":"text","width":140},
       {"key":"lost_days","label":"Días perdidos","type":"number","width":120},
-      {"key":"work_hours","label":"Horas hombre trabajadas","type":"number","width":170},
-      {"key":"result","label":"Índice de severidad","type":"formula","width":160,"formula":"({lost_days} / {work_hours}) * 200000"},
+      {"key":"workers","label":"Número de trabajadores","type":"number","width":170},
+      {"key":"result","label":"Índice de severidad","type":"formula","width":160,"formula":"({lost_days} / {workers}) * 100"},
       {"key":"goal","label":"Meta","type":"number","width":100},
       {"key":"analysis","label":"Análisis","type":"textarea","width":260},
     ],
     exampleRows: [
-      {"period":"Enero 2026","lost_days":3,"work_hours":18000,"goal":50,"analysis":"Tres días perdidos por un accidente leve"},
+      {"period":"Enero 2026","lost_days":3,"workers":25,"goal":50,"analysis":"Tres días perdidos por un accidente leve"},
     ],
   },
   {
     code: "3.3.3",
     title: "Medición de la mortalidad por accidentes de trabajo",
-    description: "Matriz de mortalidad con número de muertes, horas hombre y fórmula automática.",
+    description: "Matriz de proporción de accidentes mortales con fórmula del artículo 30 de la Resolución 0312 de 2019.",
     columns: [
       {"key":"period","label":"Periodo","type":"text","width":140},
-      {"key":"deaths","label":"Muertes","type":"number","width":100},
-      {"key":"work_hours","label":"Horas hombre trabajadas","type":"number","width":170},
-      {"key":"result","label":"Tasa de mortalidad","type":"formula","width":160,"formula":"({deaths} / {work_hours}) * 200000"},
+      {"key":"deaths","label":"AT mortales","type":"number","width":120},
+      {"key":"total_accidents","label":"Total de AT","type":"number","width":130},
+      {"key":"result","label":"Proporción de AT mortales (%)","type":"formula","width":190,"formula":"({deaths} / {total_accidents}) * 100"},
       {"key":"goal","label":"Meta","type":"number","width":100},
       {"key":"analysis","label":"Análisis","type":"textarea","width":260},
     ],
     exampleRows: [
-      {"period":"2026","deaths":0,"work_hours":220000,"goal":0,"analysis":"Sin muertes reportadas en el periodo"},
+      {"period":"2026","deaths":0,"total_accidents":1,"goal":0,"analysis":"Sin muertes reportadas en el periodo"},
     ],
   },
   {
@@ -544,18 +545,25 @@ export const EXTRA_MATRIX_TEMPLATES: StandardMatrixTemplate[] = [
     title: "Definición de indicadores del SG-SST",
     description: "Matriz de indicadores, fórmula, meta, periodo, resultado y responsable.",
     columns: [
-      {"key":"indicator","label":"Indicador","type":"text","width":180},
-      {"key":"formula","label":"Fórmula","type":"text","width":220},
+      {"key":"indicator","label":"Indicador","type":"text","width":220},
+      {"key":"type","label":"Tipo","type":"select","width":120,"options":["Norma","Proceso","Propio"]},
+      {"key":"formula","label":"Fórmula","type":"text","width":240},
       {"key":"goal","label":"Meta","type":"number","width":100},
       {"key":"period","label":"Periodo","type":"text","width":120},
       {"key":"result","label":"Resultado","type":"number","width":110},
       {"key":"analysis","label":"Análisis","type":"textarea","width":260},
       {"key":"responsible","label":"Responsable","type":"text","width":180},
     ],
-    exampleRows: [
-      {"indicator":"Frecuencia de accidentalidad","formula":"(AT / horas hombre) * 200000","goal":5,"period":"2026","result":0,"analysis":"Sin accidentes en el periodo","responsible":"SST"},
-      {"indicator":"Cobertura de capacitación","formula":"(capacitados / total) * 100","goal":90,"period":"2026","result":0,"analysis":"En ejecución","responsible":"Talento Humano"},
-    ],
+    exampleRows: INDICATOR_CATALOG.map((item) => ({
+      indicator: item.indicator,
+      type: item.type,
+      formula: item.formula,
+      goal: item.goal,
+      period: item.period,
+      result: item.result,
+      analysis: item.analysis,
+      responsible: item.responsible,
+    })),
   },
   {
     code: "6.1.2",

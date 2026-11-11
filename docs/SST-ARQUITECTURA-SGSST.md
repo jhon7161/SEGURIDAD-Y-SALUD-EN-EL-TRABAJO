@@ -112,6 +112,30 @@ recomendaciones activas. Cada programa permite seguimiento, próxima evaluación
 hallazgos, restricciones y PDF de evidencia sin crear una lista paralela de
 trabajadores. Ver `docs/SST-SVE.md`.
 
+El estándar **6.1.1** precarga los indicadores de norma y de proceso, con
+fórmula, meta, periodo, resultado, análisis y responsable. Las fórmulas de
+frecuencia, severidad y mortalidad siguen el artículo 30 de la Resolución 0312
+de 2019 y se calculan sobre el número de trabajadores. Se pueden editar o
+agregar indicadores propios. Ver `docs/SST-INDICADORES.md`.
+
+Las investigaciones de **AT/EL e incidentes** se cargan desde
+**Planes y mejora → AT/EL** con el trabajador afectado, el reporte a la ARL, las
+causas, las acciones y la participación del COPASST. El mismo registro se ve en
+los estándares **3.2.1** y **3.2.2**, alimenta sus matrices y conserva el
+informe firmado como evidencia descargable.
+
+El estándar **4.1.1** muestra el resumen real de la matriz **GTC 45** (peligros,
+niveles, controles y exposiciones de trabajadores) y siembra los pasos de la
+metodología con esos datos, sin crear una metodología desde cero. El estándar
+**7.1.3** toma las acciones de mejora de esas investigaciones y las lleva a la
+matriz de acciones, con causa, responsable y verificación de eficacia.
+
+El estándar **1.1.5** incorpora automáticamente a los trabajadores de alto riesgo
+desde la actividad, el riesgo y la GTC 45. El módulo **EMO** muestra el programa
+semestral de esos trabajadores y permite programar el examen periódico cada 6
+meses. El estándar **1.2.1** presenta el programa de capacitación como tablero
+por estados, con tema, fecha, responsable y PDF por fila.
+
 La vista **Exámenes EMO** muestra por trabajador el informe de la IPS y el PDF
 de recomendaciones generado por SST. Ambos se pueden adjuntar, reemplazar y
 abrir desde la columna **Documentos** de la fila del examen y desde la tabla de
@@ -148,10 +172,13 @@ o siguiente y, al volver, el mapa conserva filtros y posición. El tablero muest
 los cuatro ciclos con su avance y enlaza al mapa, sin duplicar componentes.
 
 Las matrices de los estándares se alimentan de los datos existentes: comités y
-licencia SST en 1.1.2; perfiles de cargo y profesiograma en 3.1.3; FURAT/FUREL en
-3.2.1; horas del cuadro de turnos y AT en 3.3.1; GTC 45 y participación de los
-comités en 4.1.2; mediciones de Higiene ocupacional en 4.1.4; y el informe de
-rendición de cuentas en 2.6.1. Así el encargado del SG-SST verifica y rinde
+licencia SST en 1.1.2; perfiles de cargo y profesiograma en 3.1.3; FURAT/FUREL e
+investigaciones AT/EL en 3.2.1 y 3.2.2; número de trabajadores del cuadro de
+turnos y AT en 3.3.1; GTC 45 y participación de los comités en 4.1.2; metodología
+y peligros reales de GTC 45 en 4.1.1; mediciones de Higiene ocupacional en 4.1.4;
+plan y simulacros en 5.1.1; brigadas e integrantes en 5.1.2; indicadores de norma
+y proceso en 6.1.1; acciones de mejora de investigaciones en 7.1.3; y el informe
+de rendición de cuentas en 2.6.1. Así el encargado del SG-SST verifica y rinde
 cuentas sin crear matrices desde cero.
 
 Las rutas antiguas se conservan como redirecciones para no romper enlaces:

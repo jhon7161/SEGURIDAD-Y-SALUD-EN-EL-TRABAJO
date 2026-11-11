@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
+import { formatDateOnly } from '../../lib/format';
 import { Modal } from '../../components/Modal';
 import { Alert } from '../../components/Alert';
 import {
@@ -11,10 +13,12 @@ import {
   useGetEmoExamsQuery,
   useGetEmoRecommendationsQuery,
   useGetEmployeesQuery,
+  useGetSstHighRiskCandidatesQuery,
   useGetSstStandardEvidenceQuery,
   useGetTenantSitesQuery,
   useUpdateEmoExamMutation,
   type EmoExam,
+  type SstHighRiskCandidate,
 } from '../api/tenantApi';
 import { OpenFileButton } from './OpenFileButton';
 
@@ -54,6 +58,16 @@ const RECOMMENDATION_STATUS: Record<string, string> = {
   expired: 'Vencida',
   lifted: 'Levantada',
 };
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function addMonthsIso(value: string, months = 6): string {
+  const base = new Date(`${value}T00:00:00`);
+  base.setMonth(base.getMonth() + months);
+  return base.toISOString().slice(0, 10);
+}
 
 const emptyExam = {
   employee_id: '',
@@ -103,6 +117,9 @@ export function TenantEmoPage() {
     [filters],
   );
   const { data: examsData, isError } = useGetEmoExamsQuery(examArgs);
+  const { data: allExamsData, refetch: refetchAllExams } =
+    useGetEmoExamsQuery({});
+  const { data: highRiskData } = useGetSstHighRiskCandidatesQuery();
   const { data: sitesData } = useGetTenantSitesQuery();
   const { data: recommendationsData } = useGetEmoRecommendationsQuery({
     status: recommendationStatus || undefined,
@@ -137,6 +154,8 @@ export function TenantEmoPage() {
     max_risk_level: '',
   });
   const [error, setError] = useState<string | null>(null);
+  const [highRiskNotice, setHighRiskNotice] = useState<string | null>(null);
+  const [programmingHighRisk, setProgrammingHighRisk] = useState(false);
   const [custodyOpen, setCustodyOpen] = useState(false);
   const [custodyForm, setCustodyForm] = useState({
     entity_name: '',
@@ -180,6 +199,59 @@ export function TenantEmoPage() {
     }),
     [exams, recommendations],
   );
+
+  const highRiskRows = useMemo(() => {
+    const allExams = allExamsData?.items ?? [];
+    const seen = new Set<string>();
+    return (highRiskData?.items ?? [])
+      .filter((candidate) => {
+        if (seen.has(candidate.employee_id)) return false;
+        seen.add(candidate.employee_id);
+        return true;
+      })
+      .map((candidate: SstHighRiskCandidate) => {
+        const employeeExams = allExams.filter(
+          (exam) => exam.employee_id === candidate.employee_id,
+        );
+        const latestPerformed =
+          employeeExams
+            .filter((exam) => exam.performed_date)
+            .sort((a, b) =>
+              (b.performed_date ?? '').localeCompare(a.performed_date ?? ''),
+            )[0] ?? null;
+        const pendingExam =
+          employeeExams
+            .filter(
+              (exam) =>
+                ['pending', 'scheduled'].includes(exam.status) &&
+                exam.scheduled_date,
+            )
+            .sort((a, b) =>
+              (a.scheduled_date ?? '').localeCompare(b.scheduled_date ?? ''),
+            )[0] ?? null;
+        const currentDate = todayIso();
+        const dueDate =
+          pendingExam?.scheduled_date ??
+          (latestPerformed?.performed_date
+            ? addMonthsIso(latestPerformed.performed_date, 6)
+            : currentDate);
+        const covered =
+          Boolean(
+            pendingExam && (pendingExam.scheduled_date ?? '') >= currentDate,
+          ) ||
+          Boolean(latestPerformed && dueDate >= currentDate);
+        return {
+          candidate,
+          latestPerformed,
+          pendingExam,
+          dueDate,
+          covered,
+        };
+      })
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  }, [allExamsData?.items, highRiskData?.items]);
+
+  const pendingHighRisk = highRiskRows.filter((row) => !row.covered);
 
   async function uploadPdf(employeeId: string, file: File): Promise<string> {
     const signed = await createUploadUrl({
@@ -233,6 +305,37 @@ export function TenantEmoPage() {
       setCustodyError(
         queryErrorMessage(err, 'No se pudo cargar el documento de custodia.'),
       );
+    }
+  }
+
+  async function programHighRisk(rows: typeof highRiskRows) {
+    if (!canManage || rows.length === 0) return;
+    setProgrammingHighRisk(true);
+    setError(null);
+    setHighRiskNotice(null);
+    try {
+      for (const row of rows) {
+        const scheduledDate =
+          row.dueDate < todayIso() ? todayIso() : row.dueDate;
+        await createExam({
+          employee_id: row.candidate.employee_id,
+          exam_type: 'periodica',
+          status: 'scheduled',
+          scheduled_date: scheduledDate,
+          next_exam_date: addMonthsIso(scheduledDate, 6),
+          notes: `Programa semestral de alto riesgo: ${row.candidate.critical_activity_name} (riesgo ${row.candidate.risk_level}). Generado desde EMO.`,
+        }).unwrap();
+      }
+      await refetchAllExams();
+      setHighRiskNotice(
+        `Se programaron ${rows.length} EMO semestral(es) para trabajadores de alto riesgo.`,
+      );
+    } catch (err) {
+      setError(
+        queryErrorMessage(err, 'No se pudo programar el EMO semestral.'),
+      );
+    } finally {
+      setProgrammingHighRisk(false);
     }
   }
 
@@ -624,6 +727,122 @@ export function TenantEmoPage() {
           <strong className="stat-value">{summary.activeRecommendations}</strong>
         </article>
       </div>
+
+      {highRiskRows.length > 0 && (
+        <div className="form-section high-risk-emo">
+          <div className="form-section-heading">
+            <div>
+              <span className="module-chip">SST · Alto riesgo</span>
+              <h3>Programa semestral de trabajadores de alto riesgo</h3>
+              <p>
+                Los trabajadores se detectan automáticamente desde el estándar
+                1.1.5, la actividad crítica y la matriz GTC 45. El EMO periódico
+                se programa cada 6 meses.
+              </p>
+            </div>
+            <div className="row-actions">
+              <Link
+                to="/app/sst/cumplimiento/estandares/1.1.5?tab=registro"
+                className="button button--ghost button--small"
+              >
+                Abrir 1.1.5
+              </Link>
+              {canManage && pendingHighRisk.length > 0 && (
+                <button
+                  type="button"
+                  className="button button--primary button--small"
+                  disabled={programmingHighRisk}
+                  onClick={() => void programHighRisk(pendingHighRisk)}
+                >
+                  {programmingHighRisk
+                    ? 'Programando…'
+                    : `Programar pendientes (${pendingHighRisk.length})`}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {highRiskNotice && (
+            <Alert tone="success" onClose={() => setHighRiskNotice(null)}>
+              {highRiskNotice}
+            </Alert>
+          )}
+
+          <div className="table-wrap" tabIndex={0}>
+            <table className="data-table data-table--wide">
+              <thead>
+                <tr>
+                  <th>Trabajador</th>
+                  <th>Actividad crítica</th>
+                  <th>Riesgo</th>
+                  <th>Último EMO</th>
+                  <th>Próximo EMO</th>
+                  <th>Estado</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {highRiskRows.map((row) => {
+                  const statusLabel = row.covered
+                    ? row.pendingExam
+                      ? 'Programado'
+                      : 'Vigente'
+                    : 'Requiere programación';
+                  return (
+                    <tr key={row.candidate.employee_id}>
+                      <td>
+                        <div className="table-primary">
+                          {row.candidate.employee_name}
+                        </div>
+                        <div className="table-secondary">
+                          {row.candidate.document_number}
+                        </div>
+                      </td>
+                      <td>{row.candidate.critical_activity_name}</td>
+                      <td>
+                        <span className="badge badge--sst">
+                          Riesgo {row.candidate.risk_level}
+                        </span>
+                      </td>
+                      <td>
+                        {formatDateOnly(
+                          row.latestPerformed?.performed_date ?? null,
+                        )}
+                      </td>
+                      <td>{formatDateOnly(row.dueDate)}</td>
+                      <td>
+                        <span
+                          className={
+                            row.covered
+                              ? 'badge badge--self-compliant'
+                              : 'badge badge--self-partial'
+                          }
+                        >
+                          {statusLabel}
+                        </span>
+                      </td>
+                      <td>
+                        {canManage && !row.covered ? (
+                          <button
+                            type="button"
+                            className="button button--primary button--small"
+                            disabled={programmingHighRisk}
+                            onClick={() => void programHighRisk([row])}
+                          >
+                            Programar semestral
+                          </button>
+                        ) : (
+                          <span className="table-secondary">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="form-section">
         <div className="form-section-heading">

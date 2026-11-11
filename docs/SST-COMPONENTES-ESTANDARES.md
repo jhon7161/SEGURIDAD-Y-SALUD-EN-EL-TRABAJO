@@ -100,10 +100,12 @@ Frontend:
 - `/app/sst/cumplimiento/autoevaluacion` y `/app/sst/cumplimiento/estandares`
   redirigen al Mapa PHVA.
 
-Las matrices de 1.1.2, 2.6.1, 3.1.3, 3.2.1, 3.3.1, 4.1.2 y 4.1.4 se alimentan
-de datos existentes (comités, licencia, profesiograma, EPP, FURAT/FUREL, cuadro
-de turnos, GTC 45 y mediciones de Higiene ocupacional). El usuario revisa, ajusta
-y guarda; no necesita crear la matriz desde cero.
+Las matrices de 1.1.2, 2.6.1, 3.1.3, 3.2.1, 3.2.2, 3.3.1, 4.1.1, 4.1.2 y 4.1.4
+se alimentan de datos existentes (comités, licencia, profesiograma, EPP,
+FURAT/FUREL, investigaciones AT/EL, cuadro de turnos, matriz GTC 45 y mediciones
+de Higiene ocupacional). El usuario revisa, ajusta y guarda; no necesita crear la
+matriz desde cero. En 3.3.1 la frecuencia se calcula con la fórmula del artículo
+30 de la Resolución 0312 de 2019: `(AT / número de trabajadores) × 100`.
 
 ## 4. Paquete Ministerio
 
@@ -166,12 +168,13 @@ Resultados de la última ejecución focalizada:
 
 - cobertura: **60/60** estándares, **60/60** componentes y **60/60** guías;
 - unitarias backend: **127/127**;
-- integración backend completa: **123/123**, incluidas las suites de componentes
+- integración backend completa: **124/124**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **64/64**, incluidos los escenarios de componentes, Mapa PHVA,
-  matrices alimentadas por datos existentes, rendición de cuentas, SVE, auditoría,
-  buscadores de personas y usuarios, y Axe sin violaciones `serious` o
-  `critical`;
+- E2E completa: **70/70**, incluidos los escenarios de componentes, Mapa PHVA,
+  matrices alimentadas por datos existentes, indicadores de la norma, alto riesgo,
+  EMO semestral, tablero de capacitación, investigaciones AT/EL, GTC 45, acciones
+  de mejora, rendición de cuentas, SVE, auditoría, buscadores de personas y
+  usuarios, y Axe sin violaciones `serious` o `critical`;
 - typecheck y build de backend y frontend correctos.
 
 ## 7. Decisión sobre tablas especializadas
@@ -232,8 +235,13 @@ Cambios principales:
 - 2.1.1: publicación de la política y acuse de recibo en `/app/sst/direccion/politica`.
 - 3.1.1: tablero agregado sin listar trabajadores.
 - 3.1.4/3.1.6: exámenes por mes con IPS y restricciones desde EMO.
-- 1.2.1, 2.4.1, 2.5.1, 2.7.1, 3.1.3, 3.1.9, 3.2.1 y 3.3.1: matrices con
-  ejemplo editable.
+- 3.2.1/3.2.2: investigaciones AT/EL cargadas por el colaborador, con panel,
+  causas, acciones, COPASST y PDF descargable.
+- 4.1.1: metodología alimentada por la matriz GTC 45 real, con resumen de
+  peligros, niveles, controles y exposiciones de trabajadores.
+- 7.1.3: acciones de mejora tomadas de las investigaciones AT/EL.
+- 1.2.1, 2.4.1, 2.5.1, 2.7.1, 3.1.3, 3.1.9 y 3.3.1: matrices con ejemplo
+  editable.
 - Los demás estándares de seguimiento también tienen plantilla de matriz con
   ejemplo (`standardMatrixTemplatesExtra.ts`); en total son 49 plantillas.
 

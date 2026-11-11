@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAppSelector } from '../../app/hooks';
 import { Alert } from '../../components/Alert';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { queryErrorMessage } from '../../lib/api';
@@ -8,10 +10,14 @@ import {
 } from '../api/tenantApi';
 
 export function TenantPolicyPage() {
+  const context = useAppSelector((state) => state.auth.context);
   const { data, isLoading, isError, refetch } = useGetSstPolicyStateQuery();
   const [acknowledge, acknowledgeState] = useAcknowledgeSstPolicyMutation();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const canManage =
+    (context?.permissions.includes('sst.manage') ?? false) &&
+    !context?.read_only;
 
   const policy = data?.policy;
 
@@ -37,6 +43,22 @@ export function TenantPolicyPage() {
             Lee la política de seguridad y salud en el trabajo de tu empresa y
             registra tu acuse de recibo.
           </p>
+        </div>
+        <div className="row-actions">
+          {canManage && (
+            <Link
+              to="/app/sst/cumplimiento/estandares/2.1.1?tab=registro"
+              className="button button--primary button--small"
+            >
+              Volver a la vista del administrador
+            </Link>
+          )}
+          <Link
+            to="/app/sst"
+            className="button button--ghost button--small"
+          >
+            Volver al tablero SST
+          </Link>
         </div>
       </div>
 

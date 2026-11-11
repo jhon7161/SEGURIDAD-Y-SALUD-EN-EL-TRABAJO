@@ -9809,3 +9809,365 @@ h3 {
   font-size: 11px;
   font-weight: 700;
 }
+
+/* ==========================================================================
+   Estándares 5.1.1 y 5.1.2 · Plan y brigadas de emergencia
+   ========================================================================== */
+.emergency-standard-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.emergency-standard-summary > div {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.emergency-standard-summary strong {
+  display: block;
+}
+
+.emergency-standard-summary p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.emergency-standard-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.emergency-brigade-summary {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.emergency-brigade-summary__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.emergency-brigade-summary__item > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+/* ==========================================================================
+   Matrices: lectura amplia y estados con color
+   ========================================================================== */
+.flex-matrix__table {
+  font-size: 14px;
+}
+
+.flex-matrix__table thead th {
+  padding: 10px;
+  color: var(--brand);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  background: var(--surface-2);
+  border-top: 2px solid var(--brand);
+}
+
+.flex-matrix__table .flex-matrix__input {
+  min-height: 36px;
+  font-size: 14px;
+}
+
+.flex-matrix__table .flex-matrix__textarea {
+  min-height: 72px;
+  font-size: 14px;
+}
+
+.flex-matrix__cell {
+  padding: 5px;
+}
+
+.flex-matrix__table .flex-matrix__input--ok {
+  color: #146c43;
+  font-weight: 700;
+  background: #e8f7ef;
+  border-color: #7bc79a;
+}
+
+.flex-matrix__table .flex-matrix__input--warn {
+  color: #8a5a00;
+  font-weight: 700;
+  background: #fff6e5;
+  border-color: #e0b25e;
+}
+
+.flex-matrix__table .flex-matrix__input--info {
+  color: #1f4f9a;
+  font-weight: 700;
+  background: #e8f1ff;
+  border-color: #88aee8;
+}
+
+.flex-matrix__table .flex-matrix__input--danger {
+  color: #a12a2a;
+  font-weight: 700;
+  background: #fdecec;
+  border-color: #e59a9a;
+}
+
+/* ==========================================================================
+   Tablero del programa de capacitación
+   ========================================================================== */
+.training-board-wrap {
+  margin-bottom: 14px;
+}
+
+.training-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.training-board__column {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.training-board__column > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 800;
+}
+
+.training-board__column--info > header {
+  color: #1f4f9a;
+  background: #e8f1ff;
+}
+
+.training-board__column--ok > header {
+  color: #146c43;
+  background: #e8f7ef;
+}
+
+.training-board__column--warn > header {
+  color: #8a5a00;
+  background: #fff6e5;
+}
+
+.training-board__column--danger > header {
+  color: #a12a2a;
+  background: #fdecec;
+}
+
+.training-board__cards {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+
+.training-card {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.training-card__date {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.training-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.training-card__status--info {
+  color: #1f4f9a;
+  background: #e8f1ff;
+}
+
+.training-card__status--ok {
+  color: #146c43;
+  background: #e8f7ef;
+}
+
+.training-card__status--warn {
+  color: #8a5a00;
+  background: #fff6e5;
+}
+
+.training-card__status--danger {
+  color: #a12a2a;
+  background: #fdecec;
+}
+
+/* ==========================================================================
+   EMO: programa semestral de alto riesgo
+   ========================================================================== */
+.high-risk-emo {
+  border-left: 4px solid var(--brand);
+  background: var(--brand-soft);
+}
+
+.high-risk-emo .form-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* ==========================================================================
+   GTC 45 dentro de la metodología 4.1.1
+   ========================================================================== */
+.gtc45-panel {
+  display: grid;
+  gap: 10px;
+}
+
+.gtc45-summary {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  padding: 0;
+}
+
+.gtc45-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gtc45-level {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.gtc45-level strong {
+  font-size: 16px;
+}
+
+.gtc45-level--intolerable {
+  color: #8f1d1d;
+  background: #fdecec;
+}
+
+.gtc45-level--importante {
+  color: #a35400;
+  background: #fff3e2;
+}
+
+.gtc45-level--moderado {
+  color: #8a6a00;
+  background: #fffbe4;
+}
+
+.gtc45-level--tolerable {
+  color: #1f5b8a;
+  background: #eaf4fb;
+}
+
+.gtc45-level--aceptable {
+  color: #146c43;
+  background: #e8f7ef;
+}
+
+.gtc45-badge--intolerable {
+  color: #8f1d1d;
+  background: #fdecec;
+}
+
+.gtc45-badge--importante {
+  color: #a35400;
+  background: #fff3e2;
+}
+
+.gtc45-badge--moderado {
+  color: #7a5d00;
+  background: #fffbe4;
+}
+
+.gtc45-badge--tolerable {
+  color: #1f5b8a;
+  background: #eaf4fb;
+}
+
+.gtc45-badge--aceptable {
+  color: #146c43;
+  background: #e8f7ef;
+}
+
+.gtc45-table {
+  font-size: 14px;
+}
+
+/* ==========================================================================
+   Investigaciones AT/EL dentro de los estándares 3.2.1 y 3.2.2
+   ========================================================================== */
+.atel-investigations {
+  border-left: 4px solid var(--brand);
+  background: var(--brand-soft);
+}
+
+.atel-investigations .form-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.atel-investigations details summary {
+  color: var(--brand);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.atel-investigations details p {
+  margin: 6px 0 0;
+  line-height: 1.5;
+}
+
+.atel-investigation-form {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--brand);
+  border-radius: 12px;
+  background: var(--brand-soft);
+  padding: 12px;
+}
+
+.atel-investigation-form .form-section-heading h4 {
+  margin: 4px 0;
+}
+
+.atel-investigation-form .field {
+  margin-top: 8px;
+}

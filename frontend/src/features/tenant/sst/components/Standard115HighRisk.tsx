@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
 import { Modal } from '../../../../components/Modal';
@@ -181,6 +181,7 @@ export function Standard115HighRisk({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const autoAdded = useRef(false);
   const canEdit = canManage && workspace.can_edit;
 
   const catalog = activitiesData?.catalog ?? [];
@@ -202,6 +203,21 @@ export function Standard115HighRisk({
     setResponsibleName(textValue(payload.responsible_name));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspace.record?.updated_at]);
+
+  useEffect(() => {
+    if (autoAdded.current || !canEdit || !highRiskCandidatesData) return;
+    autoAdded.current = true;
+    const additions = buildAutomaticWorkers(
+      highRiskCandidatesData.items ?? [],
+      workers,
+    );
+    if (additions.length === 0) return;
+    setWorkers((current) => [...current, ...additions]);
+    setNotice(
+      `Se agregaron automáticamente ${additions.length} trabajador(es) de alto riesgo desde la actividad, el riesgo y la matriz GTC 45. Revisa y guarda el avance.`,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canEdit, highRiskCandidatesData, workers]);
 
   const filteredWorkers = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -275,12 +291,10 @@ export function Standard115HighRisk({
     currentWorkers: RiskWorker[],
   ): RiskWorker[] {
     const existing = new Set(
-      currentWorkers
-        .filter((worker) => !worker.end_date)
-        .map(
-          (worker) =>
-            `${worker.employee_id}|${worker.critical_activity_code}`,
-        ),
+      currentWorkers.map(
+        (worker) =>
+          `${worker.employee_id}|${worker.critical_activity_code}`,
+      ),
     );
     return candidates
       .filter(

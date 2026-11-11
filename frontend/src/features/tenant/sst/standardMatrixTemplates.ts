@@ -351,10 +351,15 @@ const TEMPLATES: StandardMatrixTemplate[] = [
     code: '3.3.1',
     title: 'Medición de la frecuencia de accidentalidad',
     description:
-      'Calcula el índice de frecuencia con horas hombre trabajadas y número de accidentes. El resultado se calcula automáticamente con la fórmula de la fila.',
+      'Calcula el índice de frecuencia con el número de trabajadores y el número de accidentes, conforme al artículo 30 de la Resolución 0312 de 2019. El resultado se calcula automáticamente con la fórmula de la fila.',
     columns: [
       { key: 'period', label: 'Periodo', type: 'text', width: 140 },
-      { key: 'work_hours', label: 'Horas hombre trabajadas', type: 'number', width: 170 },
+      {
+        key: 'workers',
+        label: 'Número de trabajadores',
+        type: 'number',
+        width: 170,
+      },
       { key: 'accidents', label: 'Número de AT', type: 'number', width: 130 },
       { key: 'goal', label: 'Meta', type: 'number', width: 110 },
       {
@@ -362,23 +367,23 @@ const TEMPLATES: StandardMatrixTemplate[] = [
         label: 'Índice de frecuencia',
         type: 'formula',
         width: 160,
-        formula: '({accidents} / {work_hours}) * 200000',
+        formula: '({accidents} / {workers}) * 100',
       },
       { key: 'analysis', label: 'Análisis', type: 'textarea', width: 260 },
     ],
     exampleRows: [
       {
         period: 'Enero 2026',
-        work_hours: 18000,
+        workers: 25,
         accidents: 1,
-        goal: 2,
+        goal: 5,
         analysis: 'Un accidente leve; se refuerza la inducción.',
       },
       {
         period: 'Febrero 2026',
-        work_hours: 18500,
+        workers: 26,
         accidents: 0,
-        goal: 2,
+        goal: 5,
         analysis: 'Sin accidentes reportados.',
       },
     ],

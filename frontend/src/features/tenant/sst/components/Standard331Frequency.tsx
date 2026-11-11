@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '../../../../components/Alert';
 import {
+  useGetSstManagementRecordsQuery,
   useGetSstMonthlyHoursQuery,
   useGetSstStandardEvidenceQuery,
   useGetSstStandardWorkspaceQuery,
@@ -74,6 +75,9 @@ export function Standard331Frequency({
   const { data: accidentEvidence } = useGetSstStandardEvidenceQuery({
     standard_code: '3.2.1',
   });
+  const { data: atelRecords } = useGetSstManagementRecordsQuery({
+    record_type: 'atel',
+  });
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -108,8 +112,11 @@ export function Standard331Frequency({
   const accidentsByMonth = useMemo(() => {
     const result: Record<string, number> = {};
     const seen = new Set<string>();
-    const add = (month: string, worker: string) => {
-      const key = `${month}:${worker}`;
+    const add = (date: string, worker: string) => {
+      if (!date) return;
+      const month = date.slice(0, 7);
+      const day = date.slice(0, 10);
+      const key = `${day}:${worker}`;
       if (seen.has(key)) return;
       seen.add(key);
       result[month] = (result[month] ?? 0) + 1;
@@ -118,7 +125,17 @@ export function Standard331Frequency({
       const text = `${item.title} ${item.notes ?? ''}`.toLowerCase();
       if (!text.includes('furat')) continue;
       const date = item.signed_date ?? item.created_at;
-      add(date.slice(0, 7), item.entity_name ?? item.id);
+      add(date, item.entity_name ?? item.id);
+    }
+    for (const record of atelRecords?.items ?? []) {
+      const eventType = String(record.metadata?.event_type ?? '').toLowerCase();
+      const text = `${record.title} ${record.description ?? ''}`.toLowerCase();
+      const isAccident =
+        eventType === 'at' ||
+        (!eventType && !/enfermedad|furel|incidente/.test(text));
+      if (!isAccident) continue;
+      const date = record.start_date ?? record.created_at;
+      add(date, record.employee_name ?? record.user_name ?? record.id);
     }
     const storedRows = accidentWorkspace?.record?.payload?.matrix_rows;
     if (Array.isArray(storedRows)) {
@@ -126,11 +143,15 @@ export function Standard331Frequency({
         if (String(row.cells.event_type ?? '') !== 'AT') continue;
         const date = String(row.cells.event_date ?? '');
         if (!date) continue;
-        add(date.slice(0, 7), String(row.cells.worker ?? row.id));
+        add(date, String(row.cells.worker ?? row.id));
       }
     }
     return result;
-  }, [accidentEvidence?.items, accidentWorkspace?.record?.payload]);
+  }, [
+    accidentEvidence?.items,
+    accidentWorkspace?.record?.payload,
+    atelRecords?.items,
+  ]);
 
   function loadExample() {
     if (!template) return;
@@ -156,10 +177,11 @@ export function Standard331Frequency({
       id: newMatrixRowId(),
       cells: {
         period: label,
+        workers,
         work_hours: hours,
         accidents,
-        goal: 2,
-        analysis: `Horas tomadas del cuadro de turnos: ${hours} h en ${workers} trabajador(es); AT reportados en 3.2.1: ${accidents}.`,
+        goal: 5,
+        analysis: `Trabajadores tomados del cuadro de turnos: ${workers}; AT reportados en 3.2.1: ${accidents}. Horas programadas de referencia: ${hours} h.`,
       },
       source_ref: `shifts:${month}`,
     };
@@ -172,6 +194,7 @@ export function Standard331Frequency({
                   ...row,
                   cells: {
                     ...row.cells,
+                    workers,
                     work_hours: hours,
                     accidents,
                     analysis: newRow.cells.analysis,
@@ -184,18 +207,21 @@ export function Standard331Frequency({
     setDirty(true);
     setNotice(
       existing >= 0
-        ? 'Horas y accidentes del mes actualizados en la fila existente.'
-        : 'Fila agregada con las horas del cuadro de turnos y los AT de 3.2.1.',
+        ? 'Trabajadores y accidentes del mes actualizados en la fila existente.'
+        : 'Fila agregada con los trabajadores del cuadro de turnos y los AT de 3.2.1.',
     );
   }
 
   function loadYearRows() {
     if (!yearHours) return;
     const monthsWithData = yearHours.months.filter(
-      (item) => item.total_hours > 0 || (accidentsByMonth[item.month] ?? 0) > 0,
+      (item) =>
+        item.workers > 0 ||
+        item.total_hours > 0 ||
+        (accidentsByMonth[item.month] ?? 0) > 0,
     );
     if (monthsWithData.length === 0) {
-      setNotice('No hay horas de turnos ni AT reportados para el año.');
+      setNotice('No hay trabajadores de turnos ni AT reportados para el año.');
       return;
     }
     const newRows = monthsWithData.map((item) => ({
@@ -203,10 +229,11 @@ export function Standard331Frequency({
       source_ref: `shifts:${item.month}`,
       cells: {
         period: monthLabel(item.month),
+        workers: item.workers,
         work_hours: item.total_hours,
         accidents: accidentsByMonth[item.month] ?? 0,
-        goal: 2,
-        analysis: `Horas del cuadro de turnos (${item.workers} trabajador(es), ${item.shifts} turno(s)) y AT reportados en 3.2.1.`,
+        goal: 5,
+        analysis: `Trabajadores del cuadro de turnos: ${item.workers}; turnos: ${item.shifts}; AT reportados en 3.2.1: ${accidentsByMonth[item.month] ?? 0}.`,
       },
     }));
     setRows((current) => {
@@ -220,6 +247,7 @@ export function Standard331Frequency({
             ...next[index],
             cells: {
               ...next[index].cells,
+              workers: newRow.cells.workers,
               work_hours: newRow.cells.work_hours,
               accidents: newRow.cells.accidents,
               analysis: newRow.cells.analysis,
@@ -317,24 +345,23 @@ export function Standard331Frequency({
   const shiftPanel = (
     <div className="indicator-source-panel">
       <div className="form-section-heading">
-        <h4>Horas hombre y accidentes reportados</h4>
+        <h4>Trabajadores y accidentes reportados</h4>
         <p>
-          Las horas se toman del cuadro de turnos y los accidentes de trabajo
-          del reporte 3.2.1. Puedes cargar un mes o todos los meses del año en
-          la matriz.
+          El número de trabajadores se toma del cuadro de turnos y los
+          accidentes de trabajo del reporte 3.2.1. Puedes cargar un mes o todos
+          los meses del año en la matriz.
         </p>
       </div>
       <div className="indicator-formula">
         <div>
           <span className="stat-label">Fórmula del índice de frecuencia</span>
-          <strong>
-            IF = (número de AT / horas hombre trabajadas) × 200.000
-          </strong>
+          <strong>IF = (número de AT / número de trabajadores) × 100</strong>
         </div>
         <p className="table-secondary">
-          El resultado se calcula automáticamente en la columna «Índice de
-          frecuencia» de la matriz. Los AT se cuentan desde 3.2.1 y las horas
-          desde el cuadro de turnos.
+          Fórmula del artículo 30 de la Resolución 0312 de 2019. El resultado se
+          calcula automáticamente en la columna «Índice de frecuencia» de la
+          matriz. Los AT se cuentan desde 3.2.1 y los trabajadores desde el
+          cuadro de turnos.
         </p>
       </div>
       <div className="form-grid form-grid--three">
@@ -349,16 +376,16 @@ export function Standard331Frequency({
         </label>
         <div className="indicator-source-panel__stats">
           <div>
-            <span className="stat-label">Horas programadas</span>
+            <span className="stat-label">Trabajadores del mes</span>
+            <strong>{selectedWorkers}</strong>
+          </div>
+          <div>
+            <span className="stat-label">Horas programadas (referencia)</span>
             <strong>
               {loadingHours
                 ? '…'
                 : selectedHours.toLocaleString('es-CO')}
             </strong>
-          </div>
-          <div>
-            <span className="stat-label">Trabajadores</span>
-            <strong>{selectedWorkers}</strong>
           </div>
           <div>
             <span className="stat-label">Turnos</span>

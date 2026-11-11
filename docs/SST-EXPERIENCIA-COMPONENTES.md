@@ -60,8 +60,10 @@ lateral de estándares; esa lista se eliminó por redundante.
 | 3.1.4 | Año y conceptos en texto | Exámenes agrupados por mes, IPS, concepto, próximo examen, restricciones y PDF |
 | 3.1.6 | Acciones y conteos en texto | Lista de trabajadores con restricciones y recomendaciones activas desde EMO |
 | 3.1.9 | Tipos de residuos en texto | Matriz de residuos con clasificación SGA, peligro, gestor, manifiesto y disposición |
-| 3.2.1 | Datos del evento en texto | Matriz de eventos AT/EL/incidente + filtro de PDF FURAT/FUREL por trabajador |
-| 3.3.1 | Fórmula y resultado digitados | Matriz de indicadores con horas hombre, número de AT y fórmula automática |
+| 3.2.1 | Datos del evento en texto | Matriz de eventos AT/EL/incidente + panel de investigaciones + filtro de PDF FURAT/FUREL por trabajador |
+| 3.2.2 | Causas y acciones en texto | Matriz de investigaciones AT/EL alimentada desde Planes y mejora, con causas, acciones y COPASST |
+| 3.3.1 | Fórmula y resultado digitados | Matriz del artículo 30 de la Resolución 0312: número de trabajadores, número de AT y fórmula automática |
+| 4.1.1 | Campos de metodología vacíos | Resumen de la matriz GTC 45, niveles, controles, exposiciones de trabajadores y pasos sembrados desde los peligros reales |
 
 ## 3. Integraciones con módulos existentes
 
@@ -98,13 +100,25 @@ la aplicación, sin crear listas nuevas:
   PHVA, los indicadores, los comités y las decisiones pendientes.
 - **3.1.3** toma los perfiles de cargo, el profesiograma, los riesgos y el EPP
   por cargo.
-- **3.2.1** convierte los soportes FURAT/FUREL cargados en eventos de la matriz.
-- **3.3.1** toma las horas del cuadro de turnos y los AT reportados en 3.2.1 o
-  FURAT, muestra la fórmula `IF = (AT / horas hombre) × 200.000` y permite cargar
-  los meses del año.
+- **3.2.1** convierte los soportes FURAT/FUREL cargados en eventos de la matriz y
+  muestra las investigaciones AT/EL registradas desde el colaborador, con su
+  informe firmado.
+- **3.2.2** toma las investigaciones AT/EL de `sst.management_records`, incluye
+  causas, acciones y participación del COPASST, y calcula la oportunidad de la
+  investigación frente a los 15 días de la Resolución 1401 de 2007.
+- **3.3.1** toma el número de trabajadores del cuadro de turnos y los AT
+  reportados en 3.2.1, las investigaciones AT/EL y FURAT; aplica la fórmula
+  `IF = (AT / trabajadores) × 100` del artículo 30 de la Resolución 0312 y
+  permite cargar los meses del año.
+- **4.1.1** muestra el resumen real de la matriz GTC 45 (peligros, niveles,
+  controles y exposiciones de trabajadores) y siembra los pasos de la metodología
+  con esos datos.
 - **4.1.2** toma los peligros de la matriz GTC 45 y la participación de los
   comités y del responsable SST.
 - **4.1.4** toma las mediciones de Higiene ocupacional con su límite y resultado.
+- **7.1.3** toma las acciones de mejora de las investigaciones AT/EL y las
+  presenta en la matriz de acciones, con causa, responsable, compromiso,
+  eficacia y evidencia.
 
 Cada fila tiene una columna **PDF actividad** para subir el soporte de la
 actividad realizada, abrirlo o reemplazarlo. El archivo queda en
@@ -121,11 +135,30 @@ Las plantillas incluyen, entre otras:
 - emergencias: 5.1.1 y 5.1.2;
 - auditoría y mejora: 6.1.2, 6.1.3, 6.1.4, 7.1.1 a 7.1.4.
 
-## 5. Límites actuales
+## 5. Alto riesgo, EMO y capacitación
 
-- **3.3.1** toma las horas programadas del cuadro de turnos y excluye las
-  novedades registradas como ausencia. No reemplaza la liquidación de nómina ni
-  calcula horas extra no reflejadas en el cuadro.
+- **1.1.5** incorpora automáticamente los trabajadores de alto riesgo que
+  resultan de la actividad económica, el nivel de riesgo y la matriz GTC 45. El
+  botón **Agregar automáticamente desde riesgos** sigue disponible para
+  sincronizar cambios.
+- **EMO** muestra el **Programa semestral de trabajadores de alto riesgo**. Cada
+  trabajador aparece con su actividad crítica, riesgo, último EMO, próximo EMO y
+  estado. El botón **Programar pendientes** crea el EMO periódico programado a 6
+  meses y el botón por fila permite programarlo individualmente.
+- **1.2.1** muestra un **tablero de capacitación** con columnas por estado
+  (Programada, Ejecutada, Reprogramada y Cancelada). Cada tarjeta muestra tema,
+  fecha, público, responsable y el PDF de la fila; el tablero se actualiza al
+  editar la matriz.
+- Las matrices usan letra más grande, encabezados resaltados y colores de estado
+  para identificar rápidamente los componentes.
+
+## 6. Límites actuales
+
+- **3.3.1** toma el número de trabajadores del cuadro de turnos y excluye las
+  novedades registradas como ausencia. Las horas programadas se muestran como
+  referencia, pero la fórmula del artículo 30 de la Resolución 0312 calcula sobre
+  trabajadores. No reemplaza la liquidación de nómina ni calcula horas extra no
+  reflejadas en el cuadro.
 - **1.1.6/1.1.8** permiten imprimir el acta mensual desde la fila de la matriz y
   cargar el PDF firmado en evidencias. La impresión usa el navegador; no firma
   digitalmente el documento.
@@ -136,7 +169,7 @@ Las plantillas incluyen, entre otras:
 - La evidencia firmada sigue siendo un PDF por estándar; no se convierte en un
   expediente documental ilimitado.
 
-## 6. Pruebas
+## 7. Pruebas
 
 La suite E2E de `e2e/standard-workspaces.spec.ts` cubre los componentes
 rediseñados. La integración de matrices está en
@@ -146,5 +179,5 @@ rediseñados. La integración de matrices está en
 Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
-- integración backend: **123/123**;
-- E2E + Axe: **64/64**.
+- integración backend: **124/124**;
+- E2E + Axe: **70/70**.

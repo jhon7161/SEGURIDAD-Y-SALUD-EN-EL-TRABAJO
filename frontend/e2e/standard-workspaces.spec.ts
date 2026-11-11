@@ -99,7 +99,7 @@ test('4.1.2 toma los participantes de los comités y los peligros de GTC 45', as
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('1.1.5 busca por cédula o nombre y configura alto riesgo', async ({
+test('1.1.5 agrega automáticamente trabajadores de alto riesgo por actividad y riesgo', async ({
   page,
 }) => {
   await page.goto('/app/sst/cumplimiento/estandares/1.1.5?tab=registro');
@@ -111,26 +111,12 @@ test('1.1.5 busca por cédula o nombre y configura alto riesgo', async ({
       .first(),
   ).toBeVisible({ timeout: 20_000 });
   await expect(
-    page.getByRole('heading', { name: 'Agregar trabajador de alto riesgo' }),
+    page.getByText(/Se agregaron automáticamente \d+ trabajador\(es\) de alto riesgo/),
   ).toBeVisible();
-
-  const search = page.getByLabel('Buscar trabajador por nombre o cédula');
-  await search.fill('Camila');
-  await expect(page.getByText('Camila Ramírez').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Agregar', exact: true }).first().click();
-
-  const dialog = page.getByRole('dialog');
+  await expect(page.locator('.standard-risk-card').first()).toBeVisible();
   await expect(
-    dialog.getByRole('heading', {
-      name: 'Configurar trabajador de alto riesgo',
-    }),
+    page.getByRole('button', { name: 'Agregar automáticamente desde riesgos' }),
   ).toBeVisible();
-  await expect(dialog.getByLabel('Actividad crítica *')).toBeVisible();
-  await expect(
-    dialog.getByRole('combobox', { name: /Pensión especial/ }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Cancelar' }).last().click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -450,6 +436,13 @@ test('2.1.1 publica la política y la divulga dentro de la app', async ({
   await expect(
     page.getByText(/Ya registraste tu acuse|He leído y acepto la política/),
   ).toBeVisible();
+  await page
+    .getByRole('link', { name: 'Volver a la vista del administrador' })
+    .click();
+  await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/estandares\/2\.1\.1/);
+  await expect(
+    page.getByRole('tab', { name: 'Registro y evidencias' }),
+  ).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -473,6 +466,187 @@ test('3.2.1 registra eventos y filtra soportes FURAT y FUREL', async ({
   ).toBeVisible();
   await page.getByLabel('Tipo de soporte').selectOption('FURAT');
   await expect(page.getByLabel('Buscar por trabajador o archivo')).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('3.2.1 y 3.2.2 muestran las investigaciones AT/EL cargadas por el usuario', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/3.2.2?tab=registro');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Investigación de incidentes, accidentes y enfermedades laborales',
+    }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('heading', {
+      name: 'Investigaciones cargadas por el usuario',
+    }),
+  ).toBeVisible();
+  await expect(page.getByText(/AT-2026-0142/).first()).toBeVisible();
+  await expect(page.getByText(/EL-2026-0087/).first()).toBeVisible();
+  await expect(
+    page.getByText(/Se cargaron automáticamente \d+ fila\(s\) desde las investigaciones AT\/EL/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Cargar o editar investigación' }),
+  ).toHaveAttribute(
+    'href',
+    '/app/sst/mejora?type=atel&standard=3.2.2&new=1',
+  );
+  const download = page.waitForResponse(
+    (response) =>
+      response.url().includes('/v1/tenant/storage/download-url') &&
+      response.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Abrir informe' }).first().click();
+  expect((await download).status()).toBe(200);
+
+  await page.goto('/app/sst/cumplimiento/estandares/3.2.1?tab=registro');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Investigaciones cargadas por el usuario',
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/AT-2026-0142/).first()).toBeVisible();
+  await expect(
+    page.getByText(/Se cargaron automáticamente \d+ fila\(s\) desde los soportes FURAT\/FUREL y las investigaciones AT\/EL/),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+
+  await page.goto('/app/sst/cumplimiento/estandares/7.1.3?tab=registro');
+  await expect(
+    page.getByText(/Acciones alimentadas por las investigaciones AT\/EL/),
+  ).toBeVisible({ timeout: 20_000 });
+  await page
+    .getByRole('button', {
+      name: 'Cargar desde las acciones de las investigaciones AT/EL',
+    })
+    .click();
+  await expect(
+    page.locator('textarea[aria-label="Acción"]').first(),
+  ).not.toHaveValue('');
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('4.1.1 trae el resumen de la matriz GTC 45 y siembra la metodología', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/4.1.1?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Metodología de identificación de peligros y valoración de riesgos',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText('Metodología alimentada por la matriz GTC 45'),
+  ).toBeVisible();
+  await expect(page.locator('.gtc45-summary .stat-card')).toHaveCount(4);
+  await expect(page.locator('.gtc45-table tbody tr').first()).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Abrir la matriz GTC 45' }),
+  ).toHaveCount(1);
+  await page
+    .getByRole('button', { name: 'Cargar desde la matriz GTC 45' })
+    .click();
+  await expect(
+    page.locator('input[aria-label="Paso"]').first(),
+  ).toHaveValue('1. Identificar peligros');
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('5.1.1 y 5.1.2 muestran el plan y las brigadas de Emergencias', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/5.1.1?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Plan de prevención, preparación y respuesta ante emergencias',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Plan y simulacros desde Emergencias/)).toBeVisible();
+  await expect(page.getByText('Plan vigente')).toBeVisible();
+  await expect(page.locator('.emergency-standard-kpis')).toBeVisible();
+
+  await page.goto('/app/sst/cumplimiento/estandares/5.1.2?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Brigada de prevención, preparación y respuesta ante emergencias',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Brigadas desde Emergencias/)).toBeVisible();
+  await expect(page.getByText(/Brigada de evacuación/).first()).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: /Cargar desde las brigadas y sus integrantes/,
+    }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('el EMO muestra el programa semestral de alto riesgo', async ({ page }) => {
+  await page.goto('/app/sst/salud/emo');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Programa semestral de trabajadores de alto riesgo',
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.high-risk-emo tbody tr').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Abrir 1.1.5' })).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('1.2.1 muestra el tablero de capacitación con estados y PDF por fila', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/1.2.1?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Programa de capacitación de promoción y prevención',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText('Tablero del programa de capacitación'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
+  await expect(page.locator('.training-board__column')).toHaveCount(4);
+  await expect(page.locator('.training-card').first()).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('6.1.1 precarga los indicadores de la norma y permite agregar otro', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/6.1.1?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', { name: 'Definición de indicadores del SG-SST' })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText(/Indicadores de la norma precargados/),
+  ).toBeVisible();
+  await page
+    .getByRole('button', {
+      name: 'Cargar desde los indicadores de la norma',
+    })
+    .click();
+  const indicators = page.locator('input[aria-label="Indicador"]');
+  await expect(indicators).toHaveCount(16);
+  await expect(indicators.first()).toHaveValue('Frecuencia de accidentalidad');
+  await expect(
+    page.locator('input[aria-label="Fórmula"]').first(),
+  ).toHaveValue('(N.º de AT / N.º de trabajadores) × 100');
+  await page.getByRole('button', { name: '+ Fila', exact: true }).click();
+  await expect(indicators).toHaveCount(17);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -613,7 +787,7 @@ test('una fila de matriz permite subir y conservar el PDF de la actividad', asyn
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('3.3.1 toma las horas del cuadro de turnos para el indicador', async ({
+test('3.3.1 toma los trabajadores del cuadro de turnos para el indicador', async ({
   page,
 }) => {
   await page.goto('/app/sst/cumplimiento/estandares/3.3.1?tab=registro');
@@ -626,17 +800,17 @@ test('3.3.1 toma las horas del cuadro de turnos para el indicador', async ({
   ).toBeVisible({ timeout: 20_000 });
   await expect(
     page.getByRole('heading', {
-      name: 'Horas hombre y accidentes reportados',
+      name: 'Trabajadores y accidentes reportados',
     }),
   ).toBeVisible();
   await expect(
-    page.getByText('IF = (número de AT / horas hombre trabajadas) × 200.000'),
+    page.getByText('IF = (número de AT / número de trabajadores) × 100'),
   ).toBeVisible();
   await page
     .getByRole('button', { name: 'Usar este mes en la matriz' })
     .click();
   await expect(
-    page.locator('input[aria-label="Horas hombre trabajadas"]').first(),
+    page.locator('input[aria-label="Número de trabajadores"]').first(),
   ).not.toHaveValue('');
   await expect(
     page.getByRole('button', { name: 'Cargar meses del año' }),
