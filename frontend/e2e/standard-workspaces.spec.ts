@@ -36,7 +36,10 @@ test('abre en registro y evidencias y deja la guía como opción', async ({
   await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
   await expect(
     page.locator('input[aria-label="Sesión"]').first(),
-  ).toHaveValue('Capacitación COPASST 01-2026');
+  ).toHaveValue('Sesión 1');
+  await expect(
+    page.locator('input[aria-label="Sesión"]'),
+  ).toHaveCount(5);
 
   await page.getByRole('tab', { name: 'Guía' }).click();
   await expect(
@@ -239,6 +242,7 @@ test('los estándares de matriz usan la hoja flexible con ejemplo', async ({
   await expect(
     page.locator('input[aria-label="Norma"]').nth(1),
   ).toHaveValue('Resolución 0312 de 2019');
+  await expect(page.locator('input[aria-label="Norma"]')).toHaveCount(9);
   await expect(
     page.getByRole('columnheader', { name: /Requisito aplicable/ }),
   ).toBeVisible();
@@ -256,10 +260,11 @@ test('los comités usan integrantes del módulo y una matriz de actas', async ({
   await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
   await expect(
     page.locator('input[aria-label="Acta"]').first(),
-  ).toHaveValue('ACTA COPASST 01-2026');
+  ).toHaveValue('Acta 001-2026');
+  await expect(page.locator('input[aria-label="Acta"]')).toHaveCount(6);
   await expect(
     page.getByRole('button', {
-      name: 'Imprimir acta ACTA COPASST 01-2026',
+      name: 'Imprimir acta Acta 001-2026',
     }),
   ).toBeVisible();
   await expect(
@@ -460,7 +465,10 @@ test('3.2.1 registra eventos y filtra soportes FURAT y FUREL', async ({
   await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
   await expect(
     page.locator('input[aria-label="Trabajador"]').first(),
-  ).toHaveValue('Nombre del trabajador');
+  ).toHaveValue('Jorge Díaz');
+  await expect(
+    page.locator('input[aria-label="Trabajador"]'),
+  ).toHaveCount(6);
   await expect(
     page.getByRole('heading', { name: 'Soportes FURAT y FUREL' }),
   ).toBeVisible();
@@ -618,6 +626,7 @@ test('1.2.1 muestra el tablero de capacitación con estados y PDF por fila', asy
   ).toBeVisible();
   await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
   await expect(page.locator('.training-board__column')).toHaveCount(4);
+  await expect(page.locator('.training-card')).toHaveCount(8);
   await expect(page.locator('.training-card').first()).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
@@ -815,6 +824,90 @@ test('3.3.1 toma los trabajadores del cuadro de turnos para el indicador', async
   await expect(
     page.getByRole('button', { name: 'Cargar meses del año' }),
   ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('3.3.6 toma las incapacidades de origen común del cuadro de turnos', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/3.3.6?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Medición del ausentismo por causa médica',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText('Ausentismo alimentado por el cuadro de turnos'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Incapacidad común (EPS)').first(),
+  ).toBeVisible();
+  await expect(
+    page.locator('input[aria-label="Periodo"]').first(),
+  ).toHaveValue(/2026/);
+  await expect(page.locator('.flex-matrix__table tbody tr').first()).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('la página de mediciones muestra las fuentes y el cuadro de turnos', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/mediciones');
+  await expect(
+    page.getByRole('heading', { name: 'Mediciones de los estándares' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Frecuencia de accidentalidad')).toBeVisible();
+  await expect(
+    page.getByText('Ausentismo por causa médica', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Cuadro de turnos · incapacidad común'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Abrir cuadro de turnos' }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('4.2.5 muestra el componente de mantenimiento industrial', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/4.2.5?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Mantenimiento periódico de instalaciones, equipos, máquinas y herramientas',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText('Seguridad industrial · mantenimiento periódico'),
+  ).toBeVisible();
+  await expect(page.getByText('Registros de mantenimiento')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Registrar mantenimiento' }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('4.2.3 permite crear y editar PON flexibles', async ({ page }) => {
+  await page.goto('/app/sst/cumplimiento/estandares/4.2.3?tab=registro');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Procedimientos operativos normalizados (PON)',
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.pon-card').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Nuevo PON' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Nuevo PON' })).toBeVisible();
+  await expect(dialog.getByLabel('Código del PON *')).toBeVisible();
+  await expect(dialog.getByLabel('Desarrollo del procedimiento')).toBeVisible();
+  await expect(dialog.locator('.pon-step-row')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Cancelar' }).last().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

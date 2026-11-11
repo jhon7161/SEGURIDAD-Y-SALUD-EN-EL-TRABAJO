@@ -17,7 +17,7 @@ import {
 } from '../matrices/matrixUtils';
 import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
-import { getStandardMatrixTemplate } from '../standardMatrixTemplates';
+import { getStandardMatrixTemplate, templateRows } from '../standardMatrixTemplates';
 import { useStandardEvidenceUpload } from '../useStandardEvidenceUpload';
 import { useStandardRecordForm } from '../useStandardRecordForm';
 
@@ -155,15 +155,11 @@ export function Standard331Frequency({
 
   function loadExample() {
     if (!template) return;
-    setRows(
-      template.exampleRows.map((cells) => ({
-        id: newMatrixRowId(),
-        cells,
-        source_ref: null,
-      })),
-    );
+    setRows(templateRows(template));
     setDirty(true);
-    setNotice('Ejemplo cargado. Ajusta los datos con la empresa.');
+    setNotice(
+      'Ejemplo completo cargado con los periodos y las opciones del estándar. Ajusta los datos con la empresa.',
+    );
   }
 
   function addMonthRow() {

@@ -6,6 +6,7 @@ coverage/
 .env.local
 .env.*.local
 backend/.local/
+.local/
 *.log
 .DS_Store
 supabase/.temp/

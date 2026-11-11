@@ -13,6 +13,12 @@ La matriz incluye los indicadores de norma y de proceso. Cada fila se puede
 editar y se pueden agregar filas propias con **+ Fila** o **+ Agregar fila**. El
 botón **Cargar desde los indicadores de la norma** restaura el catálogo base.
 
+La página **Mediciones de los estándares**
+(`/app/sst/cumplimiento/mediciones`) muestra el origen de cada indicador:
+cuadro de turnos, reportes AT/EL, EMO, ARL o registro del SST. Allí también se
+consulta el detalle mensual de días programados e incapacidades de origen común
+y laboral.
+
 ## 2. Indicadores de norma
 
 Los seis indicadores exigidos para accidentalidad y salud se desarrollan además
@@ -55,11 +61,12 @@ puede exportar a CSV o incluir en el paquete Ministerio.
 
 Los indicadores de accidentalidad y salud se alimentan de:
 
-- cuadro de turnos para el número de trabajadores, horas de referencia y días
-  programados;
+- cuadro de turnos para el número de trabajadores, horas de referencia, días
+  programados y días de incapacidad de origen común (EPS);
 - reportes FURAT/FUREL, eventos de 3.2.1 e investigaciones AT/EL de 3.2.2;
 - EMO y recomendaciones médico-laborales;
-- ausencias e incapacidades;
+- incapacidades de origen laboral (ARL), que se muestran aparte y no se suman al
+  ausentismo por causa médica común;
 - matriz GTC 45, EPP, inspecciones y mantenimiento.
 
 El catálogo base está en

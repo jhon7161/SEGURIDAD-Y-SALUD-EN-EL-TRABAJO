@@ -332,10 +332,10 @@ export const EXTRA_MATRIX_TEMPLATES: StandardMatrixTemplate[] = [
   {
     code: "3.3.6",
     title: "Medición del ausentismo por causa médica",
-    description: "Matriz de ausentismo con días perdidos, días programados y fórmula automática.",
+    description: "Matriz de ausentismo por causa médica con días de incapacidad de origen común, días programados y fórmula del artículo 30 de la Resolución 0312 de 2019.",
     columns: [
       {"key":"period","label":"Periodo","type":"text","width":140},
-      {"key":"lost_days","label":"Días perdidos","type":"number","width":120},
+      {"key":"lost_days","label":"Días de incapacidad común","type":"number","width":180},
       {"key":"scheduled_days","label":"Días programados","type":"number","width":140},
       {"key":"result","label":"Ausentismo (%)","type":"formula","width":150,"formula":"({lost_days} / {scheduled_days}) * 100"},
       {"key":"goal","label":"Meta","type":"number","width":100},

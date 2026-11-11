@@ -4092,7 +4092,10 @@ export interface SstMonthlyWorkHours {
   total_hours: number;
   workers: number;
   shifts: number;
+  scheduled_days: number;
   absences: number;
+  common_incapacity_days: number;
+  work_incapacity_days: number;
 }
 
 export interface SstYearWorkHours {

@@ -64,6 +64,9 @@ lateral de estándares; esa lista se eliminó por redundante.
 | 3.2.2 | Causas y acciones en texto | Matriz de investigaciones AT/EL alimentada desde Planes y mejora, con causas, acciones y COPASST |
 | 3.3.1 | Fórmula y resultado digitados | Matriz del artículo 30 de la Resolución 0312: número de trabajadores, número de AT y fórmula automática |
 | 4.1.1 | Campos de metodología vacíos | Resumen de la matriz GTC 45, niveles, controles, exposiciones de trabajadores y pasos sembrados desde los peligros reales |
+| 3.3.6 | Fórmula y días digitados | Ausentismo por causa médica alimentado con las incapacidades de origen común (EPS) y los días programados del cuadro de turnos |
+| 4.2.3 | Matriz fija de documentos | Componente flexible de PON: código, versión, proceso, objetivo, alcance, responsabilidades, pasos, registros, aprobación, PDF e impresión |
+| 4.2.5 | Matriz de mantenimiento sin fuente | Componente de seguridad industrial con tablero de mantenimientos, tipos preventivo/correctivo/predictivo, vencimientos y registros desde Planes y mejora |
 
 ## 3. Integraciones con módulos existentes
 
@@ -110,6 +113,17 @@ la aplicación, sin crear listas nuevas:
   reportados en 3.2.1, las investigaciones AT/EL y FURAT; aplica la fórmula
   `IF = (AT / trabajadores) × 100` del artículo 30 de la Resolución 0312 y
   permite cargar los meses del año.
+- **3.3.6** toma del cuadro de turnos los días de incapacidad de origen común
+  (EPS) y los días programados. Las incapacidades de origen laboral (ARL) se
+  muestran aparte y no se suman al ausentismo común. Los meses sin turnos se
+  registran manualmente por el SST.
+- **Mediciones de los estándares** (`/app/sst/cumplimiento/mediciones`) resume
+  qué indicadores se alimentan del cuadro de turnos y cuáles registra el SST.
+- **4.2.5** presenta el componente de seguridad industrial con mantenimientos
+  preventivos, correctivos y predictivos, vencimientos y registros de Planes y
+  mejora.
+- **4.2.3** permite crear PON propios con versión, objetivo, alcance,
+  responsabilidades, pasos, registros, aprobación, PDF e impresión.
 - **4.1.1** muestra el resumen real de la matriz GTC 45 (peligros, niveles,
   controles y exposiciones de trabajadores) y siembra los pasos de la metodología
   con esos datos.
@@ -123,6 +137,12 @@ la aplicación, sin crear listas nuevas:
 Cada fila tiene una columna **PDF actividad** para subir el soporte de la
 actividad realizada, abrirlo o reemplazarlo. El archivo queda en
 `sst-evidence` y se conserva al guardar y recargar la matriz.
+
+El botón **Cargar ejemplo** trae un ejemplo ampliado con las posibilidades
+principales de cada estándar: actividades, temas, tipos de evento, estados,
+controles, responsables, documentos, mantenimientos, amenazas, integrantes y
+demás opciones aplicables. La empresa revisa, ajusta y guarda; no es una lista
+cerrada. El catálogo está en `standardExampleCatalog.ts`.
 
 Las plantillas incluyen, entre otras:
 
@@ -180,4 +200,4 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **124/124**;
-- E2E + Axe: **70/70**.
+- E2E + Axe: **74/74**.

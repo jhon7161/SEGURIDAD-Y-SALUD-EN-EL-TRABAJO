@@ -167,6 +167,10 @@ export function TenantSstLayout() {
                 label: 'Mapa PHVA',
               },
               {
+                to: '/app/sst/cumplimiento/mediciones',
+                label: 'Mediciones de estándares',
+              },
+              {
                 to: '/app/sst/cumplimiento/auditoria',
                 label: 'Auditoría Ministerio',
               },

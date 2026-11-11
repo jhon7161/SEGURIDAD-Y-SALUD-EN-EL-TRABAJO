@@ -136,6 +136,16 @@ semestral de esos trabajadores y permite programar el examen periódico cada 6
 meses. El estándar **1.2.1** presenta el programa de capacitación como tablero
 por estados, con tema, fecha, responsable y PDF por fila.
 
+El estándar **3.3.6** toma del cuadro de turnos los días de incapacidad de origen
+común (EPS) y los días programados; las incapacidades de origen laboral (ARL) se
+muestran aparte. La página **Mediciones de los estándares**
+(`/app/sst/cumplimiento/mediciones`) resume qué indicadores se alimentan del
+cuadro de turnos y cuáles registra el SST. El estándar **4.2.5** incorpora un
+componente de seguridad industrial para el mantenimiento de instalaciones,
+equipos, máquinas y herramientas. El estándar **4.2.3** permite crear PON
+flexibles con versión, pasos, responsables, registros, aprobación, PDF e
+impresión.
+
 La vista **Exámenes EMO** muestra por trabajador el informe de la IPS y el PDF
 de recomendaciones generado por SST. Ambos se pueden adjuntar, reemplazar y
 abrir desde la columna **Documentos** de la fila del examen y desde la tabla de

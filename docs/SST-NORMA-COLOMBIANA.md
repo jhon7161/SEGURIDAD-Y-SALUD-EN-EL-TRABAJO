@@ -56,8 +56,13 @@ la asesoría jurídica de la empresa: sirve como trazabilidad funcional.
   `IF = (N.º de AT / N.º de trabajadores) × 100`.
 - **3.3.2** usa `(días perdidos / trabajadores) × 100`; **3.3.3** usa
   `(AT mortales / total de AT) × 100`.
+- **3.3.6** calcula el ausentismo con las incapacidades de origen común (EPS)
+  reportadas en el cuadro de turnos y los días programados. Las incapacidades de
+  origen laboral (ARL) se muestran aparte.
 - **6.1.1** precarga los 6 indicadores de norma y 10 de proceso, y permite
   editarlos o agregar indicadores propios.
+- La página **Mediciones de los estándares** resume qué datos vienen del cuadro
+  de turnos y cuáles registra el SST.
 
 ### 2.5 Metodología GTC 45 (4.1.1 y 4.1.2)
 
@@ -67,6 +72,17 @@ la asesoría jurídica de la empresa: sirve como trazabilidad funcional.
   con esos datos y enlaza a `/app/sst/riesgos`.
 - **4.1.2** toma los peligros de la GTC 45 y la participación de los comités y
   del responsable SST.
+
+### 2.6 Seguridad industrial, procedimientos y mantenimiento (4.2.3 y 4.2.5)
+
+- **4.2.3** permite crear procedimientos operativos normalizados (PON) propios,
+  con código, versión, proceso, objetivo, alcance, responsabilidades, pasos,
+  registros, aprobación, PDF e impresión.
+- **4.2.5** incorpora un componente de seguridad industrial para programar y
+  controlar el mantenimiento preventivo, correctivo y predictivo de
+  instalaciones, equipos, máquinas y herramientas, con proveedor, próxima fecha,
+  hallazgos y evidencia.
+- Ambos estándares se vinculan a **Planes y mejora** y a la autoevaluación.
 
 ## 3. Reglas de autoevaluación
 

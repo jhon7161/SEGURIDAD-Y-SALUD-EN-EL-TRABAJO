@@ -131,6 +131,6 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **124/124**;
-- E2E completa + Axe: **70/70**;
+- E2E completa + Axe: **74/74**;
 - cobertura de guías y componentes: **60/60**;
 - typecheck y build correctos.

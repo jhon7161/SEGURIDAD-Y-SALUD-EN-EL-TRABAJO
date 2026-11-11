@@ -34,6 +34,7 @@ import { TenantSstMatricesPage } from './features/tenant/TenantSstMatricesPage';
 import { TenantSstMatrixEditorPage } from './features/tenant/TenantSstMatrixEditorPage';
 import { TenantSstLayout } from './features/tenant/sst/TenantSstLayout';
 import { TenantSstLandingPage } from './features/tenant/sst/TenantSstLandingPage';
+import { TenantSstMeasurementsPage } from './features/tenant/sst/TenantSstMeasurementsPage';
 import { SstStandardsMapPage } from './features/tenant/sst/SstStandardsMapPage';
 import {
   LegacyMatrixRedirect,
@@ -340,6 +341,10 @@ export default function App() {
                 <Route
                   path="cumplimiento/mapa"
                   element={<SstStandardsMapPage />}
+                />
+                <Route
+                  path="cumplimiento/mediciones"
+                  element={<TenantSstMeasurementsPage />}
                 />
                 <Route
                   path="cumplimiento/estandares"

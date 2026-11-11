@@ -10171,3 +10171,72 @@ h3 {
 .atel-investigation-form .field {
   margin-top: 8px;
 }
+
+/* ==========================================================================
+   PON · Procedimientos operativos normalizados 4.2.3
+   ========================================================================== */
+.pon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.pon-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.pon-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pon-card h4 {
+  margin: 4px 0;
+  font-size: 16px;
+}
+
+.pon-card p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.pon-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.pon-steps {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pon-step-row {
+  display: grid;
+  grid-template-columns: 80px minmax(180px, 1fr) 150px 170px auto;
+  gap: 6px;
+  align-items: start;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+@media (max-width: 900px) {
+  .pon-step-row {
+    grid-template-columns: 1fr;
+  }
+}

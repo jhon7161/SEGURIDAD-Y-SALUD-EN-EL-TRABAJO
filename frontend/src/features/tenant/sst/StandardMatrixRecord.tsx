@@ -120,9 +120,12 @@ export function StandardMatrixRecord({
   );
 
   function loadExample() {
-    setRows(templateRows(template));
+    const examples = templateRows(template);
+    setRows(examples);
     setDirty(true);
-    setNotice('Ejemplo cargado. Ajústalo con los datos reales de la empresa.');
+    setNotice(
+      `Ejemplo completo cargado: ${examples.length} fila(s) con las actividades y opciones del estándar. Ajusta los datos a la empresa.`,
+    );
   }
 
   function saveColumn(column: SstMatrixColumn) {

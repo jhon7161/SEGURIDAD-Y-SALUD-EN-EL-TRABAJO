@@ -170,11 +170,13 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **124/124**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **70/70**, incluidos los escenarios de componentes, Mapa PHVA,
-  matrices alimentadas por datos existentes, indicadores de la norma, alto riesgo,
-  EMO semestral, tablero de capacitación, investigaciones AT/EL, GTC 45, acciones
-  de mejora, rendición de cuentas, SVE, auditoría, buscadores de personas y
-  usuarios, y Axe sin violaciones `serious` o `critical`;
+- E2E completa: **74/74**, incluidos los escenarios de componentes, Mapa PHVA,
+  matrices alimentadas por datos existentes, indicadores de la norma, ausentismo
+  desde el cuadro de turnos, mediciones de los estándares, alto riesgo, EMO
+  semestral, tablero de capacitación, investigaciones AT/EL, GTC 45, acciones de
+  mejora, PON flexibles, mantenimiento industrial, rendición de cuentas, SVE,
+  auditoría, buscadores de personas y usuarios, y Axe sin violaciones `serious` o
+  `critical`;
 - typecheck y build de backend y frontend correctos.
 
 ## 7. Decisión sobre tablas especializadas
@@ -237,6 +239,12 @@ Cambios principales:
 - 3.1.4/3.1.6: exámenes por mes con IPS y restricciones desde EMO.
 - 3.2.1/3.2.2: investigaciones AT/EL cargadas por el colaborador, con panel,
   causas, acciones, COPASST y PDF descargable.
+- 3.3.6: ausentismo por causa médica alimentado con las incapacidades de origen
+  común y los días programados del cuadro de turnos.
+- 4.2.3: componente flexible de PON con versión, pasos, responsables, registros,
+  aprobación, PDF e impresión.
+- 4.2.5: componente de seguridad industrial con tablero de mantenimiento,
+  vencimientos y registros de Planes y mejora.
 - 4.1.1: metodología alimentada por la matriz GTC 45 real, con resumen de
   peligros, niveles, controles y exposiciones de trabajadores.
 - 7.1.3: acciones de mejora tomadas de las investigaciones AT/EL.
