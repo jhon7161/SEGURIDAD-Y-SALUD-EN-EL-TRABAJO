@@ -11,7 +11,11 @@ export async function withTransaction<T>(
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK');
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // La conexión pudo perderse; se conserva y propaga el error original.
+    }
     throw error;
   } finally {
     client.release();

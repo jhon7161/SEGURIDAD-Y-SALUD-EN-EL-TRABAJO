@@ -19,6 +19,17 @@ export default fp<DbPluginOptions>(async (app, options) => {
 
   app.decorate('db', pool);
 
+  // Un cliente inactivo puede perder la conexión con el pooler de Supabase
+  // (ECONNRESET). Sin este listener, Node termina el proceso completo.
+  if (typeof pool.on === 'function') {
+    pool.on('error', (error) => {
+      app.log.error(
+        { err: error },
+        'Error en un cliente inactivo de PostgreSQL',
+      );
+    });
+  }
+
   if (ownsPool) {
     app.addHook('onClose', async () => {
       await pool.end();
