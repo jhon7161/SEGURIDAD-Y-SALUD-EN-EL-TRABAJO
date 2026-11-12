@@ -813,7 +813,7 @@ test('3.3.1 toma los trabajadores del cuadro de turnos para el indicador', async
     }),
   ).toBeVisible();
   await expect(
-    page.getByText('IF = (número de AT / número de trabajadores) × 100'),
+    page.getByText('IF = (número de AT / número de trabajadores) × 100').first(),
   ).toBeVisible();
   await page
     .getByRole('button', { name: 'Usar este mes en la matriz' })
@@ -824,7 +824,61 @@ test('3.3.1 toma los trabajadores del cuadro de turnos para el indicador', async
   await expect(
     page.getByRole('button', { name: 'Cargar meses del año' }),
   ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Cargar resultado anual' })
+    .click();
+  await expect(
+    page.locator('input[aria-label="Periodo"]').last(),
+  ).toHaveValue('Año 2026');
   await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('3.3.2 a 3.3.5 calculan los indicadores con AT/EL existentes', async ({
+  page,
+}) => {
+  const cases = [
+    {
+      code: '3.3.2',
+      heading: 'Medición de la severidad de accidentalidad',
+      result: '36.36 %',
+      event: 'AT-2026-0201',
+    },
+    {
+      code: '3.3.3',
+      heading: 'Medición de la mortalidad por accidentes de trabajo',
+      result: '0.00 %',
+      event: 'AT-2026-0142',
+    },
+    {
+      code: '3.3.4',
+      heading: 'Medición de la prevalencia de enfermedad laboral',
+      result: '9.09 %',
+      event: 'EL-2025-0004',
+    },
+    {
+      code: '3.3.5',
+      heading: 'Medición de la incidencia de enfermedad laboral',
+      result: '4.55 %',
+      event: 'EL-2026-0087',
+    },
+  ];
+
+  for (const item of cases) {
+    await page.goto(
+      `/app/sst/cumplimiento/estandares/${item.code}?tab=registro`,
+    );
+    await expect(
+      page.getByRole('heading', { name: item.heading }).first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.sst-indicator-result strong')).toHaveText(
+      item.result,
+    );
+    await expect(page.locator('.sst-indicator-events')).toContainText(
+      item.event,
+    );
+    await expect(page.getByText('Fórmula del artículo 30').first()).toBeVisible();
+    await expect(page.locator('.alert--error')).toHaveCount(0);
+  }
 });
 
 test('3.3.6 toma las incapacidades de origen común del cuadro de turnos', async ({
@@ -858,13 +912,21 @@ test('la página de mediciones muestra las fuentes y el cuadro de turnos', async
   await expect(
     page.getByRole('heading', { name: 'Mediciones de los estándares' }),
   ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Frecuencia de accidentalidad')).toBeVisible();
+  await expect(
+    page.getByText('Frecuencia de accidentalidad').first(),
+  ).toBeVisible();
   await expect(
     page.getByText('Ausentismo por causa médica', { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText('Cuadro de turnos · incapacidad común'),
   ).toBeVisible();
+  await expect(
+    page.getByText('Trabajadores (denominador)'),
+  ).toBeVisible();
+  await expect(page.getByText('9.09 %').first()).toBeVisible();
+  await expect(page.getByText('36.36 %').first()).toBeVisible();
+  await expect(page.getByText('4.55 %').first()).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Abrir cuadro de turnos' }),
   ).toBeVisible();

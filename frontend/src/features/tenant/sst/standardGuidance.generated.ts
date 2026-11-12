@@ -1448,256 +1448,234 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     "code": "3.3.1",
     "title": "Medición de la frecuencia de accidentalidad",
     "group": "salud",
-    "purpose": "Medir la frecuencia de los accidentes al menos una vez al mes y clasificar el origen del peligro.",
-    "verificationCriteria": "Resultados del año y del año anterior y análisis por peligro.",
+    "purpose": "Medir la frecuencia de los accidentes de trabajo del periodo con la fórmula del artículo 30 y analizar su comportamiento por mes, sede y peligro.",
+    "verificationCriteria": "Resultado del año y del año anterior, fórmula aplicada, número de trabajadores, AT reportados y análisis por peligro.",
     "steps": [
-      "Revisa qué debe demostrar la empresa: Medir la frecuencia de los accidentes al menos una vez al mes y clasificar el origen del peligro.",
-      "Coordina la evaluación con la IPS o médico ocupacional, protege la confidencialidad y verifica conceptos, restricciones y seguimiento.",
-      "Diligencia los campos propios del componente: Periodo, Fórmula, Numerador, Denominador, Resultado, Análisis.",
-      "Adjunta la evidencia firmada y verifica que cubra todas las sedes, cargos y trabajadores aplicables.",
-      "Revisa el resultado con el COPASST o la alta dirección y guarda la trazabilidad antes de marcarlo completo."
+      "Confirma el periodo y el número de trabajadores de la autoevaluación (worker_count). Si falta, usa el máximo del cuadro de turnos.",
+      "Verifica que todos los AT del periodo estén reportados e investigados en 3.2.1 y 3.2.2; excluye incidentes y registros cancelados.",
+      "Aplica IF = (N.º de AT / N.º de trabajadores) × 100 y compara el resultado con la meta definida.",
+      "Analiza la frecuencia por mes, sede y peligro; revisa si los controles redujeron los eventos.",
+      "Adjunta el soporte del reporte, guarda la matriz y presenta el resultado al COPASST o a la alta dirección."
     ],
     "evidence": [
-      "Periodo",
-      "Fórmula",
-      "Numerador",
-      "Denominador",
-      "Resultado",
-      "Análisis",
-      "Concepto o certificado médico ocupacional",
-      "Registro de restricciones y recomendaciones",
-      "Soporte de seguimiento o reubicación cuando aplique"
+      "Reporte de AT del periodo",
+      "Investigaciones AT de 3.2.1 y 3.2.2",
+      "Número de trabajadores de la autoevaluación",
+      "Cálculo del índice de frecuencia",
+      "Análisis por mes, sede y peligro",
+      "Acta de revisión con COPASST o alta dirección"
     ],
-    "responsible": "Responsable del SG-SST con la IPS o médico ocupacional",
-    "frequency": "Anual y por cada evento, ingreso, retiro o cambio de cargo.",
+    "responsible": "Responsable del SG-SST",
+    "frequency": "Mensual y consolidado anual, con revisión por cada accidente de trabajo.",
     "requiredFields": [
       "Periodo",
       "Fórmula",
       "Análisis"
     ],
     "commonMistakes": [
-      "Exponer diagnósticos o datos clínicos sin control de acceso.",
-      "No implementar las restricciones o recomendaciones.",
-      "No hacer seguimiento a los casos que lo requieren."
+      "Incluir incidentes o casi accidentes como AT.",
+      "Usar un número de trabajadores distinto al de la autoevaluación sin justificarlo.",
+      "No analizar los AT por peligro ni verificar la eficacia de los controles."
     ],
     "auditQuestions": [
-      "¿Dónde está la evidencia que demuestra Medición de la frecuencia de accidentalidad?",
-      "¿La evaluación médica es vigente y corresponde al cargo?",
-      "¿Cómo se implementaron las restricciones o recomendaciones?",
-      "¿La evidencia cubre a todos los trabajadores y sedes aplicables?"
+      "¿El número de trabajadores coincide con la autoevaluación o con el cuadro de turnos?",
+      "¿Todos los AT del periodo están reportados e investigados?",
+      "¿El resultado se compara con la meta y se analiza por peligro?",
+      "¿Qué acciones se tomaron cuando el indicador superó la meta?"
     ]
   },
   {
     "code": "3.3.2",
     "title": "Medición de la severidad de accidentalidad",
     "group": "salud",
-    "purpose": "Medir la severidad de los accidentes al menos una vez al mes y clasificar el origen del peligro.",
-    "verificationCriteria": "Resultados del año y del año anterior y análisis por peligro.",
+    "purpose": "Medir la severidad de los accidentes de trabajo con los días perdidos y el número de trabajadores, conforme al artículo 30.",
+    "verificationCriteria": "Días perdidos por AT, número de trabajadores, fórmula aplicada y análisis de los eventos que generaron incapacidad.",
     "steps": [
-      "Revisa qué debe demostrar la empresa: Medir la severidad de los accidentes al menos una vez al mes y clasificar el origen del peligro.",
-      "Coordina la evaluación con la IPS o médico ocupacional, protege la confidencialidad y verifica conceptos, restricciones y seguimiento.",
-      "Diligencia los campos propios del componente: Periodo, Fórmula, Numerador, Denominador, Resultado, Análisis.",
-      "Adjunta la evidencia firmada y verifica que cubra todas las sedes, cargos y trabajadores aplicables.",
-      "Revisa el resultado con el COPASST o la alta dirección y guarda la trazabilidad antes de marcarlo completo."
+      "Toma de 3.2.1 y 3.2.2 los AT del periodo y sus días perdidos.",
+      "Suma los días perdidos de todos los AT; no incluyas días de incapacidad común ni incidentes.",
+      "Confirma el número de trabajadores de la autoevaluación o el máximo del cuadro de turnos.",
+      "Aplica IS = (días perdidos / N.º de trabajadores) × 100 y compara con la meta.",
+      "Analiza los eventos de mayor severidad, las causas y las acciones de control."
     ],
     "evidence": [
-      "Periodo",
-      "Fórmula",
-      "Numerador",
-      "Denominador",
-      "Resultado",
-      "Análisis",
-      "Concepto o certificado médico ocupacional",
-      "Registro de restricciones y recomendaciones",
-      "Soporte de seguimiento o reubicación cuando aplique"
+      "Investigaciones AT con días perdidos",
+      "Soportes de incapacidad o ARL",
+      "Número de trabajadores",
+      "Cálculo del índice de severidad",
+      "Análisis de eventos y controles"
     ],
-    "responsible": "Responsable del SG-SST con la IPS o médico ocupacional",
-    "frequency": "Anual y por cada evento, ingreso, retiro o cambio de cargo.",
+    "responsible": "Responsable del SG-SST",
+    "frequency": "Mensual y consolidado anual.",
     "requiredFields": [
       "Periodo",
       "Fórmula",
       "Análisis"
     ],
     "commonMistakes": [
-      "Exponer diagnósticos o datos clínicos sin control de acceso.",
-      "No implementar las restricciones o recomendaciones.",
-      "No hacer seguimiento a los casos que lo requieren."
+      "Sumar días de incapacidad común.",
+      "Contar dos veces el mismo AT por tener varios soportes.",
+      "No actualizar los días perdidos cuando el trabajador sigue incapacitado."
     ],
     "auditQuestions": [
-      "¿Dónde está la evidencia que demuestra Medición de la severidad de accidentalidad?",
-      "¿La evaluación médica es vigente y corresponde al cargo?",
-      "¿Cómo se implementaron las restricciones o recomendaciones?",
-      "¿La evidencia cubre a todos los trabajadores y sedes aplicables?"
+      "¿Los días perdidos coinciden con las investigaciones y soportes de la ARL?",
+      "¿Se excluyeron los incidentes y las incapacidades comunes?",
+      "¿El denominador es el número de trabajadores vigente?",
+      "¿Se analizaron los eventos de mayor severidad?"
     ]
   },
   {
     "code": "3.3.3",
     "title": "Medición de la mortalidad por accidentes de trabajo",
     "group": "salud",
-    "purpose": "Medir la mortalidad por accidentes al menos una vez al año y clasificar el origen del peligro.",
-    "verificationCriteria": "Resultados del año y del año anterior y análisis por peligro.",
+    "purpose": "Medir la proporción de accidentes de trabajo mortales sobre el total de AT del periodo.",
+    "verificationCriteria": "Número de AT mortales, total de AT, fórmula aplicada y análisis de los eventos mortales.",
     "steps": [
-      "Revisa qué debe demostrar la empresa: Medir la mortalidad por accidentes al menos una vez al año y clasificar el origen del peligro.",
-      "Coordina la evaluación con la IPS o médico ocupacional, protege la confidencialidad y verifica conceptos, restricciones y seguimiento.",
-      "Diligencia los campos propios del componente: Periodo, Fórmula, Numerador, Denominador, Resultado, Análisis.",
-      "Adjunta la evidencia firmada y verifica que cubra todas las sedes, cargos y trabajadores aplicables.",
-      "Revisa el resultado con el COPASST o la alta dirección y guarda la trazabilidad antes de marcarlo completo."
+      "Identifica en 3.2.1 y 3.2.2 los AT cuya severidad registre mortalidad.",
+      "Cuenta el total de AT del periodo, incluidos los mortales.",
+      "Aplica PM = (AT mortales / total de AT) × 100. Si no hay AT, deja el resultado en 0 y explica la ausencia de eventos.",
+      "Documenta la investigación, el reporte a la ARL y las acciones para evitar repetición.",
+      "Presenta el resultado a la alta dirección y al COPASST."
     ],
     "evidence": [
-      "Periodo",
-      "Fórmula",
-      "Numerador",
-      "Denominador",
-      "Resultado",
-      "Análisis",
-      "Concepto o certificado médico ocupacional",
-      "Registro de restricciones y recomendaciones",
-      "Soporte de seguimiento o reubicación cuando aplique"
+      "Investigaciones de AT mortales",
+      "Reporte a la ARL",
+      "Registro del total de AT",
+      "Cálculo de la proporción",
+      "Plan de acción y acta de revisión"
     ],
-    "responsible": "Responsable del SG-SST con la IPS o médico ocupacional",
-    "frequency": "Anual y por cada evento, ingreso, retiro o cambio de cargo.",
+    "responsible": "Responsable del SG-SST con la alta dirección",
+    "frequency": "Por cada evento mortal y consolidado anual.",
     "requiredFields": [
       "Periodo",
       "Fórmula",
       "Análisis"
     ],
     "commonMistakes": [
-      "Exponer diagnósticos o datos clínicos sin control de acceso.",
-      "No implementar las restricciones o recomendaciones.",
-      "No hacer seguimiento a los casos que lo requieren."
+      "Dividir entre el número de trabajadores en lugar del total de AT.",
+      "Omitir AT mortales ocurridos en contratistas o sedes.",
+      "No investigar el evento por considerarlo un caso aislado."
     ],
     "auditQuestions": [
-      "¿Dónde está la evidencia que demuestra Medición de la mortalidad por accidentes de trabajo?",
-      "¿La evaluación médica es vigente y corresponde al cargo?",
-      "¿Cómo se implementaron las restricciones o recomendaciones?",
-      "¿La evidencia cubre a todos los trabajadores y sedes aplicables?"
+      "¿Todos los AT mortales están investigados y reportados?",
+      "¿El denominador es el total de AT del periodo?",
+      "¿Se identificaron las causas y se definieron acciones?",
+      "¿La alta dirección conoce el resultado y las medidas?"
     ]
   },
   {
     "code": "3.3.4",
     "title": "Medición de la prevalencia de enfermedad laboral",
     "group": "salud",
-    "purpose": "Medir la prevalencia de la enfermedad laboral al menos una vez al año y clasificar el origen del peligro.",
-    "verificationCriteria": "Resultados del año y del año anterior y análisis por peligro.",
+    "purpose": "Medir la prevalencia de enfermedad laboral: casos existentes en el periodo, incluidos los diagnosticados en años anteriores que siguen activos.",
+    "verificationCriteria": "Casos EL existentes, número de trabajadores, fórmula aplicada y seguimiento de los casos.",
     "steps": [
-      "Revisa qué debe demostrar la empresa: Medir la prevalencia de la enfermedad laboral al menos una vez al año y clasificar el origen del peligro.",
-      "Coordina la evaluación con la IPS o médico ocupacional, protege la confidencialidad y verifica conceptos, restricciones y seguimiento.",
-      "Diligencia los campos propios del componente: Periodo, Fórmula, Numerador, Denominador, Resultado, Análisis.",
-      "Adjunta la evidencia firmada y verifica que cubra todas las sedes, cargos y trabajadores aplicables.",
-      "Revisa el resultado con el COPASST o la alta dirección y guarda la trazabilidad antes de marcarlo completo."
+      "Identifica los casos EL de 3.2.2 y los que vienen de años anteriores y siguen activos.",
+      "Excluye los casos cerrados antes del periodo y los que no tengan diagnóstico de enfermedad laboral.",
+      "Confirma el número de trabajadores de la autoevaluación o del cuadro de turnos.",
+      "Aplica PE = (casos existentes / N.º de trabajadores) × 100.",
+      "Analiza la prevalencia por diagnóstico, área y peligro, y verifica el seguimiento con la ARL y el EMO."
     ],
     "evidence": [
-      "Periodo",
-      "Fórmula",
-      "Numerador",
-      "Denominador",
-      "Resultado",
-      "Análisis",
-      "Concepto o certificado médico ocupacional",
-      "Registro de restricciones y recomendaciones",
-      "Soporte de seguimiento o reubicación cuando aplique"
+      "Investigaciones EL de 3.2.2",
+      "Conceptos de la ARL o EPS",
+      "Seguimiento médico y restricciones",
+      "Número de trabajadores",
+      "Cálculo y análisis de prevalencia"
     ],
-    "responsible": "Responsable del SG-SST con la IPS o médico ocupacional",
-    "frequency": "Anual y por cada evento, ingreso, retiro o cambio de cargo.",
+    "responsible": "Responsable del SG-SST con la ARL y el médico ocupacional",
+    "frequency": "Anual, con actualización por cada caso nuevo o cierre.",
     "requiredFields": [
       "Periodo",
       "Fórmula",
       "Análisis"
     ],
     "commonMistakes": [
-      "Exponer diagnósticos o datos clínicos sin control de acceso.",
-      "No implementar las restricciones o recomendaciones.",
-      "No hacer seguimiento a los casos que lo requieren."
+      "Contar solo los casos nuevos y confundirlos con la incidencia.",
+      "Mantener casos cerrados como activos.",
+      "No proteger la confidencialidad de los diagnósticos."
     ],
     "auditQuestions": [
-      "¿Dónde está la evidencia que demuestra Medición de la prevalencia de enfermedad laboral?",
-      "¿La evaluación médica es vigente y corresponde al cargo?",
-      "¿Cómo se implementaron las restricciones o recomendaciones?",
-      "¿La evidencia cubre a todos los trabajadores y sedes aplicables?"
+      "¿Los casos existentes están soportados con diagnóstico de EL?",
+      "¿Se excluyeron los casos cerrados antes del periodo?",
+      "¿El número de trabajadores coincide con la autoevaluación?",
+      "¿Los casos tienen seguimiento y restricciones vigentes?"
     ]
   },
   {
     "code": "3.3.5",
     "title": "Medición de la incidencia de enfermedad laboral",
     "group": "salud",
-    "purpose": "Medir la incidencia de la enfermedad laboral al menos una vez al año y clasificar el origen del peligro.",
-    "verificationCriteria": "Resultados del año y del año anterior y análisis por peligro.",
+    "purpose": "Medir la incidencia de enfermedad laboral: casos nuevos diagnosticados en el periodo.",
+    "verificationCriteria": "Casos EL nuevos, número de trabajadores, fórmula aplicada y análisis por peligro.",
     "steps": [
-      "Revisa qué debe demostrar la empresa: Medir la incidencia de la enfermedad laboral al menos una vez al año y clasificar el origen del peligro.",
-      "Coordina la evaluación con la IPS o médico ocupacional, protege la confidencialidad y verifica conceptos, restricciones y seguimiento.",
-      "Diligencia los campos propios del componente: Periodo, Fórmula, Numerador, Denominador, Resultado, Análisis.",
-      "Adjunta la evidencia firmada y verifica que cubra todas las sedes, cargos y trabajadores aplicables.",
-      "Revisa el resultado con el COPASST o la alta dirección y guarda la trazabilidad antes de marcarlo completo."
+      "Identifica los casos EL diagnosticados por primera vez en el periodo.",
+      "No incluyas casos de años anteriores que ya estaban activos; esos van en prevalencia.",
+      "Confirma el número de trabajadores de la autoevaluación o del cuadro de turnos.",
+      "Aplica IE = (casos nuevos / N.º de trabajadores) × 100.",
+      "Analiza la incidencia por área, cargo y peligro y refuerza los controles de exposición."
     ],
     "evidence": [
-      "Periodo",
-      "Fórmula",
-      "Numerador",
-      "Denominador",
-      "Resultado",
-      "Análisis",
-      "Concepto o certificado médico ocupacional",
-      "Registro de restricciones y recomendaciones",
-      "Soporte de seguimiento o reubicación cuando aplique"
+      "Investigaciones EL del periodo",
+      "Concepto de la ARL o EPS",
+      "Registro de casos nuevos",
+      "Número de trabajadores",
+      "Cálculo y análisis de incidencia"
     ],
-    "responsible": "Responsable del SG-SST con la IPS o médico ocupacional",
-    "frequency": "Anual y por cada evento, ingreso, retiro o cambio de cargo.",
+    "responsible": "Responsable del SG-SST con la ARL y el médico ocupacional",
+    "frequency": "Anual, con actualización por cada caso nuevo.",
     "requiredFields": [
       "Periodo",
       "Fórmula",
       "Análisis"
     ],
     "commonMistakes": [
-      "Exponer diagnósticos o datos clínicos sin control de acceso.",
-      "No implementar las restricciones o recomendaciones.",
-      "No hacer seguimiento a los casos que lo requieren."
+      "Sumar casos antiguos como si fueran nuevos.",
+      "No diferenciar incidencia de prevalencia.",
+      "No investigar el origen de la enfermedad laboral."
     ],
     "auditQuestions": [
-      "¿Dónde está la evidencia que demuestra Medición de la incidencia de enfermedad laboral?",
-      "¿La evaluación médica es vigente y corresponde al cargo?",
-      "¿Cómo se implementaron las restricciones o recomendaciones?",
-      "¿La evidencia cubre a todos los trabajadores y sedes aplicables?"
+      "¿Los casos nuevos tienen fecha de diagnóstico dentro del periodo?",
+      "¿Se excluyeron los casos existentes de años anteriores?",
+      "¿El denominador es el número de trabajadores vigente?",
+      "¿Se reforzaron los controles del peligro asociado?"
     ]
   },
   {
     "code": "3.3.6",
     "title": "Medición del ausentismo por causa médica",
     "group": "salud",
-    "purpose": "Medir el ausentismo por incapacidad laboral y común al menos una vez al mes y clasificar el origen.",
-    "verificationCriteria": "Resultados del año y del año anterior y análisis por peligro.",
+    "purpose": "Medir el ausentismo por causa médica con los días de incapacidad común y los días programados del cuadro de turnos.",
+    "verificationCriteria": "Días de incapacidad común, días programados, fórmula aplicada y análisis por mes y causa.",
     "steps": [
-      "Revisa qué debe demostrar la empresa: Medir el ausentismo por incapacidad laboral y común al menos una vez al mes y clasificar el origen.",
-      "Coordina la evaluación con la IPS o médico ocupacional, protege la confidencialidad y verifica conceptos, restricciones y seguimiento.",
-      "Diligencia los campos propios del componente: Periodo, Días perdidos, Días trabajados, Resultado, Análisis.",
-      "Adjunta la evidencia firmada y verifica que cubra todas las sedes, cargos y trabajadores aplicables.",
-      "Revisa el resultado con el COPASST o la alta dirección y guarda la trazabilidad antes de marcarlo completo."
+      "Toma del cuadro de turnos los días de incapacidad de origen común (EPS) y los días programados.",
+      "No sumes las incapacidades de origen laboral (ARL) al ausentismo común; muéstralas aparte.",
+      "Aplica A = (días de incapacidad común / días programados) × 100.",
+      "Analiza el ausentismo por mes, área, diagnóstico y causa.",
+      "Revisa las acciones de promoción y prevención y su efecto en el indicador."
     ],
     "evidence": [
-      "Periodo",
-      "Días perdidos",
-      "Días trabajados",
-      "Resultado",
-      "Análisis",
-      "Concepto o certificado médico ocupacional",
-      "Registro de restricciones y recomendaciones",
-      "Soporte de seguimiento o reubicación cuando aplique"
+      "Reporte del cuadro de turnos",
+      "Novedades de incapacidad común",
+      "Días programados",
+      "Cálculo del ausentismo",
+      "Análisis y acciones"
     ],
-    "responsible": "Responsable del SG-SST con la IPS o médico ocupacional",
-    "frequency": "Anual y por cada evento, ingreso, retiro o cambio de cargo.",
+    "responsible": "Responsable del SG-SST con Talento Humano",
+    "frequency": "Mensual y consolidado anual.",
     "requiredFields": [
       "Periodo",
       "Análisis"
     ],
     "commonMistakes": [
-      "Exponer diagnósticos o datos clínicos sin control de acceso.",
-      "No implementar las restricciones o recomendaciones.",
-      "No hacer seguimiento a los casos que lo requieren."
+      "Mezclar incapacidades comunes y laborales.",
+      "Usar días calendario en lugar de días programados.",
+      "No descontar los días sin programación."
     ],
     "auditQuestions": [
-      "¿Dónde está la evidencia que demuestra Medición del ausentismo por causa médica?",
-      "¿La evaluación médica es vigente y corresponde al cargo?",
-      "¿Cómo se implementaron las restricciones o recomendaciones?",
-      "¿La evidencia cubre a todos los trabajadores y sedes aplicables?"
+      "¿Los días de incapacidad común coinciden con las novedades aprobadas?",
+      "¿Los días programados salen del cuadro de turnos?",
+      "¿Las incapacidades ARL se muestran aparte?",
+      "¿Se analizaron las causas y las acciones de promoción?"
     ]
   },
   {

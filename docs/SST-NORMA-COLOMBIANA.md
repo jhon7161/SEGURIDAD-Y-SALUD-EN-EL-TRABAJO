@@ -51,19 +51,25 @@ la asesoría jurídica de la empresa: sirve como trazabilidad funcional.
 
 ### 2.4 Indicadores (3.3.1 a 3.3.6 y 6.1.1)
 
-- **3.3.1** toma el número de trabajadores del cuadro de turnos y los AT de 3.2.1,
-  FURAT e investigaciones.
-- Aplica la fórmula del artículo 30 de la Resolución 0312:
-  `IF = (N.º de AT / N.º de trabajadores) × 100`.
-- **3.3.2** usa `(días perdidos / trabajadores) × 100`; **3.3.3** usa
-  `(AT mortales / total de AT) × 100`.
+- **3.3.1** usa `worker_count` de la autoevaluación y los AT de 3.2.1/3.2.2:
+  `IF = (N.º de AT / N.º de trabajadores) × 100`. Si falta el dato de
+  trabajadores, usa el máximo del cuadro de turnos.
+- **3.3.2** usa `(días perdidos por AT / N.º de trabajadores) × 100`.
+- **3.3.3** usa `(AT mortales / total de AT) × 100`.
+- **3.3.4** usa `(casos existentes de EL / N.º de trabajadores) × 100`; incluye
+  casos de años anteriores que siguen activos.
+- **3.3.5** usa `(casos nuevos de EL / N.º de trabajadores) × 100`.
 - **3.3.6** calcula el ausentismo con las incapacidades de origen común (EPS)
   reportadas en el cuadro de turnos y los días programados. Las incapacidades de
   origen laboral (ARL) se muestran aparte.
+- Los cinco componentes de accidentalidad y enfermedad laboral muestran el
+  resultado, la fórmula, el numerador, el denominador, la fuente del dato y el
+  detalle de eventos. La matriz se siembra con el resultado anual cuando no hay
+  filas guardadas.
 - **6.1.1** precarga los 6 indicadores de norma y 10 de proceso, y permite
   editarlos o agregar indicadores propios.
-- La página **Mediciones de los estándares** resume qué datos vienen del cuadro
-  de turnos y cuáles registra el SST.
+- La página **Mediciones de los estándares** muestra los resultados calculados de
+  3.3.1 a 3.3.6, las fórmulas y el detalle del cuadro de turnos.
 
 ### 2.5 Metodología GTC 45 (4.1.1 y 4.1.2)
 

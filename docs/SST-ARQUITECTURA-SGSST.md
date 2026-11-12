@@ -189,13 +189,16 @@ los cuatro ciclos con su avance y enlaza al mapa, sin duplicar componentes.
 
 Las matrices de los estándares se alimentan de los datos existentes: comités y
 licencia SST en 1.1.2; perfiles de cargo y profesiograma en 3.1.3; FURAT/FUREL e
-investigaciones AT/EL en 3.2.1 y 3.2.2; número de trabajadores del cuadro de
-turnos y AT en 3.3.1; GTC 45 y participación de los comités en 4.1.2; metodología
+investigaciones AT/EL en 3.2.1 y 3.2.2; `worker_count` de la autoevaluación y AT
+en 3.3.1; días perdidos e investigaciones AT en 3.3.2; AT mortales en 3.3.3;
+casos EL existentes y nuevos en 3.3.4 y 3.3.5; incapacidades comunes del cuadro
+de turnos en 3.3.6; GTC 45 y participación de los comités en 4.1.2; metodología
 y peligros reales de GTC 45 en 4.1.1; mediciones de Higiene ocupacional en 4.1.4;
 plan y simulacros en 5.1.1; brigadas e integrantes en 5.1.2; indicadores de norma
 y proceso en 6.1.1; acciones de mejora de investigaciones en 7.1.3; y el informe
 de rendición de cuentas en 2.6.1. Así el encargado del SG-SST verifica y rinde
-cuentas sin crear matrices desde cero.
+cuentas sin crear matrices desde cero. Las fórmulas y los resultados de los
+indicadores se documentan en `docs/SST-INDICADORES-ARTICULO-30.md`.
 
 Las rutas antiguas se conservan como redirecciones para no romper enlaces:
 

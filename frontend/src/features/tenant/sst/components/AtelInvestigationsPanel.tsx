@@ -8,6 +8,7 @@ import {
   type SstMatrixRow,
 } from '../../../api/tenantApi';
 import { newMatrixRowId } from '../matrices/matrixUtils';
+import { eventType as classifyAtelEvent } from '../indicatorData';
 
 const STATUS_LABELS: Record<string, string> = {
   planned: 'Abierta',
@@ -30,19 +31,10 @@ const EVENT_LABELS: Record<string, string> = {
   Incidente: 'Incidente',
 };
 
-function recordEventType(record: SstManagementRecord): 'AT' | 'EL' | 'Incidente' {
-  const metadataType = record.metadata?.event_type;
-  if (
-    metadataType === 'AT' ||
-    metadataType === 'EL' ||
-    metadataType === 'Incidente'
-  ) {
-    return metadataType;
-  }
-  const text = `${record.title} ${record.description ?? ''}`.toLowerCase();
-  if (/enfermedad|furel/.test(text)) return 'EL';
-  if (/incidente/.test(text)) return 'Incidente';
-  return 'AT';
+function recordEventType(
+  record: SstManagementRecord,
+): 'AT' | 'EL' | 'Incidente' | null {
+  return classifyAtelEvent(record);
 }
 
 function metaText(record: SstManagementRecord, key: string): string {
@@ -61,69 +53,75 @@ function daysBetween(start: string | null, end: string): number | null {
 }
 
 export function buildAtelRows(records: SstManagementRecord[]): SstMatrixRow[] {
-  return records.map((record) => {
+  return records.flatMap((record) => {
     const eventType = recordEventType(record);
-    return {
-      id: newMatrixRowId(),
-      source_ref: `atel:${record.id}`,
-      cells: {
-        event_date: record.start_date ?? record.created_at.slice(0, 10),
-        event_type: eventType,
-        description: record.description ?? record.title,
-        causes: metaText(record, 'causes'),
-        actions: metaText(record, 'actions'),
-        copasst: metaText(record, 'copasst'),
-        responsible:
-          record.employee_name ?? record.user_name ?? 'Responsable SST',
-        status: STATUS_LABELS[record.status] ?? 'Abierta',
-        evidence: record.evidence_name ?? 'Informe de investigación',
+    if (!eventType) return [];
+    return [
+      {
+        id: newMatrixRowId(),
+        source_ref: `atel:${record.id}`,
+        cells: {
+          event_date: record.start_date ?? record.created_at.slice(0, 10),
+          event_type: eventType,
+          description: record.description ?? record.title,
+          causes: metaText(record, 'causes'),
+          actions: metaText(record, 'actions'),
+          copasst: metaText(record, 'copasst'),
+          responsible:
+            record.employee_name ?? record.user_name ?? 'Responsable SST',
+          status: STATUS_LABELS[record.status] ?? 'Abierta',
+          evidence: record.evidence_name ?? 'Informe de investigación',
+        },
+        attachment: record.evidence_path
+          ? {
+              path: record.evidence_path,
+              name: record.evidence_name ?? 'Investigación.pdf',
+            }
+          : null,
       },
-      attachment: record.evidence_path
-        ? {
-            path: record.evidence_path,
-            name: record.evidence_name ?? 'Investigación.pdf',
-          }
-        : null,
-    };
+    ];
   });
 }
 
 export function buildAtelReportRows(
   records: SstManagementRecord[],
 ): SstMatrixRow[] {
-  return records.map((record) => {
+  return records.flatMap((record) => {
     const eventType = recordEventType(record);
+    if (!eventType) return [];
     const eventDate = record.start_date ?? record.created_at.slice(0, 10);
-    return {
-      id: newMatrixRowId(),
-      source_ref: `atel:${record.id}`,
-      cells: {
-        event_date: eventDate,
-        event_type: eventType,
-        worker:
-          record.employee_name ?? record.user_name ?? 'Trabajador sin asignar',
-        report_date: record.signed_date ?? record.created_at.slice(0, 10),
-        arl_report_number:
-          metaText(record, 'arl_report_number') ||
-          metaText(record, 'report_number'),
-        furat_reference: eventType === 'AT' ? record.title : '',
-        furel_reference: eventType === 'EL' ? record.title : '',
-        notes: [
-          record.description,
-          metaText(record, 'causes') && `Causas: ${metaText(record, 'causes')}`,
-          metaText(record, 'actions') &&
-            `Acciones: ${metaText(record, 'actions')}`,
-        ]
-          .filter(Boolean)
-          .join(' · '),
+    return [
+      {
+        id: newMatrixRowId(),
+        source_ref: `atel:${record.id}`,
+        cells: {
+          event_date: eventDate,
+          event_type: eventType,
+          worker:
+            record.employee_name ?? record.user_name ?? 'Trabajador sin asignar',
+          report_date: record.signed_date ?? record.created_at.slice(0, 10),
+          arl_report_number:
+            metaText(record, 'arl_report_number') ||
+            metaText(record, 'report_number'),
+          furat_reference: eventType === 'AT' ? record.title : '',
+          furel_reference: eventType === 'EL' ? record.title : '',
+          notes: [
+            record.description,
+            metaText(record, 'causes') && `Causas: ${metaText(record, 'causes')}`,
+            metaText(record, 'actions') &&
+              `Acciones: ${metaText(record, 'actions')}`,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        },
+        attachment: record.evidence_path
+          ? {
+              path: record.evidence_path,
+              name: record.evidence_name ?? 'Investigación.pdf',
+            }
+          : null,
       },
-      attachment: record.evidence_path
-        ? {
-            path: record.evidence_path,
-            name: record.evidence_name ?? 'Investigación.pdf',
-          }
-        : null,
-    };
+    ];
   });
 }
 
@@ -136,8 +134,10 @@ export function AtelInvestigationsPanel({
     record_type: 'atel',
     standard_code: standardCode,
   });
-  const records = (data?.items ?? []).filter((record) =>
-    record.standard_codes.includes(standardCode),
+  const records = (data?.items ?? []).filter(
+    (record) =>
+      record.standard_codes.includes(standardCode) &&
+      recordEventType(record) !== null,
   );
 
   return (
@@ -192,7 +192,7 @@ export function AtelInvestigationsPanel({
             </thead>
             <tbody>
               {records.map((record) => {
-                const eventType = recordEventType(record);
+                const eventType = recordEventType(record) ?? 'AT';
                 const causes = metaText(record, 'causes');
                 const actions = metaText(record, 'actions');
                 const copasst = metaText(record, 'copasst');

@@ -352,7 +352,7 @@ const TEMPLATES: StandardMatrixTemplate[] = [
     code: '3.3.1',
     title: 'Medición de la frecuencia de accidentalidad',
     description:
-      'Calcula el índice de frecuencia con el número de trabajadores y el número de accidentes, conforme al artículo 30 de la Resolución 0312 de 2019. El resultado se calcula automáticamente con la fórmula de la fila.',
+      'Calcula el índice de frecuencia con el número de trabajadores y el número de accidentes, conforme al artículo 30 de la Resolución 0312 de 2019. El resultado se calcula automáticamente con la fórmula de la fila y se alimenta de las investigaciones AT de 3.2.1.',
     columns: [
       { key: 'period', label: 'Periodo', type: 'text', width: 140 },
       {

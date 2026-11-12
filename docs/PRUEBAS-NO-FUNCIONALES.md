@@ -2,13 +2,13 @@
 
 Este documento describe las suites que complementan las pruebas unitarias e
 integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
-**11 de noviembre de 2026**.
+**12 de noviembre de 2026**.
 
 ## Resumen
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **75/75** (incluye SVE, indicadores, alto riesgo, EMO, capacitación, mediciones, PON, mantenimiento, responsabilidades del colaborador, componentes, auditoría y matrices) |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **76/76** (incluye SVE, indicadores del artículo 30, alto riesgo, EMO, capacitación, mediciones, PON, mantenimiento, responsabilidades del colaborador, componentes, auditoría y matrices) |
 | Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
 | Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
@@ -20,16 +20,16 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
 La suite funcional completa del backend pasa a **124/124** y las unitarias a
-**127/127**. La suite E2E completa pasa a **75/75**, incluidos los escenarios de
+**127/127**. La suite E2E completa pasa a **76/76**, incluidos los escenarios de
 componentes dedicados, Mapa PHVA, matrices alimentadas por datos existentes,
-indicadores de la norma, ausentismo desde el cuadro de turnos, mediciones de los
-estándares, alto riesgo automático, programa EMO semestral, tablero de
-capacitación, rendición de cuentas, SVE visual/cardiovascular/osteomuscular,
-investigaciones AT/EL, metodología GTC 45, acciones de mejora, PON flexibles,
-mantenimiento industrial, responsabilidades SST del colaborador, auditoría del
-Ministerio, buscadores de integrantes, matrices flexibles, política SST, comités,
-inducción, salud ocupacional y sus pruebas Axe. Los comandos están en
-`README.md`.
+indicadores del artículo 30 (frecuencia, severidad, mortalidad, prevalencia e
+incidencia), ausentismo desde el cuadro de turnos, mediciones de los estándares,
+alto riesgo automático, programa EMO semestral, tablero de capacitación,
+rendición de cuentas, SVE visual/cardiovascular/osteomuscular, investigaciones
+AT/EL, metodología GTC 45, acciones de mejora, PON flexibles, mantenimiento
+industrial, responsabilidades SST del colaborador, auditoría del Ministerio,
+buscadores de integrantes, matrices flexibles, política SST, comités, inducción,
+salud ocupacional y sus pruebas Axe. Los comandos están en `README.md`.
 
 ## 1. End-to-end y accesibilidad
 
@@ -76,21 +76,23 @@ npx playwright test e2e/standard-workspaces.spec.ts
 ```
 
 La ejecución focalizada deja **60/60** componentes cubiertos, **5/5** pruebas de
-integración y **46/46** escenarios E2E, incluidos el Mapa PHVA, el formato
+integración y **47/47** escenarios E2E, incluidos el Mapa PHVA, el formato
 oficial 0312, las redirecciones, las matrices alimentadas por comités,
-profesiograma, GTC 45 e Higiene ocupacional, los indicadores de la norma, el
-ausentismo por incapacidad común desde el cuadro de turnos, la página de
-mediciones de los estándares, el alto riesgo automático, el programa EMO
-semestral, el tablero de capacitación, las investigaciones AT/EL en 3.2.1 y
-3.2.2, la metodología 4.1.1 con GTC 45, las acciones de mejora de 7.1.3, los PON
-flexibles de 4.2.3, el componente de mantenimiento industrial de 4.2.5, las
-responsabilidades SST que ve el colaborador en Mi perfil, el plan
-y las brigadas de Emergencias, el informe de rendición de cuentas, la navegación
-anterior/siguiente, los buscadores por nombre o cédula, la matriz de
-responsabilidades, ARL, comités, inducción, política, salud ocupacional,
-FURAT/FUREL, trabajadores del cuadro de turnos, actas de comité y la apertura
-de los 60 componentes sin errores. Incluye Axe en
-1.1.2, 1.1.3 y 1.1.5 sin violaciones `serious` o `critical`. El SVE tiene su
+profesiograma, GTC 45 e Higiene ocupacional, los cinco indicadores del artículo
+30 con resultados calculados, el ausentismo por incapacidad común desde el
+cuadro de turnos, la página de mediciones de los estándares, el alto riesgo
+automático, el programa EMO semestral, el tablero de capacitación, las
+investigaciones AT/EL en 3.2.1 y 3.2.2, la metodología 4.1.1 con GTC 45, las
+acciones de mejora de 7.1.3, los PON flexibles de 4.2.3, el componente de
+mantenimiento industrial de 4.2.5, las responsabilidades SST que ve el
+colaborador en Mi perfil, el plan y las brigadas de Emergencias, el informe de
+rendición de cuentas, la navegación anterior/siguiente, los buscadores por
+nombre o cédula, la matriz de responsabilidades, ARL, comités, inducción,
+política, salud ocupacional, FURAT/FUREL, trabajadores del cuadro de turnos,
+actas de comité y la apertura de los 60 componentes sin errores. Incluye Axe en
+1.1.2, 1.1.3 y 1.1.5 sin violaciones `serious` o `critical`. También se
+revisaron con Axe los componentes 3.3.1 a 3.3.6 y la página de mediciones, sin
+violaciones WCAG A/AA. El SVE tiene su
 propia suite `e2e/sst-sve.spec.ts` (**1/1**). El paquete Ministerio y los flujos
 de los tres componentes especiales se documentan en
 `docs/SST-COMPONENTES-ESTANDARES.md`.
@@ -438,3 +440,43 @@ antes de desplegar.
   entorno de staging.
 - El escaneo de carga se ejecuta contra una instancia local con el limitador
   elevado; no debe apuntarse a producción sin autorización.
+
+## 8. Revisión de estabilidad y bugs corregidos
+
+En la revisión final de la entrega se corrigieron los siguientes puntos:
+
+- **Validación de sesión:** cuando no hay `SUPABASE_JWT_SECRET`, la API valida el
+  token contra Supabase Auth en cada request. Se agregó una caché en memoria de
+  30 segundos por token para evitar errores 503 intermitentes cuando la SPA
+  dispara varias peticiones seguidas o la API de Auth limita la tasa. La
+  validación local con JWT sigue siendo la opción recomendada en producción.
+- **Eventos AT/EL:** los indicadores, la matriz de 3.2.1/3.2.2 y el panel de
+  investigaciones excluyen registros de gestión que no representan un evento
+  (por ejemplo, el análisis estadístico o el reporte general). Los incidentes
+  siguen visibles, pero no suman en frecuencia, severidad ni mortalidad.
+- **Selector mensual de 3.3.1:** queda restringido al año del estándar y se
+  reinicia al cambiar de año; antes podía combinar turnos de un año con AT de
+  otro.
+- **Resultado anual de 3.3.1:** al recargarlo se conservan la meta y el PDF de la
+  fila existente; antes se reemplazaba la fila completa.
+- **Fórmulas de matrices flexibles:** el evaluador usaba `Function(...)`, que la
+  CSP de producción (`script-src 'self'`) bloquea. Se reemplazó por un parser
+  aritmético recursivo sin `eval`, por lo que las columnas de fórmula funcionan
+  igual en desarrollo y en el build de producción.
+- **Estados de eventos:** se muestran en español (Programado, En ejecución,
+  Completado, Verificado, Cancelado) en el detalle de los indicadores.
+- **Denominadores vacíos:** los desgloses mensuales o por año se ocultan cuando
+  no hay número de trabajadores, en lugar de mostrar 0,00 % como si fuera un
+  resultado válido.
+- **Guías de los estándares 3.3.1 a 3.3.6:** se reemplazaron los textos genéricos
+  de EMO por instrucciones específicas de cada indicador, su fórmula, fuentes,
+  errores frecuentes y preguntas del auditor.
+
+Validación de la revisión:
+
+- Smoke test autenticado de **29 rutas** sin errores de consola, `pageerror`,
+  respuestas 4xx/5xx ni alertas de error visibles.
+- Axe sin violaciones WCAG A/AA en los componentes 3.3.1 a 3.3.6 y en la página
+  de mediciones.
+- Suite E2E completa, typecheck de frontend/backend, build y pruebas unitarias
+  del backend ejecutadas después de los cambios.

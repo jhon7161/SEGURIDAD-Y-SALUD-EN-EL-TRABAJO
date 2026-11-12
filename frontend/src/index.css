@@ -9358,6 +9358,114 @@ h3 {
 .indicator-source-panel__stats strong {
   font-size: 16px;
 }
+
+/* Mediciones de los indicadores 3.3.1 a 3.3.5 */
+.sst-indicator-panel {
+  border-left: 4px solid var(--sst);
+}
+
+.sst-indicator-panel__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sst-indicator-panel__top h4 {
+  margin: 6px 0 4px;
+  font-size: 18px;
+}
+
+.sst-indicator-panel__top p {
+  margin: 0;
+  max-width: 720px;
+}
+
+.sst-indicator-result {
+  display: grid;
+  gap: 2px;
+  min-width: 230px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.sst-indicator-result strong {
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+.sst-indicator-result--ok {
+  border-color: rgba(52, 211, 153, 0.35);
+  background: rgba(52, 211, 153, 0.1);
+}
+
+.sst-indicator-result--ok strong {
+  color: var(--ok);
+}
+
+.sst-indicator-result--alert {
+  border-color: rgba(251, 113, 133, 0.35);
+  background: rgba(251, 113, 133, 0.1);
+}
+
+.sst-indicator-result--alert strong {
+  color: var(--danger);
+}
+
+.sst-indicator-result__status {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sst-indicator-data {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.sst-indicator-data > div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.sst-indicator-data strong {
+  color: var(--text);
+  font-size: 24px;
+}
+
+.sst-indicator-breakdown,
+.sst-indicator-events {
+  display: grid;
+  gap: 6px;
+}
+
+.sst-indicator-breakdown h5,
+.sst-indicator-events h5 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.sst-indicator-events .form-section-heading p {
+  margin: 2px 0 0;
+}
+
+.sst-measurement-table__result {
+  color: var(--brand);
+  font-size: 16px;
+}
+
+@media (max-width: 720px) {
+  .sst-indicator-result {
+    width: 100%;
+  }
+}
 .flex-matrix__icon--text {
   width: auto;
   min-width: 30px;

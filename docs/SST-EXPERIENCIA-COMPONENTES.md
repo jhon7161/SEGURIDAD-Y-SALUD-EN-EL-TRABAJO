@@ -62,7 +62,11 @@ lateral de estándares; esa lista se eliminó por redundante.
 | 3.1.9 | Tipos de residuos en texto | Matriz de residuos con clasificación SGA, peligro, gestor, manifiesto y disposición |
 | 3.2.1 | Datos del evento en texto | Matriz de eventos AT/EL/incidente + panel de investigaciones + filtro de PDF FURAT/FUREL por trabajador |
 | 3.2.2 | Causas y acciones en texto | Matriz de investigaciones AT/EL alimentada desde Planes y mejora, con causas, acciones y COPASST |
-| 3.3.1 | Fórmula y resultado digitados | Matriz del artículo 30 de la Resolución 0312: número de trabajadores, número de AT y fórmula automática |
+| 3.3.1 | Fórmula y resultado digitados | Panel del artículo 30: frecuencia con `worker_count` de la autoevaluación, AT de 3.2.1, resultado anual, desglose mensual y matriz editable |
+| 3.3.2 | Fórmula y días digitados | Panel de severidad con los días perdidos de los AT de 3.2.1/3.2.2, trabajadores de la autoevaluación y desglose mensual |
+| 3.3.3 | Proporción digitada | Panel de mortalidad con AT mortales sobre el total de AT del periodo |
+| 3.3.4 | Casos existentes digitados | Panel de prevalencia con casos EL activos, incluidos los de años anteriores, y trabajadores |
+| 3.3.5 | Casos nuevos digitados | Panel de incidencia con los casos EL diagnosticados en el periodo |
 | 4.1.1 | Campos de metodología vacíos | Resumen de la matriz GTC 45, niveles, controles, exposiciones de trabajadores y pasos sembrados desde los peligros reales |
 | 3.3.6 | Fórmula y días digitados | Ausentismo por causa médica alimentado con las incapacidades de origen común (EPS) y los días programados del cuadro de turnos |
 | 4.2.3 | Matriz fija de documentos | Componente flexible de PON: código, versión, proceso, objetivo, alcance, responsabilidades, pasos, registros, aprobación, PDF e impresión |
@@ -110,16 +114,29 @@ la aplicación, sin crear listas nuevas:
 - **3.2.2** toma las investigaciones AT/EL de `sst.management_records`, incluye
   causas, acciones y participación del COPASST, y calcula la oportunidad de la
   investigación frente a los 15 días de la Resolución 1401 de 2007.
-- **3.3.1** toma el número de trabajadores del cuadro de turnos y los AT
-  reportados en 3.2.1, las investigaciones AT/EL y FURAT; aplica la fórmula
-  `IF = (AT / trabajadores) × 100` del artículo 30 de la Resolución 0312 y
-  permite cargar los meses del año.
+- **3.3.1** toma el `worker_count` de la autoevaluación y los AT reportados en
+  3.2.1/3.2.2, aplica la fórmula `IF = (AT / trabajadores) × 100` del artículo 30
+  de la Resolución 0312 y permite cargar los meses del año o el resultado anual.
+  Si falta el `worker_count`, usa el máximo de trabajadores del cuadro de turnos.
+- **3.3.2** suma los días perdidos de los AT y calcula
+  `(días perdidos / trabajadores) × 100`.
+- **3.3.3** calcula `(AT mortales / total de AT) × 100`; la condición de
+  mortalidad se toma de la severidad del evento.
+- **3.3.4** cuenta los casos EL existentes en el periodo, incluidos los
+  diagnosticados en años anteriores que siguen activos, y calcula
+  `(casos existentes / trabajadores) × 100`.
+- **3.3.5** cuenta solo los casos EL nuevos del periodo y calcula
+  `(casos nuevos / trabajadores) × 100`.
+- Los cinco componentes muestran el numerador, el denominador, la fuente del
+  número de trabajadores, el detalle de eventos y siembran la fila del año en la
+  matriz cuando no hay filas guardadas.
 - **3.3.6** toma del cuadro de turnos los días de incapacidad de origen común
   (EPS) y los días programados. Las incapacidades de origen laboral (ARL) se
   muestran aparte y no se suman al ausentismo común. Los meses sin turnos se
   registran manualmente por el SST.
-- **Mediciones de los estándares** (`/app/sst/cumplimiento/mediciones`) resume
-  qué indicadores se alimentan del cuadro de turnos y cuáles registra el SST.
+- **Mediciones de los estándares** (`/app/sst/cumplimiento/mediciones`) muestra
+  los resultados calculados de 3.3.1 a 3.3.5, el denominador de trabajadores, los
+  datos usados, las fórmulas y el detalle mensual del cuadro de turnos.
 - **4.2.5** presenta el componente de seguridad industrial con mantenimientos
   preventivos, correctivos y predictivos, vencimientos y registros de Planes y
   mejora.
@@ -201,4 +218,4 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **124/124**;
-- E2E + Axe: **75/75**.
+- E2E + Axe: **76/76**.

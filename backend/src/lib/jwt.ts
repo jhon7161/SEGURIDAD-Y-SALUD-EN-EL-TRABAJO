@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { decodeJwt, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { env } from '../config/env.js';
@@ -38,12 +39,59 @@ interface SupabaseAuthUser {
 }
 
 /**
+ * La validación contra Supabase Auth es una llamada de red por request. La SPA
+ * dispara varias peticiones con el mismo token y la API de Auth puede tardar o
+ * limitar la tasa, así que se conserva el resultado durante 30 segundos.
+ */
+const AUTH_CACHE_TTL_MS = 30_000;
+const AUTH_CACHE_MAX_ENTRIES = 1_000;
+const authCache = new Map<
+  string,
+  { context: AuthContext; expiresAt: number }
+>();
+
+function tokenCacheKey(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function readCachedAuth(token: string): AuthContext | null {
+  const key = tokenCacheKey(token);
+  const entry = authCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    authCache.delete(key);
+    return null;
+  }
+  return entry.context;
+}
+
+function cacheAuth(token: string, context: AuthContext): void {
+  authCache.set(tokenCacheKey(token), {
+    context,
+    expiresAt: Date.now() + AUTH_CACHE_TTL_MS,
+  });
+  if (authCache.size <= AUTH_CACHE_MAX_ENTRIES) return;
+  const now = Date.now();
+  for (const [key, entry] of authCache) {
+    if (entry.expiresAt <= now) authCache.delete(key);
+  }
+  while (authCache.size > AUTH_CACHE_MAX_ENTRIES) {
+    const oldest = authCache.keys().next().value;
+    if (!oldest) break;
+    authCache.delete(oldest);
+  }
+}
+
+/**
  * Valida el token contra Supabase Auth cuando no hay secreto JWT local.
  * Es el modo de arranque mientras se configura SUPABASE_JWT_SECRET; añade
  * una llamada de red por request, así que en producción conviene usar el
  * secreto local o claves asimétricas con JWKS.
  */
 async function verifyWithAuthApi(token: string): Promise<AuthContext> {
+  const cached = readCachedAuth(token);
+  if (cached) return cached;
+
   if (!env.SUPABASE_ANON_KEY) {
     throw new AppError(
       'auth_not_configured',
@@ -98,7 +146,9 @@ async function verifyWithAuthApi(token: string): Promise<AuthContext> {
         401,
       );
     }
-    return { userId: claims.sub, claims, token };
+    const context: AuthContext = { userId: claims.sub, claims, token };
+    cacheAuth(token, context);
+    return context;
   } catch (error) {
     if (error instanceof AppError) {
       throw error;

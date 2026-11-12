@@ -98,7 +98,8 @@ export function cellNumber(value: SstMatrixCell): number {
 
 /**
  * Evalúa una fórmula segura con referencias {columna}. Solo permite números,
- * paréntesis y las operaciones + - * /. No ejecuta texto arbitrario.
+ * paréntesis y las operaciones + - * /. No usa eval/Function para que funcione
+ * con la CSP de producción (`script-src 'self'`).
  */
 export function evaluateFormula(
   formula: string | null | undefined,
@@ -118,15 +119,82 @@ export function evaluateFormula(
     }
     return String(cellNumber(row.cells[key]));
   });
-  if (!/^[0-9+\-*/().\s]+$/.test(expression)) return null;
-  try {
-    // La cadena ya está limitada a números y operadores aritméticos.
-    const result = Function(`"use strict"; return (${expression});`)() as unknown;
-    if (typeof result !== 'number' || !Number.isFinite(result)) return null;
-    return Math.round(result * 10000) / 10000;
-  } catch {
+  const result = evaluateArithmetic(expression);
+  if (result === null) return null;
+  return Math.round(result * 10000) / 10000;
+}
+
+/** Parser aritmético recursivo sin eval, apto para CSP estricta. */
+function evaluateArithmetic(expression: string): number | null {
+  const compact = expression.replace(/\s+/g, '');
+  if (!compact) return null;
+  const tokens = compact.match(/(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*/]/g);
+  if (!tokens || tokens.join('') !== compact) return null;
+  let index = 0;
+
+  function peek(): string | undefined {
+    return tokens?.[index];
+  }
+
+  function consume(): string | undefined {
+    const token = tokens?.[index];
+    index += 1;
+    return token;
+  }
+
+  function parseExpression(): number | null {
+    let value = parseTerm();
+    if (value === null) return null;
+    while (peek() === '+' || peek() === '-') {
+      const operator = consume();
+      const right = parseTerm();
+      if (right === null) return null;
+      value = operator === '+' ? value + right : value - right;
+    }
+    return value;
+  }
+
+  function parseTerm(): number | null {
+    let value = parseFactor();
+    if (value === null) return null;
+    while (peek() === '*' || peek() === '/') {
+      const operator = consume();
+      const right = parseFactor();
+      if (right === null) return null;
+      if (operator === '/' && right === 0) return null;
+      value = operator === '*' ? value * right : value / right;
+    }
+    return value;
+  }
+
+  function parseFactor(): number | null {
+    const token = peek();
+    if (token === '+' || token === '-') {
+      consume();
+      const value = parseFactor();
+      if (value === null) return null;
+      return token === '-' ? -value : value;
+    }
+    if (token === '(') {
+      consume();
+      const value = parseExpression();
+      if (value === null || peek() !== ')') return null;
+      consume();
+      return value;
+    }
+    if (token && /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token)) {
+      consume();
+      const value = Number(token);
+      return Number.isFinite(value) ? value : null;
+    }
     return null;
   }
+
+  const result = parseExpression();
+  if (result === null || index !== tokens.length || !Number.isFinite(result)) {
+    return null;
+  }
+  return result;
 }
 
 export function formatCell(

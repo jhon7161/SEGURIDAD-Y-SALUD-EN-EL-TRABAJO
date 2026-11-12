@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
 import {
-  useGetSstManagementRecordsQuery,
   useGetSstMonthlyHoursQuery,
-  useGetSstStandardEvidenceQuery,
-  useGetSstStandardWorkspaceQuery,
-  useGetSstYearHoursQuery,
   type SstMatrixColumn,
   type SstMatrixRow,
 } from '../../../api/tenantApi';
@@ -20,17 +17,24 @@ import type { StandardComponentProps } from '../standardComponentTypes';
 import { getStandardMatrixTemplate, templateRows } from '../standardMatrixTemplates';
 import { useStandardEvidenceUpload } from '../useStandardEvidenceUpload';
 import { useStandardRecordForm } from '../useStandardRecordForm';
+import { useSstIndicatorData } from '../useSstIndicatorData';
+import {
+  formatIndicator,
+  monthLabel,
+  percentage,
+} from '../indicatorData';
+import {
+  IndicatorEventTable,
+  IndicatorMeasurementPanel,
+} from '../IndicatorMeasurementPanel';
 
 function currentMonth(): string {
   return new Date().toISOString().slice(0, 7);
 }
 
-function monthLabel(month: string): string {
-  const [year, value] = month.split('-').map(Number);
-  return new Intl.DateTimeFormat('es-CO', {
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date(year, (value ?? 1) - 1, 1));
+function initialMonth(year: number): string {
+  const current = currentMonth();
+  return current.startsWith(`${year}-`) ? current : `${year}-01`;
 }
 
 function matrixFromPayload(
@@ -56,28 +60,16 @@ export function Standard331Frequency({
   const template = getStandardMatrixTemplate('3.3.1');
   const form = useStandardRecordForm(workspace, onChanged);
   const { uploadPdf } = useStandardEvidenceUpload();
+  const indicator = useSstIndicatorData(workspace.year);
   const [columns, setColumns] = useState<SstMatrixColumn[]>(
     () => (template ? matrixFromPayload(form.payload, template).columns : []),
   );
   const [rows, setRows] = useState<SstMatrixRow[]>(
     () => (template ? matrixFromPayload(form.payload, template).rows : []),
   );
-  const [month, setMonth] = useState(currentMonth());
+  const [month, setMonth] = useState(() => initialMonth(workspace.year));
   const { data: monthlyHours, isFetching: loadingHours } =
     useGetSstMonthlyHoursQuery({ month });
-  const { data: yearHours } = useGetSstYearHoursQuery({
-    year: workspace.year,
-  });
-  const { data: accidentWorkspace } = useGetSstStandardWorkspaceQuery({
-    code: '3.2.1',
-    year: workspace.year,
-  });
-  const { data: accidentEvidence } = useGetSstStandardEvidenceQuery({
-    standard_code: '3.2.1',
-  });
-  const { data: atelRecords } = useGetSstManagementRecordsQuery({
-    record_type: 'atel',
-  });
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -87,6 +79,7 @@ export function Standard331Frequency({
   );
   const lastLoaded = useRef<string | null>(null);
   const canEdit = canManage && workspace.can_edit;
+  const accidentsByMonth = indicator.accidentsByMonth;
 
   useEffect(() => {
     if (!template) return;
@@ -99,6 +92,10 @@ export function Standard331Frequency({
     setDirty(false);
   }, [template, workspace.record?.payload, workspace.record?.updated_at]);
 
+  useEffect(() => {
+    setMonth(initialMonth(workspace.year));
+  }, [workspace.year]);
+
   const handleGridChange = useCallback(
     (nextColumns: SstMatrixColumn[], nextRows: SstMatrixRow[]) => {
       setColumns(nextColumns);
@@ -109,62 +106,20 @@ export function Standard331Frequency({
     [],
   );
 
-  const accidentsByMonth = useMemo(() => {
-    const result: Record<string, number> = {};
-    const seen = new Set<string>();
-    const add = (date: string, worker: string) => {
-      if (!date) return;
-      const month = date.slice(0, 7);
-      const day = date.slice(0, 10);
-      const key = `${day}:${worker}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      result[month] = (result[month] ?? 0) + 1;
-    };
-    for (const item of accidentEvidence?.items ?? []) {
-      const text = `${item.title} ${item.notes ?? ''}`.toLowerCase();
-      if (!text.includes('furat')) continue;
-      const date = item.signed_date ?? item.created_at;
-      add(date, item.entity_name ?? item.id);
-    }
-    for (const record of atelRecords?.items ?? []) {
-      const eventType = String(record.metadata?.event_type ?? '').toLowerCase();
-      const text = `${record.title} ${record.description ?? ''}`.toLowerCase();
-      const isAccident =
-        eventType === 'at' ||
-        (!eventType && !/enfermedad|furel|incidente/.test(text));
-      if (!isAccident) continue;
-      const date = record.start_date ?? record.created_at;
-      add(date, record.employee_name ?? record.user_name ?? record.id);
-    }
-    const storedRows = accidentWorkspace?.record?.payload?.matrix_rows;
-    if (Array.isArray(storedRows)) {
-      for (const row of storedRows as SstMatrixRow[]) {
-        if (String(row.cells.event_type ?? '') !== 'AT') continue;
-        const date = String(row.cells.event_date ?? '');
-        if (!date) continue;
-        add(date, String(row.cells.worker ?? row.id));
-      }
-    }
-    return result;
-  }, [
-    accidentEvidence?.items,
-    accidentWorkspace?.record?.payload,
-    atelRecords?.items,
-  ]);
-
   function loadExample() {
     if (!template) return;
     setRows(templateRows(template));
     setDirty(true);
     setNotice(
-      'Ejemplo completo cargado con los periodos y las opciones del estándar. Ajusta los datos con la empresa.',
+      'Ejemplo completo cargado con los doce meses, metas y análisis. Ajusta los datos con la empresa.',
     );
   }
 
   function addMonthRow() {
-    if (!monthlyHours && !yearHours) return;
-    const annualHours = yearHours?.months.find((item) => item.month === month);
+    if (!monthlyHours && !indicator.yearHours) return;
+    const annualHours = indicator.yearHours?.find(
+      (item) => item.month === month,
+    );
     const hours = monthlyHours?.total_hours ?? annualHours?.total_hours ?? 0;
     const accidents = accidentsByMonth[month] ?? 0;
     const workers = monthlyHours?.workers ?? annualHours?.workers ?? 0;
@@ -174,7 +129,6 @@ export function Standard331Frequency({
       cells: {
         period: label,
         workers,
-        work_hours: hours,
         accidents,
         goal: 5,
         analysis: `Trabajadores tomados del cuadro de turnos: ${workers}; AT reportados en 3.2.1: ${accidents}. Horas programadas de referencia: ${hours} h.`,
@@ -191,7 +145,6 @@ export function Standard331Frequency({
                   cells: {
                     ...row.cells,
                     workers,
-                    work_hours: hours,
                     accidents,
                     analysis: newRow.cells.analysis,
                   },
@@ -209,8 +162,9 @@ export function Standard331Frequency({
   }
 
   function loadYearRows() {
+    const yearHours = indicator.yearHours;
     if (!yearHours) return;
-    const monthsWithData = yearHours.months.filter(
+    const monthsWithData = yearHours.filter(
       (item) =>
         item.workers > 0 ||
         item.total_hours > 0 ||
@@ -226,7 +180,6 @@ export function Standard331Frequency({
       cells: {
         period: monthLabel(item.month),
         workers: item.workers,
-        work_hours: item.total_hours,
         accidents: accidentsByMonth[item.month] ?? 0,
         goal: 5,
         analysis: `Trabajadores del cuadro de turnos: ${item.workers}; turnos: ${item.shifts}; AT reportados en 3.2.1: ${accidentsByMonth[item.month] ?? 0}.`,
@@ -244,7 +197,6 @@ export function Standard331Frequency({
             cells: {
               ...next[index].cells,
               workers: newRow.cells.workers,
-              work_hours: newRow.cells.work_hours,
               accidents: newRow.cells.accidents,
               analysis: newRow.cells.analysis,
             },
@@ -258,6 +210,42 @@ export function Standard331Frequency({
     setDirty(true);
     setNotice(
       `Se cargaron ${newRows.length} mes(es) desde el cuadro de turnos y el reporte 3.2.1.`,
+    );
+  }
+
+  function loadAnnualResult() {
+    const label = `Año ${workspace.year}`;
+    const newRow: SstMatrixRow = {
+      id: newMatrixRowId(),
+      source_ref: `annual:${workspace.year}`,
+      cells: {
+        period: label,
+        workers: indicator.workers,
+        accidents: indicator.atEvents.length,
+        goal: 5,
+        analysis: `Resultado anual del artículo 30: ${indicator.atEvents.length} AT / ${indicator.workers} trabajadores = ${formatIndicator(indicator.frequency)}. Datos de 3.2.1 y de la autoevaluación.`,
+      },
+    };
+    setRows((current) => {
+      const index = current.findIndex((row) => row.cells.period === label);
+      if (index < 0) return [...current, newRow];
+      return current.map((row, rowIndex) =>
+        rowIndex === index
+          ? {
+              ...row,
+              cells: {
+                ...row.cells,
+                ...newRow.cells,
+                goal: row.cells.goal ?? newRow.cells.goal,
+              },
+              source_ref: newRow.source_ref,
+            }
+          : row,
+      );
+    });
+    setDirty(true);
+    setNotice(
+      'Resultado anual cargado con el número de trabajadores de la autoevaluación y los AT de 3.2.1.',
     );
   }
 
@@ -328,15 +316,97 @@ export function Standard331Frequency({
     }
   }
 
+  const breakdown = useMemo(() => {
+    const months = indicator.months.filter((item) => item.accidents > 0);
+    return {
+      title: 'Accidentes de trabajo por mes',
+      numeratorLabel: 'AT del mes',
+      denominatorLabel: 'Trabajadores del mes',
+      resultLabel: 'Frecuencia del mes',
+      rows: months.map((item) => {
+        const workers = item.workers > 0 ? item.workers : indicator.workers;
+        return {
+          key: item.month,
+          label: monthLabel(item.month),
+          numerator: item.accidents,
+          denominator: workers,
+          result: percentage(item.accidents, workers),
+          detail: `Resultado anual: ${formatIndicator(indicator.frequency)}.`,
+        };
+      }),
+    };
+  }, [indicator.frequency, indicator.months, indicator.workers]);
+
   if (!template) return null;
 
-  const selectedAnnual = yearHours?.months.find((item) => item.month === month);
+  const selectedAnnual = indicator.yearHours?.find(
+    (item) => item.month === month,
+  );
   const selectedHours =
     monthlyHours?.total_hours ?? selectedAnnual?.total_hours ?? 0;
   const selectedWorkers =
     monthlyHours?.workers ?? selectedAnnual?.workers ?? 0;
   const selectedShifts = monthlyHours?.shifts ?? selectedAnnual?.shifts ?? 0;
   const selectedAccidents = accidentsByMonth[month] ?? 0;
+
+  const annualPanel = (
+    <IndicatorMeasurementPanel
+      code="3.3.1"
+      periodLabel={`del año ${workspace.year}`}
+      formula="IF = (número de AT / número de trabajadores) × 100"
+      legalBasis="Artículo 30 de la Resolución 0312 de 2019. Los AT se toman de las investigaciones de 3.2.1 y 3.2.2; el número de trabajadores, de la autoevaluación vigente. Si la autoevaluación no tiene el dato, se usa el máximo de trabajadores del cuadro de turnos."
+      numeratorLabel="Accidentes de trabajo"
+      numeratorValue={indicator.atEvents.length}
+      numeratorDetail={`AT reportados en ${workspace.year}; los incidentes no suman.`}
+      denominatorLabel="Número de trabajadores"
+      denominatorValue={indicator.workers}
+      denominatorDetail={indicator.workerSourceLabel}
+      resultLabel="Índice de frecuencia"
+      result={indicator.frequency}
+      goal={5}
+      sourceNote={
+        <>
+          Datos tomados de las investigaciones AT/EL de{' '}
+          <Link to="/app/sst/cumplimiento/estandares/3.2.1?tab=registro">
+            3.2.1
+          </Link>{' '}
+          y de la{' '}
+          <Link to="/app/sst/cumplimiento/autoevaluacion">autoevaluación</Link>.
+          El cuadro de turnos se usa como respaldo del número de trabajadores.
+        </>
+      }
+      warnings={
+        <>
+          {!indicator.isLoading && indicator.workers <= 0 && (
+            <Alert tone="warning">
+              No hay número de trabajadores registrado. Completa la
+              autoevaluación o carga el cuadro de turnos para calcular el
+              índice.
+            </Alert>
+          )}
+          {indicator.isError && (
+            <Alert tone="error">
+              No se pudieron cargar los datos de AT/EL o de trabajadores.
+            </Alert>
+          )}
+          {!indicator.isLoading && indicator.atEvents.length === 0 && (
+            <Alert tone="info">
+              No hay accidentes de trabajo reportados en {workspace.year}. El
+              índice es 0,00 % hasta que se registre un AT en 3.2.1.
+            </Alert>
+          )}
+        </>
+      }
+      breakdown={indicator.workers > 0 ? breakdown : undefined}
+    >
+      <IndicatorEventTable
+        events={indicator.atEvents}
+        title="Accidentes de trabajo del periodo"
+        emptyMessage={`No hay AT reportados en ${workspace.year}.`}
+        showLostDays
+      />
+    </IndicatorMeasurementPanel>
+  );
 
   const shiftPanel = (
     <div className="indicator-source-panel">
@@ -367,6 +437,8 @@ export function Standard331Frequency({
             className="input"
             type="month"
             value={month}
+            min={`${workspace.year}-01`}
+            max={`${workspace.year}-12`}
             onChange={(event) => setMonth(event.target.value)}
           />
         </label>
@@ -406,10 +478,18 @@ export function Standard331Frequency({
               <button
                 type="button"
                 className="button button--ghost button--small"
-                disabled={!yearHours?.months.length}
+                disabled={!indicator.yearHours?.length}
                 onClick={loadYearRows}
               >
                 Cargar meses del año
+              </button>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                disabled={indicator.workers <= 0}
+                onClick={loadAnnualResult}
+              >
+                Cargar resultado anual
               </button>
             </>
           )}
@@ -450,6 +530,7 @@ export function Standard331Frequency({
           </Alert>
         )}
 
+        {annualPanel}
         {shiftPanel}
 
         <div className="standard-matrix-toolbar">

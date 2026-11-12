@@ -2,47 +2,49 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
 import { useGetSstYearHoursQuery } from '../../api/tenantApi';
+import { formatIndicator, monthLabel } from './indicatorData';
+import { useSstIndicatorData } from './useSstIndicatorData';
 
 const INDICATORS = [
   {
     code: '3.3.1',
     title: 'Frecuencia de accidentalidad',
-    source: 'Cuadro de turnos + 3.2.1',
+    source: 'Investigaciones AT + autoevaluación',
     kind: 'Automático',
     description:
-      'Toma los trabajadores del cuadro de turnos y los AT reportados en 3.2.1, FURAT e investigaciones.',
+      'Fórmula: (número de AT / número de trabajadores) × 100. Toma los AT de 3.2.1 y el número de trabajadores de la autoevaluación.',
   },
   {
     code: '3.3.2',
     title: 'Severidad de accidentalidad',
-    source: 'Investigaciones AT',
-    kind: 'Semiautomático',
+    source: 'Investigaciones AT + autoevaluación',
+    kind: 'Automático',
     description:
-      'Los días perdidos se consolidan desde las investigaciones y el SST confirma el periodo.',
+      'Fórmula: (días perdidos por AT / número de trabajadores) × 100. Los días perdidos se toman de las investigaciones de 3.2.1 y 3.2.2.',
   },
   {
     code: '3.3.3',
     title: 'Mortalidad por accidente de trabajo',
-    source: 'Reportes ARL / 3.2.1',
-    kind: 'Manual SST',
+    source: 'Investigaciones AT + autoevaluación',
+    kind: 'Automático',
     description:
-      'El SST registra los AT mortales y el total de AT del periodo con soporte de la ARL.',
+      'Fórmula: (AT mortales / total de AT) × 100. La condición de mortalidad se registra en la severidad del evento.',
   },
   {
     code: '3.3.4',
     title: 'Prevalencia de enfermedad laboral',
-    source: 'EMO + ARL',
-    kind: 'Manual SST',
+    source: 'Investigaciones EL + autoevaluación',
+    kind: 'Automático',
     description:
-      'Se registran los casos existentes de enfermedad laboral y el número de trabajadores.',
+      'Fórmula: (casos existentes de EL / número de trabajadores) × 100. Incluye casos de años anteriores que siguen activos.',
   },
   {
     code: '3.3.5',
     title: 'Incidencia de enfermedad laboral',
-    source: 'EMO + ARL',
-    kind: 'Manual SST',
+    source: 'Investigaciones EL + autoevaluación',
+    kind: 'Automático',
     description:
-      'Se registran los casos nuevos de enfermedad laboral del periodo.',
+      'Fórmula: (casos nuevos de EL / número de trabajadores) × 100. Solo cuenta los diagnósticos del periodo.',
   },
   {
     code: '3.3.6',
@@ -50,25 +52,22 @@ const INDICATORS = [
     source: 'Cuadro de turnos · incapacidad común',
     kind: 'Automático',
     description:
-      'Toma los días de incapacidad de origen común (EPS) y los días programados del cuadro de turnos.',
+      'Fórmula: (días de incapacidad común / días programados) × 100. Toma los días de incapacidad de origen común (EPS) y los días programados del cuadro de turnos.',
   },
 ];
-
-function monthLabel(month: string): string {
-  const [year, value] = month.split('-').map(Number);
-  return new Intl.DateTimeFormat('es-CO', {
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date(year, (value ?? 1) - 1, 1));
-}
 
 function percent(numerator: number, denominator: number): number {
   if (denominator <= 0) return 0;
   return Math.round((numerator / denominator) * 10000) / 100;
 }
 
+function countLabel(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
 export function TenantSstMeasurementsPage() {
   const year = new Date().getFullYear();
+  const indicators = useSstIndicatorData(year);
   const { data, isLoading } = useGetSstYearHoursQuery({ year });
   const months = useMemo(
     () =>
@@ -102,6 +101,49 @@ export function TenantSstMeasurementsPage() {
     [months],
   );
 
+  const resultByCode = useMemo<Record<string, string>>(
+    () => ({
+      '3.3.1': formatIndicator(indicators.frequency),
+      '3.3.2': formatIndicator(indicators.severity),
+      '3.3.3': formatIndicator(indicators.mortality),
+      '3.3.4': formatIndicator(indicators.prevalence),
+      '3.3.5': formatIndicator(indicators.incidence),
+      '3.3.6': formatIndicator(
+        percent(totals.common, totals.scheduledDays),
+      ),
+    }),
+    [
+      indicators.frequency,
+      indicators.incidence,
+      indicators.mortality,
+      indicators.prevalence,
+      indicators.severity,
+      totals.common,
+      totals.scheduledDays,
+    ],
+  );
+
+  const detailByCode = useMemo<Record<string, string>>(
+    () => ({
+      '3.3.1': `${countLabel(indicators.atEvents.length, 'AT', 'AT')} / ${indicators.workers} trabajadores`,
+      '3.3.2': `${indicators.lostDays} días perdidos / ${indicators.workers} trabajadores`,
+      '3.3.3': `${countLabel(indicators.fatalAtEvents.length, 'AT mortal', 'AT mortales')} / ${countLabel(indicators.atEvents.length, 'AT', 'AT')}`,
+      '3.3.4': `${countLabel(indicators.prevalentElEvents.length, 'caso existente', 'casos existentes')} / ${indicators.workers} trabajadores`,
+      '3.3.5': `${countLabel(indicators.newElEvents.length, 'caso nuevo', 'casos nuevos')} / ${indicators.workers} trabajadores`,
+      '3.3.6': `${totals.common} días de incapacidad / ${totals.scheduledDays} días programados`,
+    }),
+    [
+      indicators.atEvents.length,
+      indicators.fatalAtEvents.length,
+      indicators.lostDays,
+      indicators.newElEvents.length,
+      indicators.prevalentElEvents.length,
+      indicators.workers,
+      totals.common,
+      totals.scheduledDays,
+    ],
+  );
+
   return (
     <section className="panel panel--module">
       <div className="module-heading">
@@ -109,14 +151,20 @@ export function TenantSstMeasurementsPage() {
           <span className="module-chip">SST · Medición</span>
           <h2>Mediciones de los estándares</h2>
           <p>
-            Un solo lugar para ver qué datos vienen del cuadro de turnos y cuáles
-            debe registrar el SST. Los indicadores se guardan en los estándares
-            3.3.1 a 3.3.6.
+            Resultados calculados con las fórmulas del artículo 30 de la
+            Resolución 0312 de 2019. Los eventos se toman de las investigaciones
+            AT/EL y el número de trabajadores de la autoevaluación vigente.
           </p>
         </div>
         <div className="row-actions">
           <Link to="/app/turnos" className="button button--ghost button--small">
             Abrir cuadro de turnos
+          </Link>
+          <Link
+            to="/app/sst/cumplimiento/autoevaluacion"
+            className="button button--ghost button--small"
+          >
+            Ver autoevaluación
           </Link>
           <Link
             to="/app/sst/cumplimiento/estandares/6.1.1?tab=registro"
@@ -129,32 +177,89 @@ export function TenantSstMeasurementsPage() {
 
       <div className="stats-grid" style={{ padding: '16px' }}>
         <article className="stat-card stat-card--module">
-          <span className="stat-label">Días programados {year}</span>
-          <strong className="stat-value">{totals.scheduledDays}</strong>
+          <span className="stat-label">Trabajadores (denominador)</span>
+          <strong className="stat-value">{indicators.workers}</strong>
+          <span className="table-secondary">
+            {indicators.workerSourceLabel}
+          </span>
         </article>
         <article className="stat-card stat-card--module">
-          <span className="stat-label">Incapacidad común (EPS)</span>
-          <strong className="stat-value">{totals.common}</strong>
+          <span className="stat-label">Frecuencia de accidentalidad</span>
+          <strong className="stat-value">
+            {formatIndicator(indicators.frequency)}
+          </strong>
+          <span className="table-secondary">
+            {countLabel(indicators.atEvents.length, 'AT', 'AT')} en {year}
+          </span>
         </article>
         <article className="stat-card stat-card--module">
-          <span className="stat-label">Incapacidad laboral (ARL)</span>
-          <strong className="stat-value">{totals.work}</strong>
+          <span className="stat-label">Severidad de accidentalidad</span>
+          <strong className="stat-value">
+            {formatIndicator(indicators.severity)}
+          </strong>
+          <span className="table-secondary">
+            {indicators.lostDays} días perdidos
+          </span>
+        </article>
+        <article className="stat-card stat-card--module">
+          <span className="stat-label">Mortalidad por AT</span>
+          <strong className="stat-value">
+            {formatIndicator(indicators.mortality)}
+          </strong>
+          <span className="table-secondary">
+            {countLabel(
+              indicators.fatalAtEvents.length,
+              'AT mortal',
+              'AT mortales',
+            )}
+          </span>
+        </article>
+        <article className="stat-card stat-card--module">
+          <span className="stat-label">Prevalencia de EL</span>
+          <strong className="stat-value">
+            {formatIndicator(indicators.prevalence)}
+          </strong>
+          <span className="table-secondary">
+            {countLabel(
+              indicators.prevalentElEvents.length,
+              'caso existente',
+              'casos existentes',
+            )}
+          </span>
+        </article>
+        <article className="stat-card stat-card--module">
+          <span className="stat-label">Incidencia de EL</span>
+          <strong className="stat-value">
+            {formatIndicator(indicators.incidence)}
+          </strong>
+          <span className="table-secondary">
+            {countLabel(
+              indicators.newElEvents.length,
+              'caso nuevo',
+              'casos nuevos',
+            )}
+          </span>
         </article>
         <article className="stat-card stat-card--module">
           <span className="stat-label">Ausentismo común</span>
           <strong className="stat-value">
-            {percent(totals.common, totals.scheduledDays).toFixed(2)} %
+            {formatIndicator(percent(totals.common, totals.scheduledDays))}
           </strong>
+          <span className="table-secondary">
+            {totals.common} de {totals.scheduledDays} días programados
+          </span>
         </article>
       </div>
 
       <div className="form-section" style={{ margin: '0 16px 16px' }}>
         <Alert tone="info" title="Origen de los datos">
-          <strong>3.3.1</strong> y <strong>3.3.6</strong> se alimentan del cuadro
-          de turnos y de los reportes de AT/EL. <strong>3.3.2</strong> a{' '}
-          <strong>3.3.5</strong> se registran en el estándar por el SST con
-          soporte de la ARL, el EMO y las investigaciones. Las incapacidades de
-          origen laboral (ARL) no se suman al ausentismo por causa médica común.
+          Los cinco indicadores de accidentalidad y enfermedad laboral se
+          calculan automáticamente con las investigaciones de{' '}
+          <strong>3.2.1</strong> y <strong>3.2.2</strong>. El número de
+          trabajadores se toma de la autoevaluación y, si falta, del máximo del
+          cuadro de turnos. <strong>3.3.6</strong> usa las incapacidades de
+          origen común (EPS) y los días programados del cuadro de turnos. Las
+          incapacidades de origen laboral (ARL) no se suman al ausentismo común.
         </Alert>
       </div>
 
@@ -163,9 +268,10 @@ export function TenantSstMeasurementsPage() {
           <thead>
             <tr>
               <th>Indicador</th>
+              <th>Resultado {year}</th>
+              <th>Datos usados</th>
               <th>Fuente principal</th>
-              <th>Modo</th>
-              <th>Qué toma del cuadro de turnos</th>
+              <th>Fórmula y modo</th>
               <th>Abrir</th>
             </tr>
           </thead>
@@ -176,21 +282,19 @@ export function TenantSstMeasurementsPage() {
                   <div className="table-primary">{indicator.title}</div>
                   <div className="table-secondary">{indicator.code}</div>
                 </td>
+                <td>
+                  <strong className="sst-measurement-table__result">
+                    {resultByCode[indicator.code]}
+                  </strong>
+                </td>
+                <td>{detailByCode[indicator.code]}</td>
                 <td>{indicator.source}</td>
                 <td>
-                  <span
-                    className={
-                      indicator.kind === 'Automático'
-                        ? 'badge badge--self-compliant'
-                        : indicator.kind === 'Semiautomático'
-                          ? 'badge badge--self-partial'
-                          : 'badge badge--self-pending'
-                    }
-                  >
+                  <div>{indicator.description}</div>
+                  <span className="badge badge--self-compliant">
                     {indicator.kind}
                   </span>
                 </td>
-                <td>{indicator.description}</td>
                 <td>
                   <Link
                     to={`/app/sst/cumplimiento/estandares/${indicator.code}?tab=registro`}

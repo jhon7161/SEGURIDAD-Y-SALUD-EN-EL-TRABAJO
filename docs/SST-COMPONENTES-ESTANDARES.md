@@ -100,12 +100,14 @@ Frontend:
 - `/app/sst/cumplimiento/autoevaluacion` y `/app/sst/cumplimiento/estandares`
   redirigen al Mapa PHVA.
 
-Las matrices de 1.1.2, 2.6.1, 3.1.3, 3.2.1, 3.2.2, 3.3.1, 4.1.1, 4.1.2 y 4.1.4
-se alimentan de datos existentes (comités, licencia, profesiograma, EPP,
-FURAT/FUREL, investigaciones AT/EL, cuadro de turnos, matriz GTC 45 y mediciones
-de Higiene ocupacional). El usuario revisa, ajusta y guarda; no necesita crear la
-matriz desde cero. En 3.3.1 la frecuencia se calcula con la fórmula del artículo
-30 de la Resolución 0312 de 2019: `(AT / número de trabajadores) × 100`.
+Las matrices de 1.1.2, 2.6.1, 3.1.3, 3.2.1, 3.2.2, 3.3.1, 3.3.2, 3.3.3, 3.3.4,
+3.3.5, 4.1.1, 4.1.2 y 4.1.4 se alimentan de datos existentes (comités, licencia,
+profesiograma, EPP, FURAT/FUREL, investigaciones AT/EL, cuadro de turnos, matriz
+GTC 45 y mediciones de Higiene ocupacional). El usuario revisa, ajusta y guarda;
+no necesita crear la matriz desde cero. Los indicadores 3.3.1 a 3.3.5 aplican las
+fórmulas del artículo 30 de la Resolución 0312 de 2019 y usan el `worker_count`
+de la autoevaluación como denominador principal, con el cuadro de turnos como
+respaldo. El detalle está en `docs/SST-INDICADORES-ARTICULO-30.md`.
 
 ## 4. Paquete Ministerio
 
@@ -170,7 +172,7 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **124/124**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **75/75**, incluidos los escenarios de componentes, Mapa PHVA,
+- E2E completa: **76/76**, incluidos los escenarios de componentes, Mapa PHVA,
   matrices alimentadas por datos existentes, indicadores de la norma, ausentismo
   desde el cuadro de turnos, mediciones de los estándares, alto riesgo, EMO
   semestral, tablero de capacitación, investigaciones AT/EL, GTC 45, acciones de
@@ -239,6 +241,10 @@ Cambios principales:
 - 3.1.4/3.1.6: exámenes por mes con IPS y restricciones desde EMO.
 - 3.2.1/3.2.2: investigaciones AT/EL cargadas por el colaborador, con panel,
   causas, acciones, COPASST y PDF descargable.
+- 3.3.1 a 3.3.5: panel de resultado con fórmula del artículo 30, numerador,
+  denominador, fuente del número de trabajadores, detalle de eventos y matriz
+  editable. Calculan frecuencia, severidad, mortalidad, prevalencia e incidencia
+  con los AT/EL de 3.2.1 y 3.2.2.
 - 3.3.6: ausentismo por causa médica alimentado con las incapacidades de origen
   común y los días programados del cuadro de turnos.
 - 4.2.3: componente flexible de PON con versión, pasos, responsables, registros,
@@ -249,7 +255,8 @@ Cambios principales:
   peligros, niveles, controles y exposiciones de trabajadores.
 - 7.1.3: acciones de mejora tomadas de las investigaciones AT/EL.
 - 1.2.1, 2.4.1, 2.5.1, 2.7.1, 3.1.3, 3.1.9 y 3.3.1: matrices con ejemplo
-  editable.
+  editable. En 3.3.1 el botón **Cargar resultado anual** agrega la fila del año
+  con el número de trabajadores y los AT del periodo.
 - Los demás estándares de seguimiento también tienen plantilla de matriz con
   ejemplo (`standardMatrixTemplatesExtra.ts`); en total son 49 plantillas.
 

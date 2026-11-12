@@ -1,0 +1,195 @@
+import type { SstManagementRecord } from '../../api/tenantApi';
+
+export type AtelEventType = 'AT' | 'EL' | 'Incidente';
+
+export interface AtelEvent {
+  id: string;
+  title: string;
+  date: string;
+  year: number;
+  month: string;
+  type: AtelEventType;
+  worker: string;
+  diagnosis: string;
+  severity: string;
+  lostDays: number;
+  fatal: boolean;
+  caseStatus: string;
+  closedDate: string | null;
+  status: string;
+}
+
+function metadataText(
+  record: SstManagementRecord,
+  key: string,
+): string {
+  const value = record.metadata?.[key];
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function metadataNumber(
+  record: SstManagementRecord,
+  key: string,
+): number {
+  const value = record.metadata?.[key];
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string') {
+    const parsed = Number(value.replace(',', '.'));
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+}
+
+/**
+ * Identifica únicamente los registros que representan un evento AT, EL o un
+ * incidente. Los registros de gestión (por ejemplo, el análisis estadístico
+ * 3.2.3) se excluyen para que no inflen los indicadores.
+ */
+export function eventType(
+  record: SstManagementRecord,
+): AtelEventType | null {
+  const typed = metadataText(record, 'event_type');
+  if (typed === 'AT' || typed === 'EL' || typed === 'Incidente') {
+    return typed;
+  }
+  const title = record.title.trim().toLowerCase();
+  if (/^(inc|incidente)\b/.test(title)) return 'Incidente';
+  if (/^(el|enfermedad)\b/.test(title)) return 'EL';
+  if (/^(at|accidente)\b/.test(title)) return 'AT';
+  if (/furat/.test(title)) return 'AT';
+  if (/furel/.test(title)) return 'EL';
+  if (/enfermedad laboral/.test(title)) return 'EL';
+  if (/accidente de trabajo/.test(title)) return 'AT';
+  return null;
+}
+
+export function toAtelEvent(record: SstManagementRecord): AtelEvent | null {
+  const type = eventType(record);
+  if (!type) return null;
+  const date = record.start_date ?? record.created_at.slice(0, 10);
+  if (!date) return null;
+  const year = Number(date.slice(0, 4));
+  if (!Number.isFinite(year)) return null;
+  const severity = metadataText(record, 'severity');
+  const closedDate = metadataText(record, 'closed_date') || null;
+  return {
+    id: record.id,
+    title: record.title,
+    date,
+    year,
+    month: date.slice(0, 7),
+    type,
+    worker:
+      record.employee_name ?? record.user_name ?? 'Trabajador sin asignar',
+    diagnosis: metadataText(record, 'diagnosis'),
+    severity,
+    lostDays: metadataNumber(record, 'lost_days'),
+    fatal: /mortal|fallec|muert/.test(severity.toLowerCase()),
+    caseStatus: metadataText(record, 'case_status').toLowerCase(),
+    closedDate,
+    status: record.status,
+  };
+}
+
+export function getAtelEvents(records: SstManagementRecord[]): AtelEvent[] {
+  return records
+    .filter((record) => record.status !== 'cancelled')
+    .map(toAtelEvent)
+    .filter((event): event is AtelEvent => event !== null)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function eventsForYear(
+  events: AtelEvent[],
+  year: number,
+): AtelEvent[] {
+  return events.filter((event) => event.year === year);
+}
+
+/**
+ * Un caso de enfermedad laboral es prevalente en el año cuando ya existía
+ * (fue diagnosticado en ese año o antes) y no se cerró antes del periodo
+ * consultado.
+ */
+export function isPrevalentInYear(event: AtelEvent, year: number): boolean {
+  if (event.type !== 'EL' || event.year > year) return false;
+  if (event.closedDate) {
+    const closedYear = Number(event.closedDate.slice(0, 4));
+    if (Number.isFinite(closedYear) && closedYear < year) return false;
+  }
+  if (
+    event.year < year &&
+    ['closed', 'cerrado', 'resuelto', 'curado', 'archivado'].includes(
+      event.caseStatus,
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+export function sumLostDays(events: AtelEvent[]): number {
+  return events.reduce((total, event) => total + event.lostDays, 0);
+}
+
+export function percentage(
+  numerator: number,
+  denominator: number,
+): number {
+  if (denominator <= 0) return 0;
+  return Math.round((numerator / denominator) * 10000) / 100;
+}
+
+export function formatIndicator(value: number): string {
+  return `${value.toFixed(2)} %`;
+}
+
+export function maxShiftWorkers(
+  months: Array<{ workers: number }> | undefined,
+): number {
+  const values = (months ?? [])
+    .map((month) => month.workers)
+    .filter((value) => value > 0);
+  return values.length > 0 ? Math.max(...values) : 0;
+}
+
+export function monthLabel(month: string): string {
+  const [year, value] = month.split('-').map(Number);
+  return new Intl.DateTimeFormat('es-CO', {
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(year, (value ?? 1) - 1, 1));
+}
+
+export function eventConditionLabel(event: AtelEvent): string {
+  if (event.type === 'Incidente') return 'Incidente (no suma)';
+  if (event.type === 'AT') {
+    return event.fatal ? 'AT mortal' : `AT ${event.severity || 'sin clasificar'}`;
+  }
+  if (
+    ['existing', 'existente', 'prevalente', 'activo'].includes(
+      event.caseStatus,
+    )
+  ) {
+    return 'EL · caso existente';
+  }
+  if (
+    ['closed', 'cerrado', 'resuelto', 'curado', 'archivado'].includes(
+      event.caseStatus,
+    )
+  ) {
+    return 'EL · caso cerrado';
+  }
+  return 'EL · caso nuevo';
+}
+
+const EVENT_STATUS_LABELS: Record<string, string> = {
+  planned: 'Programado',
+  in_progress: 'En ejecución',
+  completed: 'Completado',
+  verified: 'Verificado',
+  cancelled: 'Cancelado',
+};
+
+export function eventStatusLabel(status: string): string {
+  return EVENT_STATUS_LABELS[status] ?? status;
+}

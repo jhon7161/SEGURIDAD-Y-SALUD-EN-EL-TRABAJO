@@ -268,7 +268,7 @@ export const EXTRA_MATRIX_TEMPLATES: StandardMatrixTemplate[] = [
   {
     code: "3.3.2",
     title: "Medición de la severidad de accidentalidad",
-    description: "Matriz de severidad con días perdidos, número de trabajadores y fórmula del artículo 30 de la Resolución 0312 de 2019.",
+    description: "Matriz de severidad con días perdidos, número de trabajadores y fórmula del artículo 30 de la Resolución 0312 de 2019. Los días perdidos se toman de las investigaciones AT de 3.2.1 y 3.2.2.",
     columns: [
       {"key":"period","label":"Periodo","type":"text","width":140},
       {"key":"lost_days","label":"Días perdidos","type":"number","width":120},
@@ -284,7 +284,7 @@ export const EXTRA_MATRIX_TEMPLATES: StandardMatrixTemplate[] = [
   {
     code: "3.3.3",
     title: "Medición de la mortalidad por accidentes de trabajo",
-    description: "Matriz de proporción de accidentes mortales con fórmula del artículo 30 de la Resolución 0312 de 2019.",
+    description: "Matriz de proporción de accidentes mortales con fórmula del artículo 30 de la Resolución 0312 de 2019. El numerador son los AT mortales y el denominador el total de AT del periodo.",
     columns: [
       {"key":"period","label":"Periodo","type":"text","width":140},
       {"key":"deaths","label":"AT mortales","type":"number","width":120},
@@ -300,7 +300,7 @@ export const EXTRA_MATRIX_TEMPLATES: StandardMatrixTemplate[] = [
   {
     code: "3.3.4",
     title: "Medición de la prevalencia de enfermedad laboral",
-    description: "Matriz de prevalencia con casos existentes, trabajadores y fórmula automática.",
+    description: "Matriz de prevalencia con casos existentes, trabajadores y fórmula automática. Incluye los casos diagnosticados en años anteriores que siguen activos y se alimenta de las investigaciones EL de 3.2.2.",
     columns: [
       {"key":"period","label":"Periodo","type":"text","width":140},
       {"key":"cases","label":"Casos existentes","type":"number","width":130},
@@ -316,7 +316,7 @@ export const EXTRA_MATRIX_TEMPLATES: StandardMatrixTemplate[] = [
   {
     code: "3.3.5",
     title: "Medición de la incidencia de enfermedad laboral",
-    description: "Matriz de incidencia con casos nuevos, trabajadores y fórmula automática.",
+    description: "Matriz de incidencia con casos nuevos, trabajadores y fórmula automática. Solo cuenta los casos diagnosticados en el periodo y se alimenta de las investigaciones EL de 3.2.2.",
     columns: [
       {"key":"period","label":"Periodo","type":"text","width":140},
       {"key":"new_cases","label":"Casos nuevos","type":"number","width":120},

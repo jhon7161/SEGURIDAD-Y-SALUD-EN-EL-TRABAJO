@@ -419,6 +419,163 @@ try {
     );
   }
 
+  // Eventos AT/EL de demostración para que los indicadores 3.3.1 a 3.3.5
+  // tengan resultados reales desde la primera carga.
+  const allEmployees = await superuser.query(
+    `SELECT id, first_name, last_name
+       FROM hr.employees
+      WHERE tenant_id = $1 AND deleted_at IS NULL`,
+    [tenantId],
+  );
+  const employeeByFirstName = (firstName) =>
+    allEmployees.rows.find((row) => row.first_name === firstName)?.id ??
+    sstEmployee.id;
+  const eventSeed = [
+    {
+      title: 'AT-2026-0142 · Caída de altura en mantenimiento',
+      date: '2026-05-14',
+      employeeId: employeeByFirstName('Jorge'),
+      metadata: {
+        norm: 'Resolución 1401 de 2007',
+        causes:
+          'Escalera sin apoyo estable, falta de inspección preoperacional y ausencia de línea de vida para trabajo en alturas.',
+        actions:
+          'Retiro de la escalera, compra de plataforma certificada, inspección preoperacional, capacitación en trabajo seguro en alturas y señalización del área.',
+        copasst: 'Sí',
+        severity: 'Leve',
+        lost_days: 3,
+        event_type: 'AT',
+        report_deadline: '2026-05-16',
+        arl_report_number: 'ARL-2026-0142',
+        affected_body_part: 'Rodilla derecha',
+        investigation_date: '2026-05-20',
+        investigation_deadline: '2026-05-29',
+        investigation_responsible: 'Diana Rojas · Coordinadora SST',
+      },
+    },
+    {
+      title: 'EL-2026-0087 · Lumbalgia ocupacional en auxiliar de enfermería',
+      date: '2026-03-10',
+      employeeId: employeeByFirstName('Ana'),
+      metadata: {
+        norm: 'Resolución 1401 de 2007',
+        causes:
+          'Movilización manual de pacientes sin ayuda mecánica, sobrecarga postural y ausencia de pausas activas.',
+        actions:
+          'Implementación de ayudas mecánicas, capacitación en manejo manual de cargas, pausas activas y seguimiento con fisioterapia.',
+        copasst: 'Sí',
+        diagnosis: 'Lumbalgia ocupacional',
+        lost_days: 15,
+        event_type: 'EL',
+        report_deadline: '2026-03-12',
+        arl_report_number: 'ARL-2026-0087',
+        investigation_date: '2026-03-20',
+        investigation_deadline: '2026-03-25',
+        investigation_responsible: 'Diana Rojas · Coordinadora SST',
+      },
+    },
+    {
+      title: 'INC-2026-0031 · Casi accidente por derrame en laboratorio',
+      date: '2026-06-05',
+      employeeId: employeeByFirstName('Marcela'),
+      metadata: {
+        norm: 'Resolución 1401 de 2007',
+        causes:
+          'Derrame no señalizado, almacenamiento inadecuado del reactivo y demora en la limpieza.',
+        actions:
+          'Kit de derrames, señalización inmediata, capacitación en manejo de sustancias químicas y checklist de laboratorio.',
+        copasst: 'Parcial',
+        severity: 'Sin lesión',
+        lost_days: 0,
+        event_type: 'Incidente',
+        report_deadline: '2026-06-07',
+        arl_report_number: 'No aplica',
+        investigation_date: '2026-06-08',
+        investigation_deadline: '2026-06-20',
+        investigation_responsible: 'Diana Rojas · Coordinadora SST',
+      },
+    },
+    {
+      title: 'AT-2026-0201 · Golpe con objeto en bodega',
+      date: '2026-08-20',
+      employeeId: employeeByFirstName('Andrés'),
+      metadata: {
+        norm: 'Resolución 1401 de 2007',
+        causes:
+          'Objeto almacenado sobre el borde de la estantería sin señalización ni sujeción.',
+        actions:
+          'Reubicación del almacenamiento, inspección de estanterías, señalización y capacitación en orden y aseo.',
+        copasst: 'Sí',
+        severity: 'Grave',
+        lost_days: 5,
+        event_type: 'AT',
+        affected_body_part: 'Mano derecha',
+        diagnosis: 'Traumatismo en mano derecha',
+        report_deadline: '2026-08-22',
+        arl_report_number: 'ARL-2026-0201',
+        investigation_date: '2026-08-25',
+        investigation_deadline: '2026-08-30',
+        investigation_responsible: 'Diana Rojas · Coordinadora SST',
+      },
+    },
+    {
+      title: 'EL-2025-0004 · Dermatitis ocupacional en servicios generales',
+      date: '2025-11-10',
+      employeeId: employeeByFirstName('Paola'),
+      metadata: {
+        norm: 'Resolución 1401 de 2007',
+        causes:
+          'Exposición prolongada a agentes de limpieza sin guantes compatibles.',
+        actions:
+          'Sustitución del producto, guantes de nitrilo, capacitación y seguimiento dermatológico.',
+        copasst: 'Sí',
+        case_status: 'existing',
+        diagnosis: 'Dermatitis ocupacional',
+        lost_days: 0,
+        event_type: 'EL',
+        report_deadline: '2025-11-12',
+        arl_report_number: 'ARL-2025-0004',
+        investigation_date: '2025-11-20',
+        investigation_deadline: '2025-11-28',
+        investigation_responsible: 'Diana Rojas · Coordinadora SST',
+      },
+    },
+  ];
+  for (let index = 0; index < eventSeed.length; index += 1) {
+    const item = eventSeed[index]!;
+    const exists = await superuser.query(
+      `SELECT 1 FROM sst.management_records r
+        WHERE r.tenant_id = $1 AND r.title = $2 AND r.deleted_at IS NULL
+        LIMIT 1`,
+      [tenantId, item.title],
+    );
+    if (exists.rows[0]) continue;
+    const filePath = `${tenantId}/management/atel-event-${index + 1}.pdf`;
+    await upload(filePath);
+    await superuser.query(
+      `INSERT INTO sst.management_records
+         (tenant_id, record_type, standard_codes, title, description,
+          responsible_employee_id, start_date, due_date, status, progress,
+          evidence_path, evidence_name, signed_date, metadata, created_by)
+       VALUES ($1,'atel',$2::text[],$3,$4,$5,$6::date,$7::date,'completed',100,
+               $8,$9,$10::date,$11::jsonb,$12)`,
+      [
+        tenantId,
+        ['3.2.1', '3.2.2'],
+        item.title,
+        `Evento de demostración para los indicadores de accidentalidad y enfermedad laboral.`,
+        item.employeeId,
+        item.date,
+        item.date,
+        filePath,
+        `atel-event-${index + 1}.pdf`,
+        item.date,
+        JSON.stringify(item.metadata),
+        userId,
+      ],
+    );
+  }
+
   const convivencia = await superuser.query<{ id: string }>(
     `SELECT id FROM sst.committees
       WHERE tenant_id = $1 AND type = 'convivencia' AND deleted_at IS NULL
