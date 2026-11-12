@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **74/74** (incluye SVE, indicadores, alto riesgo, EMO, capacitación, mediciones, PON, mantenimiento, componentes, auditoría y matrices) |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **75/75** (incluye SVE, indicadores, alto riesgo, EMO, capacitación, mediciones, PON, mantenimiento, responsabilidades del colaborador, componentes, auditoría y matrices) |
 | Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
 | Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
@@ -20,15 +20,16 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
 La suite funcional completa del backend pasa a **124/124** y las unitarias a
-**127/127**. La suite E2E completa pasa a **74/74**, incluidos los escenarios de
+**127/127**. La suite E2E completa pasa a **75/75**, incluidos los escenarios de
 componentes dedicados, Mapa PHVA, matrices alimentadas por datos existentes,
 indicadores de la norma, ausentismo desde el cuadro de turnos, mediciones de los
 estándares, alto riesgo automático, programa EMO semestral, tablero de
 capacitación, rendición de cuentas, SVE visual/cardiovascular/osteomuscular,
 investigaciones AT/EL, metodología GTC 45, acciones de mejora, PON flexibles,
-mantenimiento industrial, auditoría del Ministerio, buscadores de integrantes,
-matrices flexibles, política SST, comités, inducción, salud ocupacional y sus
-pruebas Axe. Los comandos están en `README.md`.
+mantenimiento industrial, responsabilidades SST del colaborador, auditoría del
+Ministerio, buscadores de integrantes, matrices flexibles, política SST, comités,
+inducción, salud ocupacional y sus pruebas Axe. Los comandos están en
+`README.md`.
 
 ## 1. End-to-end y accesibilidad
 
@@ -75,14 +76,15 @@ npx playwright test e2e/standard-workspaces.spec.ts
 ```
 
 La ejecución focalizada deja **60/60** componentes cubiertos, **5/5** pruebas de
-integración y **45/45** escenarios E2E, incluidos el Mapa PHVA, el formato
+integración y **46/46** escenarios E2E, incluidos el Mapa PHVA, el formato
 oficial 0312, las redirecciones, las matrices alimentadas por comités,
 profesiograma, GTC 45 e Higiene ocupacional, los indicadores de la norma, el
 ausentismo por incapacidad común desde el cuadro de turnos, la página de
 mediciones de los estándares, el alto riesgo automático, el programa EMO
 semestral, el tablero de capacitación, las investigaciones AT/EL en 3.2.1 y
 3.2.2, la metodología 4.1.1 con GTC 45, las acciones de mejora de 7.1.3, los PON
-flexibles de 4.2.3, el componente de mantenimiento industrial de 4.2.5, el plan
+flexibles de 4.2.3, el componente de mantenimiento industrial de 4.2.5, las
+responsabilidades SST que ve el colaborador en Mi perfil, el plan
 y las brigadas de Emergencias, el informe de rendición de cuentas, la navegación
 anterior/siguiente, los buscadores por nombre o cédula, la matriz de
 responsabilidades, ARL, comités, inducción, política, salud ocupacional,

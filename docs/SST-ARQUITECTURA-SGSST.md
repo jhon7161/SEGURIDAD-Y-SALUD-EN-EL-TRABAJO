@@ -100,6 +100,12 @@ El tablero muestra el **responsable vigente del SG-SST** y el número de
 designaciones anteriores. El componente 1.1.1 conserva el acto, la licencia, el
 curso de 50 horas y el historial de cambios.
 
+El colaborador consulta en **Mi perfil** sus responsabilidades SST personales y
+las que aplican a todos los trabajadores, con el estándar asociado, la fecha de
+asignación y el acta cuando existe. La consulta usa un endpoint propio
+(`/sst/responsibilities/mine`) y no expone las responsabilidades de otros
+colaboradores.
+
 El **Profesiograma** mantiene los cinco tipos de EMO definidos por la norma y
 permite agregar exámenes o paraclínicos propios de la empresa. Los exámenes
 personalizados quedan en el catálogo de la empresa y se pueden asociar a

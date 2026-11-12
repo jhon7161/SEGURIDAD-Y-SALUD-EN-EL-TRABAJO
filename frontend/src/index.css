@@ -10240,3 +10240,51 @@ h3 {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Mis responsabilidades SST en Mi perfil
+   ========================================================================== */
+.my-sst-responsibilities {
+  border-left: 4px solid var(--brand);
+  background: var(--brand-soft);
+}
+
+.my-sst-responsibilities__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.my-sst-responsibility-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.my-sst-responsibility-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.my-sst-responsibility-card p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.my-sst-responsibility-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}

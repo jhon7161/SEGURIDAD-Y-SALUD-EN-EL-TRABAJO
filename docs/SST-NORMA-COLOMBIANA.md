@@ -26,7 +26,8 @@ la asesoría jurídica de la empresa: sirve como trazabilidad funcional.
   de 50 horas.
 - **1.1.2** incorpora automáticamente al responsable SST, al gerente y a los
   integrantes del COPASST y del Comité de Convivencia, sin crear una lista
-  paralela.
+  paralela. El colaborador ve en **Mi perfil** sus responsabilidades personales y
+  las que aplican a todos los trabajadores.
 
 ### 2.2 Trabajadores de alto riesgo y EMO (1.1.5)
 

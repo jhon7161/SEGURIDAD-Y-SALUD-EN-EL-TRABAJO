@@ -4972,6 +4972,13 @@ export const tenantApi = createApi({
       }),
       providesTags: ['SstStandards'],
     }),
+    getMySstResponsibilities: builder.query<
+      { items: SstResponsibility[] },
+      void
+    >({
+      query: () => '/v1/tenant/sst/responsibilities/mine',
+      providesTags: ['SstStandards'],
+    }),
     createSstResponsibility: builder.mutation<
       { id: string },
       {
@@ -7419,6 +7426,7 @@ export const {
   useCreateSstAuditMutation,
   useUpdateSstAuditMutation,
   useGetSstResponsibilitiesQuery,
+  useGetMySstResponsibilitiesQuery,
   useCreateSstResponsibilityMutation,
   useUpdateSstResponsibilityMutation,
   useDeleteSstResponsibilityMutation,

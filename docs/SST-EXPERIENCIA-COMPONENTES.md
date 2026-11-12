@@ -45,7 +45,7 @@ lateral de estándares; esa lista se eliminó por redundante.
 | Estándar | Antes | Ahora |
 | --- | --- | --- |
 | 1.1.1 | Evidencia genérica con ejemplo de política | Evidencias propias del responsable: acto, licencia, curso e historial |
-| 1.1.2 | Dos textareas para niveles y responsabilidades | Matriz de responsabilidades con gerente, alta dirección, SST, trabajadores, ARL, COPASST, convivencia y contratistas; búsqueda de personas y actas |
+| 1.1.2 | Dos textareas para niveles y responsabilidades | Matriz de responsabilidades con gerente, alta dirección, SST, trabajadores, ARL, COPASST, convivencia y contratistas; búsqueda de personas y actas. El colaborador ve sus responsabilidades en Mi perfil |
 | 1.1.4 | Nombre de ARL digitado | ARL, contrato, estado, vigencia y certificado tomados de Afiliaciones; historial de cambios de ARL |
 | 1.1.6 | Integrantes digitados y reuniones en texto | Integrantes tomados del módulo de comités + matriz de actas mensuales, participación y capacitación |
 | 1.1.8 | Integrantes digitados y reuniones en texto | Integrantes del Comité de Convivencia + matriz de actas, casos, capacitación y compromisos |
@@ -98,7 +98,8 @@ la aplicación, sin crear listas nuevas:
 
 - **1.1.2** incorpora automáticamente a los integrantes del COPASST y del Comité
   de Convivencia, al gerente y al responsable SST con licencia y curso de 50
-  horas.
+  horas. El colaborador consulta sus responsabilidades personales y las
+  generales de todos los trabajadores en **Mi perfil**.
 - **2.6.1** genera el informe de rendición de cuentas con el cumplimiento del
   PHVA, los indicadores, los comités y las decisiones pendientes.
 - **3.1.3** toma los perfiles de cargo, el profesiograma, los riesgos y el EPP
@@ -200,4 +201,4 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **124/124**;
-- E2E + Axe: **74/74**.
+- E2E + Axe: **75/75**.

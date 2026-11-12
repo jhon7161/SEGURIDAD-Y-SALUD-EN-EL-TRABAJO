@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
-import { formatBytes, formatDate } from '../../lib/format';
+import { formatBytes, formatDate, formatDateOnly } from '../../lib/format';
 import { Modal } from '../../components/Modal';
 import {
   useFinalizeLegalContractMutation,
@@ -10,6 +10,7 @@ import {
   useGetEmployeesQuery,
   useGetLegalContractTypesQuery,
   useGetMyEmployeeProfileQuery,
+  useGetMySstResponsibilitiesQuery,
   useUpdateLegalContractMutation,
   type EmployeeContractRecord,
   type EmployeeProfileRequirement,
@@ -17,6 +18,8 @@ import {
   type StabilityCaseStatus,
 } from '../api/tenantApi';
 import { OpenFileButton } from './OpenFileButton';
+import { RESPONSIBILITY_AUDIENCE_LABELS } from './sst/responsibilityAudiences';
+import { STANDARD_DEFINITIONS } from './sst/standardDefinitions.generated';
 import { EmployeeProfilePhoto } from './EmployeeProfilePhoto';
 import { LegalContractDialog } from './LegalContractDialog';
 import {
@@ -173,6 +176,9 @@ export function EmployeeProfileView({
   const myQuery = useGetMyEmployeeProfileQuery(undefined, {
     skip: Boolean(employeeId),
   });
+  const myResponsibilitiesQuery = useGetMySstResponsibilitiesQuery(undefined, {
+    skip: Boolean(employeeId),
+  });
   const managerQuery = useGetEmployeeProfileQuery(employeeId ?? '', {
     skip: !employeeId,
   });
@@ -265,6 +271,10 @@ export function EmployeeProfileView({
     induction_certificates = [],
     shift_readiness = { ready: false, blockers: [] },
   } = data;
+  const standardTitleByCode = new Map(
+    STANDARD_DEFINITIONS.map((standard) => [standard.code, standard.title]),
+  );
+  const myResponsibilities = myResponsibilitiesQuery.data?.items ?? [];
   const socioFieldByCode = new Map(
     sociodemographic.fields.map((field) => [field.code, field]),
   );
@@ -428,6 +438,95 @@ export function EmployeeProfileView({
           La empresa está en modo de solo lectura. No se pueden cargar
           documentos en este momento.
         </p>
+      )}
+
+      {!employeeId && (
+        <section
+          className="form-section my-sst-responsibilities"
+          aria-labelledby="my-sst-responsibilities-title"
+        >
+          <div className="form-section-heading">
+            <div>
+              <span className="eyebrow">SG-SST</span>
+              <h2 id="my-sst-responsibilities-title">
+                Mis responsabilidades en SST
+              </h2>
+              <p>
+                Estas son las responsabilidades que la empresa te asignó y las
+                que aplican a todos los trabajadores. Si tienes dudas, consulta
+                con el responsable del SG-SST.
+              </p>
+            </div>
+          </div>
+
+          {myResponsibilitiesQuery.isLoading && (
+            <p className="table-secondary">Cargando responsabilidades…</p>
+          )}
+          {myResponsibilitiesQuery.isError && (
+            <p className="alert alert--error" role="alert">
+              No se pudieron cargar tus responsabilidades en SST.
+            </p>
+          )}
+          {!myResponsibilitiesQuery.isLoading &&
+            !myResponsibilitiesQuery.isError &&
+            myResponsibilities.length === 0 && (
+              <div className="empty-state">
+                <span className="empty-icon" aria-hidden="true">
+                  ✓
+                </span>
+                <h3>Sin responsabilidades asignadas</h3>
+                <p>
+                  El responsable del SG-SST aún no te ha asignado una
+                  responsabilidad específica. Las responsabilidades generales de
+                  todos los trabajadores aparecerán aquí cuando se registren en
+                  1.1.2.
+                </p>
+              </div>
+            )}
+
+          {myResponsibilities.length > 0 && (
+            <div className="my-sst-responsibilities__grid">
+              {myResponsibilities.map((item) => (
+                <article
+                  key={item.id}
+                  className="my-sst-responsibility-card"
+                >
+                  <div className="my-sst-responsibility-card__head">
+                    <span className="badge badge--sst">
+                      {RESPONSIBILITY_AUDIENCE_LABELS[item.audience]}
+                    </span>
+                    {item.audience === 'all_workers' && (
+                      <span className="badge badge--none">
+                        Aplica a todos
+                      </span>
+                    )}
+                  </div>
+                  <p>{item.responsibility}</p>
+                  <div className="my-sst-responsibility-card__meta">
+                    {item.standard_code && (
+                      <span>
+                        <strong>{item.standard_code}</strong> ·{' '}
+                        {standardTitleByCode.get(item.standard_code) ??
+                          'Estándar SST'}
+                      </span>
+                    )}
+                    {item.signed_date && (
+                      <span>Asignada: {formatDateOnly(item.signed_date)}</span>
+                    )}
+                    {item.evidence_path && (
+                      <OpenFileButton
+                        bucket="sst-evidence"
+                        path={item.evidence_path}
+                        label="Ver acta"
+                        onError={setActionError}
+                      />
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {!profile ? (

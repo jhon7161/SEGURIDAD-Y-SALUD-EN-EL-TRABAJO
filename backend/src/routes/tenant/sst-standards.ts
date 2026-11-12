@@ -5,6 +5,7 @@ import {
   deleteResponsibility,
   deleteStandardEvidence,
   listResponsibilities,
+  listMyResponsibilities,
   listStandardEvidence,
   updateResponsibility,
 } from '../../modules/tenant/sst/standards-service.js';
@@ -17,9 +18,22 @@ import {
   standardEvidenceQuerySchema,
   updateResponsibilitySchema,
 } from '../../modules/tenant/sst/standards-schemas.js';
-import { tenantContext, tenantDbGuard } from './guards.js';
+import { tenantContext, tenantDbGuard, tenantSessionGuard } from './guards.js';
 
 const sstStandardsRoutes: FastifyPluginAsync = async (app) => {
+  app.get(
+    '/sst/responsibilities/mine',
+    tenantSessionGuard(),
+    async (request, reply) => {
+      const ctx = tenantContext(request);
+      const result = await listMyResponsibilities(app.db, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        requestId: ctx.requestId,
+      });
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
   app.get(
     '/sst/standard-evidence',
     tenantDbGuard('sst.read'),

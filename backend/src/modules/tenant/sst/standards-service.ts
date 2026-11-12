@@ -228,6 +228,56 @@ export async function listResponsibilities(
   }
 }
 
+export async function listMyResponsibilities(
+  pool: Pool,
+  actor: StandardsActor,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const result = await client.query(
+        `SELECT r.id, r.standard_code, r.audience, r.user_id, r.employee_id,
+                r.position_id, r.responsibility, r.evidence_path,
+                r.signed_date::text, r.status, r.created_at, r.updated_at,
+                trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
+                e.document_number,
+                p.name AS position_name,
+                s.name AS site_name,
+                m.email AS user_email,
+                coalesce(m.full_name, m.email) AS user_name
+           FROM sst.responsibility_assignments r
+           LEFT JOIN hr.employees e ON e.id = r.employee_id
+           LEFT JOIN core.positions p ON p.id = r.position_id
+           LEFT JOIN core.sites s ON s.id = e.site_id
+           LEFT JOIN core.memberships m
+             ON m.user_id = r.user_id AND m.tenant_id = r.tenant_id
+          WHERE r.tenant_id = $1
+            AND r.deleted_at IS NULL
+            AND r.status = 'active'
+            AND (
+              r.employee_id = app.current_employee_id()
+              OR r.user_id = app.current_user_id()
+              OR r.audience = 'all_workers'
+            )
+          ORDER BY
+            CASE r.audience
+              WHEN 'sst_responsible' THEN 1
+              WHEN 'copasst' THEN 2
+              WHEN 'convivencia' THEN 3
+              WHEN 'manager' THEN 4
+              WHEN 'all_workers' THEN 5
+              ELSE 6
+            END,
+            r.created_at DESC`,
+        [actor.tenantId],
+      );
+      return { items: result.rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
 export async function createResponsibility(
   pool: Pool,
   actor: StandardsActor,

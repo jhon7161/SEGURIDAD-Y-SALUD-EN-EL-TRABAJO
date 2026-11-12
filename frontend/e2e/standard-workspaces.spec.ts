@@ -911,6 +911,38 @@ test('4.2.3 permite crear y editar PON flexibles', async ({ page }) => {
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('el colaborador ve sus responsabilidades SST en Mi perfil', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: 'http://localhost:5173',
+  });
+  const page = await context.newPage();
+  try {
+    await page.goto('/login');
+    await page.locator('input[type="email"]').fill('empleado@demo-integral.com');
+    await page
+      .locator('input[type="password"]')
+      .fill('DemoVamostio2026!');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 20_000 });
+    await page.goto('/app/mi-perfil');
+    await expect(page).toHaveURL(/\/app\/mi-perfil/, { timeout: 20_000 });
+    await expect(
+      page.getByRole('heading', { name: 'Mis responsabilidades en SST' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/Cumplir las normas de seguridad/),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/Participar en la identificación de peligros/),
+    ).toBeVisible();
+    await expect(page.locator('.alert--error')).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
 test('los 60 estándares abren su componente sin errores', async ({ page }) => {
   test.setTimeout(600_000);
   for (const standard of STANDARD_DEFINITIONS) {
