@@ -254,9 +254,9 @@ con la variable `K6_BIN`.
 
 ### API de prueba con límite elevado
 
-El API aplica un límite global de **100 peticiones por minuto por IP**. Para
-medir la aplicación y no el limitador, se levanta una instancia de prueba en el
-puerto 3002:
+El API aplica un límite global de **600 peticiones por minuto por IP** (valor
+por defecto). Para medir la aplicación y no el limitador, se levanta una
+instancia de prueba en el puerto 3002:
 
 ```powershell
 cd backend
@@ -265,7 +265,8 @@ $env:RATE_LIMIT_MAX = '100000'
 npx tsx src/server.ts
 ```
 
-En producción `RATE_LIMIT_MAX` se mantiene en 100. La variable es opcional y
+En producción el valor por defecto es 600 y se puede ajustar con
+`RATE_LIMIT_MAX`. La variable es opcional y
 está documentada en `backend/.env.example`.
 
 ### Ejecución
@@ -459,6 +460,11 @@ En la revisión final de la entrega se corrigieron los siguientes puntos:
   otro.
 - **Resultado anual de 3.3.1:** al recargarlo se conservan la meta y el PDF de la
   fila existente; antes se reemplazaba la fila completa.
+- **Límite de peticiones:** se elevó el valor por defecto de 100 a 600
+  peticiones por minuto por IP. La SPA dispara varias solicitudes por página y
+  varias personas pueden compartir una misma NAT; con 100 era fácil recibir 429
+  durante la navegación normal. El valor sigue siendo configurable y las pruebas
+  de carga usan un límite mucho mayor.
 - **Fórmulas de matrices flexibles:** el evaluador usaba `Function(...)`, que la
   CSP de producción (`script-src 'self'`) bloquea. Se reemplazó por un parser
   aritmético recursivo sin `eval`, por lo que las columnas de fórmula funcionan

@@ -31,9 +31,10 @@ const envSchema = z
         'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174',
       ),
     SUPABASE_ANON_KEY: z.string().optional(),
-    // Límite global de peticiones por IP y minuto. Se eleva de forma controlada
-    // en entornos de prueba de carga; en producción se mantiene en 100.
-    RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+    // Límite global de peticiones por IP y minuto. 600 permite la navegación
+    // normal de la SPA y varias personas detrás de una misma NAT; se eleva en
+    // entornos controlados de prueba de carga.
+    RATE_LIMIT_MAX: z.coerce.number().int().positive().default(600),
     // Requerida para enviar invitaciones/resets de admins con la plantilla de
     // Supabase (Auth admin API). Si no está, el backend omite el envío y
     // devuelve el enlace local en la respuesta. NUNCA se expone al frontend.
