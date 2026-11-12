@@ -130,6 +130,10 @@ la aplicación, sin crear listas nuevas:
 - Los cinco componentes muestran el numerador, el denominador, la fuente del
   número de trabajadores, el detalle de eventos y siembran la fila del año en la
   matriz cuando no hay filas guardadas.
+- Los seis componentes de 3.3.1 a 3.3.6 separan la pantalla en un bloque
+  **Proceso** (fuente de datos, responsable, frecuencia, periodo, pasos y
+  evidencia mínima) y un bloque **Resultado** (fórmula, numerador, denominador,
+  resultado, desglose y eventos).
 - **3.3.6** toma del cuadro de turnos los días de incapacidad de origen común
   (EPS) y los días programados. Las incapacidades de origen laboral (ARL) se
   muestran aparte y no se suman al ausentismo común. Los meses sin turnos se

@@ -5,6 +5,7 @@ import {
   useGetSstYearHoursQuery,
   type SstMatrixRow,
 } from '../../../api/tenantApi';
+import { IndicatorMeasurementPanel } from '../IndicatorMeasurementPanel';
 import { StandardMatrixRecord } from '../StandardMatrixRecord';
 import { getStandardMatrixTemplate } from '../standardMatrixTemplates';
 import { newMatrixRowId } from '../matrices/matrixUtils';
@@ -86,17 +87,58 @@ export function Standard336(props: StandardComponentProps) {
 
   if (!template) return null;
 
-  const headerContent = (
-    <div className="standard-source-panel">
-      <Alert tone="info" title="Ausentismo alimentado por el cuadro de turnos">
-        Los días de incapacidad de <strong>origen común (EPS)</strong> y los días
-        programados se toman del cuadro de turnos. Las incapacidades de origen
-        laboral (ARL) se muestran aparte y no se suman al ausentismo por causa
-        médica común. Si un mes no tiene turnos cargados, el SST puede registrar
-        la fila manualmente en la matriz.{' '}
-        <Link to="/app/turnos">Abrir cuadro de turnos</Link>.
-      </Alert>
+  const commonRate = percent(
+    totals.commonIncapacity,
+    totals.scheduledDays,
+  );
 
+  const headerContent = (
+    <IndicatorMeasurementPanel
+      code="3.3.6"
+      periodLabel={`del año ${props.workspace.year}`}
+      formula="A = (días de incapacidad común / días programados) × 100"
+      legalBasis="Artículo 30 de la Resolución 0312 de 2019. Los días de incapacidad de origen común (EPS) y los días programados se toman del cuadro de turnos. Las incapacidades de origen laboral (ARL) no se suman al ausentismo común."
+      numeratorLabel="Incapacidad común (EPS)"
+      numeratorValue={totals.commonIncapacity}
+      numeratorDetail="Días de incapacidad de origen común reportados en el cuadro de turnos."
+      denominatorLabel="Días programados"
+      denominatorValue={totals.scheduledDays}
+      denominatorDetail="Días programados en el cuadro de turnos del año."
+      resultLabel="Ausentismo por causa médica"
+      result={commonRate}
+      goal={1}
+      sourceNote={
+        <>
+          Datos tomados del <Link to="/app/turnos">cuadro de turnos</Link> y de
+          las novedades aprobadas. Las incapacidades de origen laboral (ARL) se
+          muestran aparte.
+        </>
+      }
+      warnings={
+        <>
+          <Alert
+            tone="info"
+            title="Ausentismo alimentado por el cuadro de turnos"
+          >
+            Los días de incapacidad de origen común (EPS) y los días programados
+            se toman del cuadro de turnos. Las incapacidades de origen laboral
+            (ARL) se muestran aparte y no se suman al ausentismo por causa médica
+            común. Si un mes no tiene turnos cargados, el SST puede registrar la
+            fila manualmente en la matriz.{' '}
+            <Link to="/app/turnos">Abrir cuadro de turnos</Link>.
+          </Alert>
+          {isLoading && (
+            <p className="table-secondary">Cargando datos del cuadro de turnos…</p>
+          )}
+          {!isLoading && months.length === 0 && (
+            <Alert tone="warning">
+              No hay turnos ni incapacidades reportadas para el año. Registra las
+              filas manualmente en la matriz o carga el cuadro de turnos.
+            </Alert>
+          )}
+        </>
+      }
+    >
       <div className="stats-grid">
         <article className="stat-card stat-card--module">
           <span className="stat-label">Días programados</span>
@@ -112,21 +154,9 @@ export function Standard336(props: StandardComponentProps) {
         </article>
         <article className="stat-card stat-card--module">
           <span className="stat-label">Ausentismo común</span>
-          <strong className="stat-value">
-            {percent(totals.commonIncapacity, totals.scheduledDays).toFixed(2)} %
-          </strong>
+          <strong className="stat-value">{commonRate.toFixed(2)} %</strong>
         </article>
       </div>
-
-      {isLoading && (
-        <p className="table-secondary">Cargando datos del cuadro de turnos…</p>
-      )}
-      {!isLoading && months.length === 0 && (
-        <Alert tone="warning">
-          No hay turnos ni incapacidades reportadas para el año. Registra las
-          filas manualmente en la matriz o carga el cuadro de turnos.
-        </Alert>
-      )}
 
       {months.length > 0 && (
         <div className="table-wrap" tabIndex={0}>
@@ -162,7 +192,7 @@ export function Standard336(props: StandardComponentProps) {
           </table>
         </div>
       )}
-    </div>
+    </IndicatorMeasurementPanel>
   );
 
   return (

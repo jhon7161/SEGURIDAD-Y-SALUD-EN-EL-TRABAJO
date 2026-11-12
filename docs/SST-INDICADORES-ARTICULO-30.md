@@ -40,7 +40,18 @@ lo que el resultado se recalcula al editar las filas.
 
 ## 3. Comportamiento en la interfaz
 
-Cada componente de 3.3.1 a 3.3.5 muestra:
+Cada componente de 3.3.1 a 3.3.6 organiza el contenido en dos bloques:
+
+**Proceso**
+
+- fuente de datos, con enlaces a los módulos de origen (3.2.1, 3.2.2,
+  autoevaluación o cuadro de turnos);
+- responsable y frecuencia definidos en la guía del estándar;
+- periodo;
+- pasos para construir el indicador sin duplicar registros;
+- evidencia mínima que debe existir.
+
+**Resultado**
 
 1. El resultado del periodo con la fórmula y la base legal.
 2. El numerador, el denominador y la fuente del número de trabajadores.

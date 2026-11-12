@@ -873,6 +873,14 @@ test('3.3.2 a 3.3.5 calculan los indicadores con AT/EL existentes', async ({
     await expect(page.locator('.sst-indicator-result strong')).toHaveText(
       item.result,
     );
+    await expect(page.locator('.sst-indicator-process')).toBeVisible();
+    await expect(
+      page.getByRole('heading', {
+        name: 'Cómo se construye el indicador',
+      }),
+    ).toBeVisible();
+    await expect(page.getByText('Fuente de datos').first()).toBeVisible();
+    await expect(page.locator('.sst-indicator-result-section')).toBeVisible();
     await expect(page.locator('.sst-indicator-events')).toContainText(
       item.event,
     );
@@ -898,6 +906,11 @@ test('3.3.6 toma las incapacidades de origen común del cuadro de turnos', async
   await expect(
     page.getByText('Incapacidad común (EPS)').first(),
   ).toBeVisible();
+  await expect(page.locator('.sst-indicator-process')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Cómo se construye el indicador' }),
+  ).toBeVisible();
+  await expect(page.locator('.sst-indicator-result-section')).toBeVisible();
   await expect(
     page.locator('input[aria-label="Periodo"]').first(),
   ).toHaveValue(/2026/);

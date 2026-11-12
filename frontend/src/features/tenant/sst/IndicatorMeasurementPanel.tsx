@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
 import { formatDateOnly } from '../../../lib/format';
-import { eventConditionLabel, eventStatusLabel, formatIndicator, type AtelEvent } from './indicatorData';
+import {
+  eventConditionLabel,
+  eventStatusLabel,
+  formatIndicator,
+  type AtelEvent,
+} from './indicatorData';
+import { STANDARD_GUIDANCE_BY_CODE } from './standardGuidance.generated';
 
 export interface IndicatorBreakdownRow {
   key: string;
@@ -67,91 +73,167 @@ export function IndicatorMeasurementPanel({
   children,
 }: IndicatorMeasurementPanelProps) {
   const tone = resultTone(result, goal);
+  const guidance = STANDARD_GUIDANCE_BY_CODE.get(code);
+  const periodDisplay = periodLabel.replace(/^del\s+/i, '');
+  const periodCard =
+    periodDisplay.charAt(0).toUpperCase() + periodDisplay.slice(1);
+  const processSteps =
+    guidance?.steps ?? [
+      'Reúne los datos de las fuentes indicadas y verifica que estén completos.',
+      'Confirma el periodo y el número de trabajadores del denominador.',
+      'Calcula el indicador con la fórmula del artículo 30 de la Resolución 0312 de 2019.',
+      'Revisa el resultado con el COPASST o la alta dirección y guarda la evidencia.',
+    ];
   return (
     <div className="indicator-source-panel sst-indicator-panel">
-      <div className="sst-indicator-panel__top">
-        <div>
-          <span className="badge badge--sst">Medición {code}</span>
-          <h4>Resultado {periodLabel}</h4>
-          <p className="table-secondary">{sourceNote}</p>
+      <section
+        className="sst-indicator-process"
+        aria-labelledby={`indicator-process-${code}`}
+      >
+        <div className="sst-indicator-section-heading">
+          <span className="badge badge--sst">Proceso</span>
+          <h4 id={`indicator-process-${code}`}>
+            Cómo se construye el indicador
+          </h4>
+          <p className="table-secondary">
+            Sigue estos pasos con los datos que ya existen en la aplicación. No
+            crees listas paralelas ni registres el mismo evento dos veces.
+          </p>
         </div>
-        <div
-          className={`sst-indicator-result sst-indicator-result--${tone}`}
-          aria-live="polite"
-        >
-          <span className="stat-label">{resultLabel}</span>
-          <strong>{formatIndicator(result)}</strong>
-          <span>
-            {goal === null
-              ? 'Sin meta definida'
-              : `${goalLabel}: ${formatIndicator(goal)}`}
-          </span>
-          {goal !== null && (
-            <span className="sst-indicator-result__status">
-              {tone === 'ok'
-                ? 'Dentro de la meta'
-                : 'Por encima de la meta'}
+
+        <div className="sst-indicator-process__source">
+          <span className="stat-label">Fuente de datos</span>
+          <p>{sourceNote}</p>
+        </div>
+
+        <div className="sst-indicator-process__grid">
+          <div>
+            <span className="stat-label">Responsable</span>
+            <strong>
+              {guidance?.responsible ?? 'Responsable del SG-SST'}
+            </strong>
+          </div>
+          <div>
+            <span className="stat-label">Frecuencia</span>
+            <strong>
+              {guidance?.frequency ?? 'Según el periodo del estándar'}
+            </strong>
+          </div>
+          <div>
+            <span className="stat-label">Periodo</span>
+            <strong>{periodCard}</strong>
+          </div>
+        </div>
+
+        <ol className="sst-indicator-process__steps">
+          {processSteps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+
+        {guidance && guidance.evidence.length > 0 && (
+          <details className="sst-indicator-process__evidence">
+            <summary>Evidencia mínima del proceso</summary>
+            <ul>
+              {guidance.evidence.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+
+      <section
+        className="sst-indicator-result-section"
+        aria-labelledby={`indicator-result-${code}`}
+      >
+        <div className="sst-indicator-panel__top">
+          <div>
+            <span className="badge badge--sst">Resultado</span>
+            <h4 id={`indicator-result-${code}`}>Resultado {periodLabel}</h4>
+            <p className="table-secondary">
+              Cálculo con la fórmula del artículo 30 de la Resolución 0312 de
+              2019.
+            </p>
+          </div>
+          <div
+            className={`sst-indicator-result sst-indicator-result--${tone}`}
+            aria-live="polite"
+          >
+            <span className="stat-label">{resultLabel}</span>
+            <strong>{formatIndicator(result)}</strong>
+            <span>
+              {goal === null
+                ? 'Sin meta definida'
+                : `${goalLabel}: ${formatIndicator(goal)}`}
             </span>
-          )}
-        </div>
-      </div>
-
-      {warnings}
-
-      <div className="indicator-formula">
-        <div>
-          <span className="stat-label">Fórmula del artículo 30</span>
-          <strong>{formula}</strong>
-        </div>
-        <p className="table-secondary">{legalBasis}</p>
-      </div>
-
-      <div className="sst-indicator-data">
-        <div>
-          <span className="stat-label">{numeratorLabel}</span>
-          <strong>{numeratorValue.toLocaleString('es-CO')}</strong>
-          <span className="table-secondary">{numeratorDetail}</span>
-        </div>
-        <div>
-          <span className="stat-label">{denominatorLabel}</span>
-          <strong>{denominatorValue.toLocaleString('es-CO')}</strong>
-          <span className="table-secondary">{denominatorDetail}</span>
-        </div>
-      </div>
-
-      {breakdown && breakdown.rows.length > 0 && (
-        <div className="sst-indicator-breakdown">
-          <div className="form-section-heading">
-            <h5>{breakdown.title}</h5>
+            {goal !== null && (
+              <span className="sst-indicator-result__status">
+                {tone === 'ok'
+                  ? 'Dentro de la meta'
+                  : 'Por encima de la meta'}
+              </span>
+            )}
           </div>
-          <div className="table-wrap" tabIndex={0}>
-            <table className="data-table data-table--wide">
-              <thead>
-                <tr>
-                  <th>Periodo</th>
-                  <th>{breakdown.numeratorLabel}</th>
-                  <th>{breakdown.denominatorLabel}</th>
-                  <th>{breakdown.resultLabel}</th>
-                  <th>Detalle</th>
-                </tr>
-              </thead>
-              <tbody>
-                {breakdown.rows.map((row) => (
-                  <tr key={row.key}>
-                    <td>{row.label}</td>
-                    <td>{row.numerator}</td>
-                    <td>{row.denominator}</td>
-                    <td>{formatIndicator(row.result)}</td>
-                    <td>{row.detail ?? '—'}</td>
+        </div>
+
+        {warnings}
+
+        <div className="indicator-formula">
+          <div>
+            <span className="stat-label">Fórmula del artículo 30</span>
+            <strong>{formula}</strong>
+          </div>
+          <p className="table-secondary">{legalBasis}</p>
+        </div>
+
+        <div className="sst-indicator-data">
+          <div>
+            <span className="stat-label">{numeratorLabel}</span>
+            <strong>{numeratorValue.toLocaleString('es-CO')}</strong>
+            <span className="table-secondary">{numeratorDetail}</span>
+          </div>
+          <div>
+            <span className="stat-label">{denominatorLabel}</span>
+            <strong>{denominatorValue.toLocaleString('es-CO')}</strong>
+            <span className="table-secondary">{denominatorDetail}</span>
+          </div>
+        </div>
+
+        {breakdown && breakdown.rows.length > 0 && (
+          <div className="sst-indicator-breakdown">
+            <div className="form-section-heading">
+              <h5>{breakdown.title}</h5>
+            </div>
+            <div className="table-wrap" tabIndex={0}>
+              <table className="data-table data-table--wide">
+                <thead>
+                  <tr>
+                    <th>Periodo</th>
+                    <th>{breakdown.numeratorLabel}</th>
+                    <th>{breakdown.denominatorLabel}</th>
+                    <th>{breakdown.resultLabel}</th>
+                    <th>Detalle</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {breakdown.rows.map((row) => (
+                    <tr key={row.key}>
+                      <td>{row.label}</td>
+                      <td>{row.numerator}</td>
+                      <td>{row.denominator}</td>
+                      <td>{formatIndicator(row.result)}</td>
+                      <td>{row.detail ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {children}
+        {children}
+      </section>
     </div>
   );
 }
