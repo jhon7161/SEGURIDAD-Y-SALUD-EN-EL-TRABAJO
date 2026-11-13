@@ -10,6 +10,7 @@ interface SstNavItem {
 interface SstDomain {
   id: string;
   label: string;
+  detailTo: string;
   items: SstNavItem[];
 }
 
@@ -27,6 +28,7 @@ export function TenantSstLayout() {
     {
       id: 'direccion',
       label: 'Dirección',
+      detailTo: '/app/sst/dominios/direction',
       items: [
         ...(canReadSst
           ? [
@@ -60,6 +62,7 @@ export function TenantSstLayout() {
           {
             id: 'riesgos',
             label: 'Riesgos y controles',
+            detailTo: '/app/sst/dominios/risks',
             items: [
               { to: '/app/sst/riesgos', label: 'Matriz GTC 45' },
               {
@@ -79,6 +82,7 @@ export function TenantSstLayout() {
           {
             id: 'personas',
             label: 'Personas y cultura',
+            detailTo: '/app/sst/dominios/people',
             items: [
               ...(canManageSst
                 ? [
@@ -105,6 +109,7 @@ export function TenantSstLayout() {
           {
             id: 'salud',
             label: 'Salud ocupacional',
+            detailTo: '/app/sst/dominios/health',
             items: [
               ...(canReadEmployees
                 ? [
@@ -140,6 +145,7 @@ export function TenantSstLayout() {
           {
             id: 'operacion',
             label: 'Operación',
+            detailTo: '/app/sst/dominios/operations',
             items: [
               { to: '/app/sst/operacion/epp', label: 'EPP e inventario' },
               {
@@ -151,6 +157,7 @@ export function TenantSstLayout() {
           {
             id: 'emergencias',
             label: 'Emergencias',
+            detailTo: '/app/sst/dominios/emergency',
             items: [
               {
                 to: '/app/sst/emergencias',
@@ -161,6 +168,7 @@ export function TenantSstLayout() {
           {
             id: 'cumplimiento',
             label: 'Cumplimiento',
+            detailTo: '/app/sst/dominios/compliance',
             items: [
               {
                 to: '/app/sst/cumplimiento/mapa',
@@ -179,20 +187,25 @@ export function TenantSstLayout() {
           {
             id: 'mejora',
             label: 'Mejora',
+            detailTo: '/app/sst/dominios/improvement',
             items: [{ to: '/app/sst/mejora', label: 'Planes y mejora' }],
           },
         ]
       : []),
   ];
 
+  const detailToFor = (domain: SstDomain) =>
+    canReadSst ? domain.detailTo : domain.items[0]?.to ?? domain.detailTo;
   const activeDomain =
-    domains.find((domain) =>
-      domain.items.some((item) => {
-        const pathname = item.to.split('?')[0];
-        return item.end
-          ? location.pathname === pathname
-          : location.pathname.startsWith(pathname);
-      }),
+    domains.find(
+      (domain) =>
+        location.pathname === detailToFor(domain) ||
+        domain.items.some((item) => {
+          const pathname = item.to.split('?')[0];
+          return item.end
+            ? location.pathname === pathname
+            : location.pathname.startsWith(pathname);
+        }),
     ) ?? domains[0];
 
   return (
@@ -204,8 +217,8 @@ export function TenantSstLayout() {
           return (
             <NavLink
               key={domain.id}
-              to={first.to}
-              end={first.end}
+              to={detailToFor(domain)}
+              end={!canReadSst ? first?.end : false}
               className={`sst-domain-tab${
                 active ? ' sst-domain-tab--active' : ''
               }`}
@@ -216,11 +229,22 @@ export function TenantSstLayout() {
         })}
       </nav>
 
-      {activeDomain && activeDomain.items.length > 1 && (
+      {activeDomain && (canReadSst || activeDomain.items.length > 1) && (
         <nav
           className="sst-subnav"
           aria-label={`Secciones de ${activeDomain.label}`}
         >
+          {canReadSst && (
+            <NavLink
+              to={activeDomain.detailTo}
+              end
+              className={({ isActive }) =>
+                `sst-subnav__link${isActive ? ' sst-subnav__link--active' : ''}`
+              }
+            >
+              Estándares del dominio
+            </NavLink>
+          )}
           {activeDomain.items.map((item) => (
             <NavLink
               key={item.to}

@@ -1140,7 +1140,7 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
     domains.getByRole('link', { name: 'Riesgos y controles' }),
   ).toBeVisible();
   await domains.getByRole('link', { name: 'Cumplimiento' }).click();
-  await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/mapa/);
+  await expect(page).toHaveURL(/\/app\/sst\/dominios\/compliance/);
   const complianceSubnav = page.getByRole('navigation', {
     name: 'Secciones de Cumplimiento',
   });
@@ -1193,6 +1193,32 @@ test('el dominio Salud ocupacional abre en pantalla completa con sus 18 estánda
         name: 'Medición de la severidad de accidentalidad',
       })
       .first(),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('el botón superior Salud ocupacional abre el dominio completo', async ({
+  page,
+}) => {
+  await page.goto('/app/sst');
+  const domainNav = page.getByRole('navigation', {
+    name: 'Dominios del SG-SST',
+  });
+  await domainNav
+    .getByRole('link', { name: 'Salud ocupacional' })
+    .click();
+  await expect(page).toHaveURL(/\/app\/sst\/dominios\/health/);
+  await expect(
+    page.getByRole('heading', { name: 'Salud ocupacional', level: 1 }),
+  ).toBeVisible();
+  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(18);
+  await expect(
+    page.getByRole('link', { name: 'Estándares del dominio' }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator('.sst-subnav')
+      .getByRole('link', { name: 'Exámenes EMO' }),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });

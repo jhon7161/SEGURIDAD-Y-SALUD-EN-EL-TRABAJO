@@ -2,13 +2,13 @@
 
 Este documento describe las suites que complementan las pruebas unitarias e
 integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
-**12 de noviembre de 2026**.
+**13 de noviembre de 2026**.
 
 ## Resumen
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **77/77** (incluye SVE, indicadores del artículo 30, dominios SST en pantalla completa, alto riesgo, EMO, capacitación, mediciones, PON, mantenimiento, responsabilidades del colaborador, componentes, auditoría y matrices) |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **78/78** (incluye SVE, indicadores del artículo 30, dominios SST en pantalla completa, navegación superior de dominios, alto riesgo, EMO, capacitación, mediciones, PON, mantenimiento, responsabilidades del colaborador, componentes, auditoría y matrices) |
 | Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
 | Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
@@ -20,17 +20,17 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
 La suite funcional completa del backend pasa a **124/124** y las unitarias a
-**127/127**. La suite E2E completa pasa a **77/77**, incluidos los escenarios de
-componentes dedicados, Mapa PHVA, dominios SST en pantalla completa, matrices
-alimentadas por datos existentes, indicadores del artículo 30 (frecuencia,
-severidad, mortalidad, prevalencia e incidencia), ausentismo desde el cuadro de
-turnos, mediciones de los estándares, alto riesgo automático, programa EMO
-semestral, tablero de capacitación, rendición de cuentas, SVE
-visual/cardiovascular/osteomuscular, investigaciones AT/EL, metodología GTC 45,
-acciones de mejora, PON flexibles, mantenimiento industrial, responsabilidades
-SST del colaborador, auditoría del Ministerio, buscadores de integrantes,
-matrices flexibles, política SST, comités, inducción, salud ocupacional y sus
-pruebas Axe. Los comandos están en `README.md`.
+**127/127**. La suite E2E completa pasa a **78/78**, incluidos los escenarios de
+componentes dedicados, Mapa PHVA, dominios SST en pantalla completa,
+navegación superior de dominios, matrices alimentadas por datos existentes,
+indicadores del artículo 30 (frecuencia, severidad, mortalidad, prevalencia e
+incidencia), ausentismo desde el cuadro de turnos, mediciones de los estándares,
+alto riesgo automático, programa EMO semestral, tablero de capacitación,
+rendición de cuentas, SVE visual/cardiovascular/osteomuscular, investigaciones
+AT/EL, metodología GTC 45, acciones de mejora, PON flexibles, mantenimiento
+industrial, responsabilidades SST del colaborador, auditoría del Ministerio,
+buscadores de integrantes, matrices flexibles, política SST, comités, inducción,
+salud ocupacional y sus pruebas Axe. Los comandos están en `README.md`.
 
 ## 1. End-to-end y accesibilidad
 
@@ -77,7 +77,7 @@ npx playwright test e2e/standard-workspaces.spec.ts
 ```
 
 La ejecución focalizada deja **60/60** componentes cubiertos, **5/5** pruebas de
-integración y **48/48** escenarios E2E, incluidos el Mapa PHVA, el formato
+integración y **49/49** escenarios E2E, incluidos el Mapa PHVA, el formato
 oficial 0312, las redirecciones, las matrices alimentadas por comités,
 profesiograma, GTC 45 e Higiene ocupacional, los cinco indicadores del artículo
 30 con resultados calculados, el ausentismo por incapacidad común desde el

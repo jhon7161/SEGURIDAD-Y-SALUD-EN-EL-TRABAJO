@@ -1,0 +1,111 @@
+# Diseño de interfaz
+
+Este documento describe el sistema visual de OPTIMUS y las reglas para mantener
+la interfaz consistente en todos los módulos.
+
+## 1. Principios
+
+- **Claridad primero:** jerarquía tipográfica fuerte, espacios amplios y una sola
+  acción principal por bloque.
+- **Proceso antes que estándar:** el SG-SST se navega por dominios y cada dominio
+  abre una vista completa con sus estándares.
+- **Datos como protagonistas:** los indicadores, estados y avances usan números
+  grandes, badges y colores semánticos.
+- **Consistencia:** botones, formularios, tablas y tarjetas comparten radios,
+  alturas y transiciones.
+- **Accesibilidad:** contraste WCAG AA, foco visible y movimiento reducido.
+
+## 2. Paleta
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--bg` | `#f4f7fb` | Fondo general |
+| `--surface` | `#ffffff` | Paneles y tarjetas |
+| `--surface-2` | `#f8fafc` | Filas, inputs y superficies suaves |
+| `--line` | `#e3e9f2` | Bordes |
+| `--text` | `#0b1b2b` | Texto principal |
+| `--muted` | `#5b6b80` | Texto secundario |
+| `--brand` | `#0d4c7a` | Marca y acciones principales |
+| `--sst` | `#0e7490` | Módulo SST |
+| `--ok` | `#0f9d76` | Cumple / activo |
+| `--warn` | `#c2740a` | Parcial / pendiente |
+| `--danger` | `#c02626` | No cumple / error |
+| `--gold` | `#b58a2b` | Acento de marca |
+
+Los colores por módulo se conservan en `--module` y `--module-soft` para que
+cada área (TH, SST, nómina, jurídica) tenga identidad sin romper el sistema.
+
+## 3. Tipografía
+
+- Familia: `Segoe UI`, `Inter`, `system-ui`, sans-serif.
+- `h1`: 28–44 px, peso 800, tracking negativo.
+- `h2`: 20–26 px, peso 750.
+- `h3`: 16 px, peso 700, sin mayúsculas forzadas.
+- Etiquetas y `eyebrow`: 10–11 px, mayúsculas, tracking amplio.
+- Números de indicadores: 32–44 px, peso 800.
+
+## 4. Estructura
+
+### Cabecera
+
+Blanca translúcida, borde inferior suave y una línea superior con degradado
+marca → teal → dorado. La marca usa un tile con degradado azul/teal.
+
+### Navegación lateral
+
+Panel blanco con radio 20 px, grupos colapsables y enlace activo con fondo suave
+y acento izquierdo del color del módulo.
+
+### Paneles y tarjetas
+
+- Radio 16–24 px.
+- Borde `1px` y sombra muy suave.
+- Las tarjetas de módulo llevan un acento superior de 3 px.
+- Las tarjetas de estadística elevan ligeramente al pasar el cursor.
+
+### Botones
+
+- Altura mínima 42 px; variante pequeña 34 px.
+- Primario: color del módulo con texto blanco y sombra.
+- Secundario: blanco con borde; hover con tinte del módulo.
+- Peligro: rojo suave.
+- Foco visible de 2 px.
+
+### Formularios
+
+- Inputs de 42 px, radio 11 px, borde `--line-strong`.
+- Foco con borde de marca y halo de 4 px.
+- Etiquetas en mayúsculas pequeñas y ayudas en `--muted`.
+
+### Tablas
+
+- Cabecera gris claro, mayúsculas de 10 px.
+- Filas con borde superior y hover suave.
+- Envoltura con borde y radio 16 px.
+
+### Badges
+
+Pastillas de 23 px, mayúsculas de 10 px, colores semánticos por estado.
+
+## 5. SST
+
+- El tablero `/app/sst` agrupa los 60 estándares en 8 dominios.
+- Cada botón superior de dominio abre `/app/sst/dominios/:domainId`.
+- La vista de dominio incluye hero oscuro, anillo de cumplimiento, métricas,
+  chips PHVA, buscador, filtros y tarjetas por estándar.
+- El submenú del dominio mantiene el enlace **Estándares del dominio** y los
+  accesos rápidos a los módulos.
+
+## 6. Accesibilidad
+
+- Contraste verificado con Axe en login, panel, tablero SST, dominio, turnos,
+  colaboradores, nómina, mapa PHVA e indicadores.
+- Foco visible global.
+- `prefers-reduced-motion` desactiva transiciones.
+- Estados no dependen solo del color: siempre incluyen texto.
+
+## 7. Mantenimiento
+
+El refresco visual vive al final de `frontend/src/index.css`, en la sección
+**“Refresco visual 2026”**. Los tokens están en `:root`; los componentes usan
+variables para que un cambio de marca se propague sin tocar cada pantalla.
