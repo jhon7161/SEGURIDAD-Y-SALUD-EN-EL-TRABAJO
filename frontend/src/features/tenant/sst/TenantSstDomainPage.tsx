@@ -167,6 +167,9 @@ export function TenantSstDomainPage() {
       <div className="sst-domain-hero">
         <div className="sst-domain-hero__back">
           <Link to="/app/sst">← Volver al tablero SST</Link>
+          <span className="sst-domain-hero__crumb">
+            {domain.title} · Estándares del dominio
+          </span>
           <span>{year}</span>
         </div>
 
