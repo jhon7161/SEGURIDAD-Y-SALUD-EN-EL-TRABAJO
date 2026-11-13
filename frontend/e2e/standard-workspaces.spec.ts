@@ -1120,18 +1120,14 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
   await expect(
     page.getByRole('link', { name: 'Ver responsable e historial' }),
   ).toBeVisible();
-  await expect(page.locator('.sst-domain-card__standards')).toHaveCount(8);
-  await expect(page.locator('.sst-domain-standard-link')).toHaveCount(60);
-  await page
-    .locator('.sst-domain-card__standards summary')
-    .filter({ hasText: '18 estándares' })
-    .click();
+  await expect(page.locator('.sst-domain-card')).toHaveCount(8);
+  await expect(page.locator('.sst-domain-card__standards-link')).toHaveCount(8);
   await expect(
-    page.locator('.sst-domain-standard-link[href*="/estandares/3.3.2"]'),
-  ).toBeVisible();
-  await expect(
-    page.getByText('Medición de la severidad de accidentalidad'),
-  ).toBeVisible();
+    page
+      .locator('.sst-domain-card')
+      .filter({ hasText: 'Salud ocupacional' })
+      .locator('.sst-domain-card__standards-link'),
+  ).toContainText('18');
 
   const domains = page.getByRole('navigation', {
     name: 'Dominios del SG-SST',
@@ -1157,6 +1153,47 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
   await expect(
     complianceSubnav.getByRole('link', { name: 'Estándares 0312' }),
   ).toHaveCount(0);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('el dominio Salud ocupacional abre en pantalla completa con sus 18 estándares', async ({
+  page,
+}) => {
+  await page.goto('/app/sst');
+  const healthCard = page
+    .locator('.sst-domain-card')
+    .filter({ hasText: 'Salud ocupacional' });
+  await expect(healthCard).toBeVisible({ timeout: 20_000 });
+  await healthCard.locator('.sst-domain-card__standards-link').click();
+  await expect(page).toHaveURL(/\/app\/sst\/dominios\/health/);
+  await expect(
+    page.getByRole('heading', { name: 'Salud ocupacional', level: 1 }),
+  ).toBeVisible();
+  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(18);
+  await expect(
+    page.getByText('Medición de la severidad de accidentalidad'),
+  ).toBeVisible();
+
+  const search = page.getByLabel('Buscar estándar');
+  await search.fill('3.3.2');
+  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Limpiar filtros' }).click();
+  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(18);
+
+  await page
+    .locator('.sst-domain-standard-card')
+    .filter({ hasText: '3.3.2' })
+    .click();
+  await expect(page).toHaveURL(
+    /\/app\/sst\/cumplimiento\/estandares\/3\.3\.2/,
+  );
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Medición de la severidad de accidentalidad',
+      })
+      .first(),
+  ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

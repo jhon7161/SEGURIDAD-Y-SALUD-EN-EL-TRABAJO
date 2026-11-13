@@ -9,7 +9,9 @@ La organización por procesos y la navegación profesional del SG-SST están en
 `docs/SST-ARQUITECTURA-SGSST.md`. La vista 0312 es la capa de cumplimiento; el
 trabajo diario se organiza por dominios dentro de la ruta única **`/app/sst`**.
 Cada dominio muestra la lista completa de sus estándares, con código, ciclo PHVA
-y estado de cumplimiento; los 60 estándares aparecen una sola vez.
+y estado de cumplimiento; los 60 estándares aparecen una sola vez. Al abrir un
+dominio se muestra una vista de pantalla completa con el avance, los filtros por
+estado y ciclo, y una tarjeta por estándar con acceso directo a su componente.
 
 ## 1. Cambios transversales
 
@@ -224,4 +226,4 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **124/124**;
-- E2E + Axe: **76/76**.
+- E2E + Axe: **77/77**.

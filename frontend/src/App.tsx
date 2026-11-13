@@ -35,6 +35,7 @@ import { TenantSstMatrixEditorPage } from './features/tenant/TenantSstMatrixEdit
 import { TenantSstLayout } from './features/tenant/sst/TenantSstLayout';
 import { TenantSstLandingPage } from './features/tenant/sst/TenantSstLandingPage';
 import { TenantSstMeasurementsPage } from './features/tenant/sst/TenantSstMeasurementsPage';
+import { TenantSstDomainPage } from './features/tenant/sst/TenantSstDomainPage';
 import { SstStandardsMapPage } from './features/tenant/sst/SstStandardsMapPage';
 import {
   LegacyMatrixRedirect,
@@ -270,6 +271,10 @@ export default function App() {
             />
 
             <Route path="sst" element={<TenantSstLayout />}>
+              <Route
+                path="dominios/:domainId"
+                element={<TenantSstDomainPage />}
+              />
               <Route index element={<TenantSstLandingPage />} />
               <Route
                 path="direccion/politica"

@@ -172,7 +172,7 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **124/124**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **76/76**, incluidos los escenarios de componentes, Mapa PHVA,
+- E2E completa: **77/77**, incluidos los escenarios de componentes, Mapa PHVA,
   matrices alimentadas por datos existentes, indicadores de la norma, ausentismo
   desde el cuadro de turnos, mediciones de los estándares, alto riesgo, EMO
   semestral, tablero de capacitación, investigaciones AT/EL, GTC 45, acciones de

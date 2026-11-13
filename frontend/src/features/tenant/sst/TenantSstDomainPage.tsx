@@ -1,0 +1,404 @@
+import { useMemo, useState, type CSSProperties } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  useGetSstSelfAssessmentQuery,
+  type SstSelfAssessmentCycle,
+  type SstSelfAssessmentItem,
+  type SstSelfAssessmentItemStatus,
+} from '../../api/tenantApi';
+import { SstDomainIcon } from './SstDomainIcon';
+import { STANDARD_GUIDANCE_BY_CODE } from './standardGuidance.generated';
+import {
+  CYCLE_LABELS,
+  CYCLE_SHORT,
+  DOMAIN_STATUS_META,
+  SST_DOMAIN_BY_ID,
+  STANDARD_DEFINITION_BY_CODE,
+  getDomainStats,
+  subgroupLabel,
+  subgroupPrefix,
+  type SstDomain,
+} from './sstDomains';
+
+type StatusFilter = 'all' | SstSelfAssessmentItemStatus;
+type CycleFilter = 'all' | SstSelfAssessmentCycle;
+
+const STATUS_FILTERS: Array<{ value: StatusFilter; label: string }> = [
+  { value: 'all', label: 'Todos' },
+  { value: 'compliant', label: 'Cumple' },
+  { value: 'partial', label: 'Parcial' },
+  { value: 'non_compliant', label: 'No cumple' },
+  { value: 'pending', label: 'Pendiente' },
+  { value: 'not_applicable', label: 'No aplica' },
+];
+
+const CYCLE_FILTERS: Array<{ value: CycleFilter; label: string }> = [
+  { value: 'all', label: 'Todos los ciclos' },
+  { value: 'planear', label: 'Planear' },
+  { value: 'hacer', label: 'Hacer' },
+  { value: 'verificar', label: 'Verificar' },
+  { value: 'actuar', label: 'Actuar' },
+];
+
+interface DomainStandard {
+  code: string;
+  title: string;
+  status: SstSelfAssessmentItemStatus;
+  cycle: SstSelfAssessmentCycle | null;
+  purpose: string;
+}
+
+interface DomainStandardGroup {
+  prefix: string;
+  label: string;
+  items: DomainStandard[];
+}
+
+function groupStandards(
+  domain: SstDomain,
+  itemsByCode: Map<string, SstSelfAssessmentItem>,
+  query: string,
+  statusFilter: StatusFilter,
+  cycleFilter: CycleFilter,
+): DomainStandardGroup[] {
+  const normalized = query.trim().toLowerCase();
+  const groups = new Map<string, DomainStandard[]>();
+  for (const code of domain.standards) {
+    const item = itemsByCode.get(code);
+    const definition = STANDARD_DEFINITION_BY_CODE.get(code);
+    const title = item?.title ?? definition?.title ?? code;
+    const status = item?.status ?? 'pending';
+    const cycle = item?.cycle ?? null;
+    if (
+      normalized &&
+      !code.toLowerCase().includes(normalized) &&
+      !title.toLowerCase().includes(normalized)
+    ) {
+      continue;
+    }
+    if (statusFilter !== 'all' && status !== statusFilter) continue;
+    if (cycleFilter !== 'all' && cycle !== cycleFilter) continue;
+    const prefix = subgroupPrefix(code);
+    const list = groups.get(prefix) ?? [];
+    list.push({
+      code,
+      title,
+      status,
+      cycle,
+      purpose:
+        STANDARD_GUIDANCE_BY_CODE.get(code)?.purpose ??
+        'Revisa la evidencia, el historial y el estado del estándar.',
+    });
+    groups.set(prefix, list);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+    .map(([prefix, items]) => ({
+      prefix,
+      label: subgroupLabel(prefix),
+      items,
+    }));
+}
+
+export function TenantSstDomainPage() {
+  const { domainId } = useParams();
+  const domain = domainId ? SST_DOMAIN_BY_ID.get(domainId) : undefined;
+  const year = new Date().getFullYear();
+  const { data: assessment, isLoading } = useGetSstSelfAssessmentQuery({ year });
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [cycleFilter, setCycleFilter] = useState<CycleFilter>('all');
+
+  const itemsByCode = useMemo(
+    () => new Map(assessment?.items.map((item) => [item.code, item]) ?? []),
+    [assessment?.items],
+  );
+  const stats = useMemo(
+    () => (domain ? getDomainStats(domain, itemsByCode) : null),
+    [domain, itemsByCode],
+  );
+  const groups = useMemo(
+    () =>
+      domain
+        ? groupStandards(
+            domain,
+            itemsByCode,
+            query,
+            statusFilter,
+            cycleFilter,
+          )
+        : [],
+    [cycleFilter, domain, itemsByCode, query, statusFilter],
+  );
+  const hasFilters =
+    query.trim().length > 0 ||
+    statusFilter !== 'all' ||
+    cycleFilter !== 'all';
+  const totalVisible = groups.reduce(
+    (total, group) => total + group.items.length,
+    0,
+  );
+
+  function clearFilters() {
+    setQuery('');
+    setStatusFilter('all');
+    setCycleFilter('all');
+  }
+
+  if (!domain || !stats) {
+    return (
+      <section className="panel panel--module sst-domain-page">
+        <div className="sst-domain-empty">
+          <span className="eyebrow">Dominio SST</span>
+          <h1>Dominio no encontrado</h1>
+          <p>El dominio que buscas no existe o cambió de nombre.</p>
+          <Link className="button button--primary" to="/app/sst">
+            Volver al tablero
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  const scoreStyle = { '--domain-score': stats.pct } as CSSProperties;
+
+  return (
+    <section className="panel panel--module sst-domain-page">
+      <div className="sst-domain-hero">
+        <div className="sst-domain-hero__back">
+          <Link to="/app/sst">← Volver al tablero SST</Link>
+          <span>{year}</span>
+        </div>
+
+        <div className="sst-domain-hero__body">
+          <div className="sst-domain-hero__icon">
+            <SstDomainIcon name={domain.icon} size={38} />
+          </div>
+          <div className="sst-domain-hero__copy">
+            <span className="eyebrow">Dominio SST · {domain.id}</span>
+            <h1>{domain.title}</h1>
+            <p>{domain.description}</p>
+            <div className="sst-domain-hero__quick-links">
+              {domain.links.map((link) => (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  className="button button--ghost button--small"
+                >
+                  {link.label}
+                  <span aria-hidden="true">→</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+          <div className="sst-domain-score" style={scoreStyle}>
+            <div className="sst-domain-score__ring">
+              <div className="sst-domain-score__inner">
+                <strong>{stats.pct}%</strong>
+                <span>cumplimiento</span>
+              </div>
+            </div>
+            <span className="sst-domain-score__label">
+              {stats.compliant} de {stats.evaluated || stats.total} estándares
+            </span>
+          </div>
+        </div>
+
+        <div className="sst-domain-hero__stats">
+          <div>
+            <span>Estándares</span>
+            <strong>{stats.total}</strong>
+          </div>
+          <div>
+            <span>Cumplen</span>
+            <strong>{stats.compliant}</strong>
+          </div>
+          <div>
+            <span>Parciales</span>
+            <strong>{stats.partial}</strong>
+          </div>
+          <div>
+            <span>No cumplen</span>
+            <strong>{stats.nonCompliant}</strong>
+          </div>
+          <div>
+            <span>Pendientes</span>
+            <strong>{stats.pending}</strong>
+          </div>
+          <div>
+            <span>No aplica</span>
+            <strong>{stats.notApplicable}</strong>
+          </div>
+        </div>
+
+        <div className="sst-domain-hero__cycles">
+          {(['planear', 'hacer', 'verificar', 'actuar'] as const).map(
+            (cycle) => (
+              <span
+                key={cycle}
+                className={`sst-domain-cycle sst-domain-cycle--${cycle}`}
+              >
+                <strong>{CYCLE_SHORT[cycle]}</strong>
+                {CYCLE_LABELS[cycle]}
+                <span>{stats.byCycle[cycle]}</span>
+              </span>
+            ),
+          )}
+        </div>
+      </div>
+
+      <div className="sst-domain-toolbar">
+        <label className="field sst-domain-toolbar__search">
+          <span>Buscar estándar</span>
+          <input
+            className="input"
+            type="search"
+            placeholder="Código o nombre…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+        <div
+          className="sst-domain-toolbar__filters"
+          aria-label="Filtrar por estado"
+        >
+          {STATUS_FILTERS.map((filter) => (
+            <button
+              key={filter.value}
+              type="button"
+              className={
+                statusFilter === filter.value
+                  ? 'sst-domain-filter sst-domain-filter--active'
+                  : 'sst-domain-filter'
+              }
+              aria-pressed={statusFilter === filter.value}
+              onClick={() => setStatusFilter(filter.value)}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+        <div
+          className="sst-domain-toolbar__filters"
+          aria-label="Filtrar por ciclo PHVA"
+        >
+          {CYCLE_FILTERS.map((filter) => (
+            <button
+              key={filter.value}
+              type="button"
+              className={
+                cycleFilter === filter.value
+                  ? 'sst-domain-filter sst-domain-filter--active'
+                  : 'sst-domain-filter'
+              }
+              aria-pressed={cycleFilter === filter.value}
+              onClick={() => setCycleFilter(filter.value)}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+        <div className="sst-domain-toolbar__summary">
+          <span className="table-secondary">
+            {totalVisible} de {domain.standards.length} estándares
+          </span>
+          {hasFilters && (
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={clearFilters}
+            >
+              Limpiar filtros
+            </button>
+          )}
+        </div>
+      </div>
+
+      {isLoading && (
+        <p className="table-secondary sst-domain-page__loading">
+          Cargando estados de la autoevaluación…
+        </p>
+      )}
+
+      {groups.length === 0 ? (
+        <div className="sst-domain-empty sst-domain-empty--filters">
+          <h2>No hay estándares con esos filtros</h2>
+          <p>
+            Ajusta la búsqueda o limpia los filtros para ver los{' '}
+            {domain.standards.length} estándares del dominio.
+          </p>
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={clearFilters}
+          >
+            Limpiar filtros
+          </button>
+        </div>
+      ) : (
+        <div className="sst-domain-sections">
+          {groups.map((group) => (
+            <section key={group.prefix} className="sst-domain-section">
+              <div className="sst-domain-section__head">
+                <div>
+                  <span className="eyebrow">{group.prefix}</span>
+                  <h2>{group.label}</h2>
+                </div>
+                <span className="badge badge--none">
+                  {group.items.length} estándar(es)
+                </span>
+              </div>
+              <div className="sst-domain-standards-grid">
+                {group.items.map((item) => {
+                  const statusMeta = DOMAIN_STATUS_META[item.status];
+                  const guidance = STANDARD_GUIDANCE_BY_CODE.get(item.code);
+                  return (
+                    <Link
+                      key={item.code}
+                      to={`/app/sst/cumplimiento/estandares/${item.code}?tab=registro`}
+                      className={`sst-domain-standard-card sst-domain-standard-card--${item.status}`}
+                    >
+                      <div className="sst-domain-standard-card__top">
+                        <span className="sst-domain-standard-card__code">
+                          {item.code}
+                        </span>
+                        <span className={`badge ${statusMeta.className}`}>
+                          {statusMeta.label}
+                        </span>
+                      </div>
+                      <h3>{item.title}</h3>
+                      <p>{guidance?.purpose ?? item.purpose}</p>
+                      <div className="sst-domain-standard-card__footer">
+                        <span className="sst-domain-standard-card__cycle">
+                          {item.cycle
+                            ? `${CYCLE_SHORT[item.cycle]} · ${CYCLE_LABELS[item.cycle]}`
+                            : 'Sin ciclo'}
+                        </span>
+                        <span className="sst-domain-standard-card__cta">
+                          Abrir estándar
+                          <span aria-hidden="true">→</span>
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      <div className="sst-domain-page__footer">
+        <Link className="button button--ghost" to="/app/sst">
+          ← Volver al tablero SST
+        </Link>
+        <Link
+          className="button button--primary"
+          to="/app/sst/cumplimiento/mapa"
+        >
+          Ver mapa PHVA completo
+        </Link>
+      </div>
+    </section>
+  );
+}

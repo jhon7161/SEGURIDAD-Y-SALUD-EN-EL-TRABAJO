@@ -191,6 +191,12 @@ El tablero del SG-SST incluye, dentro de cada dominio, la lista completa de sus
 estándares con código, título, ciclo PHVA y estado de cumplimiento. Los 60
 estándares aparecen una sola vez y cada uno abre su componente canónico.
 
+Cada dominio tiene una vista de pantalla completa en
+`/app/sst/dominios/:domainId`. Muestra el avance del dominio, los conteos por
+estado y por ciclo PHVA, los accesos rápidos a los módulos y una tarjeta por
+estándar con búsqueda, filtros por estado y ciclo, y enlace directo al
+componente.
+
 Las matrices de los estándares se alimentan de los datos existentes: comités y
 licencia SST en 1.1.2; perfiles de cargo y profesiograma en 3.1.3; FURAT/FUREL e
 investigaciones AT/EL en 3.2.1 y 3.2.2; `worker_count` de la autoevaluación y AT
