@@ -56,6 +56,14 @@ marca → teal → dorado. La marca usa un tile con degradado azul/teal.
 Panel blanco con radio 20 px, grupos colapsables y enlace activo con fondo suave
 y acento izquierdo del color del módulo.
 
+### Ancho fluido
+
+La cabecera, el espacio de trabajo y las pantallas de dominio/estándar ocupan el
+ancho disponible con un margen fluido de `clamp(16px, 2.4vw, 48px)`. El menú
+lateral escala entre 240 y 300 px. Las tablas, tarjetas y formularios se
+reorganizan con `auto-fit` para llenar la pantalla sin quedar pequeños en
+monitores grandes ni desbordarse en móviles.
+
 ### Paneles y tarjetas
 
 - Radio 16–24 px.
