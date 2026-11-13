@@ -7,7 +7,9 @@ import {
   useGetSstManagementRecordsQuery,
   useGetSstResponsibilitiesQuery,
   useGetSstSelfAssessmentQuery,
+  type SstSelfAssessmentItemStatus,
 } from '../api/tenantApi';
+import { STANDARD_DEFINITIONS } from './sst/standardDefinitions.generated';
 import { formatDate } from './sst/standardUi';
 
 interface DomainLink {
@@ -20,7 +22,39 @@ interface SstDomain {
   title: string;
   description: string;
   links: DomainLink[];
+  standards: string[];
 }
+
+const STATUS_META: Record<
+  SstSelfAssessmentItemStatus,
+  { label: string; className: string }
+> = {
+  compliant: { label: 'Cumple', className: 'badge--self-compliant' },
+  partial: { label: 'Parcial', className: 'badge--self-partial' },
+  non_compliant: {
+    label: 'No cumple',
+    className: 'badge--self-non-compliant',
+  },
+  pending: { label: 'Pendiente', className: 'badge--self-pending' },
+  not_applicable: { label: 'No aplica', className: 'badge--self-na' },
+};
+
+const CYCLE_SHORT: Record<string, string> = {
+  planear: 'P',
+  hacer: 'H',
+  verificar: 'V',
+  actuar: 'A',
+};
+
+function complianceClass(pct: number): string {
+  if (pct >= 80) return 'badge--self-compliant';
+  if (pct >= 50) return 'badge--self-partial';
+  return 'badge--self-non-compliant';
+}
+
+const DEFINITION_BY_CODE = new Map(
+  STANDARD_DEFINITIONS.map((standard) => [standard.code, standard]),
+);
 
 const DOMAINS: SstDomain[] = [
   {
@@ -40,6 +74,18 @@ const DOMAINS: SstDomain[] = [
         label: 'Responsabilidades SST',
       },
     ],
+    standards: [
+      '1.1.1',
+      '1.1.2',
+      '1.1.3',
+      '1.1.4',
+      '1.1.5',
+      '2.1.1',
+      '2.2.1',
+      '2.4.1',
+      '2.6.1',
+      '2.11.1',
+    ],
   },
   {
     id: 'risks',
@@ -51,6 +97,7 @@ const DOMAINS: SstDomain[] = [
       { to: '/app/sst/riesgos/matrices', label: 'Matrices flexibles' },
       { to: '/app/sst/riesgos/higiene', label: 'Higiene ocupacional' },
     ],
+    standards: ['4.1.1', '4.1.2', '4.1.3', '4.1.4', '4.2.1', '4.2.2'],
   },
   {
     id: 'people',
@@ -61,6 +108,15 @@ const DOMAINS: SstDomain[] = [
       { to: '/app/sst/personas/induccion', label: 'Inducción y reinducción' },
       { to: '/app/sst/personas/comites', label: 'Comités y elecciones' },
       { to: '/app/sst/cumplimiento/estandares/1.2.1?tab=registro', label: 'Programa de capacitación' },
+    ],
+    standards: [
+      '1.1.6',
+      '1.1.7',
+      '1.1.8',
+      '1.2.1',
+      '1.2.2',
+      '1.2.3',
+      '2.8.1',
     ],
   },
   {
@@ -78,6 +134,26 @@ const DOMAINS: SstDomain[] = [
       { to: '/app/sst/salud/sve', label: 'SVE · Vigilancia epidemiológica' },
       { to: '/app/sst/salud/reubicaciones', label: 'Reubicación laboral' },
     ],
+    standards: [
+      '3.1.1',
+      '3.1.2',
+      '3.1.3',
+      '3.1.4',
+      '3.1.5',
+      '3.1.6',
+      '3.1.7',
+      '3.1.8',
+      '3.1.9',
+      '3.2.1',
+      '3.2.2',
+      '3.2.3',
+      '3.3.1',
+      '3.3.2',
+      '3.3.3',
+      '3.3.4',
+      '3.3.5',
+      '3.3.6',
+    ],
   },
   {
     id: 'operations',
@@ -88,6 +164,7 @@ const DOMAINS: SstDomain[] = [
       { to: '/app/sst/operacion/epp', label: 'EPP e inventario' },
       { to: '/app/sst/operacion/entrega-epp', label: 'Entrega de EPP' },
     ],
+    standards: ['2.9.1', '2.10.1', '4.2.3', '4.2.4', '4.2.5', '4.2.6'],
   },
   {
     id: 'emergency',
@@ -98,6 +175,7 @@ const DOMAINS: SstDomain[] = [
       { to: '/app/sst/emergencias', label: 'Plan de emergencias' },
       { to: '/app/sst/cumplimiento/estandares/5.1.2?tab=registro', label: 'Brigada de emergencias' },
     ],
+    standards: ['5.1.1', '5.1.2'],
   },
   {
     id: 'compliance',
@@ -108,6 +186,7 @@ const DOMAINS: SstDomain[] = [
       { to: '/app/sst/cumplimiento/mapa', label: 'Mapa PHVA' },
       { to: '/app/sst/cumplimiento/auditoria', label: 'Auditoría Ministerio' },
     ],
+    standards: ['2.3.1', '2.5.1', '2.7.1', '6.1.1', '6.1.2', '6.1.4'],
   },
   {
     id: 'improvement',
@@ -119,6 +198,7 @@ const DOMAINS: SstDomain[] = [
       { to: '/app/sst/cumplimiento/estandares/7.1.4?tab=registro', label: 'Plan de mejoramiento' },
       { to: '/app/sst/cumplimiento/estandares/6.1.3?tab=registro', label: 'Revisión por la dirección' },
     ],
+    standards: ['6.1.3', '7.1.1', '7.1.2', '7.1.3', '7.1.4'],
   },
 ];
 
@@ -195,6 +275,32 @@ export function TenantSstOverviewPage() {
             compliance_pct: 0,
           },
         ];
+
+  const assessmentByCode = new Map(
+    assessment?.items.map((item) => [item.code, item]) ?? [],
+  );
+  const domainSummaries: Record<
+    string,
+    { pct: number; hasData: boolean }
+  > = {};
+  for (const domain of DOMAINS) {
+    const items = domain.standards
+      .map((code) => assessmentByCode.get(code))
+      .filter((item) => item !== undefined);
+    const applicable = items.filter(
+      (item) => item.status !== 'not_applicable',
+    );
+    const compliant = applicable.filter(
+      (item) => item.status === 'compliant',
+    ).length;
+    domainSummaries[domain.id] = {
+      pct:
+        applicable.length > 0
+          ? Math.round((compliant / applicable.length) * 100)
+          : 0,
+      hasData: items.length > 0,
+    };
+  }
 
   return (
     <section className="panel panel--module sst-overview">
@@ -364,6 +470,57 @@ export function TenantSstOverviewPage() {
                 </Link>
               ))}
             </div>
+            <details className="sst-domain-card__standards">
+              <summary>
+                <span>Ver {domain.standards.length} estándares del dominio</span>
+                {domainSummaries[domain.id]?.hasData && (
+                  <span
+                    className={`badge ${complianceClass(
+                      domainSummaries[domain.id]!.pct,
+                    )}`}
+                  >
+                    {domainSummaries[domain.id]!.pct}% cumplimiento
+                  </span>
+                )}
+              </summary>
+              <ul>
+                {domain.standards.map((code) => {
+                  const item = assessmentByCode.get(code);
+                  const definition = DEFINITION_BY_CODE.get(code);
+                  const status = item?.status
+                    ? STATUS_META[item.status]
+                    : null;
+                  return (
+                    <li key={code}>
+                      <Link
+                        className="sst-domain-standard-link"
+                        to={`/app/sst/cumplimiento/estandares/${code}?tab=registro`}
+                      >
+                        <span className="sst-domain-standard__code">
+                          {code}
+                        </span>
+                        <span className="sst-domain-standard__title">
+                          {item?.title ?? definition?.title ?? code}
+                        </span>
+                        {item?.cycle && (
+                          <span
+                            className="badge badge--none sst-domain-standard__cycle"
+                            title={item.cycle}
+                          >
+                            {CYCLE_SHORT[item.cycle] ?? item.cycle}
+                          </span>
+                        )}
+                        {status && (
+                          <span className={`badge ${status.className}`}>
+                            {status.label}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
           </article>
         ))}
       </div>

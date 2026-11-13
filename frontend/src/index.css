@@ -9888,6 +9888,76 @@ h3 {
   color: var(--brand-strong);
   outline: none;
 }
+
+.sst-domain-card__standards {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.sst-domain-card__standards summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--brand);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sst-domain-card__standards summary .badge {
+  font-size: 10px;
+}
+
+.sst-domain-card__standards ul {
+  display: grid;
+  gap: 4px;
+  max-height: 360px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.sst-domain-standard-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface-2);
+  text-decoration: none;
+}
+
+.sst-domain-standard-link:hover,
+.sst-domain-standard-link:focus-visible {
+  border-color: var(--brand);
+  outline: none;
+}
+
+.sst-domain-standard__code {
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sst-domain-standard__title {
+  flex: 1 1 150px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.sst-domain-standard__cycle {
+  min-width: 24px;
+  text-align: center;
+}
+
+.sst-domain-standard-link .badge {
+  font-size: 9px;
+}
 /* ========================================================================== */
 /* Espacio único del SG-SST                                                   */
 /* ========================================================================== */

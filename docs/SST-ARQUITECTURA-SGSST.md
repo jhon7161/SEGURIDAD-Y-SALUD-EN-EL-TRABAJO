@@ -187,6 +187,10 @@ El componente abre en Registro y evidencias, permite navegar al estándar anteri
 o siguiente y, al volver, el mapa conserva filtros y posición. El tablero muestra
 los cuatro ciclos con su avance y enlaza al mapa, sin duplicar componentes.
 
+El tablero del SG-SST incluye, dentro de cada dominio, la lista completa de sus
+estándares con código, título, ciclo PHVA y estado de cumplimiento. Los 60
+estándares aparecen una sola vez y cada uno abre su componente canónico.
+
 Las matrices de los estándares se alimentan de los datos existentes: comités y
 licencia SST en 1.1.2; perfiles de cargo y profesiograma en 3.1.3; FURAT/FUREL e
 investigaciones AT/EL en 3.2.1 y 3.2.2; `worker_count` de la autoevaluación y AT

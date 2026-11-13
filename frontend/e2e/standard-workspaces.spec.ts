@@ -1113,10 +1113,24 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
     page.getByRole('link', { name: 'Panel de auditoría' }),
   ).toBeVisible();
   await expect(
-    page.getByText('Responsable del SG-SST', { exact: true }),
+    page
+      .locator('.sst-overview__responsible')
+      .getByText('Responsable del SG-SST', { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Ver responsable e historial' }),
+  ).toBeVisible();
+  await expect(page.locator('.sst-domain-card__standards')).toHaveCount(8);
+  await expect(page.locator('.sst-domain-standard-link')).toHaveCount(60);
+  await page
+    .locator('.sst-domain-card__standards summary')
+    .filter({ hasText: '18 estándares' })
+    .click();
+  await expect(
+    page.locator('.sst-domain-standard-link[href*="/estandares/3.3.2"]'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Medición de la severidad de accidentalidad'),
   ).toBeVisible();
 
   const domains = page.getByRole('navigation', {
