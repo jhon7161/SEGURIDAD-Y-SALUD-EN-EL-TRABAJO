@@ -17,6 +17,7 @@ import { getStandardComponent } from './standardComponents.generated';
 import { StandardGuidancePanel } from './StandardGuidancePanel';
 import { StandardHistoryPanel } from './StandardHistoryPanel';
 import { StandardMinistryPackage } from './StandardMinistryPackage';
+import { SST_DOMAINS } from './sstDomains';
 import {
   auditResultClass,
   auditResultLabel,
@@ -57,6 +58,7 @@ function WorkspaceHeader({
   next,
   year,
   position,
+  domain,
 }: {
   workspace: SstStandardWorkspaceResponse;
   canAudit: boolean;
@@ -65,6 +67,7 @@ function WorkspaceHeader({
   next: { code: string; title: string } | null;
   year: number;
   position: { index: number; total: number };
+  domain: { id: string; title: string } | null;
 }) {
   const standard = workspace.standard;
   const definition = STANDARD_BY_CODE.get(standard.code);
@@ -75,6 +78,19 @@ function WorkspaceHeader({
   return (
     <div className="panel-header">
       <div>
+        <div className="standard-workspace-breadcrumb">
+          <Link to="/app/sst">Tablero SST</Link>
+          <span aria-hidden="true">/</span>
+          {domain ? (
+            <>
+              <Link to={`/app/sst/dominios/${domain.id}`}>
+                {domain.title}
+              </Link>
+              <span aria-hidden="true">/</span>
+            </>
+          ) : null}
+          <span>Estándar {standard.code}</span>
+        </div>
         <span className="module-chip">SST · Estándar {standard.code}</span>
         <h2>{standard.title}</h2>
         <p>{standard.description}</p>
@@ -100,6 +116,12 @@ function WorkspaceHeader({
         </div>
       </div>
       <div className="row-actions">
+        <Link
+          to="/app/sst"
+          className="button button--ghost button--small"
+        >
+          ← Volver al tablero
+        </Link>
         {previous && (
           <Link
             to={`/app/sst/cumplimiento/estandares/${previous.code}?year=${year}`}
@@ -391,6 +413,9 @@ export function StandardWorkspacePage() {
     standardIndex >= 0 && standardIndex < orderedStandards.length - 1
       ? orderedStandards[standardIndex + 1]
       : null;
+  const domain =
+    SST_DOMAINS.find((item) => item.standards.includes(data.standard.code)) ??
+    null;
 
   return (
     <section className="panel panel--module standard-workspace">
@@ -405,6 +430,7 @@ export function StandardWorkspacePage() {
           index: standardIndex >= 0 ? standardIndex + 1 : 1,
           total: orderedStandards.length,
         }}
+        domain={domain}
       />
 
       <div className="standard-workspace-layout standard-workspace-layout--full">

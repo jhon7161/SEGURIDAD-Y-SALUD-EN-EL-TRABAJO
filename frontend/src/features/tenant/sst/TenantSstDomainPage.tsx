@@ -1,5 +1,5 @@
-import { useMemo, useState, type CSSProperties } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   useGetSstSelfAssessmentQuery,
   type SstSelfAssessmentCycle,
@@ -102,12 +102,28 @@ function groupStandards(
 
 export function TenantSstDomainPage() {
   const { domainId } = useParams();
+  const location = useLocation();
   const domain = domainId ? SST_DOMAIN_BY_ID.get(domainId) : undefined;
   const year = new Date().getFullYear();
   const { data: assessment, isLoading } = useGetSstSelfAssessmentQuery({ year });
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [cycleFilter, setCycleFilter] = useState<CycleFilter>('all');
+  const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
+  const [toolsOpen, setToolsOpen] = useState(false);
+
+  useEffect(() => {
+    if (location.hash === '#herramientas') {
+      setToolsOpen(true);
+    } else if (location.hash.startsWith('#grupo-')) {
+      const prefix = location.hash
+        .slice('#grupo-'.length)
+        .replace('-', '.');
+      setExpandedGroups((current) =>
+        current.includes(prefix) ? current : [...current, prefix],
+      );
+    }
+  }, [location.hash]);
 
   const itemsByCode = useMemo(
     () => new Map(assessment?.items.map((item) => [item.code, item]) ?? []),
@@ -160,6 +176,20 @@ export function TenantSstDomainPage() {
     setCycleFilter('all');
   }
 
+  function expandGroup(prefix: string) {
+    setExpandedGroups((current) =>
+      current.includes(prefix) ? current : [...current, prefix],
+    );
+  }
+
+  function toggleGroup(prefix: string) {
+    setExpandedGroups((current) =>
+      current.includes(prefix)
+        ? current.filter((item) => item !== prefix)
+        : [...current, prefix],
+    );
+  }
+
   if (!domain || !stats) {
     return (
       <section className="panel panel--module sst-domain-page">
@@ -205,6 +235,7 @@ export function TenantSstDomainPage() {
                   key={group.prefix}
                   href={`#grupo-${group.prefix.replace('.', '-')}`}
                   className="button button--ghost button--small"
+                  onClick={() => expandGroup(group.prefix)}
                 >
                   <span className="sst-domain-hero__quick-code">
                     {group.prefix}
@@ -275,21 +306,42 @@ export function TenantSstDomainPage() {
 
       {domain.links.length > 0 && (
         <div className="sst-domain-tools" id="herramientas">
-          <span className="sst-domain-tools__label">
-            Herramientas del dominio
-          </span>
-          <div className="sst-domain-tools__links">
-            {domain.links.map((link) => (
-              <Link
-                key={link.to}
-                to={link.to}
-                className="button button--ghost button--small"
-              >
-                {link.label}
-                <span aria-hidden="true">→</span>
-              </Link>
-            ))}
-          </div>
+          <button
+            type="button"
+            className="sst-domain-tools__toggle"
+            aria-expanded={toolsOpen}
+            onClick={() => setToolsOpen((open) => !open)}
+          >
+            <span className="sst-domain-tools__label">
+              Herramientas del dominio
+            </span>
+            <span className="table-secondary">
+              {domain.links.length} acceso
+              {domain.links.length === 1 ? '' : 's'}
+            </span>
+            <span
+              className={`sst-domain-tools__chevron${
+                toolsOpen ? ' sst-domain-tools__chevron--open' : ''
+              }`}
+              aria-hidden="true"
+            >
+              ▾
+            </span>
+          </button>
+          {toolsOpen && (
+            <div className="sst-domain-tools__links" id="herramientas-links">
+              {domain.links.map((link) => (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  className="button button--ghost button--small"
+                >
+                  {link.label}
+                  <span aria-hidden="true">→</span>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -383,6 +435,11 @@ export function TenantSstDomainPage() {
         </div>
       ) : (
         <div className="sst-domain-sections">
+          {!hasFilters && expandedGroups.length === 0 && (
+            <p className="table-secondary sst-domain-sections__hint">
+              Elige un grupo para ver sus estándares y abrir el componente.
+            </p>
+          )}
           {groups.map((group) => (
             <section
               key={group.prefix}
@@ -394,11 +451,32 @@ export function TenantSstDomainPage() {
                   <span className="eyebrow">{group.prefix}</span>
                   <h2>{group.label}</h2>
                 </div>
-                <span className="badge badge--none">
-                  {group.items.length} estándar(es)
-                </span>
+                <div className="sst-domain-section__actions">
+                  <span className="badge badge--none">
+                    {group.items.length} estándar(es)
+                  </span>
+                  {!hasFilters && (
+                    <button
+                      type="button"
+                      className="button button--ghost button--small"
+                      aria-expanded={expandedGroups.includes(group.prefix)}
+                      onClick={() => toggleGroup(group.prefix)}
+                    >
+                      {expandedGroups.includes(group.prefix)
+                        ? 'Ocultar'
+                        : 'Ver estándares'}
+                      <span aria-hidden="true">
+                        {expandedGroups.includes(group.prefix) ? '▴' : '▾'}
+                      </span>
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="sst-domain-standards-grid">
+              {(hasFilters || expandedGroups.includes(group.prefix)) && (
+              <div
+                id={`grupo-${group.prefix.replace('.', '-')}-panel`}
+                className="sst-domain-standards-grid"
+              >
                 {group.items.map((item) => {
                   const statusMeta = DOMAIN_STATUS_META[item.status];
                   const guidance = STANDARD_GUIDANCE_BY_CODE.get(item.code);
@@ -433,6 +511,7 @@ export function TenantSstDomainPage() {
                   );
                 })}
               </div>
+              )}
             </section>
           ))}
         </div>

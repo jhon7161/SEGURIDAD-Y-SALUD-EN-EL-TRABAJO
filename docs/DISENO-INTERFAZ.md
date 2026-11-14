@@ -102,11 +102,14 @@ Pastillas de 23 px, mayúsculas de 10 px, colores semánticos por estado.
 - La vista de dominio incluye hero oscuro, anillo de cumplimiento, métricas,
   chips PHVA, buscador, filtros y tarjetas por estándar.
 - Los accesos del hero corresponden a los grupos de estándares que se muestran
-  debajo (1.1, 2.1, 3.1, etc.). Las herramientas del dominio (Política SST, EMO,
-  EPP, etc.) se muestran en una banda separada.
+  debajo (1.1, 2.1, 3.1, etc.). Los grupos y las herramientas del dominio
+  (Política SST, EMO, EPP, etc.) quedan colapsados y se expanden con un clic,
+  para que el dominio abra como un tablero compacto y no como una lista larga.
 - El submenú del dominio solo distingue **Estándares del dominio** y
   **Herramientas del dominio**; no mezcla el tablero global con las secciones
   internas.
+- Al abrir un componente, el encabezado muestra migas **Tablero SST / Dominio /
+  Estándar** y un botón **← Volver al tablero**.
 - El módulo EMO usa un tablero único con pestañas **Exámenes**, **Alto riesgo**,
   **Recomendaciones** y **Custodia**. Las listas secundarias no se muestran como
   bloques fijos: cada pestaña concentra la consulta y sus acciones.

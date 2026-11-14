@@ -483,12 +483,14 @@ En la revisión final de la entrega se corrigieron los siguientes puntos:
   La página se organiza como un tablero único con pestañas **Exámenes**,
   **Alto riesgo**, **Recomendaciones** y **Custodia**; las listas de alto riesgo
   y recomendaciones ya no ocupan bloques fijos dentro del listado.
-- **Navegación de dominios SST:** el hero de cada dominio ahora enlaza a los
-  grupos de estándares que se muestran abajo (por ejemplo, 1.1 Recursos y
-  responsabilidades, 2.1 Política, 2.6 Rendición de cuentas) y las herramientas
-  del dominio (Política SST, EMO, EPP, etc.) quedan en una banda separada. El
-  submenú solo muestra **Estándares del dominio** y **Herramientas del
-  dominio**; se eliminó **Tablero SST** de la navegación interna de Dirección.
+- **Navegación de dominios SST:** el hero de cada dominio enlaza a los grupos de
+  estándares que se muestran abajo (por ejemplo, 1.1 Recursos y
+  responsabilidades, 2.1 Política, 2.6 Rendición de cuentas). Los grupos de
+  estándares y las herramientas del dominio (Política SST, EMO, EPP, etc.)
+  quedan colapsados y solo se despliegan al hacer clic. El submenú solo muestra
+  **Estándares del dominio** y **Herramientas del dominio**; se eliminó
+  **Tablero SST** de la navegación interna de Dirección. Cada componente incluye
+  migas de pan y el botón **← Volver al tablero**.
 - **Estados de eventos:** se muestran en español (Programado, En ejecución,
   Completado, Verificado, Cancelado) en el detalle de los indicadores.
 - **Denominadores vacíos:** los desgloses mensuales o por año se ocultan cuando

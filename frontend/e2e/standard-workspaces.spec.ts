@@ -1191,6 +1191,9 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
     complianceSubnav.getByRole('link', { name: 'Tablero SST' }),
   ).toHaveCount(0);
   const complianceTools = page.locator('.sst-domain-tools');
+  await complianceTools
+    .getByRole('button', { name: /Herramientas del dominio/ })
+    .click();
   await expect(
     complianceTools.getByRole('link', { name: 'Mapa PHVA' }),
   ).toBeVisible();
@@ -1231,21 +1234,33 @@ test('el dominio Salud ocupacional abre en pantalla completa con sus 18 estánda
     'Reporte e investigación AT/EL',
   );
   await expect(sectionLinks.nth(2)).toContainText('Indicadores y medición');
+  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(0);
   await expect(
-    page
-      .locator('.sst-domain-tools')
-      .getByRole('link', { name: 'Exámenes EMO' }),
+    page.getByText(
+      'Elige un grupo para ver sus estándares y abrir el componente.',
+    ),
   ).toBeVisible();
-  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(18);
+
+  const tools = page.locator('.sst-domain-tools');
   await expect(
-    page.getByText('Medición de la severidad de accidentalidad'),
+    tools.getByRole('button', { name: /Herramientas del dominio/ }),
+  ).toBeVisible();
+  await tools.getByRole('button', { name: /Herramientas del dominio/ }).click();
+  await expect(
+    tools.getByRole('link', { name: 'Exámenes EMO' }),
   ).toBeVisible();
 
   const search = page.getByLabel('Buscar estándar');
   await search.fill('3.3.2');
   await expect(page.locator('.sst-domain-standard-card')).toHaveCount(1);
   await page.getByRole('button', { name: 'Limpiar filtros' }).click();
-  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(18);
+  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(0);
+
+  await sectionLinks.nth(2).click();
+  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(6);
+  await expect(
+    page.getByText('Medición de la severidad de accidentalidad'),
+  ).toBeVisible();
 
   await page
     .locator('.sst-domain-standard-card')
@@ -1260,6 +1275,14 @@ test('el dominio Salud ocupacional abre en pantalla completa con sus 18 estánda
         name: 'Medición de la severidad de accidentalidad',
       })
       .first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: '← Volver al tablero' }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator('.standard-workspace-breadcrumb')
+      .getByRole('link', { name: 'Tablero SST' }),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
@@ -1286,7 +1309,9 @@ test('el dominio Dirección separa sus estándares de las herramientas', async (
     page.locator('.sst-domain-hero__quick-links').getByText('Actividad económica'),
   ).toHaveCount(0);
 
+  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(0);
   const tools = page.locator('.sst-domain-tools');
+  await tools.getByRole('button', { name: /Herramientas del dominio/ }).click();
   await expect(
     tools.getByRole('link', { name: 'Política SST' }),
   ).toBeVisible();
@@ -1315,6 +1340,9 @@ test('el dominio Dirección separa sus estándares de las herramientas', async (
   await expect(page.locator('#grupo-2-6')).toContainText(
     'Rendición de cuentas',
   );
+  await expect(
+    page.locator('#grupo-2-6 .sst-domain-standard-card'),
+  ).toHaveCount(1);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -1332,14 +1360,14 @@ test('el botón superior Salud ocupacional abre el dominio completo', async ({
   await expect(
     page.getByRole('heading', { name: 'Salud ocupacional', level: 1 }),
   ).toBeVisible();
-  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(18);
+  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(0);
   await expect(
     page.getByRole('link', { name: 'Estándares del dominio' }),
   ).toBeVisible();
+  const tools = page.locator('.sst-domain-tools');
+  await tools.getByRole('button', { name: /Herramientas del dominio/ }).click();
   await expect(
-    page
-      .locator('.sst-domain-tools')
-      .getByRole('link', { name: 'Exámenes EMO' }),
+    tools.getByRole('link', { name: 'Exámenes EMO' }),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
