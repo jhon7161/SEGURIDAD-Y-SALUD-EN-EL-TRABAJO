@@ -1159,13 +1159,17 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
       .locator('.sst-domain-card__standards-link'),
   ).toContainText('18');
 
+  await expect(page.locator('.sst-subnav')).toHaveCount(0);
+  await expect(
+    page
+      .locator('.sst-domain-card')
+      .filter({ hasText: 'Dirección y gobierno' })
+      .getByRole('link', { name: 'Responsable SST e historial' }),
+  ).toBeVisible();
   const domains = page.getByRole('navigation', {
     name: 'Dominios del SG-SST',
   });
   await expect(domains.getByRole('link', { name: 'Dirección' })).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: 'Responsable SST', exact: true }),
-  ).toBeVisible();
   await expect(
     domains.getByRole('link', { name: 'Riesgos y controles' }),
   ).toBeVisible();
@@ -1175,14 +1179,24 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
     name: 'Secciones de Cumplimiento',
   });
   await expect(
-    complianceSubnav.getByRole('link', { name: 'Mapa PHVA' }),
+    complianceSubnav.getByRole('link', { name: 'Estándares del dominio' }),
   ).toBeVisible();
   await expect(
-    complianceSubnav.getByRole('link', { name: 'Autoevaluación' }),
+    complianceSubnav.getByRole('link', { name: 'Herramientas del dominio' }),
+  ).toBeVisible();
+  await expect(
+    complianceSubnav.getByRole('link', { name: 'Mapa PHVA' }),
   ).toHaveCount(0);
   await expect(
-    complianceSubnav.getByRole('link', { name: 'Estándares 0312' }),
+    complianceSubnav.getByRole('link', { name: 'Tablero SST' }),
   ).toHaveCount(0);
+  const complianceTools = page.locator('.sst-domain-tools');
+  await expect(
+    complianceTools.getByRole('link', { name: 'Mapa PHVA' }),
+  ).toBeVisible();
+  await expect(
+    complianceTools.getByRole('link', { name: 'Auditoría Ministerio' }),
+  ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -1198,6 +1212,29 @@ test('el dominio Salud ocupacional abre en pantalla completa con sus 18 estánda
   await expect(page).toHaveURL(/\/app\/sst\/dominios\/health/);
   await expect(
     page.getByRole('heading', { name: 'Salud ocupacional', level: 1 }),
+  ).toBeVisible();
+  const subnav = page.getByRole('navigation', {
+    name: 'Secciones de Salud ocupacional',
+  });
+  await expect(
+    subnav.getByRole('link', { name: 'Estándares del dominio' }),
+  ).toBeVisible();
+  await expect(
+    subnav.getByRole('link', { name: 'Herramientas del dominio' }),
+  ).toBeVisible();
+  const sectionLinks = page.locator('.sst-domain-hero__quick-links a');
+  await expect(sectionLinks).toHaveCount(3);
+  await expect(sectionLinks.nth(0)).toContainText(
+    'Medicina del trabajo y promoción',
+  );
+  await expect(sectionLinks.nth(1)).toContainText(
+    'Reporte e investigación AT/EL',
+  );
+  await expect(sectionLinks.nth(2)).toContainText('Indicadores y medición');
+  await expect(
+    page
+      .locator('.sst-domain-tools')
+      .getByRole('link', { name: 'Exámenes EMO' }),
   ).toBeVisible();
   await expect(page.locator('.sst-domain-standard-card')).toHaveCount(18);
   await expect(
@@ -1227,6 +1264,60 @@ test('el dominio Salud ocupacional abre en pantalla completa con sus 18 estánda
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('el dominio Dirección separa sus estándares de las herramientas', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/dominios/direction');
+  await expect(
+    page.getByRole('heading', { name: 'Dirección y gobierno', level: 1 }),
+  ).toBeVisible({ timeout: 20_000 });
+
+  const sectionLinks = page.locator('.sst-domain-hero__quick-links a');
+  await expect(sectionLinks).toHaveCount(6);
+  await expect(sectionLinks.nth(0)).toContainText(
+    'Recursos y responsabilidades',
+  );
+  await expect(sectionLinks.nth(1)).toContainText('Política');
+  await expect(sectionLinks.nth(2)).toContainText('Objetivos');
+  await expect(sectionLinks.nth(3)).toContainText('Plan anual');
+  await expect(sectionLinks.nth(4)).toContainText('Rendición de cuentas');
+  await expect(sectionLinks.nth(5)).toContainText('Gestión del cambio');
+  await expect(
+    page.locator('.sst-domain-hero__quick-links').getByText('Actividad económica'),
+  ).toHaveCount(0);
+
+  const tools = page.locator('.sst-domain-tools');
+  await expect(
+    tools.getByRole('link', { name: 'Política SST' }),
+  ).toBeVisible();
+  await expect(
+    tools.getByRole('link', { name: 'Actividad económica' }),
+  ).toBeVisible();
+  await expect(
+    tools.getByRole('link', { name: 'Responsable SST e historial' }),
+  ).toBeVisible();
+  await expect(
+    tools.getByRole('link', { name: 'Responsabilidades SST' }),
+  ).toBeVisible();
+
+  const subnav = page.getByRole('navigation', {
+    name: 'Secciones de Dirección',
+  });
+  await expect(
+    subnav.getByRole('link', { name: 'Tablero SST' }),
+  ).toHaveCount(0);
+  await expect(
+    subnav.getByRole('link', { name: 'Herramientas del dominio' }),
+  ).toBeVisible();
+
+  await sectionLinks.nth(4).click();
+  await expect(page).toHaveURL(/#grupo-2-6/);
+  await expect(page.locator('#grupo-2-6')).toContainText(
+    'Rendición de cuentas',
+  );
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('el botón superior Salud ocupacional abre el dominio completo', async ({
   page,
 }) => {
@@ -1247,7 +1338,7 @@ test('el botón superior Salud ocupacional abre el dominio completo', async ({
   ).toBeVisible();
   await expect(
     page
-      .locator('.sst-subnav')
+      .locator('.sst-domain-tools')
       .getByRole('link', { name: 'Exámenes EMO' }),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);

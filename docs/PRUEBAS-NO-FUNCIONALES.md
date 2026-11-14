@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **79/79** (incluye SVE, indicadores del artículo 30, dominios SST en pantalla completa, navegación superior de dominios, filtros de EMO, alto riesgo, capacitación, mediciones, PON, mantenimiento, responsabilidades del colaborador, componentes, auditoría y matrices) |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **80/80** (incluye SVE, indicadores del artículo 30, dominios SST en pantalla completa, navegación por grupos de estándares, filtros de EMO, alto riesgo, capacitación, mediciones, PON, mantenimiento, responsabilidades del colaborador, componentes, auditoría y matrices) |
 | Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
 | Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
@@ -20,9 +20,9 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
 La suite funcional completa del backend pasa a **124/124** y las unitarias a
-**127/127**. La suite E2E completa pasa a **79/79**, incluidos los escenarios de
+**127/127**. La suite E2E completa pasa a **80/80**, incluidos los escenarios de
 componentes dedicados, Mapa PHVA, dominios SST en pantalla completa,
-navegación superior de dominios, filtros de EMO, matrices alimentadas por datos
+navegación por grupos de estándares, filtros de EMO, matrices alimentadas por datos
 existentes, indicadores del artículo 30 (frecuencia, severidad, mortalidad,
 prevalencia e incidencia), ausentismo desde el cuadro de turnos, mediciones de
 los estándares, alto riesgo automático, programa EMO semestral, tablero de
@@ -78,8 +78,9 @@ npx playwright test e2e/standard-workspaces.spec.ts
 ```
 
 La ejecución focalizada deja **60/60** componentes cubiertos, **5/5** pruebas de
-integración y **50/50** escenarios E2E, incluidos el Mapa PHVA, el formato
-oficial 0312, las redirecciones, las matrices alimentadas por comités,
+integración y **51/51** escenarios E2E, incluidos el Mapa PHVA, el formato
+oficial 0312, las redirecciones, la navegación coherente por grupos de
+estándares y herramientas del dominio, las matrices alimentadas por comités,
 profesiograma, GTC 45 e Higiene ocupacional, los cinco indicadores del artículo
 30 con resultados calculados, el ausentismo por incapacidad común desde el
 cuadro de turnos, la página de mediciones de los estándares, el alto riesgo
@@ -482,6 +483,12 @@ En la revisión final de la entrega se corrigieron los siguientes puntos:
   La página se organiza como un tablero único con pestañas **Exámenes**,
   **Alto riesgo**, **Recomendaciones** y **Custodia**; las listas de alto riesgo
   y recomendaciones ya no ocupan bloques fijos dentro del listado.
+- **Navegación de dominios SST:** el hero de cada dominio ahora enlaza a los
+  grupos de estándares que se muestran abajo (por ejemplo, 1.1 Recursos y
+  responsabilidades, 2.1 Política, 2.6 Rendición de cuentas) y las herramientas
+  del dominio (Política SST, EMO, EPP, etc.) quedan en una banda separada. El
+  submenú solo muestra **Estándares del dominio** y **Herramientas del
+  dominio**; se eliminó **Tablero SST** de la navegación interna de Dirección.
 - **Estados de eventos:** se muestran en español (Programado, En ejecución,
   Completado, Verificado, Cancelado) en el detalle de los indicadores.
 - **Denominadores vacíos:** los desgloses mensuales o por año se ocultan cuando

@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 
 interface SstNavItem {
@@ -18,6 +19,16 @@ export function TenantSstLayout() {
   const context = useAppSelector((state) => state.auth.context);
   const location = useLocation();
   const permissions = context?.permissions ?? [];
+
+  useEffect(() => {
+    if (!location.hash) return;
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .getElementById(location.hash.slice(1))
+        ?.scrollIntoView({ block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.hash]);
   const canReadSst = permissions.includes('sst.read');
   const canManageSst = permissions.includes('sst.manage');
   const canReadEmployees = permissions.includes('employee.read');
@@ -229,36 +240,54 @@ export function TenantSstLayout() {
         })}
       </nav>
 
-      {activeDomain && (canReadSst || activeDomain.items.length > 1) && (
-        <nav
-          className="sst-subnav"
-          aria-label={`Secciones de ${activeDomain.label}`}
-        >
-          {canReadSst && (
-            <NavLink
-              to={activeDomain.detailTo}
-              end
-              className={({ isActive }) =>
-                `sst-subnav__link${isActive ? ' sst-subnav__link--active' : ''}`
-              }
-            >
-              Estándares del dominio
-            </NavLink>
-          )}
-          {activeDomain.items.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `sst-subnav__link${isActive ? ' sst-subnav__link--active' : ''}`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-      )}
+      {activeDomain &&
+        location.pathname !== '/app/sst' &&
+        (canReadSst || activeDomain.items.length > 1) && (
+          <nav
+            className="sst-subnav"
+            aria-label={`Secciones de ${activeDomain.label}`}
+          >
+            {canReadSst ? (
+              <>
+                <Link
+                  to={activeDomain.detailTo}
+                  className={`sst-subnav__link${
+                    location.pathname === activeDomain.detailTo &&
+                    (!location.hash || location.hash.startsWith('#grupo-'))
+                      ? ' sst-subnav__link--active'
+                      : ''
+                  }`}
+                >
+                  Estándares del dominio
+                </Link>
+                <Link
+                  to={`${activeDomain.detailTo}#herramientas`}
+                  className={`sst-subnav__link${
+                    location.pathname === activeDomain.detailTo &&
+                    location.hash === '#herramientas'
+                      ? ' sst-subnav__link--active'
+                      : ''
+                  }`}
+                >
+                  Herramientas del dominio
+                </Link>
+              </>
+            ) : (
+              activeDomain.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    `sst-subnav__link${isActive ? ' sst-subnav__link--active' : ''}`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))
+            )}
+          </nav>
+        )}
 
       <div className="sst-workspace__content">
         <Outlet />

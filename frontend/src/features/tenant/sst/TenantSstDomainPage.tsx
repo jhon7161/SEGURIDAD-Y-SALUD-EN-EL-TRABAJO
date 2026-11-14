@@ -117,6 +117,21 @@ export function TenantSstDomainPage() {
     () => (domain ? getDomainStats(domain, itemsByCode) : null),
     [domain, itemsByCode],
   );
+  const subgroups = useMemo(() => {
+    if (!domain) return [];
+    const counts = new Map<string, number>();
+    for (const code of domain.standards) {
+      const prefix = subgroupPrefix(code);
+      counts.set(prefix, (counts.get(prefix) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+      .map(([prefix, count]) => ({
+        prefix,
+        label: subgroupLabel(prefix),
+        count,
+      }));
+  }, [domain]);
   const groups = useMemo(
     () =>
       domain
@@ -181,16 +196,24 @@ export function TenantSstDomainPage() {
             <span className="eyebrow">Dominio SST · {domain.id}</span>
             <h1>{domain.title}</h1>
             <p>{domain.description}</p>
-            <div className="sst-domain-hero__quick-links">
-              {domain.links.map((link) => (
-                <Link
-                  key={link.to}
-                  to={link.to}
+            <div
+              className="sst-domain-hero__quick-links"
+              aria-label="Secciones del dominio"
+            >
+              {subgroups.map((group) => (
+                <a
+                  key={group.prefix}
+                  href={`#grupo-${group.prefix.replace('.', '-')}`}
                   className="button button--ghost button--small"
                 >
-                  {link.label}
-                  <span aria-hidden="true">→</span>
-                </Link>
+                  <span className="sst-domain-hero__quick-code">
+                    {group.prefix}
+                  </span>
+                  {group.label}
+                  <span className="sst-domain-hero__quick-count">
+                    {group.count}
+                  </span>
+                </a>
               ))}
             </div>
           </div>
@@ -249,6 +272,26 @@ export function TenantSstDomainPage() {
           )}
         </div>
       </div>
+
+      {domain.links.length > 0 && (
+        <div className="sst-domain-tools" id="herramientas">
+          <span className="sst-domain-tools__label">
+            Herramientas del dominio
+          </span>
+          <div className="sst-domain-tools__links">
+            {domain.links.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                className="button button--ghost button--small"
+              >
+                {link.label}
+                <span aria-hidden="true">→</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="sst-domain-toolbar">
         <label className="field sst-domain-toolbar__search">
@@ -341,7 +384,11 @@ export function TenantSstDomainPage() {
       ) : (
         <div className="sst-domain-sections">
           {groups.map((group) => (
-            <section key={group.prefix} className="sst-domain-section">
+            <section
+              key={group.prefix}
+              id={`grupo-${group.prefix.replace('.', '-')}`}
+              className="sst-domain-section"
+            >
               <div className="sst-domain-section__head">
                 <div>
                   <span className="eyebrow">{group.prefix}</span>
