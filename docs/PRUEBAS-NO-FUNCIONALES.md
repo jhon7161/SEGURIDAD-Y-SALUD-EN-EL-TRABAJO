@@ -472,9 +472,13 @@ En la revisión final de la entrega se corrigieron los siguientes puntos:
   aritmético recursivo sin `eval`, por lo que las columnas de fórmula funcionan
   igual en desarrollo y en el build de producción.
 - **Filtros de EMO:** el bloque de filtros se movió justo encima del listado de
-  exámenes para que el resultado se vea inmediatamente; **Limpiar filtros**
-  restablece también la sede y la paginación, y los cambios usan actualizaciones
-  funcionales para no pisar otros filtros.
+  exámenes para que el resultado se vea inmediatamente. **Estado** y
+  **Concepto** se consolidaron en un único selector **Estado / resultado**, de
+  modo que nunca se envían a la API dos criterios contradictorios (por ejemplo,
+  pendiente y apto). La opción **Pendiente o programado** agrupa ambos estados,
+  **Pendientes de examen** limpia el selector y **Limpiar filtros** restablece
+  también la sede y la paginación. Si una combinación no tiene resultados, el
+  listado muestra un mensaje y un botón para volver a ver todos los exámenes.
 - **Estados de eventos:** se muestran en español (Programado, En ejecución,
   Completado, Verificado, Cancelado) en el detalle de los indicadores.
 - **Denominadores vacíos:** los desgloses mensuales o por año se ocultan cuando

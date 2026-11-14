@@ -6689,6 +6689,14 @@ h3 {
   font-size: 14px;
 }
 
+.table-empty__content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .chip {
   font-size: 12px;
 }

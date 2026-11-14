@@ -46,6 +46,41 @@ const CONCEPT_LABELS: Record<string, string> = {
   aplazado: 'Aplazado',
 };
 
+const OUTCOME_GROUPS: Array<{
+  label: string;
+  options: Array<{ value: string; label: string }>;
+}> = [
+  {
+    label: 'Pendientes y programados',
+    options: [
+      { value: 'pending:true', label: 'Pendiente o programado' },
+      { value: 'status:pending', label: 'Pendiente sin programar' },
+      { value: 'status:scheduled', label: 'Programado' },
+      { value: 'status:pending_result', label: 'Pendiente de resultado' },
+    ],
+  },
+  {
+    label: 'Concepto del examen',
+    options: [
+      { value: 'concept:apto', label: 'Apto' },
+      {
+        value: 'concept:apto_con_restricciones',
+        label: 'Apto con restricciones',
+      },
+      { value: 'concept:no_apto', label: 'No apto' },
+      { value: 'concept:aplazado', label: 'Aplazado' },
+    ],
+  },
+  {
+    label: 'Otros estados',
+    options: [
+      { value: 'status:performed', label: 'Realizado' },
+      { value: 'status:finished', label: 'Finalizado' },
+      { value: 'status:cancelled', label: 'Cancelado' },
+    ],
+  },
+];
+
 const CONCEPT_CLASS: Record<string, string> = {
   apto: 'emo--apto',
   apto_con_restricciones: 'emo--restricciones',
@@ -88,8 +123,7 @@ export function TenantEmoPage() {
   const [filters, setFilters] = useState({
     search: '',
     examType: '',
-    concept: '',
-    status: '',
+    outcome: '',
     pending: false,
     withRestrictions: false,
   });
@@ -106,14 +140,20 @@ export function TenantEmoPage() {
     return () => window.clearTimeout(timer);
   }, [searchInput]);
   const examArgs = useMemo(
-    () => ({
-      employee_search: filters.search.trim() || undefined,
-      exam_type: filters.examType || undefined,
-      concept: filters.concept || undefined,
-      status: filters.status || undefined,
-      pending: filters.pending ? 'true' : undefined,
-      with_restrictions: filters.withRestrictions ? 'true' : undefined,
-    }),
+    () => {
+      const [outcomeKind, outcomeValue] = filters.outcome
+        ? filters.outcome.split(':')
+        : ['', ''];
+      return {
+        employee_search: filters.search.trim() || undefined,
+        exam_type: filters.examType || undefined,
+        concept: outcomeKind === 'concept' ? outcomeValue : undefined,
+        status: outcomeKind === 'status' ? outcomeValue : undefined,
+        pending:
+          filters.pending || outcomeKind === 'pending' ? 'true' : undefined,
+        with_restrictions: filters.withRestrictions ? 'true' : undefined,
+      };
+    },
     [filters],
   );
   const { data: examsData, isError } = useGetEmoExamsQuery(examArgs);
@@ -181,6 +221,14 @@ export function TenantEmoPage() {
     ? exams.filter((exam) => exam.site_id === siteFilter)
     : exams;
   const visibleExams = showAll ? filteredExams : filteredExams.slice(0, 10);
+  const hasActiveFilters = Boolean(
+    filters.search.trim() ||
+      filters.examType ||
+      filters.outcome ||
+      filters.pending ||
+      filters.withRestrictions ||
+      siteFilter,
+  );
 
   const summary = useMemo(
     () => ({
@@ -199,6 +247,19 @@ export function TenantEmoPage() {
     }),
     [filteredExams, recommendations],
   );
+
+  function clearFilters() {
+    setSearchInput('');
+    setFilters({
+      search: '',
+      examType: '',
+      outcome: '',
+      pending: false,
+      withRestrictions: false,
+    });
+    setSiteFilter('');
+    setShowAll(false);
+  }
 
   const highRiskRows = useMemo(() => {
     const allExams = allExamsData?.items ?? [];
@@ -803,7 +864,7 @@ export function TenantEmoPage() {
         <div>
           <h3>Listado de exámenes</h3>
           <p>
-            Filtra por trabajador, tipo, concepto, estado o sede. La lista se
+            Filtra por trabajador, tipo, estado o resultado y sede. La lista se
             actualiza automáticamente con cada filtro.
           </p>
         </div>
@@ -836,34 +897,33 @@ export function TenantEmoPage() {
             </select>
           </label>
           <label className="field">
-            <span>Concepto</span>
+            <span>Estado / resultado</span>
             <select
               className="input"
-              value={filters.concept}
+              aria-label="Estado / resultado"
+              value={filters.outcome}
               onChange={(e) =>
-                setFilters((prev) => ({ ...prev, concept: e.target.value }))
+                setFilters((prev) => ({
+                  ...prev,
+                  outcome: e.target.value,
+                  pending: false,
+                }))
               }
             >
               <option value="">Todos</option>
-              {Object.entries(CONCEPT_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
+              {OUTCOME_GROUPS.map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
-          </label>
-          <label className="field">
-            <span>Estado del examen</span>
-            <select
-              className="input"
-              value={filters.status}
-              onChange={(e) =>
-                setFilters((prev) => ({ ...prev, status: e.target.value }))
-              }
-            >
-              <option value="">Todos</option>
-              {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
+            <span className="field-hint">
+              Elige un estado o un concepto. No se combinan entre sí.
+            </span>
           </label>
           <label className="field">
             <span>Sede</span>
@@ -884,7 +944,11 @@ export function TenantEmoPage() {
             type="button"
             className={`button button--small ${filters.pending ? 'button--primary' : 'button--ghost'}`}
             onClick={() =>
-              setFilters((prev) => ({ ...prev, pending: !prev.pending }))
+              setFilters((prev) => ({
+                ...prev,
+                outcome: '',
+                pending: !prev.pending,
+              }))
             }
           >
             Pendientes de examen
@@ -904,19 +968,7 @@ export function TenantEmoPage() {
           <button
             type="button"
             className="button button--ghost button--small"
-            onClick={() => {
-              setSearchInput('');
-              setFilters({
-                search: '',
-                examType: '',
-                concept: '',
-                status: '',
-                pending: false,
-                withRestrictions: false,
-              });
-              setSiteFilter('');
-              setShowAll(false);
-            }}
+            onClick={clearFilters}
           >
             Limpiar filtros
           </button>
@@ -1074,10 +1126,25 @@ export function TenantEmoPage() {
                 </td>
               </tr>
             ))}
-            {exams.length === 0 && (
+            {visibleExams.length === 0 && (
               <tr>
                 <td colSpan={7} className="table-empty">
-                  No hay exámenes registrados.
+                  <div className="table-empty__content">
+                    <span>
+                      {hasActiveFilters
+                        ? 'No hay exámenes que coincidan con los filtros.'
+                        : 'No hay exámenes registrados.'}
+                    </span>
+                    {hasActiveFilters && (
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        onClick={clearFilters}
+                      >
+                        Ver todos los exámenes
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             )}

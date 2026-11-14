@@ -378,12 +378,43 @@ test('los filtros de EMO cambian la lista de exámenes', async ({ page }) => {
   const initial = (await count.textContent())?.trim() ?? '';
   expect(initial).toMatch(/\d+ resultado/);
 
+  await page
+    .getByPlaceholder('Nombre o documento')
+    .fill('trabajador-sin-resultados');
+  await expect(count).toHaveText(/^0 resultados/);
+  await expect(
+    page.getByText('No hay exámenes que coincidan con los filtros.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Ver todos los exámenes' }).click();
+  await expect(count).toHaveText(initial);
+
   await page.getByLabel('Tipo de examen').selectOption('ingreso');
   await expect(count).not.toHaveText(initial);
   const examTable = page
     .locator('table')
     .filter({ has: page.getByRole('columnheader', { name: 'Sede / Área' }) });
   await expect(examTable.locator('tbody')).toContainText('Ingreso');
+
+  const stateFilter = page.getByLabel('Estado / resultado');
+  await stateFilter.selectOption('concept:apto');
+  await expect(count).not.toHaveText(initial);
+  await expect(examTable.locator('tbody')).toContainText('Apto');
+
+  await stateFilter.selectOption('pending:true');
+  await expect(stateFilter).toHaveValue('pending:true');
+  await page.getByLabel('Tipo de examen').selectOption('periodica');
+  await expect(count).not.toHaveText(/^0 resultados/);
+  await expect(examTable.locator('tbody')).toContainText(
+    /Programad|Programaci/i,
+  );
+
+  const filterForm = page
+    .locator('.form-section')
+    .filter({ has: page.getByLabel('Estado / resultado') });
+  await expect(filterForm.getByLabel('Concepto', { exact: true })).toHaveCount(0);
+  await expect(
+    filterForm.getByLabel('Estado del examen', { exact: true }),
+  ).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Limpiar filtros' }).click();
   await expect(count).toHaveText(initial);
