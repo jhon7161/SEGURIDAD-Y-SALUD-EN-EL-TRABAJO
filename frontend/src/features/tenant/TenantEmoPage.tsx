@@ -184,20 +184,20 @@ export function TenantEmoPage() {
 
   const summary = useMemo(
     () => ({
-      total: exams.length,
-      pending: exams.filter((exam) =>
+      total: filteredExams.length,
+      pending: filteredExams.filter((exam) =>
         ['pending', 'scheduled'].includes(exam.status),
       ).length,
-      apto: exams.filter((exam) => exam.concept === 'apto').length,
-      restrictions: exams.filter(
+      apto: filteredExams.filter((exam) => exam.concept === 'apto').length,
+      restrictions: filteredExams.filter(
         (exam) => exam.concept === 'apto_con_restricciones',
       ).length,
-      noApto: exams.filter((exam) => exam.concept === 'no_apto').length,
+      noApto: filteredExams.filter((exam) => exam.concept === 'no_apto').length,
       activeRecommendations: recommendations.filter(
         (rec) => rec.status === 'active',
       ).length,
     }),
-    [exams, recommendations],
+    [filteredExams, recommendations],
   );
 
   const highRiskRows = useMemo(() => {
@@ -578,129 +578,6 @@ export function TenantEmoPage() {
         )}
       </div>
 
-      <div className="form-section" style={{ padding: '16px 16px 0' }}>
-        <div className="form-grid form-grid--three">
-          <label className="field">
-            <span>Buscar trabajador</span>
-            <input
-              className="input"
-              placeholder="Nombre o documento"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-            />
-          </label>
-          <label className="field">
-            <span>Tipo de examen</span>
-            <select
-              className="input"
-              value={filters.examType}
-              onChange={(e) => setFilters({ ...filters, examType: e.target.value })}
-            >
-              <option value="">Todos</option>
-              {Object.entries(EXAM_TYPES).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Concepto</span>
-            <select
-              className="input"
-              value={filters.concept}
-              onChange={(e) => setFilters({ ...filters, concept: e.target.value })}
-            >
-              <option value="">Todos</option>
-              {Object.entries(CONCEPT_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Estado del examen</span>
-            <select
-              className="input"
-              value={filters.status}
-              onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-            >
-              <option value="">Todos</option>
-              {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Sede</span>
-            <select
-              className="input"
-              value={siteFilter}
-              onChange={(e) => setSiteFilter(e.target.value)}
-            >
-              <option value="">Todas</option>
-              {sites.map((site) => (
-                <option key={site.id} value={site.id}>{site.name}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="row-actions" style={{ marginTop: 8 }}>
-          <button
-            type="button"
-            className={`button button--small ${filters.pending ? 'button--primary' : 'button--ghost'}`}
-            onClick={() => setFilters({ ...filters, pending: !filters.pending })}
-          >
-            Pendientes de examen
-          </button>
-          <button
-            type="button"
-            className={`button button--small ${filters.withRestrictions ? 'button--primary' : 'button--ghost'}`}
-            onClick={() =>
-              setFilters({ ...filters, withRestrictions: !filters.withRestrictions })
-            }
-          >
-            Con restricciones
-          </button>
-          <button
-            type="button"
-            className="button button--ghost button--small"
-            onClick={() => {
-              setSearchInput('');
-              setFilters({
-                search: '',
-                examType: '',
-                concept: '',
-                status: '',
-                pending: false,
-                withRestrictions: false,
-              });
-            }}
-          >
-            Limpiar filtros
-          </button>
-          <button
-            type="button"
-            className="button button--ghost button--small"
-            onClick={exportCsv}
-          >
-            Exportar lista CSV
-          </button>
-          <span className="table-secondary">
-            {filteredExams.length} resultado{filteredExams.length === 1 ? '' : 's'}
-            {!showAll && filteredExams.length > 10 ? ' · mostrando 10' : ''}
-          </span>
-          {filteredExams.length > 10 && (
-            <button
-              type="button"
-              className="button button--ghost button--small"
-              onClick={() => setShowAll((prev) => !prev)}
-            >
-              {showAll
-                ? 'Mostrar solo 10'
-                : `Ver todos (${filteredExams.length})`}
-            </button>
-          )}
-        </div>
-      </div>
-
       <div className="stats-grid" style={{ padding: '16px' }}>
         <article className="stat-card stat-card--module">
           <span className="stat-label">Exámenes</span>
@@ -921,6 +798,152 @@ export function TenantEmoPage() {
           <Alert tone="error">No se pudieron cargar los exámenes.</Alert>
         </div>
       )}
+
+      <div className="form-section-heading" style={{ padding: '0 16px' }}>
+        <div>
+          <h3>Listado de exámenes</h3>
+          <p>
+            Filtra por trabajador, tipo, concepto, estado o sede. La lista se
+            actualiza automáticamente con cada filtro.
+          </p>
+        </div>
+      </div>
+
+      <div className="form-section" style={{ padding: '16px 16px 0' }}>
+        <div className="form-grid form-grid--three">
+          <label className="field">
+            <span>Buscar trabajador</span>
+            <input
+              className="input"
+              placeholder="Nombre o documento"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Tipo de examen</span>
+            <select
+              className="input"
+              value={filters.examType}
+              onChange={(e) =>
+                setFilters((prev) => ({ ...prev, examType: e.target.value }))
+              }
+            >
+              <option value="">Todos</option>
+              {Object.entries(EXAM_TYPES).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Concepto</span>
+            <select
+              className="input"
+              value={filters.concept}
+              onChange={(e) =>
+                setFilters((prev) => ({ ...prev, concept: e.target.value }))
+              }
+            >
+              <option value="">Todos</option>
+              {Object.entries(CONCEPT_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Estado del examen</span>
+            <select
+              className="input"
+              value={filters.status}
+              onChange={(e) =>
+                setFilters((prev) => ({ ...prev, status: e.target.value }))
+              }
+            >
+              <option value="">Todos</option>
+              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Sede</span>
+            <select
+              className="input"
+              value={siteFilter}
+              onChange={(e) => setSiteFilter(e.target.value)}
+            >
+              <option value="">Todas</option>
+              {sites.map((site) => (
+                <option key={site.id} value={site.id}>{site.name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="row-actions" style={{ marginTop: 8 }}>
+          <button
+            type="button"
+            className={`button button--small ${filters.pending ? 'button--primary' : 'button--ghost'}`}
+            onClick={() =>
+              setFilters((prev) => ({ ...prev, pending: !prev.pending }))
+            }
+          >
+            Pendientes de examen
+          </button>
+          <button
+            type="button"
+            className={`button button--small ${filters.withRestrictions ? 'button--primary' : 'button--ghost'}`}
+            onClick={() =>
+              setFilters((prev) => ({
+                ...prev,
+                withRestrictions: !prev.withRestrictions,
+              }))
+            }
+          >
+            Con restricciones
+          </button>
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            onClick={() => {
+              setSearchInput('');
+              setFilters({
+                search: '',
+                examType: '',
+                concept: '',
+                status: '',
+                pending: false,
+                withRestrictions: false,
+              });
+              setSiteFilter('');
+              setShowAll(false);
+            }}
+          >
+            Limpiar filtros
+          </button>
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            onClick={exportCsv}
+          >
+            Exportar lista CSV
+          </button>
+          <span className="table-secondary emo-results-count">
+            {filteredExams.length} resultado{filteredExams.length === 1 ? '' : 's'}
+            {!showAll && filteredExams.length > 10 ? ' · mostrando 10' : ''}
+          </span>
+          {filteredExams.length > 10 && (
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() => setShowAll((prev) => !prev)}
+            >
+              {showAll
+                ? 'Mostrar solo 10'
+                : `Ver todos (${filteredExams.length})`}
+            </button>
+          )}
+        </div>
+      </div>
 
       <div className="table-wrap">
         <table className="data-table">

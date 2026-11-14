@@ -367,6 +367,35 @@ const accessiblePages = [
   { path: '/app/sst/direccion/actividad-economica', name: 'actividad económica' },
 ];
 
+test('los filtros de EMO cambian la lista de exámenes', async ({ page }) => {
+  await page.goto('/app/sst/salud/emo');
+  await expect(
+    page.getByRole('heading', { name: 'Exámenes Médicos Ocupacionales' }),
+  ).toBeVisible({ timeout: 20_000 });
+  const count = page.locator('.emo-results-count');
+  await expect(count).toBeVisible();
+  await expect(count).not.toHaveText(/^0 resultados/);
+  const initial = (await count.textContent())?.trim() ?? '';
+  expect(initial).toMatch(/\d+ resultado/);
+
+  await page.getByLabel('Tipo de examen').selectOption('ingreso');
+  await expect(count).not.toHaveText(initial);
+  const examTable = page
+    .locator('table')
+    .filter({ has: page.getByRole('columnheader', { name: 'Sede / Área' }) });
+  await expect(examTable.locator('tbody')).toContainText('Ingreso');
+
+  await page.getByRole('button', { name: 'Limpiar filtros' }).click();
+  await expect(count).toHaveText(initial);
+
+  await page.getByLabel('Sede').selectOption({ label: 'Sede Sur' });
+  await expect(count).not.toHaveText(initial);
+  await page.getByRole('button', { name: 'Limpiar filtros' }).click();
+  await expect(count).toHaveText(initial);
+  await expect(page.getByLabel('Sede')).toHaveValue('');
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 for (const accessiblePage of accessiblePages) {
   test(`accesibilidad WCAG AA: ${accessiblePage.name}`, async ({ page }) => {
     await page.goto(accessiblePage.path);
