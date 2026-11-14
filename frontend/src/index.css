@@ -7476,6 +7476,26 @@ h3 {
   min-width: 0;
 }
 
+.standard-override__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.standard-override__head p {
+  max-width: 58ch;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.standard-override__head .button {
+  flex: 0 0 auto;
+}
+
 .standard-support-grid .standard-panel {
   padding: 18px;
   border: 1px solid var(--line);

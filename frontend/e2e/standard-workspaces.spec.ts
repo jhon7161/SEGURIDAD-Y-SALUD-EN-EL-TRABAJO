@@ -62,6 +62,18 @@ for (const special of specialCases) {
     ).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(special.panel).first()).toBeVisible();
 
+    const override = page.locator('.standard-override');
+    await expect(
+      override.getByRole('heading', { name: 'Ajuste manual auditado' }),
+    ).toBeVisible();
+    await expect(override.locator('.standard-override-form')).toHaveCount(0);
+    await override
+      .getByRole('button', { name: 'Configurar ajuste' })
+      .click();
+    await expect(override.locator('.standard-override-form')).toBeVisible();
+    await override.getByRole('button', { name: 'Ocultar' }).click();
+    await expect(override.locator('.standard-override-form')).toHaveCount(0);
+
     await page.getByRole('tab', { name: 'Paquete Ministerio' }).click();
     await expect(
       page.getByRole('heading', { name: 'Paquete Ministerio' }),

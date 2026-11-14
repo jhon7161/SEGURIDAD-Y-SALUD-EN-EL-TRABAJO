@@ -73,7 +73,10 @@ El estado efectivo del componente se resuelve en este orden:
 
 El ajuste manual exige una justificación de al menos 10 caracteres, permiso
 `sst.manage` y queda incluido en el paquete Ministerio. Guardar nueva evidencia
-en el registro revoca el ajuste manual anterior.
+en el registro revoca el ajuste manual anterior. No es necesario para el uso
+normal: en la interfaz está dentro de **Opciones avanzadas** y el formulario solo
+se despliega con **Configurar ajuste**. Si hay un ajuste vigente, su alerta se
+muestra siempre; los usuarios sin permiso solo ven esa trazabilidad.
 
 ## 3. Rutas
 

@@ -35,9 +35,13 @@ export function StandardOverridePanel({
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   const [override, overrideState] = useOverrideSstStandardStatusMutation();
   const canEdit = canManage && workspace.can_edit;
   const record = workspace.record;
+  const hasOverride = Boolean(record?.manual_override && record.override_status);
+
+  if (!canEdit && !hasOverride) return null;
 
   async function submit(nextStatus: SstStandardWorkspaceStatus | null) {
     setError(null);
@@ -66,103 +70,118 @@ export function StandardOverridePanel({
   }
 
   return (
-    <section className="form-section standard-panel" aria-labelledby="standard-override-title">
-      <div className="form-section-heading">
-        <h3 id="standard-override-title">Ajuste manual auditado</h3>
-        <p>
-          Solo para interpretaciones jurídicas documentadas. No reemplaza la
-          evidencia: el ajuste, el motivo y el usuario quedan en el paquete
-          Ministerio.
-        </p>
+    <section
+      className="form-section standard-panel standard-override"
+      aria-labelledby="standard-override-title"
+    >
+      <div className="standard-override__head">
+        <div>
+          <span className="eyebrow">Opciones avanzadas</span>
+          <h3 id="standard-override-title">Ajuste manual auditado</h3>
+          <p>
+            No es necesario para el uso normal. Úsalo solo para
+            interpretaciones jurídicas documentadas; no reemplaza la evidencia.
+          </p>
+        </div>
+        {canEdit && (
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? 'Ocultar' : 'Configurar ajuste'}
+            <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+          </button>
+        )}
       </div>
 
-      {record?.manual_override && record.override_status && (
+      {hasOverride && record?.override_status && (
         <Alert tone="warning" title="Ajuste manual vigente">
-          Estado ajustado a{' '}
-          <strong>
-            {statusLabelEs(record.override_status)}
-          </strong>
-          . Motivo:{' '}
-          {record.override_reason ?? 'Sin motivo registrado'} ({formatDateTime(record.override_at)}).
-          {canEdit && (
-            <div className="row-actions" style={{ marginTop: 10 }}>
+          Estado ajustado a <strong>{statusLabelEs(record.override_status)}</strong>.
+          Motivo: {record.override_reason ?? 'Sin motivo registrado'} (
+          {formatDateTime(record.override_at)}).
+        </Alert>
+      )}
+
+      {canEdit && open && (
+        <>
+          {notice && (
+            <Alert tone="success" onClose={() => setNotice(null)}>
+              {notice}
+            </Alert>
+          )}
+          {error && (
+            <Alert tone="error" onClose={() => setError(null)}>
+              {error}
+            </Alert>
+          )}
+
+          <div className="standard-override-form">
+            <div className="form-grid form-grid--two">
+              <label className="field">
+                <span>Estado ajustado</span>
+                <select
+                  className="input"
+                  value={status}
+                  onChange={(event) =>
+                    setStatus(
+                      event.target.value as
+                        | ''
+                        | Exclude<SstStandardWorkspaceStatus, 'pending'>,
+                    )
+                  }
+                >
+                  <option value="">Selecciona un estado</option>
+                  {STATUS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Justificación *</span>
+                <textarea
+                  className="input"
+                  rows={2}
+                  minLength={10}
+                  maxLength={1000}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  placeholder="Explica la interpretación jurídica o la razón del ajuste."
+                />
+              </label>
+            </div>
+            <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
+              {hasOverride && (
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  disabled={overrideState.isLoading || reason.trim().length < 10}
+                  onClick={() => void submit(null)}
+                >
+                  Revocar ajuste
+                </button>
+              )}
               <button
                 type="button"
-                className="button button--ghost button--small"
-                disabled={overrideState.isLoading || reason.trim().length < 10}
-                onClick={() => void submit(null)}
+                className="button button--primary button--small"
+                disabled={overrideState.isLoading || !status}
+                onClick={() => void submit(status || null)}
               >
-                Revocar ajuste
+                {overrideState.isLoading ? 'Guardando…' : 'Guardar ajuste'}
               </button>
             </div>
-          )}
-        </Alert>
+          </div>
+        </>
       )}
 
-      {notice && (
-        <Alert tone="success" onClose={() => setNotice(null)}>
-          {notice}
-        </Alert>
-      )}
-      {error && (
-        <Alert tone="error" onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
-
-      {canEdit ? (
-        <div className="standard-override-form">
-          <div className="form-grid form-grid--two">
-            <label className="field">
-              <span>Estado ajustado</span>
-              <select
-                className="input"
-                value={status}
-                onChange={(event) =>
-                  setStatus(
-                    event.target.value as
-                      | ''
-                      | Exclude<SstStandardWorkspaceStatus, 'pending'>,
-                  )
-                }
-              >
-                <option value="">Selecciona un estado</option>
-                {STATUS_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Justificación *</span>
-              <textarea
-                className="input"
-                rows={2}
-                minLength={10}
-                maxLength={1000}
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder="Explica la interpretación jurídica o la razón del ajuste."
-              />
-            </label>
-          </div>
-          <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
-            <button
-              type="button"
-              className="button button--primary button--small"
-              disabled={overrideState.isLoading || !status}
-              onClick={() => void submit(status || null)}
-            >
-              {overrideState.isLoading ? 'Guardando…' : 'Guardar ajuste'}
-            </button>
-          </div>
-        </div>
-      ) : (
+      {!canEdit && hasOverride && (
         <Alert tone="info">
           {workspace.assessment_finalized
             ? 'La autoevaluación está finalizada; el ajuste manual quedó bloqueado.'
-            : 'Necesitas el permiso sst.manage para ajustar el estado.'}
+            : 'Necesitas el permiso sst.manage para modificar el ajuste.'}
         </Alert>
       )}
     </section>

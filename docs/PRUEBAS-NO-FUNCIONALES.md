@@ -491,6 +491,10 @@ En la revisión final de la entrega se corrigieron los siguientes puntos:
   **Estándares del dominio** y **Herramientas del dominio**; se eliminó
   **Tablero SST** de la navegación interna de Dirección. Cada componente incluye
   migas de pan y el botón **← Volver al tablero**.
+- **Ajuste manual auditado:** se mantiene como control excepcional para
+  interpretaciones jurídicas documentadas. En la interfaz quedó dentro de
+  **Opciones avanzadas** y solo despliega el formulario al hacer clic; si hay un
+  ajuste vigente, la alerta con el motivo y la fecha se muestra siempre.
 - **Estados de eventos:** se muestran en español (Programado, En ejecución,
   Completado, Verificado, Cancelado) en el detalle de los indicadores.
 - **Denominadores vacíos:** los desgloses mensuales o por año se ocultan cuando

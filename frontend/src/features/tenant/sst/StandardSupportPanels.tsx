@@ -24,6 +24,7 @@ export function StandardSupportPanels({
       </div>
       <div className="standard-support-grid__side">
         <StandardOverridePanel
+          key={workspace.standard.code}
           workspace={workspace}
           canManage={canManage}
           onChanged={onChanged}
