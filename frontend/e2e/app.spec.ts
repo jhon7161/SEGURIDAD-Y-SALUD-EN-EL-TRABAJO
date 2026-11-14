@@ -372,6 +372,15 @@ test('los filtros de EMO cambian la lista de exámenes', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Exámenes Médicos Ocupacionales' }),
   ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('tab')).toHaveCount(4);
+  await expect(
+    page.getByRole('heading', {
+      name: 'Programa semestral de trabajadores de alto riesgo',
+    }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'Recomendaciones y restricciones' }),
+  ).toHaveCount(0);
   const count = page.locator('.emo-results-count');
   await expect(count).toBeVisible();
   await expect(count).not.toHaveText(/^0 resultados/);

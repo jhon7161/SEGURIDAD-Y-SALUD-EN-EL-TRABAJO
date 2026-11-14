@@ -131,6 +131,9 @@ export function TenantEmoPage() {
   const [recommendationKind, setRecommendationKind] = useState('');
   const [siteFilter, setSiteFilter] = useState('');
   const [showAll, setShowAll] = useState(false);
+  const [activeTab, setActiveTab] = useState<
+    'exams' | 'highRisk' | 'recommendations' | 'custody'
+  >('exams');
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setFilters((prev) =>
@@ -431,6 +434,7 @@ export function TenantEmoPage() {
       setExamFile(null);
       setRecommendationFile(null);
       setExamOpen(false);
+      setActiveTab('exams');
     } catch (err) {
       setError(queryErrorMessage(err, 'No se pudo crear el examen.'));
     }
@@ -619,8 +623,9 @@ export function TenantEmoPage() {
           <span className="module-chip">SST · EMO</span>
           <h2>Exámenes Médicos Ocupacionales</h2>
           <p>
-            Ingreso, periódicos, post-incapacidad y egreso. Semaforización de
-            recomendaciones y restricciones con alertas de vencimiento.
+            Un solo tablero para consultar exámenes, alto riesgo,
+            recomendaciones y custodia. Realiza las acciones sin salir del
+            módulo.
           </p>
         </div>
         {canManage && (
@@ -666,8 +671,64 @@ export function TenantEmoPage() {
         </article>
       </div>
 
-      {highRiskRows.length > 0 && (
-        <div className="form-section high-risk-emo">
+      {error && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="error" onClose={() => setError(null)}>{error}</Alert>
+        </div>
+      )}
+      {isError && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="error">No se pudieron cargar los exámenes.</Alert>
+        </div>
+      )}
+
+      <div className="emo-dashboard-tabs" style={{ padding: '16px 16px 0' }}>
+        <div className="tab-row" role="tablist" aria-label="Tablero de EMO">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'exams'}
+            className={`tab${activeTab === 'exams' ? ' tab--active' : ''}`}
+            onClick={() => setActiveTab('exams')}
+          >
+            Exámenes
+            <span className="tab-count">{summary.total}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'highRisk'}
+            className={`tab${activeTab === 'highRisk' ? ' tab--active' : ''}`}
+            onClick={() => setActiveTab('highRisk')}
+          >
+            Alto riesgo
+            <span className="tab-count">{highRiskRows.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'recommendations'}
+            className={`tab${activeTab === 'recommendations' ? ' tab--active' : ''}`}
+            onClick={() => setActiveTab('recommendations')}
+          >
+            Recomendaciones
+            <span className="tab-count">{recommendations.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'custody'}
+            className={`tab${activeTab === 'custody' ? ' tab--active' : ''}`}
+            onClick={() => setActiveTab('custody')}
+          >
+            Custodia
+            <span className="tab-count">{custodyEvidence.length}</span>
+          </button>
+        </div>
+      </div>
+
+      {activeTab === 'highRisk' && (
+        <div className="form-section high-risk-emo" style={{ padding: '16px' }}>
           <div className="form-section-heading">
             <div>
               <span className="module-chip">SST · Alto riesgo</span>
@@ -776,13 +837,22 @@ export function TenantEmoPage() {
                     </tr>
                   );
                 })}
+                {highRiskRows.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="table-empty">
+                      No hay trabajadores de alto riesgo pendientes de
+                      programación.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-      <div className="form-section">
+      {activeTab === 'custody' && (
+        <div className="form-section" style={{ padding: '16px 16px 0' }}>
         <div className="form-section-heading">
           <h3>Custodia de historias clínicas</h3>
           <p>
@@ -848,18 +918,10 @@ export function TenantEmoPage() {
           </div>
         )}
       </div>
-
-      {error && (
-        <div style={{ padding: '0 16px 12px' }}>
-          <Alert tone="error" onClose={() => setError(null)}>{error}</Alert>
-        </div>
-      )}
-      {isError && (
-        <div style={{ padding: '0 16px 12px' }}>
-          <Alert tone="error">No se pudieron cargar los exámenes.</Alert>
-        </div>
       )}
 
+      {activeTab === 'exams' && (
+        <>
       <div className="form-section-heading" style={{ padding: '0 16px' }}>
         <div>
           <h3>Listado de exámenes</h3>
@@ -1151,8 +1213,12 @@ export function TenantEmoPage() {
           </tbody>
         </table>
       </div>
+        </>
+      )}
 
-      <div className="panel-header" style={{ marginTop: '16px' }}>
+      {activeTab === 'recommendations' && (
+        <>
+      <div className="panel-header">
         <div>
           <h3>Recomendaciones y restricciones</h3>
           <p>Semaforización y vencimiento de las salidas del EMO.</p>
@@ -1258,6 +1324,8 @@ export function TenantEmoPage() {
           </tbody>
         </table>
       </div>
+        </>
+      )}
 
       <Modal
         open={custodyOpen}

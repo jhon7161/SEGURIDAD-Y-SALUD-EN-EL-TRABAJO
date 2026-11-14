@@ -598,15 +598,45 @@ test('5.1.1 y 5.1.2 muestran el plan y las brigadas de Emergencias', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('el EMO muestra el programa semestral de alto riesgo', async ({ page }) => {
+test('el tablero de EMO organiza exámenes, alto riesgo, recomendaciones y custodia', async ({
+  page,
+}) => {
   await page.goto('/app/sst/salud/emo');
+  await expect(
+    page.getByRole('heading', { name: 'Exámenes Médicos Ocupacionales' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('tab')).toHaveCount(4);
+  await expect(page.locator('.emo-results-count')).toBeVisible();
+
+  await page.getByRole('tab', { name: /Alto riesgo/ }).click();
   await expect(
     page.getByRole('heading', {
       name: 'Programa semestral de trabajadores de alto riesgo',
     }),
-  ).toBeVisible({ timeout: 20_000 });
+  ).toBeVisible();
   await expect(page.locator('.high-risk-emo tbody tr').first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Abrir 1.1.5' })).toBeVisible();
+
+  await page.getByRole('tab', { name: /Recomendaciones/ }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Recomendaciones y restricciones' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Programa semestral de trabajadores de alto riesgo',
+    }),
+  ).toHaveCount(0);
+
+  await page.getByRole('tab', { name: /Custodia/ }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Custodia de historias clínicas' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Cargar documento IPS' }),
+  ).toBeVisible();
+
+  await page.getByRole('tab', { name: /Exámenes/ }).click();
+  await expect(page.locator('.emo-results-count')).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

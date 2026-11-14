@@ -479,6 +479,9 @@ En la revisión final de la entrega se corrigieron los siguientes puntos:
   **Pendientes de examen** limpia el selector y **Limpiar filtros** restablece
   también la sede y la paginación. Si una combinación no tiene resultados, el
   listado muestra un mensaje y un botón para volver a ver todos los exámenes.
+  La página se organiza como un tablero único con pestañas **Exámenes**,
+  **Alto riesgo**, **Recomendaciones** y **Custodia**; las listas de alto riesgo
+  y recomendaciones ya no ocupan bloques fijos dentro del listado.
 - **Estados de eventos:** se muestran en español (Programado, En ejecución,
   Completado, Verificado, Cancelado) en el detalle de los indicadores.
 - **Denominadores vacíos:** los desgloses mensuales o por año se ocultan cuando

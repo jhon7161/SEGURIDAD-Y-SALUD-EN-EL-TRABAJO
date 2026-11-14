@@ -103,6 +103,9 @@ Pastillas de 23 px, mayúsculas de 10 px, colores semánticos por estado.
   chips PHVA, buscador, filtros y tarjetas por estándar.
 - El submenú del dominio mantiene el enlace **Estándares del dominio** y los
   accesos rápidos a los módulos.
+- El módulo EMO usa un tablero único con pestañas **Exámenes**, **Alto riesgo**,
+  **Recomendaciones** y **Custodia**. Las listas secundarias no se muestran como
+  bloques fijos: cada pestaña concentra la consulta y sus acciones.
 
 ## 6. Accesibilidad
 
