@@ -1,6 +1,5 @@
 import type { SstStandardWorkspaceResponse } from '../../api/tenantApi';
 import { StandardEvidencePanel } from './StandardEvidencePanel';
-import { StandardOverridePanel } from './StandardOverridePanel';
 
 interface StandardSupportPanelsProps {
   workspace: SstStandardWorkspaceResponse;
@@ -14,22 +13,10 @@ export function StandardSupportPanels({
   onChanged,
 }: StandardSupportPanelsProps) {
   return (
-    <div className="standard-support-grid">
-      <div className="standard-support-grid__main">
-        <StandardEvidencePanel
-          workspace={workspace}
-          canManage={canManage}
-          onChanged={onChanged}
-        />
-      </div>
-      <div className="standard-support-grid__side">
-        <StandardOverridePanel
-          key={workspace.standard.code}
-          workspace={workspace}
-          canManage={canManage}
-          onChanged={onChanged}
-        />
-      </div>
-    </div>
+    <StandardEvidencePanel
+      workspace={workspace}
+      canManage={canManage}
+      onChanged={onChanged}
+    />
   );
 }

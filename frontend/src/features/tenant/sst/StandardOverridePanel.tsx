@@ -79,8 +79,10 @@ export function StandardOverridePanel({
           <span className="eyebrow">Opciones avanzadas</span>
           <h3 id="standard-override-title">Ajuste manual auditado</h3>
           <p>
-            No es necesario para el uso normal. Úsalo solo para
-            interpretaciones jurídicas documentadas; no reemplaza la evidencia.
+            Disponible en el modo de auditoría. Solo los perfiles con permiso
+            de gestión SST pueden modificarlo; el auditor del Ministerio lo
+            consulta. Úsalo solo para interpretaciones jurídicas documentadas;
+            no reemplaza la evidencia.
           </p>
         </div>
         {canEdit && (

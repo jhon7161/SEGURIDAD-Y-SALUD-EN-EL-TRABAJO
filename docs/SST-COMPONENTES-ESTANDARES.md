@@ -74,9 +74,11 @@ El estado efectivo del componente se resuelve en este orden:
 El ajuste manual exige una justificación de al menos 10 caracteres, permiso
 `sst.manage` y queda incluido en el paquete Ministerio. Guardar nueva evidencia
 en el registro revoca el ajuste manual anterior. No es necesario para el uso
-normal: en la interfaz está dentro de **Opciones avanzadas** y el formulario solo
-se despliega con **Configurar ajuste**. Si hay un ajuste vigente, su alerta se
-muestra siempre; los usuarios sin permiso solo ven esa trazabilidad.
+normal: en la interfaz vive en la pestaña **Auditoría**, dentro de **Opciones
+avanzadas**, y el formulario solo se despliega con **Configurar ajuste**. Solo
+los perfiles con `sst.manage` (administración y SST) pueden modificarlo; el
+auditor del Ministerio lo consulta en modo lectura. Si hay un ajuste vigente, su
+alerta se muestra siempre.
 
 ## 3. Rutas
 
@@ -175,7 +177,7 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **124/124**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **80/80**, incluidos los escenarios de componentes, Mapa PHVA,
+- E2E completa: **81/81**, incluidos los escenarios de componentes, Mapa PHVA,
   matrices alimentadas por datos existentes, indicadores de la norma, ausentismo
   desde el cuadro de turnos, mediciones de los estándares, alto riesgo, EMO
   semestral, tablero de capacitación, investigaciones AT/EL, GTC 45, acciones de

@@ -25,12 +25,15 @@ export function StandardFieldInput({
   if (field.type === 'textarea') {
     const large = field.key === 'policy_summary';
     return (
-      <label className="field" htmlFor={id}>
+      <label
+        className={`field${large ? ' field--span-2' : ''}`}
+        htmlFor={id}
+      >
         {label}
         <textarea
           id={id}
           className={`input${large ? ' input--policy' : ''}`}
-          rows={large ? 12 : 6}
+          rows={large ? 7 : 5}
           required={field.required}
           disabled={disabled}
           value={textValue(value)}

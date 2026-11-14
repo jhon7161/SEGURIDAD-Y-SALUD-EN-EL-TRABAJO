@@ -7508,9 +7508,12 @@ h3 {
   resize: vertical;
 }
 
-.standard-fields-grid .field textarea.input--policy,
-.input--policy {
-  min-height: 320px;
+.standard-fields-grid .field--span-2 {
+  grid-column: 1 / -1;
+}
+
+.standard-fields-grid .field textarea.input--policy {
+  min-height: 190px;
   resize: vertical;
 }
 

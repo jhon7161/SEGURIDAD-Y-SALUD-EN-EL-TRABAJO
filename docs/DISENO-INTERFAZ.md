@@ -105,6 +105,9 @@ Pastillas de 23 px, mayúsculas de 10 px, colores semánticos por estado.
   debajo (1.1, 2.1, 3.1, etc.). Los grupos y las herramientas del dominio
   (Política SST, EMO, EPP, etc.) quedan colapsados y se expanden con un clic,
   para que el dominio abra como un tablero compacto y no como una lista larga.
+  El estado abierto se conserva por dominio al volver desde un componente.
+- Los formularios con textos largos usan textareas de altura contenida y el
+  campo principal ocupa todo el ancho para evitar columnas desbalanceadas.
 - El submenú del dominio solo distingue **Estándares del dominio** y
   **Herramientas del dominio**; no mezcla el tablero global con las secciones
   internas.

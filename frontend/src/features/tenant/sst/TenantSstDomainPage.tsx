@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
 import {
   useGetSstSelfAssessmentQuery,
   type SstSelfAssessmentCycle,
@@ -103,6 +108,7 @@ function groupStandards(
 export function TenantSstDomainPage() {
   const { domainId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const domain = domainId ? SST_DOMAIN_BY_ID.get(domainId) : undefined;
   const year = new Date().getFullYear();
   const { data: assessment, isLoading } = useGetSstSelfAssessmentQuery({ year });
@@ -113,17 +119,58 @@ export function TenantSstDomainPage() {
   const [toolsOpen, setToolsOpen] = useState(false);
 
   useEffect(() => {
+    if (!domain) return;
+    try {
+      setToolsOpen(
+        window.sessionStorage.getItem(`vamostio-sst-tools-${domain.id}`) ===
+          'open',
+      );
+      const raw = window.sessionStorage.getItem(
+        `vamostio-sst-groups-${domain.id}`,
+      );
+      const saved = raw ? (JSON.parse(raw) as unknown) : [];
+      setExpandedGroups(
+        Array.isArray(saved)
+          ? saved.filter((item): item is string => typeof item === 'string')
+          : [],
+      );
+    } catch {
+      setToolsOpen(false);
+      setExpandedGroups([]);
+    }
+  }, [domain]);
+
+  useEffect(() => {
+    if (!domain) return;
     if (location.hash === '#herramientas') {
       setToolsOpen(true);
+      try {
+        window.sessionStorage.setItem(
+          `vamostio-sst-tools-${domain.id}`,
+          'open',
+        );
+      } catch {
+        // El estado se conserva en memoria aunque el navegador bloquee storage.
+      }
     } else if (location.hash.startsWith('#grupo-')) {
       const prefix = location.hash
         .slice('#grupo-'.length)
         .replace('-', '.');
-      setExpandedGroups((current) =>
-        current.includes(prefix) ? current : [...current, prefix],
-      );
+      setExpandedGroups((current) => {
+        if (current.includes(prefix)) return current;
+        const next = [...current, prefix];
+        try {
+          window.sessionStorage.setItem(
+            `vamostio-sst-groups-${domain.id}`,
+            JSON.stringify(next),
+          );
+        } catch {
+          // El estado se conserva en memoria aunque el navegador bloquee storage.
+        }
+        return next;
+      });
     }
-  }, [location.hash]);
+  }, [domain, location.hash]);
 
   const itemsByCode = useMemo(
     () => new Map(assessment?.items.map((item) => [item.code, item]) ?? []),
@@ -176,17 +223,57 @@ export function TenantSstDomainPage() {
     setCycleFilter('all');
   }
 
+  function persistGroups(next: string[]) {
+    if (!domain) return;
+    try {
+      window.sessionStorage.setItem(
+        `vamostio-sst-groups-${domain.id}`,
+        JSON.stringify(next),
+      );
+    } catch {
+      // El estado se conserva en memoria aunque el navegador bloquee storage.
+    }
+  }
+
   function expandGroup(prefix: string) {
-    setExpandedGroups((current) =>
-      current.includes(prefix) ? current : [...current, prefix],
-    );
+    setExpandedGroups((current) => {
+      if (current.includes(prefix)) return current;
+      const next = [...current, prefix];
+      persistGroups(next);
+      return next;
+    });
   }
 
   function toggleGroup(prefix: string) {
-    setExpandedGroups((current) =>
-      current.includes(prefix)
+    setExpandedGroups((current) => {
+      const next = current.includes(prefix)
         ? current.filter((item) => item !== prefix)
-        : [...current, prefix],
+        : [...current, prefix];
+      persistGroups(next);
+      return next;
+    });
+  }
+
+  function toggleTools() {
+    const next = !toolsOpen;
+    setToolsOpen(next);
+    if (domain) {
+      try {
+        window.sessionStorage.setItem(
+          `vamostio-sst-tools-${domain.id}`,
+          next ? 'open' : 'closed',
+        );
+      } catch {
+        // El estado se conserva en memoria aunque el navegador bloquee storage.
+      }
+    }
+    navigate(
+      {
+        pathname: location.pathname,
+        search: location.search,
+        hash: next ? '#herramientas' : '',
+      },
+      { replace: true },
     );
   }
 
@@ -310,7 +397,7 @@ export function TenantSstDomainPage() {
             type="button"
             className="sst-domain-tools__toggle"
             aria-expanded={toolsOpen}
-            onClick={() => setToolsOpen((open) => !open)}
+            onClick={toggleTools}
           >
             <span className="sst-domain-tools__label">
               Herramientas del dominio

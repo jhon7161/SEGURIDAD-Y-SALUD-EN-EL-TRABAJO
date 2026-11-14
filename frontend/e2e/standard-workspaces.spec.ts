@@ -62,6 +62,7 @@ for (const special of specialCases) {
     ).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(special.panel).first()).toBeVisible();
 
+    await page.getByRole('tab', { name: 'Auditoría', exact: true }).click();
     const override = page.locator('.standard-override');
     await expect(
       override.getByRole('heading', { name: 'Ajuste manual auditado' }),
@@ -436,7 +437,7 @@ test('2.1.1 publica la política y la divulga dentro de la app', async ({
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('#standard-field-policy_summary')).toHaveAttribute(
     'rows',
-    '12',
+    '7',
   );
   await expect(page.getByText('Publicada', { exact: true })).toBeVisible();
   await expect(
@@ -1355,6 +1356,36 @@ test('el dominio Dirección separa sus estándares de las herramientas', async (
   await expect(
     page.locator('#grupo-2-6 .sst-domain-standard-card'),
   ).toHaveCount(1);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('el dominio conserva las herramientas abiertas al volver', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/dominios/direction');
+  const tools = page.locator('.sst-domain-tools');
+  const toolsToggle = tools.getByRole('button', {
+    name: /Herramientas del dominio/,
+  });
+  await expect(toolsToggle).toBeVisible({ timeout: 20_000 });
+  await toolsToggle.click();
+  await expect(
+    tools.getByRole('link', { name: 'Política SST' }),
+  ).toBeVisible();
+
+  await tools.getByRole('link', { name: 'Política SST' }).click();
+  await expect(page).toHaveURL(/\/app\/sst\/direccion\/politica/);
+  await page
+    .getByRole('navigation', { name: 'Secciones de Dirección' })
+    .getByRole('link', { name: 'Herramientas del dominio' })
+    .click();
+
+  await expect(page).toHaveURL(
+    /\/app\/sst\/dominios\/direction#herramientas/,
+  );
+  await expect(
+    tools.getByRole('link', { name: 'Política SST' }),
+  ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

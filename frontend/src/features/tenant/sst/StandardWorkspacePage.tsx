@@ -17,6 +17,7 @@ import { getStandardComponent } from './standardComponents.generated';
 import { StandardGuidancePanel } from './StandardGuidancePanel';
 import { StandardHistoryPanel } from './StandardHistoryPanel';
 import { StandardMinistryPackage } from './StandardMinistryPackage';
+import { StandardOverridePanel } from './StandardOverridePanel';
 import { SST_DOMAINS } from './sstDomains';
 import {
   auditResultClass,
@@ -340,6 +341,20 @@ export function StandardWorkspacePage() {
   const canAudit =
     (context?.permissions.includes('sst.audit') ?? false) &&
     !context?.read_only;
+  const canViewOverride = Boolean(
+    canManage ||
+      canAudit ||
+      (context?.roles ?? []).some((role) =>
+        [
+          'company_admin',
+          'site_admin',
+          'sst_manager',
+          'hr_manager',
+          'national_hr_manager',
+          'national_sst_coordinator',
+        ].includes(role),
+      ),
+  );
 
   useLayoutEffect(() => {
     const nextTab =
@@ -495,6 +510,16 @@ export function StandardWorkspacePage() {
                 void refetch();
               }}
             />
+            {canViewOverride && (
+              <StandardOverridePanel
+                key={`override-${data.standard.code}`}
+                workspace={data}
+                canManage={canManage}
+                onChanged={() => {
+                  void refetch();
+                }}
+              />
+            )}
           </div>
         )}
 

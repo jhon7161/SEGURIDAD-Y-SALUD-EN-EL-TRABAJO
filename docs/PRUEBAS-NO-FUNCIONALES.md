@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **80/80** (incluye SVE, indicadores del artículo 30, dominios SST en pantalla completa, navegación por grupos de estándares, filtros de EMO, alto riesgo, capacitación, mediciones, PON, mantenimiento, responsabilidades del colaborador, componentes, auditoría y matrices) |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **81/81** (incluye SVE, indicadores del artículo 30, dominios SST en pantalla completa, navegación por grupos de estándares, filtros de EMO, alto riesgo, capacitación, mediciones, PON, mantenimiento, responsabilidades del colaborador, componentes, auditoría y matrices) |
 | Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
 | Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
@@ -20,7 +20,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
 La suite funcional completa del backend pasa a **124/124** y las unitarias a
-**127/127**. La suite E2E completa pasa a **80/80**, incluidos los escenarios de
+**127/127**. La suite E2E completa pasa a **81/81**, incluidos los escenarios de
 componentes dedicados, Mapa PHVA, dominios SST en pantalla completa,
 navegación por grupos de estándares, filtros de EMO, matrices alimentadas por datos
 existentes, indicadores del artículo 30 (frecuencia, severidad, mortalidad,
@@ -78,7 +78,7 @@ npx playwright test e2e/standard-workspaces.spec.ts
 ```
 
 La ejecución focalizada deja **60/60** componentes cubiertos, **5/5** pruebas de
-integración y **51/51** escenarios E2E, incluidos el Mapa PHVA, el formato
+integración y **52/52** escenarios E2E, incluidos el Mapa PHVA, el formato
 oficial 0312, las redirecciones, la navegación coherente por grupos de
 estándares y herramientas del dominio, las matrices alimentadas por comités,
 profesiograma, GTC 45 e Higiene ocupacional, los cinco indicadores del artículo
@@ -490,11 +490,17 @@ En la revisión final de la entrega se corrigieron los siguientes puntos:
   quedan colapsados y solo se despliegan al hacer clic. El submenú solo muestra
   **Estándares del dominio** y **Herramientas del dominio**; se eliminó
   **Tablero SST** de la navegación interna de Dirección. Cada componente incluye
-  migas de pan y el botón **← Volver al tablero**.
+  migas de pan y el botón **← Volver al tablero**. Los grupos abiertos y la barra
+  de herramientas conservan su estado por dominio durante la sesión, de modo que
+  al volver desde un componente se restauran en el mismo punto.
+- **Política 2.1.1:** el resumen y alcance ocupa una fila completa y los
+  textareas tienen una altura contenida (190 px y 6 filas), evitando el
+  formulario excesivamente alto que dejaba el campo de fecha estirado.
 - **Ajuste manual auditado:** se mantiene como control excepcional para
-  interpretaciones jurídicas documentadas. En la interfaz quedó dentro de
-  **Opciones avanzadas** y solo despliega el formulario al hacer clic; si hay un
-  ajuste vigente, la alerta con el motivo y la fecha se muestra siempre.
+  interpretaciones jurídicas documentadas. En la interfaz quedó en la pestaña
+  **Auditoría**, dentro de **Opciones avanzadas**, y solo despliega el formulario
+  al hacer clic. Solo los perfiles con `sst.manage` (administración y SST)
+  pueden modificarlo; el auditor del Ministerio lo consulta en modo lectura.
 - **Estados de eventos:** se muestran en español (Programado, En ejecución,
   Completado, Verificado, Cancelado) en el detalle de los indicadores.
 - **Denominadores vacíos:** los desgloses mensuales o por año se ocultan cuando
