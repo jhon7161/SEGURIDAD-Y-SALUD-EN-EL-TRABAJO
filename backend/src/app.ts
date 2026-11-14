@@ -35,6 +35,8 @@ import tenantSstStandardsRoutes from './routes/tenant/sst-standards.js';
 import tenantSstManagementRoutes from './routes/tenant/sst-management.js';
 import tenantEconomicActivityRoutes from './routes/tenant/economic-activity.js';
 import tenantSstWorkspaceRoutes from './routes/tenant/sst-workspaces.js';
+import tenantSstCommunicationRoutes from './routes/tenant/sst-communication.js';
+import tenantSstEquipmentRoutes from './routes/tenant/sst-equipment.js';
 import tenantSstAuditRoutes from './routes/tenant/sst-audits.js';
 import tenantSstMatrixRoutes from './routes/tenant/sst-matrices.js';
 import tenantSstPolicyRoutes from './routes/tenant/sst-policies.js';
@@ -165,6 +167,8 @@ export async function buildApp(
   await app.register(tenantSstManagementRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantEconomicActivityRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstWorkspaceRoutes, { prefix: '/v1/tenant' });
+  await app.register(tenantSstCommunicationRoutes, { prefix: '/v1/tenant' });
+  await app.register(tenantSstEquipmentRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstAuditRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstMatrixRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstPolicyRoutes, { prefix: '/v1/tenant' });

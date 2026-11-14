@@ -1,14 +1,18 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
+import { queryErrorMessage } from '../../../../lib/api';
 import { formatDateOnly } from '../../../../lib/format';
 import { OpenFileButton } from '../../OpenFileButton';
 import {
   useGetSstManagementRecordsQuery,
+  useUpdateSstManagementRecordMutation,
   type SstManagementRecord,
   type SstMatrixRow,
 } from '../../../api/tenantApi';
 import { newMatrixRowId } from '../matrices/matrixUtils';
 import { eventType as classifyAtelEvent } from '../indicatorData';
+import { useStandardEvidenceUpload } from '../useStandardEvidenceUpload';
 
 const STATUS_LABELS: Record<string, string> = {
   planned: 'Abierta',
@@ -127,18 +131,60 @@ export function buildAtelReportRows(
 
 export function AtelInvestigationsPanel({
   standardCode,
+  canManage = false,
 }: {
   standardCode: '3.2.1' | '3.2.2';
+  canManage?: boolean;
 }) {
   const { data, isLoading, isError } = useGetSstManagementRecordsQuery({
     record_type: 'atel',
     standard_code: standardCode,
   });
+  const [updateRecord] = useUpdateSstManagementRecordMutation();
+  const { uploadPdf } = useStandardEvidenceUpload();
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const records = (data?.items ?? []).filter(
     (record) =>
       record.standard_codes.includes(standardCode) &&
       recordEventType(record) !== null,
   );
+
+  async function handleEvidenceUpload(
+    record: SstManagementRecord,
+    file: File,
+  ) {
+    setUploadError(null);
+    setUploadNotice(null);
+    if (file.type !== 'application/pdf') {
+      setUploadError('El informe debe ser un archivo PDF.');
+      return;
+    }
+    setUploadingId(record.id);
+    try {
+      const path = await uploadPdf(file);
+      await updateRecord({
+        id: record.id,
+        body: {
+          evidence_path: path,
+          evidence_name: file.name,
+        },
+      }).unwrap();
+      setUploadNotice(
+        `PDF de investigación y lección aprendida cargado en "${record.title}".`,
+      );
+    } catch (error) {
+      setUploadError(
+        queryErrorMessage(
+          error,
+          'No se pudo cargar el PDF de investigación y lección aprendida.',
+        ),
+      );
+    } finally {
+      setUploadingId(null);
+    }
+  }
 
   return (
     <div className="form-section atel-investigations">
@@ -149,8 +195,9 @@ export function AtelInvestigationsPanel({
           <p>
             Las investigaciones de accidentes, enfermedades laborales e
             incidentes se cargan en <strong>Planes y mejora → AT/EL</strong> con
-            el colaborador o usuario responsable. Aquí se consultan y alimentan
-            el estándar automáticamente.
+            el colaborador o usuario responsable. Aquí puedes consultar el
+            informe, cargar o reemplazar el <strong>PDF de la investigación y la
+            lección aprendida</strong> y alimentar el estándar automáticamente.
           </p>
         </div>
         <div className="row-actions">
@@ -164,6 +211,16 @@ export function AtelInvestigationsPanel({
       </div>
 
       {isLoading && <p className="table-secondary">Cargando investigaciones…</p>}
+      {uploadNotice && (
+        <Alert tone="success" onClose={() => setUploadNotice(null)}>
+          {uploadNotice}
+        </Alert>
+      )}
+      {uploadError && (
+        <Alert tone="error" onClose={() => setUploadError(null)}>
+          {uploadError}
+        </Alert>
+      )}
       {isError && (
         <Alert tone="error">
           No se pudieron cargar las investigaciones AT/EL.
@@ -187,7 +244,7 @@ export function AtelInvestigationsPanel({
                 <th>Fecha</th>
                 <th>Estado</th>
                 <th>Investigación</th>
-                <th>Informe</th>
+                <th>PDF investigación / lección aprendida</th>
               </tr>
             </thead>
             <tbody>
@@ -283,15 +340,45 @@ export function AtelInvestigationsPanel({
                       </details>
                     </td>
                     <td>
-                      {record.evidence_path ? (
-                        <OpenFileButton
-                          bucket="sst-evidence"
-                          path={record.evidence_path}
-                          label="Abrir informe"
-                        />
-                      ) : (
-                        <span className="table-secondary">Sin PDF</span>
-                      )}
+                      <div className="atel-evidence">
+                        {record.evidence_path ? (
+                          <>
+                            <OpenFileButton
+                              bucket="sst-evidence"
+                              path={record.evidence_path}
+                              label="Ver PDF"
+                            />
+                            <span className="table-secondary">
+                              {record.evidence_name ?? 'Informe cargado'}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="table-secondary">Sin PDF</span>
+                        )}
+                        {canManage && (
+                          <label className="button button--ghost button--small atel-evidence__upload">
+                            <input
+                              className="sr-only"
+                              type="file"
+                              accept="application/pdf"
+                              disabled={uploadingId === record.id}
+                              aria-label={`Cargar PDF de investigación o lección aprendida de ${record.title}`}
+                              onChange={(event) => {
+                                const file = event.target.files?.[0];
+                                event.target.value = '';
+                                if (file) {
+                                  void handleEvidenceUpload(record, file);
+                                }
+                              }}
+                            />
+                            {uploadingId === record.id
+                              ? 'Subiendo…'
+                              : record.evidence_path
+                                ? 'Reemplazar PDF'
+                                : 'Cargar PDF'}
+                          </label>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
 import { formatDate } from '../../../../lib/format';
 import {
@@ -167,17 +166,6 @@ export function Standard316Restrictions({
               placeholder="Ej.: Camila o restricción de carga"
             />
           </label>
-          <div className="row-actions" style={{ alignItems: 'end' }}>
-            <Link to="/app/sst/salud/emo" className="button button--ghost button--small">
-              Abrir módulo EMO
-            </Link>
-            <Link
-              to="/app/sst/cumplimiento/estandares/3.1.4?tab=registro"
-              className="button button--ghost button--small"
-            >
-              Ver evaluaciones médicas
-            </Link>
-          </div>
         </div>
 
         {isLoading && <p className="table-secondary">Cargando recomendaciones…</p>}

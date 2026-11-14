@@ -5,11 +5,14 @@ import { queryErrorMessage } from '../../lib/api';
 import {
   useGetMyInductionCertificatesQuery,
   useGetMyInductionCoursesQuery,
+  useGetSstStandardWorkspaceQuery,
   useSubmitInductionAttemptMutation,
   type InductionAttemptResult,
   type MyInductionCourse,
+  type SstMatrixRow,
 } from '../api/tenantApi';
 import { OpenFileButton } from './OpenFileButton';
+import { TrainingProgramCards } from './TrainingProgramCards';
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -18,6 +21,15 @@ function today() {
 export function TenantMyInductionPage() {
   const { data, isError } = useGetMyInductionCoursesQuery();
   const { data: certificatesData } = useGetMyInductionCertificatesQuery();
+  const trainingQuery = useGetSstStandardWorkspaceQuery({
+    code: '1.2.1',
+    year: new Date().getFullYear(),
+  });
+  const trainingRows = Array.isArray(
+    trainingQuery.data?.record?.payload.matrix_rows,
+  )
+    ? (trainingQuery.data.record.payload.matrix_rows as SstMatrixRow[])
+    : [];
   const [submitAttempt, { isLoading: submitting }] =
     useSubmitInductionAttemptMutation();
   const [activeCourse, setActiveCourse] = useState<MyInductionCourse | null>(
@@ -85,6 +97,30 @@ export function TenantMyInductionPage() {
           <Alert tone="error">No se pudo cargar tu inducción.</Alert>
         </div>
       )}
+
+      <div className="form-section">
+        <div className="form-section-heading">
+          <div>
+            <span className="eyebrow">SG-SST · Estándar 1.2.1</span>
+            <h3>Programa de capacitación de promoción y prevención</h3>
+            <p>
+              Consulta las actividades programadas por la empresa, su fecha
+              designada, público y responsable.
+            </p>
+          </div>
+        </div>
+        {trainingQuery.isLoading && (
+          <p className="table-secondary">Cargando programa de capacitación…</p>
+        )}
+        {trainingQuery.isError && (
+          <p className="alert alert--error" role="alert">
+            No se pudo cargar el programa de capacitación.
+          </p>
+        )}
+        {!trainingQuery.isLoading && !trainingQuery.isError && (
+          <TrainingProgramCards rows={trainingRows} />
+        )}
+      </div>
 
       <div className="form-section">
         <div className="form-section-heading">

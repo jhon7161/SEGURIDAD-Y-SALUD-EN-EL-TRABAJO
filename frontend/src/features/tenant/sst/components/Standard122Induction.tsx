@@ -26,10 +26,15 @@ export function Standard122Induction({
   const { data: coursesData, isLoading: loadingCourses, isError } =
     useGetInductionCoursesQuery();
   const [kindFilter, setKindFilter] = useState<InductionKind | ''>('');
-  const { data: certificatesData, isLoading: loadingCertificates } =
-    useGetInductionCertificatesQuery(
-      kindFilter ? { kind: kindFilter } : undefined,
-    );
+  const {
+    data: certificatesData,
+    isLoading: loadingCertificates,
+    isFetching: fetchingCertificates,
+    refetch: refetchCertificates,
+  } = useGetInductionCertificatesQuery(
+    kindFilter ? { kind: kindFilter } : undefined,
+    { refetchOnMountOrArgChange: true },
+  );
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -266,6 +271,20 @@ export function Standard122Induction({
             </select>
           </label>
         </div>
+        <div className="row-actions" style={{ marginBottom: 10 }}>
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            disabled={fetchingCertificates}
+            onClick={() => void refetchCertificates()}
+          >
+            {fetchingCertificates ? 'Actualizando…' : 'Actualizar certificados'}
+          </button>
+          <span className="table-secondary">
+            Incluye nombre, documento, cargo, sede/área y certificado del
+            trabajador aprobado.
+          </span>
+        </div>
         <div className="table-wrap" tabIndex={0}>
           <table className="data-table data-table--wide">
             <thead>
@@ -297,7 +316,22 @@ export function Standard122Induction({
               )}
               {filteredCertificates.map((certificate) => (
                 <tr key={certificate.id}>
-                  <td>{certificate.employee_name}</td>
+                  <td>
+                    <div className="table-primary">
+                      {certificate.employee_name}
+                    </div>
+                    <div className="table-secondary">
+                      {certificate.document_number ?? 'Sin documento'}
+                      {certificate.position_name
+                        ? ` · ${certificate.position_name}`
+                        : ''}
+                    </div>
+                    <div className="table-secondary">
+                      {[certificate.site_name, certificate.area_name]
+                        .filter(Boolean)
+                        .join(' · ') || 'Sin sede/área'}
+                    </div>
+                  </td>
                   <td>{certificate.course_title}</td>
                   <td>{KIND_LABELS[certificate.kind]}</td>
                   <td>{certificate.score}%</td>

@@ -17,6 +17,7 @@ import {
   updateSpecialItem,
   upsertEppBudget,
   upsertEppMatrix,
+  verifyEppWorkerAcceptance,
 } from '../../modules/tenant/epp/service.js';
 import {
   biometricIdentifySchema,
@@ -34,6 +35,7 @@ import {
   purchaseStatusUpdateSchema,
   specialItemSchema,
   specialItemUpdateSchema,
+  workerAcceptanceVerifySchema,
 } from '../../modules/tenant/epp/schemas.js';
 import {
   tenantContext,
@@ -329,6 +331,26 @@ const eppRoutes: FastifyPluginAsync = async (app) => {
         input,
       );
       return reply.status(201).header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/epp/worker-acceptance/verify',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = workerAcceptanceVerifySchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await verifyEppWorkerAcceptance(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        input,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
     },
   );
 

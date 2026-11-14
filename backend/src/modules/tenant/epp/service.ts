@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
+import { env } from '../../../config/env.js';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
@@ -14,6 +15,7 @@ import type {
   PurchaseRequestInput,
   SpecialItemInput,
   SpecialItemUpdateInput,
+  WorkerAcceptanceVerifyInput,
 } from './schemas.js';
 
 export interface EppActor {
@@ -101,6 +103,182 @@ async function assertEmployee(
     throw new AppError('conflict', 'El colaborador no está activo', 409);
   }
   return row;
+}
+
+async function assertBiometricVerification(
+  client: PoolClient,
+  tenantId: string,
+  employeeId: string,
+  verificationId: string | null | undefined,
+): Promise<void> {
+  if (!verificationId) {
+    throw new AppError(
+      'epp_biometric_required',
+      'Debes capturar la huella o confirmar la identidad del trabajador.',
+      400,
+    );
+  }
+  const verification = await client.query<{
+    employee_id: string | null;
+    result: string;
+  }>(
+    `SELECT employee_id, result::text
+       FROM sst.biometric_verifications
+      WHERE id = $1 AND tenant_id = $2`,
+    [verificationId, tenantId],
+  );
+  const row = verification.rows[0];
+  if (!row) {
+    throw new AppError(
+      'epp_biometric_required',
+      'La verificación biométrica no existe',
+      400,
+    );
+  }
+  if (row.employee_id !== employeeId) {
+    throw new AppError(
+      'epp_biometric_required',
+      'La verificación biométrica no corresponde al colaborador',
+      400,
+    );
+  }
+  if (!['coincide', 'fallback'].includes(row.result)) {
+    throw new AppError(
+      'epp_biometric_required',
+      'La identificación biométrica no fue exitosa',
+      400,
+    );
+  }
+}
+
+async function getWorkerAcceptanceIdentity(
+  client: PoolClient,
+  tenantId: string,
+  employeeId: string,
+) {
+  const result = await client.query<{
+    id: string;
+    user_id: string | null;
+    email: string | null;
+    document_number: string;
+    employee_name: string;
+  }>(
+    `SELECT e.id, e.user_id, e.email, e.document_number,
+            trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name
+       FROM hr.employees e
+      WHERE e.id = $1
+        AND e.tenant_id = $2
+        AND e.deleted_at IS NULL
+        AND e.employment_status NOT IN ('terminated', 'inactive')`,
+    [employeeId, tenantId],
+  );
+  const row = result.rows[0];
+  if (!row) {
+    throw new AppError('not_found', 'Colaborador no encontrado', 404);
+  }
+  if (!row.user_id || !row.email) {
+    throw new AppError(
+      'conflict',
+      'El colaborador no tiene usuario y correo registrados para aceptar la entrega. Usa la confirmación con huella.',
+      409,
+    );
+  }
+  return row;
+}
+
+async function verifyWorkerPassword(
+  identity: {
+    user_id: string | null;
+    email: string | null;
+    document_number: string;
+    employee_name: string;
+  },
+  identifier: string,
+  password: string,
+): Promise<void> {
+  if (!identity.user_id || !identity.email) {
+    throw new AppError(
+      'conflict',
+      'El colaborador no tiene usuario y correo registrados para aceptar la entrega.',
+      409,
+    );
+  }
+  if (!env.SUPABASE_ANON_KEY) {
+    throw new AppError(
+      'internal_error',
+      'La verificación de contraseña no está configurada en el servidor.',
+      500,
+    );
+  }
+  const normalized = identifier.trim().toLowerCase();
+  const matchesIdentifier =
+    normalized === identity.email.toLowerCase() ||
+    normalized === identity.document_number.trim().toLowerCase();
+  if (!matchesIdentifier) {
+    throw new AppError(
+      'forbidden',
+      'El usuario o documento no corresponde al trabajador de la entrega.',
+      403,
+    );
+  }
+  const response = await fetch(
+    `${env.SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/token?grant_type=password`,
+    {
+      method: 'POST',
+      headers: {
+        apikey: env.SUPABASE_ANON_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: identity.email,
+        password,
+      }),
+    },
+  );
+  if (!response.ok) {
+    throw new AppError(
+      'forbidden',
+      'Usuario o contraseña del trabajador incorrectos.',
+      403,
+    );
+  }
+  const data = (await response.json()) as {
+    user?: { id?: string };
+  };
+  if (!data.user?.id || data.user.id !== identity.user_id) {
+    throw new AppError(
+      'forbidden',
+      'El usuario autenticado no corresponde al colaborador de la entrega.',
+      403,
+    );
+  }
+}
+
+export async function verifyEppWorkerAcceptance(
+  pool: Pool,
+  actor: EppActor,
+  input: WorkerAcceptanceVerifyInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const employee = await assertEmployee(client, actor.tenantId, input.employee_id);
+      const identity = await getWorkerAcceptanceIdentity(
+        client,
+        actor.tenantId,
+        employee.id,
+      );
+      await verifyWorkerPassword(identity, input.identifier, input.password);
+      return {
+        employee_id: identity.id,
+        employee_name: identity.employee_name,
+        document_number: identity.document_number,
+        method: 'password' as const,
+      };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
 }
 
 async function assertEpp(
@@ -1370,6 +1548,8 @@ function receiptHtml(payload: {
   checklist: Array<{ item_code: string; completed: boolean }>;
   receipt_hash: string;
   signed_at: string;
+  worker_acceptance_method?: string | null;
+  worker_accepted_at?: string | null;
 }): string {
   const rows = payload.items
     .map(
@@ -1388,7 +1568,14 @@ function receiptHtml(payload: {
   <h1>Comprobante de entrega de EPP</h1>
   <p><strong>${escapeHtml(payload.receipt_number)}</strong> · ${escapeHtml(payload.signed_at)}</p>
   <p><strong>Trabajador:</strong> ${escapeHtml(payload.employee_name)} · ${escapeHtml(payload.document_number)}<br>
-  <strong>Cargo:</strong> ${escapeHtml(payload.position_name)} · <strong>Área:</strong> ${escapeHtml(payload.area_name)}</p>
+  <strong>Cargo:</strong> ${escapeHtml(payload.position_name)} · <strong>Área:</strong> ${escapeHtml(payload.area_name)}<br>
+  <strong>Aceptación del trabajador:</strong> ${escapeHtml(
+    payload.worker_acceptance_method === 'password'
+      ? 'Confirmada con usuario y contraseña en el teléfono de SST'
+      : payload.worker_acceptance_method === 'biometric'
+        ? 'Confirmada con huella en el teléfono de SST'
+        : 'Confirmación asistida por SST',
+  )} · ${escapeHtml(payload.worker_accepted_at)}</p>
   <table><thead><tr><th>EPP</th><th>Cantidad</th><th>Serial</th><th>Vencimiento</th></tr></thead><tbody>${rows}</tbody></table>
   <h2>Capacitación</h2><ul>${checks}</ul>
   <p class="muted">Huella SHA-256 del comprobante:</p><p class="hash">${escapeHtml(payload.receipt_hash)}</p>
@@ -1419,37 +1606,46 @@ export async function createEppDelivery(
       const employee = await assertEmployee(client, actor.tenantId, input.employee_id);
       await assertSite(client, actor.tenantId, input.site_id);
 
-      const verification = await client.query<{
-        id: string;
-        employee_id: string | null;
-        result: string;
-      }>(
-        `SELECT id, employee_id, result::text
-           FROM sst.biometric_verifications
-          WHERE id = $1 AND tenant_id = $2`,
-        [input.biometric_verification_id, actor.tenantId],
-      );
-      const verificationRow = verification.rows[0];
-      if (!verificationRow) {
-        throw new AppError(
-          'epp_biometric_required',
-          'La verificación biométrica no existe',
-          400,
+      let biometricVerificationId = input.biometric_verification_id ?? null;
+      let workerAcceptedBy: string | null = null;
+      let acceptanceMethod: 'password' | 'biometric' = 'biometric';
+      let acceptanceReference: string | null = null;
+
+      if (input.worker_acceptance?.method === 'password') {
+        const identity = await getWorkerAcceptanceIdentity(
+          client,
+          actor.tenantId,
+          employee.id,
         );
-      }
-      if (verificationRow.employee_id !== employee.id) {
-        throw new AppError(
-          'epp_biometric_required',
-          'La verificación biométrica no corresponde al colaborador',
-          400,
+        await verifyWorkerPassword(
+          identity,
+          input.worker_acceptance.identifier ?? '',
+          input.worker_acceptance.password ?? '',
         );
-      }
-      if (!['coincide', 'fallback'].includes(verificationRow.result)) {
-        throw new AppError(
-          'epp_biometric_required',
-          'La identificación biométrica no fue exitosa',
-          400,
+        workerAcceptedBy = identity.user_id;
+        acceptanceMethod = 'password';
+        acceptanceReference = `password:${identity.user_id ?? identity.id}`;
+      } else {
+        const verificationId =
+          input.worker_acceptance?.method === 'biometric'
+            ? (input.worker_acceptance.biometric_verification_id ??
+              biometricVerificationId)
+            : biometricVerificationId;
+        await assertBiometricVerification(
+          client,
+          actor.tenantId,
+          employee.id,
+          verificationId,
         );
+        biometricVerificationId = verificationId;
+        acceptanceMethod = 'biometric';
+        acceptanceReference = verificationId;
+        const identity = await client.query<{ user_id: string | null }>(
+          `SELECT user_id FROM hr.employees
+            WHERE id = $1 AND tenant_id = $2`,
+          [employee.id, actor.tenantId],
+        );
+        workerAcceptedBy = identity.rows[0]?.user_id ?? null;
       }
 
       const exam = await latestExam(client, actor.tenantId, employee.id);
@@ -1479,13 +1675,16 @@ export async function createEppDelivery(
         );
       }
 
+      const workerAcceptedAt = new Date().toISOString();
       const delivery = await client.query<{ id: string }>(
         `INSERT INTO sst.epp_deliveries (
            tenant_id, employee_id, site_id, area_id, position_id, delivered_by,
            biometric_verification_id, status, idempotency_key, checklist_completed,
-           device_id, app_version, emo_acknowledged, notes
+           device_id, app_version, emo_acknowledged, notes,
+           worker_accepted_at, worker_accepted_by, worker_acceptance_method,
+           worker_acceptance_reference
          ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'completada', $8, true,
-                   $9, $10, $11, $12)
+                   $9, $10, $11, $12, $13, $14, $15, $16)
          RETURNING id`,
         [
           actor.tenantId,
@@ -1494,12 +1693,16 @@ export async function createEppDelivery(
           input.area_id ?? employee.area_id,
           input.position_id ?? employee.position_id,
           actor.userId,
-          input.biometric_verification_id,
+          biometricVerificationId,
           input.idempotency_key,
           input.device_id ?? null,
           input.app_version ?? null,
           input.emo_acknowledged,
           input.notes ?? null,
+          workerAcceptedAt,
+          workerAcceptedBy,
+          acceptanceMethod,
+          acceptanceReference,
         ],
       );
       const deliveryId = delivery.rows[0]!.id;
@@ -1732,7 +1935,13 @@ export async function createEppDelivery(
           item_code: item.item_code,
           completed: item.completed,
         })),
-        biometric_verification_id: input.biometric_verification_id,
+        biometric_verification_id: biometricVerificationId,
+        worker_acceptance: {
+          method: acceptanceMethod,
+          accepted_by: workerAcceptedBy,
+          accepted_at: workerAcceptedAt,
+          reference: acceptanceReference,
+        },
         device_id: input.device_id ?? null,
         signed_by: actor.userId,
         signed_at: signedAt,
@@ -1753,6 +1962,8 @@ export async function createEppDelivery(
         })),
         receipt_hash: receiptHash,
         signed_at: signedAt,
+        worker_acceptance_method: acceptanceMethod,
+        worker_accepted_at: workerAcceptedAt,
       });
 
       await client.query(
@@ -1764,7 +1975,7 @@ export async function createEppDelivery(
         [
           actor.tenantId,
           deliveryId,
-          input.biometric_verification_id,
+          biometricVerificationId,
           receiptNumber,
           receiptHash,
           JSON.stringify(receiptJson),
@@ -1778,6 +1989,8 @@ export async function createEppDelivery(
         receipt_hash: receiptHash,
         receipt_json: receiptJson,
         receipt_html: html,
+        worker_accepted_at: workerAcceptedAt,
+        worker_acceptance_method: acceptanceMethod,
       };
     });
   } catch (error) {
@@ -1832,6 +2045,7 @@ export async function listEppDeliveries(
       const result = await client.query(
         `SELECT d.id, d.employee_id, d.site_id, d.position_id, d.delivered_at,
                 d.status::text, d.device_id, d.emo_acknowledged,
+                d.worker_accepted_at, d.worker_acceptance_method,
                 trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
                 e.document_number,
                 s.name AS site_name,

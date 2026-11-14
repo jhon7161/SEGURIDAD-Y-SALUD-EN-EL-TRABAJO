@@ -14,6 +14,7 @@ import {
 const template = getStandardMatrixTemplate('3.2.2');
 
 export function Standard322(props: StandardComponentProps) {
+  const canManage = props.canManage && props.workspace.can_edit;
   const { data } = useGetSstManagementRecordsQuery({
     record_type: 'atel',
     standard_code: '3.2.2',
@@ -38,7 +39,12 @@ export function Standard322(props: StandardComponentProps) {
     <StandardMatrixRecord
       {...props}
       template={template}
-      headerContent={<AtelInvestigationsPanel standardCode="3.2.2" />}
+      headerContent={
+        <AtelInvestigationsPanel
+          standardCode="3.2.2"
+          canManage={canManage}
+        />
+      }
       seedRows={seedRows}
       seedLabel="las investigaciones AT/EL cargadas"
     />

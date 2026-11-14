@@ -11,13 +11,17 @@ import {
   useGetLegalContractTypesQuery,
   useGetMyEmployeeProfileQuery,
   useGetMySstResponsibilitiesQuery,
+  useGetSstStandardWorkspaceQuery,
   useUpdateLegalContractMutation,
   type EmployeeContractRecord,
   type EmployeeProfileRequirement,
+  type SstMatrixRow,
   type StabilityCase,
   type StabilityCaseStatus,
 } from '../api/tenantApi';
 import { OpenFileButton } from './OpenFileButton';
+import { SstCommunicationSection } from './SstCommunicationSection';
+import { TrainingProgramCards } from './TrainingProgramCards';
 import { RESPONSIBILITY_AUDIENCE_LABELS } from './sst/responsibilityAudiences';
 import { STANDARD_DEFINITIONS } from './sst/standardDefinitions.generated';
 import { EmployeeProfilePhoto } from './EmployeeProfilePhoto';
@@ -179,6 +183,15 @@ export function EmployeeProfileView({
   const myResponsibilitiesQuery = useGetMySstResponsibilitiesQuery(undefined, {
     skip: Boolean(employeeId),
   });
+  const trainingQuery = useGetSstStandardWorkspaceQuery(
+    { code: '1.2.1', year: new Date().getFullYear() },
+    { skip: Boolean(employeeId) },
+  );
+  const trainingRows = Array.isArray(
+    trainingQuery.data?.record?.payload.matrix_rows,
+  )
+    ? (trainingQuery.data.record.payload.matrix_rows as SstMatrixRow[])
+    : [];
   const managerQuery = useGetEmployeeProfileQuery(employeeId ?? '', {
     skip: !employeeId,
   });
@@ -439,6 +452,40 @@ export function EmployeeProfileView({
           documentos en este momento.
         </p>
       )}
+
+      {!employeeId && (
+        <section
+          className="form-section training-program-section"
+          aria-labelledby="my-training-program-title"
+        >
+          <div className="form-section-heading">
+            <div>
+              <span className="eyebrow">SG-SST · Estándar 1.2.1</span>
+              <h2 id="my-training-program-title">
+                Programa de capacitación de promoción y prevención
+              </h2>
+              <p>
+                Actividades programadas por la empresa con su fecha designada,
+                público y responsable. Consulta el programa vigente y sus
+                soportes.
+              </p>
+            </div>
+          </div>
+          {trainingQuery.isLoading && (
+            <p className="table-secondary">Cargando programa de capacitación…</p>
+          )}
+          {trainingQuery.isError && (
+            <p className="alert alert--error" role="alert">
+              No se pudo cargar el programa de capacitación.
+            </p>
+          )}
+          {!trainingQuery.isLoading && !trainingQuery.isError && (
+            <TrainingProgramCards rows={trainingRows} />
+          )}
+        </section>
+      )}
+
+      {!employeeId && <SstCommunicationSection />}
 
       {!employeeId && (
         <section

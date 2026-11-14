@@ -609,6 +609,8 @@ export interface EppDeliveryReceipt {
   receipt_json: Record<string, unknown>;
   receipt_html: string | null;
   signed_at?: string;
+  worker_accepted_at?: string | null;
+  worker_acceptance_method?: string | null;
 }
 
 export interface EppDelivery {
@@ -626,6 +628,8 @@ export interface EppDelivery {
   receipt_number: string | null;
   receipt_hash: string | null;
   item_count: number;
+  worker_accepted_at: string | null;
+  worker_acceptance_method: string | null;
 }
 
 export interface CreateEppCatalogInput {
@@ -713,13 +717,34 @@ export interface CreatePurchaseRequestInput {
   items: Array<{ epp_id: string; quantity: number; unit_cost: number }>;
 }
 
+export interface EppWorkerAcceptance {
+  method: 'password' | 'biometric';
+  identifier?: string;
+  password?: string;
+  biometric_verification_id?: string | null;
+}
+
+export interface VerifyEppWorkerAcceptanceInput {
+  employee_id: string;
+  identifier: string;
+  password: string;
+}
+
+export interface VerifyEppWorkerAcceptanceResponse {
+  employee_id: string;
+  employee_name: string;
+  document_number: string;
+  method: 'password';
+}
+
 export interface CreateEppDeliveryInput {
   idempotency_key: string;
   employee_id: string;
   site_id: string;
   area_id?: string | null;
   position_id?: string | null;
-  biometric_verification_id: string;
+  biometric_verification_id?: string | null;
+  worker_acceptance?: EppWorkerAcceptance;
   device_id?: string | null;
   app_version?: string | null;
   emo_acknowledged?: boolean;
@@ -1244,6 +1269,10 @@ export interface InductionCertificate {
   id: string;
   employee_id: string;
   employee_name: string;
+  document_number: string | null;
+  position_name: string | null;
+  area_name: string | null;
+  site_name: string | null;
   course_id: string;
   course_title: string;
   kind: InductionKind;
@@ -1252,6 +1281,51 @@ export interface InductionCertificate {
   issued_at: string;
   expires_at: string | null;
   file_path: string | null;
+}
+
+export type SstCommunicationChannelKind =
+  | 'email'
+  | 'whatsapp'
+  | 'phone'
+  | 'internal'
+  | 'other';
+
+export interface SstCommunicationChannel {
+  id: string;
+  kind: SstCommunicationChannelKind;
+  label: string;
+  value: string;
+  description: string | null;
+  is_default: boolean;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export type SstCommunicationReportStatus =
+  | 'open'
+  | 'in_progress'
+  | 'closed';
+
+export interface SstCommunicationReport {
+  id: string;
+  channel_id: string | null;
+  channel_label: string | null;
+  channel_kind: SstCommunicationChannelKind | null;
+  employee_id: string;
+  employee_name: string;
+  document_number: string | null;
+  site_id: string | null;
+  site_name: string | null;
+  subject: string;
+  description: string;
+  status: SstCommunicationReportStatus;
+  response: string | null;
+  created_at: string;
+  updated_at: string;
+  responded_at: string | null;
+  closed_at: string | null;
 }
 
 export interface InductionAttemptResult {
@@ -4087,6 +4161,133 @@ export interface SstManagementRecord {
   updated_at: string;
 }
 
+export type SstEquipmentStatus = 'active' | 'in_maintenance' | 'retired';
+
+export type SstEquipmentRiskFactor =
+  | 'vibration'
+  | 'lighting'
+  | 'radiation'
+  | 'temperature'
+  | 'noise'
+  | 'electrical'
+  | 'mechanical'
+  | 'chemical'
+  | 'biological'
+  | 'ergonomic'
+  | 'other';
+
+export type SstEquipmentEventKind =
+  | 'inspection'
+  | 'maintenance'
+  | 'movement'
+  | 'retirement';
+
+export interface SstEquipment {
+  id: string;
+  name: string;
+  code: string | null;
+  category: string | null;
+  brand: string | null;
+  model: string | null;
+  serial_number: string | null;
+  location_detail: string | null;
+  acquisition_date: string | null;
+  useful_life_years: number | null;
+  status: SstEquipmentStatus;
+  risk_level: string | null;
+  risk_factors: SstEquipmentRiskFactor[];
+  other_risks: string | null;
+  technical_sheet_path: string | null;
+  technical_sheet_name: string | null;
+  notes: string | null;
+  site_id: string | null;
+  site_name: string | null;
+  area_id: string | null;
+  area_name: string | null;
+  retired_at: string | null;
+  retirement_reason: string | null;
+  created_at: string;
+  updated_at: string;
+  inspection_count: number;
+  last_inspection_at: string | null;
+  next_inspection_at: string | null;
+  maintenance_count: number;
+  last_maintenance_at: string | null;
+  next_maintenance_at: string | null;
+}
+
+export interface SstEquipmentEvent {
+  id: string;
+  equipment_id: string;
+  equipment_name: string;
+  kind: SstEquipmentEventKind;
+  event_date: string;
+  next_date: string | null;
+  result: string | null;
+  inspector_name: string | null;
+  provider: string | null;
+  cost: number | null;
+  findings: string | null;
+  actions: string | null;
+  from_site_id: string | null;
+  from_area_id: string | null;
+  to_site_id: string | null;
+  to_area_id: string | null;
+  from_site_name: string | null;
+  from_area_name: string | null;
+  to_site_name: string | null;
+  to_area_name: string | null;
+  evidence_path: string | null;
+  evidence_name: string | null;
+  metadata: Record<string, unknown>;
+  site_name: string | null;
+  area_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateSstEquipmentInput {
+  site_id?: string | null;
+  area_id?: string | null;
+  name: string;
+  code?: string | null;
+  category?: string | null;
+  brand?: string | null;
+  model?: string | null;
+  serial_number?: string | null;
+  location_detail?: string | null;
+  acquisition_date?: string | null;
+  useful_life_years?: number | null;
+  status?: SstEquipmentStatus;
+  risk_level?: string | null;
+  risk_factors?: SstEquipmentRiskFactor[];
+  other_risks?: string | null;
+  technical_sheet_path?: string | null;
+  technical_sheet_name?: string | null;
+  notes?: string | null;
+  retired_at?: string | null;
+  retirement_reason?: string | null;
+}
+
+export interface CreateSstEquipmentEventInput {
+  kind: SstEquipmentEventKind;
+  event_date?: string;
+  next_date?: string | null;
+  result?: string | null;
+  inspector_name?: string | null;
+  provider?: string | null;
+  cost?: number | null;
+  findings?: string | null;
+  actions?: string | null;
+  from_site_id?: string | null;
+  from_area_id?: string | null;
+  to_site_id?: string | null;
+  to_area_id?: string | null;
+  evidence_path?: string | null;
+  evidence_name?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
 export interface SstMonthlyWorkHours {
   month: string;
   total_hours: number;
@@ -4351,6 +4552,7 @@ export const tenantApi = createApi({
     'PlantNeeds',
     'Compliance',
     'Induction',
+    'SstCommunication',
     'Shifts',
     'ContractTypes',
     'LegalContracts',
@@ -4368,6 +4570,7 @@ export const tenantApi = createApi({
     'SstSelfAssessment',
     'SstStandards',
     'SstManagement',
+    'SstEquipment',
     'StandardWorkspace',
     'SstAudits',
     'SstMatrices',
@@ -5213,6 +5416,78 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: ['SstManagement', 'SstSelfAssessment'],
     }),
+    getSstEquipment: builder.query<
+      { items: SstEquipment[] },
+      {
+        search?: string;
+        site_id?: string;
+        area_id?: string;
+        status?: SstEquipmentStatus;
+      } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/equipment',
+        params: args ?? {},
+      }),
+      providesTags: ['SstEquipment'],
+    }),
+    createSstEquipment: builder.mutation<
+      { id: string },
+      CreateSstEquipmentInput
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/equipment',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstEquipment', 'SstSelfAssessment'],
+    }),
+    updateSstEquipment: builder.mutation<
+      { id: string },
+      { id: string; body: Partial<CreateSstEquipmentInput> }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/sst/equipment/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['SstEquipment', 'SstSelfAssessment'],
+    }),
+    getSstEquipmentEvents: builder.query<
+      { items: SstEquipmentEvent[] },
+      {
+        equipment_id?: string;
+        kind?: SstEquipmentEventKind;
+        limit?: number;
+      } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/equipment/events',
+        params: args ?? {},
+      }),
+      providesTags: ['SstEquipment'],
+    }),
+    createSstEquipmentEvent: builder.mutation<
+      { id: string },
+      { equipmentId: string; body: CreateSstEquipmentEventInput }
+    >({
+      query: ({ equipmentId, body }) => ({
+        url: `/v1/tenant/sst/equipment/${equipmentId}/events`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstEquipment', 'SstSelfAssessment'],
+    }),
+    deleteSstEquipmentEvent: builder.mutation<
+      { ok: boolean },
+      { equipmentId: string; eventId: string }
+    >({
+      query: ({ equipmentId, eventId }) => ({
+        url: `/v1/tenant/sst/equipment/${equipmentId}/events/${eventId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['SstEquipment', 'SstSelfAssessment'],
+    }),
     getSstEconomicActivities: builder.query<
       {
         items: SstEconomicActivity[];
@@ -5593,6 +5868,106 @@ export const tenantApi = createApi({
     >({
       query: () => ({ url: '/v1/tenant/induction/my-certificates' }),
       providesTags: ['Induction'],
+    }),
+    getSstCommunicationChannels: builder.query<
+      { items: SstCommunicationChannel[] },
+      void
+    >({
+      query: () => ({ url: '/v1/tenant/sst/communication/channels' }),
+      providesTags: ['SstCommunication'],
+    }),
+    createSstCommunicationChannel: builder.mutation<
+      SstCommunicationChannel,
+      {
+        kind: SstCommunicationChannelKind;
+        label: string;
+        value: string;
+        description?: string | null;
+        sort_order?: number;
+      }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/communication/channels',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstCommunication'],
+    }),
+    updateSstCommunicationChannel: builder.mutation<
+      SstCommunicationChannel,
+      {
+        id: string;
+        kind?: SstCommunicationChannelKind;
+        label?: string;
+        value?: string;
+        description?: string | null;
+        sort_order?: number;
+        is_active?: boolean;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/v1/tenant/sst/communication/channels/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['SstCommunication'],
+    }),
+    deleteSstCommunicationChannel: builder.mutation<
+      { ok: boolean },
+      string
+    >({
+      query: (id) => ({
+        url: `/v1/tenant/sst/communication/channels/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['SstCommunication'],
+    }),
+    getMySstCommunicationReports: builder.query<
+      { items: SstCommunicationReport[] },
+      void
+    >({
+      query: () => ({ url: '/v1/tenant/sst/communication/my-reports' }),
+      providesTags: ['SstCommunication'],
+    }),
+    createSstCommunicationReport: builder.mutation<
+      SstCommunicationReport,
+      {
+        channel_id?: string | null;
+        subject: string;
+        description: string;
+      }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/communication/reports',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstCommunication'],
+    }),
+    getSstCommunicationReports: builder.query<
+      { items: SstCommunicationReport[] },
+      { status?: SstCommunicationReportStatus } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/communication/reports',
+        params: args ?? {},
+      }),
+      providesTags: ['SstCommunication'],
+    }),
+    updateSstCommunicationReport: builder.mutation<
+      SstCommunicationReport,
+      {
+        id: string;
+        status?: SstCommunicationReportStatus;
+        response?: string | null;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/v1/tenant/sst/communication/reports/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['SstCommunication'],
     }),
     getShifts: builder.query<
       ShiftBoardResponse,
@@ -7169,6 +7544,16 @@ export const tenantApi = createApi({
         body,
       }),
     }),
+    verifyEppWorkerAcceptance: builder.mutation<
+      VerifyEppWorkerAcceptanceResponse,
+      VerifyEppWorkerAcceptanceInput
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/epp/worker-acceptance/verify',
+        method: 'POST',
+        body,
+      }),
+    }),
     createEppDelivery: builder.mutation<
       EppDeliveryReceipt,
       CreateEppDeliveryInput
@@ -7446,6 +7831,12 @@ export const {
   useCreateSstManagementRecordMutation,
   useUpdateSstManagementRecordMutation,
   useDeleteSstManagementRecordMutation,
+  useGetSstEquipmentQuery,
+  useCreateSstEquipmentMutation,
+  useUpdateSstEquipmentMutation,
+  useGetSstEquipmentEventsQuery,
+  useCreateSstEquipmentEventMutation,
+  useDeleteSstEquipmentEventMutation,
   useGetCommitteesQuery,
   useCreateCommitteeMutation,
   useOpenCommitteeNominationsMutation,
@@ -7467,6 +7858,14 @@ export const {
   useGetMyInductionCoursesQuery,
   useSubmitInductionAttemptMutation,
   useGetMyInductionCertificatesQuery,
+  useGetSstCommunicationChannelsQuery,
+  useCreateSstCommunicationChannelMutation,
+  useUpdateSstCommunicationChannelMutation,
+  useDeleteSstCommunicationChannelMutation,
+  useGetMySstCommunicationReportsQuery,
+  useCreateSstCommunicationReportMutation,
+  useGetSstCommunicationReportsQuery,
+  useUpdateSstCommunicationReportMutation,
   useUpdateAffiliationMutation,
   useTerminateAffiliationMutation,
   useGetComplianceQuery,
@@ -7632,6 +8031,7 @@ export const {
   useGetEppDeliveryContextQuery,
   useSearchEppWorkersQuery,
   useIdentifyEppBiometricMutation,
+  useVerifyEppWorkerAcceptanceMutation,
   useCreateEppDeliveryMutation,
   useGetEppDeliveriesQuery,
   useGetEppReceiptQuery,

@@ -1,3 +1,6 @@
+import type { SstMatrixColumn, SstMatrixRow } from '../../api/tenantApi';
+import { newMatrixRowId } from './matrices/matrixUtils';
+
 type ExampleRow = Record<string, string | number | null>;
 
 const MONTHS_2026 = [
@@ -2436,3 +2439,483 @@ export const STANDARD_EXAMPLE_ROWS: Record<string, ExampleRow[]> = {
     },
   ],
 };
+
+export interface ExampleCompanyType {
+  id: string;
+  label: string;
+  description: string;
+  areas: string[];
+  hazards: string[];
+  roles: string[];
+  epp: string[];
+  activities: string[];
+  audience: string;
+}
+
+export const EXAMPLE_COMPANY_TYPES: ExampleCompanyType[] = [
+  {
+    id: 'salud',
+    label: 'Clínica y salud',
+    description:
+      'IPS, clínicas, laboratorios y consultorios con exposición biológica y atención de pacientes.',
+    areas: ['Urgencias', 'Hospitalización', 'Laboratorio clínico', 'Quirófano'],
+    hazards: [
+      'Riesgo biológico',
+      'Riesgo químico',
+      'Riesgo ergonómico',
+      'Riesgo psicosocial',
+    ],
+    roles: ['Coordinador SST', 'Jefe de enfermería', 'Médico laboral'],
+    epp: [
+      'Guantes de nitrilo',
+      'Tapabocas N95',
+      'Bata antifluido',
+      'Protección ocular',
+    ],
+    activities: [
+      'Atención de pacientes',
+      'Toma de muestras',
+      'Esterilización de instrumental',
+      'Administración de medicamentos',
+    ],
+    audience: 'Personal asistencial, administrativo y contratistas',
+  },
+  {
+    id: 'manufactura',
+    label: 'Manufactura e industria',
+    description:
+      'Plantas de producción, talleres y bodegas con maquinaria, ruido y riesgos químicos.',
+    areas: [
+      'Planta de producción',
+      'Bodega de materias primas',
+      'Taller de mantenimiento',
+      'Laboratorio de calidad',
+    ],
+    hazards: [
+      'Ruido',
+      'Vibración',
+      'Riesgo químico',
+      'Atrapamiento por maquinaria',
+      'Riesgo ergonómico',
+    ],
+    roles: [
+      'Jefe de producción',
+      'Coordinador SST',
+      'Supervisor de planta',
+    ],
+    epp: [
+      'Protección auditiva',
+      'Guantes industriales',
+      'Gafas de seguridad',
+      'Calzado de seguridad',
+    ],
+    activities: [
+      'Operación de maquinaria',
+      'Mantenimiento preventivo',
+      'Inspección de producto',
+      'Almacenamiento de materiales',
+    ],
+    audience: 'Operarios, técnicos y contratistas de planta',
+  },
+  {
+    id: 'construccion',
+    label: 'Construcción y obra',
+    description:
+      'Obras civiles, excavaciones, alturas y subcontratistas con riesgos críticos.',
+    areas: [
+      'Frente de excavación',
+      'Estructura en altura',
+      'Zona de izaje',
+      'Campamento de obra',
+    ],
+    hazards: [
+      'Caída de alturas',
+      'Atrapamiento',
+      'Polvo de sílice',
+      'Ruido',
+      'Riesgo eléctrico',
+    ],
+    roles: [
+      'Director de obra',
+      'Residente SST',
+      'Maestro de obra',
+      'Supervisor de seguridad',
+    ],
+    epp: [
+      'Arnés de seguridad',
+      'Casco de seguridad',
+      'Botas de seguridad',
+      'Protección respiratoria',
+    ],
+    activities: [
+      'Excavación',
+      'Fundición de estructura',
+      'Izaje de cargas',
+      'Trabajo en alturas',
+    ],
+    audience: 'Personal de obra y subcontratistas',
+  },
+  {
+    id: 'comercio',
+    label: 'Comercio y retail',
+    description:
+      'Tiendas, supermercados y bodegas con atención al público y manipulación de mercancía.',
+    areas: [
+      'Sala de ventas',
+      'Bodega de almacenamiento',
+      'Caja y atención al público',
+      'Parqueadero',
+    ],
+    hazards: [
+      'Manipulación manual de cargas',
+      'Riesgo ergonómico',
+      'Caídas al mismo nivel',
+      'Amenaza y riesgo público',
+    ],
+    roles: [
+      'Jefe de tienda',
+      'Coordinador SST',
+      'Supervisor de bodega',
+    ],
+    epp: ['Calzado antideslizante', 'Guantes de carga', 'Rodilleras'],
+    activities: [
+      'Atención al cliente',
+      'Reposición de mercancía',
+      'Carga y descarga',
+      'Toma de inventario',
+    ],
+    audience: 'Personal de ventas, bodega y administración',
+  },
+  {
+    id: 'servicios',
+    label: 'Servicios y oficinas',
+    description:
+      'Empresas administrativas, consultorías y oficinas con riesgos ergonómicos y psicosociales.',
+    areas: ['Oficinas', 'Recepción', 'Sala de reuniones', 'Archivo'],
+    hazards: [
+      'Riesgo ergonómico',
+      'Riesgo psicosocial',
+      'Caídas al mismo nivel',
+      'Iluminación inadecuada',
+    ],
+    roles: [
+      'Gerente administrativo',
+      'Coordinador SST',
+      'Jefe de talento humano',
+    ],
+    epp: ['Soporte ergonómico', 'Pausas activas', 'Calzado cómodo'],
+    activities: [
+      'Trabajo administrativo',
+      'Atención de usuarios',
+      'Gestión documental',
+      'Reuniones de equipo',
+    ],
+    audience: 'Personal administrativo y profesional',
+  },
+  {
+    id: 'transporte',
+    label: 'Transporte y logística',
+    description:
+      'Flotas, rutas, patios y bodegas con riesgo de tránsito y manipulación de cargas.',
+    areas: [
+      'Patio de maniobras',
+      'Bodega de distribución',
+      'Ruta nacional',
+      'Taller de flota',
+    ],
+    hazards: [
+      'Accidente de tránsito',
+      'Manipulación de cargas',
+      'Ruido',
+      'Fatiga y jornadas extendidas',
+    ],
+    roles: [
+      'Gerente de operaciones',
+      'Coordinador SST',
+      'Supervisor de flota',
+    ],
+    epp: [
+      'Chaleco reflectivo',
+      'Calzado de seguridad',
+      'Guantes de carga',
+      'Protección solar',
+    ],
+    activities: [
+      'Conducción de vehículos',
+      'Cargue y descargue',
+      'Mantenimiento de flota',
+      'Control de rutas',
+    ],
+    audience: 'Conductores, auxiliares de bodega y operaciones',
+  },
+  {
+    id: 'educacion',
+    label: 'Educación',
+    description:
+      'Colegios, universidades y centros de formación con aulas, laboratorios y actividades deportivas.',
+    areas: ['Aulas', 'Laboratorios', 'Biblioteca', 'Zonas comunes'],
+    hazards: [
+      'Riesgo ergonómico',
+      'Riesgo psicosocial',
+      'Riesgo químico en laboratorios',
+      'Emergencias y evacuación',
+    ],
+    roles: [
+      'Rector o director',
+      'Coordinador SST',
+      'Docente líder de área',
+    ],
+    epp: ['Protección ocular', 'Guantes de laboratorio', 'Bata'],
+    activities: [
+      'Docencia',
+      'Prácticas de laboratorio',
+      'Actividades deportivas',
+      'Gestión administrativa',
+    ],
+    audience: 'Docentes, estudiantes y personal administrativo',
+  },
+  {
+    id: 'agro',
+    label: 'Agroindustria',
+    description:
+      'Cultivos, plantas de empaque y campo con maquinaria, agroquímicos y riesgo biológico.',
+    areas: [
+      'Cultivo o finca',
+      'Planta de empaque',
+      'Bodega de insumos',
+      'Taller de campo',
+    ],
+    hazards: [
+      'Riesgo químico por agroquímicos',
+      'Maquinaria agrícola',
+      'Riesgo ergonómico',
+      'Riesgo biológico',
+    ],
+    roles: [
+      'Gerente de finca',
+      'Coordinador SST',
+      'Supervisor de campo',
+    ],
+    epp: [
+      'Overol',
+      'Guantes',
+      'Protección respiratoria',
+      'Botas de campo',
+    ],
+    activities: [
+      'Siembra',
+      'Cosecha',
+      'Aplicación de insumos',
+      'Empaque y despacho',
+    ],
+    audience: 'Trabajadores de campo y planta de empaque',
+  },
+  {
+    id: 'hoteleria',
+    label: 'Hotelería y alimentos',
+    description:
+      'Hoteles, restaurantes y cocinas con quemaduras, cortes, químicos y atención de huéspedes.',
+    areas: ['Cocina', 'Restaurante', 'Habitaciones', 'Lavandería'],
+    hazards: [
+      'Quemaduras',
+      'Cortes con objetos',
+      'Riesgo ergonómico',
+      'Riesgo químico por limpieza',
+    ],
+    roles: [
+      'Gerente de hotel',
+      'Chef de cocina',
+      'Coordinador SST',
+    ],
+    epp: [
+      'Guantes térmicos',
+      'Delantal',
+      'Calzado antideslizante',
+      'Protección ocular',
+    ],
+    activities: [
+      'Preparación de alimentos',
+      'Servicio de mesas',
+      'Aseo de habitaciones',
+      'Lavandería',
+    ],
+    audience: 'Personal de cocina, servicio, aseo y recepción',
+  },
+  {
+    id: 'energia',
+    label: 'Energía y minería',
+    description:
+      'Subestaciones, minas y plantas con riesgo eléctrico, alturas, polvo y maquinaria pesada.',
+    areas: [
+      'Subestación eléctrica',
+      'Frente de mina',
+      'Planta de proceso',
+      'Taller de equipos',
+    ],
+    hazards: [
+      'Riesgo eléctrico',
+      'Caída de alturas',
+      'Polvo mineral',
+      'Ruido',
+      'Atrapamiento',
+    ],
+    roles: [
+      'Gerente de operaciones',
+      'Coordinador SST',
+      'Supervisor eléctrico',
+      'Supervisor de mina',
+    ],
+    epp: [
+      'Casco dieléctrico',
+      'Guantes dieléctricos',
+      'Arnés de seguridad',
+      'Protección respiratoria',
+    ],
+    activities: [
+      'Operación de equipos',
+      'Mantenimiento eléctrico',
+      'Izaje de cargas',
+      'Voladura y excavación',
+    ],
+    audience: 'Operadores, técnicos y contratistas',
+  },
+];
+
+export interface StandardExampleOption {
+  id: string;
+  companyTypeId: string;
+  companyTypeLabel: string;
+  title: string;
+  description: string;
+  rows: SstMatrixRow[];
+}
+
+const AREA_KEYS = ['area', 'area_name', 'site', 'site_name'];
+const HAZARD_KEYS = [
+  'hazard',
+  'risk',
+  'risk_type',
+  'factor',
+  'agent',
+  'danger',
+];
+const ROLE_KEYS = [
+  'responsible',
+  'responsible_name',
+  'facilitator',
+  'inspector_name',
+  'evaluator',
+  'auditor',
+];
+const EPP_KEYS = ['epp', 'ppe'];
+const CONTEXT_KEYS = ['analysis', 'topics', 'objective', 'description'];
+
+function isTextColumn(
+  columns: SstMatrixColumn[],
+  key: string,
+): boolean {
+  const column = columns.find((item) => item.key === key);
+  return !column || column.type === 'text' || column.type === 'textarea';
+}
+
+function sectorizeRow(
+  row: SstMatrixRow,
+  company: ExampleCompanyType,
+  area: string,
+  rowIndex: number,
+  variant: number,
+  columns: SstMatrixColumn[],
+): SstMatrixRow {
+  const cells = { ...row.cells };
+  const pick = (values: string[], offset: number): string =>
+    values[(rowIndex + variant + offset) % values.length] ?? '';
+
+  for (const key of AREA_KEYS) {
+    if (key in cells && isTextColumn(columns, key)) cells[key] = area;
+  }
+  for (const key of HAZARD_KEYS) {
+    if (key in cells && isTextColumn(columns, key)) {
+      cells[key] = pick(company.hazards, 1);
+    }
+  }
+  for (const key of ROLE_KEYS) {
+    if (key in cells && isTextColumn(columns, key)) {
+      cells[key] = pick(company.roles, 2);
+    }
+  }
+  for (const key of EPP_KEYS) {
+    if (key in cells && isTextColumn(columns, key)) {
+      cells[key] = pick(company.epp, 3);
+    }
+  }
+  if ('audience' in cells && isTextColumn(columns, 'audience')) {
+    cells.audience = company.audience;
+  }
+  if (
+    'activity' in cells &&
+    isTextColumn(columns, 'activity') &&
+    (cells.activity === null ||
+      cells.activity === undefined ||
+      cells.activity === '')
+  ) {
+    cells.activity = `${pick(company.activities, 0)} en ${area}`;
+  }
+  for (const key of CONTEXT_KEYS) {
+    const value = cells[key];
+    if (
+      isTextColumn(columns, key) &&
+      typeof value === 'string' &&
+      value.trim()
+    ) {
+      cells[key] = `${value} · Contexto: ${company.label}, ${area}.`;
+    }
+  }
+  return {
+    ...row,
+    id: newMatrixRowId(),
+    cells,
+    source_ref: null,
+    attachment: null,
+  };
+}
+
+export function buildStandardExampleOptions(
+  code: string,
+  baseRows: SstMatrixRow[],
+  columns: SstMatrixColumn[] = [],
+): StandardExampleOption[] {
+  const options: StandardExampleOption[] = [
+    {
+      id: `${code}-general`,
+      companyTypeId: 'general',
+      companyTypeLabel: 'General',
+      title: 'Ejemplo general',
+      description:
+        'Ejemplo base del estándar, sin adaptación sectorial. Sirve para cualquier empresa.',
+      rows: baseRows.map((row) => ({
+        ...row,
+        id: newMatrixRowId(),
+        cells: { ...row.cells },
+        source_ref: null,
+        attachment: null,
+      })),
+    },
+  ];
+
+  for (const company of EXAMPLE_COMPANY_TYPES) {
+    company.areas.slice(0, 2).forEach((area, variant) => {
+      options.push({
+        id: `${code}-${company.id}-${variant}`,
+        companyTypeId: company.id,
+        companyTypeLabel: company.label,
+        title: `${company.label} · ${area}`,
+        description: `${company.description} Área de referencia: ${area}.`,
+        rows: baseRows.map((row, rowIndex) =>
+          sectorizeRow(row, company, area, rowIndex, variant, columns),
+        ),
+      });
+    });
+  }
+
+  return options;
+}

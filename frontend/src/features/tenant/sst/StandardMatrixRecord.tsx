@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Alert } from '../../../components/Alert';
 import type {
   SstMatrixColumn,
@@ -9,7 +16,9 @@ import { MatrixColumnDialog } from './matrices/MatrixColumnDialog';
 import { downloadMatrixCsv } from './matrices/matrixUtils';
 import type { StandardComponentProps } from './standardComponentTypes';
 import type { StandardMatrixTemplate } from './standardMatrixTemplates';
+import { buildStandardExampleOptions } from './standardExampleCatalog';
 import { templateRows } from './standardMatrixTemplates';
+import { StandardExampleManager } from './StandardExampleManager';
 import { StandardSupportPanels } from './StandardSupportPanels';
 import { useStandardEvidenceUpload } from './useStandardEvidenceUpload';
 import { useStandardRecordForm } from './useStandardRecordForm';
@@ -19,15 +28,30 @@ interface StandardMatrixHeaderState {
   rows: SstMatrixRow[];
 }
 
+export interface StandardMatrixExtraContext {
+  columns: SstMatrixColumn[];
+  rows: SstMatrixRow[];
+  canEdit: boolean;
+  form: ReturnType<typeof useStandardRecordForm>;
+  saveMatrix: (
+    complete: boolean,
+    extraPayload?: Record<string, unknown>,
+    successMessage?: string | null,
+  ) => Promise<boolean>;
+}
+
 interface StandardMatrixRecordProps extends StandardComponentProps {
   template: StandardMatrixTemplate;
   headerContent?:
     | ReactNode
     | ((state: StandardMatrixHeaderState) => ReactNode);
   footerContent?: ReactNode;
+  renderExtraContent?: (context: StandardMatrixExtraContext) => ReactNode;
   renderRowActions?: (row: SstMatrixRow, rowIndex: number) => ReactNode;
   seedRows?: SstMatrixRow[];
   seedLabel?: string;
+  syncRows?: SstMatrixRow[];
+  syncLabel?: string;
 }
 
 function matrixFromPayload(
@@ -52,9 +76,12 @@ export function StandardMatrixRecord({
   template,
   headerContent,
   footerContent,
+  renderExtraContent,
   renderRowActions,
   seedRows,
   seedLabel,
+  syncRows,
+  syncLabel,
 }: StandardMatrixRecordProps) {
   const form = useStandardRecordForm(workspace, onChanged);
   const { uploadPdf } = useStandardEvidenceUpload();
@@ -73,8 +100,19 @@ export function StandardMatrixRecord({
   );
   const lastLoaded = useRef<string | null>(null);
   const seeded = useRef(false);
+  const previousSyncRefs = useRef<Set<string>>(new Set());
+  const dismissedSyncRefs = useRef<Set<string>>(new Set());
   const canEdit = canManage && workspace.can_edit;
   const seedSourceLabel = seedLabel ?? 'la información existente';
+  const exampleOptions = useMemo(
+    () =>
+      buildStandardExampleOptions(
+        template.code,
+        templateRows(template),
+        template.columns,
+      ),
+    [template],
+  );
 
   useEffect(() => {
     const key = workspace.record?.updated_at ?? 'new';
@@ -100,6 +138,33 @@ export function StandardMatrixRecord({
     );
   }, [canEdit, rows.length, seedRows, seedSourceLabel]);
 
+  useEffect(() => {
+    const currentRefs = new Set(
+      rows
+        .map((row) => row.source_ref)
+        .filter((value): value is string => Boolean(value)),
+    );
+    for (const ref of previousSyncRefs.current) {
+      if (!currentRefs.has(ref)) dismissedSyncRefs.current.add(ref);
+    }
+    previousSyncRefs.current = currentRefs;
+
+    if (!canEdit || !syncRows?.length) return;
+    const missing = syncRows.filter((row) => {
+      if (!row.source_ref) return false;
+      return (
+        !currentRefs.has(row.source_ref) &&
+        !dismissedSyncRefs.current.has(row.source_ref)
+      );
+    });
+    if (missing.length === 0) return;
+    setRows((current) => [...current, ...missing]);
+    setDirty(true);
+    setNotice(
+      `Se agregaron ${missing.length} registro(s) nuevo(s) desde ${syncLabel ?? 'las inspecciones'}. Revisa y guarda el avance.`,
+    );
+  }, [canEdit, rows, syncLabel, syncRows]);
+
   function loadSeedRows() {
     if (!seedRows?.length) return;
     setRows(seedRows);
@@ -119,13 +184,10 @@ export function StandardMatrixRecord({
     [],
   );
 
-  function loadExample() {
-    const examples = templateRows(template);
-    setRows(examples);
+  function applyExampleRows(nextRows: SstMatrixRow[], message: string) {
+    setRows(nextRows);
     setDirty(true);
-    setNotice(
-      `Ejemplo completo cargado: ${examples.length} fila(s) con las actividades y opciones del estándar. Ajusta los datos a la empresa.`,
-    );
+    setNotice(message);
   }
 
   function saveColumn(column: SstMatrixColumn) {
@@ -162,7 +224,11 @@ export function StandardMatrixRecord({
     [uploadPdf],
   );
 
-  async function save(complete: boolean) {
+  async function saveMatrix(
+    complete: boolean,
+    extraPayload: Record<string, unknown> = {},
+    successMessage?: string | null,
+  ): Promise<boolean> {
     setError(null);
     setNotice(null);
     const rowsWithData = rows.filter((row) =>
@@ -172,12 +238,13 @@ export function StandardMatrixRecord({
     );
     if (complete && rowsWithData.length === 0) {
       setError('Agrega al menos una fila con datos antes de marcar completo.');
-      return;
+      return false;
     }
     try {
       await form.saveRecord({
         payload: {
           ...form.payload,
+          ...extraPayload,
           matrix_columns: columns,
           matrix_rows: rows,
           matrix_summary: `${rowsWithData.length} fila(s) en la matriz de ${template.title}.`,
@@ -185,13 +252,18 @@ export function StandardMatrixRecord({
         status: complete ? 'complete' : 'in_progress',
       });
       setDirty(false);
-      setNotice(
-        complete
-          ? 'Matriz guardada como completa.'
-          : 'Avance de la matriz guardado.',
-      );
+      if (successMessage !== null) {
+        setNotice(
+          successMessage ??
+            (complete
+              ? 'Matriz guardada como completa.'
+              : 'Avance de la matriz guardado.'),
+        );
+      }
+      return true;
     } catch {
       // El hook conserva el mensaje del API.
+      return false;
     }
   }
 
@@ -233,6 +305,13 @@ export function StandardMatrixRecord({
           </Alert>
         )}
 
+        <StandardExampleManager
+          options={exampleOptions}
+          rows={rows}
+          canEdit={canEdit}
+          onChange={applyExampleRows}
+        />
+
         <div className="standard-matrix-toolbar">
           <div className="row-actions">
             {canEdit && seedRows && seedRows.length > 0 && (
@@ -242,15 +321,6 @@ export function StandardMatrixRecord({
                 onClick={loadSeedRows}
               >
                 Cargar desde {seedSourceLabel}
-              </button>
-            )}
-            {canEdit && (
-              <button
-                type="button"
-                className="button button--ghost button--small"
-                onClick={loadExample}
-              >
-                Cargar ejemplo
               </button>
             )}
             <button
@@ -271,7 +341,7 @@ export function StandardMatrixRecord({
                   type="button"
                   className="button button--ghost"
                   disabled={form.saving}
-                  onClick={() => void save(false)}
+                  onClick={() => void saveMatrix(false)}
                 >
                   Guardar avance
                 </button>
@@ -279,7 +349,7 @@ export function StandardMatrixRecord({
                   type="button"
                   className="button button--primary"
                   disabled={form.saving}
-                  onClick={() => void save(true)}
+                  onClick={() => void saveMatrix(true)}
                 >
                   Guardar como completo
                 </button>
@@ -304,6 +374,14 @@ export function StandardMatrixRecord({
           renderRowActions={renderRowActions}
           onUploadAttachment={canEdit ? uploadAttachment : undefined}
         />
+
+        {renderExtraContent?.({
+          columns,
+          rows,
+          canEdit,
+          form,
+          saveMatrix,
+        })}
 
         {footerContent}
       </section>

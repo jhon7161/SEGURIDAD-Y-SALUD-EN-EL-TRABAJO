@@ -12,8 +12,10 @@ import {
   downloadMatrixCsv,
   newMatrixRowId,
 } from '../matrices/matrixUtils';
+import { StandardExampleManager } from '../StandardExampleManager';
 import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
+import { buildStandardExampleOptions } from '../standardExampleCatalog';
 import { getStandardMatrixTemplate, templateRows } from '../standardMatrixTemplates';
 import { useStandardEvidenceUpload } from '../useStandardEvidenceUpload';
 import { useStandardRecordForm } from '../useStandardRecordForm';
@@ -106,14 +108,17 @@ export function Standard331Frequency({
     [],
   );
 
-  function loadExample() {
-    if (!template) return;
-    setRows(templateRows(template));
-    setDirty(true);
-    setNotice(
-      'Ejemplo completo cargado con los doce meses, metas y análisis. Ajusta los datos con la empresa.',
-    );
-  }
+  const exampleOptions = useMemo(
+    () =>
+      template
+        ? buildStandardExampleOptions(
+            template.code,
+            templateRows(template),
+            template.columns,
+          )
+        : [],
+    [template],
+  );
 
   function addMonthRow() {
     if (!monthlyHours && !indicator.yearHours) return;
@@ -533,17 +538,19 @@ export function Standard331Frequency({
         {annualPanel}
         {shiftPanel}
 
+        <StandardExampleManager
+          options={exampleOptions}
+          rows={rows}
+          canEdit={canEdit}
+          onChange={(nextRows, message) => {
+            setRows(nextRows);
+            setDirty(true);
+            setNotice(message);
+          }}
+        />
+
         <div className="standard-matrix-toolbar">
           <div className="row-actions">
-            {canEdit && (
-              <button
-                type="button"
-                className="button button--ghost button--small"
-                onClick={loadExample}
-              >
-                Cargar ejemplo
-              </button>
-            )}
             <button
               type="button"
               className="button button--ghost button--small"

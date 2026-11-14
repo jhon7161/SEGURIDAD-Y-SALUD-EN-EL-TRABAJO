@@ -46,7 +46,7 @@ function TrainingBoard({ rows }: { rows: SstMatrixRow[] }) {
       {rows.length === 0 ? (
         <p className="table-secondary">
           Aún no hay capacitaciones. Usa <strong>+ Fila</strong> en la matriz o
-          <strong> Cargar ejemplo</strong> para iniciar el programa.
+          <strong> Agregar ejemplo</strong> para iniciar el programa.
         </p>
       ) : (
         <div className="training-board">

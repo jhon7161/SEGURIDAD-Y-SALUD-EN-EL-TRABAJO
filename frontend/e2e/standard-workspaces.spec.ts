@@ -33,12 +33,13 @@ test('abre en registro y evidencias y deja la guía como opción', async ({
   await expect(
     page.getByRole('heading', { name: 'Capacitación del COPASST' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
+  await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
+  const exampleRows = page.locator('.flex-matrix__row--example');
   await expect(
-    page.locator('input[aria-label="Sesión"]').first(),
+    exampleRows.first().locator('input[aria-label="Sesión"]'),
   ).toHaveValue('Sesión 1');
   await expect(
-    page.locator('input[aria-label="Sesión"]'),
+    exampleRows.locator('input[aria-label="Sesión"]'),
   ).toHaveCount(5);
 
   await page.getByRole('tab', { name: 'Guía' }).click();
@@ -248,14 +249,17 @@ test('los estándares de matriz usan la hoja flexible con ejemplo', async ({
   await expect(
     page.getByRole('heading', { name: 'Matriz legal SST' }),
   ).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
+  await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
+  const exampleRows = page.locator('.flex-matrix__row--example');
   await expect(
-    page.locator('input[aria-label="Norma"]').first(),
+    exampleRows.locator('input[aria-label="Norma"]').first(),
   ).toHaveValue('Decreto 1072 de 2015');
   await expect(
-    page.locator('input[aria-label="Norma"]').nth(1),
+    exampleRows.locator('input[aria-label="Norma"]').nth(1),
   ).toHaveValue('Resolución 0312 de 2019');
-  await expect(page.locator('input[aria-label="Norma"]')).toHaveCount(9);
+  await expect(
+    exampleRows.locator('input[aria-label="Norma"]'),
+  ).toHaveCount(9);
   await expect(
     page.getByRole('columnheader', { name: /Requisito aplicable/ }),
   ).toBeVisible();
@@ -270,11 +274,14 @@ test('los comités usan integrantes del módulo y una matriz de actas', async ({
   await expect(
     page.getByRole('heading', { name: 'Actas y participación del COPASST' }),
   ).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
+  await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
+  const exampleRows = page.locator('.flex-matrix__row--example');
   await expect(
-    page.locator('input[aria-label="Acta"]').first(),
+    exampleRows.locator('input[aria-label="Acta"]').first(),
   ).toHaveValue('Acta 001-2026');
-  await expect(page.locator('input[aria-label="Acta"]')).toHaveCount(6);
+  await expect(
+    exampleRows.locator('input[aria-label="Acta"]'),
+  ).toHaveCount(6);
   await expect(
     page.getByRole('button', {
       name: 'Imprimir acta Acta 001-2026',
@@ -312,6 +319,27 @@ test('1.2.2 integra cursos, cuestionarios y certificados de inducción', async (
     }),
   ).toBeVisible();
   await page.getByLabel('Filtro').selectOption('reinduccion');
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('2.8.1 configura canales y recibe reportes internos', async ({ page }) => {
+  await page.goto('/app/sst/cumplimiento/estandares/2.8.1?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Canales de comunicación y auto reporte',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('tab', { name: /Canales/ })).toBeVisible();
+  await expect(
+    page.getByText('Canal SST · Reporta y protege').first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('tab', { name: /Reportes internos/ }),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: /Reportes internos/ }).click();
+  await expect(page.locator('.communication-reports')).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -354,8 +382,14 @@ test('3.1.4 y 3.1.6 muestran exámenes y restricciones desde EMO', async ({
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('IPS reportantes')).toBeVisible();
   await expect(page.getByText('Reporte por IPS')).toBeVisible();
-  await page.getByRole('link', { name: 'Ver restricciones' }).click();
-  await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/estandares\/3\.1\.6/);
+  await expect(
+    page.getByRole('link', { name: 'Abrir módulo EMO' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: 'Ver restricciones' }),
+  ).toHaveCount(0);
+
+  await page.goto('/app/sst/cumplimiento/estandares/3.1.6?tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -364,6 +398,12 @@ test('3.1.4 y 3.1.6 muestran exámenes y restricciones desde EMO', async ({
       .first(),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Recomendaciones activas')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Abrir módulo EMO' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: 'Ver evaluaciones médicas' }),
+  ).toHaveCount(0);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -475,12 +515,13 @@ test('3.2.1 registra eventos y filtra soportes FURAT y FUREL', async ({
       })
       .first(),
   ).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
+  await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
+  const exampleRows = page.locator('.flex-matrix__row--example');
   await expect(
-    page.locator('input[aria-label="Trabajador"]').first(),
+    exampleRows.locator('input[aria-label="Trabajador"]').first(),
   ).toHaveValue('Jorge Díaz');
   await expect(
-    page.locator('input[aria-label="Trabajador"]'),
+    exampleRows.locator('input[aria-label="Trabajador"]'),
   ).toHaveCount(6);
   await expect(
     page.getByRole('heading', { name: 'Soportes FURAT y FUREL' }),
@@ -515,12 +556,22 @@ test('3.2.1 y 3.2.2 muestran las investigaciones AT/EL cargadas por el usuario',
     'href',
     '/app/sst/mejora?type=atel&standard=3.2.2&new=1',
   );
+  await expect(
+    page.getByRole('columnheader', {
+      name: 'PDF investigación / lección aprendida',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByLabel(
+      /Cargar PDF de investigación o lección aprendida/,
+    ).first(),
+  ).toBeAttached();
   const download = page.waitForResponse(
     (response) =>
       response.url().includes('/v1/tenant/storage/download-url') &&
       response.request().method() === 'POST',
   );
-  await page.getByRole('button', { name: 'Abrir informe' }).first().click();
+  await page.getByRole('button', { name: 'Ver PDF' }).first().click();
   expect((await download).status()).toBe(200);
 
   await page.goto('/app/sst/cumplimiento/estandares/3.2.1?tab=registro');
@@ -529,6 +580,32 @@ test('3.2.1 y 3.2.2 muestran las investigaciones AT/EL cargadas por el usuario',
       name: 'Investigaciones cargadas por el usuario',
     }),
   ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('columnheader', {
+      name: 'PDF investigación / lección aprendida',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByLabel(
+      /Cargar PDF de investigación o lección aprendida/,
+    ).first(),
+  ).toBeAttached();
+  const atWithoutPdf = page
+    .locator('.atel-investigations tbody tr')
+    .filter({ hasText: 'AT-2026-0201' });
+  await atWithoutPdf
+    .getByLabel(/Cargar PDF de investigación o lección aprendida/)
+    .setInputFiles({
+      name: 'informe-investigacion-at-2026-0201.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF'),
+    });
+  await expect(
+    page.getByText(/PDF de investigación y lección aprendida cargado/),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    atWithoutPdf.getByRole('button', { name: 'Ver PDF' }),
+  ).toBeVisible();
   await expect(page.getByText(/AT-2026-0142/).first()).toBeVisible();
   await expect(
     page.getByText(/Se cargaron automáticamente \d+ fila\(s\) desde los soportes FURAT\/FUREL y las investigaciones AT\/EL/),
@@ -537,16 +614,20 @@ test('3.2.1 y 3.2.2 muestran las investigaciones AT/EL cargadas por el usuario',
 
   await page.goto('/app/sst/cumplimiento/estandares/7.1.3?tab=registro');
   await expect(
-    page.getByText(/Acciones alimentadas por las investigaciones AT\/EL/),
+    page.getByRole('heading', {
+      name: 'Acciones preventivas y correctivas',
+      level: 3,
+    }),
   ).toBeVisible({ timeout: 20_000 });
-  await page
-    .getByRole('button', {
-      name: 'Cargar desde las acciones de las investigaciones AT/EL',
-    })
-    .click();
   await expect(
-    page.locator('textarea[aria-label="Acción"]').first(),
-  ).not.toHaveValue('');
+    page.getByText(/Acciones preventivas y correctivas con seguimiento/),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Investigación AT\/EL/).first(),
+  ).toBeVisible();
+  await expect(
+    page.locator('.improvement-plan__table tbody tr').first(),
+  ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -667,9 +748,10 @@ test('1.2.1 muestra el tablero de capacitación con estados y PDF por fila', asy
   await expect(
     page.getByText('Tablero del programa de capacitación'),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Cargar ejemplo' }).click();
+  const cardsBefore = await page.locator('.training-card').count();
+  await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
   await expect(page.locator('.training-board__column')).toHaveCount(4);
-  await expect(page.locator('.training-card')).toHaveCount(8);
+  await expect(page.locator('.training-card')).toHaveCount(cardsBefore + 8);
   await expect(page.locator('.training-card').first()).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
@@ -873,6 +955,371 @@ test('3.3.1 toma los trabajadores del cuadro de turnos para el indicador', async
   await expect(
     page.locator('input[aria-label="Periodo"]').last(),
   ).toHaveValue('Año 2026');
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('los ejemplos se agregan, se quitan y se fijan sin tocar datos existentes', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/2.4.1?tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Plan Anual de Trabajo' }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('region', { name: 'Ejemplos de la matriz' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Ver ejemplos por tipo de empresa' }),
+  ).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
+  await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
+  await expect(page.locator('.example-manager__list li')).toHaveCount(2);
+  await expect(page.locator('.flex-matrix__row--example')).toHaveCount(16);
+  await expect(
+    page.getByText(/Las filas y datos existentes no se modificaron/),
+  ).toBeVisible();
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page
+    .locator('.example-manager__list li')
+    .nth(1)
+    .getByRole('button', { name: 'Fijar y quitar los demás' })
+    .click();
+  await expect(page.locator('.flex-matrix__row--example')).toHaveCount(0);
+  await expect(page.locator('.example-manager__batches')).toHaveCount(0);
+  await expect(page.getByText(/Ejemplo fijado:/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
+  await expect(page.locator('.flex-matrix__row--example')).toHaveCount(8);
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: 'Quitar ejemplos' }).click();
+  await expect(page.locator('.flex-matrix__row--example')).toHaveCount(0);
+  await expect(
+    page.getByText(/Se quitaron 8 fila\(s\) de ejemplo/),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('3.1.7 registra tamizajes y muestra los gráficos de IMC, tensión y glucometría', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/3.1.7?tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Tamizajes de salud' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText('Tensión arterial', { exact: true }).first(),
+  ).toBeVisible();
+  await expect(page.locator('.screening-chart')).toHaveCount(3);
+
+  await page
+    .getByLabel('Buscar colaborador del tamizaje por nombre o cédula')
+    .fill('Paola');
+  await page.getByRole('option', { name: /Paola Martínez/ }).click();
+  await page.getByLabel('Fecha del tamizaje').fill('2026-11-14');
+  await page.getByLabel('Peso (kg)').fill('70');
+  await page.getByLabel('Talla (cm)').fill('170');
+  await page.getByLabel('Tensión sistólica (mmHg)').fill('125');
+  await page.getByLabel('Tensión diastólica (mmHg)').fill('82');
+  await page.getByLabel('Glucometría (mg/dL)').fill('98');
+  await page.getByLabel('Notas u observaciones').fill('Tamizaje E2E');
+  await expect(page.getByText(/24,2 · Normal/)).toBeVisible();
+  await page.getByRole('button', { name: 'Guardar tamizaje' }).click();
+  await expect(page.getByText(/Tamizaje guardado/)).toBeVisible({
+    timeout: 20_000,
+  });
+  const screeningRow = page
+    .locator('.screening-history tbody tr')
+    .filter({ hasText: 'Tamizaje E2E' });
+  await expect(screeningRow).toHaveCount(1);
+  await expect(page.locator('.screening-chart svg')).toHaveCount(3);
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await screeningRow.getByRole('button', { name: 'Eliminar' }).click();
+  await expect(page.getByText(/Tamizaje eliminado/)).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(
+    page.locator('.screening-history tbody tr').filter({ hasText: 'Tamizaje E2E' }),
+  ).toHaveCount(0);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('2.9.1 permite adjuntar contratos y facturas con su PDF', async ({
+  page,
+}) => {
+  const documentNumber = `CT-E2E-${Date.now()}`;
+  await page.goto('/app/sst/cumplimiento/estandares/2.9.1?tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Contratos y facturas' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel('Tipo de documento')).toBeVisible();
+  await expect(
+    page.getByLabel('PDF de Cámara de Comercio del proveedor'),
+  ).toBeVisible();
+  await expect(page.getByLabel('PDF de RUT del proveedor')).toBeVisible();
+  await expect(
+    page.getByLabel('PDF de Certificado SG-SST del proveedor'),
+  ).toBeVisible();
+  await page.getByLabel('Número o referencia').fill(documentNumber);
+  await page.getByLabel('Proveedor o contratista').fill('Proveedor E2E');
+  await page.getByLabel('Razón social').fill('Proveedor E2E S.A.S.');
+  await page.getByLabel('NIT').fill('900123456-7');
+  await page.getByLabel('Fecha del documento').fill('2026-11-14');
+  await page.getByLabel('Valor (COP, opcional)').fill('1500000');
+  await page.getByLabel('PDF del contrato o factura').setInputFiles({
+    name: 'contrato-e2e.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF'),
+  });
+  for (const [label, name] of [
+    ['PDF de Cámara de Comercio del proveedor', 'camara-comercio-e2e.pdf'],
+    ['PDF de RUT del proveedor', 'rut-e2e.pdf'],
+    ['PDF de Certificado SG-SST del proveedor', 'sgsst-e2e.pdf'],
+  ] as const) {
+    await page.getByLabel(label).setInputFiles({
+      name,
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF'),
+    });
+  }
+  await page.getByLabel('Estado de verificación').selectOption('Verificado');
+  await page.getByLabel('Fecha de verificación').fill('2026-11-14');
+  await page.getByRole('button', { name: 'Guardar documento' }).click();
+  await expect(
+    page.getByText(/Contrato o factura guardado con su verificación legal/),
+  ).toBeVisible({ timeout: 20_000 });
+  const documentRow = page
+    .locator('.procurement-documents__list tbody tr')
+    .filter({ hasText: documentNumber });
+  await expect(documentRow).toHaveCount(1);
+  await expect(documentRow).toContainText('Verificado');
+  await expect(
+    documentRow.getByText(/Ver documentos \(3\)/),
+  ).toBeVisible();
+  await expect(
+    documentRow.getByRole('button', { name: 'Ver PDF' }),
+  ).toBeVisible();
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await documentRow.getByRole('button', { name: 'Eliminar' }).click();
+  await expect(page.getByText(/Documento eliminado/)).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(
+    page
+      .locator('.procurement-documents__list tbody tr')
+      .filter({ hasText: documentNumber }),
+  ).toHaveCount(0);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('2.3.1 evalúa el SG-SST por ciclos PHVA con rol de evaluador', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/2.3.1?tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Evaluación inicial del SG-SST', level: 3 }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel('Rol de quien evalúa')).toBeVisible();
+  await page.getByLabel('Rol de quien evalúa').selectOption('consultor');
+  await page.getByLabel('Nombre del evaluador').fill('Consultor E2E');
+  await page.getByLabel('Fecha de evaluación').fill('2026-11-14');
+  await page.getByRole('button', { name: 'Guardar datos' }).click();
+  await expect(page.getByText(/Datos de la evaluación inicial guardados/)).toBeVisible(
+    { timeout: 20_000 },
+  );
+  await expect(
+    page.getByRole('tab', { name: /II. Hacer/ }),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: /II. Hacer/ }).click();
+  await expect(page.locator('.initial-evaluation__item').first()).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Ver formato oficial 0312' }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('4.2.4 crea equipos, inspecciones y acciones que alimentan la matriz y 7.1.1', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/4.2.4?tab=registro');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Equipos, inspecciones y mantenimiento',
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.locator('.equipment-panel tbody tr').filter({ hasText: 'Montacargas' }),
+  ).toBeVisible();
+  await expect(
+    page.locator('input[aria-label="Inspección"]').first(),
+  ).toHaveValue(/Montacargas/);
+  await expect(
+    page.getByText(/Se agregaron \d+ registro\(s\) nuevo\(s\) desde las inspecciones de equipos/),
+  ).toBeVisible();
+  await page.getByRole('button', { name: /Nuevo equipo/ }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Nuevo equipo' }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Ficha técnica del equipo')).toBeVisible();
+  await page
+    .locator('.modal')
+    .getByRole('button', { name: 'Cerrar', exact: true })
+    .click();
+
+  await page.goto('/app/sst/cumplimiento/estandares/7.1.1?tab=registro');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Acciones preventivas y correctivas',
+      level: 3,
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel('Filtrar por estándar')).toHaveValue('7.1.1');
+  await expect(
+    page.getByText(/Acción preventiva · Montacargas/).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Acción correctiva · Montacargas/).first(),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('el plan de mejoramiento es único y filtra por estándar', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/7.1.1?tab=registro');
+  await expect(
+    page.getByLabel('Filtrar por estándar'),
+  ).toHaveValue('7.1.1');
+  await page.getByRole('button', { name: /Nueva acción/ }).click();
+  const actionDialog = page.locator('.modal');
+  await actionDialog
+    .getByLabel('Acción de mejora', { exact: true })
+    .fill('Acción E2E del plan unificado');
+  await actionDialog.getByLabel('Origen', { exact: true }).fill('Auditoría E2E');
+  await actionDialog
+    .getByLabel('Responsable', { exact: true })
+    .fill('SST E2E');
+  await actionDialog
+    .getByLabel('Fecha de compromiso', { exact: true })
+    .fill('2026-12-15');
+  await page.getByRole('button', { name: 'Guardar acción' }).click();
+  await expect(page.getByText(/Acción creada y agregada al plan/)).toBeVisible({
+    timeout: 20_000,
+  });
+  const actionRow = page
+    .locator('.improvement-plan__table tbody tr')
+    .filter({ hasText: 'Acción E2E del plan unificado' });
+  await expect(actionRow).toHaveCount(1);
+
+  await page.goto('/app/sst/cumplimiento/estandares/7.1.2?tab=registro');
+  await expect(page.getByLabel('Filtrar por estándar')).toHaveValue('7.1.2');
+  await expect(
+    page.getByText('Acción E2E del plan unificado'),
+  ).toHaveCount(0);
+
+  await page.goto('/app/sst/cumplimiento/estandares/7.1.4?tab=registro');
+  await expect(page.getByLabel('Filtrar por estándar')).toHaveValue('7.1.4');
+  const planRow = page
+    .locator('.improvement-plan__table tbody tr')
+    .filter({ hasText: 'Acción E2E del plan unificado' });
+  await expect(planRow).toHaveCount(1);
+  page.once('dialog', (dialog) => void dialog.accept());
+  await planRow.getByRole('button', { name: 'Eliminar' }).click();
+  await expect(page.getByText(/Acción eliminada del plan/)).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(
+    page.getByText('Acción E2E del plan unificado'),
+  ).toHaveCount(0);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('la entrega de EPP se acepta con usuario y contraseña en el teléfono de SST', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/operacion/entrega-epp');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Entrega de EPP con identificación biométrica',
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel('Buscar trabajador').fill('Paola');
+  await page
+    .locator('.delivery-worker-card')
+    .filter({ hasText: 'Paola' })
+    .first()
+    .click();
+  await page
+    .getByRole('button', { name: 'Capturar huella y verificar' })
+    .click();
+  await expect(page.getByText(/Identidad verificada: Paola/)).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(
+    page.getByRole('heading', { name: 'Aceptación del trabajador en el teléfono' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page
+    .getByLabel('Correo o documento del trabajador')
+    .fill('empleado@demo-integral.com');
+  await page
+    .getByLabel('Contraseña del trabajador')
+    .fill('DemoVamostio2026!');
+  await page
+    .getByRole('button', { name: 'Aceptar con usuario y contraseña' })
+    .click();
+  await expect(
+    page.getByText(/Aceptación registrada por Paola Martínez/),
+  ).toBeVisible({ timeout: 20_000 });
+  await page
+    .getByRole('button', { name: 'Confirmar entrega y generar comprobante' })
+    .click();
+  await expect(
+    page.getByText(/Entrega registrada y sellada con hash SHA-256/),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('las matrices permiten filtrar cualquier columna como una hoja de cálculo', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/cumplimiento/estandares/3.3.1?tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Medición de la frecuencia de accidentalidad',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
+  await expect(page.locator('.flex-matrix__row--example')).toHaveCount(12);
+  const totalRows = await page
+    .locator('.flex-matrix__table tbody tr')
+    .count();
+
+  const periodFilter = page.getByLabel('Filtrar Periodo');
+  await expect(periodFilter).toBeVisible();
+  await periodFilter.fill('Noviembre');
+  await expect(page.locator('.flex-matrix__toolbar')).toContainText(
+    `1 de ${totalRows} filas`,
+  );
+  await expect(page.locator('.flex-matrix__table tbody tr')).toHaveCount(1);
+
+  await periodFilter.fill('Diciembre');
+  await expect(page.locator('.flex-matrix__toolbar')).toContainText(
+    `1 de ${totalRows} filas`,
+  );
+  await expect(page.locator('.flex-matrix__table tbody tr')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Limpiar filtros' }).first().click();
+  await expect(page.locator('.flex-matrix__toolbar')).toContainText(
+    `${totalRows} filas`,
+  );
+  await expect(page.locator('.flex-matrix__table tbody tr')).toHaveCount(
+    totalRows,
+  );
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

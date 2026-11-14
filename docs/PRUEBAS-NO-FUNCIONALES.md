@@ -2,13 +2,13 @@
 
 Este documento describe las suites que complementan las pruebas unitarias e
 integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
-**13 de noviembre de 2026**.
+**14 de noviembre de 2026**.
 
 ## Resumen
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **84/84** (incluye SVE, indicadores del artículo 30, dominios SST con estándares y herramientas integradas, filtros de EMO, alto riesgo, capacitación, mediciones, PON, mantenimiento, responsabilidades del colaborador, componentes, auditoría, matrices y regresión móvil de los espacios embebidos) |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **94/94** (incluye SVE, indicadores del artículo 30, dominios SST con estándares y herramientas integradas, filtros por columna y carga controlada de ejemplos en matrices, tamizajes 3.1.7, verificación legal de proveedores 2.9.1, equipos e inspecciones 4.2.4/4.2.5, plan de mejoramiento unificado 7.1.x, aceptación de EPP en el teléfono de SST, canales de comunicación y auto reporte, filtros de EMO, alto riesgo, capacitación, mediciones, PON, mantenimiento, responsabilidades del colaborador, componentes, auditoría, matrices y regresión móvil de los espacios embebidos) |
 | Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
 | Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
@@ -20,7 +20,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
 La suite funcional completa del backend pasa a **124/124** y las unitarias a
-**127/127**. La suite E2E completa pasa a **84/84**, incluidos los escenarios de
+**127/127**. La suite E2E completa pasa a **94/94**, incluidos los escenarios de
 componentes dedicados, Mapa PHVA, dominios SST con estándares y herramientas
 integradas, filtros de EMO, matrices alimentadas por datos
 existentes, indicadores del artículo 30 (frecuencia, severidad, mortalidad,
@@ -78,7 +78,7 @@ npx playwright test e2e/standard-workspaces.spec.ts
 ```
 
 La ejecución focalizada deja **60/60** componentes cubiertos, **5/5** pruebas de
-integración y **55/55** escenarios E2E, incluidos el Mapa PHVA, el formato
+integración y **63/63** escenarios E2E, incluidos el Mapa PHVA, el formato
 oficial 0312, las redirecciones, la navegación coherente por grupos de
 estándares y herramientas del dominio, las matrices alimentadas por comités,
 profesiograma, GTC 45 e Higiene ocupacional, los cinco indicadores del artículo
@@ -502,6 +502,50 @@ En la revisión final de la entrega se corrigieron los siguientes puntos:
 - **Desbordamiento móvil:** la cabecera y los espacios embebidos contienen las
   tablas anchas y envuelven sus acciones; se agregó una prueba de regresión a
   390 px para comités, higiene y el componente de estándar inline.
+- **Matrices tipo Excel:** cada columna tiene su propio filtro (texto, selector,
+  número, fecha o PDF) y el contador muestra las filas visibles. Las celdas se
+  compactaron para eliminar separación y bordes redondeados, con una acción para
+  limpiar todos los filtros.
+- **Ejemplos de matrices:** el botón **Agregar ejemplo** incorpora un ejemplo
+  del catálogo sin reemplazar ni borrar las filas existentes. Cada lote queda
+  marcado como ejemplo; el usuario puede **quitar los ejemplos** o **fijar y
+  quitar los demás** para conservar el que le sirva. Las filas propias nunca se
+  eliminan con estas acciones.
+- **Tamizajes 3.1.7:** formulario por colaborador con peso, talla, tensión y
+  glucometría; cálculo automático del IMC, historial editable y gráficos SVG de
+  IMC, tensión arterial y glucometría con bandas de referencia.
+- **Verificación legal de proveedores 2.9.1:** contratos y facturas con PDF y
+  checklist legal (Cámara de Comercio, RUT, certificado SG-SST, ARL y otros).
+  Para marcar un proveedor como verificado se exigen los tres soportes
+  principales.
+- **Equipos e inspecciones 4.2.4/4.2.5:** creación de equipos con sede, área,
+  ficha técnica, riesgos de vibración, iluminación, radiación, temperatura,
+  ruido, eléctrico, mecánico y otros; traslados, inspecciones, mantenimientos y
+  baja. Las inspecciones y mantenimientos se agregan automáticamente a las
+  matrices de los estándares y generan acciones preventivas/correctivas.
+- **Plan de mejoramiento unificado 7.1.x:** un solo componente para 7.1.1,
+  7.1.2, 7.1.3 y 7.1.4, con filtro por estándar, seguimiento, responsable,
+  fechas, eficacia y evidencia. Incluye acciones de inspecciones y de
+  investigaciones AT/EL e importa registros de matrices anteriores.
+- **Evaluación inicial 2.3.1:** evaluación guiada por los ciclos PHVA, con rol
+  del evaluador (SST, gerencia, ARL o consultor externo), resultado por estándar,
+  observaciones y formato oficial 0312, en lugar de una matriz plana.
+- **Aceptación de EPP en el teléfono de SST:** el trabajador confirma la entrega
+  con su usuario y contraseña o con huella, sin iniciar sesión. El comprobante
+  queda firmado con hash SHA-256 y registra el método de aceptación.
+- **Comunicación y auto reporte 2.8.1:** SST o administración configura correo,
+  WhatsApp, teléfono y otros canales; el colaborador los ve en Mi perfil y en Mi
+  inducción. El canal interno **Canal SST · Reporta y protege** se crea por
+  defecto, recibe reportes desde la app y permite a SST cambiar estado y dejar
+  respuesta, visible para el colaborador.
+- **Programa de capacitación 1.2.1:** las tarjetas del programa se muestran al
+  colaborador al iniciar sesión, con fecha designada, público y responsable.
+- **Certificados de inducción 1.2.2:** al aprobar la evaluación se registra el
+  certificado y en el estándar aparecen nombre, documento, cargo, sede/área,
+  resultado, número y fechas del certificado, con actualización manual.
+- **EMO en estándares 3.1.4 y 3.1.6:** se retiraron los botones redundantes que
+  llevaban al módulo EMO o entre estándares; cada componente conserva su lista
+  integrada por mes o por trabajador.
 - **Política 2.1.1:** el resumen y alcance ocupa una fila completa y los
   textareas tienen una altura contenida (190 px y 6 filas), evitando el
   formulario excesivamente alto que dejaba el campo de fecha estirado.

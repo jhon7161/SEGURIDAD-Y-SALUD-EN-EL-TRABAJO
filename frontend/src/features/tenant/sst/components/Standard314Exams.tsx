@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
 import { OpenFileButton } from '../../OpenFileButton';
 import { formatDate } from '../../../../lib/format';
@@ -204,18 +203,6 @@ export function Standard314Exams({
               ))}
             </select>
           </label>
-          <div />
-          <div className="row-actions" style={{ alignItems: 'end' }}>
-            <Link to="/app/sst/salud/emo" className="button button--ghost button--small">
-              Abrir módulo EMO
-            </Link>
-            <Link
-              to="/app/sst/cumplimiento/estandares/3.1.6?tab=registro"
-              className="button button--ghost button--small"
-            >
-              Ver restricciones
-            </Link>
-          </div>
         </div>
 
         {byProvider.length > 0 && (
@@ -311,7 +298,7 @@ export function Standard314Exams({
         {recommendations.length > 0 && (
           <Alert tone="info">
             Hay {recommendations.length} recomendación(es) o restricción(es)
-            activas. <Link to="/app/sst/cumplimiento/estandares/3.1.6?tab=registro">Ver el detalle en 3.1.6</Link>.
+            activas. El detalle se registra en el componente 3.1.6.
           </Alert>
         )}
 

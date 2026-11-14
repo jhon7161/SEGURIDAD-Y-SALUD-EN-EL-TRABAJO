@@ -12412,3 +12412,1047 @@ h3 {
     grid-template-columns: 1fr;
   }
 }
+
+/* Matrices compactas y filtros por columna ------------------------------- */
+.flex-matrix {
+  gap: 6px;
+}
+
+.flex-matrix__table {
+  font-size: 12.5px;
+}
+
+.flex-matrix__table thead th {
+  padding: 6px;
+}
+
+.flex-matrix__cell {
+  padding: 0;
+}
+
+.flex-matrix__table .flex-matrix__input {
+  min-height: 30px;
+  padding: 4px 6px;
+  border-radius: 0;
+  font-size: 12.5px;
+}
+
+.flex-matrix__table .flex-matrix__textarea {
+  min-height: 52px;
+}
+
+.flex-matrix__table .flex-matrix__input:hover,
+.flex-matrix__table .flex-matrix__input:focus {
+  border-radius: 0;
+}
+
+.flex-matrix__index {
+  width: 38px;
+  min-width: 38px;
+  padding: 4px;
+}
+
+.flex-matrix__attachment {
+  min-width: 98px;
+  padding: 1px;
+}
+
+.flex-matrix__row-actions {
+  width: 30px;
+  min-width: 30px;
+  padding: 1px;
+}
+
+.flex-matrix__head {
+  gap: 4px;
+}
+
+.flex-matrix__head-actions {
+  gap: 0;
+}
+
+.flex-matrix__icon {
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+
+.flex-matrix__table thead .flex-matrix__filters th {
+  position: static;
+  padding: 3px 2px;
+  background: var(--surface-2);
+}
+
+.flex-matrix__filter {
+  width: 100%;
+  min-height: 28px;
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+  font-size: 11px;
+}
+
+.flex-matrix__filter:focus {
+  border-color: var(--brand);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--brand-soft);
+}
+
+.flex-matrix__filter-label {
+  display: block;
+  padding-left: 2px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.flex-matrix__filter-clear {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--muted);
+  font: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.flex-matrix__filter-clear:hover,
+.flex-matrix__filter-clear:focus-visible {
+  border-color: var(--line-strong);
+  color: var(--text);
+  background: var(--surface);
+  outline: none;
+}
+
+.flex-matrix__clear-filters {
+  margin-left: 8px;
+  padding: 2px 6px;
+  border: 0;
+  color: var(--brand);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  text-decoration: underline;
+  background: transparent;
+  cursor: pointer;
+}
+
+.flex-matrix__empty .flex-matrix__clear-filters {
+  margin-left: 6px;
+}
+
+/* Ejemplos de matrices: carga controlada, fijación y retiro ---------------- */
+.example-manager {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(96, 165, 250, 0.045);
+}
+
+.example-manager__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.example-manager__copy {
+  display: grid;
+  gap: 2px;
+  max-width: 640px;
+}
+
+.example-manager__copy p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.example-manager__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.example-manager__batches {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.example-manager__batches-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.example-manager__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.example-manager__list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(7, 11, 20, 0.35);
+}
+
+.example-manager__list li > div {
+  display: grid;
+  gap: 1px;
+  font-size: 12px;
+}
+
+.flex-matrix__row--example {
+  background: rgba(96, 165, 250, 0.055);
+}
+
+.flex-matrix__example-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 5px;
+  font-size: 8.5px;
+  vertical-align: middle;
+}
+
+/* Programa de capacitaci�n visible para todos los usuarios ---------------- */
+.training-program-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+/* Canales de comunicaci�n SST y auto reporte ------------------------------ */
+.communication-channel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.communication-channel-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.communication-channel-card--inactive {
+  opacity: 0.6;
+}
+
+.communication-channel-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.communication-channel-card__value {
+  color: var(--brand);
+  font-weight: 700;
+  text-decoration: none;
+  word-break: break-word;
+}
+
+.communication-internal-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--brand-soft);
+}
+
+.communication-internal-banner > div {
+  display: grid;
+  gap: 2px;
+}
+
+.communication-channel-form {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.communication-reports {
+  display: grid;
+  gap: 12px;
+}
+
+.communication-report-list {
+  display: grid;
+  gap: 10px;
+}
+
+.communication-report {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.communication-report__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.communication-report__head > div {
+  display: grid;
+  gap: 2px;
+}
+
+.communication-report__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.communication-report__response {
+  padding: 8px 10px;
+  border-left: 3px solid var(--ok);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.communication-report__form {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.atel-evidence {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+}
+
+.atel-evidence__upload {
+  cursor: pointer;
+}
+
+/* Contratos y facturas del estándar 2.9.1 ---------------------------------- */
+.procurement-documents {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.procurement-documents__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(148, 163, 184, 0.04);
+}
+
+.procurement-documents__summary > div {
+  display: grid;
+  gap: 2px;
+}
+
+.procurement-documents__summary strong {
+  font-size: 17px;
+}
+
+.procurement-documents__form {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(148, 163, 184, 0.035);
+}
+
+.procurement-documents__notes {
+  grid-column: 1 / -1;
+}
+
+.procurement-legal {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(96, 165, 250, 0.035);
+}
+
+.procurement-legal legend {
+  padding: 0 6px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.procurement-legal__files {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.procurement-legal__links {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.procurement-legal__links li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.procurement-documents__footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.procurement-documents__list {
+  display: grid;
+  gap: 10px;
+}
+
+.delivery-worker-acceptance {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  border-radius: 12px;
+  background: rgba(45, 212, 191, 0.045);
+}
+
+/* Plan de mejoramiento unificado ------------------------------------------- */
+.improvement-plan__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.improvement-plan__toolbar .field {
+  margin: 0;
+  min-width: 240px;
+}
+
+.improvement-plan__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(148, 163, 184, 0.04);
+}
+
+.improvement-plan__summary > div {
+  display: grid;
+  gap: 2px;
+}
+
+.improvement-plan__summary strong {
+  font-size: 17px;
+}
+
+.improvement-plan__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.improvement-plan__table td {
+  vertical-align: top;
+}
+
+.improvement-plan__row--overdue {
+  background: rgba(251, 113, 133, 0.05);
+}
+
+.improvement-plan__standards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.improvement-overdue {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.improvement-plan__notes {
+  grid-column: 1 / -1;
+}
+
+.improvement-plan__standards-fieldset {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.improvement-plan__standards-fieldset legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.improvement-plan__standards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+/* Equipos, inspecciones y mantenimiento ------------------------------------ */
+.equipment-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.equipment-panel__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(148, 163, 184, 0.04);
+}
+
+.equipment-panel__summary > div {
+  display: grid;
+  gap: 2px;
+}
+
+.equipment-panel__summary strong {
+  font-size: 17px;
+}
+
+.equipment-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.equipment-panel__actions .field {
+  margin: 0;
+  min-width: 170px;
+}
+
+.equipment-name-button {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+
+.equipment-name-button:hover strong {
+  color: var(--brand);
+}
+
+.equipment-risks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.equipment-overdue {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.equipment-row--selected {
+  background: rgba(45, 212, 191, 0.06);
+}
+
+.equipment-detail {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(7, 11, 20, 0.28);
+}
+
+.equipment-detail__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.equipment-detail__head h4 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.equipment-detail__head p {
+  margin: 0;
+}
+
+.equipment-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.equipment-detail__grid > div {
+  display: grid;
+  gap: 2px;
+}
+
+.equipment-detail__risks {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.equipment-detail__events {
+  display: grid;
+  gap: 8px;
+}
+
+.equipment-detail__events h5 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.equipment-risks-fieldset {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.equipment-risks-fieldset legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.equipment-risks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.equipment-form__notes {
+  grid-column: 1 / -1;
+}
+
+/* Evaluación inicial dinámica del estándar 2.3.1 --------------------------- */
+.initial-evaluation__meta {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(96, 165, 250, 0.04);
+}
+
+.initial-evaluation__notes {
+  grid-column: 1 / -1;
+}
+
+.initial-evaluation__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(148, 163, 184, 0.04);
+}
+
+.initial-evaluation__summary > div {
+  display: grid;
+  gap: 2px;
+}
+
+.initial-evaluation__summary strong {
+  font-size: 17px;
+}
+
+.initial-evaluation__progress {
+  height: 7px;
+  margin-bottom: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.initial-evaluation__progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--brand), var(--brand-blue));
+  transition: width 180ms ease;
+}
+
+.initial-evaluation__cycles {
+  margin-bottom: 6px;
+}
+
+.initial-evaluation__cycle-detail {
+  margin-bottom: 12px;
+  font-size: 11.5px;
+}
+
+.initial-evaluation__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.initial-evaluation__items {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.initial-evaluation__item {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(7, 11, 20, 0.35);
+}
+
+.initial-evaluation__item--compliant {
+  border-left: 3px solid var(--ok);
+}
+
+.initial-evaluation__item--partial {
+  border-left: 3px solid var(--warn);
+}
+
+.initial-evaluation__item--non_compliant {
+  border-left: 3px solid var(--danger);
+}
+
+.initial-evaluation__item--not_applicable {
+  border-left: 3px solid var(--brand-blue);
+}
+
+.initial-evaluation__item > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.initial-evaluation__item-title {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.initial-evaluation__item-title > div {
+  display: grid;
+  gap: 2px;
+}
+
+.initial-evaluation__item-title strong {
+  font-size: 13px;
+}
+
+.initial-evaluation__item-title p {
+  margin: 0;
+  font-size: 10.5px;
+}
+
+.initial-evaluation__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.initial-evaluation__item-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.initial-evaluation__item-footer .field {
+  margin: 0;
+}
+
+.button--status-ok {
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #a7f3d0;
+  background: rgba(52, 211, 153, 0.14);
+}
+
+.button--status-warn {
+  border-color: rgba(251, 191, 36, 0.35);
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.14);
+}
+
+.button--status-danger {
+  border-color: rgba(251, 113, 133, 0.35);
+  color: #fecdd3;
+  background: rgba(251, 113, 133, 0.14);
+}
+
+.button--status-na {
+  border-color: rgba(96, 165, 250, 0.35);
+  color: #bfdbfe;
+  background: rgba(96, 165, 250, 0.14);
+}
+
+@media (max-width: 720px) {
+  .initial-evaluation__item-footer {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Tamizajes de salud del estándar 3.1.7 ------------------------------------ */
+.screening-panel {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.screening-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(148, 163, 184, 0.04);
+}
+
+.screening-summary > div {
+  display: grid;
+  gap: 2px;
+}
+
+.screening-summary strong {
+  font-size: 18px;
+}
+
+.screening-form {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(148, 163, 184, 0.035);
+}
+
+.screening-form__notes {
+  grid-column: 1 / -1;
+}
+
+.screening-form__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.screening-form__bmi {
+  display: grid;
+  gap: 2px;
+}
+
+.screening-form__bmi strong {
+  font-size: 15px;
+}
+
+.screening-charts-block,
+.screening-history {
+  display: grid;
+  gap: 10px;
+}
+
+.screening-block-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.screening-block-heading h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.screening-block-heading p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.screening-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+.screening-chart {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(7, 11, 20, 0.35);
+}
+
+.screening-chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.screening-chart figcaption > div {
+  display: grid;
+  gap: 1px;
+}
+
+.screening-chart figcaption strong {
+  font-size: 13px;
+}
+
+.screening-chart figcaption span {
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.screening-chart__unit {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.screening-chart__plot {
+  overflow-x: auto;
+}
+
+.screening-chart__plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.screening-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.screening-chart__legend span {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.screening-chart__legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.screening-chart__reference {
+  margin: 0;
+  color: var(--muted-2);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+@media (max-width: 720px) {
+  .screening-charts {
+    grid-template-columns: 1fr;
+  }
+
+  .example-manager__head {
+    align-items: flex-start;
+  }
+}

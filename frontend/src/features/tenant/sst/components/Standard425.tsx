@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
 import { formatDateOnly } from '../../../../lib/format';
 import {
+  useGetSstEquipmentEventsQuery,
   useGetSstManagementRecordsQuery,
   type SstManagementRecord,
   type SstMatrixRow,
@@ -11,6 +12,8 @@ import { StandardMatrixRecord } from '../StandardMatrixRecord';
 import { getStandardMatrixTemplate } from '../standardMatrixTemplates';
 import { newMatrixRowId } from '../matrices/matrixUtils';
 import type { StandardComponentProps } from '../standardComponentTypes';
+import { buildEquipmentMaintenanceRows } from '../equipmentRows';
+import { SstEquipmentPanel } from '../SstEquipmentPanel';
 
 const template = getStandardMatrixTemplate('4.2.5');
 
@@ -53,6 +56,8 @@ export function Standard425(props: StandardComponentProps) {
     record_type: 'mantenimiento',
     standard_code: '4.2.5',
   });
+  const { data: equipmentEventsData } = useGetSstEquipmentEventsQuery({});
+  const canEdit = props.canManage && props.workspace.can_edit;
 
   const records = useMemo(
     () =>
@@ -122,16 +127,22 @@ export function Standard425(props: StandardComponentProps) {
     [records],
   );
 
+  const syncRows = useMemo(
+    () => buildEquipmentMaintenanceRows(equipmentEventsData?.items ?? []),
+    [equipmentEventsData?.items],
+  );
+
   if (!template) return null;
 
   const headerContent = (
     <div className="standard-source-panel">
       <Alert tone="info" title="Seguridad industrial · mantenimiento periódico">
         El programa de mantenimiento se alimenta de los registros de{' '}
-        <strong>Planes y mejora → Mantenimiento</strong>. Registra equipos,
-        instalaciones, máquinas y herramientas con su tipo de mantenimiento,
-        proveedor, próxima fecha, hallazgos y PDF. Si un equipo no está en la
-        lista, agrégalo con <strong>+ Fila</strong> en la matriz.{' '}
+        <strong>Planes y mejora → Mantenimiento</strong> y de los equipos que
+        registres en el panel inferior. Cada mantenimiento se agrega
+        automáticamente a la matriz con su fecha, proveedor, próxima fecha y
+        PDF. Si un equipo no está en la lista, usa{' '}
+        <strong>+ Nuevo equipo</strong>.{' '}
         <Link to="/app/sst/mejora?type=mantenimiento&standard=4.2.5&new=1">
           Registrar mantenimiento
         </Link>
@@ -172,7 +183,7 @@ export function Standard425(props: StandardComponentProps) {
       {!isLoading && !isError && records.length === 0 && (
         <Alert tone="info">
           Aún no hay mantenimientos registrados. Usa{' '}
-          <strong>Cargar ejemplo</strong> para ver las opciones de seguridad
+          <strong>Agregar ejemplo</strong> para ver las opciones de seguridad
           industrial o registra el primero desde Planes y mejora.
         </Alert>
       )}
@@ -224,6 +235,9 @@ export function Standard425(props: StandardComponentProps) {
       headerContent={headerContent}
       seedRows={seedRows}
       seedLabel="los mantenimientos registrados en Planes y mejora"
+      syncRows={syncRows}
+      syncLabel="los mantenimientos de equipos"
+      renderExtraContent={() => <SstEquipmentPanel canManage={canEdit} />}
     />
   );
 }

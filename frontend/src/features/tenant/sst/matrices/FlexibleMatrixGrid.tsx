@@ -2,6 +2,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -176,6 +177,41 @@ function rowHasData(row: SstMatrixRow): boolean {
   );
 }
 
+function filterCellText(
+  row: SstMatrixRow,
+  column: SstMatrixColumn,
+  columns: SstMatrixColumn[],
+): string {
+  if (column.type === 'formula') {
+    const result = evaluateFormula(column.formula, row, columns);
+    return result === null
+      ? ''
+      : new Intl.NumberFormat('es-CO', {
+          maximumFractionDigits: 4,
+        }).format(result);
+  }
+  if (column.type === 'checkbox') {
+    return row.cells[column.key] ? 'Sí' : 'No';
+  }
+  const value = row.cells[column.key];
+  return value === null || value === undefined ? '' : String(value);
+}
+
+function filterOptions(
+  rows: SstMatrixRow[],
+  column: SstMatrixColumn,
+): string[] {
+  if (column.type === 'checkbox') return ['Sí', 'No'];
+  const values = new Set(column.options ?? []);
+  for (const row of rows) {
+    const value = row.cells[column.key];
+    if (value !== null && value !== undefined && value !== '') {
+      values.add(String(value));
+    }
+  }
+  return [...values].sort((a, b) => a.localeCompare(b, 'es'));
+}
+
 interface MatrixRowViewProps {
   row: SstMatrixRow;
   rowIndex: number;
@@ -211,10 +247,19 @@ const MatrixRowView = memo(function MatrixRowView({
   onCellChange,
   onRemove,
 }: MatrixRowViewProps) {
+  const isExample = row.source_ref?.startsWith('example:') ?? false;
   return (
-    <tr>
+    <tr
+      className={isExample ? 'flex-matrix__row--example' : undefined}
+      data-example={isExample ? 'true' : undefined}
+    >
       <th className="flex-matrix__index" scope="row">
         {rowIndex + 1}
+        {isExample && (
+          <span className="badge badge--self-na flex-matrix__example-badge">
+            Ejemplo
+          </span>
+        )}
       </th>
       {columns.map((column) => {
         const display =
@@ -328,6 +373,55 @@ export function FlexibleMatrixGrid({
   const [attachmentErrors, setAttachmentErrors] = useState<
     Record<string, string>
   >({});
+  const [columnFilters, setColumnFilters] = useState<Record<string, string>>(
+    {},
+  );
+  const [attachmentFilter, setAttachmentFilter] = useState<
+    'all' | 'with' | 'without'
+  >('all');
+
+  const hasFilters =
+    columns.some((column) => Boolean(columnFilters[column.key]?.trim())) ||
+    attachmentFilter !== 'all';
+
+  const filteredRows = useMemo(() => {
+    const normalizedFilters = new Map<string, string>(
+      columns
+        .map(
+          (column): [string, string] => [
+            column.key,
+            columnFilters[column.key]?.trim() ?? '',
+          ],
+        )
+        .filter(([, value]) => Boolean(value)),
+    );
+    return rows
+      .map((row, index) => ({ row, index }))
+      .filter(({ row }) => {
+        if (attachmentFilter === 'with' && !row.attachment) return false;
+        if (attachmentFilter === 'without' && row.attachment) return false;
+        for (const column of columns) {
+          const filter = normalizedFilters.get(column.key);
+          if (!filter) continue;
+          const value = filterCellText(row, column, columns);
+          if (column.type === 'select' || column.type === 'checkbox') {
+            if (value !== filter) return false;
+          } else if (
+            !value
+              .toLocaleLowerCase('es')
+              .includes(filter.toLocaleLowerCase('es'))
+          ) {
+            return false;
+          }
+        }
+        return true;
+      });
+  }, [attachmentFilter, columnFilters, columns, rows]);
+
+  function clearFilters() {
+    setColumnFilters({});
+    setAttachmentFilter('all');
+  }
 
   useEffect(() => {
     stateRef.current = { columns, rows };
@@ -458,8 +552,18 @@ export function FlexibleMatrixGrid({
     <div className="flex-matrix">
       <div className="flex-matrix__toolbar">
         <div>
-          <strong>{rows.length}</strong> filas ·{' '}
+          <strong>{filteredRows.length}</strong>
+          {hasFilters ? ` de ${rows.length}` : ''} filas ·{' '}
           <strong>{columns.length}</strong> columnas
+          {hasFilters && (
+            <button
+              type="button"
+              className="flex-matrix__clear-filters"
+              onClick={clearFilters}
+            >
+              Limpiar filtros
+            </button>
+          )}
         </div>
         {!readOnly && (
           <div className="row-actions">
@@ -564,6 +668,80 @@ export function FlexibleMatrixGrid({
                 </th>
               )}
             </tr>
+            <tr className="flex-matrix__filters">
+              <th className="flex-matrix__index" scope="col">
+                {hasFilters ? (
+                  <button
+                    type="button"
+                    className="flex-matrix__filter-clear"
+                    title="Limpiar filtros"
+                    aria-label="Limpiar filtros"
+                    onClick={clearFilters}
+                  >
+                    ×
+                  </button>
+                ) : (
+                  <span className="flex-matrix__filter-label">Filtrar</span>
+                )}
+              </th>
+              {columns.map((column) => (
+                <th key={`filter-${column.key}`} scope="col">
+                  {column.type === 'select' || column.type === 'checkbox' ? (
+                    <select
+                      className="flex-matrix__filter"
+                      value={columnFilters[column.key] ?? ''}
+                      aria-label={`Filtrar ${column.label}`}
+                      onChange={(event) =>
+                        setColumnFilters((current) => ({
+                          ...current,
+                          [column.key]: event.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">Todos</option>
+                      {filterOptions(rows, column).map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      className="flex-matrix__filter"
+                      type="search"
+                      placeholder="Filtrar…"
+                      value={columnFilters[column.key] ?? ''}
+                      aria-label={`Filtrar ${column.label}`}
+                      onChange={(event) =>
+                        setColumnFilters((current) => ({
+                          ...current,
+                          [column.key]: event.target.value,
+                        }))
+                      }
+                    />
+                  )}
+                </th>
+              ))}
+              <th className="flex-matrix__attachment" scope="col">
+                <select
+                  className="flex-matrix__filter"
+                  value={attachmentFilter}
+                  aria-label="Filtrar por PDF"
+                  onChange={(event) =>
+                    setAttachmentFilter(
+                      event.target.value as 'all' | 'with' | 'without',
+                    )
+                  }
+                >
+                  <option value="all">Todos</option>
+                  <option value="with">Con PDF</option>
+                  <option value="without">Sin PDF</option>
+                </select>
+              </th>
+              {!readOnly && (
+                <th className="flex-matrix__row-actions" scope="col" />
+              )}
+            </tr>
           </thead>
           <tbody>
             {rows.length === 0 && (
@@ -578,11 +756,28 @@ export function FlexibleMatrixGrid({
                 </td>
               </tr>
             )}
-            {rows.map((row, rowIndex) => (
+            {rows.length > 0 && filteredRows.length === 0 && (
+              <tr>
+                <td
+                  className="flex-matrix__empty"
+                  colSpan={columns.length + (readOnly ? 2 : 3)}
+                >
+                  No hay filas que coincidan con los filtros.
+                  <button
+                    type="button"
+                    className="flex-matrix__clear-filters"
+                    onClick={clearFilters}
+                  >
+                    Limpiar filtros
+                  </button>
+                </td>
+              </tr>
+            )}
+            {filteredRows.map(({ row, index }) => (
               <MatrixRowView
                 key={row.id}
                 row={row}
-                rowIndex={rowIndex}
+                rowIndex={index}
                 columns={columns}
                 readOnly={readOnly}
                 renderRowActions={renderRowActions}

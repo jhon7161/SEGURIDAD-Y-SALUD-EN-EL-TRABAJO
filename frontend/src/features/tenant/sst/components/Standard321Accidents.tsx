@@ -187,7 +187,12 @@ export function Standard321Accidents({
       canManage={canManage}
       onChanged={onChanged}
       template={template}
-      headerContent={<AtelInvestigationsPanel standardCode="3.2.1" />}
+      headerContent={
+        <AtelInvestigationsPanel
+          standardCode="3.2.1"
+          canManage={canManage && workspace.can_edit}
+        />
+      }
       footerContent={footerContent}
       seedRows={seedRows}
       seedLabel="los soportes FURAT/FUREL y las investigaciones AT/EL"

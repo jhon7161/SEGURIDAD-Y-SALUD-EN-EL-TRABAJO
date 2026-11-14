@@ -200,13 +200,38 @@ export const deliveryItemSchema = z.object({
   quantity: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
+export const workerAcceptanceSchema = z
+  .object({
+    method: z.enum(['password', 'biometric']),
+    identifier: z.string().trim().min(1).max(160).optional(),
+    password: z.string().min(1).max(200).optional(),
+    biometric_verification_id: z.string().uuid().optional().nullable(),
+  })
+  .refine(
+    (value) =>
+      value.method !== 'password' ||
+      (Boolean(value.identifier) && Boolean(value.password)),
+    {
+      message:
+        'Para aceptar con contraseña indica el usuario o documento y la contraseña.',
+      path: ['identifier'],
+    },
+  );
+
+export const workerAcceptanceVerifySchema = z.object({
+  employee_id: z.string().uuid(),
+  identifier: z.string().trim().min(1).max(160),
+  password: z.string().min(1).max(200),
+});
+
 export const deliverySchema = z.object({
   idempotency_key: z.string().trim().min(8).max(120),
   employee_id: z.string().uuid(),
   site_id: z.string().uuid(),
   area_id: z.string().uuid().optional().nullable(),
   position_id: z.string().uuid().optional().nullable(),
-  biometric_verification_id: z.string().uuid(),
+  biometric_verification_id: z.string().uuid().optional().nullable(),
+  worker_acceptance: workerAcceptanceSchema.optional(),
   device_id: z.string().trim().max(160).optional().nullable(),
   app_version: z.string().trim().max(40).optional().nullable(),
   emo_acknowledged: z.boolean().optional().default(false),
@@ -249,3 +274,6 @@ export type InspectionInput = z.infer<typeof inspectionSchema>;
 export type PurchaseRequestInput = z.infer<typeof purchaseRequestSchema>;
 export type BiometricIdentifyInput = z.infer<typeof biometricIdentifySchema>;
 export type DeliveryInput = z.infer<typeof deliverySchema>;
+export type WorkerAcceptanceVerifyInput = z.infer<
+  typeof workerAcceptanceVerifySchema
+>;

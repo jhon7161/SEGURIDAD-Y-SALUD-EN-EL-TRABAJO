@@ -167,6 +167,10 @@ export function TenantSstLayout() {
                 to: '/app/sst/operacion/entrega-epp',
                 label: 'Entrega de EPP',
               },
+              {
+                to: '/app/sst/cumplimiento/estandares/4.2.4?tab=registro',
+                label: 'Equipos e inspecciones',
+              },
             ],
           },
           {

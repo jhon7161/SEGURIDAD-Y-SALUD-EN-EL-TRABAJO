@@ -10,6 +10,7 @@ import {
   useGetEppReceiptQuery,
   useIdentifyEppBiometricMutation,
   useSearchEppWorkersQuery,
+  useVerifyEppWorkerAcceptanceMutation,
   type EppBiometricIdentification,
   type EppDelivery,
   type EppDeliveryContext,
@@ -68,6 +69,18 @@ export function TenantEppDeliveryPage() {
   const [receipt, setReceipt] = useState<EppDeliveryReceipt | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [receiptDeliveryId, setReceiptDeliveryId] = useState<string | null>(null);
+  const [workerIdentifier, setWorkerIdentifier] = useState('');
+  const [workerPassword, setWorkerPassword] = useState('');
+  const [workerAcceptance, setWorkerAcceptance] = useState<{
+    method: 'password' | 'biometric';
+    identifier?: string;
+    password?: string;
+    verificationId?: string;
+    employeeName: string;
+  } | null>(null);
+  const [accepting, setAccepting] = useState(false);
+  const [acceptanceError, setAcceptanceError] = useState<string | null>(null);
+  const [acceptanceNotice, setAcceptanceNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearchTerm(search.trim()), 350);
@@ -90,6 +103,7 @@ export function TenantEppDeliveryPage() {
 
   const [identify, { isLoading: identifying }] =
     useIdentifyEppBiometricMutation();
+  const [verifyWorkerAcceptance] = useVerifyEppWorkerAcceptanceMutation();
   const [createDelivery, { isLoading: delivering }] =
     useCreateEppDeliveryMutation();
   const { data: deliveriesData } = useGetEppDeliveriesQuery();
@@ -133,6 +147,11 @@ export function TenantEppDeliveryPage() {
     setEmoAcknowledged(false);
     setNotes('');
     setError(null);
+    setWorkerAcceptance(null);
+    setWorkerIdentifier('');
+    setWorkerPassword('');
+    setAcceptanceError(null);
+    setAcceptanceNotice(null);
   }, [deliveryContext]);
 
   const selectedWorker = useMemo(
@@ -167,6 +186,11 @@ export function TenantEppDeliveryPage() {
     setIdempotencyKey(newIdempotencyKey());
     setError(null);
     setSuccess(null);
+    setWorkerAcceptance(null);
+    setWorkerIdentifier('');
+    setWorkerPassword('');
+    setAcceptanceError(null);
+    setAcceptanceNotice(null);
   }
 
   async function runBiometric() {
@@ -205,9 +229,88 @@ export function TenantEppDeliveryPage() {
     );
   }
 
+  async function acceptWithPassword() {
+    if (!deliveryContext) return;
+    setAcceptanceError(null);
+    setAcceptanceNotice(null);
+    if (!workerIdentifier.trim() || !workerPassword) {
+      setAcceptanceError(
+        'El trabajador debe ingresar su correo o documento y su contraseña.',
+      );
+      return;
+    }
+    setAccepting(true);
+    try {
+      const result = await verifyWorkerAcceptance({
+        employee_id: deliveryContext.worker.id,
+        identifier: workerIdentifier.trim(),
+        password: workerPassword,
+      }).unwrap();
+      setWorkerAcceptance({
+        method: 'password',
+        identifier: workerIdentifier.trim(),
+        password: workerPassword,
+        employeeName: result.employee_name,
+      });
+      setAcceptanceNotice(
+        `Aceptación registrada por ${result.employee_name} con su usuario y contraseña. No se inició sesión.`,
+      );
+    } catch (acceptanceFailure) {
+      setAcceptanceError(
+        queryErrorMessage(
+          acceptanceFailure,
+          'No se pudo validar el usuario y la contraseña del trabajador.',
+        ),
+      );
+    } finally {
+      setAccepting(false);
+    }
+  }
+
+  async function acceptWithBiometric() {
+    if (!deliveryContext) return;
+    setAcceptanceError(null);
+    setAcceptanceNotice(null);
+    setAccepting(true);
+    try {
+      const result = await identify({
+        employee_id: deliveryContext.worker.id,
+        device_id: deviceId.trim() || 'TERMINAL-SST-01',
+        device_model: 'Lector biométrico (simulado)',
+        app_version: 'OPTIMUS-terminal-1.0',
+        provider: 'mock',
+      }).unwrap();
+      setWorkerAcceptance({
+        method: 'biometric',
+        verificationId: result.verification_id,
+        employeeName: result.employee.employee_name,
+      });
+      setAcceptanceNotice(
+        `Aceptación registrada con la huella de ${result.employee.employee_name}.${
+          result.simulated ? ' Verificación simulada del lector.' : ''
+        }`,
+      );
+    } catch (acceptanceFailure) {
+      setAcceptanceError(
+        queryErrorMessage(
+          acceptanceFailure,
+          'No se pudo registrar la aceptación con huella.',
+        ),
+      );
+    } finally {
+      setAccepting(false);
+    }
+  }
+
   async function submitDelivery() {
     if (!deliveryContext || !verification) return;
     setError(null);
+    if (!workerAcceptance) {
+      setError(
+        'El trabajador debe aceptar la entrega con su usuario y contraseña o con su huella antes de generar el comprobante.',
+      );
+      return;
+    }
     if (selectedItems.length === 0) {
       setError('Selecciona al menos un EPP para entregar.');
       return;
@@ -240,7 +343,23 @@ export function TenantEppDeliveryPage() {
         site_id: deliveryContext.worker.site_id,
         area_id: deliveryContext.worker.area_id,
         position_id: deliveryContext.worker.position_id,
-        biometric_verification_id: verification.verification_id,
+        biometric_verification_id:
+          workerAcceptance.method === 'biometric'
+            ? workerAcceptance.verificationId ?? verification.verification_id
+            : verification.verification_id,
+        worker_acceptance:
+          workerAcceptance.method === 'password'
+            ? {
+                method: 'password',
+                identifier: workerAcceptance.identifier,
+                password: workerAcceptance.password,
+              }
+            : {
+                method: 'biometric',
+                biometric_verification_id:
+                  workerAcceptance.verificationId ??
+                  verification.verification_id,
+              },
         device_id: deviceId.trim() || null,
         app_version: 'OPTIMUS-terminal-1.0',
         emo_acknowledged: emoAcknowledged,
@@ -652,6 +771,111 @@ export function TenantEppDeliveryPage() {
                 />
               </label>
 
+              <div className="delivery-worker-acceptance">
+                <div className="delivery-step-head">
+                  <span className="delivery-step-number">4</span>
+                  <div>
+                    <h3>Aceptación del trabajador en el teléfono</h3>
+                    <p>
+                      Entrega el teléfono al trabajador. No inicia sesión:
+                      acepta con su usuario y contraseña o con su huella, como
+                      firma digital de la entrega.
+                    </p>
+                  </div>
+                </div>
+                {acceptanceNotice && (
+                  <Alert tone="success">{acceptanceNotice}</Alert>
+                )}
+                {acceptanceError && (
+                  <Alert tone="error">{acceptanceError}</Alert>
+                )}
+                {workerAcceptance ? (
+                  <div className="delivery-verified">
+                    <span className="delivery-verified-icon">✓</span>
+                    <div>
+                      <strong>{workerAcceptance.employeeName}</strong>
+                      <p className="table-secondary">
+                        Aceptación con{' '}
+                        {workerAcceptance.method === 'password'
+                          ? 'usuario y contraseña'
+                          : 'huella'}{' '}
+                        en el teléfono de SST. No se inició sesión.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="button button--ghost button--small"
+                      onClick={() => {
+                        setWorkerAcceptance(null);
+                        setAcceptanceNotice(null);
+                        setWorkerPassword('');
+                      }}
+                    >
+                      Cambiar
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="row-actions">
+                      <button
+                        type="button"
+                        className="button button--ghost"
+                        disabled={accepting || !canManage}
+                        onClick={() => void acceptWithBiometric()}
+                      >
+                        {accepting
+                          ? 'Capturando…'
+                          : 'Aceptar con huella del trabajador'}
+                      </button>
+                    </div>
+                    <div className="form-grid form-grid--two">
+                      <label className="field">
+                        <span>Correo o documento del trabajador</span>
+                        <input
+                          className="input"
+                          value={workerIdentifier}
+                          onChange={(event) =>
+                            setWorkerIdentifier(event.target.value)
+                          }
+                          autoComplete="off"
+                          placeholder="Correo o número de documento"
+                        />
+                      </label>
+                      <label className="field">
+                        <span>Contraseña del trabajador</span>
+                        <input
+                          className="input"
+                          type="password"
+                          value={workerPassword}
+                          onChange={(event) =>
+                            setWorkerPassword(event.target.value)
+                          }
+                          autoComplete="new-password"
+                          placeholder="Contraseña personal"
+                        />
+                      </label>
+                    </div>
+                    <div className="row-actions">
+                      <button
+                        type="button"
+                        className="button button--primary"
+                        disabled={accepting || !canManage}
+                        onClick={() => void acceptWithPassword()}
+                      >
+                        {accepting
+                          ? 'Validando…'
+                          : 'Aceptar con usuario y contraseña'}
+                      </button>
+                    </div>
+                    <p className="table-secondary">
+                      La contraseña solo se usa para validar la firma digital
+                      del trabajador; no se inicia sesión ni se almacena en el
+                      comprobante.
+                    </p>
+                  </>
+                )}
+              </div>
+
               <div className="delivery-summary">
                 <span>{selectedItems.length} EPP seleccionados</span>
                 <span>
@@ -676,6 +900,7 @@ export function TenantEppDeliveryPage() {
                   !canManage ||
                   delivering ||
                   !verification ||
+                  !workerAcceptance ||
                   noApto ||
                   selectedItems.length === 0
                 }
@@ -754,6 +979,7 @@ export function TenantEppDeliveryPage() {
                 <th>Trabajador</th>
                 <th>Fecha</th>
                 <th>Ítems</th>
+                <th>Aceptación</th>
                 <th>Dispositivo</th>
                 <th>Acciones</th>
               </tr>
@@ -761,7 +987,7 @@ export function TenantEppDeliveryPage() {
             <tbody>
               {(deliveriesData?.items ?? []).length === 0 && (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={7}>
                     <span className="table-secondary">
                       Aún no hay entregas registradas.
                     </span>
@@ -779,6 +1005,15 @@ export function TenantEppDeliveryPage() {
                   </td>
                   <td>{delivery.delivered_at.slice(0, 16).replace('T', ' ')}</td>
                   <td>{delivery.item_count}</td>
+                  <td>
+                    {delivery.worker_acceptance_method
+                      ? delivery.worker_acceptance_method === 'password'
+                        ? 'Contraseña'
+                        : delivery.worker_acceptance_method === 'biometric'
+                          ? 'Huella'
+                          : 'Asistida por SST'
+                      : 'Sin registrar'}
+                  </td>
                   <td>{delivery.device_id ?? '—'}</td>
                   <td>
                     <button

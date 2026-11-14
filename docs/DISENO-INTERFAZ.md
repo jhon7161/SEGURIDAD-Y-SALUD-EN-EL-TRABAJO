@@ -108,6 +108,16 @@ Pastillas de 23 px, mayúsculas de 10 px, colores semánticos por estado.
   El estado abierto se conserva por dominio al volver desde un componente.
 - Los formularios con textos largos usan textareas de altura contenida y el
   campo principal ocupa todo el ancho para evitar columnas desbalanceadas.
+- Las matrices editables se comportan como una hoja de cálculo: filtros por
+  columna, contador de filas visibles, acción para limpiar filtros y celdas
+  compactas sin radios ni separación entre cuadros.
+- Los ejemplos de las matrices se agregan de a uno con el botón **Agregar
+  ejemplo**, sin reemplazar ni borrar las filas existentes. Cada lote se marca
+  como ejemplo y el usuario puede quitarlos todos o fijar el que le sirva y
+  quitar los demás.
+- Los canales de comunicación SST se muestran como tarjetas con enlaces directos
+  a correo, WhatsApp o teléfono. El canal interno de auto reporte se destaca y el
+  colaborador puede enviar y seguir sus reportes sin salir de Mi perfil.
 - El submenú del dominio solo distingue **Estándares del dominio** y
   **Herramientas del dominio**; no mezcla el tablero global con las secciones
   internas.

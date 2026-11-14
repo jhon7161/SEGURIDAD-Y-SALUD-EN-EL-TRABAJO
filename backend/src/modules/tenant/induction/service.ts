@@ -720,6 +720,9 @@ export async function listInductionCertificates(
         employee_id: string;
         employee_name: string;
         document_number: string | null;
+        position_name: string | null;
+        area_name: string | null;
+        site_name: string | null;
         course_id: string;
         course_title: string;
         kind: string;
@@ -731,12 +734,17 @@ export async function listInductionCertificates(
       }>(
         `SELECT cert.id, cert.employee_id,
                 trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
-                e.document_number, cert.course_id, c.title AS course_title, c.kind,
+                e.document_number,
+                p.name AS position_name, a.name AS area_name, s.name AS site_name,
+                cert.course_id, c.title AS course_title, c.kind,
                 cert.certificate_number, cert.score::float8,
                 cert.issued_at::text, cert.expires_at::text, cert.file_path
            FROM hr.induction_certificates cert
            JOIN hr.employees e ON e.id = cert.employee_id
            JOIN sst.induction_courses c ON c.id = cert.course_id
+           LEFT JOIN core.positions p ON p.id = e.position_id
+           LEFT JOIN core.areas a ON a.id = e.area_id
+           LEFT JOIN core.sites s ON s.id = e.site_id
           WHERE cert.tenant_id = $1
             AND ($2::text IS NULL OR c.kind = $2)
             AND ($3::uuid IS NULL OR cert.course_id = $3)

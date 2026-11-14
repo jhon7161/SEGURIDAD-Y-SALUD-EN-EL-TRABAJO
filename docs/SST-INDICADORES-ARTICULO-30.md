@@ -60,8 +60,8 @@ Cada componente de 3.3.1 a 3.3.6 organiza el contenido en dos bloques:
 5. La matriz editable del estándar, con el resultado anual sembrado
    automáticamente cuando no hay filas guardadas.
 
-El botón **Cargar ejemplo** mantiene las posibilidades completas del catálogo de
-ejemplos. En 3.3.1 también existe **Cargar resultado anual**, que agrega la fila
+El botón **Agregar ejemplo** mantiene las posibilidades completas del catálogo de
+ejemplos y no reemplaza las filas existentes. En 3.3.1 también existe **Cargar resultado anual**, que agrega la fila
 del año con el `worker_count` vigente y los AT del periodo.
 
 La página `/app/sst/cumplimiento/mediciones` muestra los cinco resultados, el

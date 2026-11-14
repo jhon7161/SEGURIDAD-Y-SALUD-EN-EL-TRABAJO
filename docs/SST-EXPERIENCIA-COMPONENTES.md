@@ -156,19 +156,76 @@ la aplicación, sin crear listas nuevas:
 - **4.1.2** toma los peligros de la matriz GTC 45 y la participación de los
   comités y del responsable SST.
 - **4.1.4** toma las mediciones de Higiene ocupacional con su límite y resultado.
-- **7.1.3** toma las acciones de mejora de las investigaciones AT/EL y las
-  presenta en la matriz de acciones, con causa, responsable, compromiso,
-  eficacia y evidencia.
+- **7.1.1 a 7.1.4** comparten un único componente de plan de mejoramiento. Al
+  entrar a cada estándar se filtra lo registrado para ese estándar; el usuario
+  puede cambiar el filtro para ver el plan completo. Incluye acciones de
+  investigaciones AT/EL, de inspecciones y mantenimientos de equipos, seguimiento,
+  responsable, fechas, eficacia y evidencia. También importa los registros de
+  las matrices anteriores.
 
 Cada fila tiene una columna **PDF actividad** para subir el soporte de la
 actividad realizada, abrirlo o reemplazarlo. El archivo queda en
 `sst-evidence` y se conserva al guardar y recargar la matriz.
 
-El botón **Cargar ejemplo** trae un ejemplo ampliado con las posibilidades
+El botón **Agregar ejemplo** incorpora un ejemplo ampliado con las posibilidades
 principales de cada estándar: actividades, temas, tipos de evento, estados,
 controles, responsables, documentos, mantenimientos, amenazas, integrantes y
-demás opciones aplicables. La empresa revisa, ajusta y guarda; no es una lista
-cerrada. El catálogo está en `standardExampleCatalog.ts`.
+demás opciones aplicables. Los ejemplos se agregan sin reemplazar ni borrar las
+filas existentes; se marcan con la etiqueta **Ejemplo** y el usuario puede
+quitarlos todos o fijar el que le sirva y quitar los demás. La empresa revisa,
+ajusta y guarda; no es una lista cerrada. El catálogo está en
+`standardExampleCatalog.ts`.
+
+### Tamizajes y gráficos 3.1.7
+
+El componente **Estilos de vida y entornos saludables** conserva la matriz de
+actividades y agrega un panel de tamizajes por colaborador con peso, talla,
+tensión arterial y glucometría. El IMC se calcula automáticamente y los gráficos
+SVG muestran el último tamizaje de cada persona para IMC, tensión y glucometría,
+con bandas y líneas de referencia. El historial permite editar o eliminar cada
+registro sin afectar los demás.
+
+### Contratos, facturas y verificación de proveedores 2.9.1
+
+Además de la matriz de criterios SST, el estándar permite adjuntar contratos y
+facturas con su PDF. Cada documento incluye la verificación legal del proveedor:
+razón social, NIT, representante legal, estado, fecha y soportes de Cámara de
+Comercio, RUT, certificado SG-SST, ARL y otros. Para marcar un proveedor como
+**Verificado** se exigen Cámara de Comercio, RUT y certificado SG-SST.
+
+### Equipos, inspecciones y mantenimiento 4.2.4 y 4.2.5
+
+El panel compartido de equipos permite crear un equipo o instalación, asignarlo
+a una sede y área, registrar marca, modelo, serial, ficha técnica y riesgos
+(vibración, iluminación, radiación, temperatura, ruido, eléctrico, mecánico,
+químico, biológico, ergonómico y otros). Desde el mismo panel se registran
+inspecciones, mantenimientos, traslados y bajas. Las inspecciones y
+mantenimientos se agregan automáticamente a las matrices de 4.2.4 y 4.2.5 y, si
+tienen hallazgos, crean acciones preventivas o correctivas en el plan de
+mejoramiento.
+
+### Evaluación inicial 2.3.1
+
+La evaluación inicial se presenta como un recorrido guiado por los ciclos
+Planear, Hacer, Verificar y Actuar, con el mismo enfoque del formato oficial del
+Ministerio. Permite registrar el rol de quien evalúa (SST, gerencia, ARL o
+consultor externo), el nombre y la fecha, evaluar cada estándar con Cumple,
+Parcial, No cumple o No aplica, dejar observaciones y consultar el formato 0312.
+
+### Plan de mejoramiento unificado 7.1.1 a 7.1.4
+
+Los cuatro estándares de mejoramiento comparten un solo componente. Al entrar a
+cada estándar el filtro queda en ese código y muestra lo que se ha hecho para
+él; el usuario puede cambiarlo para ver todo el plan. Incluye acciones de
+investigaciones AT/EL, de inspecciones y mantenimientos de equipos, seguimiento,
+responsable, fechas, eficacia, evidencia e importación de registros anteriores.
+
+### Aceptación de EPP en el teléfono de SST
+
+En la entrega de EPP el trabajador confirma la recepción en el teléfono de SST,
+sin iniciar sesión, con su usuario y contraseña o con huella. El backend valida
+las credenciales contra Supabase Auth, registra el método de aceptación y genera
+el comprobante con hash SHA-256. La contraseña no se almacena en el comprobante.
 
 Las plantillas incluyen, entre otras:
 
@@ -226,4 +283,4 @@ Resultados de la última ejecución:
 
 - unitarias backend: **127/127**;
 - integración backend: **124/124**;
-- E2E + Axe: **84/84**.
+- E2E + Axe: **94/94**.
