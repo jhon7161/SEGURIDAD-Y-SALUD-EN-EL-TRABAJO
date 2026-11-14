@@ -8,7 +8,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 
 | Suite | Herramienta | Comando | Resultado |
 |---|---|---|---|
-| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **81/81** (incluye SVE, indicadores del artículo 30, dominios SST en pantalla completa, navegación por grupos de estándares, filtros de EMO, alto riesgo, capacitación, mediciones, PON, mantenimiento, responsabilidades del colaborador, componentes, auditoría y matrices) |
+| End-to-end y accesibilidad | Playwright + Axe | `cd frontend; npx playwright test` | **84/84** (incluye SVE, indicadores del artículo 30, dominios SST con estándares y herramientas integradas, filtros de EMO, alto riesgo, capacitación, mediciones, PON, mantenimiento, responsabilidades del colaborador, componentes, auditoría, matrices y regresión móvil de los espacios embebidos) |
 | Componentes SST dedicados | Vitest + Playwright + Axe | ver sección de componentes SST | **60/60** cobertura, **60/60** guías |
 | Auditoría del Ministerio | Vitest + Playwright + Axe | `npx playwright test e2e/ministry-audit.spec.ts` | **6/6** integración, **2/2** E2E |
 | Contrato HTTP frontend/API | Playwright APIRequestContext | incluida en la suite E2E | **OK** |
@@ -20,9 +20,9 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
 La suite funcional completa del backend pasa a **124/124** y las unitarias a
-**127/127**. La suite E2E completa pasa a **81/81**, incluidos los escenarios de
-componentes dedicados, Mapa PHVA, dominios SST en pantalla completa,
-navegación por grupos de estándares, filtros de EMO, matrices alimentadas por datos
+**127/127**. La suite E2E completa pasa a **84/84**, incluidos los escenarios de
+componentes dedicados, Mapa PHVA, dominios SST con estándares y herramientas
+integradas, filtros de EMO, matrices alimentadas por datos
 existentes, indicadores del artículo 30 (frecuencia, severidad, mortalidad,
 prevalencia e incidencia), ausentismo desde el cuadro de turnos, mediciones de
 los estándares, alto riesgo automático, programa EMO semestral, tablero de
@@ -78,7 +78,7 @@ npx playwright test e2e/standard-workspaces.spec.ts
 ```
 
 La ejecución focalizada deja **60/60** componentes cubiertos, **5/5** pruebas de
-integración y **52/52** escenarios E2E, incluidos el Mapa PHVA, el formato
+integración y **55/55** escenarios E2E, incluidos el Mapa PHVA, el formato
 oficial 0312, las redirecciones, la navegación coherente por grupos de
 estándares y herramientas del dominio, las matrices alimentadas por comités,
 profesiograma, GTC 45 e Higiene ocupacional, los cinco indicadores del artículo
@@ -493,6 +493,15 @@ En la revisión final de la entrega se corrigieron los siguientes puntos:
   migas de pan y el botón **← Volver al tablero**. Los grupos abiertos y la barra
   de herramientas conservan su estado por dominio durante la sesión, de modo que
   al volver desde un componente se restauran en el mismo punto.
+- **Espacio de dominio:** las tarjetas de estándar abren el componente dentro del
+  mismo dominio, sin cambiar de ruta. Comités, Higiene/mediciones ambientales e
+  Indicadores 3.3 también se abren como herramientas internas del dominio. En
+  Dirección se retiraron los botones repetidos de Política, Responsable y
+  Responsabilidades: esas materias se consultan desde sus estándares inline. El
+  Mapa PHVA y las rutas directas de auditoría se conservan.
+- **Desbordamiento móvil:** la cabecera y los espacios embebidos contienen las
+  tablas anchas y envuelven sus acciones; se agregó una prueba de regresión a
+  390 px para comités, higiene y el componente de estándar inline.
 - **Política 2.1.1:** el resumen y alcance ocupa una fila completa y los
   textareas tienen una altura contenida (190 px y 6 filas), evitando el
   formulario excesivamente alto que dejaba el campo de fecha estirado.

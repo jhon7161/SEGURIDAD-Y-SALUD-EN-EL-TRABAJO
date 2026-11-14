@@ -60,6 +60,8 @@ function WorkspaceHeader({
   year,
   position,
   domain,
+  embedded = false,
+  onBack,
 }: {
   workspace: SstStandardWorkspaceResponse;
   canAudit: boolean;
@@ -69,6 +71,8 @@ function WorkspaceHeader({
   year: number;
   position: { index: number; total: number };
   domain: { id: string; title: string } | null;
+  embedded?: boolean;
+  onBack?: () => void;
 }) {
   const standard = workspace.standard;
   const definition = STANDARD_BY_CODE.get(standard.code);
@@ -79,19 +83,21 @@ function WorkspaceHeader({
   return (
     <div className="panel-header">
       <div>
-        <div className="standard-workspace-breadcrumb">
-          <Link to="/app/sst">Tablero SST</Link>
-          <span aria-hidden="true">/</span>
-          {domain ? (
-            <>
-              <Link to={`/app/sst/dominios/${domain.id}`}>
-                {domain.title}
-              </Link>
-              <span aria-hidden="true">/</span>
-            </>
-          ) : null}
-          <span>Estándar {standard.code}</span>
-        </div>
+        {!embedded && (
+          <div className="standard-workspace-breadcrumb">
+            <Link to="/app/sst">Tablero SST</Link>
+            <span aria-hidden="true">/</span>
+            {domain ? (
+              <>
+                <Link to={`/app/sst/dominios/${domain.id}`}>
+                  {domain.title}
+                </Link>
+                <span aria-hidden="true">/</span>
+              </>
+            ) : null}
+            <span>Estándar {standard.code}</span>
+          </div>
+        )}
         <span className="module-chip">SST · Estándar {standard.code}</span>
         <h2>{standard.title}</h2>
         <p>{standard.description}</p>
@@ -117,13 +123,23 @@ function WorkspaceHeader({
         </div>
       </div>
       <div className="row-actions">
-        <Link
-          to="/app/sst"
-          className="button button--ghost button--small"
-        >
-          ← Volver al tablero
-        </Link>
-        {previous && (
+        {embedded && onBack ? (
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            onClick={onBack}
+          >
+            ← Volver a estándares
+          </button>
+        ) : (
+          <Link
+            to="/app/sst"
+            className="button button--ghost button--small"
+          >
+            ← Volver al tablero
+          </Link>
+        )}
+        {!embedded && previous && (
           <Link
             to={`/app/sst/cumplimiento/estandares/${previous.code}?year=${year}`}
             className="button button--ghost button--small"
@@ -132,7 +148,7 @@ function WorkspaceHeader({
             ← {previous.code}
           </Link>
         )}
-        {next && (
+        {!embedded && next && (
           <Link
             to={`/app/sst/cumplimiento/estandares/${next.code}?year=${year}`}
             className="button button--ghost button--small"
@@ -153,18 +169,22 @@ function WorkspaceHeader({
             Evaluar como auditor
           </button>
         )}
-        <Link
-          to="/app/sst/cumplimiento/auditoria"
-          className="button button--ghost button--small"
-        >
-          Panel de auditoría
-        </Link>
-        <Link
-          to="/app/sst/cumplimiento/mapa"
-          className="button button--ghost button--small"
-        >
-          Mapa PHVA
-        </Link>
+        {!embedded && (
+          <>
+            <Link
+              to="/app/sst/cumplimiento/auditoria"
+              className="button button--ghost button--small"
+            >
+              Panel de auditoría
+            </Link>
+            <Link
+              to="/app/sst/cumplimiento/mapa"
+              className="button button--ghost button--small"
+            >
+              Mapa PHVA
+            </Link>
+          </>
+        )}
       </div>
     </div>
   );
@@ -312,12 +332,22 @@ function OverviewTab({
   );
 }
 
-export function StandardWorkspacePage() {
-  const { code = '' } = useParams();
-  const [searchParams] = useSearchParams();
+interface StandardWorkspaceProps {
+  code: string;
+  year: number;
+  requestedTab?: string | null;
+  embedded?: boolean;
+  onBack?: () => void;
+}
+
+export function StandardWorkspace({
+  code,
+  year,
+  requestedTab,
+  embedded = false,
+  onBack,
+}: StandardWorkspaceProps) {
   const context = useAppSelector((state) => state.auth.context);
-  const year = Number(searchParams.get('year')) || currentYear();
-  const requestedTab = searchParams.get('tab');
   const initialTab: WorkspaceTab =
     requestedTab && TABS.some((tab) => tab.id === requestedTab)
       ? (requestedTab as WorkspaceTab)
@@ -362,8 +392,10 @@ export function StandardWorkspacePage() {
         ? (requestedTab as WorkspaceTab)
         : 'registro';
     setTab(nextTab);
-    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [requestedTab, code]);
+    if (!embedded) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+  }, [embedded, requestedTab, code]);
 
   if (!code || !/^\d+\.\d+\.\d+$/.test(code)) {
     return (
@@ -433,7 +465,13 @@ export function StandardWorkspacePage() {
     null;
 
   return (
-    <section className="panel panel--module standard-workspace">
+    <section
+      className={
+        embedded
+          ? 'standard-workspace standard-workspace--embedded'
+          : 'panel panel--module standard-workspace'
+      }
+    >
       <WorkspaceHeader
         workspace={data}
         canAudit={canAudit}
@@ -446,6 +484,8 @@ export function StandardWorkspacePage() {
           total: orderedStandards.length,
         }}
         domain={domain}
+        embedded={embedded}
+        onBack={onBack}
       />
 
       <div className="standard-workspace-layout standard-workspace-layout--full">
@@ -532,5 +572,18 @@ export function StandardWorkspacePage() {
         </div>
       </div>
     </section>
+  );
+}
+
+export function StandardWorkspacePage() {
+  const { code = '' } = useParams();
+  const [searchParams] = useSearchParams();
+  const year = Number(searchParams.get('year')) || currentYear();
+  return (
+    <StandardWorkspace
+      code={code}
+      year={year}
+      requestedTab={searchParams.get('tab')}
+    />
   );
 }

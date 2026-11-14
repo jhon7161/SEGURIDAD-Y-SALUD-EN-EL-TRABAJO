@@ -15,7 +15,10 @@ para diligenciar el estándar. La **guía práctica** (propósito, criterio, pas
 evidencia mínima, responsable, frecuencia, errores frecuentes y preguntas del
 auditor) queda como opción, junto con el historial, la auditoría del Ministerio y
 el paquete. La guía de los 60 estándares se valida en la prueba de cobertura. El
-perfil de auditor se documenta en `docs/SST-AUDITORIA-MINISTERIO.md`.
+perfil de auditor se documenta en `docs/SST-AUDITORIA-MINISTERIO.md`. El
+componente también puede abrirse embebido desde el espacio del dominio, sin
+cambiar de ruta ni duplicar botones; conserva las mismas pestañas, permisos y
+trazabilidad.
 
 Los campos de **integrantes** y **participantes**, el responsable de 1.1.1, los
 trabajadores de alto riesgo de 1.1.5 y el formulario **Asignar responsabilidad
@@ -177,7 +180,7 @@ Resultados de la última ejecución focalizada:
 - unitarias backend: **127/127**;
 - integración backend completa: **124/124**, incluidas las suites de componentes
   y auditoría del Ministerio;
-- E2E completa: **81/81**, incluidos los escenarios de componentes, Mapa PHVA,
+- E2E completa: **84/84**, incluidos los escenarios de componentes, Mapa PHVA,
   matrices alimentadas por datos existentes, indicadores de la norma, ausentismo
   desde el cuadro de turnos, mediciones de los estándares, alto riesgo, EMO
   semestral, tablero de capacitación, investigaciones AT/EL, GTC 45, acciones de

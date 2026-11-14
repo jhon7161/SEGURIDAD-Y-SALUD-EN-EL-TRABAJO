@@ -116,6 +116,11 @@ Pastillas de 23 px, mayúsculas de 10 px, colores semánticos por estado.
 - El módulo EMO usa un tablero único con pestañas **Exámenes**, **Alto riesgo**,
   **Recomendaciones** y **Custodia**. Las listas secundarias no se muestran como
   bloques fijos: cada pestaña concentra la consulta y sus acciones.
+- El dominio SST funciona como espacio de trabajo: las tarjetas abren el
+  componente del estándar dentro del mismo dominio, sin cambiar de ruta, y las
+  herramientas de comités, higiene/mediciones e indicadores 3.3 se integran en
+  ese espacio. Las materias de Dirección se consultan desde sus estándares
+  inline para no repetir botones. El Mapa PHVA se conserva como vista transversal.
 
 ## 6. Accesibilidad
 

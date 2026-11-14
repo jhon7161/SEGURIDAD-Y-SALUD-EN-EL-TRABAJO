@@ -37,18 +37,9 @@ export const SST_DOMAINS: SstDomain[] = [
       'Política, objetivos, responsabilidades, recursos, plan anual y rendición de cuentas.',
     icon: 'direction',
     links: [
-      { to: '/app/sst/direccion/politica', label: 'Política SST' },
       {
         to: '/app/sst/direccion/actividad-economica',
         label: 'Actividad económica',
-      },
-      {
-        to: '/app/sst/cumplimiento/estandares/1.1.1?tab=registro',
-        label: 'Responsable SST e historial',
-      },
-      {
-        to: '/app/sst/cumplimiento/estandares/1.1.2?tab=registro',
-        label: 'Responsabilidades SST',
       },
     ],
     standards: [
@@ -117,6 +108,10 @@ export const SST_DOMAINS: SstDomain[] = [
       },
       { to: '/app/sst/salud/profesiograma', label: 'Profesiograma' },
       { to: '/app/sst/salud/emo', label: 'Exámenes EMO' },
+      {
+        to: '/app/sst/cumplimiento/mediciones',
+        label: 'Indicadores 3.3',
+      },
       { to: '/app/sst/salud/sve', label: 'SVE · Vigilancia epidemiológica' },
       { to: '/app/sst/salud/reubicaciones', label: 'Reubicación laboral' },
     ],

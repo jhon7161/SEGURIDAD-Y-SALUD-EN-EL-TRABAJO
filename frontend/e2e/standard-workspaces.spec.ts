@@ -966,7 +966,9 @@ test('la página de mediciones muestra las fuentes y el cuadro de turnos', async
 }) => {
   await page.goto('/app/sst/cumplimiento/mediciones');
   await expect(
-    page.getByRole('heading', { name: 'Mediciones de los estándares' }),
+    page.getByRole('heading', {
+      name: 'Indicadores 3.3: accidentalidad y ausentismo',
+    }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(
     page.getByText('Frecuencia de accidentalidad').first(),
@@ -1177,7 +1179,7 @@ test('el tablero SST organiza el sistema en una sola ruta por dominios', async (
     page
       .locator('.sst-domain-card')
       .filter({ hasText: 'Dirección y gobierno' })
-      .getByRole('link', { name: 'Responsable SST e historial' }),
+      .getByRole('link', { name: 'Actividad económica' }),
   ).toBeVisible();
   const domains = page.getByRole('navigation', {
     name: 'Dominios del SG-SST',
@@ -1279,9 +1281,8 @@ test('el dominio Salud ocupacional abre en pantalla completa con sus 18 estánda
     .locator('.sst-domain-standard-card')
     .filter({ hasText: '3.3.2' })
     .click();
-  await expect(page).toHaveURL(
-    /\/app\/sst\/cumplimiento\/estandares\/3\.3\.2/,
-  );
+  await expect(page).toHaveURL(/\/app\/sst\/dominios\/health/);
+  await expect(page.locator('#sst-domain-workspace')).toBeVisible();
   await expect(
     page
       .getByRole('heading', {
@@ -1290,13 +1291,14 @@ test('el dominio Salud ocupacional abre en pantalla completa con sus 18 estánda
       .first(),
   ).toBeVisible();
   await expect(
-    page.getByRole('link', { name: '← Volver al tablero' }),
+    page.getByRole('tab', { name: 'Registro y evidencias' }),
   ).toBeVisible();
   await expect(
-    page
-      .locator('.standard-workspace-breadcrumb')
-      .getByRole('link', { name: 'Tablero SST' }),
+    page.getByRole('button', { name: '← Volver a estándares' }),
   ).toBeVisible();
+  await expect(page.locator('.standard-workspace-breadcrumb')).toHaveCount(0);
+  await page.getByRole('button', { name: '← Volver a estándares' }).click();
+  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(6);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -1326,17 +1328,17 @@ test('el dominio Dirección separa sus estándares de las herramientas', async (
   const tools = page.locator('.sst-domain-tools');
   await tools.getByRole('button', { name: /Herramientas del dominio/ }).click();
   await expect(
-    tools.getByRole('link', { name: 'Política SST' }),
-  ).toBeVisible();
-  await expect(
     tools.getByRole('link', { name: 'Actividad económica' }),
   ).toBeVisible();
   await expect(
+    tools.getByRole('link', { name: 'Política SST' }),
+  ).toHaveCount(0);
+  await expect(
     tools.getByRole('link', { name: 'Responsable SST e historial' }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(
     tools.getByRole('link', { name: 'Responsabilidades SST' }),
-  ).toBeVisible();
+  ).toHaveCount(0);
 
   const subnav = page.getByRole('navigation', {
     name: 'Secciones de Dirección',
@@ -1349,13 +1351,119 @@ test('el dominio Dirección separa sus estándares de las herramientas', async (
   ).toBeVisible();
 
   await sectionLinks.nth(4).click();
-  await expect(page).toHaveURL(/#grupo-2-6/);
-  await expect(page.locator('#grupo-2-6')).toContainText(
-    'Rendición de cuentas',
-  );
+  await expect(page).toHaveURL(/\/app\/sst\/dominios\/direction/);
+  await expect(page.locator('#sst-domain-workspace')).toBeVisible();
   await expect(
-    page.locator('#grupo-2-6 .sst-domain-standard-card'),
-  ).toHaveCount(1);
+    page.getByRole('heading', { name: 'Rendición de cuentas' }).first(),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '← Volver a estándares' }).click();
+  await expect(sectionLinks).toHaveCount(6);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('el dominio Personas abre los comités dentro del mismo espacio', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/dominios/people');
+  await expect(
+    page.getByRole('heading', { name: 'Personas y cultura', level: 1 }),
+  ).toBeVisible({ timeout: 20_000 });
+  const tools = page.locator('.sst-domain-tools');
+  await tools.getByRole('button', { name: /Herramientas del dominio/ }).click();
+  await tools
+    .getByRole('button', { name: 'Comités y elecciones', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/app\/sst\/dominios\/people/);
+  await expect(
+    page.getByRole('heading', { name: 'Comités y elecciones' }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: '← Volver a estándares' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '← Volver a estándares' }).click();
+  await expect(page.locator('.sst-domain-toolbar')).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('el dominio Riesgos abre higiene y mediciones ambientales dentro del mismo espacio', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/dominios/risks');
+  await expect(
+    page.getByRole('heading', { name: 'Riesgos y controles', level: 1 }),
+  ).toBeVisible({ timeout: 20_000 });
+  const tools = page.locator('.sst-domain-tools');
+  await tools.getByRole('button', { name: /Herramientas del dominio/ }).click();
+  await tools
+    .getByRole('button', { name: 'Higiene ocupacional', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/app\/sst\/dominios\/risks/);
+  await expect(
+    page.getByRole('heading', {
+      name: 'Higiene ocupacional y caracterización de áreas',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Mediciones ambientales' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: '← Volver a estándares' }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('los espacios embebidos del dominio no desbordan en móvil', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const expectNoOverflow = async () => {
+    const metrics = await page.evaluate(() => ({
+      viewport: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.viewport + 2);
+  };
+
+  await page.goto('/app/sst/dominios/people');
+  await page
+    .getByRole('button', { name: /Herramientas del dominio/ })
+    .click();
+  await page
+    .getByRole('button', { name: 'Comités y elecciones', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Comités y elecciones' }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expectNoOverflow();
+
+  await page.goto('/app/sst/dominios/risks');
+  await page
+    .getByRole('button', { name: /Herramientas del dominio/ })
+    .click();
+  await page
+    .getByRole('button', { name: 'Higiene ocupacional', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Higiene ocupacional y caracterización de áreas',
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expectNoOverflow();
+
+  await page.goto('/app/sst/dominios/health');
+  await page
+    .locator('.sst-domain-hero__quick-links a')
+    .filter({ hasText: 'Indicadores y medición' })
+    .click();
+  await page
+    .locator('#grupo-3-3 .sst-domain-standard-card')
+    .filter({ hasText: '3.3.2' })
+    .click();
+  await expect(page.locator('#sst-domain-workspace')).toBeVisible({
+    timeout: 20_000,
+  });
+  await expectNoOverflow();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -1370,11 +1478,11 @@ test('el dominio conserva las herramientas abiertas al volver', async ({
   await expect(toolsToggle).toBeVisible({ timeout: 20_000 });
   await toolsToggle.click();
   await expect(
-    tools.getByRole('link', { name: 'Política SST' }),
+    tools.getByRole('link', { name: 'Actividad económica' }),
   ).toBeVisible();
 
-  await tools.getByRole('link', { name: 'Política SST' }).click();
-  await expect(page).toHaveURL(/\/app\/sst\/direccion\/politica/);
+  await tools.getByRole('link', { name: 'Actividad económica' }).click();
+  await expect(page).toHaveURL(/\/app\/sst\/direccion\/actividad-economica/);
   await page
     .getByRole('navigation', { name: 'Secciones de Dirección' })
     .getByRole('link', { name: 'Herramientas del dominio' })
@@ -1384,7 +1492,7 @@ test('el dominio conserva las herramientas abiertas al volver', async ({
     /\/app\/sst\/dominios\/direction#herramientas/,
   );
   await expect(
-    tools.getByRole('link', { name: 'Política SST' }),
+    tools.getByRole('link', { name: 'Actividad económica' }),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });

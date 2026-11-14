@@ -138,6 +138,10 @@ export function TenantSstLayout() {
                     },
                     { to: '/app/sst/salud/emo', label: 'Exámenes EMO' },
                     {
+                      to: '/app/sst/cumplimiento/mediciones',
+                      label: 'Indicadores 3.3',
+                    },
+                    {
                       to: '/app/sst/salud/sve',
                       label: 'SVE · Vigilancia epidemiológica',
                     },
@@ -184,10 +188,6 @@ export function TenantSstLayout() {
               {
                 to: '/app/sst/cumplimiento/mapa',
                 label: 'Mapa PHVA',
-              },
-              {
-                to: '/app/sst/cumplimiento/mediciones',
-                label: 'Mediciones de estándares',
               },
               {
                 to: '/app/sst/cumplimiento/auditoria',

@@ -148,8 +148,8 @@ export function TenantSstMeasurementsPage() {
     <section className="panel panel--module">
       <div className="module-heading">
         <div>
-          <span className="module-chip">SST · Medición</span>
-          <h2>Mediciones de los estándares</h2>
+          <span className="module-chip">SST · Indicadores 3.3</span>
+          <h2>Indicadores 3.3: accidentalidad y ausentismo</h2>
           <p>
             Resultados calculados con las fórmulas del artículo 30 de la
             Resolución 0312 de 2019. Los eventos se toman de las investigaciones

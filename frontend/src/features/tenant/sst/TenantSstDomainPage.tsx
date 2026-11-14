@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+} from 'react';
 import {
   Link,
   useLocation,
@@ -11,8 +18,12 @@ import {
   type SstSelfAssessmentItem,
   type SstSelfAssessmentItemStatus,
 } from '../../api/tenantApi';
+import { TenantCommitteesPage } from '../TenantCommitteesPage';
+import { TenantHygienePage } from '../TenantHygienePage';
 import { SstDomainIcon } from './SstDomainIcon';
+import { StandardWorkspace } from './StandardWorkspacePage';
 import { STANDARD_GUIDANCE_BY_CODE } from './standardGuidance.generated';
+import { TenantSstMeasurementsPage } from './TenantSstMeasurementsPage';
 import {
   CYCLE_LABELS,
   CYCLE_SHORT,
@@ -27,6 +38,24 @@ import {
 
 type StatusFilter = 'all' | SstSelfAssessmentItemStatus;
 type CycleFilter = 'all' | SstSelfAssessmentCycle;
+
+const INLINE_TOOLS: Record<
+  string,
+  { label: string; component: ComponentType }
+> = {
+  '/app/sst/personas/comites': {
+    label: 'Comités y elecciones',
+    component: TenantCommitteesPage,
+  },
+  '/app/sst/riesgos/higiene': {
+    label: 'Higiene ocupacional y mediciones ambientales',
+    component: TenantHygienePage,
+  },
+  '/app/sst/cumplimiento/mediciones': {
+    label: 'Indicadores 3.3',
+    component: TenantSstMeasurementsPage,
+  },
+};
 
 const STATUS_FILTERS: Array<{ value: StatusFilter; label: string }> = [
   { value: 'all', label: 'Todos' },
@@ -117,6 +146,24 @@ export function TenantSstDomainPage() {
   const [cycleFilter, setCycleFilter] = useState<CycleFilter>('all');
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [selectedStandard, setSelectedStandard] = useState<string | null>(null);
+  const [selectedTool, setSelectedTool] = useState<string | null>(null);
+  const returnScrollRef = useRef(0);
+
+  useEffect(() => {
+    setSelectedStandard(null);
+    setSelectedTool(null);
+  }, [domain?.id]);
+
+  useEffect(() => {
+    if (!selectedStandard && !selectedTool) return;
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .getElementById('sst-domain-workspace')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [selectedStandard, selectedTool]);
 
   useEffect(() => {
     if (!domain) return;
@@ -193,6 +240,9 @@ export function TenantSstDomainPage() {
         prefix,
         label: subgroupLabel(prefix),
         count,
+        codes: domain.standards.filter(
+          (code) => subgroupPrefix(code) === prefix,
+        ),
       }));
   }, [domain]);
   const groups = useMemo(
@@ -212,6 +262,11 @@ export function TenantSstDomainPage() {
     query.trim().length > 0 ||
     statusFilter !== 'all' ||
     cycleFilter !== 'all';
+  const visibleSubgroups = hasFilters
+    ? subgroups.filter((group) =>
+        groups.some((visibleGroup) => visibleGroup.prefix === group.prefix),
+      )
+    : subgroups;
   const totalVisible = groups.reduce(
     (total, group) => total + group.items.length,
     0,
@@ -254,6 +309,26 @@ export function TenantSstDomainPage() {
     });
   }
 
+  function openStandard(code: string) {
+    returnScrollRef.current = window.scrollY;
+    setSelectedTool(null);
+    setSelectedStandard(code);
+  }
+
+  function openTool(to: string) {
+    returnScrollRef.current = window.scrollY;
+    setSelectedStandard(null);
+    setSelectedTool(to);
+  }
+
+  function closeWorkspace() {
+    setSelectedStandard(null);
+    setSelectedTool(null);
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: returnScrollRef.current, behavior: 'auto' });
+    });
+  }
+
   function toggleTools() {
     const next = !toolsOpen;
     setToolsOpen(next);
@@ -276,6 +351,10 @@ export function TenantSstDomainPage() {
       { replace: true },
     );
   }
+
+  const InlineTool = selectedTool
+    ? INLINE_TOOLS[selectedTool]?.component
+    : null;
 
   if (!domain || !stats) {
     return (
@@ -313,16 +392,26 @@ export function TenantSstDomainPage() {
             <span className="eyebrow">Dominio SST · {domain.id}</span>
             <h1>{domain.title}</h1>
             <p>{domain.description}</p>
+            {!selectedStandard &&
+              !selectedTool &&
+              visibleSubgroups.length > 0 && (
             <div
               className="sst-domain-hero__quick-links"
               aria-label="Secciones del dominio"
             >
-              {subgroups.map((group) => (
+              {visibleSubgroups.map((group) => (
                 <a
                   key={group.prefix}
                   href={`#grupo-${group.prefix.replace('.', '-')}`}
                   className="button button--ghost button--small"
-                  onClick={() => expandGroup(group.prefix)}
+                  onClick={(event) => {
+                    if (group.codes.length === 1) {
+                      event.preventDefault();
+                      openStandard(group.codes[0]!);
+                      return;
+                    }
+                    expandGroup(group.prefix);
+                  }}
                 >
                   <span className="sst-domain-hero__quick-code">
                     {group.prefix}
@@ -334,6 +423,7 @@ export function TenantSstDomainPage() {
                 </a>
               ))}
             </div>
+            )}
           </div>
           <div className="sst-domain-score" style={scoreStyle}>
             <div className="sst-domain-score__ring">
@@ -417,21 +507,60 @@ export function TenantSstDomainPage() {
           </button>
           {toolsOpen && (
             <div className="sst-domain-tools__links" id="herramientas-links">
-              {domain.links.map((link) => (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  className="button button--ghost button--small"
-                >
-                  {link.label}
-                  <span aria-hidden="true">→</span>
-                </Link>
-              ))}
+              {domain.links.map((link) =>
+                INLINE_TOOLS[link.to] ? (
+                  <button
+                    key={link.to}
+                    type="button"
+                    className="button button--ghost button--small"
+                    onClick={() => openTool(link.to)}
+                  >
+                    {link.label}
+                    <span aria-hidden="true">→</span>
+                  </button>
+                ) : (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    className="button button--ghost button--small"
+                  >
+                    {link.label}
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                ),
+              )}
             </div>
           )}
         </div>
       )}
 
+      {InlineTool ? (
+        <div className="sst-domain-workspace" id="sst-domain-workspace">
+          <div className="sst-domain-workspace__back">
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={closeWorkspace}
+            >
+              ← Volver a estándares
+            </button>
+            <span className="badge badge--none">
+              {selectedTool ? INLINE_TOOLS[selectedTool]?.label : ''}
+            </span>
+          </div>
+          <InlineTool />
+        </div>
+      ) : selectedStandard ? (
+        <div className="sst-domain-workspace" id="sst-domain-workspace">
+          <StandardWorkspace
+            code={selectedStandard}
+            year={year}
+            embedded
+            onBack={closeWorkspace}
+          />
+        </div>
+      ) : (
+        <>
       <div className="sst-domain-toolbar">
         <label className="field sst-domain-toolbar__search">
           <span>Buscar estándar</span>
@@ -572,6 +701,18 @@ export function TenantSstDomainPage() {
                       key={item.code}
                       to={`/app/sst/cumplimiento/estandares/${item.code}?tab=registro`}
                       className={`sst-domain-standard-card sst-domain-standard-card--${item.status}`}
+                      onClick={(event) => {
+                        if (
+                          event.metaKey ||
+                          event.ctrlKey ||
+                          event.shiftKey ||
+                          event.altKey
+                        ) {
+                          return;
+                        }
+                        event.preventDefault();
+                        openStandard(item.code);
+                      }}
                     >
                       <div className="sst-domain-standard-card__top">
                         <span className="sst-domain-standard-card__code">
@@ -590,7 +731,7 @@ export function TenantSstDomainPage() {
                             : 'Sin ciclo'}
                         </span>
                         <span className="sst-domain-standard-card__cta">
-                          Abrir estándar
+                          Abrir componente
                           <span aria-hidden="true">→</span>
                         </span>
                       </div>
@@ -602,6 +743,8 @@ export function TenantSstDomainPage() {
             </section>
           ))}
         </div>
+      )}
+        </>
       )}
 
       <div className="sst-domain-page__footer">
