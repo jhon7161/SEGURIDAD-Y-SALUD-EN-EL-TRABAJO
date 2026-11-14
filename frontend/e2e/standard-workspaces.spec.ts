@@ -958,7 +958,7 @@ test('3.3.1 toma los trabajadores del cuadro de turnos para el indicador', async
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('los ejemplos se agregan, se quitan y se fijan sin tocar datos existentes', async ({
+test('los ejemplos se agregan y se quitan sin tocar datos existentes', async ({
   page,
 }) => {
   await page.goto('/app/sst/cumplimiento/estandares/2.4.1?tab=registro');
@@ -971,32 +971,22 @@ test('los ejemplos se agregan, se quitan y se fijan sin tocar datos existentes',
   await expect(
     page.getByRole('button', { name: 'Ver ejemplos por tipo de empresa' }),
   ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Fijar y quitar los demás' }),
+  ).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
   await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
-  await expect(page.locator('.example-manager__list li')).toHaveCount(2);
   await expect(page.locator('.flex-matrix__row--example')).toHaveCount(16);
   await expect(
     page.getByText(/Las filas y datos existentes no se modificaron/),
   ).toBeVisible();
 
   page.once('dialog', (dialog) => void dialog.accept());
-  await page
-    .locator('.example-manager__list li')
-    .nth(1)
-    .getByRole('button', { name: 'Fijar y quitar los demás' })
-    .click();
-  await expect(page.locator('.flex-matrix__row--example')).toHaveCount(0);
-  await expect(page.locator('.example-manager__batches')).toHaveCount(0);
-  await expect(page.getByText(/Ejemplo fijado:/)).toBeVisible();
-
-  await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
-  await expect(page.locator('.flex-matrix__row--example')).toHaveCount(8);
-  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Quitar ejemplos' }).click();
   await expect(page.locator('.flex-matrix__row--example')).toHaveCount(0);
   await expect(
-    page.getByText(/Se quitaron 8 fila\(s\) de ejemplo/),
+    page.getByText(/Se quitaron 16 fila\(s\) de ejemplo/),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });

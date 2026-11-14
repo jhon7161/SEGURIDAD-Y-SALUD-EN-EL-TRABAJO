@@ -508,9 +508,8 @@ En la revisión final de la entrega se corrigieron los siguientes puntos:
   limpiar todos los filtros.
 - **Ejemplos de matrices:** el botón **Agregar ejemplo** incorpora un ejemplo
   del catálogo sin reemplazar ni borrar las filas existentes. Cada lote queda
-  marcado como ejemplo; el usuario puede **quitar los ejemplos** o **fijar y
-  quitar los demás** para conservar el que le sirva. Las filas propias nunca se
-  eliminan con estas acciones.
+  marcado como ejemplo y el usuario puede **quitar los ejemplos** cuando no los
+  necesite. Las filas propias nunca se eliminan con estas acciones.
 - **Tamizajes 3.1.7:** formulario por colaborador con peso, talla, tensión y
   glucometría; cálculo automático del IMC, historial editable y gráficos SVG de
   IMC, tensión arterial y glucometría con bandas de referencia.

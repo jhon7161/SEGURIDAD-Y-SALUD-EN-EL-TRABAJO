@@ -12588,48 +12588,6 @@ h3 {
   align-items: flex-end;
 }
 
-.example-manager__batches {
-  display: grid;
-  gap: 6px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--line);
-}
-
-.example-manager__batches-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: baseline;
-  justify-content: space-between;
-  font-size: 12px;
-}
-
-.example-manager__list {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.example-manager__list li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: rgba(7, 11, 20, 0.35);
-}
-
-.example-manager__list li > div {
-  display: grid;
-  gap: 1px;
-  font-size: 12px;
-}
-
 .flex-matrix__row--example {
   background: rgba(96, 165, 250, 0.055);
 }

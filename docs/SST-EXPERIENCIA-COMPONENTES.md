@@ -172,7 +172,7 @@ principales de cada estándar: actividades, temas, tipos de evento, estados,
 controles, responsables, documentos, mantenimientos, amenazas, integrantes y
 demás opciones aplicables. Los ejemplos se agregan sin reemplazar ni borrar las
 filas existentes; se marcan con la etiqueta **Ejemplo** y el usuario puede
-quitarlos todos o fijar el que le sirva y quitar los demás. La empresa revisa,
+quitarlos todos con **Quitar ejemplos**. La empresa revisa,
 ajusta y guarda; no es una lista cerrada. El catálogo está en
 `standardExampleCatalog.ts`.
 

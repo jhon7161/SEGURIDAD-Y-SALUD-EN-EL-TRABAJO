@@ -10,11 +10,6 @@ interface ExampleRef {
   optionId: string;
 }
 
-interface ExampleBatch extends ExampleRef {
-  title: string;
-  rowCount: number;
-}
-
 export function buildExampleRef(batchId: string, optionId: string): string {
   return `${EXAMPLE_PREFIX}${batchId}:${optionId}`;
 }
@@ -49,41 +44,22 @@ export function StandardExampleManager({
   canEdit,
   onChange,
 }: StandardExampleManagerProps) {
-  const optionTitles = useMemo(
-    () => new Map(options.map((option) => [option.id, option.title])),
-    [options],
+  const exampleRowCount = useMemo(
+    () => rows.filter((row) => isExampleRow(row)).length,
+    [rows],
   );
-
-  const batches = useMemo(() => {
-    const grouped = new Map<string, ExampleBatch>();
+  const loadedBatches = useMemo(() => {
+    const batchIds = new Set<string>();
     for (const row of rows) {
       const parsed = parseExampleRef(row.source_ref);
-      if (!parsed) continue;
-      const current = grouped.get(parsed.batchId);
-      if (current) {
-        current.rowCount += 1;
-      } else {
-        grouped.set(parsed.batchId, {
-          ...parsed,
-          title:
-            optionTitles.get(parsed.optionId) ??
-            `Ejemplo cargado (${parsed.optionId})`,
-          rowCount: 1,
-        });
-      }
+      if (parsed) batchIds.add(parsed.batchId);
     }
-    return [...grouped.values()];
-  }, [optionTitles, rows]);
-
-  const exampleRowCount = batches.reduce(
-    (total, batch) => total + batch.rowCount,
-    0,
-  );
+    return batchIds.size;
+  }, [rows]);
 
   function addExample() {
     if (!canEdit || options.length === 0) return;
-    const option =
-      options[batches.length % options.length] ?? options[0]!;
+    const option = options[loadedBatches % options.length] ?? options[0]!;
     const batchId = newMatrixRowId();
     const appended: SstMatrixRow[] = option.rows.map((exampleRow) => ({
       ...exampleRow,
@@ -114,33 +90,6 @@ export function StandardExampleManager({
     );
   }
 
-  function pinBatch(batch: ExampleBatch) {
-    if (!canEdit) return;
-    const otherRows = exampleRowCount - batch.rowCount;
-    if (
-      !window.confirm(
-        `¿Fijar el ejemplo “${batch.title}”? Se quitarán los otros ${otherRows} registro(s) de ejemplo cargados. Las filas propias y la información existente no se modifican.`,
-      )
-    ) {
-      return;
-    }
-    const next = rows
-      .filter((row) => {
-        const parsed = parseExampleRef(row.source_ref);
-        return !parsed || parsed.batchId === batch.batchId;
-      })
-      .map((row) => {
-        const parsed = parseExampleRef(row.source_ref);
-        return parsed?.batchId === batch.batchId
-          ? { ...row, source_ref: null }
-          : row;
-      });
-    onChange(
-      next,
-      `Ejemplo fijado: ${batch.title}. Se quitaron los demás ejemplos cargados y la información existente se conservó. Guarda para mantener el cambio.`,
-    );
-  }
-
   if (!canEdit) return null;
 
   return (
@@ -149,8 +98,8 @@ export function StandardExampleManager({
         <div className="example-manager__copy">
           <strong>Ejemplos de la matriz</strong>
           <p className="table-secondary">
-            Carga ejemplos de apoyo sin sobrescribir lo que ya existe. Puedes
-            fijar el que te sirva y quitar los demás.
+            Agrega un ejemplo de apoyo a la matriz sin sobrescribir lo que ya
+            existe. Si no lo necesitas, quítalo con “Quitar ejemplos”.
           </p>
         </div>
         <div className="example-manager__actions">
@@ -172,37 +121,6 @@ export function StandardExampleManager({
           )}
         </div>
       </div>
-
-      {batches.length > 0 && (
-        <div className="example-manager__batches">
-          <div className="example-manager__batches-head">
-            <strong>{batches.length} ejemplo(s) cargado(s)</strong>
-            <span className="table-secondary">
-              {exampleRowCount} fila(s) marcadas como ejemplo · tus filas
-              propias no se modifican
-            </span>
-          </div>
-          <ul className="example-manager__list">
-            {batches.map((batch) => (
-              <li key={batch.batchId}>
-                <div>
-                  <strong>{batch.title}</strong>
-                  <span className="table-secondary">
-                    {batch.rowCount} fila(s) de ejemplo
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="button button--primary button--small"
-                  onClick={() => pinBatch(batch)}
-                >
-                  Fijar y quitar los demás
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </section>
   );
 }

@@ -113,8 +113,7 @@ Pastillas de 23 px, mayúsculas de 10 px, colores semánticos por estado.
   compactas sin radios ni separación entre cuadros.
 - Los ejemplos de las matrices se agregan de a uno con el botón **Agregar
   ejemplo**, sin reemplazar ni borrar las filas existentes. Cada lote se marca
-  como ejemplo y el usuario puede quitarlos todos o fijar el que le sirva y
-  quitar los demás.
+  como ejemplo y el usuario puede quitarlos todos con **Quitar ejemplos**.
 - Los canales de comunicación SST se muestran como tarjetas con enlaces directos
   a correo, WhatsApp o teléfono. El canal interno de auto reporte se destaca y el
   colaborador puede enviar y seguir sus reportes sin salir de Mi perfil.
