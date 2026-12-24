@@ -13,7 +13,6 @@ import {
   useUpdateSstManagementRecordMutation,
   type SstManagementRecord,
 } from '../../../api/tenantApi';
-import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -909,11 +908,6 @@ export function Standard423({
           </div>
         </form>
       </FullScreenView>
-      <StandardSupportPanels
-        workspace={workspace}
-        canManage={canManage}
-        onChanged={onChanged}
-      />
     </section>
   );
 }

@@ -14,7 +14,6 @@ import { EvaluationToPlanDialog } from '../EvaluationToPlanDialog';
 import { InitialEvaluationTwoYearPanel } from './InitialEvaluationTwoYearPanel';
 import { SelfAssessmentOfficialForm } from '../SelfAssessmentOfficialForm';
 import { SstPlanningChain } from '../SstPlanningChain';
-import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { useStandardRecordForm } from '../useStandardRecordForm';
 import { useReportStandardDirty } from '../StandardDirtyContext';
@@ -846,12 +845,6 @@ export function Standard231({
           las observaciones generales del evaluador.
         </p>
       </section>
-
-      <StandardSupportPanels
-        workspace={workspace}
-        canManage={canManage}
-        onChanged={onChanged}
-      />
 
       <EvaluationToPlanDialog
         key={planDialogKey}

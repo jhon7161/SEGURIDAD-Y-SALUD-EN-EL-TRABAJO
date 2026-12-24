@@ -150,18 +150,12 @@ for (const standard of STANDARD_DEFINITIONS) {
     await page.goto(url);
     await expect(page.getByRole('heading', { name: standard.title, level: 2 })).toBeVisible();
     const evidence = page.getByRole('region', { name: `Evidencias específicas del estándar ${standard.code}` });
-    const isResponsible =
-      standard.code === '1.1.1' ||
-      standard.code === '1.1.2' ||
-      standard.code === '1.1.3' ||
-      standard.code === '1.1.4';
-    if (isResponsible) {
-      // En 1.1.1 a 1.1.4 la evidencia específica se abre desde un solo botón arriba.
-      await expect(evidence).toHaveCount(0);
-      await page
-        .getByRole('button', { name: 'Cargar evidencia específica del estándar' })
-        .click();
-    }
+    // La evidencia específica ya no está incrustada: se abre desde el botón superior.
+    await expect(evidence).toHaveCount(0);
+    await page
+      .locator('.standard-concrete')
+      .getByRole('button', { name: 'Agregar evidencia del estándar' })
+      .click();
     await expect(evidence).toBeVisible();
     await expect(page.locator('.alert--error')).toHaveCount(0);
     const controls = await page.locator('.standard-workspace-body button, .standard-workspace-body input, .standard-workspace-body select, .standard-workspace-body textarea').evaluateAll((elements) => elements.map((element) => ({
@@ -171,6 +165,14 @@ for (const standard of STANDARD_DEFINITIONS) {
     })));
     const matrix = page.locator('.flex-matrix').first();
     const hasMatrix = await matrix.count() > 0;
+    if (hasMatrix) {
+      // Cierra la evidencia para trabajar la matriz y la reabre después.
+      await page
+        .locator('.full-screen-view')
+        .getByRole('button', { name: 'Volver' })
+        .click();
+      await expect(page.locator('.full-screen-view')).toHaveCount(0);
+    }
     const marker = `CONTROL-${standard.code}`;
     if (hasMatrix) {
       await matrix.getByRole('button', { name: '+ Fila', exact: true }).click();
@@ -208,6 +210,11 @@ for (const standard of STANDARD_DEFINITIONS) {
         .click();
       await expect(page.locator('.full-screen-view')).toHaveCount(0);
       expect(await saved.count()).toBeGreaterThan(0);
+      await page
+        .locator('.standard-concrete')
+        .getByRole('button', { name: 'Agregar evidencia del estándar' })
+        .click();
+      await expect(evidence).toBeVisible();
     }
     await evidence.getByRole('button', { name: 'Cargar evidencia', exact: true }).click();
     await expect(evidence.getByText('Selecciona el PDF firmado que soporta este estándar.')).toBeVisible();
@@ -243,11 +250,9 @@ for (const standard of STANDARD_DEFINITIONS) {
     await expect(evidence.getByRole('cell', { name: new RegExp(marker) })).toHaveCount(0);
     state.readonly = true;
     await page.reload();
-    if (isResponsible) {
-      await page
-        .getByRole('button', { name: 'Ver evidencias específicas del estándar' })
-        .click();
-    }
+    await page
+      .getByRole('button', { name: 'Ver evidencias del estándar' })
+      .click();
     await expect(evidence.getByText('La autoevaluación está finalizada: las evidencias quedaron en solo lectura.')).toBeVisible();
     await expect(evidence.locator('input, textarea, select')).toHaveCount(0);
     if (hasMatrix) {

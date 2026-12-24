@@ -11,6 +11,7 @@ import {
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../lib/api';
 import {
   useGetSstStandardWorkspaceQuery,
@@ -20,6 +21,7 @@ import { EstandarConexionesPanel } from './EstandarConexionesPanel';
 import { StandardAuditPanel } from './StandardAuditPanel';
 import { StandardConcreteSummary } from './StandardConcreteSummary';
 import { StandardConfigurationPending } from './StandardConfigurationPending';
+import { StandardEvidencePanel } from './StandardEvidencePanel';
 import {
   STANDARD_BY_CODE,
   STANDARD_DEFINITIONS,
@@ -372,6 +374,7 @@ export function StandardWorkspace({
       ? (requestedTab as WorkspaceTab)
       : 'registro';
   const [tab, setTab] = useState<WorkspaceTab>(initialTab);
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
   function selectTab(nextTab: WorkspaceTab) {
     setTab(nextTab);
     if (!syncTabToUrl) return;
@@ -630,6 +633,12 @@ export function StandardWorkspace({
             <StandardConcreteSummary
               code={data.standard.code}
               onOpenGuide={() => selectTab('guia')}
+              onOpenEvidence={() => setEvidenceOpen(true)}
+              evidenceLabel={
+                canManage && data.can_edit
+                  ? 'Agregar evidencia del estándar'
+                  : 'Ver evidencias del estándar'
+              }
             />
             <StandardRecordStatus workspace={data} />
             {Component ? (
@@ -694,6 +703,21 @@ export function StandardWorkspace({
           </span>
         </div>
       )}
+      <FullScreenView
+        open={evidenceOpen}
+        title="Evidencias específicas del estándar"
+        eyebrow={`${data.standard.code} · ${data.standard.title}`}
+        onClose={() => setEvidenceOpen(false)}
+      >
+        <StandardEvidencePanel
+          workspace={data}
+          canManage={canManage}
+          onChanged={() => {
+            void refetch();
+          }}
+          embedded
+        />
+      </FullScreenView>
     </section>
     </StandardDirtyContext.Provider>
   );

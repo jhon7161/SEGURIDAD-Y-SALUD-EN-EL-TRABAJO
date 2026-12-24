@@ -394,7 +394,8 @@ test('la ficha concreta, los datos arriba y la guía completa quedan en su lugar
   // Los datos del estándar suben arriba, entre la franja y la matriz.
   const meta = page.locator('#standard-meta-section');
   await expect(meta.getByRole('heading', { name: 'Datos del estándar' })).toBeVisible();
-  await expect(meta.getByRole('button', { name: 'Cambiar' })).toBeVisible();
+  await expect(meta).not.toContainText('Responsable del estándar');
+  await expect(meta.getByRole('button', { name: 'Cambiar' })).toHaveCount(0);
   await expect(meta.getByLabel('Fecha compromiso')).toBeVisible();
   await expect(meta.getByLabel('Resumen para el paquete Ministerio')).toBeVisible();
   const matrix = panel.locator('.flex-matrix');
@@ -565,9 +566,9 @@ test('en 1.1.1 la evidencia específica se abre desde un solo botón arriba', as
     }),
   ).toBeVisible({ timeout: 30_000 });
 
-  const openButton = page.locator('.standard-responsible-heading').getByRole(
+  const openButton = page.locator('.standard-concrete').getByRole(
     'button',
-    { name: 'Cargar evidencia específica del estándar' },
+    { name: 'Agregar evidencia del estándar' },
   );
   await expect(openButton).toBeVisible();
 
@@ -584,7 +585,7 @@ test('en 1.1.1 la evidencia específica se abre desde un solo botón arriba', as
   const fullScreen = page.locator('.full-screen-view');
   await expect(
     fullScreen.getByRole('heading', {
-      name: 'Cargar evidencia específica del estándar',
+      name: 'Evidencias específicas del estándar',
     }),
   ).toBeVisible();
   const evidence = fullScreen.getByRole('region', {
@@ -622,7 +623,7 @@ test('en 1.1.3 el gasto se agrega desde arriba de la matriz y sin campos opciona
     page.getByRole('region', { name: 'Evidencias específicas del estándar 1.1.3' }),
   ).toHaveCount(0);
   const evidenceButton = page.getByRole('button', {
-    name: 'Cargar evidencia específica del estándar',
+    name: 'Agregar evidencia del estándar',
   });
   await expect(evidenceButton).toBeVisible();
   await expect(
@@ -706,7 +707,7 @@ test('en 1.1.4 no se pide responsable del estándar y la evidencia vive tras un 
     page.getByRole('region', { name: 'Evidencias específicas del estándar 1.1.4' }),
   ).toHaveCount(0);
   const openButton = page.getByRole('button', {
-    name: 'Cargar evidencia específica del estándar',
+    name: 'Agregar evidencia del estándar',
   });
   await expect(openButton).toBeVisible();
 

@@ -1,6 +1,16 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+function listFiles(dir, predicate) {
+  const result = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const abs = join(dir, entry.name);
+    if (entry.isDirectory()) result.push(...listFiles(abs, predicate));
+    else if (predicate(abs, entry.name)) result.push(abs);
+  }
+  return result;
+}
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const sstDir = join(root, 'src/features/tenant/sst');
@@ -186,9 +196,27 @@ const responsible111Source = readFileSync(
   join(sstDir, 'components/Standard111Responsible.tsx'),
   'utf8',
 );
-for (const token of ['StandardEvidencePanel', 'Cargar evidencia específica del estándar']) {
+for (const token of ['Responsable vigente del SG-SST']) {
   if (!responsible111Source.includes(token)) {
-    throw new Error(`1.1.1 no usa ${token} para la evidencia específica.`);
+    throw new Error(`1.1.1 no muestra ${token}.`);
+  }
+}
+const concreteSummarySource = readFileSync(
+  join(sstDir, 'StandardConcreteSummary.tsx'),
+  'utf8',
+);
+for (const token of ['standard-evidence-button', 'onOpenEvidence']) {
+  if (!concreteSummarySource.includes(token)) {
+    throw new Error(`La franja concreta no ofrece ${token}.`);
+  }
+}
+const recordMetaSource = readFileSync(
+  join(sstDir, 'StandardRecordMeta.tsx'),
+  'utf8',
+);
+for (const forbidden of ['StandardResponsiblePicker', 'showResponsible', 'Responsable del estándar']) {
+  if (recordMetaSource.includes(forbidden)) {
+    throw new Error(`Los datos del estándar no deben pedir responsable (${forbidden}).`);
   }
 }
 const responsibilities112Source = readFileSync(
@@ -198,7 +226,6 @@ const responsibilities112Source = readFileSync(
 for (const token of [
   'SST_ECOSYSTEM_RACI_ROWS',
   'SST_ECOSYSTEM_RACI_ROLES',
-  'StandardEvidencePanel',
   'responsibility-raci-table',
   'responsibility-raci-holder',
   'Asignar responsabilidad',
@@ -219,12 +246,20 @@ const workspacePageSource = readFileSync(
 if (!workspacePageSource.includes('Standard112LegalSections')) {
   throw new Error('La pestaña Guía no muestra las obligaciones legales de 1.1.2.');
 }
+for (const token of [
+  'StandardEvidencePanel',
+  'onOpenEvidence',
+  'Agregar evidencia del estándar',
+]) {
+  if (!workspacePageSource.includes(token)) {
+    throw new Error(`El espacio del estándar no usa ${token} para la evidencia superior.`);
+  }
+}
 const resources113Source = readFileSync(
   join(sstDir, 'components/Standard113Resources.tsx'),
   'utf8',
 );
 for (const token of [
-  'StandardEvidencePanel',
   'standard-expense-toolbar',
   'expense-quick-form',
   'Agregar gasto',
@@ -246,7 +281,7 @@ const affiliations114Source = readFileSync(
   join(sstDir, 'components/Standard114Affiliations.tsx'),
   'utf8',
 );
-for (const token of ['StandardEvidencePanel', 'standard-114-summary']) {
+for (const token of ['standard-114-summary']) {
   if (!affiliations114Source.includes(token)) {
     throw new Error(`1.1.4 no usa ${token} en su ficha concreta.`);
   }
@@ -255,6 +290,26 @@ for (const forbidden of ['StandardRecordMeta', 'Responsable del estándar']) {
   if (affiliations114Source.includes(forbidden)) {
     throw new Error(`1.1.4 no debe mostrar ${forbidden}.`);
   }
+}
+for (const file of listFiles(
+  join(sstDir, 'components'),
+  (_, name) => name.endsWith('.tsx'),
+)) {
+  if (readFileSync(file, 'utf8').includes('StandardSupportPanels')) {
+    throw new Error(`La evidencia de ${file} debe abrirse desde el botón superior del estándar.`);
+  }
+}
+const courses123Source = readFileSync(
+  join(sstDir, 'components/Standard123.tsx'),
+  'utf8',
+);
+for (const token of ['standard-courses', 'Aprobación SST', 'Revisión SST']) {
+  if (!courses123Source.includes(token)) {
+    throw new Error(`1.2.3 no concentra su matriz con ${token}.`);
+  }
+}
+if (courses123Source.includes('StandardMatrixRecord')) {
+  throw new Error('1.2.3 debe mostrar una sola matriz, sin StandardMatrixRecord.');
 }
 const gridSource = readFileSync(
   join(sstDir, 'matrices/FlexibleMatrixGrid.tsx'),

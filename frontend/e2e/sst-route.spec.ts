@@ -1,19 +1,24 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
 
-test('el responsable del SG-SST se asigna por defecto en los estándares', async ({
+test('el responsable del SG-SST se hereda sin pedirlo en los estándares', async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=2.9.1&tab=registro');
+  const meta = page.locator('#standard-meta-section');
+  await expect(meta).toBeVisible({ timeout: 20_000 });
   await expect(
     page.getByText(
       'Asignado por defecto desde el responsable vigente del SG-SST (1.1.1).',
       { exact: false },
     ),
-  ).toBeVisible({ timeout: 20_000 });
-  const meta = page.locator('#standard-meta-section');
-  await expect(meta).toContainText('Responsable del estándar');
-  await expect(meta.getByRole('button', { name: 'Cambiar' })).toBeVisible();
+  ).toHaveCount(0);
+  await expect(meta).not.toContainText('Responsable del estándar');
+  await expect(meta.getByRole('button', { name: 'Cambiar' })).toHaveCount(0);
+  await expect(meta.getByLabel('Fecha compromiso')).toBeVisible();
+  await expect(
+    meta.getByLabel('Resumen para el paquete Ministerio'),
+  ).toBeVisible();
   await expect(page.locator('.standard-dirty-bar')).toHaveCount(0);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });

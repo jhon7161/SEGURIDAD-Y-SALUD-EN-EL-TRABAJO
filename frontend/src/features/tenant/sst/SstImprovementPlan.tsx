@@ -17,7 +17,6 @@ import {
   type SstManagementRecordStatus,
   type SstMatrixRow,
 } from '../../api/tenantApi';
-import { StandardSupportPanels } from './StandardSupportPanels';
 import { SstImprovementPlanReports } from './SstImprovementPlanReports';
 import type { StandardComponentProps } from './standardComponentTypes';
 import { useStandardEvidenceUpload } from './useStandardEvidenceUpload';
@@ -1052,12 +1051,6 @@ export function SstImprovementPlan({
           onChanged={onChanged}
         />
       )}
-
-      <StandardSupportPanels
-        workspace={workspace}
-        canManage={canManage}
-        onChanged={onChanged}
-      />
 
       <FullScreenView
         open={modalOpen}

@@ -75,16 +75,20 @@ El código de la botonera y del espacio está en `SstStandardsNavBar.tsx`,
 #### Ficha del estándar concreta y matriz usable
 
 - **Franja concreta arriba del Registro:** *Qué pide · Evidencia · Frecuencia ·
-  Responsable* en una sola pasada, con botón **Ver guía completa** que lleva a
-  la pestaña Guía. El texto extenso ya no ocupa el Registro: en las matrices
-  queda plegado en «¿Qué pide este estándar?» y el texto completo y la **Base
-  normativa y criterio de verificación** viven en **Guía**.
-- **Datos del estándar arriba:** *Responsable*, *Fecha compromiso* y *Resumen
-  para el paquete Ministerio* pasan al inicio de la ficha (matriz y componentes
-  dedicados), en una franja compacta de 3 columnas que se guarda con el mismo
-  botón del estándar. Los componentes personalizados que los muestran antes de
-  su registro son 2.4.1, 1.1.5, 1.1.4, 2.1.1, 1.2.2, 1.1.2, 3.1.4, 3.1.3,
-  3.1.1 y 3.1.6.
+  Responsable* en una sola pasada, con botón **Agregar evidencia del estándar**
+  (o **Ver evidencias del estándar** en solo lectura) que abre las evidencias
+  específicas a pantalla completa para **todos los estándares**, y botón **Ver
+  guía completa** que lleva a la pestaña Guía. Ya no hay paneles de evidencias
+  incrustados al final de cada estándar. El texto extenso no ocupa el Registro:
+  en las matrices queda plegado en «¿Qué pide este estándar?» y el texto completo
+  y la **Base normativa y criterio de verificación** viven en **Guía**.
+- **Datos del estándar arriba:** *Fecha compromiso* y *Resumen para el paquete
+  Ministerio* pasan al inicio de la ficha (matriz y componentes dedicados), en
+  una franja compacta que se guarda con el mismo botón del estándar. El
+  **responsable del estándar ya no se pide ni se muestra**: es el encargado del
+  SG-SST designado en 1.1.1 y se hereda automáticamente. Los componentes
+  personalizados que muestran datos del estándar antes de su registro son 2.4.1,
+  1.1.5, 2.1.1, 1.2.2, 3.1.4, 3.1.3, 3.1.1 y 3.1.6.
 - **Matrices usables:** las matrices con 12 o más columnas muestran por defecto
   las **columnas esenciales** (primeras 6 + obligatorias + fórmula +
   responsable/estado/aprobación) y un botón **Ver todas (N)** / **Ver
@@ -130,6 +134,13 @@ El código de la botonera y del espacio está en `SstStandardsNavBar.tsx`,
   acción tiene su fecha límite, o al cronograma del Plan Anual. La evidencia
   específica se abre desde un solo botón superior y el resumen del paquete
   Ministerio queda plegado en una franja discreta.
+- **1.2.3 con una sola matriz:** se retiró la matriz editable superior; queda
+  una única matriz con el diseño de revisión de certificados (tarjetas de
+  resumen + tabla legible) y la aprobación SST integrada: estado, revisado por,
+  fecha de revisión, nota de revisión y acciones **Aprobar / Rechazar** cuando
+  el certificado está en revisión. La lista se sigue llenando automáticamente
+  desde 1.1.1, comités y responsabilidades; los colaboradores cargan su
+  certificado desde **Mi capacitación**.
 - **Móvil:** botonera, pestañas y barra de guardado se apilan sin taparse (el
   offset de la botonera se mide con `ResizeObserver`); la barra de guardado
   conserva solo **Guardar avance** y **Guardar como completo**, y los chips de
@@ -138,8 +149,9 @@ El código de la botonera y del espacio está en `SstStandardsNavBar.tsx`,
   `StandardExampleManager.tsx`, `StandardEvidencePanel.tsx`,
   `Standard111Responsible.tsx`, `Standard112Responsibilities.tsx`,
   `Standard113Resources.tsx`, `Standard114Affiliations.tsx`,
-  `matrices/FlexibleMatrixGrid.tsx`, `styles/sst-standard-compact.css` y
-  `ecosystemCatalog.generated.ts` (RACI base del libro).
+  `components/Standard123.tsx`, `matrices/FlexibleMatrixGrid.tsx`,
+  `styles/sst-standard-compact.css` y `ecosystemCatalog.generated.ts` (RACI base
+  del libro).
 
 ### 1.1 Ciclo anual (`?seccion=ciclo`)
 

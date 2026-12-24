@@ -6,7 +6,6 @@ import { formatDateOnly, formatDateTime } from '../../../../lib/format';
 import { OpenFileButton } from '../../OpenFileButton';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { StandardRecordMeta } from '../StandardRecordMeta';
-import { StandardSupportPanels } from '../StandardSupportPanels';
 import { useStandardEvidenceUpload } from '../useStandardEvidenceUpload';
 import { useStandardRecordForm } from '../useStandardRecordForm';
 import { useReportStandardDirty } from '../StandardDirtyContext';
@@ -969,12 +968,6 @@ export function Standard241({
           </div>
         </div>
       </section>
-
-      <StandardSupportPanels
-        workspace={workspace}
-        canManage={canManage}
-        onChanged={onChanged}
-      />
 
       <AnnualPlanActivityView
         key={`${editorOpen ? 'open' : 'closed'}-${editorKey}`}

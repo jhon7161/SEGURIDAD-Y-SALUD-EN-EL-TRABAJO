@@ -28,7 +28,6 @@ import {
   type EmployeeOption,
 } from '../EmployeeSearchPicker';
 import { StandardRecordMeta } from '../StandardRecordMeta';
-import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import {
   arrayValue,
@@ -846,7 +845,6 @@ export function Standard115HighRisk({
         form={formHook}
         canEdit={canEdit}
         showSummary={false}
-        showResponsible={false}
       />
 
       <section className="form-section standard-panel" aria-labelledby="standard-115-title">
@@ -1750,12 +1748,6 @@ export function Standard115HighRisk({
           )}
         </div>
       </section>
-
-      <StandardSupportPanels
-        workspace={workspace}
-        canManage={canManage}
-        onChanged={onChanged}
-      />
 
       <FullScreenView
         open={Boolean(configuring)}

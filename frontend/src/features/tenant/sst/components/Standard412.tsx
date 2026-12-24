@@ -7,7 +7,6 @@ import {
   useGetSstResponsibilitiesQuery,
 } from '../../../api/tenantApi';
 import { TenantRisksPage } from '../../TenantRisksPage';
-import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 
 /**
@@ -85,12 +84,6 @@ export function Standard412(props: StandardComponentProps) {
       </p>
 
       <TenantRisksPage embedded />
-
-      <StandardSupportPanels
-        workspace={props.workspace}
-        canManage={props.canManage}
-        onChanged={props.onChanged}
-      />
     </div>
   );
 }

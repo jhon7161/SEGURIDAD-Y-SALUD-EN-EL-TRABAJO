@@ -54,7 +54,7 @@ export function StandardRecordStatus({ workspace }: StandardRecordStatusProps) {
         : workspace.evidence.length > 0,
       targetId: isCourseStandard
         ? 'course-review-title'
-        : 'standard-evidence-title',
+        : 'standard-evidence-button',
     },
     {
       label: 'Plazo definido',

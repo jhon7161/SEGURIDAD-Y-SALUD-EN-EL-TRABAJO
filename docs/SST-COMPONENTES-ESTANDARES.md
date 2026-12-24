@@ -281,6 +281,10 @@ Cambios principales:
   SG-SST), sin fecha compromiso (vive en el Plan de mejora), evidencia tras un
   botón superior y resumen plegado.
 - 1.1.6/1.1.8: integrantes desde comités, conformación en tabla tipo GTC 45, ficha de elecciones con próxima renovación y matriz de actas mensuales. La ficha y sus reglas están en `docs/SST-COMITES-ELECCIONES.md`.
+- 1.2.3: una sola matriz con el diseño de revisión de certificados y la
+  aprobación SST integrada (estado, revisado por, fecha y nota de revisión,
+  acciones Aprobar/Rechazar); sin segunda matriz editable. La evidencia del
+  estándar se abre desde el botón superior.
 - 1.2.2: cursos, cuestionarios y certificados del módulo de inducción.
 - 2.1.1: publicación de la política y acuse de recibo en `/app/sst/direccion/politica`. Muestra los objetivos de 2.2.1, el checklist legal y bloquea la publicación hasta que existan los tres objetivos mínimos completos.
 - 2.2.1: objetivos del SG-SST con contexto de la política vigente. Si la matriz está vacía, carga los tres objetivos mínimos del artículo 2.2.4.6.7 del Decreto 1072 y permite agregar los faltantes sin duplicarlos.

@@ -38,8 +38,14 @@
   overflow: hidden;
 }
 
-.standard-concrete__guide {
+.standard-concrete__actions {
+  display: grid;
+  gap: 6px;
   align-self: center;
+  justify-items: stretch;
+}
+
+.standard-concrete__actions .button {
   white-space: nowrap;
 }
 
@@ -261,9 +267,12 @@
     grid-column: 1 / -1;
   }
 
-  .standard-concrete__guide {
+  .standard-concrete__actions {
     grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
     justify-self: start;
+    gap: 8px;
   }
 }
 
@@ -657,5 +666,13 @@
 .standard-114-summary p {
   margin: 8px 0 0;
   line-height: 1.45;
+  font-size: 11.5px;
+}
+
+/* 1.2.3: una sola matriz con diseño de revisión y aprobación SST */
+.standard-course-review {
+  display: grid;
+  gap: 4px;
+  min-width: 180px;
   font-size: 11.5px;
 }

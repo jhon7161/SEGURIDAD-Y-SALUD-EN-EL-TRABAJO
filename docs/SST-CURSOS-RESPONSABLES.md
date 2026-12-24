@@ -57,20 +57,21 @@ aprobación: es el mismo soporte que ya exige la designación.
 
 ## 4. Matriz del estándar
 
-La matriz de 1.2.3 conserva su formato GTC 45 y se llena con las mismas
-personas. Las columnas administradas se refrescan solas cuando cambia el estado
-del certificado:
+El estándar 1.2.3 tiene **una sola matriz**, con el diseño de revisión de
+certificados y la aprobación SST integrada. La lista se llena automáticamente
+con el responsable SST (1.1.1), los integrantes de COPASST y del Comité de
+Convivencia y las demás responsabilidades. La tabla muestra:
 
-- responsable, cédula, cargo y origen;
-- fecha del curso, horas, certificado y vigencia;
-- aprobación SST, revisado por y fecha de revisión;
-- nota de revisión;
-- PDF del certificado en la columna **PDF certificado**.
+- persona (nombre, documento y cargo) y origen;
+- curso: fecha, horas, certificado y vigencia;
+- certificado PDF en la columna **Certificado**;
+- **Aprobación SST**: estado (Pendiente, En revisión, Aprobado, Rechazado);
+- **Revisión SST**: revisado por, fecha de revisión, nota de revisión y, cuando
+  el certificado está en revisión, las acciones **Aprobar / Rechazar**.
 
-La matriz no guarda una copia separada de la lista: las filas se identifican con
-`source_ref = course:<employee_id>` y se sincronizan con la fuente. El botón de
-guardar conserva el avance documental, pero no es necesario para que la lista
-aparezca.
+La matriz no guarda una copia separada de la lista: se alimenta de
+`sst.course_evidences` y se actualiza al aprobar o rechazar. Ya no existe una
+segunda matriz editable arriba.
 
 ## 5. Seguridad y privacidad
 

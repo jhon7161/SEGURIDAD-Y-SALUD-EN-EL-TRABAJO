@@ -5,9 +5,11 @@
 > incrustado; el antiguo **Consolidado** se retiró y sus vistas propias se
 > reubicaron (ver `docs/SST-ECOSISTEMA-CICLO-ANUAL.md`). La ficha del estándar
 > abre con una **franja concreta** (qué pide, evidencia, frecuencia y
-> responsable) y los **Datos del estándar** (responsable, fecha compromiso y
-> resumen para el paquete Ministerio) arriba; el texto extenso y la **Base
-> normativa** viven en la pestaña **Guía**.
+> responsable) con el botón **Agregar evidencia del estándar** para abrir las
+> evidencias a pantalla completa, y los **Datos del estándar** (fecha compromiso
+> y resumen para el paquete Ministerio) arriba; el responsable del estándar ya
+> no se pide (es el encargado del SG-SST de 1.1.1). El texto extenso y la
+> **Base normativa** viven en la pestaña **Guía**.
 
 Este documento resume el rediseño de los componentes de los 60 estándares para
 eliminar formularios genéricos, textos redundantes y listas completas de
@@ -67,9 +69,12 @@ Cada ejemplo se puede usar como título de la evidencia con un clic.
 
 ### Responsable del estándar
 
-El campo de texto libre se reemplazó por `StandardResponsiblePicker`, que busca
-usuarios del sistema y colaboradores por nombre, correo o cédula. El registro
-guarda `responsible_user_id` o `responsible_employee_id`, no solo un nombre.
+El responsable no se pide en los estándares: es el encargado del SG-SST
+designado en 1.1.1. El registro guarda automáticamente `responsible_user_id` o
+`responsible_employee_id` para trazabilidad y el paso **Responsable definido**
+queda marcado como automático; se quitó el selector del bloque **Datos del
+estándar**. La designación y el historial del responsable siguen en el estándar
+1.1.1.
 
 ### Navegación entre estándares
 
@@ -135,8 +140,9 @@ Consolidado. La especificación está en `docs/SST-RUTA-INICIO.md`.
 ### Experiencia de registro común a los 60 estándares
 
 - **Estado del registro:** cinco pasos visibles en la pestaña *Registro y evidencias* con barra visual de progreso (`0 %` a `100 %`) y salto directo al bloque pendiente: registro creado, responsable definido, PDF firmado cargado, plazo definido y marcado completo.
-- **Responsable del estándar:** se hereda del responsable vigente del SG-SST (1.1.1) cuando el estándar no tiene uno propio. El paso **Responsable definido** queda marcado como automático sin esperar a guardar. No marca cambios pendientes; se puede cambiar para delegar en otra persona o área. Ver `docs/SST-RESPONSABLE-ESTANDAR.md`.
-- **Cursos de responsables y comités (1.2.3):** la matriz se llena sola con el responsable SST, los integrantes activos de COPASST y Convivencia y las demás responsabilidades. Cada persona carga su certificado desde **Mi capacitación** y el responsable SST lo aprueba o rechaza en el estándar. Ver `docs/SST-CURSOS-RESPONSABLES.md`.
+- **Responsable del estándar:** se hereda del responsable vigente del SG-SST (1.1.1) y ya no se muestra ni se pide en la ficha del estándar. El paso **Responsable definido** queda marcado como automático sin esperar a guardar. Ver `docs/SST-RESPONSABLE-ESTANDAR.md`.
+- **Cursos de responsables y comités (1.2.3):** una sola matriz con el diseño de revisión de certificados y la aprobación SST integrada (estado, revisado por, fecha y nota de revisión, y acciones Aprobar/Rechazar). La lista se llena sola con el responsable SST, los integrantes activos de COPASST y Convivencia y las demás responsabilidades. Cada persona carga su certificado desde **Mi capacitación** y el responsable SST lo aprueba o rechaza en el estándar. Ver `docs/SST-CURSOS-RESPONSABLES.md`.
+- **Evidencias específicas:** en todos los estándares se abren desde el botón **Agregar evidencia del estándar** (o **Ver evidencias del estándar**) de la franja concreta superior, en una vista a pantalla completa; ya no hay paneles de evidencias incrustados al final de cada componente.
 - **Base normativa y criterio de verificación:** desplegable en la pestaña **Guía** con el criterio de verificación del estándar, las normas de referencia por tema y la periodicidad orientativa. Son referencias de orientación; los artículos, plazos y vigencia deben confirmarse con el asesor SST.
 - **Historial y Paquete Ministerio:** los datos del registro se muestran como una ficha legible, no como JSON. Se ocultan los IDs internos (`employee_id`, `assignment_id`, rutas técnicas), el usuario se muestra con su nombre, las fechas se formatean y los soportes se abren con su nombre funcional (acta, licencia, curso). El historial de designaciones de 1.1.1 muestra además licencia, vigencia, curso y sus archivos.
 - **Cambios sin guardar:** aviso visible al editar (las filas generadas o sincronizadas automáticamente no activan falsos positivos al abrir el estándar). Si se intenta cerrar o recargar la página con cambios pendientes, el navegador pide confirmación.

@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '../../../../components/Alert';
-import { FullScreenView } from '../../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../../lib/api';
 import type {
   SstResourceBudget,
   SstResourceExpense,
 } from '../../../api/tenantApi';
 import { OpenFileButton } from '../../OpenFileButton';
-import { StandardEvidencePanel } from '../StandardEvidencePanel';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import {
   formatCurrency,
@@ -100,7 +98,6 @@ export function Standard113Resources({
   const [draft, setDraft] = useState<SstResourceExpense>(newExpense);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [expenseFormOpen, setExpenseFormOpen] = useState(false);
-  const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
   const [contractFile, setContractFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -112,7 +109,6 @@ export function Standard113Resources({
 
   const canEdit =
     canManage && workspace.can_edit && !formHook.saving && !uploading;
-  const canEditEvidence = canManage && workspace.can_edit;
   const approved = numberValue(approvedTotal);
   const executedTotal = useMemo(
     () =>
@@ -312,16 +308,6 @@ export function Standard113Resources({
             año.
           </p>
         </div>
-        <button
-          type="button"
-          className="button button--ghost button--small standard-responsible-evidence-button"
-          onClick={() => setEvidenceOpen(true)}
-          title="Abre el formulario para cargar un PDF firmado como evidencia específica del estándar 1.1.3"
-        >
-          {canEditEvidence
-            ? 'Cargar evidencia específica del estándar'
-            : 'Ver evidencias específicas del estándar'}
-        </button>
       </div>
 
       {error && (
@@ -756,20 +742,6 @@ export function Standard113Resources({
           {formHook.saving ? 'Guardando…' : 'Guardar presupuesto y gastos'}
         </button>
       </div>
-
-      <FullScreenView
-        open={evidenceOpen}
-        title="Cargar evidencia específica del estándar"
-        eyebrow="1.1.3 · Asignación de recursos para el SG-SST"
-        onClose={() => setEvidenceOpen(false)}
-      >
-        <StandardEvidencePanel
-          workspace={workspace}
-          canManage={canManage}
-          onChanged={onChanged}
-          embedded
-        />
-      </FullScreenView>
     </div>
   );
 }

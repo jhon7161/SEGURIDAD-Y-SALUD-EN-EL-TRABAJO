@@ -6,7 +6,6 @@ import {
   type SociodemographicField,
 } from '../../../api/tenantApi';
 import { StandardRecordMeta } from '../StandardRecordMeta';
-import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { useStandardRecordForm } from '../useStandardRecordForm';
 
@@ -315,12 +314,6 @@ export function Standard311Sociodemographic({
           </div>
         </div>
       </section>
-
-      <StandardSupportPanels
-        workspace={workspace}
-        canManage={canManage}
-        onChanged={onChanged}
-      />
     </>
   );
 }

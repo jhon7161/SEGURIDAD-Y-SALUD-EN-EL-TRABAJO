@@ -9,7 +9,6 @@ import {
 } from '../../../api/tenantApi';
 import { StandardFieldInput } from '../StandardFieldInput';
 import { StandardRecordMeta } from '../StandardRecordMeta';
-import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { missingRequiredFields } from '../standardUi';
 import { SstPlanningChain } from '../SstPlanningChain';
@@ -436,12 +435,6 @@ export function Standard211Policy({
           </table>
         </div>
       </section>
-
-      <StandardSupportPanels
-        workspace={workspace}
-        canManage={canManage}
-        onChanged={onChanged}
-      />
     </>
   );
 }

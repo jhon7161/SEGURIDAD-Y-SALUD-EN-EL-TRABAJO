@@ -8,9 +8,13 @@ import { STANDARD_GUIDANCE } from './standardGuidance.generated';
 export function StandardConcreteSummary({
   code,
   onOpenGuide,
+  onOpenEvidence,
+  evidenceLabel,
 }: {
   code: string;
   onOpenGuide?: () => void;
+  onOpenEvidence?: () => void;
+  evidenceLabel?: string;
 }) {
   const guidance = STANDARD_GUIDANCE.find((item) => item.code === code);
   if (!guidance) return null;
@@ -39,14 +43,28 @@ export function StandardConcreteSummary({
         <span className="standard-concrete__label">Responsable</span>
         <p>{guidance.responsible}</p>
       </div>
-      {onOpenGuide && (
-        <button
-          type="button"
-          className="button button--ghost button--small standard-concrete__guide"
-          onClick={onOpenGuide}
-        >
-          Ver guía completa
-        </button>
+      {(onOpenEvidence || onOpenGuide) && (
+        <div className="standard-concrete__actions">
+          {onOpenEvidence && (
+            <button
+              type="button"
+              id="standard-evidence-button"
+              className="button button--primary button--small"
+              onClick={onOpenEvidence}
+            >
+              {evidenceLabel ?? 'Agregar evidencia del estándar'}
+            </button>
+          )}
+          {onOpenGuide && (
+            <button
+              type="button"
+              className="button button--ghost button--small standard-concrete__guide"
+              onClick={onOpenGuide}
+            >
+              Ver guía completa
+            </button>
+          )}
+        </div>
       )}
     </section>
   );

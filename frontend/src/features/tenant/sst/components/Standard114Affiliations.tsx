@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
-import { FullScreenView } from '../../../../components/FullScreenView';
 import { formatDate } from '../../../../lib/format';
 import { OpenFileButton } from '../../OpenFileButton';
 import {
@@ -10,7 +9,6 @@ import {
   type Affiliation,
 } from '../../../api/tenantApi';
 import { CompanyArlContractCard } from '../../CompanyArlContractCard';
-import { StandardEvidencePanel } from '../StandardEvidencePanel';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { useStandardRecordForm } from '../useStandardRecordForm';
 
@@ -60,10 +58,8 @@ export function Standard114Affiliations({
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [evidenceOpen, setEvidenceOpen] = useState(false);
 
   const canEdit = canManage && workspace.can_edit;
-  const canEditEvidence = canManage && workspace.can_edit;
 
   const arlAffiliations = useMemo(
     () => (data?.items ?? []).filter((item) => item.entity_type === 'arl'),
@@ -164,16 +160,6 @@ export function Standard114Affiliations({
               afiliación se conservan en el historial.
             </p>
           </div>
-          <button
-            type="button"
-            className="button button--ghost button--small standard-responsible-evidence-button"
-            onClick={() => setEvidenceOpen(true)}
-            title="Abre el formulario para cargar un PDF firmado como evidencia específica del estándar 1.1.4"
-          >
-            {canEditEvidence
-              ? 'Cargar evidencia específica del estándar'
-              : 'Ver evidencias específicas del estándar'}
-          </button>
         </div>
 
         {notice && (
@@ -429,20 +415,6 @@ export function Standard114Affiliations({
         <summary>Resumen que se guarda en el paquete Ministerio</summary>
         <p>{summary}</p>
       </details>
-
-      <FullScreenView
-        open={evidenceOpen}
-        title="Cargar evidencia específica del estándar"
-        eyebrow="1.1.4 · Afiliación al Sistema General de Riesgos Laborales"
-        onClose={() => setEvidenceOpen(false)}
-      >
-        <StandardEvidencePanel
-          workspace={workspace}
-          canManage={canManage}
-          onChanged={onChanged}
-          embedded
-        />
-      </FullScreenView>
     </>
   );
 }

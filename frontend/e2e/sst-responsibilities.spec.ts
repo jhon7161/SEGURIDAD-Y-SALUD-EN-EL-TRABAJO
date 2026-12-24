@@ -81,7 +81,7 @@ test('1.1.2 precarga la matriz RACI base y permite agregar procesos propios', as
     page.getByRole('region', { name: 'Evidencias específicas del estándar 1.1.2' }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Cargar evidencia específica del estándar' }),
+    page.getByRole('button', { name: 'Agregar evidencia del estándar' }),
   ).toBeVisible();
 
   // Matriz base del Excel precargada (15 procesos) y botón al inicio.
@@ -168,7 +168,7 @@ test('1.1.2 precarga la matriz RACI base y permite agregar procesos propios', as
 
   // La evidencia específica se abre a pantalla completa desde el botón.
   await page
-    .getByRole('button', { name: 'Cargar evidencia específica del estándar' })
+    .getByRole('button', { name: 'Agregar evidencia del estándar' })
     .click();
   const fullScreen = page.locator('.full-screen-view');
   await expect(

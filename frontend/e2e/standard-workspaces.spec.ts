@@ -213,7 +213,7 @@ test('1.1.2 asigna y retira un proceso propio desde la matriz única', async ({
     page.getByRole('region', { name: 'Evidencias específicas del estándar 1.1.2' }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Cargar evidencia específica del estándar' }),
+    page.getByRole('button', { name: 'Agregar evidencia del estándar' }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', {

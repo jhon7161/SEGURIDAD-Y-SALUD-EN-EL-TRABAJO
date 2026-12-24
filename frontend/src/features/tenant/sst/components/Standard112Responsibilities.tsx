@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '../../../../components/Alert';
-import { FullScreenView } from '../../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../../lib/api';
 import {
   useGetCommitteesQuery,
@@ -10,7 +9,6 @@ import {
   type SstResponsibilityAudience,
 } from '../../../api/tenantApi';
 import { StandardRecordMeta } from '../StandardRecordMeta';
-import { StandardEvidencePanel } from '../StandardEvidencePanel';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import {
   SST_ECOSYSTEM_RACI_ROLES,
@@ -124,7 +122,6 @@ export function Standard112Responsibilities({
     useReplaceSstCommitteeResponsibilitiesMutation();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [customProcess, setCustomProcess] = useState('');
   const [runnerRole, setRunnerRole] = useState('responsable_sst');
@@ -132,7 +129,6 @@ export function Standard112Responsibilities({
   const autoSyncSignatureRef = useRef<string | null>(null);
 
   const canEdit = canManage && workspace.can_edit;
-  const canEditEvidence = canManage && workspace.can_edit;
   const baseRaciProcesses = useMemo(
     () => new Set(SST_ECOSYSTEM_RACI_ROWS.map((row) => row.process)),
     [],
@@ -621,7 +617,6 @@ export function Standard112Responsibilities({
       <StandardRecordMeta
         form={form}
         canEdit={canEdit}
-        showResponsible={false}
       />
 
       <section
@@ -637,16 +632,6 @@ export function Standard112Responsibilities({
               empresa agrega sus procesos propios.
             </p>
           </div>
-          <button
-            type="button"
-            className="button button--ghost button--small standard-responsible-evidence-button"
-            onClick={() => setEvidenceOpen(true)}
-            title="Abre el formulario para cargar un PDF firmado como evidencia específica del estándar 1.1.2"
-          >
-            {canEditEvidence
-              ? 'Cargar evidencia específica del estándar'
-              : 'Ver evidencias específicas del estándar'}
-          </button>
         </div>
 
         {notice && (
@@ -954,20 +939,6 @@ export function Standard112Responsibilities({
         </div>
 
       </section>
-
-      <FullScreenView
-        open={evidenceOpen}
-        title="Cargar evidencia específica del estándar"
-        eyebrow="1.1.2 · Responsabilidades en el SG-SST"
-        onClose={() => setEvidenceOpen(false)}
-      >
-        <StandardEvidencePanel
-          workspace={workspace}
-          canManage={canManage}
-          onChanged={onChanged}
-          embedded
-        />
-      </FullScreenView>
     </>
   );
 }

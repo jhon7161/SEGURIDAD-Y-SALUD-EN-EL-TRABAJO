@@ -20,7 +20,6 @@ import { buildStandardExampleOptions } from './standardExampleCatalog';
 import { templateRows } from './standardMatrixTemplates';
 import { StandardExampleManager } from './StandardExampleManager';
 import { StandardRecordMeta } from './StandardRecordMeta';
-import { StandardSupportPanels } from './StandardSupportPanels';
 import { useStandardEvidenceUpload } from './useStandardEvidenceUpload';
 import { useStandardRecordForm } from './useStandardRecordForm';
 import { useReportStandardDirty } from './StandardDirtyContext';
@@ -565,12 +564,6 @@ export function StandardMatrixRecord({
 
         {footerContent}
       </section>
-
-      <StandardSupportPanels
-        workspace={workspace}
-        canManage={canManage}
-        onChanged={onChanged}
-      />
 
       <MatrixColumnDialog
         open={columnDialogOpen}

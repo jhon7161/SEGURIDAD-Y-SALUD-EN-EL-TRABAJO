@@ -15,7 +15,6 @@ import {
   EmployeeSearchPicker,
   type EmployeeOption,
 } from '../EmployeeSearchPicker';
-import { StandardEvidencePanel } from '../StandardEvidencePanel';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import {
   formatDate,
@@ -180,8 +179,6 @@ export function Standard111Responsible({
   const [saving, setSaving] = useState(false);
   const [documentsTarget, setDocumentsTarget] =
     useState<SstResponsibility | null>(null);
-  const [evidenceOpen, setEvidenceOpen] = useState(false);
-  const canEditEvidence = canManage && workspace.can_edit;
   const active = data?.items.find((item) => item.status === 'active') ?? null;
   const mode = editingAssignmentId === (active?.id ?? null) ? formMode : 'view';
   const history =
@@ -498,16 +495,6 @@ export function Standard111Responsible({
               designación.
             </p>
           </div>
-          <button
-            type="button"
-            className="button button--ghost button--small standard-responsible-evidence-button"
-            onClick={() => setEvidenceOpen(true)}
-            title="Abre el formulario para cargar un PDF firmado como evidencia específica del estándar 1.1.1"
-          >
-            {canEditEvidence
-              ? 'Cargar evidencia específica del estándar'
-              : 'Ver evidencias específicas del estándar'}
-          </button>
         </div>
         <Alert tone="info" title="Perfil exigido para diseñar el SG-SST">
           {profileRequirement} Documenta el nivel profesional y la experiencia
@@ -943,19 +930,6 @@ export function Standard111Responsible({
             </div>
           ))}
       </section>
-      <FullScreenView
-        open={evidenceOpen}
-        title="Cargar evidencia específica del estándar"
-        eyebrow="1.1.1 · Responsable del SG-SST"
-        onClose={() => setEvidenceOpen(false)}
-      >
-        <StandardEvidencePanel
-          workspace={workspace}
-          canManage={canManage}
-          onChanged={onChanged}
-          embedded
-        />
-      </FullScreenView>
 
       <FullScreenView
         open={Boolean(documentsTarget)}

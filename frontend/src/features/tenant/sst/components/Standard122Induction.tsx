@@ -9,7 +9,6 @@ import {
   type InductionKind,
 } from '../../../api/tenantApi';
 import { StandardRecordMeta } from '../StandardRecordMeta';
-import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { useStandardRecordForm } from '../useStandardRecordForm';
 
@@ -395,12 +394,6 @@ export function Standard122Induction({
           )}
         </div>
       </section>
-
-      <StandardSupportPanels
-        workspace={workspace}
-        canManage={canManage}
-        onChanged={onChanged}
-      />
     </>
   );
 }
