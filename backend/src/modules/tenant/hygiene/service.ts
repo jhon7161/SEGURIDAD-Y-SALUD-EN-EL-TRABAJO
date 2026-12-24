@@ -13,7 +13,6 @@ import {
   evaluateDosimetry,
   evaluateHygieneValue,
   evaluateManualLimit,
-  type HygieneFactor,
 } from './limits.js';
 import type {
   AreaEvidenceInput,
@@ -823,7 +822,7 @@ export async function createDosimetry(
 
       if (evaluation.result !== 'compliant' && evaluation.severity) {
         let measuredValue = input.dose_msv;
-        let limitValue = DOSIMETRY_LIMITS.monthly_warning_msv;
+        let limitValue: number;
         if (input.dose_msv >= DOSIMETRY_LIMITS.monthly_limit_msv) {
           limitValue = DOSIMETRY_LIMITS.monthly_limit_msv;
         } else if (annualAccumulated >= DOSIMETRY_LIMITS.annual_limit_msv) {

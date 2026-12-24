@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Modal } from '../../../../components/Modal';
+import { FullScreenView } from '../../../../components/FullScreenView';
 import { Alert } from '../../../../components/Alert';
 import { queryErrorMessage } from '../../../../lib/api';
 import {
@@ -59,6 +59,8 @@ function blankRows(columns: SstMatrixColumn[]): SstMatrixRow[] {
   return Array.from({ length: 3 }, () => emptyRow(columns));
 }
 
+const EMPTY_LIST: never[] = [];
+
 export function NewMatrixDialog({
   open,
   initialSource = null,
@@ -81,7 +83,7 @@ export function NewMatrixDialog({
   const [preview, setPreview] = useState<SstMatrixPreviewResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const sources = sourcesData?.sources ?? [];
+  const sources = sourcesData?.sources ?? EMPTY_LIST;
   const source = useMemo(
     () => sources.find((item) => item.key === sourceKey) ?? null,
     [sources, sourceKey],
@@ -188,7 +190,7 @@ export function NewMatrixDialog({
   const busy = previewState.isLoading || createState.isLoading;
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Nueva matriz flexible"
       eyebrow="SST · Matrices"
@@ -456,6 +458,6 @@ export function NewMatrixDialog({
           </>
         )}
       </div>
-    </Modal>
+    </FullScreenView>
   );
 }

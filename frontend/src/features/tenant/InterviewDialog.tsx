@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import {
   useCreateSelectionInterviewMutation,
   useGetEmployeesQuery,
@@ -120,8 +120,9 @@ export function InterviewDialog({
   const [notice, setNotice] = useState<string | null>(null);
   const saving = creating || updating;
 
-  const context: Application | null =
-    application ??
+  const context = useMemo<Application | null>(
+    () =>
+      application ??
     (interview
       ? {
           id: interview.application_id,
@@ -148,7 +149,9 @@ export function InterviewDialog({
           job_profile_id: interview.job_profile_id,
           job_profile_name: interview.job_profile_name,
         }
-      : null);
+      : null),
+    [application, interview],
+  );
 
   const users = (usersData?.items ?? []).filter(
     (user) => user.status === 'active' && Boolean(user.user_id),
@@ -339,7 +342,7 @@ export function InterviewDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={interview ? 'Editar entrevista' : 'Agendar entrevista'}
       eyebrow={
@@ -675,6 +678,6 @@ export function InterviewDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

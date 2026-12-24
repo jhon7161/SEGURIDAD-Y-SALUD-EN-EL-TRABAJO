@@ -20,7 +20,13 @@ describe('esquemas de actividad económica SST', () => {
       secondary_activity_codes: ['2862101'],
     });
     expect(parsed.main_activity_code).toBe('5861001');
-    expect(parsed.force_full_set_on_critical).toBe(true);
+    expect(parsed.force_full_set_on_critical).toBe(false);
+
+    const explicit = updateTenantActivitySchema.parse({
+      main_activity_code: '5861001',
+      force_full_set_on_critical: true,
+    });
+    expect(explicit.force_full_set_on_critical).toBe(true);
   });
 
   it('rechaza un ajuste de riesgo sin motivo suficiente', () => {

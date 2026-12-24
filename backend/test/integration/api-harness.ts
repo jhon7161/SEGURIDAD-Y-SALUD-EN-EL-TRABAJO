@@ -30,6 +30,7 @@ export interface ApiCallOptions {
   headers?: Record<string, string>;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- los tests consumen respuestas JSON dinámicas
 export interface ApiResult<T = any> {
   statusCode: number;
   body: T;
@@ -45,6 +46,7 @@ export interface ApiHarness {
   tenantB: TenantFixture;
   permissions: string[];
   tokenFor(options?: TokenOptions): Promise<string>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- ver ApiResult
   call<T = any>(
     method: NonNullable<InjectOptions['method']>,
     url: string,
@@ -99,6 +101,7 @@ export async function createApiHarness(
       .sign(jwtSecret);
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- ver ApiResult
   async function call<T = any>(
     method: NonNullable<InjectOptions['method']>,
     url: string,
@@ -147,6 +150,7 @@ export async function createApiHarness(
 }
 
 /** Ejecuta una petición y falla con un mensaje útil si el estado no coincide. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- ver ApiResult
 export async function expectStatus<T = any>(
   harness: ApiHarness,
   method: NonNullable<InjectOptions['method']>,

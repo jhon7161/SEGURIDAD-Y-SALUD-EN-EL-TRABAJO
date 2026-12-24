@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import {
   useCreateRoleMutation,
@@ -118,7 +118,7 @@ export function RoleFormDialog({
   const isLoading = creating || updating;
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={role ? 'Editar rol' : 'Nuevo rol'}
       eyebrow="Roles de la empresa"
@@ -254,6 +254,6 @@ export function RoleFormDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

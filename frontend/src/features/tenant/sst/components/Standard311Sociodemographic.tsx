@@ -5,6 +5,7 @@ import {
   useGetSociodemographicProfilesQuery,
   type SociodemographicField,
 } from '../../../api/tenantApi';
+import { StandardRecordMeta } from '../StandardRecordMeta';
 import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { useStandardRecordForm } from '../useStandardRecordForm';
@@ -156,6 +157,11 @@ export function Standard311Sociodemographic({
 
   return (
     <>
+      <StandardRecordMeta
+        form={form}
+        canEdit={canEdit}
+      />
+
       <section
         className="form-section standard-panel"
         aria-labelledby="standard-311-title"
@@ -242,11 +248,8 @@ export function Standard311Sociodemographic({
         {isLoading && <p className="table-secondary">Cargando respuestas…</p>}
         {!isLoading && customFields.length === 0 && (
           <Alert tone="info">
-            La empresa aún no tiene variables de selección o sí/no.{' '}
-            <Link to="/app/sst/salud/sociodemografico">
-              Configura los campos del perfil
-            </Link>
-            .
+            La empresa aún no tiene variables de selección o sí/no. Configura
+            los campos del perfil en el módulo de perfil sociodemográfico.
           </Alert>
         )}
         <div className="sociodemographic-grid">
@@ -282,7 +285,7 @@ export function Standard311Sociodemographic({
           <span className="table-secondary">{findings}</span>
           <div className="row-actions">
             <Link
-              to="/app/sst/salud/sociodemografico"
+              to="/app/sst/salud?seccion=sociodemografico"
               className="button button--ghost button--small"
             >
               Ver detalle y configurar campos
@@ -293,6 +296,7 @@ export function Standard311Sociodemographic({
                   type="button"
                   className="button button--ghost"
                   disabled={form.saving}
+                  data-standard-save="primary"
                   onClick={() => void save(false)}
                 >
                   Guardar avance
@@ -301,6 +305,7 @@ export function Standard311Sociodemographic({
                   type="button"
                   className="button button--primary"
                   disabled={form.saving}
+                  data-standard-save="complete"
                   onClick={() => void save(true)}
                 >
                   Guardar como completo

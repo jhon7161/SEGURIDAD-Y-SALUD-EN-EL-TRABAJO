@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import {
   useCastCommitteeVoteMutation,
   useCloseCommitteeVotingMutation,
@@ -18,9 +18,12 @@ import {
   type CommitteeType,
 } from '../api/tenantApi';
 import { CommitteeActaPanel } from './committees/CommitteeActaPanel';
+import { CommitteeActivitiesPanel } from './committees/CommitteeActivitiesPanel';
 import { CommitteeCandidateCard } from './committees/CommitteeCandidateCard';
 import { CommitteeCandidateDialog } from './committees/CommitteeCandidateDialog';
 import { CommitteeConformDialog } from './committees/CommitteeConformDialog';
+import { CommitteeProcessPanel } from './committees/CommitteeProcessPanel';
+import { committeeSeatPhrase } from './committees/committeeProcess';
 import { CommitteeVotingEvidence } from './committees/CommitteeVotingEvidence';
 
 const TYPE_TABS: Array<{ id: CommitteeType; label: string; hint: string }> = [
@@ -44,14 +47,6 @@ const STATUS_LABELS: Record<string, string> = {
   conformed: 'Conformado',
   cancelled: 'Cancelado',
 };
-
-const STATUS_STEPS = [
-  { id: 'draft', label: 'Borrador' },
-  { id: 'nominations', label: 'Postulación' },
-  { id: 'voting', label: 'Votación' },
-  { id: 'closed', label: 'Escrutinio' },
-  { id: 'conformed', label: 'Conformado' },
-];
 
 interface ResultEntry {
   candidate_id: string;
@@ -151,11 +146,29 @@ function CandidateGrid({
   );
 }
 
-export function TenantCommitteesPage() {
+const CURRENT_YEAR = new Date().getFullYear();
+
+interface TenantCommitteesPageProps {
+  fixedType?: CommitteeType;
+  hideActivityMeetings?: boolean;
+}
+
+export function TenantCommitteesPage({
+  fixedType,
+  hideActivityMeetings = false,
+}: TenantCommitteesPageProps = {}) {
   const context = useAppSelector((state) => state.auth.context);
-  const currentYear = new Date().getFullYear();
-  const [type, setType] = useState<CommitteeType>('copasst');
-  const [year, setYear] = useState(currentYear);
+  const [searchParams] = useSearchParams();
+  const requestedYear = Number(searchParams.get('year'));
+  const initialYear =
+    Number.isInteger(requestedYear) &&
+    requestedYear >= 2020 &&
+    requestedYear <= 2100
+      ? requestedYear
+      : CURRENT_YEAR;
+  const currentYear = CURRENT_YEAR;
+  const [type, setType] = useState<CommitteeType>(fixedType ?? 'copasst');
+  const [year, setYear] = useState(initialYear);
   const [createOpen, setCreateOpen] = useState(false);
   const [candidateOpen, setCandidateOpen] = useState(false);
   const [conformOpen, setConformOpen] = useState(false);
@@ -163,10 +176,23 @@ export function TenantCommitteesPage() {
   const [selectedCandidateId, setSelectedCandidateId] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [showConformation, setShowConformation] = useState(
+    () => searchParams.get('vista') === 'conformacion',
+  );
 
   const { data, isLoading, isError, error, refetch } = useGetCommitteesQuery({
     year,
   });
+  const yearOptions = useMemo(() => {
+    const values = new Set<number>();
+    values.add(year);
+    for (let offset = 1; offset >= -5; offset -= 1) {
+      values.add(currentYear + offset);
+    }
+    return [...values]
+      .filter((value) => value >= 2020 && value <= 2100)
+      .sort((a, b) => b - a);
+  }, [currentYear, year]);
   const [createCommittee, { isLoading: creating }] =
     useCreateCommitteeMutation();
   const [openNominations, { isLoading: openingNominations }] =
@@ -196,18 +222,8 @@ export function TenantCommitteesPage() {
     (committee?.principals_per_party ?? 0) +
     (committee?.alternates_per_party ?? 0);
 
-  const employerMembers = useMemo(
-    () => (committee ? membersByParty(committee, 'employer') : []),
-    [committee],
-  );
-  const workerMembers = useMemo(
-    () => (committee ? membersByParty(committee, 'worker') : []),
-    [committee],
-  );
-
-  const statusIndex = committee
-    ? STATUS_STEPS.findIndex((step) => step.id === committee.status)
-    : -1;
+  const employerMembers = committee ? membersByParty(committee, 'employer') : [];
+  const workerMembers = committee ? membersByParty(committee, 'worker') : [];
 
   async function runAction(
     action: () => Promise<unknown>,
@@ -308,6 +324,24 @@ export function TenantCommitteesPage() {
           </p>
         </div>
         <div className="row-actions">
+          {committee?.status === 'conformed' && (
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              aria-label="Mostrar u ocultar conformación y elecciones"
+              onClick={() => setShowConformation((current) => !current)}
+            >
+              {showConformation
+                ? 'Ocultar conformación y elecciones'
+                : 'Conformación y elecciones'}
+            </button>
+          )}
+          <Link
+            to="/app/sst?seccion=ciclo"
+            className="button button--ghost button--small"
+          >
+            Volver al Ciclo SG-SST
+          </Link>
           <select
             className="input input--compact"
             value={year}
@@ -317,38 +351,38 @@ export function TenantCommitteesPage() {
             }}
             aria-label="Año del comité"
           >
-            {Array.from({ length: 6 }, (_, index) => currentYear - index).map(
-              (value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ),
-            )}
+            {yearOptions.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
           </select>
         </div>
       </div>
 
       <div className="committee-body">
-        <div className="committee-tabs" role="tablist" aria-label="Tipo de comité">
-          {TYPE_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={type === tab.id}
-              className={`committee-tab${type === tab.id ? ' committee-tab--active' : ''}`}
-              onClick={() => {
-                setType(tab.id);
-                setSelectedCandidateId('');
-                setActionError(null);
-                setNotice(null);
-              }}
-            >
-              <strong>{tab.label}</strong>
-              <span>{tab.hint}</span>
-            </button>
-          ))}
-        </div>
+        {!fixedType && (
+          <div className="committee-tabs" role="tablist" aria-label="Tipo de comité">
+            {TYPE_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={type === tab.id}
+                className={`committee-tab${type === tab.id ? ' committee-tab--active' : ''}`}
+                onClick={() => {
+                  setType(tab.id);
+                  setSelectedCandidateId('');
+                  setActionError(null);
+                  setNotice(null);
+                }}
+              >
+                <strong>{tab.label}</strong>
+                <span>{tab.hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {notice && (
           <Alert tone="success" onClose={() => setNotice(null)}>
@@ -359,6 +393,14 @@ export function TenantCommitteesPage() {
           <Alert tone="error" onClose={() => setActionError(null)}>
             {actionError}
           </Alert>
+        )}
+
+        {committee?.status === 'conformed' && (
+          <CommitteeActivitiesPanel
+            committee={committee}
+            canManage={canManage && !isReadOnly}
+            hideMeetings={hideActivityMeetings}
+          />
         )}
 
         {!committee && (
@@ -399,6 +441,7 @@ export function TenantCommitteesPage() {
 
         {committee && (
           <>
+            {(committee.status !== 'conformed' || showConformation) && (
             <div className="committee-summary">
               <div className="committee-summary-main">
                 <div className="committee-summary-title">
@@ -419,8 +462,12 @@ export function TenantCommitteesPage() {
                   Periodo {formatDate(committee.period_start)} –{' '}
                   {formatDate(committee.period_end)} · {committee.worker_count}{' '}
                   {committee.worker_count === 1 ? 'trabajador' : 'trabajadores'} ·
-                  conformación {committee.principals_per_party} principal(es) y{' '}
-                  {committee.alternates_per_party} suplente(s) por parte.
+                  conformación{' '}
+                  {committeeSeatPhrase(
+                    committee.principals_per_party,
+                    committee.alternates_per_party,
+                  )}
+                  .
                 </p>
                 <p className="committee-legal-note">{committee.legal_notice}</p>
               </div>
@@ -534,20 +581,17 @@ export function TenantCommitteesPage() {
                 )}
               </div>
             </div>
+            )}
 
-            <div className="committee-stepper" aria-label="Etapas del comité">
-              {STATUS_STEPS.map((step, index) => (
-                <div
-                  key={step.id}
-                  className={`committee-step${
-                    index <= statusIndex ? ' committee-step--done' : ''
-                  }${step.id === committee.status ? ' committee-step--current' : ''}`}
-                >
-                  <span>{index + 1}</span>
-                  <strong>{step.label}</strong>
-                </div>
-              ))}
-            </div>
+            {(committee.status !== 'conformed' || showConformation) && (
+              <>
+                <CommitteeProcessPanel
+                  committee={committee}
+                  type={type}
+                  year={year}
+                  seats={seats ?? null}
+                  showManageLink={false}
+                />
 
             {canManage && (
               <div
@@ -850,20 +894,26 @@ export function TenantCommitteesPage() {
                 </div>
               </section>
             )}
+              </>
+            )}
 
-            {committee.acts.map((act) => (
-              <CommitteeActaPanel
-                key={act.id}
-                committee={committee}
-                act={act}
-                canManage={canManage && !isReadOnly}
-              />
-            ))}
+            {(committee.status !== 'conformed' || showConformation) && (
+              <>
+                {committee.acts.map((act) => (
+                  <CommitteeActaPanel
+                    key={act.id}
+                    committee={committee}
+                    act={act}
+                    canManage={canManage && !isReadOnly}
+                  />
+                ))}
+              </>
+            )}
           </>
         )}
       </div>
 
-      <Modal
+      <FullScreenView
         open={createOpen}
         title={`Crear ${TYPE_TABS.find((tab) => tab.id === type)?.label}`}
         eyebrow={`Convocatoria ${year}`}
@@ -922,7 +972,7 @@ export function TenantCommitteesPage() {
             </button>
           </div>
         </div>
-      </Modal>
+      </FullScreenView>
 
       {committee && (
         <>

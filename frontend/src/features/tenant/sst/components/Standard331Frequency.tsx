@@ -1,24 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
 import {
   useGetSstMonthlyHoursQuery,
-  type SstMatrixColumn,
   type SstMatrixRow,
 } from '../../../api/tenantApi';
-import { FlexibleMatrixGrid } from '../matrices/FlexibleMatrixGrid';
-import { MatrixColumnDialog } from '../matrices/MatrixColumnDialog';
-import {
-  downloadMatrixCsv,
-  newMatrixRowId,
-} from '../matrices/matrixUtils';
-import { StandardExampleManager } from '../StandardExampleManager';
-import { StandardSupportPanels } from '../StandardSupportPanels';
+import { StandardMatrixRecord } from '../StandardMatrixRecord';
+import { getStandardMatrixTemplate } from '../standardMatrixTemplates';
 import type { StandardComponentProps } from '../standardComponentTypes';
-import { buildStandardExampleOptions } from '../standardExampleCatalog';
-import { getStandardMatrixTemplate, templateRows } from '../standardMatrixTemplates';
-import { useStandardEvidenceUpload } from '../useStandardEvidenceUpload';
-import { useStandardRecordForm } from '../useStandardRecordForm';
 import { useSstIndicatorData } from '../useSstIndicatorData';
 import {
   formatIndicator,
@@ -26,9 +15,15 @@ import {
   percentage,
 } from '../indicatorData';
 import {
+  mergeLiveMatrixRows,
+  savedRowsFromWorkspace,
+} from '../indicatorSync';
+import {
   IndicatorEventTable,
   IndicatorMeasurementPanel,
 } from '../IndicatorMeasurementPanel';
+
+const template = getStandardMatrixTemplate('3.3.1');
 
 function currentMonth(): string {
   return new Date().toISOString().slice(0, 7);
@@ -39,287 +34,69 @@ function initialMonth(year: number): string {
   return current.startsWith(`${year}-`) ? current : `${year}-01`;
 }
 
-function matrixFromPayload(
-  payload: Record<string, unknown>,
-  template: NonNullable<ReturnType<typeof getStandardMatrixTemplate>>,
-): { columns: SstMatrixColumn[]; rows: SstMatrixRow[] } {
-  const storedColumns = payload.matrix_columns;
-  const storedRows = payload.matrix_rows;
-  return {
-    columns:
-      Array.isArray(storedColumns) && storedColumns.length > 0
-        ? (storedColumns as SstMatrixColumn[])
-        : template.columns,
-    rows: Array.isArray(storedRows) ? (storedRows as SstMatrixRow[]) : [],
-  };
-}
-
 export function Standard331Frequency({
   workspace,
-  canManage,
-  onChanged,
+  ...props
 }: StandardComponentProps) {
-  const template = getStandardMatrixTemplate('3.3.1');
-  const form = useStandardRecordForm(workspace, onChanged);
-  const { uploadPdf } = useStandardEvidenceUpload();
   const indicator = useSstIndicatorData(workspace.year);
-  const [columns, setColumns] = useState<SstMatrixColumn[]>(
-    () => (template ? matrixFromPayload(form.payload, template).columns : []),
-  );
-  const [rows, setRows] = useState<SstMatrixRow[]>(
-    () => (template ? matrixFromPayload(form.payload, template).rows : []),
-  );
   const [month, setMonth] = useState(() => initialMonth(workspace.year));
-  const { data: monthlyHours, isFetching: loadingHours } =
-    useGetSstMonthlyHoursQuery({ month });
-  const [dirty, setDirty] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [columnDialogOpen, setColumnDialogOpen] = useState(false);
-  const [editingColumn, setEditingColumn] = useState<SstMatrixColumn | null>(
-    null,
-  );
-  const lastLoaded = useRef<string | null>(null);
-  const canEdit = canManage && workspace.can_edit;
+  const { data: monthlyHours } = useGetSstMonthlyHoursQuery({ month });
   const accidentsByMonth = indicator.accidentsByMonth;
 
-  useEffect(() => {
-    if (!template) return;
-    const key = workspace.record?.updated_at ?? 'new';
-    if (lastLoaded.current === key) return;
-    lastLoaded.current = key;
-    const loaded = matrixFromPayload(workspace.record?.payload ?? {}, template);
-    setColumns(loaded.columns);
-    setRows(loaded.rows);
-    setDirty(false);
-  }, [template, workspace.record?.payload, workspace.record?.updated_at]);
-
-  useEffect(() => {
-    setMonth(initialMonth(workspace.year));
-  }, [workspace.year]);
-
-  const handleGridChange = useCallback(
-    (nextColumns: SstMatrixColumn[], nextRows: SstMatrixRow[]) => {
-      setColumns(nextColumns);
-      setRows(nextRows);
-      setDirty(true);
-      setNotice(null);
-    },
-    [],
-  );
-
-  const exampleOptions = useMemo(
-    () =>
-      template
-        ? buildStandardExampleOptions(
-            template.code,
-            templateRows(template),
-            template.columns,
-          )
-        : [],
-    [template],
-  );
-
-  function addMonthRow() {
-    if (!monthlyHours && !indicator.yearHours) return;
-    const annualHours = indicator.yearHours?.find(
-      (item) => item.month === month,
-    );
-    const hours = monthlyHours?.total_hours ?? annualHours?.total_hours ?? 0;
-    const accidents = accidentsByMonth[month] ?? 0;
-    const workers = monthlyHours?.workers ?? annualHours?.workers ?? 0;
-    const label = monthLabel(month);
-    const newRow: SstMatrixRow = {
-      id: newMatrixRowId(),
-      cells: {
-        period: label,
-        workers,
-        accidents,
-        goal: 5,
-        analysis: `Trabajadores tomados del cuadro de turnos: ${workers}; AT reportados en 3.2.1: ${accidents}. Horas programadas de referencia: ${hours} h.`,
-      },
-      source_ref: `shifts:${month}`,
-    };
-    const existing = rows.findIndex((row) => row.cells.period === label);
-    setRows((current) =>
-      existing >= 0
-        ? current.map((row, index) =>
-            index === existing
-              ? {
-                  ...row,
-                  cells: {
-                    ...row.cells,
-                    workers,
-                    accidents,
-                    analysis: newRow.cells.analysis,
-                  },
-                }
-              : row,
-          )
-        : [...current, newRow],
-    );
-    setDirty(true);
-    setNotice(
-      existing >= 0
-        ? 'Trabajadores y accidentes del mes actualizados en la fila existente.'
-        : 'Fila agregada con los trabajadores del cuadro de turnos y los AT de 3.2.1.',
-    );
-  }
-
-  function loadYearRows() {
-    const yearHours = indicator.yearHours;
-    if (!yearHours) return;
-    const monthsWithData = yearHours.filter(
-      (item) =>
-        item.workers > 0 ||
-        item.total_hours > 0 ||
-        (accidentsByMonth[item.month] ?? 0) > 0,
-    );
-    if (monthsWithData.length === 0) {
-      setNotice('No hay trabajadores de turnos ni AT reportados para el año.');
-      return;
-    }
-    const newRows = monthsWithData.map((item) => ({
-      id: newMatrixRowId(),
-      source_ref: `shifts:${item.month}`,
-      cells: {
-        period: monthLabel(item.month),
-        workers: item.workers,
-        accidents: accidentsByMonth[item.month] ?? 0,
-        goal: 5,
-        analysis: `Trabajadores del cuadro de turnos: ${item.workers}; turnos: ${item.shifts}; AT reportados en 3.2.1: ${accidentsByMonth[item.month] ?? 0}.`,
-      },
-    }));
-    setRows((current) => {
-      const next = [...current];
-      for (const newRow of newRows) {
-        const index = next.findIndex(
-          (row) => row.cells.period === newRow.cells.period,
-        );
-        if (index >= 0) {
-          next[index] = {
-            ...next[index],
-            cells: {
-              ...next[index].cells,
-              workers: newRow.cells.workers,
-              accidents: newRow.cells.accidents,
-              analysis: newRow.cells.analysis,
-            },
-          };
-        } else {
-          next.push(newRow);
-        }
+  const derivedRows = useMemo<SstMatrixRow[]>(() => {
+    const rows: SstMatrixRow[] = [];
+    for (const item of indicator.yearHours ?? []) {
+      const accidents = accidentsByMonth[item.month] ?? 0;
+      if (!(item.workers > 0 || item.total_hours > 0 || accidents > 0)) {
+        continue;
       }
-      return next;
-    });
-    setDirty(true);
-    setNotice(
-      `Se cargaron ${newRows.length} mes(es) desde el cuadro de turnos y el reporte 3.2.1.`,
-    );
-  }
-
-  function loadAnnualResult() {
-    const label = `Año ${workspace.year}`;
-    const newRow: SstMatrixRow = {
-      id: newMatrixRowId(),
-      source_ref: `annual:${workspace.year}`,
-      cells: {
-        period: label,
-        workers: indicator.workers,
-        accidents: indicator.atEvents.length,
-        goal: 5,
-        analysis: `Resultado anual del artículo 30: ${indicator.atEvents.length} AT / ${indicator.workers} trabajadores = ${formatIndicator(indicator.frequency)}. Datos de 3.2.1 y de la autoevaluación.`,
-      },
-    };
-    setRows((current) => {
-      const index = current.findIndex((row) => row.cells.period === label);
-      if (index < 0) return [...current, newRow];
-      return current.map((row, rowIndex) =>
-        rowIndex === index
-          ? {
-              ...row,
-              cells: {
-                ...row.cells,
-                ...newRow.cells,
-                goal: row.cells.goal ?? newRow.cells.goal,
-              },
-              source_ref: newRow.source_ref,
-            }
-          : row,
-      );
-    });
-    setDirty(true);
-    setNotice(
-      'Resultado anual cargado con el número de trabajadores de la autoevaluación y los AT de 3.2.1.',
-    );
-  }
-
-  function saveColumn(column: SstMatrixColumn) {
-    if (editingColumn) {
-      setColumns((current) =>
-        current.map((item) => (item.key === editingColumn.key ? column : item)),
-      );
-    } else {
-      setColumns((current) => [...current, column]);
-      setRows((current) =>
-        current.map((item) => ({
-          ...item,
-          cells: {
-            ...item.cells,
-            [column.key]: column.type === 'checkbox' ? false : null,
-          },
-        })),
-      );
-    }
-    setColumnDialogOpen(false);
-    setEditingColumn(null);
-    setDirty(true);
-  }
-
-  const uploadAttachment = useCallback(
-    async (file: File) => {
-      const path = await uploadPdf(file);
-      return {
-        path,
-        name: file.name,
-        uploaded_at: new Date().toISOString(),
-      };
-    },
-    [uploadPdf],
-  );
-
-  async function save(complete: boolean) {
-    setError(null);
-    setNotice(null);
-    const rowsWithData = rows.filter((row) =>
-      Object.values(row.cells).some(
-        (value) => value !== null && value !== undefined && value !== '',
-      ),
-    );
-    if (complete && rowsWithData.length === 0) {
-      setError('Agrega al menos una fila con datos antes de marcar completo.');
-      return;
-    }
-    try {
-      await form.saveRecord({
-        payload: {
-          ...form.payload,
-          matrix_columns: columns,
-          matrix_rows: rows,
-          matrix_summary: `${rowsWithData.length} periodo(s) de accidentalidad registrados.`,
+      rows.push({
+        id: `live-shifts:${item.month}`,
+        source_ref: `shifts:${item.month}`,
+        cells: {
+          period: monthLabel(item.month),
+          workers: item.workers,
+          accidents,
+          goal: 5,
+          analysis: `Trabajadores del cuadro de turnos: ${item.workers}; turnos: ${item.shifts}; AT reportados en 3.2.1: ${accidents}.`,
         },
-        status: complete ? 'complete' : 'in_progress',
       });
-      setDirty(false);
-      setNotice(
-        complete
-          ? 'Indicador de frecuencia guardado como completo.'
-          : 'Avance del indicador guardado.',
-      );
-    } catch {
-      // El hook conserva el mensaje del API.
     }
-  }
+    if (indicator.workers > 0) {
+      rows.push({
+        id: `live-annual:${workspace.year}`,
+        source_ref: `annual:${workspace.year}`,
+        cells: {
+          period: `Año ${workspace.year}`,
+          workers: indicator.workers,
+          accidents: indicator.atEvents.length,
+          goal: 5,
+          analysis: `Resultado anual del artículo 30: ${indicator.atEvents.length} AT / ${indicator.workers} trabajadores = ${formatIndicator(indicator.frequency)}. Datos de 3.2.1 y de la autoevaluación.`,
+        },
+      });
+    }
+    return rows;
+  }, [
+    accidentsByMonth,
+    indicator.atEvents.length,
+    indicator.frequency,
+    indicator.workers,
+    indicator.yearHours,
+    workspace.year,
+  ]);
+
+  const liveRows = useMemo(
+    () =>
+      mergeLiveMatrixRows(
+        savedRowsFromWorkspace(workspace),
+        derivedRows,
+        {
+          prefixes: ['shifts:', 'annual:'],
+          lockedKeys: ['period', 'workers', 'accidents', 'result'],
+        },
+      ),
+    [derivedRows, workspace],
+  );
 
   const breakdown = useMemo(() => {
     const months = indicator.months.filter((item) => item.accidents > 0);
@@ -372,11 +149,11 @@ export function Standard331Frequency({
       sourceNote={
         <>
           Datos tomados de las investigaciones AT/EL de{' '}
-          <Link to="/app/sst/cumplimiento/estandares/3.2.1?tab=registro">
+          <Link to="/app/sst?seccion=estandares&estandar=3.2.1&tab=registro">
             3.2.1
           </Link>{' '}
           y de la{' '}
-          <Link to="/app/sst/cumplimiento/autoevaluacion">autoevaluación</Link>.
+          <Link to="/app/sst?seccion=mapa">autoevaluación</Link>.
           El cuadro de turnos se usa como respaldo del número de trabajadores.
         </>
       }
@@ -385,7 +162,7 @@ export function Standard331Frequency({
           {!indicator.isLoading && indicator.workers <= 0 && (
             <Alert tone="warning">
               No hay número de trabajadores registrado. Completa la
-              autoevaluación o carga el cuadro de turnos para calcular el
+              autoevaluación o registra el cuadro de turnos para calcular el
               índice.
             </Alert>
           )}
@@ -419,14 +196,17 @@ export function Standard331Frequency({
         <h4>Trabajadores y accidentes reportados</h4>
         <p>
           El número de trabajadores se toma del cuadro de turnos y los
-          accidentes de trabajo del reporte 3.2.1. Puedes cargar un mes o todos
-          los meses del año en la matriz.
+          accidentes de trabajo del reporte 3.2.1. La matriz se sincroniza
+          automáticamente con esos datos: no hay que cargar meses ni resultados
+          manualmente.
         </p>
       </div>
       <div className="indicator-formula">
         <div>
           <span className="stat-label">Fórmula del índice de frecuencia</span>
-          <strong>IF = (número de AT / número de trabajadores) × 100</strong>
+          <strong>
+            IF = (número de AT / número de trabajadores) × 100
+          </strong>
         </div>
         <p className="table-secondary">
           Fórmula del artículo 30 de la Resolución 0312 de 2019. El resultado se
@@ -454,11 +234,7 @@ export function Standard331Frequency({
           </div>
           <div>
             <span className="stat-label">Horas programadas (referencia)</span>
-            <strong>
-              {loadingHours
-                ? '…'
-                : selectedHours.toLocaleString('es-CO')}
-            </strong>
+            <strong>{selectedHours.toLocaleString('es-CO')}</strong>
           </div>
           <div>
             <span className="stat-label">Turnos</span>
@@ -469,154 +245,29 @@ export function Standard331Frequency({
             <strong>{selectedAccidents}</strong>
           </div>
         </div>
-        <div className="row-actions" style={{ alignItems: 'end' }}>
-          {canEdit && (
-            <>
-              <button
-                type="button"
-                className="button button--primary button--small"
-                disabled={loadingHours || (!monthlyHours && !selectedAnnual)}
-                onClick={addMonthRow}
-              >
-                Usar este mes en la matriz
-              </button>
-              <button
-                type="button"
-                className="button button--ghost button--small"
-                disabled={!indicator.yearHours?.length}
-                onClick={loadYearRows}
-              >
-                Cargar meses del año
-              </button>
-              <button
-                type="button"
-                className="button button--ghost button--small"
-                disabled={indicator.workers <= 0}
-                onClick={loadAnnualResult}
-              >
-                Cargar resultado anual
-              </button>
-            </>
-          )}
-        </div>
       </div>
     </div>
   );
 
   return (
-    <>
-      <section
-        className="form-section standard-panel"
-        aria-labelledby="standard-331-title"
-      >
-        <div className="form-section-heading">
-          <h3 id="standard-331-title">{template.title}</h3>
-          <p>{template.description}</p>
-        </div>
-
-        {notice && (
-          <Alert tone="success" onClose={() => setNotice(null)}>
-            {notice}
+    <StandardMatrixRecord
+      {...props}
+      workspace={workspace}
+      template={template}
+      headerContent={
+        <>
+          {annualPanel}
+          {shiftPanel}
+          <Alert tone="info" title="Sincronización automática">
+            Las filas mensuales y el resultado anual se actualizan desde el
+            cuadro de turnos y las investigaciones AT/EL. Puedes ajustar la meta
+            o el análisis en la matriz; los valores calculados siempre se
+            mantienen sincronizados con la fuente.
           </Alert>
-        )}
-        {error && (
-          <Alert tone="error" onClose={() => setError(null)}>
-            {error}
-          </Alert>
-        )}
-        {form.error && (
-          <Alert tone="error" onClose={() => form.setError(null)}>
-            {form.error}
-          </Alert>
-        )}
-        {!canEdit && (
-          <Alert tone="info">
-            Necesitas el permiso sst.manage para editar el indicador.
-          </Alert>
-        )}
-
-        {annualPanel}
-        {shiftPanel}
-
-        <StandardExampleManager
-          options={exampleOptions}
-          rows={rows}
-          canEdit={canEdit}
-          onChange={(nextRows, message) => {
-            setRows(nextRows);
-            setDirty(true);
-            setNotice(message);
-          }}
-        />
-
-        <div className="standard-matrix-toolbar">
-          <div className="row-actions">
-            <button
-              type="button"
-              className="button button--ghost button--small"
-              onClick={() => downloadMatrixCsv(template.title, columns, rows)}
-            >
-              Exportar CSV
-            </button>
-          </div>
-          <div className="row-actions">
-            {dirty && <span className="matrix-editor__dirty">Sin guardar</span>}
-            {canEdit && (
-              <>
-                <button
-                  type="button"
-                  className="button button--ghost"
-                  disabled={form.saving}
-                  onClick={() => void save(false)}
-                >
-                  Guardar avance
-                </button>
-                <button
-                  type="button"
-                  className="button button--primary"
-                  disabled={form.saving}
-                  onClick={() => void save(true)}
-                >
-                  Guardar como completo
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        <FlexibleMatrixGrid
-          columns={columns}
-          rows={rows}
-          onChange={handleGridChange}
-          onAddColumn={() => {
-            setEditingColumn(null);
-            setColumnDialogOpen(true);
-          }}
-          onEditColumn={(column) => {
-            setEditingColumn(column);
-            setColumnDialogOpen(true);
-          }}
-          readOnly={!canEdit}
-          onUploadAttachment={canEdit ? uploadAttachment : undefined}
-        />
-      </section>
-
-      <StandardSupportPanels
-        workspace={workspace}
-        canManage={canManage}
-        onChanged={onChanged}
-      />
-
-      <MatrixColumnDialog
-        open={columnDialogOpen}
-        columns={columns}
-        editing={editingColumn}
-        onClose={() => {
-          setColumnDialogOpen(false);
-          setEditingColumn(null);
-        }}
-        onSave={saveColumn}
-      />
-    </>
+        </>
+      }
+      liveRows={liveRows}
+      showExamples={false}
+    />
   );
 }

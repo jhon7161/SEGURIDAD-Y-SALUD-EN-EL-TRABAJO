@@ -1,3 +1,4 @@
+import { SstCasesPanel } from '../SstCasesPanel';
 import { SstCommunicationPanel } from '../SstCommunicationPanel';
 import { StandardMatrixRecord } from '../StandardMatrixRecord';
 import { getStandardMatrixTemplate } from '../standardMatrixTemplates';
@@ -10,6 +11,7 @@ export function Standard281(props: StandardComponentProps) {
   return (
     <>
       <SstCommunicationPanel canManage={props.canManage} />
+      <SstCasesPanel compact title="Canal de casos por áreas" />
       <StandardMatrixRecord {...props} template={template} />
     </>
   );

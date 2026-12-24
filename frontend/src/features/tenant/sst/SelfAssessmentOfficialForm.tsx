@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
-import { Modal } from '../../../components/Modal';
+import { notifyAction } from '../../../lib/confirm';
+import { FullScreenView } from '../../../components/FullScreenView';
 import type {
   SstSelfAssessmentItem,
   SstSelfAssessmentResponse,
 } from '../../api/tenantApi';
+import { OFFICIAL_STANDARDS_CATALOG } from './standardOfficialCatalog';
 
 interface OfficialFormProps {
   open: boolean;
@@ -147,9 +148,19 @@ const GROUP_META: Record<
   },
 };
 
-function groupKey(item: SstSelfAssessmentItem): string {
-  const [major, minor] = item.code.split('.');
-  return `${major}.${minor}`;
+interface OfficialStandardsGroup {
+  key: string;
+  meta: (typeof GROUP_META)[string];
+  rows: Array<{
+    code: string;
+    title: string;
+    weight: number;
+    score: number;
+    statusLabel: string;
+    applicable: boolean;
+  }>;
+  weight: number;
+  earned: number;
 }
 
 function officialRating(item: SstSelfAssessmentItem): string {
@@ -199,6 +210,8 @@ function formatDate(value: Date): string {
   );
 }
 
+const NOW = new Date();
+
 export function SelfAssessmentOfficialForm({
   open,
   onClose,
@@ -211,54 +224,66 @@ export function SelfAssessmentOfficialForm({
   const earned = items.reduce((sum, item) => sum + item.score, 0);
   const baseDate = assessment.finalized_at
     ? new Date(assessment.finalized_at)
-    : new Date();
+    : NOW;
   const deadline =
     article.months != null ? addMonths(baseDate, article.months) : null;
 
-  const groups = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        key: string;
-        meta: (typeof GROUP_META)[string];
-        items: SstSelfAssessmentItem[];
-        weight: number;
-        earned: number;
-      }
-    >();
-    for (const item of items) {
-      const key = groupKey(item);
-      const meta = GROUP_META[key] ?? {
+  const groups = (() => {
+    const itemByCode = new Map(items.map((item) => [item.code, item]));
+    const inPlan = (standard: (typeof OFFICIAL_STANDARDS_CATALOG)[number]) => {
+      if (assessment.standard_set === 'large_60') return standard.large;
+      if (assessment.standard_set === 'medium_21') return standard.medium;
+      if (assessment.standard_set === 'small_7') return standard.small;
+      return true;
+    };
+    const map = new Map<string, OfficialStandardsGroup>();
+    for (const standard of OFFICIAL_STANDARDS_CATALOG) {
+      const meta = GROUP_META[standard.groupKey] ?? {
         cycle: 'Sin ciclo',
         group: 'Sin grupo',
         subgroup: 'Sin subgrupo',
         order: 999,
       };
-      const existing = map.get(key) ?? {
-        key,
+      const item = itemByCode.get(standard.code);
+      const applicable = inPlan(standard);
+      const weight = item?.weight ?? standard.weight;
+      const score = applicable ? (item?.score ?? 0) : 0;
+      const existing = map.get(standard.groupKey) ?? {
+        key: standard.groupKey,
         meta,
-        items: [],
+        rows: [],
         weight: 0,
         earned: 0,
       };
-      existing.items.push(item);
-      existing.weight += item.weight;
-      existing.earned += item.score;
-      map.set(key, existing);
+      existing.rows.push({
+        code: standard.code,
+        title: item?.title ?? standard.title,
+        weight,
+        score,
+        statusLabel: applicable
+          ? item
+            ? officialRating(item)
+            : 'Pendiente'
+          : 'No aplica',
+        applicable,
+      });
+      if (applicable) {
+        existing.weight += weight;
+        existing.earned += score;
+      }
+      map.set(standard.groupKey, existing);
     }
     return [...map.values()].sort(
-      (a, b) =>
-        a.meta.order - b.meta.order ||
-        a.items[0]!.sort_order - b.items[0]!.sort_order,
+      (a, b) => a.meta.order - b.meta.order,
     );
-  }, [items]);
+  })();
 
   function handlePrint() {
     const content = document.getElementById('sst-official-form');
     if (!content) return;
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      window.alert('Permite las ventanas emergentes para imprimir el formato.');
+      void notifyAction('Permite las ventanas emergentes para imprimir el formato.');
       return;
     }
     printWindow.document.write(`<!doctype html>
@@ -279,6 +304,7 @@ export function SelfAssessmentOfficialForm({
     .total { background: #e2e8f0; font-weight: bold; }
     .official-form__group { font-weight: bold; }
     .official-form__subgroup { color: #526173; font-size: 9px; }
+    .official-form__row--na td { color: #64748b; background: #f8fafc; }
     .official-form__result,
     .official-form__article28 { border: 1px solid #94a3b8; padding: 8px 10px; margin-top: 12px; }
     .official-form__signatures { margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
@@ -295,7 +321,7 @@ export function SelfAssessmentOfficialForm({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       wide
       title="Formato oficial 0312"
@@ -318,6 +344,11 @@ export function SelfAssessmentOfficialForm({
               : '7 estándares'}{' '}
           · {assessment.compliance_pct.toFixed(2)}% · {article.label}
         </p>
+        <p className="official-form__legal">
+          Pesos normalizados sobre los estándares aplicables al plan (
+          {items.length} de 60). El puntaje se calcula sobre el peso total
+          aplicable de {totalWeight.toFixed(2)} puntos.
+        </p>
 
         <table className="official-form__table">
           <thead>
@@ -326,7 +357,7 @@ export function SelfAssessmentOfficialForm({
               <th>Grupo / subgrupo</th>
               <th>Estándar / ítem</th>
               <th className="num">Valor del ítem</th>
-              <th className="num">Peso porcentual</th>
+              <th className="num">Peso en el plan</th>
               <th className="num">Puntaje posible</th>
               <th>Calificación</th>
               <th className="num">Puntaje obtenido</th>
@@ -338,7 +369,7 @@ export function SelfAssessmentOfficialForm({
             ))}
             <tr className="total">
               <td colSpan={3}>TOTALES</td>
-              <td className="num">{totalWeight.toFixed(2)}</td>
+              <td className="num">100.00</td>
               <td className="num">100%</td>
               <td className="num">{totalWeight.toFixed(2)}</td>
               <td>{article.label}</td>
@@ -394,7 +425,7 @@ export function SelfAssessmentOfficialForm({
           Imprimir / guardar PDF
         </button>
       </div>
-    </Modal>
+    </FullScreenView>
   );
 }
 
@@ -402,24 +433,21 @@ function FragmentGroup({
   group,
   totalWeight,
 }: {
-  group: {
-    key: string;
-    meta: (typeof GROUP_META)[string];
-    items: SstSelfAssessmentItem[];
-    weight: number;
-    earned: number;
-  };
+  group: OfficialStandardsGroup;
   totalWeight: number;
 }) {
   const pct = totalWeight > 0 ? (group.weight / totalWeight) * 100 : 0;
   return (
     <>
-      {group.items.map((item, index) => (
-        <tr key={item.id}>
+      {group.rows.map((row, index) => (
+        <tr
+          key={row.code}
+          className={row.applicable ? undefined : 'official-form__row--na'}
+        >
           {index === 0 && (
             <>
-              <td rowSpan={group.items.length}>{group.meta.cycle}</td>
-              <td rowSpan={group.items.length}>
+              <td rowSpan={group.rows.length}>{group.meta.cycle}</td>
+              <td rowSpan={group.rows.length}>
                 <div className="official-form__group">{group.meta.group}</div>
                 <div className="official-form__subgroup">
                   {group.meta.subgroup}
@@ -431,21 +459,21 @@ function FragmentGroup({
             </>
           )}
           <td>
-            <strong>{item.code}</strong> {item.title}
+            <strong>{row.code}</strong> {row.title}
           </td>
-          <td className="num">{item.weight.toFixed(2)}</td>
+          <td className="num">{row.weight.toFixed(2)}</td>
           {index === 0 && (
             <>
-              <td className="num" rowSpan={group.items.length}>
+              <td className="num" rowSpan={group.rows.length}>
                 {formatPct(pct)}
               </td>
-              <td className="num" rowSpan={group.items.length}>
+              <td className="num" rowSpan={group.rows.length}>
                 {group.weight.toFixed(2)}
               </td>
             </>
           )}
-          <td>{officialRating(item)}</td>
-          <td className="num">{item.score.toFixed(2)}</td>
+          <td>{row.statusLabel}</td>
+          <td className="num">{row.score.toFixed(2)}</td>
         </tr>
       ))}
     </>

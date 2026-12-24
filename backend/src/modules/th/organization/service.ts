@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
@@ -10,7 +10,7 @@ export interface OrgActor {
   requestId: string;
 }
 
-async function ctx(client: import('pg').PoolClient, actor: OrgActor) {
+async function ctx(client: PoolClient, actor: OrgActor) {
   await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
 }
 

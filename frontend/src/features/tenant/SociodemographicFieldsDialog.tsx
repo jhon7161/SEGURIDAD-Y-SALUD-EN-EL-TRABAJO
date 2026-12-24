@@ -1,7 +1,8 @@
+import { confirmAction } from '../../lib/confirm';
 import { useState } from 'react';
 import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import {
   useCreateSociodemographicFieldMutation,
   useDeleteSociodemographicFieldMutation,
@@ -117,7 +118,7 @@ export function SociodemographicFieldsDialog({
   }
 
   async function handleDelete(field: SociodemographicField) {
-    if (!window.confirm(`¿Eliminar el campo "${field.label}"?`)) return;
+    if (!await confirmAction(`¿Eliminar el campo "${field.label}"?`)) return;
     try {
       await deleteField(field.id).unwrap();
       setNotice('Campo eliminado.');
@@ -127,7 +128,7 @@ export function SociodemographicFieldsDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Campos del perfil sociodemográfico"
       eyebrow="Configuración flexible por empresa"
@@ -354,6 +355,6 @@ export function SociodemographicFieldsDialog({
           </div>
         </form>
       </div>
-    </Modal>
+    </FullScreenView>
   );
 }

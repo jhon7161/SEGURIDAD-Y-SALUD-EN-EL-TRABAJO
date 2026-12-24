@@ -3,6 +3,7 @@ import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { assertTenantStoragePath } from '../../../lib/storage-path.js';
+import { logMedicalAccess } from './access-log.js';
 import type {
   CreateExamInput,
   RecommendationInput,
@@ -32,6 +33,64 @@ END`;
 async function ctx(client: PoolClient, actor: EmoActor) {
   await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
 }
+
+export type MedicalAccessLevel = 'full' | 'self' | 'status';
+
+async function hasPermission(
+  client: PoolClient,
+  permission: string,
+): Promise<boolean> {
+  const result = await client.query<{ allowed: boolean }>(
+    'SELECT app.has_permission($1) AS allowed',
+    [permission],
+  );
+  return Boolean(result.rows[0]?.allowed);
+}
+
+/**
+ * Resuelve el alcance clínico del usuario.
+ *
+ * - full: sst.medical.read, detalle de toda la empresa.
+ * - self: sst.medical.self, solo su propio expediente.
+ * - status: sst.medical.status, estado sin concepto ni documentos.
+ *
+ * Si un usuario acumula varios roles, prevalece el alcance más amplio.
+ */
+async function medicalAccessLevel(
+  client: PoolClient,
+): Promise<MedicalAccessLevel> {
+  const result = await client.query<{
+    full: boolean;
+    self: boolean;
+    status: boolean;
+  }>(
+    `SELECT app.has_permission('sst.medical.read') AS full,
+            app.has_permission('sst.medical.self') AS self,
+            app.has_permission('sst.medical.status') AS status`,
+  );
+  const access = result.rows[0];
+  if (access?.full) return 'full';
+  if (access?.self) return 'self';
+  if (access?.status) return 'status';
+  throw new AppError(
+    'forbidden',
+    'Tu rol no tiene permiso para consultar exámenes médicos',
+    403,
+  );
+}
+
+async function requireClinicalRead(
+  client: PoolClient,
+  action: string,
+): Promise<void> {
+  if (await hasPermission(client, 'sst.medical.read')) return;
+  throw new AppError(
+    'forbidden',
+    `Tu rol no tiene permiso para ${action}`,
+    403,
+  );
+}
+
 
 async function refresh(client: PoolClient, tenantId: string) {
   await client.query('SELECT app.refresh_compliance_statuses($1)', [tenantId]);
@@ -83,6 +142,156 @@ async function syncExamCompliance(
   );
 }
 
+const EMO_TYPE_LABELS: Record<string, string> = {
+  ingreso: 'de ingreso',
+  periodica: 'periódico',
+  post_incapacidad: 'post-incapacidad',
+  egreso: 'de egreso',
+  reubicacion: 'de reubicación',
+};
+
+async function notifyExamScheduled(
+  client: PoolClient,
+  actor: EmoActor,
+  input: {
+    examId: string;
+    employeeId: string;
+    examType: string;
+    scheduledDate: string;
+  },
+): Promise<boolean> {
+  const employee = await client.query<{
+    user_id: string | null;
+    name: string;
+  }>(
+    `SELECT user_id,
+            trim(first_name || ' ' || coalesce(last_name, '')) AS name
+       FROM hr.employees
+      WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+    [input.employeeId, actor.tenantId],
+  );
+  const row = employee.rows[0];
+  if (!row?.user_id) return false;
+  const typeLabel = EMO_TYPE_LABELS[input.examType] ?? input.examType;
+  await client.query(
+    `INSERT INTO hr.notifications
+       (tenant_id, recipient_user_id, kind, title, message, entity_type, entity_id)
+     VALUES ($1, $2, 'emo.scheduled', $3, $4, 'occupational_exam', $5)`,
+    [
+      actor.tenantId,
+      row.user_id,
+      `Examen médico ocupacional ${typeLabel} programado`,
+      `Tu examen médico ocupacional ${typeLabel} está programado para el ${input.scheduledDate}. Revisa la fecha y confirma con SST.`,
+      input.examId,
+    ],
+  );
+  return true;
+}
+
+export async function notifyUpcomingExams(
+  pool: Pool,
+  actor: EmoActor,
+  days: number,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const exams = await client.query<{
+        id: string;
+        exam_type: string;
+        scheduled_date: string;
+        user_id: string;
+      }>(
+        `SELECT x.id, x.exam_type::text, x.scheduled_date::text, e.user_id
+           FROM sst.occupational_exams x
+           JOIN hr.employees e ON e.id = x.employee_id
+          WHERE x.tenant_id = $1
+            AND x.deleted_at IS NULL
+            AND x.status IN ('pending', 'scheduled')
+            AND x.scheduled_date BETWEEN current_date
+              AND current_date + ($2::int * interval '1 day')
+            AND e.user_id IS NOT NULL
+            AND NOT EXISTS (
+              SELECT 1
+                FROM hr.notifications n
+               WHERE n.tenant_id = $1
+                 AND n.recipient_user_id = e.user_id
+                 AND n.kind = 'emo.reminder'
+                 AND n.entity_type = 'occupational_exam'
+                 AND n.entity_id = x.id
+                 AND n.created_at > now() - interval '24 hours'
+            )
+          ORDER BY x.scheduled_date`,
+        [actor.tenantId, days],
+      );
+      for (const exam of exams.rows) {
+        const typeLabel = EMO_TYPE_LABELS[exam.exam_type] ?? exam.exam_type;
+        await client.query(
+          `INSERT INTO hr.notifications
+             (tenant_id, recipient_user_id, kind, title, message, entity_type, entity_id)
+           VALUES ($1, $2, 'emo.reminder', $3, $4, 'occupational_exam', $5)`,
+          [
+            actor.tenantId,
+            exam.user_id,
+            'Recordatorio de examen médico ocupacional',
+            `Tienes un examen médico ocupacional ${typeLabel} programado para el ${exam.scheduled_date}. Confirma tu asistencia con SST.`,
+            exam.id,
+          ],
+        );
+      }
+      return { total: exams.rowCount, notified: exams.rowCount };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export interface EmoPersonResult {
+  id: string;
+  kind: 'employee' | 'candidate';
+  name: string;
+  document_type: string | null;
+  document_number: string | null;
+  site_id: string | null;
+  site_name: string | null;
+  position_id: string | null;
+  position_name: string | null;
+  employment_status: string | null;
+  has_active_user: boolean;
+  vacancy_title: string | null;
+  application_status: string | null;
+}
+
+/**
+ * Busca personas para programar un EMO sin cargar la lista completa.
+ *
+ * Incluye colaboradores con o sin cuenta y candidatos con una postulación
+ * activa. La consulta se resuelve en base de datos y está limitada a 50
+ * resultados; el frontend solo la dispara desde 2 caracteres.
+ */
+export async function searchEmoPeople(
+  pool: Pool,
+  actor: EmoActor,
+  search: string,
+  limit = 20,
+): Promise<{ items: EmoPersonResult[]; total: number }> {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const result = await client.query<EmoPersonResult>(
+        `SELECT id, kind, name, document_type, document_number, site_id,
+                site_name, position_id, position_name, employment_status,
+                has_active_user, vacancy_title, application_status
+           FROM app.search_emo_people($1, $2, $3)`,
+        [actor.tenantId, search, limit],
+      );
+      return { items: result.rows, total: result.rowCount ?? 0 };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
 export async function listExams(
   pool: Pool,
   actor: EmoActor,
@@ -94,13 +303,33 @@ export async function listExams(
     concept?: string;
     pending?: boolean;
     withRestrictions?: boolean;
+    withRecommendations?: boolean;
+    trackAccess?: boolean;
   } = {},
 ) {
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      const access = await medicalAccessLevel(client);
       const params: unknown[] = [actor.tenantId];
-      const where = ['x.tenant_id = $1', 'x.deleted_at IS NULL'];
+      const where = [
+        'x.tenant_id = $1',
+        'x.deleted_at IS NULL',
+        '(x.candidate_id IS NOT NULL OR e.id IS NOT NULL)',
+        '(app.has_tenant_wide_access() OR x.site_id IS NULL OR app.is_site_accessible(x.site_id))',
+      ];
+      if (access === 'status') {
+        if (filters.concept || filters.withRestrictions) {
+          throw new AppError(
+            'forbidden',
+            'Tu rol solo puede consultar el estado de los exámenes, no su detalle clínico',
+            403,
+          );
+        }
+      }
+      if (access === 'self') {
+        where.push('x.employee_id = app.current_employee_id()');
+      }
       if (filters.employeeId) {
         params.push(filters.employeeId);
         where.push(`x.employee_id = $${params.length}`);
@@ -112,7 +341,11 @@ export async function listExams(
       if (filters.employeeSearch) {
         params.push(`%${filters.employeeSearch}%`);
         where.push(
-          `(e.first_name ILIKE $${params.length} OR e.last_name ILIKE $${params.length} OR e.document_number ILIKE $${params.length})`,
+          `(COALESCE(e.first_name, '') ILIKE $${params.length}
+            OR COALESCE(e.last_name, '') ILIKE $${params.length}
+            OR COALESCE(e.document_number, '') ILIKE $${params.length}
+            OR COALESCE(ci.candidate_name, '') ILIKE $${params.length}
+            OR COALESCE(ci.document_number, '') ILIKE $${params.length})`,
         );
       }
       if (filters.examType) {
@@ -142,16 +375,20 @@ export async function listExams(
            )`,
         );
       }
-      const columns = `x.id, x.employee_id,
-                e.first_name || ' ' || COALESCE(e.last_name, '') AS employee_name,
-                e.document_number,
-                x.site_id, s.name AS site_name,
-                x.area_id, a.name AS area_name,
-                x.exam_type::text AS exam_type,
-                x.status::text AS status,
-                x.scheduled_date::text AS scheduled_date,
-                x.performed_date::text AS performed_date,
-                x.provider_name, x.concept::text AS concept,
+      if (filters.withRecommendations) {
+        where.push(
+          `EXISTS (
+             SELECT 1 FROM sst.occupational_recommendations rr
+              WHERE rr.tenant_id = x.tenant_id
+                AND rr.employee_id = x.employee_id
+                AND rr.kind = 'recommendation'
+                AND rr.status = 'active'
+                AND rr.deleted_at IS NULL
+                AND (rr.is_permanent OR rr.end_date IS NULL OR rr.end_date >= CURRENT_DATE)
+           )`,
+        );
+      }
+      const clinicalColumns = `x.provider_name, x.concept::text AS concept,
                 x.result_summary, x.document_path,
                 x.recommendations_document_path,
                 x.next_exam_date::text AS next_exam_date, x.notes,
@@ -165,10 +402,40 @@ export async function listExams(
                      AND rr.deleted_at IS NULL
                      AND (rr.is_permanent OR rr.end_date IS NULL OR rr.end_date >= CURRENT_DATE)
                 ) AS active_restrictions`;
+      const statusColumns = `x.provider_name,
+                NULL::text AS concept,
+                NULL::text AS result_summary,
+                NULL::text AS document_path,
+                NULL::text AS recommendations_document_path,
+                x.next_exam_date::text AS next_exam_date,
+                NULL::text AS notes,
+                x.created_at,
+                0 AS active_restrictions`;
+      const columns = `x.id, x.employee_id, x.candidate_id,
+                COALESCE(
+                  NULLIF(trim(e.first_name || ' ' || COALESCE(e.last_name, '')), ''),
+                  ci.candidate_name,
+                  'Persona sin nombre'
+                ) AS employee_name,
+                COALESCE(e.document_number, ci.document_number) AS document_number,
+                CASE WHEN x.employee_id IS NOT NULL THEN 'employee' ELSE 'candidate' END AS person_kind,
+                ci.vacancy_title,
+                ci.application_status,
+                x.site_id, s.name AS site_name,
+                x.area_id, a.name AS area_name,
+                COALESCE(e.position_id, ci.position_id) AS position_id,
+                p.name AS position_name,
+                x.exam_type::text AS exam_type,
+                x.status::text AS status,
+                x.scheduled_date::text AS scheduled_date,
+                x.performed_date::text AS performed_date,
+                ${access === 'status' ? statusColumns : clinicalColumns}`;
       const fromWhere = `FROM sst.occupational_exams x
-           JOIN hr.employees e ON e.id = x.employee_id
+           LEFT JOIN hr.employees e ON e.id = x.employee_id
+           LEFT JOIN LATERAL app.emo_candidate_info(x.candidate_id, x.tenant_id) ci ON true
            LEFT JOIN core.sites s ON s.id = x.site_id
            LEFT JOIN core.areas a ON a.id = x.area_id
+           LEFT JOIN core.positions p ON p.id = COALESCE(e.position_id, ci.position_id)
           WHERE ${where.join(' AND ')}`;
 
       // Los filtros rápidos representan listas de trabajadores, no de
@@ -177,15 +444,28 @@ export async function listExams(
       const query =
         filters.pending || filters.withRestrictions
           ? `SELECT * FROM (
-               SELECT DISTINCT ON (x.employee_id) ${columns}
+               SELECT DISTINCT ON (COALESCE(x.employee_id, x.candidate_id)) ${columns}
                ${fromWhere}
-               ORDER BY x.employee_id, ${orderBy}
+               ORDER BY COALESCE(x.employee_id, x.candidate_id), ${orderBy}
              ) q
              ORDER BY q.scheduled_date DESC NULLS LAST, q.created_at DESC`
           : `SELECT ${columns} ${fromWhere} ORDER BY ${orderBy}`;
 
       const r = await client.query(query, params);
-      return { items: r.rows };
+      if (filters.trackAccess && access !== 'status' && r.rows.length > 0) {
+        const first = r.rows[0] as { employee_id?: string };
+        await logMedicalAccess(client, actor, {
+          accessKind: 'list',
+          employeeId: access === 'self' ? first.employee_id ?? null : null,
+          metadata: {
+            scope: access,
+            rows: r.rows.length,
+            pending: Boolean(filters.pending),
+            exam_type: filters.examType ?? null,
+          },
+        });
+      }
+      return { items: r.rows, access };
     });
   } catch (e) { throw mapPostgresError(e); }
 }
@@ -198,6 +478,18 @@ export async function createExam(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      const clinicalInput =
+        input.concept !== undefined ||
+        input.result_summary !== undefined ||
+        input.document_path !== undefined ||
+        input.recommendations_document_path !== undefined ||
+        input.notes !== undefined;
+      if (clinicalInput) {
+        await requireClinicalRead(
+          client,
+          'registrar el detalle clínico del examen',
+        );
+      }
       assertTenantStoragePath(actor.tenantId, input.document_path);
       assertTenantStoragePath(
         actor.tenantId,
@@ -206,6 +498,16 @@ export async function createExam(
       let siteId = input.site_id ?? null;
       let areaId = input.area_id ?? null;
       const employeeId = input.employee_id ?? null;
+      const candidateId = input.candidate_id ?? null;
+      let candidateRiskLevel: string | null = null;
+
+      if (employeeId && candidateId) {
+        throw new AppError(
+          'bad_request',
+          'Indica un colaborador o un candidato, no ambos',
+          400,
+        );
+      }
 
       if (employeeId) {
         const employee = await client.query<{ id: string; site_id: string; area_id: string | null }>(
@@ -218,17 +520,71 @@ export async function createExam(
         areaId = areaId ?? employee.rows[0]!.area_id;
       }
 
-      let nextExamDate = input.next_exam_date ?? null;
-      if (input.exam_type === 'periodica' && !nextExamDate && employeeId) {
-        const risk = await client.query<{ risk_level: string | null }>(
-          `SELECT COALESCE(p.risk_level::text, s.risk_level::text) AS risk_level
-             FROM hr.employees e
-             JOIN core.sites s ON s.id = e.site_id
-             LEFT JOIN core.positions p ON p.id = e.position_id
-            WHERE e.id = $1 AND e.tenant_id = $2`,
-          [employeeId, actor.tenantId],
+      if (candidateId) {
+        const candidate = await client.query<{
+          candidate_id: string;
+          site_id: string | null;
+          area_id: string | null;
+          risk_level: string | null;
+          vacancy_title: string | null;
+          application_status: string | null;
+        }>(
+          `SELECT candidate_id, site_id, area_id, risk_level,
+                  vacancy_title, application_status
+             FROM app.emo_candidate_info($1, $2)`,
+          [candidateId, actor.tenantId],
         );
-        const level = risk.rows[0]?.risk_level;
+        const row = candidate.rows[0];
+        if (!row) {
+          throw new AppError('bad_request', 'El candidato no existe', 400);
+        }
+        if (
+          row.application_status === 'rejected' ||
+          row.application_status === 'hired'
+        ) {
+          throw new AppError(
+            'conflict',
+            'El candidato no tiene un proceso de selección activo',
+            409,
+          );
+        }
+        if (row.site_id) {
+          const access = await client.query<{ allowed: boolean }>(
+            `SELECT app.has_tenant_wide_access()
+                    OR app.is_site_accessible($1) AS allowed`,
+            [row.site_id],
+          );
+          if (!access.rows[0]?.allowed) {
+            throw new AppError(
+              'forbidden',
+              'No tienes acceso a la sede del proceso de selección',
+              403,
+            );
+          }
+        }
+        siteId = siteId ?? row.site_id;
+        areaId = areaId ?? row.area_id;
+        candidateRiskLevel = row.risk_level;
+      }
+
+      let nextExamDate = input.next_exam_date ?? null;
+      if (
+        input.exam_type === 'periodica' &&
+        !nextExamDate &&
+        (employeeId || candidateId)
+      ) {
+        let level = candidateRiskLevel;
+        if (employeeId) {
+          const risk = await client.query<{ risk_level: string | null }>(
+            `SELECT COALESCE(p.risk_level::text, s.risk_level::text) AS risk_level
+               FROM hr.employees e
+               JOIN core.sites s ON s.id = e.site_id
+               LEFT JOIN core.positions p ON p.id = e.position_id
+              WHERE e.id = $1 AND e.tenant_id = $2`,
+            [employeeId, actor.tenantId],
+          );
+          level = risk.rows[0]?.risk_level ?? null;
+        }
         const months = level === 'IV' || level === 'V' ? 6 : 12;
         const base = input.performed_date
           ? new Date(`${input.performed_date}T00:00:00`)
@@ -246,7 +602,7 @@ export async function createExam(
          VALUES ($1,$2,$3,$4,$5,$6::app.emo_type,$7::app.emo_status,$8,$9,$10,
                  $11::app.emo_concept,$12,$13,$14,$15,$16,$17)
          RETURNING id`,
-        [actor.tenantId, employeeId, input.candidate_id ?? null, siteId, areaId,
+        [actor.tenantId, employeeId, candidateId, siteId, areaId,
          input.exam_type, input.status, input.scheduled_date ?? null,
          input.performed_date ?? null, input.provider_name ?? null,
          input.concept ?? null, input.result_summary ?? null,
@@ -254,6 +610,15 @@ export async function createExam(
          nextExamDate, input.notes ?? null, actor.userId],
       );
       const examId = r.rows[0]!.id;
+
+      if (employeeId && input.scheduled_date) {
+        await notifyExamScheduled(client, actor, {
+          examId,
+          employeeId,
+          examType: input.exam_type,
+          scheduledDate: input.scheduled_date,
+        });
+      }
 
       if (employeeId && (nextExamDate || input.document_path)) {
         const employeeName = await client.query<{ name: string }>(
@@ -282,6 +647,18 @@ export async function updateExam(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      const clinicalInput =
+        input.concept !== undefined ||
+        input.result_summary !== undefined ||
+        input.document_path !== undefined ||
+        input.recommendations_document_path !== undefined ||
+        input.notes !== undefined;
+      if (clinicalInput) {
+        await requireClinicalRead(
+          client,
+          'actualizar el detalle clínico del examen',
+        );
+      }
       assertTenantStoragePath(actor.tenantId, input.document_path);
       assertTenantStoragePath(
         actor.tenantId,
@@ -334,6 +711,14 @@ export async function updateExam(
       );
       if (r.rowCount === 0) throw new AppError('not_found', 'Examen no encontrado', 404);
       const exam = r.rows[0]!;
+      if (exam.employee_id && input.scheduled_date) {
+        await notifyExamScheduled(client, actor, {
+          examId: exam.id,
+          employeeId: exam.employee_id,
+          examType: exam.exam_type,
+          scheduledDate: input.scheduled_date,
+        });
+      }
       if (exam.employee_id && (input.next_exam_date !== undefined || input.document_path !== undefined)) {
         await syncExamCompliance(client, actor, exam.id, exam.employee_id, {
           title: `EMO ${exam.exam_type}`,
@@ -358,13 +743,19 @@ export async function listRecommendations(
     examId?: string;
     kind?: string;
     status?: string;
+    trackAccess?: boolean;
   } = {},
 ) {
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      const access = await medicalAccessLevel(client);
+      if (access === 'status') return { items: [], access };
       const params: unknown[] = [actor.tenantId];
       const where = ['r.tenant_id = $1', 'r.deleted_at IS NULL'];
+      if (access === 'self') {
+        where.push('r.employee_id = app.current_employee_id()');
+      }
       if (filters.employeeId) {
         params.push(filters.employeeId);
         where.push(`r.employee_id = $${params.length}`);
@@ -401,7 +792,15 @@ export async function listRecommendations(
           ORDER BY r.created_at DESC`,
         params,
       );
-      return { items: r.rows };
+      if (filters.trackAccess && r.rows.length > 0) {
+        const first = r.rows[0] as { employee_id?: string };
+        await logMedicalAccess(client, actor, {
+          accessKind: 'exam_detail',
+          employeeId: access === 'self' ? first.employee_id ?? null : null,
+          metadata: { scope: access, source: 'recommendations', rows: r.rows.length },
+        });
+      }
+      return { items: r.rows, access };
     });
   } catch (e) { throw mapPostgresError(e); }
 }
@@ -487,6 +886,56 @@ export async function updateRecommendation(
       }
       await refresh(client, actor.tenantId);
       return { id: r.rows[0].id };
+    });
+  } catch (e) { throw mapPostgresError(e); }
+}
+
+export interface MedicalAccessLogEntry {
+  id: string;
+  occurred_at: string;
+  access_kind: string;
+  document_kind: string | null;
+  actor_email: string | null;
+  actor_name: string | null;
+  employee_name: string | null;
+  employee_document: string | null;
+  exam_type: string | null;
+  metadata: Record<string, unknown> | null;
+}
+
+/**
+ * Bitácora de consultas al detalle clínico. Solo la ve quien tiene
+ * sst.medical.read; el trabajador no puede ver quién consultó su expediente.
+ */
+export async function listMedicalAccessLog(
+  pool: Pool,
+  actor: EmoActor,
+  limit = 100,
+): Promise<{ items: MedicalAccessLogEntry[] }> {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const result = await client.query<MedicalAccessLogEntry>(
+        `SELECT l.id::text,
+                l.occurred_at,
+                l.access_kind,
+                l.document_kind,
+                m.email AS actor_email,
+                m.full_name AS actor_name,
+                e.first_name || ' ' || COALESCE(e.last_name, '') AS employee_name,
+                e.document_number AS employee_document,
+                x.exam_type::text AS exam_type,
+                l.metadata
+           FROM sst.medical_access_log l
+           LEFT JOIN core.memberships m ON m.id = l.membership_id
+           LEFT JOIN hr.employees e ON e.id = l.employee_id
+           LEFT JOIN sst.occupational_exams x ON x.id = l.exam_id
+          WHERE l.tenant_id = $1
+          ORDER BY l.occurred_at DESC
+          LIMIT $2`,
+        [actor.tenantId, limit],
+      );
+      return { items: result.rows };
     });
   } catch (e) { throw mapPostgresError(e); }
 }

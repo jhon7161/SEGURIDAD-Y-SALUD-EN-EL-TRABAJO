@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { queryErrorMessage } from '../../../lib/api';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { Alert } from '../../../components/Alert';
 import { OpenFileButton } from '../OpenFileButton';
 import {
@@ -37,8 +37,11 @@ function emptyForm() {
   };
 }
 
+const CURRENT_YEAR = new Date().getFullYear();
+const EMPTY_LIST: never[] = [];
+
 export function DosimetryPanel({ canManage }: DosimetryPanelProps) {
-  const currentYear = new Date().getFullYear();
+  const currentYear = CURRENT_YEAR;
   const [areaFilter, setAreaFilter] = useState('');
   const [yearFilter, setYearFilter] = useState('');
   const [searchInput, setSearchInput] = useState('');
@@ -89,7 +92,7 @@ export function DosimetryPanel({ canManage }: DosimetryPanelProps) {
     useCreateHygieneDosimetryMutation();
   const [createUploadUrl] = useCreateUploadUrlMutation();
 
-  const records = dosimetryData?.items ?? [];
+  const records = dosimetryData?.items ?? EMPTY_LIST;
   const radiationAreas = (areasData?.items ?? []).filter(
     (area) => area.is_radiation_area,
   );
@@ -369,7 +372,7 @@ export function DosimetryPanel({ canManage }: DosimetryPanelProps) {
         </table>
       </div>
 
-      <Modal
+      <FullScreenView
         open={open}
         title="Nuevo registro dosimétrico"
         eyebrow="SST · Radiaciones ionizantes"
@@ -573,7 +576,7 @@ export function DosimetryPanel({ canManage }: DosimetryPanelProps) {
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
     </div>
   );
 }

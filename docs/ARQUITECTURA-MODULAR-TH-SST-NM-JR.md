@@ -16,7 +16,7 @@ Documento de diagnóstico, diseño y plan por fases. Basado en el estado real de
 ### 1.2 Estructura actual
 
 Backend (`backend/src/modules`):
-- `auth`, `platform`, `public`, `invitations`.
+- `auth`, `platform`, `public`.
 - `tenant/employees`, `tenant/job-profiles`, `tenant/employee-requests`, `tenant/recruitment`, `tenant/roles`, `tenant/settings`, `tenant/sites`, `tenant/storage`, `tenant/users`.
 
 Frontend (`frontend/src/features`):
@@ -24,7 +24,7 @@ Frontend (`frontend/src/features`):
 - Páginas tenant: inicio, sedes, perfiles de cargo, colaboradores, usuarios, roles, novedades, reclutamiento, configuración.
 
 Base de datos:
-- `core`: tenants, sites, areas, positions, roles, permissions, role_permissions, memberships, membership_roles, tenant_settings, public_pages, invitations, platform_admins, tenant_domains.
+- `core`: tenants, sites, areas, positions, roles, permissions, role_permissions, memberships, membership_roles, tenant_settings, public_pages, platform_admins, tenant_domains.
 - `hr`: employees, contracts, job_profiles, job_profile_requirements, employee_documents, employee_requests, document_requests, employee_sites, notifications, job_requisitions, vacancies, candidates, applications, selection_stages, selection_decisions, employment_contracts.
 - `sst`: tenant_profiles, standards_catalog, tenant_standards.
 - `billing`: plans, plan_prices, plan_eligibility, subscriptions, events.

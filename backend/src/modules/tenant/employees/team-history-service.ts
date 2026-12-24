@@ -80,6 +80,8 @@ const AFFILIATION_LABELS: Record<string, string> = {
 const REQUEST_LABELS: Record<string, string> = {
   incapacidad: 'Incapacidad',
   licencia: 'Licencia',
+  soat: 'Caso SOAT',
+  calamidad: 'Calamidad',
   vacaciones: 'Vacaciones',
   permiso: 'Permiso',
   otro: 'Novedad',

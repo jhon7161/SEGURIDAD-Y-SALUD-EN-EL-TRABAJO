@@ -26,8 +26,13 @@ const CONTROL_STATUS_LABELS: Record<string, string> = {
   cerrado: 'Cerrado',
 };
 
-export function TenantPosition360Page() {
-  const { id = '' } = useParams();
+export function TenantPosition360Page({
+  positionId,
+}: {
+  positionId?: string;
+} = {}) {
+  const { id: routeId = '' } = useParams();
+  const id = positionId ?? routeId;
   const { data, isLoading, isError } = useGetPosition360Query(id, {
     skip: !id,
   });
@@ -52,7 +57,7 @@ export function TenantPosition360Page() {
             que tengas acceso a la empresa.
           </Alert>
           <Link
-            to="/app/th/estructura"
+            to="/app/estructura?seccion=estructura"
             className="button button--ghost button--small"
           >
             Volver a cargos y planta
@@ -78,7 +83,7 @@ export function TenantPosition360Page() {
         </div>
         <div className="row-actions">
           <Link
-            to="/app/th/estructura"
+            to="/app/estructura?seccion=estructura"
             className="button button--ghost button--small"
           >
             Volver a cargos
@@ -96,7 +101,7 @@ export function TenantPosition360Page() {
             Abrir EPP
           </Link>
           <Link
-            to="/app/sst/salud/profesiograma"
+            to="/app/sst/salud?seccion=profesiograma"
             className="button button--ghost button--small"
           >
             Abrir profesiograma

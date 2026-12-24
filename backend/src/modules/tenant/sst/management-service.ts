@@ -94,6 +94,68 @@ async function assertMembership(
   }
 }
 
+async function hasPermission(
+  client: PoolClient,
+  permission: string,
+): Promise<boolean> {
+  const result = await client.query<{ allowed: boolean }>(
+    'SELECT app.has_permission($1) AS allowed',
+    [permission],
+  );
+  return Boolean(result.rows[0]?.allowed);
+}
+
+function isPesvRecord(
+  recordType: unknown,
+  metadata: unknown,
+): boolean {
+  return (
+    recordType === 'otro' &&
+    Boolean(metadata) &&
+    typeof metadata === 'object' &&
+    !Array.isArray(metadata) &&
+    (metadata as Record<string, unknown>).conditional_requirement === 'pesv'
+  );
+}
+
+/**
+ * `sst.manage` administra todos los registros de gestión. `pesv.manage`
+ * únicamente puede crear o mantener el registro condicional del PESV.
+ */
+async function assertRecordManagePermission(
+  client: PoolClient,
+  recordType: unknown,
+  metadata: unknown,
+): Promise<void> {
+  const pesv = isPesvRecord(recordType, metadata);
+  if (pesv) {
+    const enabled = await client.query<{ enabled: boolean }>(
+      'SELECT app.tenant_feature_enabled($1) AS enabled',
+      ['pesv'],
+    );
+    if (!enabled.rows[0]?.enabled) {
+      throw new AppError(
+        'module_disabled',
+        'El módulo PESV no está habilitado para esta empresa.',
+        403,
+      );
+    }
+    if (
+      (await hasPermission(client, 'sst.manage')) ||
+      (await hasPermission(client, 'pesv.manage'))
+    ) {
+      return;
+    }
+  } else if (await hasPermission(client, 'sst.manage')) {
+    return;
+  }
+  throw new AppError(
+    'forbidden',
+    'No tienes permiso para administrar este tipo de registro',
+    403,
+  );
+}
+
 function normalizedProgress(
   status: string | undefined,
   progress: number | undefined,
@@ -180,6 +242,11 @@ export async function createManagementRecord(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      await assertRecordManagePermission(
+        client,
+        input.record_type,
+        input.metadata ?? null,
+      );
       await assertStandardCodes(client, input.standard_codes);
       await assertSite(client, actor.tenantId, input.site_id);
       await assertEmployee(client, actor.tenantId, input.responsible_employee_id);
@@ -265,6 +332,18 @@ export async function updateManagementRecord(
         ...input,
         standard_codes: input.standard_codes ?? current.standard_codes,
       };
+      await assertRecordManagePermission(
+        client,
+        current.record_type,
+        current.metadata,
+      );
+      if (isPesvRecord(current.record_type, current.metadata)) {
+        await assertRecordManagePermission(
+          client,
+          merged.record_type,
+          merged.metadata,
+        );
+      }
       await assertStandardCodes(client, merged.standard_codes);
       await assertSite(client, actor.tenantId, merged.site_id);
       await assertEmployee(client, actor.tenantId, merged.responsible_employee_id);
@@ -329,6 +408,24 @@ export async function deleteManagementRecord(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      const existing = await client.query<{
+        record_type: string;
+        metadata: Record<string, unknown>;
+      }>(
+        `SELECT record_type, metadata
+           FROM sst.management_records
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [id, actor.tenantId],
+      );
+      const current = existing.rows[0];
+      if (!current) {
+        throw new AppError('not_found', 'Registro de gestión no encontrado', 404);
+      }
+      await assertRecordManagePermission(
+        client,
+        current.record_type,
+        current.metadata,
+      );
       const result = await client.query(
         `UPDATE sst.management_records
             SET deleted_at = now(), updated_at = now()

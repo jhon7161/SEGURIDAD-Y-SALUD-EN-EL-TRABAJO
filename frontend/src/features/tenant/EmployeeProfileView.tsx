@@ -1,9 +1,10 @@
+import { confirmAction } from '../../lib/confirm';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { formatBytes, formatDate, formatDateOnly } from '../../lib/format';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import {
   useFinalizeLegalContractMutation,
   useGetEmployeeProfileQuery,
@@ -25,6 +26,9 @@ import { TrainingProgramCards } from './TrainingProgramCards';
 import { RESPONSIBILITY_AUDIENCE_LABELS } from './sst/responsibilityAudiences';
 import { STANDARD_DEFINITIONS } from './sst/standardDefinitions.generated';
 import { EmployeeProfilePhoto } from './EmployeeProfilePhoto';
+import { EmployeeMedicalSection } from './EmployeeMedicalSection';
+import { EmployeeEppAcceptanceSection } from './EmployeeEppAcceptanceSection';
+import { EmployeeEppHistorySection } from './EmployeeEppHistorySection';
 import { LegalContractDialog } from './LegalContractDialog';
 import {
   EmployeePayrollSection,
@@ -33,6 +37,7 @@ import {
 import { RequirementUpload } from './RequirementUpload';
 import { SociodemographicForm } from './SociodemographicForm';
 import { StabilityReportDialog } from './StabilityReportDialog';
+import { ComplianceMyPendingCard } from '../compliance/ComplianceMyPendingCard';
 import { employmentStatusLabels, requirementKindLabels, contractStatusLabels, contractTypeLabels, lifecycleEventLabels } from './labels';
 
 const STABILITY_STATUS_LABELS: Record<StabilityCaseStatus, string> = {
@@ -172,6 +177,9 @@ function RequirementRow({
   );
 }
 
+const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_UTC_YEAR = new Date().getUTCFullYear();
+
 export function EmployeeProfileView({
   employeeId,
   onBack,
@@ -184,7 +192,7 @@ export function EmployeeProfileView({
     skip: Boolean(employeeId),
   });
   const trainingQuery = useGetSstStandardWorkspaceQuery(
-    { code: '1.2.1', year: new Date().getFullYear() },
+    { code: '1.2.1', year: CURRENT_YEAR },
     { skip: Boolean(employeeId) },
   );
   const trainingRows = Array.isArray(
@@ -304,7 +312,7 @@ export function EmployeeProfileView({
   const age = sociodemographic.birth_date
     ? Math.max(
         0,
-        new Date().getUTCFullYear() -
+        CURRENT_UTC_YEAR -
           new Date(`${sociodemographic.birth_date}T00:00:00Z`).getUTCFullYear(),
       )
     : null;
@@ -372,7 +380,7 @@ export function EmployeeProfileView({
 
   async function handleFinalizeContract(contract: EmployeeContractRecord) {
     if (
-      !window.confirm(
+      !await confirmAction(
         `¿Finalizar el contrato ${contract.contract_number ?? ''} de ${employeeName}? Podrás iniciar uno nuevo después.`,
       )
     ) {
@@ -453,6 +461,8 @@ export function EmployeeProfileView({
         </p>
       )}
 
+      {!employeeId && <ComplianceMyPendingCard />}
+
       {!employeeId && (
         <section
           className="form-section training-program-section"
@@ -485,7 +495,11 @@ export function EmployeeProfileView({
         </section>
       )}
 
+      {!employeeId && <EmployeeEppAcceptanceSection />}
+
       {!employeeId && <SstCommunicationSection />}
+
+      {!employeeId && <EmployeeMedicalSection />}
 
       {!employeeId && (
         <section
@@ -726,6 +740,8 @@ export function EmployeeProfileView({
         )}
       </section>
 
+      {employeeId && <EmployeeEppHistorySection employeeId={employeeId} />}
+
       <EmployeeShiftBoardSection enabled={!employeeId} />
       <EmployeePayrollSection enabled={!employeeId} />
 
@@ -847,7 +863,7 @@ export function EmployeeProfileView({
             )}
             {employeeId && canManageStability && (
               <Link
-                to={`/app/estabilidad-laboral?employee_id=${employeeId}`}
+                to={`/app/colaboradores?seccion=estabilidad&employee_id=${employeeId}`}
                 className="button button--ghost button--small"
               >
                 Gestionar casos
@@ -1319,7 +1335,7 @@ export function EmployeeProfileView({
         </div>
       </section>
 
-      <Modal
+      <FullScreenView
         open={socioOpen}
         title="Perfil sociodemográfico"
         eyebrow={employeeName}
@@ -1337,9 +1353,9 @@ export function EmployeeProfileView({
           }}
           onError={setActionError}
         />
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={Boolean(salaryContract)}
         title="Editar salario base"
         eyebrow={`${employeeName} · Contrato`}
@@ -1378,7 +1394,7 @@ export function EmployeeProfileView({
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
 
       <LegalContractDialog
         open={newContractOpen}

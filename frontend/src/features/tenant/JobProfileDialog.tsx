@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import { formatBytes } from '../../lib/format';
 import {
@@ -229,7 +229,7 @@ export function JobProfileDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={profile ? 'Editar perfil de cargo' : 'Nuevo perfil de cargo'}
       eyebrow="Perfiles de cargo"
@@ -501,6 +501,6 @@ export function JobProfileDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

@@ -1,17 +1,25 @@
-import type { Pool, PoolClient } from 'pg';
-import { setTenantContext, withTransaction } from '../../../lib/db.js';
-import { AppError } from '../../../lib/errors.js';
-import { mapPostgresError } from '../../../lib/pg-errors.js';
-import { loadAutoEvidence, type AutoResult } from './auto-evidence.js';
-import { loadStandardAudits } from './audit-service.js';
+import { isDeepStrictEqual } from "node:util";
+import type { Pool, PoolClient } from "pg";
+import { setTenantContext, withTransaction } from "../../../lib/db.js";
+import { AppError } from "../../../lib/errors.js";
+import { mapPostgresError } from "../../../lib/pg-errors.js";
+import { loadAutoEvidence, type AutoResult } from "./auto-evidence.js";
+import { loadStandardAudits } from "./audit-service.js";
+import { loadHighRiskWorkers } from "./high-risk-service.js";
+import {
+  loadResourceBudgetSources,
+  prepareResourceBudget,
+  resourceBudgetPayload,
+  resourceBudgetView,
+} from "./resource-budget.js";
 import {
   STANDARD_BY_CODE,
   type StandardFieldDefinition,
-} from './standard-definitions.generated.js';
+} from "./standard-definitions.generated.js";
 import type {
   OverrideStandardInput,
   SaveStandardRecordInput,
-} from './workspace-schemas.js';
+} from "./workspace-schemas.js";
 
 export interface WorkspaceActor {
   tenantId: string;
@@ -20,11 +28,7 @@ export interface WorkspaceActor {
 }
 
 type WorkspaceStatus =
-  | 'pending'
-  | 'compliant'
-  | 'partial'
-  | 'non_compliant'
-  | 'not_applicable';
+  "pending" | "compliant" | "partial" | "non_compliant" | "not_applicable";
 
 interface StandardRow {
   id: string;
@@ -90,6 +94,13 @@ interface EvidenceRow {
   file_path: string;
   file_name: string | null;
   signed_date: string | null;
+  expires_at: string | null;
+  year: number | null;
+  retention_until: string | null;
+  related_standard_codes: string[];
+  source_type: string | null;
+  source_id: string | null;
+  validity: 'valid' | 'expiring' | 'expired';
   notes: string | null;
   created_at: string;
 }
@@ -100,6 +111,7 @@ interface HistoryRow {
   summary: string | null;
   payload: Record<string, unknown>;
   changed_by: string | null;
+  changed_by_name: string | null;
   created_at: string;
 }
 
@@ -107,16 +119,14 @@ function currentYear(): number {
   return new Date().getFullYear();
 }
 
-function mapRecordStatus(
-  status: string,
-): WorkspaceStatus {
-  if (status === 'complete' || status === 'verified') return 'compliant';
-  if (status === 'in_progress') return 'partial';
-  return 'pending';
+function mapRecordStatus(status: string): WorkspaceStatus {
+  if (status === "complete" || status === "verified") return "compliant";
+  if (status === "in_progress") return "partial";
+  return "pending";
 }
 
 function autoStatus(auto: AutoResult | undefined | null): WorkspaceStatus {
-  return (auto?.status as WorkspaceStatus | undefined) ?? 'pending';
+  return (auto?.status as WorkspaceStatus | undefined) ?? "pending";
 }
 
 function effectiveStatus(
@@ -127,13 +137,13 @@ function effectiveStatus(
     return record.override_status;
   }
   if (record) {
-    if (record.status === 'complete' || record.status === 'verified') {
-      return 'compliant';
+    if (record.status === "complete" || record.status === "verified") {
+      return "compliant";
     }
-    if (record.status === 'in_progress') return 'partial';
+    if (record.status === "in_progress") return "partial";
   }
   if (auto) return autoStatus(auto);
-  return 'pending';
+  return "pending";
 }
 
 function payloadHasRequired(
@@ -143,7 +153,7 @@ function payloadHasRequired(
   return fields.every((field) => {
     const value = payload[field];
     if (value === null || value === undefined) return false;
-    if (typeof value === 'string') return value.trim().length > 0;
+    if (typeof value === "string") return value.trim().length > 0;
     if (Array.isArray(value)) return value.length > 0;
     return true;
   });
@@ -156,7 +166,7 @@ function payloadHasAny(
   return fields.some((field) => {
     const value = payload[field];
     if (value === null || value === undefined) return false;
-    if (typeof value === 'string') return value.trim().length > 0;
+    if (typeof value === "string") return value.trim().length > 0;
     if (Array.isArray(value)) return value.length > 0;
     return true;
   });
@@ -182,8 +192,8 @@ async function loadStandard(
   const row = result.rows[0];
   if (!row) {
     throw new AppError(
-      'not_found',
-      'El estándar no tiene un componente dedicado configurado',
+      "not_found",
+      "El estándar no tiene un componente dedicado configurado",
       404,
     );
   }
@@ -235,7 +245,15 @@ async function loadEvidence(
 ): Promise<EvidenceRow[]> {
   const result = await client.query<EvidenceRow>(
     `SELECT id, title, entity_name, file_path, file_name,
-            signed_date::text, notes, created_at::text
+            signed_date::text, expires_at::text, year,
+            retention_until::text, related_standard_codes, source_type,
+            source_id, notes, created_at::text,
+            CASE
+              WHEN expires_at IS NULL THEN 'valid'
+              WHEN expires_at < CURRENT_DATE THEN 'expired'
+              WHEN expires_at <= CURRENT_DATE + 30 THEN 'expiring'
+              ELSE 'valid'
+            END AS validity
        FROM sst.standard_evidence
       WHERE tenant_id = $1 AND standard_code = $2 AND deleted_at IS NULL
       ORDER BY created_at DESC`,
@@ -250,10 +268,20 @@ async function loadHistory(
   code: string,
 ): Promise<HistoryRow[]> {
   const result = await client.query<HistoryRow>(
-    `SELECT id, status, summary, payload, changed_by, created_at::text
-       FROM sst.standard_record_history
-      WHERE tenant_id = $1 AND standard_code = $2
-      ORDER BY created_at DESC
+    `SELECT h.id, h.status, h.summary, h.payload, h.changed_by,
+            (
+              SELECT COALESCE(m.full_name, m.email)
+                FROM core.memberships m
+               WHERE m.user_id = h.changed_by
+                 AND m.tenant_id = h.tenant_id
+                 AND m.deleted_at IS NULL
+               ORDER BY m.created_at
+               LIMIT 1
+            ) AS changed_by_name,
+            h.created_at::text
+       FROM sst.standard_record_history h
+      WHERE h.tenant_id = $1 AND h.standard_code = $2
+      ORDER BY h.created_at DESC
       LIMIT 20`,
     [tenantId, code],
   );
@@ -276,7 +304,7 @@ async function syncAssessmentItem(
     year,
     standard.code,
   );
-  if (!item || item.assessment_status === 'finalized') {
+  if (!item || item.assessment_status === "finalized") {
     return false;
   }
   await client.query(
@@ -330,11 +358,50 @@ async function buildWorkspace(
   const history = await loadHistory(client, actor.tenantId, code);
   const audits = await loadStandardAudits(client, actor.tenantId, code, year);
   const autoMap = await loadAutoEvidence(client, actor.tenantId, year);
-  const auto = standard.auto_rule
-    ? autoMap.get(standard.auto_rule)
-    : undefined;
-  const status = effectiveStatus(record, auto);
+  const auto = standard.auto_rule ? autoMap.get(standard.auto_rule) : undefined;
+  const resourcePayload = resourceBudgetPayload(record?.payload ?? {}, year);
+  const resourceBudget =
+    code === "1.1.3"
+      ? resourceBudgetView(
+          resourcePayload,
+          await loadResourceBudgetSources(client, actor.tenantId, year),
+          year,
+        )
+      : null;
+  if (resourceBudget?.approval) {
+    const approval = resourceBudget.approval;
+    resourceBudget.approval_current &&= evidence.some(
+      (entry) =>
+        entry.id === approval.evidence_id &&
+        entry.signed_date === approval.approved_date &&
+        entry.file_path,
+    );
+  }
+  const resourceApproved =
+    resourceBudget?.mode === "simple"
+      ? resourceBudget.approved_total > 0
+      : Boolean(resourceBudget?.approval_current);
+  const status =
+    code === "1.1.3" && !record?.manual_override
+      ? resourceApproved
+        ? "compliant"
+        : record
+          ? "partial"
+          : "pending"
+      : effectiveStatus(record, auto);
   const definition = STANDARD_BY_CODE.get(code);
+  const highRiskPayload = record?.payload as
+    | { workers?: unknown; workers_initialized?: boolean }
+    | undefined;
+  const payloadWorkers = Array.isArray(highRiskPayload?.workers)
+    ? highRiskPayload.workers
+    : [];
+  const highRiskWorkers =
+    code === "1.1.5" &&
+    highRiskPayload?.workers_initialized !== true &&
+    payloadWorkers.length === 0
+      ? await loadHighRiskWorkers(client, actor.tenantId)
+      : null;
 
   return {
     year,
@@ -361,15 +428,33 @@ async function buildWorkspace(
       field_schema: standard.field_schema,
       phase: standard.phase,
     },
-    record,
+    record:
+      record && resourceBudget
+        ? {
+            ...record,
+            payload: resourcePayload,
+            status: resourceApproved ? "complete" : "in_progress",
+            summary:
+              resourceBudget.mode === "simple"
+                ? `Presupuesto SST ${year}: aprobado ${resourceBudget.approved_total} COP; ejecutado ${resourceBudget.executed_total} COP; saldo ${resourceBudget.remaining_total} COP.`
+                : `Presupuesto SST ${year}: solicitado ${Math.round(resourceBudget.rows.reduce((sum, row) => sum + row.approved, 0) * 100) / 100} COP; aprobado ${resourceBudget.approval?.plan.year === year ? resourceBudget.approval.approved_total : 0} COP.`,
+            completed_at: resourceApproved
+              ? resourceBudget.mode === "simple"
+                ? record.completed_at
+                : (resourceBudget.approval?.registered_at ?? null)
+              : null,
+          }
+        : record,
     assessment_item: item,
     evidence,
     history,
     audits,
     auto_evidence: auto ?? null,
+    resource_budget: resourceBudget,
+    high_risk_workers: highRiskWorkers,
     effective_status: status,
-    assessment_finalized: item?.assessment_status === 'finalized',
-    can_edit: item?.assessment_status !== 'finalized',
+    assessment_finalized: item?.assessment_status === "finalized",
+    can_edit: item?.assessment_status !== "finalized",
   };
 }
 
@@ -381,7 +466,12 @@ export async function getStandardWorkspace(
 ) {
   try {
     return await withTransaction(pool, async (client) => {
-      await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
       return buildWorkspace(client, actor, code, year);
     });
   } catch (error) {
@@ -389,43 +479,73 @@ export async function getStandardWorkspace(
   }
 }
 
-export async function saveStandardRecord(
-  pool: Pool,
+export async function saveStandardRecordWithClient(
+  client: PoolClient,
   actor: WorkspaceActor,
   code: string,
   input: SaveStandardRecordInput,
   year = currentYear(),
 ) {
-  try {
-    return await withTransaction(pool, async (client) => {
-      await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
-      const standard = await loadStandard(client, code);
-      const payload = input.payload ?? {};
-      const required = standard.required_fields ?? [];
-      const hasAll = payloadHasRequired(payload, required);
-      const hasAny = payloadHasAny(payload, required);
-      const status =
-        input.status ??
-        (hasAll ? 'complete' : hasAny ? 'in_progress' : 'draft');
-      if (
-        (status === 'complete' || status === 'verified') &&
-        !hasAll
-      ) {
-        const labels = (standard.field_schema ?? [])
-          .filter((field) => required.includes(field.key))
-          .map((field) => field.label);
-        throw new AppError(
-          'bad_request',
-          labels.length > 0
-            ? `Faltan campos obligatorios: ${labels.join(', ')}`
-            : 'El estándar tiene campos obligatorios sin diligenciar',
-          400,
-        );
-      }
-      const previous = await loadRecord(client, actor.tenantId, code);
+  const standard = await loadStandard(client, code);
+  if (code === "1.1.1" || code === "1.1.3") {
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+      [
+        `${code === "1.1.1" ? "sst-responsible" : "sst-resources"}:${actor.tenantId}`,
+      ],
+    );
+  }
+  const previous = await loadRecord(client, actor.tenantId, code);
+  if (code === "1.1.3") {
+    input = await prepareResourceBudget(
+      client,
+      actor,
+      input,
+      previous?.payload ?? null,
+      year,
+    );
+  } else if (input.resource_approval) {
+    throw new AppError(
+      "bad_request",
+      "La aprobación presupuestal corresponde al estándar 1.1.3.",
+      400,
+    );
+  }
+  const payload = input.payload ?? {};
+  const required = standard.required_fields ?? [];
+  const hasAll = payloadHasRequired(payload, required);
+  const hasAny = payloadHasAny(payload, required);
+  const status =
+    input.status ?? (hasAll ? "complete" : hasAny ? "in_progress" : "draft");
+  if ((status === "complete" || status === "verified") && !hasAll) {
+    const labels = (standard.field_schema ?? [])
+      .filter((field) => required.includes(field.key))
+      .map((field) => field.label);
+    throw new AppError(
+      "bad_request",
+      labels.length > 0
+        ? `Faltan campos obligatorios: ${labels.join(", ")}`
+        : "El estándar tiene campos obligatorios sin diligenciar",
+      400,
+    );
+  }
+  if (
+    (code === "1.1.1" || code === "1.1.3") &&
+    previous &&
+    !previous.manual_override &&
+    previous.status === status &&
+    isDeepStrictEqual(previous.payload, payload) &&
+    previous.summary === (input.summary ?? null) &&
+    previous.responsible_user_id === (input.responsible_user_id ?? null) &&
+    previous.responsible_employee_id ===
+      (input.responsible_employee_id ?? null) &&
+    previous.due_date === (input.due_date ?? null)
+  ) {
+    return buildWorkspace(client, actor, code, year);
+  }
 
-      const upsert = await client.query<{ id: string }>(
-        `INSERT INTO sst.standard_records (
+  const upsert = await client.query<{ id: string }>(
+    `INSERT INTO sst.standard_records (
            tenant_id, standard_code, status, payload, summary,
            responsible_user_id, responsible_employee_id, due_date,
            completed_at, created_by, updated_by, updated_at
@@ -453,52 +573,77 @@ export async function saveStandardRecord(
            updated_by = EXCLUDED.updated_by,
            updated_at = now()
          RETURNING id`,
-        [
-          actor.tenantId,
-          code,
-          status,
-          JSON.stringify(payload),
-          input.summary ?? null,
-          input.responsible_user_id ?? null,
-          input.responsible_employee_id ?? null,
-          input.due_date ?? null,
-          actor.userId,
-        ],
-      );
-      const recordId = upsert.rows[0]!.id;
-      await client.query(
-        `INSERT INTO sst.standard_record_history
+    [
+      actor.tenantId,
+      code,
+      status,
+      JSON.stringify(payload),
+      input.summary ?? null,
+      input.responsible_user_id ?? null,
+      input.responsible_employee_id ?? null,
+      input.due_date ?? null,
+      actor.userId,
+    ],
+  );
+  const recordId = upsert.rows[0]!.id;
+  await client.query(
+    `INSERT INTO sst.standard_record_history
            (record_id, tenant_id, standard_code, status, payload, summary, changed_by)
          VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7)`,
-        [
-          recordId,
-          actor.tenantId,
-          code,
-          status,
-          JSON.stringify(payload),
-          input.summary ?? null,
-          actor.userId,
-        ],
-      );
+    [
+      recordId,
+      actor.tenantId,
+      code,
+      status,
+      JSON.stringify(payload),
+      input.summary ?? null,
+      actor.userId,
+    ],
+  );
 
-      const itemStatus = mapRecordStatus(status);
-      const summary =
-        input.summary ??
-        (previous
-          ? 'Registro actualizado desde el componente dedicado'
-          : 'Registro creado desde el componente dedicado');
-      await syncAssessmentItem(
+  const itemStatus = mapRecordStatus(status);
+  const summary =
+    input.summary ??
+    (previous
+      ? "Registro actualizado desde el componente dedicado"
+      : "Registro creado desde el componente dedicado");
+  await syncAssessmentItem(
+    client,
+    actor,
+    standard,
+    year,
+    itemStatus,
+    summary,
+    true,
+    `Evidencia registrada en el componente ${code}`,
+  );
+
+  return buildWorkspace(client, actor, code, year);
+}
+
+export async function saveStandardRecord(
+  pool: Pool,
+  actor: WorkspaceActor,
+  code: string,
+  input: SaveStandardRecordInput,
+  year = currentYear(),
+) {
+  try {
+    if (code === "1.1.1") {
+      throw new AppError(
+        "bad_request",
+        "Usa las acciones de designación, documentación o retiro del responsable SG-SST.",
+        400,
+      );
+    }
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
         client,
-        actor,
-        standard,
-        year,
-        itemStatus,
-        summary,
-        true,
-        `Evidencia registrada en el componente ${code}`,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
       );
-
-      return buildWorkspace(client, actor, code, year);
+      return saveStandardRecordWithClient(client, actor, code, input, year);
     });
   } catch (error) {
     throw mapPostgresError(error);
@@ -513,8 +658,23 @@ export async function overrideStandardStatus(
 ) {
   try {
     return await withTransaction(pool, async (client) => {
-      await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
       const standard = await loadStandard(client, code);
+      if (
+        input.status === 'not_applicable' &&
+        input.reason.trim().length < 30
+      ) {
+        throw new AppError(
+          'unprocessable_entity',
+          'Para marcar un estándar como No aplica escribe una justificación de al menos 30 caracteres que explique por qué no le corresponde.',
+          422,
+        );
+      }
       const year = input.year ?? currentYear();
       const existing = await loadRecord(client, actor.tenantId, code);
       let recordId = existing?.id;
@@ -555,11 +715,12 @@ export async function overrideStandardStatus(
           ? autoMap.get(standard.auto_rule)
           : undefined;
         const record = await loadRecord(client, actor.tenantId, code);
-        const status = autoStatus(auto) !== 'pending'
-          ? autoStatus(auto)
-          : record
-            ? mapRecordStatus(record.status)
-            : 'pending';
+        const status =
+          autoStatus(auto) !== "pending"
+            ? autoStatus(auto)
+            : record
+              ? mapRecordStatus(record.status)
+              : "pending";
         await syncAssessmentItem(
           client,
           actor,
@@ -593,7 +754,7 @@ export async function overrideStandardStatus(
         [
           recordId,
           input.status === null
-            ? 'Ajuste manual revocado'
+            ? "Ajuste manual revocado"
             : `Ajuste manual a ${input.status}: ${input.reason}`,
           actor.userId,
         ],
@@ -614,7 +775,12 @@ export async function getMinistryPackage(
 ) {
   try {
     return await withTransaction(pool, async (client) => {
-      await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
       const workspace = await buildWorkspace(client, actor, code, year);
       return {
         generated_at: new Date().toISOString(),

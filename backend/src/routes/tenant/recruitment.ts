@@ -3,7 +3,6 @@ import { z } from 'zod';
 import {
   addStage,
   approveRequisition,
-  applyToVacancy,
   createRequisition,
   createVacancy,
   decide,
@@ -16,7 +15,6 @@ import {
   listVacancies,
   publishVacancy,
   updateRequisition,
-  listPublicVacancies,
 } from '../../modules/tenant/recruitment/service.js';
 import { getSupabaseAdmin } from '../../lib/supabase.js';
 import { getRecruitmentMetrics } from '../../modules/tenant/recruitment/metrics-service.js';

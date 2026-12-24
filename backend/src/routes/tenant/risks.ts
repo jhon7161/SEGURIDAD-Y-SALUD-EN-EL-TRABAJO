@@ -3,6 +3,7 @@ import {
   createRiskAssessment,
   createRiskControl,
   deleteRiskAssessment,
+  listAllRiskControls,
   listRiskControls,
   listRiskMatrix,
   updateRiskAssessment,
@@ -84,6 +85,20 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
         params.id,
       );
       return reply.send(result);
+    },
+  );
+
+  app.get(
+    '/sst/risk-controls',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const ctx = tenantContext(request);
+      const result = await listAllRiskControls(app.db, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        requestId: ctx.requestId,
+      });
+      return reply.header('Cache-Control', 'no-store').send(result);
     },
   );
 

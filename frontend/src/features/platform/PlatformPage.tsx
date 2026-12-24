@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
+import { Alert } from '../../components/Alert';
 import { AppHeader } from '../../components/AppHeader';
 import { CreateTenantDialog } from './CreateTenantDialog';
+import { ComplianceTemplatesPanel } from './ComplianceTemplatesPanel';
 import { EditPlanDialog } from './EditPlanDialog';
 import { TenantAdminDialog } from './TenantAdminDialog';
 import {
   useGetPlansQuery,
   useGetTenantsQuery,
+  useSetTenantFeatureMutation,
   type CreatedTenantResponse,
   type PlanPrice,
   type TenantListItem,
@@ -72,10 +75,14 @@ function TenantRow({
   tenant,
   onAdmins,
   onEditPlan,
+  onTogglePesv,
+  togglingPesv,
 }: {
   tenant: TenantListItem;
   onAdmins: (tenant: TenantListItem) => void;
   onEditPlan: (tenant: TenantListItem) => void;
+  onTogglePesv: (tenant: TenantListItem) => void;
+  togglingPesv: boolean;
 }) {
   return (
     <tr>
@@ -112,6 +119,15 @@ function TenantRow({
       <td>
         <span className="risk-pill">Riesgo {tenant.risk_level}</span>
       </td>
+      <td>
+        <span
+          className={`badge ${
+            tenant.pesv_enabled ? 'badge--approved' : 'badge--none'
+          }`}
+        >
+          PESV {tenant.pesv_enabled ? 'activo' : 'inactivo'}
+        </span>
+      </td>
       <td className="table-actions">
         <button
           type="button"
@@ -127,6 +143,18 @@ function TenantRow({
         >
           Admins
         </button>
+        <button
+          type="button"
+          className="button button--ghost button--small"
+          onClick={() => onTogglePesv(tenant)}
+          disabled={togglingPesv}
+        >
+          {togglingPesv
+            ? 'Guardando…'
+            : tenant.pesv_enabled
+              ? 'Desactivar PESV'
+              : 'Activar PESV'}
+        </button>
       </td>
     </tr>
   );
@@ -138,21 +166,35 @@ export function PlatformPage() {
     useState<CreatedTenantResponse | null>(null);
   const [adminTenant, setAdminTenant] = useState<TenantListItem | null>(null);
   const [editTenant, setEditTenant] = useState<TenantListItem | null>(null);
+  const [featureBusyId, setFeatureBusyId] = useState<string | null>(null);
+  const [featureFeedback, setFeatureFeedback] = useState<{
+    tone: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [setTenantFeature] = useSetTenantFeatureMutation();
 
   const {
     data: tenantsData,
     isLoading: tenantsLoading,
-    isFetching: tenantsFetching,
     isError: tenantsError,
-    refetch: refetchTenants,
-  } = useGetTenantsQuery({ page: 1, page_size: 50 });
+  } = useGetTenantsQuery(
+    { page: 1, page_size: 50 },
+    {
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+      pollingInterval: 5 * 60 * 1000,
+    },
+  );
 
   const {
     data: plansData,
     isLoading: plansLoading,
     isError: plansError,
-    refetch: refetchPlans,
-  } = useGetPlansQuery();
+  } = useGetPlansQuery(undefined, {
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+    pollingInterval: 5 * 60 * 1000,
+  });
 
   function handleAdmins(tenant: TenantListItem) {
     setAdminTenant(tenant);
@@ -160,6 +202,32 @@ export function PlatformPage() {
 
   function handleEditPlan(tenant: TenantListItem) {
     setEditTenant(tenant);
+  }
+
+  async function handleTogglePesv(tenant: TenantListItem) {
+    setFeatureFeedback(null);
+    setFeatureBusyId(tenant.id);
+    try {
+      const result = await setTenantFeature({
+        tenantId: tenant.id,
+        feature: 'pesv',
+        enabled: !tenant.pesv_enabled,
+      }).unwrap();
+      setFeatureFeedback({
+        tone: 'success',
+        text: `Módulo PESV ${result.enabled ? 'habilitado' : 'deshabilitado'} para ${tenant.display_name}.`,
+      });
+    } catch (error) {
+      setFeatureFeedback({
+        tone: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'No se pudo actualizar el módulo PESV.',
+      });
+    } finally {
+      setFeatureBusyId(null);
+    }
   }
 
   const tenants = useMemo(() => tenantsData?.items ?? [], [tenantsData]);
@@ -185,13 +253,6 @@ export function PlatformPage() {
     return { totalSites, totalWorkers, totalLicenses, activeTenants };
   }, [tenants]);
 
-  const isRefreshing = tenantsFetching || plansLoading;
-
-  function refreshAll() {
-    void refetchTenants();
-    void refetchPlans();
-  }
-
   function handleTenantCreated(result: CreatedTenantResponse) {
     setCreatedTenant(result);
     setCreateOpen(false);
@@ -214,14 +275,6 @@ export function PlatformPage() {
           <div className="page-actions">
             <button
               type="button"
-              className="button button--ghost"
-              onClick={refreshAll}
-              disabled={isRefreshing}
-            >
-              {isRefreshing ? 'Actualizando…' : 'Actualizar datos'}
-            </button>
-            <button
-              type="button"
               className="button button--primary"
               onClick={() => setCreateOpen(true)}
             >
@@ -230,12 +283,22 @@ export function PlatformPage() {
           </div>
         </div>
 
+        {featureFeedback && (
+          <Alert
+            tone={featureFeedback.tone}
+            onClose={() => setFeatureFeedback(null)}
+          >
+            {featureFeedback.text}
+          </Alert>
+        )}
+
         {createdTenant && (
           <div className="alert alert--success alert--row" role="status">
             <span>
               <strong>{createdTenant.tenant.display_name}</strong> fue creada.
               Administrador: {createdTenant.admin.email}. Compártele la
-              contraseña que definiste.
+              contraseña que definiste. La campaña guiada de SST arranca en el
+              primer ingreso del administrador.
             </span>
             <button
               type="button"
@@ -346,6 +409,7 @@ export function PlatformPage() {
                       Sedes
                     </th>
                     <th scope="col">Riesgo</th>
+                    <th scope="col">Módulos</th>
                     <th scope="col" className="table-actions">
                       Acciones
                     </th>
@@ -358,6 +422,8 @@ export function PlatformPage() {
                       tenant={tenant}
                       onAdmins={handleAdmins}
                       onEditPlan={handleEditPlan}
+                      onTogglePesv={(item) => void handleTogglePesv(item)}
+                      togglingPesv={featureBusyId === tenant.id}
                     />
                   ))}
                 </tbody>
@@ -418,6 +484,8 @@ export function PlatformPage() {
             </div>
           )}
         </section>
+
+        <ComplianceTemplatesPanel />
 
         {tenants.length > 0 && (
           <p className="page-footnote">

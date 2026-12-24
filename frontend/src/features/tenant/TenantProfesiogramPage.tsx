@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
 import {
   useCreateSstParaclinicalMutation,
@@ -13,6 +13,10 @@ import {
   type SstProfesiogram,
   type SstProfesiogramCompliance,
 } from '../api/tenantApi';
+import {
+  downloadProfesiogramExcel,
+  openProfesiogramPdf,
+} from './profesiogramExport';
 
 const EXAM_LABELS: Record<SstExamType, string> = {
   ingreso: 'Ingreso',
@@ -94,6 +98,8 @@ function findCompliance(
   return rows.filter((row) => row.exam_status === examStatus).length;
 }
 
+const EMPTY_LIST: never[] = [];
+
 export function TenantProfesiogramPage() {
   const context = useAppSelector((state) => state.auth.context);
   const canManage =
@@ -115,16 +121,17 @@ export function TenantProfesiogramPage() {
   const [search, setSearch] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [newExamTarget, setNewExamTarget] = useState<SstExamType | null>(null);
   const [newExamName, setNewExamName] = useState('');
   const [newExamCategory, setNewExamCategory] = useState('');
   const [newExamError, setNewExamError] = useState<string | null>(null);
 
-  const positions = data?.positions ?? [];
+  const positions = data?.positions ?? EMPTY_LIST;
   const profesiograms = data?.profesiograms ?? [];
   const compliance = data?.compliance ?? [];
   const paraclinicals = data?.paraclinicals ?? [];
-  const risks = data?.risks ?? [];
+  const risks = data?.risks ?? EMPTY_LIST;
 
   const filteredPositions = useMemo(
     () =>
@@ -328,6 +335,22 @@ export function TenantProfesiogramPage() {
     }
   }
 
+  function handleExcelExport() {
+    if (!data) return;
+    setExportError(null);
+    downloadProfesiogramExcel(data);
+  }
+
+  function handlePdfExport() {
+    if (!data) return;
+    setExportError(null);
+    if (!openProfesiogramPdf(data)) {
+      setExportError(
+        'Permite las ventanas emergentes para abrir la vista de impresión y guardar el PDF.',
+      );
+    }
+  }
+
   const summary = {
     positions: positions.length,
     profesiograms: profesiograms.length,
@@ -351,7 +374,13 @@ export function TenantProfesiogramPage() {
         </div>
         <div className="row-actions">
           <Link
-            to="/app/sst/salud/sve"
+            to="/app/sst?seccion=ciclo"
+            className="button button--ghost button--small"
+          >
+            Volver al Ciclo SG-SST
+          </Link>
+          <Link
+            to="/app/sst/salud?seccion=sve"
             className="button button--ghost button--small"
           >
             Abrir SVE
@@ -404,6 +433,56 @@ export function TenantProfesiogramPage() {
           <Alert tone="error">
             No se pudo cargar el profesiograma. Verifica que existan cargos y
             riesgos valorados.
+          </Alert>
+        </div>
+      )}
+
+      {data && positions.length > 0 && (
+        <section
+          className="profesiogram-export"
+          aria-labelledby="profesiogram-export-title"
+        >
+          <div>
+            <span className="eyebrow">Documento para la IPS</span>
+            <h3 id="profesiogram-export-title">
+              Descargar el profesiograma de todos los perfiles
+            </h3>
+            <p>
+              Genera un documento con todos los cargos, sus exámenes,
+              paraclínicos y riesgos asociados. No incluye diagnósticos ni datos
+              clínicos individuales.
+            </p>
+            <span className="table-secondary">
+              {data.company?.display_name
+                ? `Empresa: ${data.company.display_name}${
+                    data.company.tax_id ? ` · NIT ${data.company.tax_id}` : ''
+                  }`
+                : 'Empresa registrada en la plataforma'}
+            </span>
+          </div>
+          <div className="profesiogram-export__actions">
+            <button
+              type="button"
+              className="button button--primary button--small"
+              onClick={handlePdfExport}
+            >
+              Descargar PDF para IPS
+            </button>
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={handleExcelExport}
+            >
+              Descargar Excel
+            </button>
+          </div>
+        </section>
+      )}
+
+      {exportError && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="error" onClose={() => setExportError(null)}>
+            {exportError}
           </Alert>
         </div>
       )}
@@ -639,7 +718,7 @@ export function TenantProfesiogramPage() {
         </div>
       </div>
 
-      <Modal
+      <FullScreenView
         open={builderOpen}
         title={
           selectedProfesiogram?.position_id === builderPositionId
@@ -867,7 +946,7 @@ export function TenantProfesiogramPage() {
             {saving ? 'Publicando…' : 'Publicar profesiograma'}
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }

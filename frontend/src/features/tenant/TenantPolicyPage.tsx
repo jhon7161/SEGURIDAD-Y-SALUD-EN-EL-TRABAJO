@@ -20,6 +20,11 @@ export function TenantPolicyPage() {
     !context?.read_only;
 
   const policy = data?.policy;
+  const recentlyPublished = Boolean(
+    policy?.published_at &&
+      Date.now() - new Date(policy.published_at).getTime() <=
+        7 * 24 * 60 * 60 * 1000,
+  );
 
   async function handleAcknowledge() {
     setError(null);
@@ -47,7 +52,7 @@ export function TenantPolicyPage() {
         <div className="row-actions">
           {canManage && (
             <Link
-              to="/app/sst/cumplimiento/estandares/2.1.1?tab=registro"
+              to="/app/sst?seccion=estandares&estandar=2.1.1&tab=registro"
               className="button button--primary button--small"
             >
               Volver a la vista del administrador
@@ -57,7 +62,7 @@ export function TenantPolicyPage() {
             to="/app/sst"
             className="button button--ghost button--small"
           >
-            Volver al tablero SST
+            Volver al mapa PHVA
           </Link>
         </div>
       </div>
@@ -81,6 +86,19 @@ export function TenantPolicyPage() {
           <Alert tone="error">No se pudo cargar la política.</Alert>
         </div>
       )}
+
+      {!isLoading &&
+        policy?.summary &&
+        recentlyPublished &&
+        !data?.my_acknowledged_at && (
+          <div style={{ padding: '0 16px 12px' }}>
+            <Alert tone="warning" title="Nueva política SST publicada">
+              La empresa publicó una nueva versión el{' '}
+              {formatDateTime(policy.published_at)}. Léela y registra tu acuse.
+              Este aviso estará visible durante los primeros 7 días.
+            </Alert>
+          </div>
+        )}
 
       {isLoading && (
         <p className="table-secondary" style={{ padding: 16 }}>
@@ -119,6 +137,35 @@ export function TenantPolicyPage() {
             <p className="table-secondary">
               Firmada por: {policy.signed_by}
             </p>
+          )}
+
+          {(policy.objectives ?? []).length > 0 && (
+            <div className="policy-objectives-panel policy-objectives-panel--public">
+              <h4>Objetivos de esta política</h4>
+              <p className="table-secondary">
+                La política se desarrolla con los siguientes objetivos del
+                SG-SST.
+              </p>
+              <div className="policy-objectives-panel__grid">
+                {(policy.objectives ?? []).map((objective, index) => (
+                  <article
+                    key={`${objective.code ?? 'objective'}-${index}`}
+                    className="policy-objective-card"
+                  >
+                    <strong>{objective.objective}</strong>
+                    <span className="table-secondary">
+                      {objective.indicator
+                        ? `Indicador: ${objective.indicator} · `
+                        : ''}
+                      {objective.target ? `Meta: ${objective.target} · ` : ''}
+                      {objective.responsible
+                        ? `Responsable: ${objective.responsible}`
+                        : ''}
+                    </span>
+                  </article>
+                ))}
+              </div>
+            </div>
           )}
 
           {data?.my_acknowledged_at ? (

@@ -2,17 +2,26 @@ import type { FastifyPluginAsync } from 'fastify';
 import {
   createEquipment,
   createEquipmentEvent,
+  createEquipmentItem,
   deleteEquipmentEvent,
+  deleteEquipmentItem,
   listEquipment,
   listEquipmentEvents,
+  listEquipmentExpirations,
+  listEquipmentItems,
   updateEquipment,
+  updateEquipmentItem,
 } from '../../modules/tenant/sst/equipment-service.js';
 import {
   createEquipmentEventSchema,
+  createEquipmentItemSchema,
   createEquipmentSchema,
   equipmentEventParamsSchema,
+  equipmentExpirationsQuerySchema,
+  equipmentItemParamsSchema,
   equipmentParamsSchema,
   equipmentQuerySchema,
+  updateEquipmentItemSchema,
   updateEquipmentSchema,
 } from '../../modules/tenant/sst/equipment-schemas.js';
 import { tenantContext, tenantDbGuard } from './guards.js';
@@ -39,6 +48,107 @@ const sstEquipmentRoutes: FastifyPluginAsync = async (app) => {
         },
       );
       return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/sst/equipment/expirations',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const query = equipmentExpirationsQuerySchema.parse(request.query);
+      const ctx = tenantContext(request);
+      const result = await listEquipmentExpirations(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        query,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/sst/equipment/:id/items',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const params = equipmentParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await listEquipmentItems(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        params.id,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/equipment/:id/items',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = equipmentParamsSchema.parse(request.params);
+      const input = createEquipmentItemSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createEquipmentItem(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        params.id,
+        input,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.patch(
+    '/sst/equipment/:id/items/:itemId',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = equipmentItemParamsSchema.parse(request.params);
+      const input = updateEquipmentItemSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await updateEquipmentItem(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        params.id,
+        params.itemId,
+        input,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.delete(
+    '/sst/equipment/:id/items/:itemId',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = equipmentItemParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await deleteEquipmentItem(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        params.id,
+        params.itemId,
+      );
+      return reply.send(result);
     },
   );
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { queryErrorMessage } from '../../lib/api';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
 import {
   useCreateUploadUrlMutation,
@@ -142,7 +142,7 @@ export function EmployeeRehireDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Registrar reingreso"
       eyebrow={
@@ -311,6 +311,6 @@ export function EmployeeRehireDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

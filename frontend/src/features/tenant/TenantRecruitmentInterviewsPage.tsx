@@ -54,6 +54,8 @@ function whatsappLink(interview: SelectionInterview): string | null {
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 }
 
+const EMPTY_LIST: never[] = [];
+
 export function TenantRecruitmentInterviewsPage() {
   const context = useAppSelector((state) => state.auth.context);
   const [searchParams] = useSearchParams();
@@ -82,7 +84,7 @@ export function TenantRecruitmentInterviewsPage() {
   });
   const { data: applicationsData, refetch: refetchApplications } =
     useGetApplicationsQuery();
-  const items = data?.items ?? [];
+  const items = data?.items ?? EMPTY_LIST;
   const applications = applicationsData?.items ?? [];
   const selectedApplication =
     applications.find((application) => application.id === selectedApplicationId) ??
@@ -147,7 +149,7 @@ export function TenantRecruitmentInterviewsPage() {
         <div style={{ padding: '0 16px 12px' }}>
           <Alert tone="info">
             Viendo las entrevistas de una postulación específica.{' '}
-            <Link to="/app/reclutamiento/entrevistas">Ver todas</Link>
+            <Link to="/app/reclutamiento?seccion=entrevistas">Ver todas</Link>
           </Alert>
         </div>
       )}

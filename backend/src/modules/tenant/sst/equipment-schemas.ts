@@ -37,6 +37,13 @@ const equipmentFields = {
   notes: z.string().trim().max(5000).nullable().optional(),
   retired_at: dateSchema.nullable().optional(),
   retirement_reason: z.string().trim().max(3000).nullable().optional(),
+  details: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .refine(
+      (value) => value === undefined || JSON.stringify(value).length <= 12000,
+      { message: 'La ficha específica es demasiado extensa' },
+    ),
 };
 
 export const createEquipmentSchema = z.object(equipmentFields);
@@ -57,6 +64,37 @@ export const equipmentQuerySchema = z.object({
 
 export const equipmentParamsSchema = z.object({
   id: z.string().uuid(),
+});
+
+export const equipmentItemParamsSchema = z.object({
+  id: z.string().uuid(),
+  itemId: z.string().uuid(),
+});
+
+const equipmentItemFields = {
+  name: z.string().trim().min(2).max(200),
+  quantity: z.coerce.number().min(0).max(1_000_000).default(1),
+  unit: z.string().trim().max(40).default('unidad'),
+  expires_on: dateSchema.nullable().optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
+};
+
+export const createEquipmentItemSchema = z.object(equipmentItemFields);
+
+export const updateEquipmentItemSchema = z
+  .object(equipmentItemFields)
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: 'Envía al menos un campo',
+  });
+
+export const equipmentExpirationsQuerySchema = z.object({
+  within_days: z.coerce.number().int().min(0).max(3650).optional(),
+  include_expired: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+  category: z.string().trim().max(120).optional(),
 });
 
 export const equipmentEventParamsSchema = z.object({
@@ -88,6 +126,15 @@ export const createEquipmentEventSchema = z.object({
 
 export type CreateEquipmentInput = z.infer<typeof createEquipmentSchema>;
 export type UpdateEquipmentInput = z.infer<typeof updateEquipmentSchema>;
+export type CreateEquipmentItemInput = z.infer<
+  typeof createEquipmentItemSchema
+>;
+export type UpdateEquipmentItemInput = z.infer<
+  typeof updateEquipmentItemSchema
+>;
+export type EquipmentExpirationsFilters = z.infer<
+  typeof equipmentExpirationsQuerySchema
+>;
 export type CreateEquipmentEventInput = z.infer<
   typeof createEquipmentEventSchema
 >;

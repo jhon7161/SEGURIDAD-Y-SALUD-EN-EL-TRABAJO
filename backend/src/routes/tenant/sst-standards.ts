@@ -7,11 +7,13 @@ import {
   listResponsibilities,
   listMyResponsibilities,
   listStandardEvidence,
+  replaceCommitteeResponsibilities,
   updateResponsibility,
 } from '../../modules/tenant/sst/standards-service.js';
 import {
   createResponsibilitySchema,
   createStandardEvidenceSchema,
+  replaceCommitteeResponsibilitiesSchema,
   responsibilityParamsSchema,
   responsibilityQuerySchema,
   standardEvidenceParamsSchema,
@@ -106,6 +108,21 @@ const sstStandardsRoutes: FastifyPluginAsync = async (app) => {
         input,
       );
       return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/sst/responsibilities/replace-committees',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = replaceCommitteeResponsibilitiesSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await replaceCommitteeResponsibilities(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        input,
+      );
+      return reply.send(result);
     },
   );
 

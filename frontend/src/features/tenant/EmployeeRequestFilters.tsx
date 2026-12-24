@@ -21,6 +21,8 @@ const TYPE_OPTIONS: EmployeeRequestType[] = [
   'licencia',
   'permiso',
   'vacaciones',
+  'soat',
+  'calamidad',
   'otro',
 ];
 
@@ -101,7 +103,7 @@ export function EmployeeRequestFilters({
           aria-label="Filtrar por tipo"
         >
           <option value="all">Todos los tipos</option>
-          <option value="absence">Incapacidades y licencias</option>
+          <option value="absence">Incapacidades, licencias y casos</option>
           {TYPE_OPTIONS.map((option) => (
             <option key={option} value={option}>
               {employeeRequestTypeLabels[option] ?? option}

@@ -136,7 +136,7 @@ export function TenantSstAuditPage() {
             )}
           </select>
           <Link
-            to="/app/sst/cumplimiento/mapa"
+            to="/app/sst?seccion=mapa"
             className="button button--ghost button--small"
           >
             Mapa PHVA
@@ -316,13 +316,13 @@ export function TenantSstAuditPage() {
                     <div className="row-actions">
                       <Link
                         className="button button--primary button--small"
-                        to={`/app/sst/cumplimiento/estandares/${item.code}?tab=auditoria&year=${year}`}
+                        to={`/app/sst?seccion=estandares&estandar=${item.code}&tab=auditoria&year=${year}`}
                       >
                         {canAudit ? 'Evaluar' : 'Ver auditoría'}
                       </Link>
                       <Link
                         className="button button--ghost button--small"
-                        to={`/app/sst/cumplimiento/estandares/${item.code}?year=${year}`}
+                        to={`/app/sst?seccion=estandares&estandar=${item.code}&year=${year}`}
                       >
                         Ver guía
                       </Link>

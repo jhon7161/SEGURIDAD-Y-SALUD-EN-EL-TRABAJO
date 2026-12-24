@@ -1,3 +1,4 @@
+import { confirmAction } from '../../lib/confirm';
 import { useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
@@ -42,7 +43,7 @@ export function TenantRolesPage() {
   }
 
   async function handleDelete(role: TenantRole) {
-    const confirmed = window.confirm(
+    const confirmed = await confirmAction(
       `¿Eliminar el rol "${role.name}"? Esta acción no se puede deshacer. ` +
         'Si tiene miembros asignados, primero debes revocarles el rol.',
     );

@@ -1,10 +1,17 @@
+import { confirmAction } from '../../lib/confirm';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
+import { StandardWorkspace } from './sst/StandardWorkspacePage';
 import { OpenFileButton } from './OpenFileButton';
+import {
+  EmployeeSearchPicker,
+  employeeOptionFromTenant,
+  type EmployeeOption,
+} from './sst/EmployeeSearchPicker';
 import {
   useCreateSstManagementRecordMutation,
   useCreateUploadUrlMutation,
@@ -35,7 +42,8 @@ const TYPE_META: Record<SstManagementRecordType, TypeMeta> = {
   },
   plan_anual: {
     label: 'Plan Anual de Trabajo',
-    description: 'Actividades, responsables, fechas y presupuesto del año.',
+    description:
+      'Cronograma mensual, responsables, seguimiento y evidencia del plan anual.',
     codes: ['2.4.1'],
   },
   objetivo: {
@@ -176,6 +184,7 @@ interface RecordForm {
   responsible_employee_id: string;
   responsible_user_id: string;
   start_date: string;
+  report_date: string;
   due_date: string;
   status: SstManagementRecordStatus;
   progress: number;
@@ -185,6 +194,7 @@ interface RecordForm {
   investigation_date: string;
   severity: string;
   lost_days: string;
+  charged_days: string;
   diagnosis: string;
   causes: string;
   actions: string;
@@ -205,6 +215,7 @@ function emptyForm(
     responsible_employee_id: '',
     responsible_user_id: '',
     start_date: '',
+    report_date: '',
     due_date: '',
     status: 'planned',
     progress: 0,
@@ -214,6 +225,7 @@ function emptyForm(
     investigation_date: '',
     severity: '',
     lost_days: '',
+    charged_days: '',
     diagnosis: '',
     causes: '',
     actions: '',
@@ -279,6 +291,8 @@ export function TenantSstManagementPage() {
     }
     if (
       searchParams.get('new') === '1' &&
+      standard !== '2.4.1' &&
+      type !== 'plan_anual' &&
       (context?.permissions.includes('sst.manage') ?? false) &&
       !context?.read_only
     ) {
@@ -309,9 +323,17 @@ export function TenantSstManagementPage() {
   const users = (usersData?.items ?? []).filter(
     (user) => user.status === 'active' && Boolean(user.user_id),
   );
+  const selectedEmployee = useMemo<EmployeeOption | null>(() => {
+    const employee = employees.find(
+      (item) => item.id === form.responsible_employee_id,
+    );
+    return employee ? employeeOptionFromTenant(employee) : null;
+  }, [employees, form.responsible_employee_id]);
   const sites = sitesData?.items ?? [];
   const records = (recordsData?.items ?? []).filter(
-    (item) => !item.metadata?.sve_program,
+    (item) =>
+      !item.metadata?.sve_program &&
+      item.metadata?.kind !== 'arl_contract',
   );
 
   const standardTitle = useMemo(
@@ -364,6 +386,14 @@ export function TenantSstManagementPage() {
         ? Array.from(new Set([...baseCodes, '3.2.1', '3.2.2']))
         : baseCodes;
     const nextForm = emptyForm(type, codes);
+    nextForm.responsible_user_id = context?.user_id ?? '';
+    if (type === 'atel') {
+      const today = new Date().toISOString().slice(0, 10);
+      nextForm.start_date = today;
+      nextForm.report_date = today;
+      nextForm.investigation_date = today;
+      nextForm.signed_date = today;
+    }
     if (prefill?.title) nextForm.title = prefill.title;
     if (prefill?.description) nextForm.description = prefill.description;
     setEditing(null);
@@ -392,6 +422,7 @@ export function TenantSstManagementPage() {
       responsible_employee_id: record.responsible_employee_id ?? '',
       responsible_user_id: record.responsible_user_id ?? '',
       start_date: record.start_date ?? '',
+      report_date: metaText('report_date'),
       due_date: record.due_date ?? '',
       status: record.status,
       progress: record.progress,
@@ -403,6 +434,7 @@ export function TenantSstManagementPage() {
       investigation_date: metaText('investigation_date'),
       severity: metaText('severity'),
       lost_days: metaNumber('lost_days'),
+      charged_days: metaNumber('charged_days'),
       diagnosis: metaText('diagnosis'),
       causes: metaText('causes'),
       actions: metaText('actions'),
@@ -478,10 +510,13 @@ export function TenantSstManagementPage() {
           ? {
               ...(editing?.metadata ?? {}),
               event_type: form.event_type || 'AT',
+              report_date: form.report_date || null,
               arl_report_number: form.arl_report_number.trim(),
               investigation_date: form.investigation_date || null,
               severity: form.severity.trim(),
               lost_days: form.lost_days === '' ? 0 : Number(form.lost_days),
+              charged_days:
+                form.charged_days === '' ? 0 : Number(form.charged_days),
               diagnosis: form.diagnosis.trim(),
               causes: form.causes.trim(),
               actions: form.actions.trim(),
@@ -521,7 +556,7 @@ export function TenantSstManagementPage() {
   }
 
   async function handleDelete(record: SstManagementRecord) {
-    if (!window.confirm(`¿Eliminar "${record.title}"?`)) return;
+    if (!await confirmAction(`¿Eliminar "${record.title}"?`)) return;
     try {
       await deleteRecord(record.id).unwrap();
       setNotice('Registro eliminado.');
@@ -547,6 +582,9 @@ export function TenantSstManagementPage() {
   const activeStandard = filterStandard
     ? standards.find((item) => item.code === filterStandard)
     : null;
+  const isAnnualPlanView =
+    filterType === 'plan_anual' ||
+    (!filterType && filterStandard === '2.4.1');
 
   return (
     <section className="panel panel--module">
@@ -556,28 +594,41 @@ export function TenantSstManagementPage() {
           <h2>Planes, programas y mejora</h2>
           <p>
             Registra capacitaciones, planes, inspecciones, auditorías, AT/EL,
-            indicadores y acciones de mejora. Cada registro se vincula a los
-            estándares que justifica y puede llevar evidencia firmada.
+            indicadores y acciones de mejora. El Plan Anual de Trabajo se
+            administra con cronograma mensual, seguimiento y evidencia en el
+            estándar 2.4.1.
           </p>
         </div>
         <div className="row-actions">
-          {activeStandard && (
+          <Link
+            to="/app/sst?seccion=ciclo"
+            className="button button--ghost button--small"
+          >
+            Volver al Ciclo SG-SST
+          </Link>
+          <Link
+            to="/app/sst/eventos"
+            className="button button--ghost button--small"
+          >
+            Módulo AT / EL
+          </Link>
+          {activeStandard && !isAnnualPlanView && (
             <>
               <Link
-                to={`/app/sst/cumplimiento/estandares/${activeStandard.code}`}
+                to={`/app/sst?seccion=estandares&estandar=${activeStandard.code}`}
                 className="button button--ghost button--small"
               >
                 Volver al estándar
               </Link>
               <Link
-                to={`/app/sst/cumplimiento/estandares/${activeStandard.code}?tab=registro`}
+                to={`/app/sst?seccion=estandares&estandar=${activeStandard.code}&tab=registro`}
                 className="button button--ghost button--small"
               >
                 Responsables y evidencias
               </Link>
             </>
           )}
-          {canManage && (
+          {canManage && !isAnnualPlanView && (
             <button
               type="button"
               className="button button--primary button--small"
@@ -620,24 +671,26 @@ export function TenantSstManagementPage() {
         </div>
       )}
 
-      <div className="stats-grid" style={{ padding: '0 16px 16px' }}>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Registros</span>
-          <strong className="stat-value">{stats.total}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">En ejecución</span>
-          <strong className="stat-value">{stats.active}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Completados</span>
-          <strong className="stat-value">{stats.completed}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Con evidencia</span>
-          <strong className="stat-value">{stats.evidenced}</strong>
-        </article>
-      </div>
+      {!isAnnualPlanView && (
+        <div className="stats-grid" style={{ padding: '0 16px 16px' }}>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Registros</span>
+            <strong className="stat-value">{stats.total}</strong>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">En ejecución</span>
+            <strong className="stat-value">{stats.active}</strong>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Completados</span>
+            <strong className="stat-value">{stats.completed}</strong>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Con evidencia</span>
+            <strong className="stat-value">{stats.evidenced}</strong>
+          </article>
+        </div>
+      )}
 
       <div className="form-section">
         <div className="form-grid form-grid--three">
@@ -646,7 +699,13 @@ export function TenantSstManagementPage() {
             <select
               className="input"
               value={filterType}
-              onChange={(event) => setFilterType(event.target.value)}
+              onChange={(event) => {
+                const value = event.target.value;
+                setFilterType(value);
+                if (value !== 'plan_anual' && filterStandard === '2.4.1') {
+                  setFilterStandard('');
+                }
+              }}
             >
               <option value="">Todos los tipos</option>
               {TYPE_ORDER.map((type) => (
@@ -656,71 +715,88 @@ export function TenantSstManagementPage() {
               ))}
             </select>
           </label>
-          <label className="field">
-            <span>Estado</span>
-            <select
-              className="input"
-              value={filterStatus}
-              onChange={(event) => setFilterStatus(event.target.value)}
-            >
-              <option value="">Todos los estados</option>
-              {(Object.keys(STATUS_LABELS) as SstManagementRecordStatus[]).map(
-                (status) => (
-                  <option key={status} value={status}>
-                    {STATUS_LABELS[status]}
-                  </option>
-                ),
-              )}
-            </select>
-          </label>
-          <label className="field">
-            <span>Estándar vinculado</span>
-            <select
-              className="input"
-              value={filterStandard}
-              onChange={(event) => setFilterStandard(event.target.value)}
-            >
-              <option value="">Todos los estándares</option>
-              {standards.map((item) => (
-                <option key={item.code} value={item.code}>
-                  {item.code} · {item.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Sede</span>
-            <select
-              className="input"
-              value={filterSite}
-              onChange={(event) => setFilterSite(event.target.value)}
-            >
-              <option value="">Todas las sedes</option>
-              {sites.map((site) => (
-                <option key={site.id} value={site.id}>
-                  {site.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Buscar</span>
-            <input
-              className="input"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Título, descripción o responsable"
-            />
-          </label>
+          {!isAnnualPlanView && (
+            <>
+              <label className="field">
+                <span>Estado</span>
+                <select
+                  className="input"
+                  value={filterStatus}
+                  onChange={(event) => setFilterStatus(event.target.value)}
+                >
+                  <option value="">Todos los estados</option>
+                  {(Object.keys(STATUS_LABELS) as SstManagementRecordStatus[]).map(
+                    (status) => (
+                      <option key={status} value={status}>
+                        {STATUS_LABELS[status]}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </label>
+              <label className="field">
+                <span>Estándar vinculado</span>
+                <select
+                  className="input"
+                  value={filterStandard}
+                  onChange={(event) => setFilterStandard(event.target.value)}
+                >
+                  <option value="">Todos los estándares</option>
+                  {standards.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.code} · {item.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Sede</span>
+                <select
+                  className="input"
+                  value={filterSite}
+                  onChange={(event) => setFilterSite(event.target.value)}
+                >
+                  <option value="">Todas las sedes</option>
+                  {sites.map((site) => (
+                    <option key={site.id} value={site.id}>
+                      {site.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Buscar</span>
+                <input
+                  className="input"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Título, descripción o responsable"
+                />
+              </label>
+            </>
+          )}
         </div>
       </div>
 
-      <div className="form-section">
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Registro</th>
+      {isAnnualPlanView && (
+        <div style={{ padding: '0 0 16px' }}>
+          <Alert tone="info">
+            El Plan Anual de Trabajo usa el mismo registro del estándar 2.4.1:
+            cronograma por meses, seguimiento realizado o no realizado y
+            evidencia PDF por actividad. Los registros genéricos anteriores
+            siguen disponibles en <strong>Todos los tipos</strong>.
+          </Alert>
+          <StandardWorkspace code="2.4.1" year={currentYear} embedded />
+        </div>
+      )}
+
+      {!isAnnualPlanView && (
+        <div className="form-section">
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Registro</th>
                 <th>Estándares</th>
                 <th>Responsable</th>
                 <th>Fechas</th>
@@ -846,8 +922,9 @@ export function TenantSstManagementPage() {
           </table>
         </div>
       </div>
+      )}
 
-      <Modal
+      <FullScreenView
         open={modalOpen}
         title={editing ? 'Editar registro de gestión' : 'Nuevo registro de gestión'}
         eyebrow="SST · Planes, programas y mejora"
@@ -929,31 +1006,22 @@ export function TenantSstManagementPage() {
                 )}
               </select>
             </label>
-            <label className="field">
-              <span>
-                {form.record_type === 'atel'
+            <EmployeeSearchPicker
+              selected={selectedEmployee}
+              onSelect={(employee) =>
+                setForm((prev) => ({
+                  ...prev,
+                  responsible_employee_id: employee?.id ?? '',
+                }))
+              }
+              disabled={!canManage}
+              label={
+                form.record_type === 'atel'
                   ? 'Trabajador afectado (colaborador)'
-                  : 'Responsable (colaborador)'}
-              </span>
-              <select
-                className="input"
-                value={form.responsible_employee_id}
-                onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    responsible_employee_id: event.target.value,
-                  }))
-                }
-              >
-                <option value="">Sin colaborador específico</option>
-                {employees.map((employee) => (
-                  <option key={employee.id} value={employee.id}>
-                    {employee.first_name} {employee.last_name ?? ''} ·{' '}
-                    {employee.document_number}
-                  </option>
-                ))}
-              </select>
-            </label>
+                  : 'Responsable (colaborador)'
+              }
+              placeholder="Buscar por nombre o cédula…"
+            />
             <label className="field">
               <span>Responsable (usuario)</span>
               <select
@@ -1094,7 +1162,21 @@ export function TenantSstManagementPage() {
                     }
                     placeholder="Ej. ARL-2026-0142"
                   />
+                </label>                <label className="field">
+                  <span>Fecha de reporte del evento</span>
+                  <input
+                    className="input"
+                    type="date"
+                    value={form.report_date}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        report_date: event.target.value,
+                      }))
+                    }
+                  />
                 </label>
+
                 <label className="field">
                   <span>Fecha de la investigación</span>
                   <input
@@ -1130,7 +1212,7 @@ export function TenantSstManagementPage() {
                   </select>
                 </label>
                 <label className="field">
-                  <span>Días perdidos</span>
+                  <span>Días de incapacidad por el AT</span>
                   <input
                     className="input"
                     type="number"
@@ -1140,6 +1222,21 @@ export function TenantSstManagementPage() {
                       setForm((prev) => ({
                         ...prev,
                         lost_days: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="field">
+                  <span>Días cargados (muerte, invalidez o incapacidad permanente parcial)</span>
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    value={form.charged_days}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        charged_days: event.target.value,
                       }))
                     }
                   />
@@ -1230,32 +1327,44 @@ export function TenantSstManagementPage() {
               placeholder="Describe la actividad, el alcance, los resultados o el seguimiento."
             />
           </label>
-          <div className="field">
-            <span>Estándares que justifica</span>
-            <div className="standards-picker">
-              {standards.length === 0 && (
-                <span className="table-secondary">
-                  No hay estándares aplicables cargados.
-                </span>
-              )}
-              {standards.map((item) => (
-                <label key={item.code} className="standards-picker-item">
-                  <input
-                    type="checkbox"
-                    checked={form.standard_codes.includes(item.code)}
-                    onChange={() => toggleStandard(item.code)}
-                  />
-                  <span>
-                    <strong>{item.code}</strong> · {item.title}
-                  </span>
-                </label>
-              ))}
+          {form.record_type === 'atel' ? (
+            <div className="field">
+              <span>Estándares vinculados</span>
+              <p className="table-secondary">
+                Este registro se vincula automáticamente a los estándares
+                <strong> 3.2.1</strong> y <strong>3.2.2</strong>. No necesitas
+                seleccionarlos manualmente.
+              </p>
             </div>
-            <span className="form-note">
-              Puedes vincular un mismo registro a varios estándares. El registro
-              aparece en la autoevaluación y en “Estándares y responsables”.
-            </span>
-          </div>
+          ) : (
+            <div className="field">
+              <span>Estándares que justifica</span>
+              <div className="standards-picker">
+                {standards.length === 0 && (
+                  <span className="table-secondary">
+                    No hay estándares aplicables cargados.
+                  </span>
+                )}
+                {standards.map((item) => (
+                  <label key={item.code} className="standards-picker-item">
+                    <input
+                      type="checkbox"
+                      checked={form.standard_codes.includes(item.code)}
+                      onChange={() => toggleStandard(item.code)}
+                    />
+                    <span>
+                      <strong>{item.code}</strong> · {item.title}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <span className="form-note">
+                Puedes vincular un mismo registro a varios estándares. El
+                registro aparece en la autoevaluación y en “Estándares y
+                responsables”.
+              </span>
+            </div>
+          )}
           <div className="form-actions">
             <button
               type="button"
@@ -1273,7 +1382,7 @@ export function TenantSstManagementPage() {
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }

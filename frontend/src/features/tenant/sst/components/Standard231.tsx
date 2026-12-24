@@ -4,15 +4,28 @@ import { Alert } from '../../../../components/Alert';
 import { queryErrorMessage } from '../../../../lib/api';
 import {
   useGetSstSelfAssessmentQuery,
+  useSaveSstStandardRecordMutation,
   useUpdateSstSelfAssessmentItemMutation,
   type SstSelfAssessmentCycle,
   type SstSelfAssessmentItem,
   type SstSelfAssessmentItemStatus,
 } from '../../../api/tenantApi';
+import { EvaluationToPlanDialog } from '../EvaluationToPlanDialog';
+import { InitialEvaluationTwoYearPanel } from './InitialEvaluationTwoYearPanel';
 import { SelfAssessmentOfficialForm } from '../SelfAssessmentOfficialForm';
+import { SstPlanningChain } from '../SstPlanningChain';
 import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { useStandardRecordForm } from '../useStandardRecordForm';
+import { useReportStandardDirty } from '../StandardDirtyContext';
+import {
+  buildAnnualPlanPayload,
+  type AnnualPlanActivity,
+} from '../annualPlan';
+import { mergePlanActivities, PLANNING_CODES } from '../planning';
+import { useSstPlanningContext } from '../useSstPlanningContext';
+
+const PLANNING_STEP_CODES = new Set<string>(PLANNING_CODES);
 
 const CYCLE_ORDER: SstSelfAssessmentCycle[] = [
   'planear',
@@ -207,7 +220,7 @@ function InitialEvaluationItem({
             placeholder="Describe la evidencia revisada o la brecha encontrada."
           />
         </label>
-        {item.action_path && (
+        {item.action_path && !PLANNING_STEP_CODES.has(item.code) && (
           <Link
             to={item.action_path}
             className="button button--ghost button--small"
@@ -226,10 +239,17 @@ export function Standard231({
   onChanged,
 }: StandardComponentProps) {
   const form = useStandardRecordForm(workspace, onChanged);
+  const planning = useSstPlanningContext(workspace.year);
   const { data, isLoading, isError, error } = useGetSstSelfAssessmentQuery({
     year: workspace.year,
   });
   const [updateItem] = useUpdateSstSelfAssessmentItemMutation();
+  const [savePlan] = useSaveSstStandardRecordMutation();
+  const [planDialogOpen, setPlanDialogOpen] = useState(false);
+  const [planDialogKey, setPlanDialogKey] = useState(0);
+  const [planNotice, setPlanNotice] = useState<string | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [savingPlan, setSavingPlan] = useState(false);
   const [items, setItems] = useState<SstSelfAssessmentItem[]>([]);
   const [activeCycle, setActiveCycle] =
     useState<SstSelfAssessmentCycle>('planear');
@@ -240,11 +260,24 @@ export function Standard231({
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
   const [savingMeta, setSavingMeta] = useState(false);
   const [metaDirty, setMetaDirty] = useState(false);
+  useReportStandardDirty('meta:2.3.1', metaDirty);
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [officialOpen, setOfficialOpen] = useState(false);
   const canEdit = canManage && workspace.can_edit;
   const meta = useMemo(() => readMeta(form.payload), [form.payload]);
+  const gaps = planning.gaps;
+  const planActivities = planning.plan.activities;
+  const coveredGapIds = useMemo(
+    () =>
+      new Set(
+        planActivities
+          .map((activity) => activity.source_item_id)
+          .filter(Boolean),
+      ),
+    [planActivities],
+  );
+  const planCanEdit = Boolean(canManage && planning.planWorkspace?.can_edit);
 
   useEffect(() => {
     setItems(data?.items ?? []);
@@ -390,6 +423,58 @@ export function Standard231({
     }
   }
 
+  async function handleGeneratePlan(
+    generated: AnnualPlanActivity[],
+  ): Promise<string | null> {
+    setPlanError(null);
+    setPlanNotice(null);
+    if (!planning.planWorkspace) {
+      return 'No se pudo cargar el Plan Anual de Trabajo.';
+    }
+    if (!planCanEdit) {
+      return 'El Plan Anual de Trabajo está en solo lectura o no tienes permiso para editarlo.';
+    }
+    setSavingPlan(true);
+    try {
+      const existing = planning.plan.activities;
+      const nextActivities = mergePlanActivities(existing, generated);
+      const nextMeta = {
+        ...planning.plan.meta,
+        year: planning.plan.meta.year || workspace.year,
+        responsible:
+          planning.plan.meta.responsible || meta.evaluator_name || 'Responsable SST',
+      };
+      const payload = buildAnnualPlanPayload(
+        planning.planWorkspace.record?.payload ?? {},
+        nextMeta,
+        nextActivities,
+      );
+      await savePlan({
+        code: '2.4.1',
+        year: workspace.year,
+        body: {
+          payload,
+          status: 'in_progress',
+          summary: `Plan anual actualizado con ${generated.length} actividad(es) desde la evaluación inicial 2.3.1.`,
+        },
+      }).unwrap();
+      setPlanNotice(
+        `Se agregaron ${generated.length} actividad(es) al Plan Anual de Trabajo desde la evaluación inicial.`,
+      );
+      onChanged();
+      return null;
+    } catch (planSaveError) {
+      const message = queryErrorMessage(
+        planSaveError,
+        'No se pudo actualizar el Plan Anual de Trabajo.',
+      );
+      setPlanError(message);
+      return message;
+    } finally {
+      setSavingPlan(false);
+    }
+  }
+
   return (
     <>
       <section
@@ -403,9 +488,37 @@ export function Standard231({
             Evaluación guiada por los cuatro ciclos PHVA, con el mismo enfoque
             del formato oficial del Ministerio. Puede realizarla el responsable
             SST, la gerencia, la ARL o un consultor externo. Cada resultado y
-            observación queda trazado en la autoevaluación.
+            observación queda trazado en la autoevaluación y alimenta el Plan
+            Anual de Trabajo.
           </p>
         </div>
+
+        <SstPlanningChain
+          steps={planning.steps}
+          warning={planning.warning}
+          loading={planning.isLoading}
+          compact
+        />
+
+        <details className="policy-legal-checklist">
+          <summary>Contenido mínimo de la evaluación inicial (art. 2.2.4.6.16)</summary>
+          <ul className="standard-doc-checklist">
+            <li>Normatividad vigente en riesgos laborales y estándares mínimos aplicables.</li>
+            <li>Identificación de peligros, evaluación y valoración de riesgos.</li>
+            <li>Amenazas y evaluación de las medidas implementadas para controlarlas.</li>
+            <li>Efectividad de las medidas de control, incluidos los reportes de los trabajadores.</li>
+            <li>Cumplimiento del programa anual de capacitación, inducción y reinducción.</li>
+            <li>Evaluación de los puestos de trabajo y de los programas de vigilancia epidemiológica.</li>
+            <li>Descripción sociodemográfica y caracterización de las condiciones de salud.</li>
+            <li>Registro y seguimiento de los indicadores del año inmediatamente anterior.</li>
+            <li>
+              Línea base con el análisis de accidentalidad y enfermedad laboral
+              de los dos últimos años.
+            </li>
+          </ul>
+        </details>
+
+        <InitialEvaluationTwoYearPanel year={workspace.year} />
 
         {notice && (
           <Alert tone="success" onClose={() => setNotice(null)}>
@@ -498,6 +611,7 @@ export function Standard231({
               type="button"
               className="button button--ghost"
               disabled={!canEdit || savingMeta || !metaDirty}
+              data-standard-save="primary"
               onClick={() => void saveMeta(false)}
             >
               {savingMeta ? 'Guardando…' : 'Guardar datos'}
@@ -506,6 +620,7 @@ export function Standard231({
               type="button"
               className="button button--primary"
               disabled={!canEdit || savingMeta || isLoading}
+              data-standard-save="complete"
               onClick={() => void saveMeta(true)}
             >
               Marcar evaluación completa
@@ -557,6 +672,94 @@ export function Standard231({
         >
           <span style={{ width: `${progress}%` }} />
         </div>
+
+        <section
+          className="initial-evaluation__plan-bridge"
+          aria-labelledby="initial-evaluation-plan-title"
+        >
+          <div className="initial-evaluation__plan-bridge-head">
+            <div>
+              <span className="eyebrow">Línea base para el plan</span>
+              <h4 id="initial-evaluation-plan-title">
+                De la evaluación inicial al Plan Anual de Trabajo
+              </h4>
+              <p>
+                El artículo 2.2.4.6.16 exige identificar prioridades para
+                establecer o actualizar el plan anual. Convierte las brechas
+                parciales o no conformes en actividades del plan 2.4.1.
+              </p>
+            </div>
+            <div className="row-actions">
+              <button
+                type="button"
+                className="button button--primary button--small"
+                disabled={
+                  savingPlan ||
+                  !planCanEdit ||
+                  gaps.length === 0 ||
+                  planning.objectives.length === 0
+                }
+                onClick={() => {
+                  setPlanDialogKey((current) => current + 1);
+                  setPlanDialogOpen(true);
+                }}
+              >
+                {savingPlan ? 'Actualizando plan…' : 'Convertir brechas en plan'}
+              </button>
+            </div>
+          </div>
+
+          <div className="initial-evaluation__plan-metrics">
+            <div>
+              <span className="stat-label">Brechas priorizadas</span>
+              <strong>{gaps.length}</strong>
+              <span className="table-secondary">
+                parciales o no conformes
+              </span>
+            </div>
+            <div>
+              <span className="stat-label">Ya en el plan</span>
+              <strong>{coveredGapIds.size}</strong>
+              <span className="table-secondary">
+                actividades vinculadas
+              </span>
+            </div>
+            <div>
+              <span className="stat-label">Pendientes de convertir</span>
+              <strong>{Math.max(gaps.length - coveredGapIds.size, 0)}</strong>
+              <span className="table-secondary">brechas sin actividad</span>
+            </div>
+            <div>
+              <span className="stat-label">Objetivos disponibles</span>
+              <strong>{planning.objectives.length}</strong>
+              <span className="table-secondary">en el estándar 2.2.1</span>
+            </div>
+          </div>
+
+          {planning.objectives.length === 0 && (
+            <Alert tone="warning">
+              Primero define los objetivos del SG-SST. El plan debe responder a
+              los objetivos de la política.
+            </Alert>
+          )}
+          {!planCanEdit && (
+            <Alert tone="info">
+              El Plan Anual de Trabajo está en solo lectura o no tienes permiso
+              para editarlo. Puedes revisar la evaluación, pero la generación de
+              actividades está deshabilitada.
+            </Alert>
+          )}
+          {planNotice && (
+            <Alert tone="success" onClose={() => setPlanNotice(null)}>
+              {planNotice}
+            </Alert>
+          )}
+          {planError && (
+            <Alert tone="error" onClose={() => setPlanError(null)}>
+              {planError}
+            </Alert>
+          )}
+        </section>
 
         <div
           className="tab-row initial-evaluation__cycles"
@@ -648,6 +851,18 @@ export function Standard231({
         workspace={workspace}
         canManage={canManage}
         onChanged={onChanged}
+      />
+
+      <EvaluationToPlanDialog
+        key={planDialogKey}
+        open={planDialogOpen}
+        year={workspace.year}
+        gaps={gaps}
+        objectives={planning.objectives}
+        existingActivities={planning.plan.activities}
+        defaultResponsible={meta.evaluator_name || 'Responsable SST'}
+        onClose={() => setPlanDialogOpen(false)}
+        onConfirm={handleGeneratePlan}
       />
 
       {data && (

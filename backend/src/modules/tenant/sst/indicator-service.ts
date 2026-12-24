@@ -17,6 +17,9 @@ export interface MonthlyWorkHours {
   absences: number;
   common_incapacity_days: number;
   work_incapacity_days: number;
+  soat_cases: number;
+  license_cases: number;
+  calamity_cases: number;
 }
 
 export interface YearWorkHours {
@@ -45,6 +48,9 @@ export async function getMonthlyWorkHours(
         absences: number;
         common_incapacity_days: number;
         work_incapacity_days: number;
+        soat_cases: number;
+        license_cases: number;
+        calamity_cases: number;
       }>(
         `SELECT coalesce(sum(s.hours) FILTER (WHERE s.absence_type IS NULL), 0)::float8 AS total_hours,
                 count(DISTINCT s.employee_id)::int AS workers,
@@ -61,7 +67,37 @@ export async function getMonthlyWorkHours(
                   FILTER (
                     WHERE s.absence_type = 'incapacidad'
                       AND er.incapacity_origin = 'arl'
-                  )::int AS work_incapacity_days
+                  )::int AS work_incapacity_days,
+                (
+                  SELECT count(*)::int
+                    FROM hr.employee_requests req
+                   WHERE req.tenant_id = $1
+                     AND req.deleted_at IS NULL
+                     AND req.status = 'approved'
+                     AND req.request_type = 'soat'
+                     AND req.start_date >= ($2 || '-01')::date
+                     AND req.start_date < (($2 || '-01')::date + interval '1 month')
+                ) AS soat_cases,
+                (
+                  SELECT count(*)::int
+                    FROM hr.employee_requests req
+                   WHERE req.tenant_id = $1
+                     AND req.deleted_at IS NULL
+                     AND req.status = 'approved'
+                     AND req.request_type = 'licencia'
+                     AND req.start_date >= ($2 || '-01')::date
+                     AND req.start_date < (($2 || '-01')::date + interval '1 month')
+                ) AS license_cases,
+                (
+                  SELECT count(*)::int
+                    FROM hr.employee_requests req
+                   WHERE req.tenant_id = $1
+                     AND req.deleted_at IS NULL
+                     AND req.status = 'approved'
+                     AND req.request_type = 'calamidad'
+                     AND req.start_date >= ($2 || '-01')::date
+                     AND req.start_date < (($2 || '-01')::date + interval '1 month')
+                ) AS calamity_cases
            FROM nm.shift_assignments s
            LEFT JOIN hr.employee_requests er
              ON er.id = s.absence_request_id
@@ -82,6 +118,9 @@ export async function getMonthlyWorkHours(
         absences: result.rows[0]?.absences ?? 0,
         common_incapacity_days: result.rows[0]?.common_incapacity_days ?? 0,
         work_incapacity_days: result.rows[0]?.work_incapacity_days ?? 0,
+        soat_cases: result.rows[0]?.soat_cases ?? 0,
+        license_cases: result.rows[0]?.license_cases ?? 0,
+        calamity_cases: result.rows[0]?.calamity_cases ?? 0,
       };
     });
   } catch (error) {
@@ -103,34 +142,69 @@ export async function getYearWorkHours(
         actor.requestId,
       );
       const result = await client.query<MonthlyWorkHours>(
-        `SELECT to_char(date_trunc('month', s.shift_date), 'YYYY-MM') AS month,
-                coalesce(sum(s.hours) FILTER (WHERE s.absence_type IS NULL), 0)::float8 AS total_hours,
-                count(DISTINCT s.employee_id)::int AS workers,
-                count(*) FILTER (WHERE s.absence_type IS NULL)::int AS shifts,
-                count(DISTINCT (s.employee_id, s.shift_date))::int AS scheduled_days,
-                count(DISTINCT (s.employee_id, s.shift_date))
-                  FILTER (WHERE s.absence_type IS NOT NULL)::int AS absences,
-                count(DISTINCT (s.employee_id, s.shift_date))
-                  FILTER (
-                    WHERE s.absence_type = 'incapacidad'
-                      AND er.incapacity_origin = 'eps'
-                  )::int AS common_incapacity_days,
-                count(DISTINCT (s.employee_id, s.shift_date))
-                  FILTER (
-                    WHERE s.absence_type = 'incapacidad'
-                      AND er.incapacity_origin = 'arl'
-                  )::int AS work_incapacity_days
-           FROM nm.shift_assignments s
-           LEFT JOIN hr.employee_requests er
-             ON er.id = s.absence_request_id
-            AND er.tenant_id = s.tenant_id
-            AND er.deleted_at IS NULL
-          WHERE s.tenant_id = $1
-            AND s.deleted_at IS NULL
-            AND s.shift_date >= make_date($2, 1, 1)
-            AND s.shift_date < make_date($2 + 1, 1, 1)
-          GROUP BY 1
-          ORDER BY 1`,
+        `WITH shift_months AS (
+           SELECT to_char(date_trunc('month', s.shift_date), 'YYYY-MM') AS month,
+                  coalesce(sum(s.hours) FILTER (WHERE s.absence_type IS NULL), 0)::float8 AS total_hours,
+                  count(DISTINCT s.employee_id)::int AS workers,
+                  count(*) FILTER (WHERE s.absence_type IS NULL)::int AS shifts,
+                  count(DISTINCT (s.employee_id, s.shift_date))::int AS scheduled_days,
+                  count(DISTINCT (s.employee_id, s.shift_date))
+                    FILTER (WHERE s.absence_type IS NOT NULL)::int AS absences,
+                  count(DISTINCT (s.employee_id, s.shift_date))
+                    FILTER (
+                      WHERE s.absence_type = 'incapacidad'
+                        AND er.incapacity_origin = 'eps'
+                    )::int AS common_incapacity_days,
+                  count(DISTINCT (s.employee_id, s.shift_date))
+                    FILTER (
+                      WHERE s.absence_type = 'incapacidad'
+                        AND er.incapacity_origin = 'arl'
+                    )::int AS work_incapacity_days
+             FROM nm.shift_assignments s
+             LEFT JOIN hr.employee_requests er
+               ON er.id = s.absence_request_id
+              AND er.tenant_id = s.tenant_id
+              AND er.deleted_at IS NULL
+            WHERE s.tenant_id = $1
+              AND s.deleted_at IS NULL
+              AND s.shift_date >= make_date($2, 1, 1)
+              AND s.shift_date < make_date($2 + 1, 1, 1)
+            GROUP BY 1
+         ),
+         request_months AS (
+           SELECT to_char(date_trunc('month', req.start_date), 'YYYY-MM') AS month,
+                  count(*) FILTER (WHERE req.request_type = 'soat')::int AS soat_cases,
+                  count(*) FILTER (WHERE req.request_type = 'licencia')::int AS license_cases,
+                  count(*) FILTER (WHERE req.request_type = 'calamidad')::int AS calamity_cases
+             FROM hr.employee_requests req
+            WHERE req.tenant_id = $1
+              AND req.deleted_at IS NULL
+              AND req.status = 'approved'
+              AND req.request_type IN ('soat', 'licencia', 'calamidad')
+              AND req.start_date >= make_date($2, 1, 1)
+              AND req.start_date < make_date($2 + 1, 1, 1)
+            GROUP BY 1
+         ),
+         months AS (
+           SELECT month FROM shift_months
+           UNION
+           SELECT month FROM request_months
+         )
+         SELECT m.month,
+                coalesce(sm.total_hours, 0)::float8 AS total_hours,
+                coalesce(sm.workers, 0)::int AS workers,
+                coalesce(sm.shifts, 0)::int AS shifts,
+                coalesce(sm.scheduled_days, 0)::int AS scheduled_days,
+                coalesce(sm.absences, 0)::int AS absences,
+                coalesce(sm.common_incapacity_days, 0)::int AS common_incapacity_days,
+                coalesce(sm.work_incapacity_days, 0)::int AS work_incapacity_days,
+                coalesce(rm.soat_cases, 0)::int AS soat_cases,
+                coalesce(rm.license_cases, 0)::int AS license_cases,
+                coalesce(rm.calamity_cases, 0)::int AS calamity_cases
+           FROM months m
+           LEFT JOIN shift_months sm USING (month)
+           LEFT JOIN request_months rm USING (month)
+          ORDER BY m.month`,
         [actor.tenantId, year],
       );
       return { year, months: result.rows };

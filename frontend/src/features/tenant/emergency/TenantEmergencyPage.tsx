@@ -1,14 +1,22 @@
+import { confirmAction } from '../../../lib/confirm';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
 import { queryErrorMessage } from '../../../lib/api';
 import {
+  useDeleteEmergencyContactMutation,
   useDeleteEmergencyEvidenceMutation,
   useDeleteEmergencyMemberMutation,
+  useGetEmergencyContactsQuery,
   useGetEmergencyOverviewQuery,
   useGetEmployeesQuery,
+  useGetSstEquipmentQuery,
   useGetTenantSitesQuery,
   type EmergencyBrigade,
   type EmergencyBrigadeType,
+  type EmergencyContact,
+  type EmergencyContactType,
   type EmergencyDrill,
   type EmergencyDrillStatus,
   type EmergencyDrillType,
@@ -19,10 +27,12 @@ import {
 } from '../../api/tenantApi';
 import { OpenFileButton } from '../OpenFileButton';
 import { EmergencyBrigadeDialog } from './EmergencyBrigadeDialog';
+import { EmergencyContactDialog } from './EmergencyContactDialog';
 import { EmergencyDrillDialog } from './EmergencyDrillDialog';
 import { EmergencyEvidenceDialog } from './EmergencyEvidenceDialog';
 import { EmergencyMemberDialog } from './EmergencyMemberDialog';
 import { EmergencyPlanDialog } from './EmergencyPlanDialog';
+import { EquipmentExpirationsPanel } from '../sst/EquipmentExpirationsPanel';
 
 const PLAN_STATUS_LABELS: Record<string, string> = {
   draft: 'Borrador',
@@ -69,6 +79,17 @@ const EVIDENCE_TYPE_LABELS: Record<EmergencyEvidenceType, string> = {
   other: 'Otra evidencia',
 };
 
+const CONTACT_TYPE_LABELS: Record<EmergencyContactType, string> = {
+  arl: 'ARL',
+  eps: 'EPS',
+  bomberos: 'Bomberos',
+  policia: 'Policía',
+  ambulancia: 'Ambulancia',
+  defensa_civil: 'Defensa civil',
+  interno: 'Contacto interno',
+  otro: 'Otro',
+};
+
 function formatDate(value: string | null) {
   if (!value) return '—';
   return new Intl.DateTimeFormat('es-CO', {
@@ -109,14 +130,25 @@ const EMPTY_EVIDENCE: EvidenceDialogState = {
 };
 
 export function TenantEmergencyPage() {
+  const context = useAppSelector((state) => state.auth.context);
+  const canManage = Boolean(
+    context?.permissions.includes('sst.manage') && !context.read_only,
+  );
   const [siteFilter, setSiteFilter] = useState('');
   const { data, isError } = useGetEmergencyOverviewQuery(
     siteFilter ? { site_id: siteFilter } : undefined,
   );
   const { data: sitesData } = useGetTenantSitesQuery();
   const { data: employeesData } = useGetEmployeesQuery({});
+  const { data: contactsData } = useGetEmergencyContactsQuery();
+  const { data: equipmentData } = useGetSstEquipmentQuery({});
   const [deleteMember] = useDeleteEmergencyMemberMutation();
   const [deleteEvidence] = useDeleteEmergencyEvidenceMutation();
+  const [deleteContact] = useDeleteEmergencyContactMutation();
+  const [contactDialog, setContactDialog] = useState<{
+    open: boolean;
+    contact: EmergencyContact | null;
+  }>({ open: false, contact: null });
 
   const [planDialog, setPlanDialog] = useState<{
     open: boolean;
@@ -131,9 +163,11 @@ export function TenantEmergencyPage() {
     brigadeId: string;
     member: EmergencyMember | null;
   }>({ open: false, brigadeId: '', member: null });
+  const [openBrigadeId, setOpenBrigadeId] = useState<string | null>(null);
   const [drillDialog, setDrillDialog] = useState<{
     open: boolean;
     drill: EmergencyDrill | null;
+    initialType?: EmergencyDrillType;
   }>({ open: false, drill: null });
   const [evidenceDialog, setEvidenceDialog] =
     useState<EvidenceDialogState>(EMPTY_EVIDENCE);
@@ -152,6 +186,27 @@ export function TenantEmergencyPage() {
   const drills = data?.drills ?? [];
   const evidence = data?.evidence ?? [];
   const summary = data?.summary;
+  const contacts = contactsData?.items ?? [];
+  const equipment = equipmentData?.items ?? [];
+  const emergencyEquipment = equipment.filter((item) =>
+    /extintor|botiqu|camilla|gabinete|hidrante|derrame|kit|especial|detector|dea|desfibrilador/i.test(
+      `${item.name} ${item.category ?? ''}`,
+    ),
+  );
+  const countEquipment = (pattern: RegExp) =>
+    emergencyEquipment.filter((item) =>
+      pattern.test(`${item.name} ${item.category ?? ''}`),
+    ).length;
+  const executedSimulacros = drills.filter(
+    (drill) =>
+      drill.drill_type === 'simulacro' && drill.status === 'executed',
+  ).length;
+  const plannedSimulacros = drills.filter(
+    (drill) => drill.drill_type === 'simulacro' && drill.status === 'planned',
+  ).length;
+  const realEmergencies = drills.filter(
+    (drill) => drill.drill_type === 'emergencia_real',
+  ).length;
 
   function evidenceFor(target: {
     planId?: string;
@@ -172,7 +227,7 @@ export function TenantEmergencyPage() {
 
   async function handleDeleteMember(member: EmergencyMember) {
     if (
-      !window.confirm(
+      !await confirmAction(
         `¿Retirar a ${member.employee_name} de la brigada ${member.brigade_name}?`,
       )
     ) {
@@ -190,8 +245,24 @@ export function TenantEmergencyPage() {
     }
   }
 
-  async function handleDeleteEvidence(id: string) {
-    if (!window.confirm('¿Eliminar esta evidencia?')) return;
+  async function handleDeleteContact(contact: EmergencyContact) {
+    if (
+      !(await confirmAction(
+        `¿Eliminar la línea de emergencia "${contact.name}"?`,
+      ))
+    ) {
+      return;
+    }
+    setError(null);
+    try {
+      await deleteContact(contact.id).unwrap();
+      setSuccess('Línea de emergencia eliminada.');
+    } catch (err) {
+      setError(queryErrorMessage(err, 'No se pudo eliminar la línea.'));
+    }
+  }
+
+  async function handleDeleteEvidence(id: string) {    if (!await confirmAction('¿Eliminar esta evidencia?')) return;
     setError(null);
     try {
       await deleteEvidence(id).unwrap();
@@ -231,27 +302,58 @@ export function TenantEmergencyPage() {
           </p>
         </div>
         <div className="row-actions">
-          <button
-            type="button"
-            className="button button--ghost"
-            onClick={() => setBrigadeDialog({ open: true, brigade: null })}
+          <Link
+            to="/app/sst?seccion=ciclo"
+            className="button button--ghost button--small"
           >
-            Nueva brigada
-          </button>
-          <button
-            type="button"
-            className="button button--ghost"
-            onClick={() => setDrillDialog({ open: true, drill: null })}
-          >
-            Registrar simulacro
-          </button>
-          <button
-            type="button"
-            className="button button--primary"
-            onClick={() => setPlanDialog({ open: true, plan: null })}
-          >
-            Nuevo plan
-          </button>
+            Volver al Ciclo SG-SST
+          </Link>
+          {canManage && (
+            <>
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() =>
+                  setBrigadeDialog({ open: true, brigade: null })
+                }
+              >
+                Nueva brigada
+              </button>
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() =>
+                  setDrillDialog({
+                    open: true,
+                    drill: null,
+                    initialType: 'simulacro',
+                  })
+                }
+              >
+                Registrar simulacro
+              </button>
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() =>
+                  setDrillDialog({
+                    open: true,
+                    drill: null,
+                    initialType: 'emergencia_real',
+                  })
+                }
+              >
+                Registrar evento real
+              </button>
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={() => setPlanDialog({ open: true, plan: null })}
+              >
+                Nuevo plan
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -299,10 +401,15 @@ export function TenantEmergencyPage() {
         </article>
         <article className="stat-card stat-card--accent">
           <span className="stat-label">Simulacros ejecutados</span>
-          <strong className="stat-value">{summary?.executed_drills ?? 0}</strong>
+          <strong className="stat-value">{executedSimulacros}</strong>
           <span className="stat-hint">
-            {summary?.planned_drills ?? 0} programados
+            {plannedSimulacros} simulacro(s) programado(s)
           </span>
+        </article>
+        <article className="stat-card stat-card--module">
+          <span className="stat-label">Emergencias reales</span>
+          <strong className="stat-value">{realEmergencies}</strong>
+          <span className="stat-hint">Eventos ocurridos y documentados</span>
         </article>
       </div>
 
@@ -459,59 +566,75 @@ export function TenantEmergencyPage() {
                     </p>
                   </div>
                   <div className="row-actions">
+                    <span className={statusBadge(brigade.status)}>
+                      {brigade.status === 'active'
+                        ? 'Activa'
+                        : brigade.status === 'inactive'
+                          ? 'Inactiva'
+                          : 'Borrador'}
+                    </span>
                     <button
                       type="button"
-                      className="button button--ghost button--small"
+                      className="button button--primary button--small"
+                      aria-expanded={openBrigadeId === brigade.id}
                       onClick={() =>
-                        setBrigadeDialog({ open: true, brigade })
-                      }
-                    >
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--ghost button--small"
-                      onClick={() =>
-                        openEvidence(
-                          'brigade',
-                          brigade.id,
-                          'brigade_act',
-                          `Acta de conformación · ${brigade.name}`,
-                          brigade.site_name,
+                        setOpenBrigadeId((current) =>
+                          current === brigade.id ? null : brigade.id,
                         )
                       }
                     >
-                      Acta
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--ghost button--small"
-                      onClick={() =>
-                        setMemberDialog({
-                          open: true,
-                          brigadeId: brigade.id,
-                          member: null,
-                        })
-                      }
-                    >
-                      Agregar integrante
+                      {openBrigadeId === brigade.id
+                        ? 'Cerrar brigada'
+                        : 'Abrir brigada'}
                     </button>
                   </div>
                 </div>
-                <div className="row-actions" style={{ marginBottom: 8 }}>
-                  <span className={statusBadge(brigade.status)}>
-                    {brigade.status === 'active'
-                      ? 'Activa'
-                      : brigade.status === 'inactive'
-                        ? 'Inactiva'
-                        : 'Borrador'}
-                  </span>
-                  {brigade.formed_at && (
-                    <span className="table-secondary">
-                      Conformada el {formatDate(brigade.formed_at)}
-                    </span>
-                  )}
-                </div>
+                {openBrigadeId === brigade.id && (
+                  <>
+                    <div className="row-actions" style={{ marginBottom: 8 }}>
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        onClick={() =>
+                          setBrigadeDialog({ open: true, brigade })
+                        }
+                      >
+                        Editar brigada
+                      </button>
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        onClick={() =>
+                          openEvidence(
+                            'brigade',
+                            brigade.id,
+                            'brigade_act',
+                            `Acta de conformación · ${brigade.name}`,
+                            brigade.site_name,
+                          )
+                        }
+                      >
+                        Acta de conformación
+                      </button>
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        onClick={() =>
+                          setMemberDialog({
+                            open: true,
+                            brigadeId: brigade.id,
+                            member: null,
+                          })
+                        }
+                      >
+                        Agregar integrante
+                      </button>
+                      {brigade.formed_at && (
+                        <span className="table-secondary">
+                          Conformada el {formatDate(brigade.formed_at)}
+                        </span>
+                      )}
+                    </div>
                 {acts.length > 0 && (
                   <div style={{ marginBottom: 8 }}>
                     {acts.map((file) => (
@@ -640,6 +763,8 @@ export function TenantEmergencyPage() {
                     </tbody>
                   </table>
                 </div>
+                  </>
+                )}
               </div>
             );
           })}
@@ -815,6 +940,190 @@ export function TenantEmergencyPage() {
         </div>
       )}
 
+      <div className="form-section" id="recursos-emergencia">
+        <div className="form-section-heading">
+          <h3>Recursos y líneas para atender la emergencia</h3>
+          <p>
+            Extintores, botiquines, camillas, gabinetes, kits de derrames,
+            equipos especiales y teléfonos de emergencia en un solo lugar.
+          </p>
+        </div>
+        <div className="stats-grid" style={{ paddingBottom: 12 }}>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Extintores</span>
+            <strong className="stat-value">
+              {countEquipment(/extintor/i)}
+            </strong>
+            <Link
+              to="/app/sst/inspecciones?type=extintores"
+              className="button button--ghost button--small"
+            >
+              Inspeccionar
+            </Link>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Botiquines</span>
+            <strong className="stat-value">
+              {countEquipment(/botiqu/i)}
+            </strong>
+            <Link
+              to="/app/sst/inspecciones?type=botiquines"
+              className="button button--ghost button--small"
+            >
+              Inspeccionar
+            </Link>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Camillas</span>
+            <strong className="stat-value">
+              {countEquipment(/camilla/i)}
+            </strong>
+            <Link
+              to="/app/sst/inspecciones?type=camillas"
+              className="button button--ghost button--small"
+            >
+              Inspeccionar
+            </Link>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Gabinetes e hidrantes</span>
+            <strong className="stat-value">
+              {countEquipment(/gabinete|hidrante|manguera/i)}
+            </strong>
+            <Link
+              to="/app/sst/inspecciones?type=gabinetes"
+              className="button button--ghost button--small"
+            >
+              Inspeccionar
+            </Link>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Kits de derrames</span>
+            <strong className="stat-value">
+              {countEquipment(/derrame|kit/i)}
+            </strong>
+            <Link
+              to="/app/sst/inspecciones?type=derrames"
+              className="button button--ghost button--small"
+            >
+              Inspeccionar
+            </Link>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Equipos especiales</span>
+            <strong className="stat-value">
+              {countEquipment(/especial|detector|dea|desfibrilador/i)}
+            </strong>
+            <Link
+              to="/app/sst/inspecciones?type=especiales"
+              className="button button--ghost button--small"
+            >
+              Inspeccionar
+            </Link>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Líneas registradas</span>
+            <strong className="stat-value">{contacts.length}</strong>
+            {canManage && (
+              <button
+                type="button"
+                className="button button--primary button--small"
+                onClick={() =>
+                  setContactDialog({ open: true, contact: null })
+                }
+              >
+                Agregar línea
+              </button>
+            )}
+          </article>
+        </div>
+
+        <EquipmentExpirationsPanel canManage={canManage} />
+
+        {contacts.length === 0 ? (
+          <p className="table-secondary">
+            Aún no hay líneas de emergencia. Agrega ARL, EPS, ambulancia,
+            bomberos, policía y contactos internos.
+          </p>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Tipo</th>
+                  <th>Nombre</th>
+                  <th>Sede</th>
+                  <th>Teléfono</th>
+                  <th>Disponibilidad</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {contacts.map((contact) => (
+                  <tr key={contact.id}>
+                    <td>
+                      <span className="badge badge--sst">
+                        {CONTACT_TYPE_LABELS[contact.contact_type] ??
+                          contact.contact_type}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="table-primary">{contact.name}</div>
+                      {contact.notes && (
+                        <div className="table-secondary">{contact.notes}</div>
+                      )}
+                    </td>
+                    <td>{contact.site_name ?? 'Toda la empresa'}</td>
+                    <td>
+                      <a href={`tel:${contact.phone.replace(/\s+/g, '')}`}>
+                        {contact.phone}
+                      </a>
+                    </td>
+                    <td>
+                      {contact.available_24h ? '24 horas' : 'Horario laboral'}
+                    </td>
+                    <td>
+                      {canManage && (
+                        <div className="row-actions">
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() =>
+                              setContactDialog({ open: true, contact })
+                            }
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => void handleDeleteContact(contact)}
+                          >
+                            Eliminar
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <EmergencyContactDialog
+        key={contactDialog.contact?.id ?? (contactDialog.open ? 'new' : 'closed')}
+        open={contactDialog.open}
+        contact={contactDialog.contact}
+        sites={sites}
+        onClose={() => setContactDialog({ open: false, contact: null })}
+        onSaved={(message) => {
+          setSuccess(message);
+          setContactDialog({ open: false, contact: null });
+        }}
+      />
+
       <EmergencyPlanDialog
         open={planDialog.open}
         plan={planDialog.plan}
@@ -852,6 +1161,7 @@ export function TenantEmergencyPage() {
       <EmergencyDrillDialog
         open={drillDialog.open}
         drill={drillDialog.drill}
+        initialType={drillDialog.initialType}
         sites={sites}
         plans={plans}
         brigades={brigades}

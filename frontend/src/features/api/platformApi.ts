@@ -1,5 +1,10 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { apiUrl, supabase } from '../../lib/supabase';
+import type {
+  ComplianceTemplate,
+  ComplianceTemplateInput,
+  ComplianceTemplateUpdateInput,
+} from './tenantApi';
 
 export interface Plan {
   code: string;
@@ -49,6 +54,7 @@ export interface TenantListItem {
   billing_cycle: string | null;
   contracted_users: number | null;
   site_count: number;
+  pesv_enabled: boolean;
 }
 
 export interface TenantListResponse {
@@ -117,6 +123,7 @@ export interface CreateTenantInput {
     password: string;
   };
   activate?: boolean;
+  enable_pesv?: boolean;
 }
 
 export interface TenantAdmin {
@@ -188,7 +195,7 @@ export const platformApi = createApi({
       return headers;
     },
   }),
-  tagTypes: ['Tenants', 'Plans'],
+  tagTypes: ['Tenants', 'Plans', 'ComplianceTemplates'],
   endpoints: (builder) => ({
     getTenants: builder.query<TenantListResponse, TenantListArgs | void>({
       query: (args) => ({
@@ -302,6 +309,53 @@ export const platformApi = createApi({
       }),
       invalidatesTags: ['Tenants'],
     }),
+    getTenantFeatures: builder.query<
+      { items: Array<{ feature_code: string; enabled: boolean; enabled_at: string | null }> },
+      string
+    >({
+      query: (tenantId) => `/v1/platform/tenants/${tenantId}/features`,
+      providesTags: ['Tenants'],
+    }),
+    setTenantFeature: builder.mutation<
+      { feature_code: string; enabled: boolean; enabled_at: string | null },
+      { tenantId: string; feature: 'pesv'; enabled: boolean }
+    >({
+      query: ({ tenantId, feature, enabled }) => ({
+        url: `/v1/platform/tenants/${tenantId}/features/${feature}`,
+        method: 'PUT',
+        body: { enabled },
+      }),
+      invalidatesTags: ['Tenants'],
+    }),
+    getComplianceTemplates: builder.query<
+      { items: ComplianceTemplate[] },
+      void
+    >({
+      query: () => '/v1/platform/compliance/templates',
+      providesTags: ['ComplianceTemplates'],
+    }),
+    createComplianceTemplate: builder.mutation<
+      ComplianceTemplate,
+      ComplianceTemplateInput
+    >({
+      query: (body) => ({
+        url: '/v1/platform/compliance/templates',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['ComplianceTemplates'],
+    }),
+    updateComplianceTemplate: builder.mutation<
+      ComplianceTemplate,
+      { id: string; body: ComplianceTemplateUpdateInput }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/platform/compliance/templates/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['ComplianceTemplates'],
+    }),
   }),
 });
 
@@ -316,4 +370,9 @@ export const {
   useSetAdminPasswordMutation,
   useUpdateSubscriptionMutation,
   useUpdateTenantMutation,
+  useGetTenantFeaturesQuery,
+  useSetTenantFeatureMutation,
+  useGetComplianceTemplatesQuery,
+  useCreateComplianceTemplateMutation,
+  useUpdateComplianceTemplateMutation,
 } = platformApi;

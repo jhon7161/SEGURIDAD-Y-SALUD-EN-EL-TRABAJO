@@ -13,6 +13,7 @@ export interface FreshAuthContext {
   tenant_wide: boolean;
   employee_id: string | null;
   can_review_requests: boolean;
+  enabled_features: string[];
 }
 
 interface ContextRow {
@@ -108,6 +109,13 @@ export async function getFreshAuthContext(
         'SELECT app.can_review_employee_requests() AS allowed',
       );
 
+      const featuresResult = await client.query<{ features: string[] | null }>(
+        `SELECT COALESCE(array_agg(feature_code ORDER BY feature_code), ARRAY[]::text[]) AS features
+           FROM core.tenant_features
+          WHERE tenant_id = $1 AND enabled = true`,
+        [input.tenantId],
+      );
+
       return {
         membership_id: context.membership_id,
         roles: normalizeArray(context.roles),
@@ -116,6 +124,7 @@ export async function getFreshAuthContext(
         tenant_wide: Boolean(context.tenant_wide),
         employee_id: employeeResult.rows[0]?.id ?? null,
         can_review_requests: Boolean(reviewResult.rows[0]?.allowed),
+        enabled_features: normalizeArray(featuresResult.rows[0]?.features ?? []),
       };
     });
   } catch {

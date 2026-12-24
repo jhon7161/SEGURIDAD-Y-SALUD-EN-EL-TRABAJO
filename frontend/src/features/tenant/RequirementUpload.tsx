@@ -16,6 +16,8 @@ interface RequirementUploadProps {
   disabled?: boolean;
 }
 
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
+
 export function RequirementUpload({
   requirement,
   employeeId,
@@ -85,7 +87,7 @@ export function RequirementUpload({
     }
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = TODAY_ISO;
 
   return (
     <div className="requirement-upload">

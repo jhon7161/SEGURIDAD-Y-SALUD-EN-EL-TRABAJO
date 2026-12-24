@@ -1,8 +1,9 @@
+import { confirmAction } from '../../lib/confirm';
 import { useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import {
   useAcceptPayrollSettlementMutation,
   useGetEmployeeSettlementQuery,
@@ -22,6 +23,8 @@ const STATUS_LABELS: Record<string, string> = {
   worked: 'Trabajado',
   incapacidad: 'Incapacidad',
   licencia: 'Licencia',
+  soat: 'Caso SOAT',
+  calamidad: 'Calamidad',
   vacaciones: 'Vacaciones',
   permiso: 'Permiso',
   canceled: 'Cancelado',
@@ -91,7 +94,7 @@ export function EmployeeSettlementDialog({
   async function handleAccept() {
     if (!data) return;
     if (
-      !window.confirm(
+      !await confirmAction(
         `¿Aceptar la liquidación de ${title} para ${formatMonth(data.month)}?`,
       )
     ) {
@@ -113,7 +116,7 @@ export function EmployeeSettlementDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       onClose={onClose}
       wide
@@ -549,6 +552,6 @@ export function EmployeeSettlementDialog({
           </div>
         </div>
       )}
-    </Modal>
+    </FullScreenView>
   );
 }

@@ -1,5 +1,6 @@
+import { notifyAction } from '../../../lib/confirm';
 import { useState } from 'react';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { Alert } from '../../../components/Alert';
 import { queryErrorMessage } from '../../../lib/api';
 import {
@@ -18,6 +19,8 @@ import {
   statusLabelEs,
   textValue,
 } from './standardUi';
+import { StandardPayloadView } from './StandardPayloadView';
+import { buildPayloadFields } from './standardPayloadDisplay';
 import { workspaceStatusClass } from './useStandardRecordForm';
 
 interface StandardMinistryPackageProps {
@@ -48,11 +51,37 @@ export function StandardMinistryPackage({
     record?.summary ||
     'Sin responsable registrado';
   const override = record?.manual_override && record.override_status;
+  const RECORD_STATUS_LABELS: Record<string, string> = {
+    draft: 'Borrador',
+    in_progress: 'En progreso',
+    complete: 'Completo',
+    verified: 'Verificado',
+  };
+  const recordFields = buildPayloadFields(
+    record?.payload ?? {},
+    source.field_schema,
+  );
+  const recordRows =
+    recordFields.length > 0
+      ? recordFields
+          .map(
+            (field) => `
+              <tr>
+                <th>${escapeHtml(field.label)}</th>
+                <td>${escapeHtml(
+                  field.kind === 'file'
+                    ? 'Archivo cargado'
+                    : field.displayValue,
+                )}</td>
+              </tr>`,
+          )
+          .join('')
+      : '<tr><td colspan="2">Sin datos del registro.</td></tr>';
 
   function handlePrint() {
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      window.alert('Permite las ventanas emergentes para imprimir el paquete.');
+      void notifyAction('Permite las ventanas emergentes para imprimir el paquete.');
       return;
     }
     const evidenceRows =
@@ -92,12 +121,13 @@ export function StandardMinistryPackage({
               (entry) => `
                 <tr>
                   <td>${escapeHtml(formatDateTime(entry.created_at))}</td>
-                  <td>${escapeHtml(entry.status)}</td>
+                  <td>${escapeHtml(RECORD_STATUS_LABELS[entry.status] ?? entry.status)}</td>
+                  <td>${escapeHtml(entry.changed_by_name ?? 'Sistema')}</td>
                   <td>${escapeHtml(entry.summary ?? 'Sin resumen')}</td>
                 </tr>`,
             )
             .join('')
-        : '<tr><td colspan="3">Sin cambios registrados.</td></tr>';
+        : '<tr><td colspan="4">Sin cambios registrados.</td></tr>';
     const warnings = [
       current.evidence.length === 0
         ? 'No hay evidencias firmadas cargadas.'
@@ -147,7 +177,7 @@ export function StandardMinistryPackage({
     <div><strong>Responsable:</strong> ${escapeHtml(responsible)}</div>
     <div><strong>Fecha compromiso:</strong> ${escapeHtml(formatDate(record?.due_date ?? assessment?.due_date))}</div>
     <div><strong>Última actualización:</strong> ${escapeHtml(formatDateTime(record?.updated_at))}</div>
-    <div><strong>Estado del registro:</strong> ${escapeHtml(record?.status ?? 'sin registro')}</div>
+    <div><strong>Estado del registro:</strong> ${escapeHtml(RECORD_STATUS_LABELS[record?.status ?? ''] ?? record?.status ?? 'sin registro')}</div>
   </div>
   <h2>Evidencias firmadas</h2>
   <table>
@@ -161,13 +191,13 @@ export function StandardMinistryPackage({
   </table>
   <h2>Trazabilidad</h2>
   <table>
-    <thead><tr><th>Fecha y hora</th><th>Estado</th><th>Resumen</th></tr></thead>
+    <thead><tr><th>Fecha y hora</th><th>Estado</th><th>Usuario</th><th>Resumen</th></tr></thead>
     <tbody>${historyRows}</tbody>
   </table>
   <h2>Advertencias</h2>
   ${warnings.length > 0 ? warnings.map((warning) => `<div class="warning">${escapeHtml(warning)}</div>`).join('') : '<p>Sin advertencias.</p>'}
   <h2>Datos del registro</h2>
-  <pre>${escapeHtml(JSON.stringify(record?.payload ?? {}, null, 2))}</pre>
+  <table><tbody>${recordRows}</tbody></table>
 </body>
 </html>`);
     printWindow.document.close();
@@ -200,7 +230,7 @@ export function StandardMinistryPackage({
         </div>
       </section>
 
-      <Modal
+      <FullScreenView
         open={open}
         wide
         title={`Paquete Ministerio · ${workspace.standard.code}`}
@@ -263,6 +293,14 @@ export function StandardMinistryPackage({
               de presentarlo.
             </Alert>
           )}
+
+          <div className="standard-package__record">
+            <h4>Datos del registro</h4>
+            <StandardPayloadView
+              payload={record?.payload ?? {}}
+              fieldSchema={source.field_schema}
+            />
+          </div>
 
           <div className="table-wrap" tabIndex={0}>
             <table className="data-table">
@@ -348,13 +386,14 @@ export function StandardMinistryPackage({
                 <tr>
                   <th>Fecha</th>
                   <th>Estado</th>
+                  <th>Usuario</th>
                   <th>Resumen</th>
                 </tr>
               </thead>
               <tbody>
                 {current.history.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="table-empty">
+                    <td colSpan={4} className="table-empty">
                       Sin trazabilidad registrada.
                     </td>
                   </tr>
@@ -362,7 +401,10 @@ export function StandardMinistryPackage({
                 {current.history.map((entry) => (
                   <tr key={entry.id}>
                     <td>{formatDateTime(entry.created_at)}</td>
-                    <td>{entry.status}</td>
+                    <td>
+                      {RECORD_STATUS_LABELS[entry.status] ?? entry.status}
+                    </td>
+                    <td>{entry.changed_by_name ?? 'Sistema'}</td>
                     <td>{entry.summary ?? 'Sin resumen'}</td>
                   </tr>
                 ))}
@@ -386,7 +428,7 @@ export function StandardMinistryPackage({
             Imprimir / guardar PDF
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
     </>
   );
 }

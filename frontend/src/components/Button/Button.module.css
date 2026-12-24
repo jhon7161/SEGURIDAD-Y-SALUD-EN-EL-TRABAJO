@@ -1,0 +1,361 @@
+/**
+ * Button Component Styles
+ * WCAG AA Compliant - Modern Design Tokens Applied
+ * 
+ * Accessibility features:
+ * - Minimum 44x44px touch target (WCAG 2.5.5)
+ * - Focus indicators with 3:1 contrast ratio
+ * - Visible disabled state
+ * - Respects prefers-reduced-motion
+ * - Color contrast ratios ≥ 4.5:1 for normal text
+ */
+
+.button {
+  /* Layout and structure */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-sm);
+  border: none;
+  border-radius: var(--component-border-radius);
+  font-weight: var(--font-weight-medium);
+  font-family: var(--font-family-sans);
+  letter-spacing: var(--letter-spacing-wide);
+  cursor: pointer;
+  
+  /* Touch target - minimum 44x44px */
+  min-height: 44px;
+  min-width: 44px;
+  
+  /* Animations - smooth transitions */
+  transition: all 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  
+  /* Remove default button styling */
+  padding: 0;
+  margin: 0;
+  
+  /* Text rendering */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ========================================================================= */
+/* SIZE VARIANTS                                                            */
+/* ========================================================================= */
+
+/**
+ * Small button - 36px height
+ * Compact button for auxiliary actions
+ * Touch target: 36x44px minimum (meets 44px width minimum)
+ */
+.button.small {
+  height: 36px;
+  padding: 0 var(--spacing-md);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  font-weight: var(--font-weight-medium);
+  border-radius: var(--component-border-radius-sm);
+}
+
+/**
+ * Medium button - 44px height (default)
+ * Standard button for primary and secondary actions
+ * Touch target: 44x44px minimum (meets WCAG 2.5.5)
+ */
+.button.medium {
+  height: 44px;
+  padding: 0 var(--spacing-lg);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  font-weight: var(--font-weight-medium);
+}
+
+/**
+ * Large button - 52px height
+ * Prominent button for primary call-to-action
+ * Touch target: 52x52px minimum
+ */
+.button.large {
+  height: 52px;
+  padding: 0 var(--spacing-xl);
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-lg);
+  font-weight: var(--font-weight-semibold);
+  border-radius: var(--component-border-radius-lg);
+}
+
+/* ========================================================================= */
+/* SOLID VARIANT (Primary)                                                 */
+/* ========================================================================= */
+
+/**
+ * Solid variant - filled background
+ * Primary action button with full color background
+ * Contrast ratio: 7:1+ (exceeds WCAG AAA)
+ */
+.button.solid {
+  background-color: var(--color-primary-600);
+  color: var(--color-text-inverse);
+  border: 2px solid var(--color-primary-600);
+  box-shadow: var(--shadow-sm);
+}
+
+.button.solid:hover:not(:disabled) {
+  background-color: var(--color-primary-700);
+  border-color: var(--color-primary-700);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.button.solid:active:not(:disabled) {
+  background-color: var(--color-primary-800);
+  border-color: var(--color-primary-800);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(0);
+}
+
+.button.solid:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
+}
+
+/* ========================================================================= */
+/* OUTLINE VARIANT (Secondary)                                             */
+/* ========================================================================= */
+
+/**
+ * Outline variant - border only
+ * Secondary action button with transparent background
+ * Contrast ratio: 4.5:1 (meets WCAG AA)
+ */
+.button.outline {
+  background-color: transparent;
+  color: var(--color-primary-600);
+  border: 2px solid var(--color-border-strong);
+}
+
+.button.outline:hover:not(:disabled) {
+  background-color: var(--color-primary-50);
+  border-color: var(--color-primary-600);
+  color: var(--color-primary-700);
+  box-shadow: var(--shadow-sm);
+}
+
+.button.outline:active:not(:disabled) {
+  background-color: var(--color-primary-100);
+  border-color: var(--color-primary-700);
+  color: var(--color-primary-800);
+}
+
+.button.outline:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
+}
+
+/* ========================================================================= */
+/* GHOST VARIANT (Tertiary)                                                */
+/* ========================================================================= */
+
+/**
+ * Ghost variant - minimal styling
+ * Tertiary action button, text-only appearance
+ * Contrast ratio: 4.5:1 (meets WCAG AA)
+ */
+.button.ghost {
+  background-color: transparent;
+  color: var(--color-primary-600);
+  border: 2px solid transparent;
+}
+
+.button.ghost:hover:not(:disabled) {
+  background-color: var(--color-primary-50);
+  color: var(--color-primary-700);
+}
+
+.button.ghost:active:not(:disabled) {
+  background-color: var(--color-primary-100);
+  color: var(--color-primary-800);
+}
+
+.button.ghost:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
+}
+
+/* ========================================================================= */
+/* DANGER VARIANT (Destructive)                                            */
+/* ========================================================================= */
+
+/**
+ * Danger variant - destructive action
+ * Red color for destructive actions (delete, remove, etc.)
+ * Contrast ratio: 6:1+ (exceeds WCAG AA)
+ */
+.button.danger {
+  background-color: var(--color-danger-600);
+  color: var(--color-text-inverse);
+  border: 2px solid var(--color-danger-600);
+  box-shadow: var(--shadow-sm);
+}
+
+.button.danger:hover:not(:disabled) {
+  background-color: var(--color-danger-700);
+  border-color: var(--color-danger-700);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.button.danger:active:not(:disabled) {
+  background-color: var(--color-danger-800);
+  border-color: var(--color-danger-800);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(0);
+}
+
+.button.danger:focus-visible {
+  outline: 3px solid var(--color-danger-300);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
+}
+
+/* ========================================================================= */
+/* DISABLED STATE                                                          */
+/* ========================================================================= */
+
+/**
+ * Disabled state - non-interactive
+ * Contrast ratio: 3:1 (meets WCAG AA for UI components)
+ * Uses opacity to indicate disabled state
+ */
+.button:disabled,
+.button.disabled {
+  background-color: var(--color-surface-disabled);
+  color: var(--color-text-disabled);
+  border-color: var(--color-border-medium);
+  cursor: not-allowed;
+  opacity: 0.6;
+  box-shadow: none;
+  transform: none;
+}
+
+/* ========================================================================= */
+/* LOADING STATE                                                           */
+/* ========================================================================= */
+
+/**
+ * Loading state - indicates async operation in progress
+ * Shows spinner and disables interaction
+ */
+.button.loading {
+  pointer-events: none;
+  position: relative;
+}
+
+.button.loading .spinner {
+  /* Spinner animation */
+  animation: spin 0.8s linear infinite;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  border-top-color: transparent;
+  border-right-color: transparent;
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ========================================================================= */
+/* FULL WIDTH STATE                                                        */
+/* ========================================================================= */
+
+/**
+ * Full width variant
+ * Stretches button to fill container width
+ */
+.button.fullWidth {
+  width: 100%;
+}
+
+/* ========================================================================= */
+/* ICON STYLING                                                            */
+/* ========================================================================= */
+
+.button .icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 1em;
+}
+
+/**
+ * Icon positioning - right
+ * Reverses flex direction to place icon on right
+ */
+.button.iconRight {
+  flex-direction: row-reverse;
+}
+
+/* ========================================================================= */
+/* TEXT CONTENT                                                            */
+/* ========================================================================= */
+
+.button .text {
+  display: inline-block;
+  flex-grow: 1;
+  text-align: center;
+}
+
+/* ========================================================================= */
+/* ACCESSIBILITY - REDUCED MOTION                                         */
+/* ========================================================================= */
+
+/**
+ * Respects user's motion preferences
+ * Removes transitions and animations for users with vestibular disorders
+ */
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+
+  .button:hover:not(:disabled) {
+    transform: none;
+  }
+
+  .button:active:not(:disabled) {
+    transform: none;
+  }
+
+  .button.loading .spinner {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+/* ========================================================================= */
+/* HIGH CONTRAST MODE SUPPORT                                             */
+/* ========================================================================= */
+
+/**
+ * Ensures visibility in high contrast mode
+ * Adds border when forced-colors is active
+ */
+@media (forced-colors: active) {
+  .button {
+    border: 2px solid currentColor;
+  }
+
+  .button:focus-visible {
+    outline: 3px solid currentColor;
+  }
+}

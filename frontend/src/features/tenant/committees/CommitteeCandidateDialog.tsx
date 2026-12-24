@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Alert } from '../../../components/Alert';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../lib/api';
 import {
   useCreateCommitteeCandidateMutation,
@@ -108,7 +108,7 @@ export function CommitteeCandidateDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={isManager ? 'Agregar candidato' : 'Postularme al comité'}
       eyebrow={committee.short_label}
@@ -229,6 +229,6 @@ export function CommitteeCandidateDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

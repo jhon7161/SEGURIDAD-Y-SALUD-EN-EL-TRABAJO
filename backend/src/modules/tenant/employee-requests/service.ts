@@ -80,6 +80,8 @@ const REQUEST_TYPE_LABELS: Record<EmployeeRequestType, string> = {
   licencia: 'Licencia',
   permiso: 'Permiso',
   vacaciones: 'Vacaciones',
+  soat: 'Caso SOAT',
+  calamidad: 'Calamidad',
   otro: 'Novedad',
 };
 
@@ -505,6 +507,13 @@ export async function reviewEmployeeRequest(
             paymentRule === 'license_unpaid'
               ? 'license_unpaid'
               : 'license_100';
+        } else if (
+          current.request_type === 'soat' ||
+          current.request_type === 'calamidad'
+        ) {
+          // El registro alimenta turnos e indicadores. El pago se define en
+          // nómina según el caso, sin una regla automática.
+          paymentRule = null;
         } else {
           paymentRule = 'license_100';
         }
@@ -512,13 +521,16 @@ export async function reviewEmployeeRequest(
           (rule) => rule.from_day === 1,
         );
         const paymentPercentage =
-          paymentRule === 'license_unpaid'
-            ? 0
-            : paymentRule === 'eps_66' || paymentRule === 'eps_50'
-              ? (firstIncapacityRule?.percentage ?? settings.eps_incapacity_pct)
-              : paymentRule === 'arl_100'
-                ? settings.arl_pct
-                : settings.license_pct;
+          paymentRule === null
+            ? null
+            : paymentRule === 'license_unpaid'
+              ? 0
+              : paymentRule === 'eps_66' || paymentRule === 'eps_50'
+                ? (firstIncapacityRule?.percentage ??
+                  settings.eps_incapacity_pct)
+                : paymentRule === 'arl_100'
+                  ? settings.arl_pct
+                  : settings.license_pct;
         const incapacityOrigin =
           paymentRule === 'arl_100'
             ? 'arl'

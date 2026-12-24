@@ -4,8 +4,8 @@ import { env } from '../config/env.js';
 /**
  * Cliente de Supabase con la SERVICE ROLE KEY (privilegios de administrador).
  * Solo se usa del lado del servidor, NUNCA se expone al frontend.
- * Permite operar la Auth admin API (invitar usuarios, generar enlaces de
- * recuperación) y así enviar correos con la plantilla de Supabase.
+ * Permite operar la Auth admin API (crear usuarios, asignar contraseñas y
+ * restablecer accesos).
  *
  * Si no está configurada SUPABASE_SERVICE_ROLE_KEY, getSupabaseAdmin() retorna
  * null y el envío se omite (best-effort) sin romper la creación de empresas.

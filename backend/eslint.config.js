@@ -17,4 +17,21 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ['**/*.mjs'],
+    languageOptions: {
+      globals: {
+        console: 'readonly',
+        crypto: 'readonly',
+      },
+    },
+  },
+  {
+    // Seeders de demo ejecutados con tsx: no forman parte del build y operan
+    // sobre datos dinámicos de Supabase.
+    files: ['scripts/**/*.ts'],
+    rules: {
+      '@typescript-eslint/ban-ts-comment': 'off',
+    },
+  },
 );

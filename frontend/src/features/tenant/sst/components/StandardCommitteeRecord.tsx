@@ -7,6 +7,12 @@ import {
   type CommitteeType,
   type SstMatrixRow,
 } from '../../../api/tenantApi';
+import { CommitteeProcessPanel } from '../../committees/CommitteeProcessPanel';
+import {
+  committeeMemberOrigin,
+  committeeStatusLabel,
+  formatCommitteeDateRange,
+} from '../../committees/committeeProcess';
 import { StandardMatrixRecord } from '../StandardMatrixRecord';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import type { StandardMatrixTemplate } from '../standardMatrixTemplates';
@@ -27,13 +33,35 @@ function roleLabel(member: {
   return `${member.party === 'employer' ? 'Empleador' : 'Trabajadores'} · ${seat}`;
 }
 
-function CommitteeSummary({ committee }: { committee: Committee }) {
-  const employer = committee.members.filter(
-    (member) => member.party === 'employer',
-  );
-  const workers = committee.members.filter(
-    (member) => member.party === 'worker',
-  );
+function partyLabel(party: string): string {
+  return party === 'employer' ? 'Empleador' : 'Trabajadores';
+}
+
+function roleShortLabel(member: {
+  role: string;
+}): string {
+  if (member.role === 'president') return 'Presidente';
+  if (member.role === 'secretary') return 'Secretario';
+  return 'Integrante';
+}
+
+function CommitteeSummary({
+  committee,
+  year,
+}: {
+  committee: Committee;
+  year: number;
+}) {
+  const members = [...committee.members].sort((a, b) => {
+    if (a.party !== b.party) return a.party === 'employer' ? -1 : 1;
+    if (a.seat !== b.seat) return a.seat === 'principal' ? -1 : 1;
+    const roleOrder: Record<string, number> = {
+      president: 0,
+      secretary: 1,
+      member: 2,
+    };
+    return (roleOrder[a.role] ?? 2) - (roleOrder[b.role] ?? 2);
+  });
   return (
     <div className="committee-standard-summary">
       <div className="committee-standard-summary__head">
@@ -41,47 +69,74 @@ function CommitteeSummary({ committee }: { committee: Committee }) {
           <span className="stat-label">Comité vigente</span>
           <strong>{committee.type_label}</strong>
           <span className="table-secondary">
-            {committee.period_start} — {committee.period_end} ·{' '}
-            {committee.status}
+            {formatCommitteeDateRange(committee.period_start, committee.period_end)} ·{' '}
+            {committeeStatusLabel(committee.status)}
           </span>
         </div>
-        <Link to="/app/sst/personas/comites" className="button button--ghost button--small">
-          Abrir comités y elecciones
-        </Link>
+        <div className="row-actions">
+          <Link to={`/app/comites?year=${year}&vista=conformacion`} className="button button--ghost button--small" title="Gestionar conformación, elecciones y actualizaciones del comité">
+            Gestionar comité
+          </Link>
+        </div>
       </div>
-      <div className="committee-standard-summary__parties">
-        <section>
-          <h4>Representantes del empleador</h4>
-          {employer.length === 0 && (
-            <p className="table-secondary">Sin integrantes registrados.</p>
-          )}
-          <ul>
-            {employer.map((member) => (
-              <li key={member.id}>
-                <strong>{member.employee_name}</strong>
-                <span>
-                  {roleLabel(member)} · {member.position_name ?? 'Sin cargo'}
-                </span>
-              </li>
+      <div className="table-wrap committee-standard-summary__table">
+        <table className="data-table data-table--wide">
+          <thead>
+            <tr>
+              <th>Parte</th>
+              <th>Integrante</th>
+              <th>Documento</th>
+              <th>Cargo</th>
+              <th>Rol</th>
+              <th>Tipo</th>
+              <th>Origen</th>
+            </tr>
+          </thead>
+          <tbody>
+            {members.length === 0 && (
+              <tr>
+                <td colSpan={7} className="table-empty">
+                  Sin integrantes registrados.
+                </td>
+              </tr>
+            )}
+            {members.map((member) => (
+              <tr key={member.id}>
+                <td>
+                  <span
+                    className={`badge ${
+                      member.party === 'employer'
+                        ? 'badge--sst'
+                        : 'badge--self-compliant'
+                    }`}
+                  >
+                    {partyLabel(member.party)}
+                  </span>
+                </td>
+                <td>
+                  <div className="table-primary">{member.employee_name}</div>
+                </td>
+                <td>{member.document_number || '—'}</td>
+                <td>{member.position_name ?? 'Sin cargo'}</td>
+                <td>{roleShortLabel(member)}</td>
+                <td>
+                  <span
+                    className={`badge ${
+                      member.seat === 'alternate'
+                        ? 'badge--self-partial'
+                        : 'badge--none'
+                    }`}
+                  >
+                    {member.seat === 'alternate' ? 'Suplente' : 'Principal'}
+                  </span>
+                </td>
+                <td className="table-secondary">
+                  {committeeMemberOrigin(committee, member)}
+                </td>
+              </tr>
             ))}
-          </ul>
-        </section>
-        <section>
-          <h4>Representantes de los trabajadores</h4>
-          {workers.length === 0 && (
-            <p className="table-secondary">Sin integrantes registrados.</p>
-          )}
-          <ul>
-            {workers.map((member) => (
-              <li key={member.id}>
-                <strong>{member.employee_name}</strong>
-                <span>
-                  {roleLabel(member)} · {member.position_name ?? 'Sin cargo'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+          </tbody>
+        </table>
       </div>
       {committee.acts.length > 0 && (
         <div className="committee-standard-summary__acts">
@@ -187,14 +242,26 @@ export function StandardCommitteeRecord({
     );
   } else if (!committee) {
     headerContent = (
-      <Alert tone="info">
-        Aún no hay un comité conformado para este año.{' '}
-        <Link to="/app/sst/personas/comites">Crea o conforma el comité</Link> y sus
-        integrantes aparecerán aquí automáticamente.
-      </Alert>
+      <CommitteeProcessPanel
+        committee={null}
+        type={committeeType}
+        year={workspace.year}
+        seats={data?.seats[committeeType] ?? null}
+      />
     );
   } else {
-    headerContent = <CommitteeSummary committee={committee} />;
+    headerContent = (
+      <>
+        <CommitteeSummary committee={committee} year={workspace.year} />
+        <CommitteeProcessPanel
+          committee={committee}
+          type={committeeType}
+          year={workspace.year}
+          seats={data?.seats[committeeType] ?? null}
+          showManageLink={false}
+        />
+      </>
+    );
   }
 
   return (

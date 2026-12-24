@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import {
   useUpdateSelectionInterviewMutation,
@@ -76,7 +76,7 @@ export function InterviewResultDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Marcar entrevista como realizada"
       eyebrow={
@@ -182,6 +182,6 @@ export function InterviewResultDialog({
           </div>
         </form>
       )}
-    </Modal>
+    </FullScreenView>
   );
 }

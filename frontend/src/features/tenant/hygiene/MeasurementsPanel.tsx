@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { queryErrorMessage } from '../../../lib/api';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { Alert } from '../../../components/Alert';
 import { OpenFileButton } from '../OpenFileButton';
 import {
@@ -57,11 +57,14 @@ function emptyForm() {
   };
 }
 
+const CURRENT_YEAR = new Date().getFullYear();
+const EMPTY_LIST: never[] = [];
+
 export function MeasurementsPanel({
   canManage,
   enabledFactors,
 }: MeasurementsPanelProps) {
-  const currentYear = new Date().getFullYear();
+  const currentYear = CURRENT_YEAR;
   const [areaFilter, setAreaFilter] = useState('');
   const [factorFilter, setFactorFilter] = useState('');
   const [yearFilter, setYearFilter] = useState('');
@@ -91,7 +94,7 @@ export function MeasurementsPanel({
     useCreateHygieneMeasurementMutation();
   const [createUploadUrl] = useCreateUploadUrlMutation();
 
-  const measurements = measurementsData?.items ?? [];
+  const measurements = measurementsData?.items ?? EMPTY_LIST;
   const areas = areasData?.items ?? [];
   const factorOptions = FACTOR_OPTIONS.filter((factor) =>
     enabledFactors.includes(factor),
@@ -419,7 +422,7 @@ export function MeasurementsPanel({
         </table>
       </div>
 
-      <Modal
+      <FullScreenView
         open={open}
         title="Nueva medición higiénica"
         eyebrow="SST · Higiene ocupacional"
@@ -679,7 +682,7 @@ export function MeasurementsPanel({
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
     </div>
   );
 }

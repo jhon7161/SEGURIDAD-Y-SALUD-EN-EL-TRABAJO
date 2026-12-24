@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import {
   useCreateEmployeeRequestMutation,
@@ -20,6 +20,8 @@ const REQUEST_TYPES: EmployeeRequestType[] = [
   'licencia',
   'permiso',
   'vacaciones',
+  'soat',
+  'calamidad',
   'otro',
 ];
 
@@ -132,7 +134,7 @@ export function EmployeeRequestDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Reportar una novedad"
       eyebrow="Novedades"
@@ -155,8 +157,8 @@ export function EmployeeRequestDialog({
           <div className="form-section-heading">
             <h3>Detalle de la novedad</h3>
             <p>
-              Registra incapacidades, licencias, permisos o vacaciones. La fecha
-              de inicio es obligatoria.
+              Registra incapacidades, licencias, permisos, vacaciones, casos
+              SOAT o calamidad. La fecha de inicio es obligatoria.
             </p>
           </div>
 
@@ -267,6 +269,6 @@ export function EmployeeRequestDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

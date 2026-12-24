@@ -7,6 +7,7 @@ import {
   useGetEmoRecommendationsQuery,
   type EmoExam,
 } from '../../../api/tenantApi';
+import { StandardRecordMeta } from '../StandardRecordMeta';
 import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { useStandardRecordForm } from '../useStandardRecordForm';
@@ -25,6 +26,8 @@ function monthLabel(key: string): string {
   }).format(new Date(year, (month ?? 1) - 1, 1));
 }
 
+const CURRENT_YEAR = new Date().getFullYear();
+
 export function Standard314Exams({
   workspace,
   canManage,
@@ -35,7 +38,7 @@ export function Standard314Exams({
   const { data: recommendationsData } = useGetEmoRecommendationsQuery({
     status: 'active',
   });
-  const [yearFilter, setYearFilter] = useState(String(new Date().getFullYear()));
+  const [yearFilter, setYearFilter] = useState(String(CURRENT_YEAR));
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const canEdit = canManage && workspace.can_edit;
@@ -110,8 +113,10 @@ export function Standard314Exams({
       await form.saveRecord({
         payload: {
           ...form.payload,
-          exam_year: Number(yearFilter) || new Date().getFullYear(),
-          workers_evaluated: new Set(filtered.map((exam) => exam.employee_id)).size,
+          exam_year: Number(yearFilter) || CURRENT_YEAR,
+          workers_evaluated: new Set(
+            filtered.map((exam) => exam.employee_id ?? exam.candidate_id),
+          ).size,
           aptitude_results: summary,
           next_exams: nextExams
             .map(
@@ -135,6 +140,12 @@ export function Standard314Exams({
 
   return (
     <>
+      <StandardRecordMeta
+        form={form}
+        canEdit={canEdit}
+        showSummary={false}
+      />
+
       <section
         className="form-section standard-panel"
         aria-labelledby="standard-314-title"
@@ -310,6 +321,7 @@ export function Standard314Exams({
                 type="button"
                 className="button button--ghost"
                 disabled={form.saving}
+                data-standard-save="primary"
                 onClick={() => void save(false)}
               >
                 Guardar avance
@@ -318,6 +330,7 @@ export function Standard314Exams({
                 type="button"
                 className="button button--primary"
                 disabled={form.saving}
+                data-standard-save="complete"
                 onClick={() => void save(true)}
               >
                 Guardar como completo

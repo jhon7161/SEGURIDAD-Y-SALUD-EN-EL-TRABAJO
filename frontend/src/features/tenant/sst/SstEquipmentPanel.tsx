@@ -1,10 +1,20 @@
-import { useMemo, useState } from 'react';
+import { confirmAction } from '../../../lib/confirm';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../lib/api';
 import { formatDateOnly } from '../../../lib/format';
 import { OpenFileButton } from '../OpenFileButton';
+import { BotiquinDialog } from './BotiquinDialog';
+import {
+  EmergencyResourceDialog,
+  type EmergencyResourceKind,
+} from './EmergencyResourceDialog';
+import { EquipmentExpirationsPanel } from './EquipmentExpirationsPanel';
+import { EquipmentItemsPanel } from './EquipmentItemsPanel';
+import { supportsEquipmentItems } from './equipmentCategories';
 import {
   useCreateSstEquipmentEventMutation,
   useCreateSstEquipmentMutation,
@@ -79,6 +89,28 @@ function isOverdue(value: string | null): boolean {
   return Boolean(value && value < todayLocal());
 }
 
+interface EquipmentDetails {
+  extinguisher_type?: string;
+  capacity_kg?: string;
+  recharge_date?: string;
+  hydrostatic_test_date?: string;
+  collar_shape?: string;
+  collar_color?: string;
+  cabinet_type?: string;
+  pipe_gauge?: string;
+  water_points?: string;
+  has_axe?: boolean;
+  hose_length_m?: string;
+  hose_diameter?: string;
+  last_review_date?: string;
+  next_review_date?: string;
+  stretcher_type?: string;
+  has_spider?: boolean;
+  has_cervical_collar?: boolean;
+  has_limb_immobilizers?: boolean;
+  has_straps?: boolean;
+}
+
 interface EquipmentDraft {
   name: string;
   code: string;
@@ -96,6 +128,7 @@ interface EquipmentDraft {
   riskFactors: SstEquipmentRiskFactor[];
   otherRisks: string;
   notes: string;
+  details: EquipmentDetails;
   technicalSheet: File | null;
   technicalSheetPath: string;
   technicalSheetName: string;
@@ -115,7 +148,323 @@ interface EventDraft {
   toSiteId: string;
   toAreaId: string;
   evidence: File | null;
+  checklist: Record<string, string>;
 }
+
+const BOTIQUIN_CHECKLIST = [
+  'Stock completo según dotación',
+  'Medicamentos e insumos vigentes',
+  'Material estéril y curaciones completas',
+  'Aseo, humedad y temperatura adecuados',
+  'Acceso libre y señalización visible',
+];
+
+const EXTINTOR_CHECKLIST = [
+  'Presión dentro del rango',
+  'Precinto y pasador en su lugar',
+  'Manguera y boquilla sin obstrucciones',
+  'Cilindro sin golpes, corrosión o fugas',
+  'Acceso libre y señalización visible',
+  'Recarga y prueba hidrostática vigentes',
+];
+
+const GABINETE_CHECKLIST = [
+  'Acceso libre y señalización visible',
+  'Manguera extendida, seca y sin fugas',
+  'Boquilla y acople completos',
+  'Válvula opera sin dificultad',
+  'Gabinete limpio y sin obstrucciones',
+  'Hacha y elementos de dotación completos',
+  'Puntos de agua y calibre de tubos según diseño',
+  'Manguera con prueba hidrostática vigente',
+];
+
+const CAMILLA_CHECKLIST = [
+  'Estructura, ruedas y seguros en buen estado',
+  'Araña y correas de sujeción completas',
+  'Collarín cervical e inmovilizadores de extremidades',
+  'Limpieza y desinfección',
+  'Acceso libre y señalización visible',
+];
+
+const DERRAME_CHECKLIST = [
+  'Kit completo según dotación',
+  'Absorbentes y paños vigentes',
+  'Guantes, gafas y bolsas de residuos',
+  'Señalización y ficha de sustancias',
+  'Contenido con fecha de vencimiento vigente',
+];
+
+const ESPECIAL_CHECKLIST = [
+  'Indicador de estado o señalización funcional',
+  'Batería o fuente de energía vigente',
+  'Accesorios y consumibles completos',
+  'Prueba de funcionamiento registrada',
+  'Acceso libre y ubicación visible',
+];
+
+const GENERIC_INSPECTION_CHECKLIST = [
+  'Estado general del equipo',
+  'Acceso libre y señalización visible',
+  'Protecciones y partes móviles',
+  'Fugas, ruidos o vibraciones anormales',
+  'Documentación o mantenimiento vigente',
+];
+
+function checklistForEquipment(equipment?: SstEquipment): string[] {
+  const value = `${equipment?.name ?? ''} ${equipment?.category ?? ''}`.toLowerCase();
+  if (value.includes('botiqu')) return BOTIQUIN_CHECKLIST;
+  if (value.includes('extintor')) return EXTINTOR_CHECKLIST;
+  if (
+    value.includes('gabinete') ||
+    value.includes('hidrante') ||
+    value.includes('manguera')
+  ) {
+    return GABINETE_CHECKLIST;
+  }
+  if (value.includes('camilla')) return CAMILLA_CHECKLIST;
+  if (value.includes('derrame') || value.includes('kit')) {
+    return DERRAME_CHECKLIST;
+  }
+  if (
+    value.includes('especial') ||
+    value.includes('detector') ||
+    value.includes('dea') ||
+    value.includes('desfibrilador')
+  ) {
+    return ESPECIAL_CHECKLIST;
+  }
+  return GENERIC_INSPECTION_CHECKLIST;
+}
+
+function oneMonthFromToday(): string {
+  const date = new Date(`${todayLocal()}T12:00:00`);
+  date.setMonth(date.getMonth() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+const EMPTY_DETAILS: EquipmentDetails = {};
+
+function textValue(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number'
+    ? String(value)
+    : '';
+}
+
+function boolValue(value: unknown): boolean {
+  return value === true || value === 'true';
+}
+
+function detailsFromRecord(
+  value: Record<string, unknown> | null | undefined,
+): EquipmentDetails {
+  const source = value ?? {};
+  return {
+    extinguisher_type: textValue(source.extinguisher_type),
+    capacity_kg: textValue(source.capacity_kg),
+    recharge_date: textValue(source.recharge_date),
+    hydrostatic_test_date: textValue(source.hydrostatic_test_date),
+    collar_shape: textValue(source.collar_shape),
+    collar_color: textValue(source.collar_color),
+    cabinet_type: textValue(source.cabinet_type),
+    pipe_gauge: textValue(source.pipe_gauge),
+    water_points: textValue(source.water_points),
+    has_axe: boolValue(source.has_axe),
+    hose_length_m: textValue(source.hose_length_m),
+    hose_diameter: textValue(source.hose_diameter),
+    last_review_date: textValue(source.last_review_date),
+    next_review_date: textValue(source.next_review_date),
+    stretcher_type: textValue(source.stretcher_type),
+    has_spider: boolValue(source.has_spider),
+    has_cervical_collar: boolValue(source.has_cervical_collar),
+    has_limb_immobilizers: boolValue(source.has_limb_immobilizers),
+    has_straps: boolValue(source.has_straps),
+  };
+}
+
+function detailsPayload(
+  details: EquipmentDetails,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(details).filter(([, value]) => {
+      if (typeof value === 'boolean') return true;
+      return typeof value === 'string' && value.trim().length > 0;
+    }),
+  );
+}
+
+function categoryKind(
+  category: string | null | undefined,
+):
+  | 'extintor'
+  | 'gabinete'
+  | 'camilla'
+  | 'botiquin'
+  | 'derrame'
+  | 'especial'
+  | 'otro' {
+  const value = (category ?? '').toLowerCase();
+  if (value.includes('extintor')) return 'extintor';
+  if (value.includes('gabinete') || value.includes('hidrante')) {
+    return 'gabinete';
+  }
+  if (
+    value.includes('detector') ||
+    value.includes('dea') ||
+    value.includes('desfibrilador') ||
+    value.includes('especial')
+  ) {
+    return 'especial';
+  }
+  if (value.includes('camilla')) return 'camilla';
+  if (value.includes('derrame')) return 'derrame';
+  if (value.includes('botiqu')) return 'botiquin';
+  return 'otro';
+}
+
+function entityLabel(category: string | null | undefined): string {
+  switch (categoryKind(category)) {
+    case 'extintor':
+      return 'extintor';
+    case 'gabinete':
+      return 'gabinete';
+    case 'camilla':
+      return 'camilla';
+    case 'botiquin':
+      return 'botiquín';
+    case 'derrame':
+      return 'kit de derrames';
+    case 'especial':
+      return 'equipo especial';
+    default:
+      return 'equipo';
+  }
+}
+
+function entityPlural(category: string | null | undefined): string {
+  switch (categoryKind(category)) {
+    case 'extintor':
+      return 'extintores';
+    case 'gabinete':
+      return 'gabinetes';
+    case 'camilla':
+      return 'camillas';
+    case 'botiquin':
+      return 'botiquines';
+    case 'derrame':
+      return 'kits de derrames';
+    case 'especial':
+      return 'equipos especiales';
+    default:
+      return 'equipos';
+  }
+}
+
+function specialTypeLabel(value: unknown): string {
+  switch (textValue(value)) {
+    case 'detector_humo':
+      return 'Detector de humo';
+    case 'dea':
+      return 'DEA / desfibrilador';
+    default:
+      return 'Otro equipo especial';
+  }
+}
+
+function fiveYearsAfter(value: string): string {
+  if (!value) return '';
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return '';
+  date.setUTCFullYear(date.getUTCFullYear() + 5);
+  return date.toISOString().slice(0, 10);
+}
+
+function oneYearAfter(value: string): string {
+  if (!value) return '';
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return '';
+  date.setUTCFullYear(date.getUTCFullYear() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+const COLLAR_COLOR_VALUES: Record<string, string> = {
+  rojo: '#dc2626',
+  amarillo: '#facc15',
+  verde: '#16a34a',
+  blanco: '#f8fafc',
+  azul: '#2563eb',
+  naranja: '#f97316',
+  negro: '#111827',
+};
+
+function collarColorValue(color?: string): string {
+  return COLLAR_COLOR_VALUES[(color ?? '').trim().toLowerCase()] ?? '#94a3b8';
+}
+
+function collarShapeStyle(shape?: string): CSSProperties {
+  switch ((shape ?? '').trim().toLowerCase()) {
+    case 'cuadrado':
+      return { borderRadius: 4 };
+    case 'rectangular':
+      return { borderRadius: 4, width: 28, height: 16 };
+    case 'hexagonal':
+      return {
+        borderRadius: 0,
+        clipPath: 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)',
+      };
+    case 'triangular':
+      return {
+        borderRadius: 0,
+        clipPath: 'polygon(50% 0, 100% 100%, 0 100%)',
+      };
+    case 'estrella':
+      return {
+        borderRadius: 0,
+        clipPath:
+          'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
+      };
+    case 'otro':
+      return {
+        borderRadius: 0,
+        clipPath: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)',
+      };
+    case 'circular':
+    default:
+      return { borderRadius: '50%' };
+  }
+}
+
+function CollarBadge({ shape, color }: { shape?: string; color?: string }) {
+  const label = `${shape || 'Sin forma'} · ${color || 'Sin color'}`;
+  return (
+    <span className="collar-chip">
+      <span
+        className="collar-shape"
+        style={{
+          background: collarColorValue(color),
+          ...collarShapeStyle(shape),
+        }}
+        aria-hidden="true"
+      />
+      <strong>{label}</strong>
+    </span>
+  );
+}
+
+const EQUIPMENT_CATEGORIES = [
+  'Extintor',
+  'Botiquín',
+  'Kit de derrames',
+  'Gabinete',
+  'Hidrante',
+  'Camilla',
+  'Equipo especial',
+  'Detector de humo',
+  'DEA',
+  'Maquinaria',
+  'Herramienta',
+  'Instalación',
+];
 
 function emptyEquipmentDraft(): EquipmentDraft {
   return {
@@ -135,6 +484,7 @@ function emptyEquipmentDraft(): EquipmentDraft {
     riskFactors: [],
     otherRisks: '',
     notes: '',
+    details: { ...EMPTY_DETAILS },
     technicalSheet: null,
     technicalSheetPath: '',
     technicalSheetName: '',
@@ -148,7 +498,7 @@ function emptyEventDraft(
   return {
     kind,
     eventDate: todayLocal(),
-    nextDate: '',
+    nextDate: kind === 'inspection' ? oneMonthFromToday() : '',
     result: kind === 'inspection' ? 'ok' : '',
     inspectorName: '',
     provider: '',
@@ -159,6 +509,12 @@ function emptyEventDraft(
     toSiteId: equipment?.site_id ?? '',
     toAreaId: equipment?.area_id ?? '',
     evidence: null,
+    checklist:
+      kind === 'inspection'
+        ? Object.fromEntries(
+            checklistForEquipment(equipment).map((item) => [item, 'ok']),
+          )
+        : {},
   };
 }
 
@@ -183,17 +539,36 @@ function equipmentToDraft(equipment: SstEquipment): EquipmentDraft {
     riskFactors: equipment.risk_factors ?? [],
     otherRisks: equipment.other_risks ?? '',
     notes: equipment.notes ?? '',
+    details: detailsFromRecord(equipment.details),
     technicalSheet: null,
     technicalSheetPath: equipment.technical_sheet_path ?? '',
     technicalSheetName: equipment.technical_sheet_name ?? '',
   };
 }
 
+const EMPTY_LIST: never[] = [];
+
+interface SstEquipmentPanelProps {
+  canManage: boolean;
+  title?: string;
+  description?: string;
+  categoryFilter?: string[];
+  defaultCategory?: string;
+  focusEquipmentId?: string;
+  showExpirations?: boolean;
+  showEppLink?: boolean;
+}
+
 export function SstEquipmentPanel({
   canManage,
-}: {
-  canManage: boolean;
-}) {
+  title = 'Equipos, inspecciones y mantenimiento',
+  description = 'Crea equipos o instalaciones, asígnalos a una sede o área, registra su ficha técnica, riesgos de vibración, iluminación, radiación, temperatura y otros. Las inspecciones y mantenimientos registrados aquí se agregan automáticamente a las matrices 4.2.4 y 4.2.5.',
+  categoryFilter,
+  defaultCategory,
+  focusEquipmentId,
+  showExpirations = true,
+  showEppLink = true,
+}: SstEquipmentPanelProps) {
   const { data, isLoading, isError, error } = useGetSstEquipmentQuery({});
   const { data: eventsData } = useGetSstEquipmentEventsQuery({});
   const { data: sitesData } = useGetTenantSitesQuery();
@@ -215,6 +590,14 @@ export function SstEquipmentPanel({
   const [equipmentModalOpen, setEquipmentModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<EquipmentDraft>(emptyEquipmentDraft);
+  const [botiquinOpen, setBotiquinOpen] = useState(false);
+  const [botiquinEditing, setBotiquinEditing] =
+    useState<SstEquipment | null>(null);
+  const [resourceOpen, setResourceOpen] = useState(false);
+  const [resourceKind, setResourceKind] =
+    useState<EmergencyResourceKind>('extintor');
+  const [resourceEditing, setResourceEditing] =
+    useState<SstEquipment | null>(null);
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [eventDraft, setEventDraft] = useState<EventDraft>(() =>
     emptyEventDraft('inspection'),
@@ -223,14 +606,25 @@ export function SstEquipmentPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const equipment = data?.items ?? [];
-  const events = eventsData?.items ?? [];
+  const equipment = data?.items ?? EMPTY_LIST;
+  const events = eventsData?.items ?? EMPTY_LIST;
   const sites = sitesData?.items ?? [];
-  const areas = areasData?.items ?? [];
+  const areas = areasData?.items ?? EMPTY_LIST;
+
+  const scope = useMemo(() => {
+    const patterns = (categoryFilter ?? [])
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean);
+    if (patterns.length === 0) return equipment;
+    return equipment.filter((item) => {
+      const haystack = `${item.name} ${item.category ?? ''}`.toLowerCase();
+      return patterns.some((pattern) => haystack.includes(pattern));
+    });
+  }, [categoryFilter, equipment]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return equipment.filter((item) => {
+    return scope.filter((item) => {
       if (statusFilter !== 'all' && item.status !== statusFilter) return false;
       if (!term) return true;
       return `${item.name} ${item.code ?? ''} ${item.serial_number ?? ''} ${
@@ -239,9 +633,27 @@ export function SstEquipmentPanel({
         .toLowerCase()
         .includes(term);
     });
-  }, [equipment, search, statusFilter]);
+  }, [scope, search, statusFilter]);
 
-  const selected = equipment.find((item) => item.id === selectedId) ?? null;
+  const selected = scope.find((item) => item.id === selectedId) ?? null;
+  const draftKind = categoryKind(draft.category);
+  const selectedKind = categoryKind(selected?.category);
+  const panelEntity = entityLabel(defaultCategory);
+  const panelEntityPlural = entityPlural(defaultCategory);
+  const panelKind = categoryKind(defaultCategory);
+  const isKitPanel = panelKind === 'botiquin' || panelKind === 'derrame';
+  const isSpecialPanel = panelKind === 'especial';
+  const focusedRef = useRef(false);
+
+  useEffect(() => {
+    if (focusedRef.current || !focusEquipmentId) return;
+    const item = equipment.find((candidate) => candidate.id === focusEquipmentId);
+    if (!item) return;
+    focusedRef.current = true;
+    setSelectedId(item.id);
+    openEvent('inspection', item);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [equipment, focusEquipmentId]);
   const selectedEvents = useMemo(
     () =>
       events
@@ -251,26 +663,26 @@ export function SstEquipmentPanel({
   );
 
   const summary = useMemo(() => {
-    const active = equipment.filter((item) => item.status === 'active').length;
-    const inMaintenance = equipment.filter(
+    const active = scope.filter((item) => item.status === 'active').length;
+    const inMaintenance = scope.filter(
       (item) => item.status === 'in_maintenance',
     ).length;
-    const retired = equipment.filter((item) => item.status === 'retired').length;
-    const overdueInspections = equipment.filter((item) =>
+    const retired = scope.filter((item) => item.status === 'retired').length;
+    const overdueInspections = scope.filter((item) =>
       isOverdue(item.next_inspection_at),
     ).length;
-    const overdueMaintenance = equipment.filter((item) =>
+    const overdueMaintenance = scope.filter((item) =>
       isOverdue(item.next_maintenance_at),
     ).length;
     return {
-      total: equipment.length,
+      total: scope.length,
       active,
       inMaintenance,
       retired,
       overdueInspections,
       overdueMaintenance,
     };
-  }, [equipment]);
+  }, [scope]);
 
   const formAreas = useMemo(
     () =>
@@ -278,6 +690,10 @@ export function SstEquipmentPanel({
         ? areas.filter((area) => area.site_id === draft.siteId)
         : areas,
     [areas, draft.siteId],
+  );
+  const kitItemTotal = scope.reduce(
+    (total, item) => total + (item.item_count ?? 0),
+    0,
   );
 
   const eventAreas = useMemo(
@@ -288,14 +704,58 @@ export function SstEquipmentPanel({
     [areas, eventDraft.toSiteId],
   );
 
+  function openResource(
+    kind: EmergencyResourceKind,
+    equipment: SstEquipment | null,
+  ) {
+    setResourceKind(kind);
+    setResourceEditing(equipment);
+    setResourceOpen(true);
+    setErrorMessage(null);
+  }
+
   function openCreate() {
+    const kind = categoryKind(defaultCategory);
+    if (kind === 'botiquin') {
+      setBotiquinEditing(null);
+      setBotiquinOpen(true);
+      setErrorMessage(null);
+      return;
+    }
+    if (
+      kind === 'extintor' ||
+      kind === 'gabinete' ||
+      kind === 'camilla' ||
+      kind === 'derrame' ||
+      kind === 'especial'
+    ) {
+      openResource(kind, null);
+      return;
+    }
     setEditingId(null);
-    setDraft(emptyEquipmentDraft());
+    setDraft({ ...emptyEquipmentDraft(), category: defaultCategory ?? '' });
     setEquipmentModalOpen(true);
     setErrorMessage(null);
   }
 
   function openEdit(item: SstEquipment) {
+    const kind = categoryKind(item.category);
+    if (kind === 'botiquin') {
+      setBotiquinEditing(item);
+      setBotiquinOpen(true);
+      setErrorMessage(null);
+      return;
+    }
+    if (
+      kind === 'extintor' ||
+      kind === 'gabinete' ||
+      kind === 'camilla' ||
+      kind === 'derrame' ||
+      kind === 'especial'
+    ) {
+      openResource(kind, item);
+      return;
+    }
     setEditingId(item.id);
     setDraft(equipmentToDraft(item));
     setEquipmentModalOpen(true);
@@ -342,6 +802,7 @@ export function SstEquipmentPanel({
         risk_factors: draft.riskFactors,
         other_risks: draft.otherRisks.trim() || null,
         notes: draft.notes.trim() || null,
+        details: detailsPayload(draft.details),
         technical_sheet_path: technicalSheetPath || null,
         technical_sheet_name: technicalSheetName || null,
       };
@@ -366,6 +827,25 @@ export function SstEquipmentPanel({
     if (!eventEquipmentId) return;
     setErrorMessage(null);
     setNotice(null);
+    const checklistItems = checklistForEquipment(
+      equipment.find((item) => item.id === eventEquipmentId),
+    );
+    const checklistEntries = checklistItems.map((item) => ({
+      item,
+      status: eventDraft.checklist[item] ?? 'ok',
+    }));
+    const hasFinding = checklistEntries.some(
+      (entry) => entry.status === 'finding',
+    );
+    const inspectionResult = hasFinding
+      ? eventDraft.result === 'critical'
+        ? 'critical'
+        : 'with_findings'
+      : eventDraft.result || 'ok';
+    if (eventDraft.kind === 'inspection' && hasFinding && !eventDraft.findings.trim()) {
+      setErrorMessage('Describe el hallazgo detectado en el checklist.');
+      return;
+    }
     if (eventDraft.kind === 'retirement' && !eventDraft.findings.trim()) {
       setErrorMessage('Escribe el motivo de la baja del equipo.');
       return;
@@ -392,9 +872,7 @@ export function SstEquipmentPanel({
           event_date: eventDraft.eventDate,
           next_date: eventDraft.nextDate || null,
           result:
-            eventDraft.kind === 'inspection'
-              ? eventDraft.result || 'ok'
-              : null,
+            eventDraft.kind === 'inspection' ? inspectionResult : null,
           inspector_name:
             eventDraft.kind === 'inspection'
               ? eventDraft.inspectorName.trim() || 'SST'
@@ -418,7 +896,9 @@ export function SstEquipmentPanel({
           metadata:
             eventDraft.kind === 'maintenance'
               ? { maintenance_type: eventDraft.maintenanceType }
-              : {},
+              : eventDraft.kind === 'inspection'
+                ? { checklist: checklistEntries }
+                : {},
         },
       }).unwrap();
       setNotice(
@@ -435,7 +915,7 @@ export function SstEquipmentPanel({
   }
 
   async function removeEvent(event: SstEquipmentEvent) {
-    if (!window.confirm(`¿Eliminar el ${EVENT_LABELS[event.kind].toLowerCase()} del ${formatDateOnly(event.event_date)}?`)) {
+    if (!await confirmAction(`¿Eliminar el ${EVENT_LABELS[event.kind].toLowerCase()} del ${formatDateOnly(event.event_date)}?`)) {
       return;
     }
     try {
@@ -455,13 +935,8 @@ export function SstEquipmentPanel({
     <section className="equipment-panel" aria-labelledby="equipment-panel-title">
       <div className="form-section-heading">
         <span className="module-chip">SST · Operación</span>
-        <h3 id="equipment-panel-title">Equipos, inspecciones y mantenimiento</h3>
-        <p>
-          Crea equipos o instalaciones, asígnalos a una sede o área, registra su
-          ficha técnica, riesgos de vibración, iluminación, radiación,
-          temperatura y otros. Las inspecciones y mantenimientos registrados
-          aquí se agregan automáticamente a las matrices 4.2.4 y 4.2.5.
-        </p>
+        <h3 id="equipment-panel-title">{title}</h3>
+        <p>{description}</p>
       </div>
 
       {notice && (
@@ -482,17 +957,25 @@ export function SstEquipmentPanel({
 
       <div className="equipment-panel__summary">
         <div>
-          <span className="stat-label">Equipos</span>
+          <span className="stat-label">
+            {isKitPanel
+              ? panelKind === 'derrame'
+                ? 'Kits de derrames'
+                : 'Botiquines'
+              : 'Equipos'}
+          </span>
           <strong>{summary.total}</strong>
         </div>
         <div>
           <span className="stat-label">Activos</span>
           <strong>{summary.active}</strong>
         </div>
-        <div>
-          <span className="stat-label">En mantenimiento</span>
-          <strong>{summary.inMaintenance}</strong>
-        </div>
+        {!isKitPanel && (
+          <div>
+            <span className="stat-label">En mantenimiento</span>
+            <strong>{summary.inMaintenance}</strong>
+          </div>
+        )}
         <div>
           <span className="stat-label">De baja</span>
           <strong>{summary.retired}</strong>
@@ -501,11 +984,27 @@ export function SstEquipmentPanel({
           <span className="stat-label">Inspecciones vencidas</span>
           <strong>{summary.overdueInspections}</strong>
         </div>
-        <div>
-          <span className="stat-label">Mantenimientos vencidos</span>
-          <strong>{summary.overdueMaintenance}</strong>
-        </div>
+        {isKitPanel ? (
+          <div>
+            <span className="stat-label">
+              Elementos en {panelKind === 'derrame' ? 'kits' : 'botiquines'}
+            </span>
+            <strong>{kitItemTotal}</strong>
+          </div>
+        ) : (
+          <div>
+            <span className="stat-label">Mantenimientos vencidos</span>
+            <strong>{summary.overdueMaintenance}</strong>
+          </div>
+        )}
       </div>
+
+      {showExpirations && (
+        <EquipmentExpirationsPanel
+          canManage={canManage}
+          defaultOpen={isKitPanel}
+        />
+      )}
 
       <div className="equipment-panel__actions">
         <div className="row-actions">
@@ -515,19 +1014,21 @@ export function SstEquipmentPanel({
               className="button button--primary"
               onClick={openCreate}
             >
-              + Nuevo equipo
+              + Nuevo {panelEntity}
             </button>
           )}
-          <Link
-            to="/app/sst/operacion/entrega-epp"
-            className="button button--ghost"
-          >
-            Entregar EPP desde el teléfono
-          </Link>
+          {showEppLink && (
+            <Link
+              to="/app/sst/operacion/epp?tab=deliver"
+              className="button button--ghost"
+            >
+              Entregar EPP
+            </Link>
+          )}
         </div>
         <div className="row-actions">
           <label className="field field--compact">
-            <span>Buscar equipo</span>
+            <span>Buscar {panelEntity}</span>
             <input
               className="input"
               type="search"
@@ -547,18 +1048,26 @@ export function SstEquipmentPanel({
             >
               <option value="all">Todos</option>
               <option value="active">Activo</option>
-              <option value="in_maintenance">En mantenimiento</option>
+              {!isKitPanel && (
+                <option value="in_maintenance">En mantenimiento</option>
+              )}
               <option value="retired">De baja</option>
             </select>
           </label>
         </div>
       </div>
 
-      {isLoading && <p className="table-secondary">Cargando equipos…</p>}
+      {isLoading && (
+        <p className="table-secondary">
+          {isKitPanel
+            ? `Cargando ${panelKind === 'derrame' ? 'kits' : 'botiquines'}…`
+            : 'Cargando equipos…'}
+        </p>
+      )}
       {!isLoading && filtered.length === 0 && (
         <Alert tone="info">
-          Aún no hay equipos registrados. Crea el primero para programar
-          inspecciones desde el teléfono.
+          Aún no hay {panelEntityPlural} registrados. Crea el primero para
+          programar inspecciones desde el teléfono.
         </Alert>
       )}
       {filtered.length > 0 && (
@@ -566,12 +1075,32 @@ export function SstEquipmentPanel({
           <table className="data-table data-table--wide">
             <thead>
               <tr>
-                <th>Equipo</th>
+                <th>
+                  {isKitPanel
+                    ? panelKind === 'derrame'
+                      ? 'Kit'
+                      : 'Botiquín'
+                    : 'Equipo'}
+                </th>
                 <th>Ubicación</th>
                 <th>Estado</th>
-                <th>Riesgos</th>
-                <th>Inspección</th>
-                <th>Mantenimiento</th>
+                {isKitPanel ? (
+                  <>
+                    <th>Contenido</th>
+                    <th>Próximo vencimiento</th>
+                  </>
+                ) : isSpecialPanel ? (
+                  <>
+                    <th>Vencimiento batería</th>
+                    <th>Próxima prueba</th>
+                  </>
+                ) : (
+                  <>
+                    <th>Riesgos</th>
+                    <th>Inspección</th>
+                    <th>Mantenimiento</th>
+                  </>
+                )}
                 <th>Acciones</th>
               </tr>
             </thead>
@@ -591,7 +1120,12 @@ export function SstEquipmentPanel({
                       <span className="table-secondary">
                         {item.code ? `${item.code} · ` : ''}
                         {item.category ?? 'Sin categoría'}
-                        {item.serial_number ? ` · ${item.serial_number}` : ''}
+                        {isSpecialPanel
+                          ? ` · ${specialTypeLabel(item.details?.special_type)}`
+                          : ''}
+                        {item.serial_number && !isKitPanel
+                          ? ` · ${item.serial_number}`
+                          : ''}
                       </span>
                     </button>
                   </td>
@@ -606,40 +1140,76 @@ export function SstEquipmentPanel({
                     <span className={`badge ${STATUS_CLASSES[item.status]}`}>
                       {STATUS_LABELS[item.status]}
                     </span>
-                    {item.risk_level && (
+                    {item.risk_level && !isKitPanel && !isSpecialPanel && (
                       <div className="table-secondary">
                         Riesgo {item.risk_level}
                       </div>
                     )}
                   </td>
-                  <td>
-                    <div className="equipment-risks">
-                      {item.risk_factors.length === 0 && (
-                        <span className="table-secondary">Sin riesgos</span>
-                      )}
-                      {item.risk_factors.map((risk) => (
-                        <span key={risk} className="badge badge--self-na">
-                          {riskLabel(risk)}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td>
-                    {item.last_inspection_at
-                      ? formatDateOnly(item.last_inspection_at)
-                      : 'Sin registro'}
-                    <div className={isOverdue(item.next_inspection_at) ? 'equipment-overdue' : 'table-secondary'}>
-                      Próxima: {item.next_inspection_at ?? 'sin programar'}
-                    </div>
-                  </td>
-                  <td>
-                    {item.last_maintenance_at
-                      ? formatDateOnly(item.last_maintenance_at)
-                      : 'Sin registro'}
-                    <div className={isOverdue(item.next_maintenance_at) ? 'equipment-overdue' : 'table-secondary'}>
-                      Próximo: {item.next_maintenance_at ?? 'sin programar'}
-                    </div>
-                  </td>
+                  {isKitPanel ? (
+                    <>
+                      <td>
+                        <strong>{item.item_count}</strong> elemento(s)
+                      </td>
+                      <td>
+                        {item.next_item_expiry ? (
+                          formatDateOnly(item.next_item_expiry)
+                        ) : (
+                          <span className="table-secondary">
+                            Sin vencimientos
+                          </span>
+                        )}
+                      </td>
+                    </>
+                  ) : isSpecialPanel ? (
+                    <>
+                      <td>
+                        {textValue(item.details?.battery_expiry)
+                          ? formatDateOnly(
+                              textValue(item.details?.battery_expiry),
+                            )
+                          : 'Sin registrar'}
+                      </td>
+                      <td>
+                        {textValue(item.details?.next_test_date)
+                          ? formatDateOnly(
+                              textValue(item.details?.next_test_date),
+                            )
+                          : 'Sin programar'}
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td>
+                        <div className="equipment-risks">
+                          {item.risk_factors.length === 0 && (
+                            <span className="table-secondary">Sin riesgos</span>
+                          )}
+                          {item.risk_factors.map((risk) => (
+                            <span key={risk} className="badge badge--self-na">
+                              {riskLabel(risk)}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td>
+                        {item.last_inspection_at
+                          ? formatDateOnly(item.last_inspection_at)
+                          : 'Sin registro'}
+                        <div className={isOverdue(item.next_inspection_at) ? 'equipment-overdue' : 'table-secondary'}>
+                          Próxima: {item.next_inspection_at ?? 'sin programar'}
+                        </div>
+                      </td>
+                      <td>
+                        {item.last_maintenance_at
+                          ? formatDateOnly(item.last_maintenance_at)
+                          : 'Sin registro'}
+                        <div className={isOverdue(item.next_maintenance_at) ? 'equipment-overdue' : 'table-secondary'}>
+                          Próximo: {item.next_maintenance_at ?? 'sin programar'}
+                        </div>
+                      </td>
+                    </>
+                  )}
                   <td>
                     <div className="row-actions">
                       <button
@@ -658,13 +1228,15 @@ export function SstEquipmentPanel({
                           >
                             Inspeccionar
                           </button>
-                          <button
-                            type="button"
-                            className="button button--ghost button--small"
-                            onClick={() => openEvent('maintenance', item)}
-                          >
-                            Mantenimiento
-                          </button>
+                          {!isKitPanel && !isSpecialPanel && (
+                            <button
+                              type="button"
+                              className="button button--ghost button--small"
+                              onClick={() => openEvent('maintenance', item)}
+                            >
+                              Mantenimiento
+                            </button>
+                          )}
                         </>
                       )}
                     </div>
@@ -697,13 +1269,17 @@ export function SstEquipmentPanel({
                   >
                     Nueva inspección
                   </button>
-                  <button
-                    type="button"
-                    className="button button--ghost button--small"
-                    onClick={() => openEvent('maintenance', selected)}
-                  >
-                    Nuevo mantenimiento
-                  </button>
+                  {selectedKind !== 'botiquin' &&
+                    selectedKind !== 'derrame' &&
+                    selectedKind !== 'especial' && (
+                    <button
+                      type="button"
+                      className="button button--ghost button--small"
+                      onClick={() => openEvent('maintenance', selected)}
+                    >
+                      Nuevo mantenimiento
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="button button--ghost button--small"
@@ -732,54 +1308,292 @@ export function SstEquipmentPanel({
             </div>
           </div>
 
-          <div className="equipment-detail__grid">
-            <div>
-              <span className="stat-label">Marca / modelo</span>
-              <strong>
-                {selected.brand ?? '—'} {selected.model ?? ''}
-              </strong>
+          {selectedKind === 'botiquin' || selectedKind === 'derrame' ? (
+            <div className="equipment-detail__specific">
+              <div>
+                <span className="stat-label">
+                  {selectedKind === 'derrame' ? 'Tipo de kit' : 'Tipo de botiquín'}
+                </span>
+                <strong>
+                  {textValue(selected.details?.kit_type) ||
+                    (selectedKind === 'derrame' ? 'Kit de derrames' : '—')}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Responsable</span>
+                <strong>
+                  {textValue(selected.details?.responsible) || '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Dotación</span>
+                <strong>{formatDateOnly(selected.acquisition_date)}</strong>
+              </div>
+              <div>
+                <span className="stat-label">Contenido</span>
+                <strong>{selected.item_count} elemento(s)</strong>
+              </div>
+              <div>
+                <span className="stat-label">Próximo vencimiento</span>
+                <strong>
+                  {selected.next_item_expiry
+                    ? formatDateOnly(selected.next_item_expiry)
+                    : 'Sin vencimientos'}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Ubicación específica</span>
+                <strong>{selected.location_detail ?? '—'}</strong>
+              </div>
             </div>
-            <div>
-              <span className="stat-label">Serial</span>
-              <strong>{selected.serial_number ?? '—'}</strong>
+          ) : (
+            <div className="equipment-detail__grid">
+              <div>
+                <span className="stat-label">Marca / modelo</span>
+                <strong>
+                  {selected.brand ?? '—'} {selected.model ?? ''}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Serial</span>
+                <strong>{selected.serial_number ?? '—'}</strong>
+              </div>
+              <div>
+                <span className="stat-label">Adquisición</span>
+                <strong>{formatDateOnly(selected.acquisition_date)}</strong>
+              </div>
+              <div>
+                <span className="stat-label">Vida útil</span>
+                <strong>
+                  {selected.useful_life_years
+                    ? `${selected.useful_life_years} años`
+                    : '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Nivel de riesgo</span>
+                <strong>{selected.risk_level ?? '—'}</strong>
+              </div>
+              <div>
+                <span className="stat-label">Ficha técnica</span>
+                {selected.technical_sheet_path ? (
+                  <OpenFileButton
+                    bucket="sst-evidence"
+                    path={selected.technical_sheet_path}
+                    label="Ver ficha técnica"
+                  />
+                ) : (
+                  <strong>Sin PDF</strong>
+                )}
+              </div>
             </div>
-            <div>
-              <span className="stat-label">Adquisición</span>
-              <strong>{formatDateOnly(selected.acquisition_date)}</strong>
-            </div>
-            <div>
-              <span className="stat-label">Vida útil</span>
-              <strong>
-                {selected.useful_life_years
-                  ? `${selected.useful_life_years} años`
-                  : '—'}
-              </strong>
-            </div>
-            <div>
-              <span className="stat-label">Nivel de riesgo</span>
-              <strong>{selected.risk_level ?? '—'}</strong>
-            </div>
-            <div>
-              <span className="stat-label">Ficha técnica</span>
-              {selected.technical_sheet_path ? (
-                <OpenFileButton
-                  bucket="sst-evidence"
-                  path={selected.technical_sheet_path}
-                  label="Ver ficha técnica"
-                />
-              ) : (
-                <strong>Sin PDF</strong>
-              )}
-            </div>
-          </div>
+          )}
 
-          <div className="equipment-detail__risks">
-            <strong>Riesgos asociados:</strong>{' '}
-            {selected.risk_factors.length > 0
-              ? selected.risk_factors.map(riskLabel).join(' · ')
-              : 'Sin riesgos registrados.'}
-            {selected.other_risks ? ` · ${selected.other_risks}` : ''}
-          </div>
+          {selectedKind === 'extintor' && (
+            <div className="equipment-detail__specific">
+              <div>
+                <span className="stat-label">Tipo / agente</span>
+                <strong>
+                  {textValue(selected.details?.extinguisher_type) || '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Capacidad</span>
+                <strong>{textValue(selected.details?.capacity_kg) || '—'}</strong>
+              </div>
+              <div>
+                <span className="stat-label">Última recarga</span>
+                <strong>
+                  {formatDateOnly(
+                    textValue(selected.details?.recharge_date) || null,
+                  )}
+                </strong>
+                <div className="table-secondary">
+                  Próxima: {formatDateOnly(
+                    oneYearAfter(
+                      textValue(selected.details?.recharge_date),
+                    ) || null,
+                  )}
+                </div>
+              </div>
+              <div>
+                <span className="stat-label">Prueba hidrostática</span>
+                <strong>
+                  {formatDateOnly(
+                    textValue(selected.details?.hydrostatic_test_date) || null,
+                  )}
+                </strong>
+                <div className="table-secondary">
+                  Próxima: {formatDateOnly(
+                    fiveYearsAfter(
+                      textValue(selected.details?.hydrostatic_test_date),
+                    ) || null,
+                  )}
+                </div>
+              </div>
+              <div>
+                <span className="stat-label">Collarín</span>
+                {textValue(selected.details?.collar_shape) ||
+                textValue(selected.details?.collar_color) ? (
+                  <CollarBadge
+                    shape={textValue(selected.details?.collar_shape)}
+                    color={textValue(selected.details?.collar_color)}
+                  />
+                ) : (
+                  <strong>—</strong>
+                )}
+              </div>
+            </div>
+          )}
+
+          {selectedKind === 'gabinete' && (
+            <div className="equipment-detail__specific">
+              <div>
+                <span className="stat-label">Tipo de gabinete</span>
+                <strong>
+                  {textValue(selected.details?.cabinet_type) || '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Calibre de tubos</span>
+                <strong>{textValue(selected.details?.pipe_gauge) || '—'}</strong>
+              </div>
+              <div>
+                <span className="stat-label">Puntos de agua</span>
+                <strong>
+                  {textValue(selected.details?.water_points) || '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Hacha</span>
+                <strong>{selected.details?.has_axe ? 'Sí' : 'No'}</strong>
+              </div>
+              <div>
+                <span className="stat-label">Manguera</span>
+                <strong>
+                  {textValue(selected.details?.hose_length_m)
+                    ? `${textValue(selected.details?.hose_length_m)} m`
+                    : '—'}
+                  {textValue(selected.details?.hose_diameter)
+                    ? ` · ${textValue(selected.details?.hose_diameter)}`
+                    : ''}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Revisión</span>
+                <strong>
+                  {formatDateOnly(
+                    textValue(selected.details?.last_review_date) || null,
+                  )}
+                </strong>
+                <div className="table-secondary">
+                  Próxima:{' '}
+                  {formatDateOnly(
+                    textValue(selected.details?.next_review_date) || null,
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {selectedKind === 'camilla' && (
+            <div className="equipment-detail__specific">
+              <div>
+                <span className="stat-label">Tipo de camilla</span>
+                <strong>
+                  {textValue(selected.details?.stretcher_type) || '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Araña</span>
+                <strong>{selected.details?.has_spider ? 'Sí' : 'No'}</strong>
+              </div>
+              <div>
+                <span className="stat-label">Inmovilizador cervical</span>
+                <strong>
+                  {selected.details?.has_cervical_collar ? 'Sí' : 'No'}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Inmovilizadores de extremidades</span>
+                <strong>
+                  {selected.details?.has_limb_immobilizers ? 'Sí' : 'No'}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Correas</span>
+                <strong>{selected.details?.has_straps ? 'Sí' : 'No'}</strong>
+              </div>
+            </div>
+          )}
+
+          {selectedKind === 'especial' && (
+            <div className="equipment-detail__specific">
+              <div>
+                <span className="stat-label">Tipo de equipo</span>
+                <strong>
+                  {textValue(selected.details?.special_type) === 'dea'
+                    ? 'DEA / desfibrilador'
+                    : textValue(selected.details?.special_type) ===
+                        'detector_humo'
+                      ? 'Detector de humo'
+                      : 'Otro equipo especial'}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Vencimiento batería</span>
+                <strong>
+                  {formatDateOnly(
+                    textValue(selected.details?.battery_expiry) || null,
+                  )}
+                </strong>
+              </div>
+              {textValue(selected.details?.special_type) === 'dea' && (
+                <div>
+                  <span className="stat-label">Vencimiento parches</span>
+                  <strong>
+                    {formatDateOnly(
+                      textValue(selected.details?.pad_expiry) || null,
+                    )}
+                  </strong>
+                </div>
+              )}
+              <div>
+                <span className="stat-label">Última prueba</span>
+                <strong>
+                  {formatDateOnly(
+                    textValue(selected.details?.last_test_date) || null,
+                  )}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Próxima prueba</span>
+                <strong>
+                  {formatDateOnly(
+                    textValue(selected.details?.next_test_date) || null,
+                  )}
+                </strong>
+              </div>
+              <div>
+                <span className="stat-label">Descripción / cobertura</span>
+                <strong>
+                  {textValue(selected.details?.description) || '—'}
+                </strong>
+              </div>
+            </div>
+          )}
+
+          {selectedKind !== 'botiquin' &&
+            selectedKind !== 'derrame' &&
+            selectedKind !== 'especial' && (
+            <div className="equipment-detail__risks">
+              <strong>Riesgos asociados:</strong>{' '}
+              {selected.risk_factors.length > 0
+                ? selected.risk_factors.map(riskLabel).join(' · ')
+                : 'Sin riesgos registrados.'}
+              {selected.other_risks ? ` · ${selected.other_risks}` : ''}
+            </div>
+          )}
           {selected.notes && (
             <p className="table-secondary">{selected.notes}</p>
           )}
@@ -788,11 +1602,18 @@ export function SstEquipmentPanel({
               Equipo dado de baja el {formatDateOnly(selected.retired_at)}.
               Motivo: {selected.retirement_reason ?? 'Sin motivo registrado'}.
               Puedes registrar la compra del reemplazo en{' '}
-              <Link to="/app/sst/cumplimiento/estandares/2.9.1?tab=registro">
+              <Link to="/app/sst?seccion=estandares&estandar=2.9.1&tab=registro">
                 Contratos y facturas 2.9.1
               </Link>
               .
             </Alert>
+          )}
+
+          {supportsEquipmentItems(selected.category) && (
+            <EquipmentItemsPanel
+              equipment={selected}
+              canManage={canManage}
+            />
           )}
 
           <div className="equipment-detail__events">
@@ -873,23 +1694,81 @@ export function SstEquipmentPanel({
         </div>
       )}
 
-      <Modal
+      {botiquinOpen && (
+        <BotiquinDialog
+          key={botiquinEditing?.id ?? 'new'}
+          equipment={botiquinEditing}
+          sites={sites}
+          areas={areas}
+          onClose={() => {
+            setBotiquinOpen(false);
+            setBotiquinEditing(null);
+          }}
+          onSaved={(id) => {
+            setSelectedId(id);
+            setNotice(
+              'Botiquín guardado. Administra su contenido y vencimientos desde la ficha.',
+            );
+          }}
+        />
+      )}
+
+      {resourceOpen && (
+        <EmergencyResourceDialog
+          key={`${resourceKind}-${resourceEditing?.id ?? 'new'}`}
+          kind={resourceKind}
+          equipment={resourceEditing}
+          sites={sites}
+          areas={areas}
+          onClose={() => {
+            setResourceOpen(false);
+            setResourceEditing(null);
+          }}
+          onSaved={(id) => {
+            setSelectedId(id);
+            setNotice('Recurso guardado. Administra su contenido desde la ficha.');
+          }}
+        />
+      )}
+
+      <FullScreenView
         open={equipmentModalOpen}
         wide
-        title={editingId ? 'Editar equipo' : 'Nuevo equipo'}
+        title={
+          editingId
+            ? `Editar ${entityLabel(draft.category)}`
+            : `Nuevo ${entityLabel(draft.category || defaultCategory)}`
+        }
         eyebrow="SST · Equipos e inspecciones"
         onClose={() => setEquipmentModalOpen(false)}
       >
         <div className="form-grid form-grid--three">
           <label className="field">
-            <span>Nombre del equipo o instalación</span>
+            <span>
+              Nombre del{' '}
+              {draftKind === 'otro'
+                ? 'equipo o instalación'
+                : entityLabel(draft.category)}
+            </span>
             <input
               className="input"
               value={draft.name}
               onChange={(event) =>
                 setDraft((current) => ({ ...current, name: event.target.value }))
               }
-              placeholder="Ej.: Montacargas eléctrico"
+              placeholder={
+                draftKind === 'extintor'
+                  ? 'Ej.: Extintor ABC pasillo 2'
+                  : draftKind === 'botiquin'
+                    ? 'Ej.: Botiquín recepción'
+                    : draftKind === 'gabinete'
+                      ? 'Ej.: Gabinete hidrante lobby'
+                      : draftKind === 'camilla'
+                        ? 'Ej.: Camilla fija urgencias'
+                        : draftKind === 'derrame'
+                          ? 'Ej.: Kit de derrames laboratorio'
+                          : 'Ej.: Montacargas eléctrico'
+              }
             />
           </label>
           <label className="field">
@@ -907,6 +1786,7 @@ export function SstEquipmentPanel({
             <span>Categoría</span>
             <input
               className="input"
+              list="equipment-categories"
               value={draft.category}
               onChange={(event) =>
                 setDraft((current) => ({
@@ -914,8 +1794,13 @@ export function SstEquipmentPanel({
                   category: event.target.value,
                 }))
               }
-              placeholder="Ej.: Maquinaria, herramienta, instalación"
+              placeholder="Ej.: Extintor, botiquín, gabinete, camilla"
             />
+            <datalist id="equipment-categories">
+              {EQUIPMENT_CATEGORIES.map((category) => (
+                <option key={category} value={category} />
+              ))}
+            </datalist>
           </label>
           <label className="field">
             <span>Marca</span>
@@ -1106,6 +1991,421 @@ export function SstEquipmentPanel({
             />
           </label>
         </div>
+        {draftKind === 'extintor' && (
+          <fieldset className="equipment-specific-fieldset">
+            <legend>Ficha del extintor</legend>
+            <div className="form-grid form-grid--three">
+              <label className="field">
+                <span>Tipo / agente extintor</span>
+                <select
+                  className="input"
+                  value={draft.details.extinguisher_type ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        extinguisher_type: event.target.value,
+                      },
+                    }))
+                  }
+                >
+                  <option value="">Selecciona el agente</option>
+                  <option value="ABC">ABC · polvo químico seco</option>
+                  <option value="BC">BC · polvo químico seco</option>
+                  <option value="CO2">CO2 · dióxido de carbono</option>
+                  <option value="Agua">Agua presurizada</option>
+                  <option value="Espuma">Espuma AFFF</option>
+                  <option value="Clase D">Clase D · metales combustibles</option>
+                  <option value="Clase K">Clase K · grasas de cocina</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Capacidad (kg o lb)</span>
+                <input
+                  className="input"
+                  value={draft.details.capacity_kg ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        capacity_kg: event.target.value,
+                      },
+                    }))
+                  }
+                  placeholder="Ej.: 9 kg / 20 lb"
+                />
+              </label>
+              <label className="field">
+                <span>Última recarga</span>
+                <input
+                  className="input"
+                  type="date"
+                  value={draft.details.recharge_date ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        recharge_date: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Última prueba hidrostática</span>
+                <input
+                  className="input"
+                  type="date"
+                  value={draft.details.hydrostatic_test_date ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        hydrostatic_test_date: event.target.value,
+                      },
+                    }))
+                  }
+                />
+                {draft.details.hydrostatic_test_date && (
+                  <span className="table-secondary">
+                    Próxima prueba (cada 5 años):{' '}
+                    {formatDateOnly(
+                      fiveYearsAfter(draft.details.hydrostatic_test_date),
+                    )}
+                  </span>
+                )}
+              </label>
+              <label className="field">
+                <span>Forma del collarín</span>
+                <select
+                  className="input"
+                  value={draft.details.collar_shape ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        collar_shape: event.target.value,
+                      },
+                    }))
+                  }
+                >
+                  <option value="">Sin registrar</option>
+                  <option value="Circular">Circular</option>
+                  <option value="Rectangular">Rectangular</option>
+                  <option value="Cuadrado">Cuadrado</option>
+                  <option value="Hexagonal">Hexagonal</option>
+                  <option value="Triangular">Triangular</option>
+                  <option value="Estrella">Estrella</option>
+                  <option value="Otro">Otro</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Color del collarín</span>
+                <select
+                  className="input"
+                  value={draft.details.collar_color ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        collar_color: event.target.value,
+                      },
+                    }))
+                  }
+                >
+                  <option value="">Sin registrar</option>
+                  <option value="Rojo">Rojo</option>
+                  <option value="Amarillo">Amarillo</option>
+                  <option value="Verde">Verde</option>
+                  <option value="Blanco">Blanco</option>
+                  <option value="Azul">Azul</option>
+                  <option value="Naranja">Naranja</option>
+                  <option value="Negro">Negro</option>
+                </select>
+              </label>
+              {(draft.details.collar_shape ||
+                draft.details.collar_color) && (
+                <div className="equipment-collar-preview">
+                  <span className="stat-label">Vista previa del collarín</span>
+                  <CollarBadge
+                    shape={draft.details.collar_shape}
+                    color={draft.details.collar_color}
+                  />
+                </div>
+              )}
+              <p className="table-secondary equipment-specific-hint">
+                Convención NFPA 10: A = triángulo verde, B = cuadrado rojo, C =
+                círculo azul, D = estrella amarilla, K = hexágono negro.
+              </p>
+            </div>
+          </fieldset>
+        )}
+
+        {draftKind === 'gabinete' && (
+          <fieldset className="equipment-specific-fieldset">
+            <legend>Ficha del gabinete o hidrante</legend>
+            <div className="form-grid form-grid--three">
+              <label className="field">
+                <span>Tipo de gabinete</span>
+                <select
+                  className="input"
+                  value={draft.details.cabinet_type ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        cabinet_type: event.target.value,
+                      },
+                    }))
+                  }
+                >
+                  <option value="">Selecciona el tipo</option>
+                  <option value="Gabinete con manguera">Gabinete con manguera</option>
+                  <option value="Hidrante">Hidrante</option>
+                  <option value="Gabinete con extintor">Gabinete con extintor</option>
+                  <option value="Gabinete mixto">Gabinete mixto</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Calibre de los tubos</span>
+                <select
+                  className="input"
+                  value={draft.details.pipe_gauge ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        pipe_gauge: event.target.value,
+                      },
+                    }))
+                  }
+                >
+                  <option value="">Sin registrar</option>
+                  <option value='1"'>1 pulgada</option>
+                  <option value='1 1/2"'>1 1/2 pulgadas</option>
+                  <option value='2"'>2 pulgadas</option>
+                  <option value='2 1/2"'>2 1/2 pulgadas</option>
+                  <option value='3"'>3 pulgadas</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Puntos de agua dentro del gabinete</span>
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  value={draft.details.water_points ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        water_points: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Longitud de la manguera (m)</span>
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  step="0.1"
+                  value={draft.details.hose_length_m ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        hose_length_m: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Diámetro de la manguera</span>
+                <input
+                  className="input"
+                  value={draft.details.hose_diameter ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        hose_diameter: event.target.value,
+                      },
+                    }))
+                  }
+                  placeholder='Ej.: 1 1/2"'
+                />
+              </label>
+              <label className="field">
+                <span>Última revisión</span>
+                <input
+                  className="input"
+                  type="date"
+                  value={draft.details.last_review_date ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        last_review_date: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Próxima revisión</span>
+                <input
+                  className="input"
+                  type="date"
+                  value={draft.details.next_review_date ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        next_review_date: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </label>
+              <label className="checkbox-field equipment-specific-check">
+                <input
+                  type="checkbox"
+                  checked={Boolean(draft.details.has_axe)}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        has_axe: event.target.checked,
+                      },
+                    }))
+                  }
+                />
+                <span>Incluye hacha</span>
+              </label>
+            </div>
+          </fieldset>
+        )}
+
+        {draftKind === 'camilla' && (
+          <fieldset className="equipment-specific-fieldset">
+            <legend>Ficha de la camilla</legend>
+            <div className="form-grid form-grid--three">
+              <label className="field">
+                <span>Tipo de camilla</span>
+                <select
+                  className="input"
+                  value={draft.details.stretcher_type ?? ''}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        stretcher_type: event.target.value,
+                      },
+                    }))
+                  }
+                >
+                  <option value="">Selecciona el tipo</option>
+                  <option value="Rígida">Rígida</option>
+                  <option value="Canasta">Canasta</option>
+                  <option value="Fija">Fija</option>
+                  <option value="Plegable">Plegable</option>
+                  <option value="Otra">Otra</option>
+                </select>
+              </label>
+              <label className="checkbox-field equipment-specific-check">
+                <input
+                  type="checkbox"
+                  checked={Boolean(draft.details.has_spider)}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        has_spider: event.target.checked,
+                      },
+                    }))
+                  }
+                />
+                <span>Araña / inmovilizador de cuerpo</span>
+              </label>
+              <label className="checkbox-field equipment-specific-check">
+                <input
+                  type="checkbox"
+                  checked={Boolean(draft.details.has_cervical_collar)}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        has_cervical_collar: event.target.checked,
+                      },
+                    }))
+                  }
+                />
+                <span>Collarín cervical</span>
+              </label>
+              <label className="checkbox-field equipment-specific-check">
+                <input
+                  type="checkbox"
+                  checked={Boolean(draft.details.has_limb_immobilizers)}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        has_limb_immobilizers: event.target.checked,
+                      },
+                    }))
+                  }
+                />
+                <span>Inmovilizadores de extremidades</span>
+              </label>
+              <label className="checkbox-field equipment-specific-check">
+                <input
+                  type="checkbox"
+                  checked={Boolean(draft.details.has_straps)}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      details: {
+                        ...current.details,
+                        has_straps: event.target.checked,
+                      },
+                    }))
+                  }
+                />
+                <span>Correas de sujeción</span>
+              </label>
+            </div>
+          </fieldset>
+        )}
+
+        {supportsEquipmentItems(draft.category) && (
+          <p className="table-secondary">
+            Después de guardar el equipo, agrega o quita elementos con su fecha
+            de vencimiento desde la ficha del botiquín, kit, gabinete o camilla.
+          </p>
+        )}
+
         <fieldset className="equipment-risks-fieldset">
           <legend>Riesgos o factores presentes en el equipo</legend>
           <div className="equipment-risks-grid">
@@ -1151,9 +2451,9 @@ export function SstEquipmentPanel({
             {creating || updating ? 'Guardando…' : 'Guardar equipo'}
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={eventModalOpen}
         wide
         title={`${EVENT_LABELS[eventDraft.kind]} del equipo`}
@@ -1175,6 +2475,58 @@ export function SstEquipmentPanel({
               }
             />
           </label>
+          {eventDraft.kind === 'inspection' && (
+            <div
+              className="equipment-checklist"
+              style={{ gridColumn: '1 / -1' }}
+            >
+              <div className="equipment-checklist__head">
+                <strong>Checklist de inspección</strong>
+                <span>
+                  Marca cada punto. Si hay un hallazgo, describe la acción en
+                  “Hallazgos” y “Acciones”.
+                </span>
+              </div>
+              {checklistForEquipment(
+                equipment.find((item) => item.id === eventEquipmentId),
+              ).map((item) => (
+                <div key={item} className="equipment-checklist__row">
+                  <span>{item}</span>
+                  <div className="inspection-checklist__options">
+                    {[
+                      ['ok', 'Conforme'],
+                      ['finding', 'Hallazgo'],
+                      ['na', 'No aplica'],
+                    ].map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`inspection-choice inspection-choice--${value}${
+                          (eventDraft.checklist[item] ?? 'ok') === value
+                            ? ' is-active'
+                            : ''
+                        }`}
+                        aria-pressed={
+                          (eventDraft.checklist[item] ?? 'ok') === value
+                        }
+                        onClick={() =>
+                          setEventDraft((current) => ({
+                            ...current,
+                            checklist: {
+                              ...current.checklist,
+                              [item]: value,
+                            },
+                          }))
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
           {eventDraft.kind === 'inspection' && (
             <>
               <label className="field">
@@ -1382,7 +2734,7 @@ export function SstEquipmentPanel({
               : `Registrar ${EVENT_LABELS[eventDraft.kind].toLowerCase()}`}
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }

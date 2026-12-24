@@ -1,15 +1,16 @@
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
 import {
-  useGetCommitteesQuery,
+  useGetSstAccountabilityQuery,
   useGetSstResponsibilitiesQuery,
-  useGetSstSelfAssessmentQuery,
   type SstMatrixRow,
 } from '../../../api/tenantApi';
 import { StandardMatrixRecord } from '../StandardMatrixRecord';
 import { getStandardMatrixTemplate } from '../standardMatrixTemplates';
+import { formatRatePer100k } from '../indicatorData';
 import { newMatrixRowId } from '../matrices/matrixUtils';
+import { SstAccountabilityDashboard } from '../SstAccountabilityDashboard';
 import type { StandardComponentProps } from '../standardComponentTypes';
 
 const template = getStandardMatrixTemplate('2.6.1');
@@ -20,24 +21,29 @@ const RATING_LABELS: Record<string, string> = {
   aceptable: 'Aceptable',
 };
 
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
+
+function money(value: number): string {
+  return new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
 export function Standard261(props: StandardComponentProps) {
-  const { data: assessment } = useGetSstSelfAssessmentQuery({
-    year: props.workspace.year,
-  });
-  const { data: committees, isLoading: loadingCommittees } =
-    useGetCommitteesQuery({ year: props.workspace.year });
+  const navigate = useNavigate();
+  const { data: accountability } = useGetSstAccountabilityQuery(
+    { year: props.workspace.year },
+    { refetchOnMountOrArgChange: true },
+  );
   const { data: responsible, isLoading: loadingResponsible } =
     useGetSstResponsibilitiesQuery({
       audience: 'sst_responsible',
     });
 
   const seedRows = useMemo<SstMatrixRow[]>(() => {
-    if (!assessment || loadingCommittees || loadingResponsible) return [];
-    const summary = assessment.summary;
-    const current = assessment.assessment;
-    const committeeCount = (committees?.items ?? []).filter(
-      (committee) => committee.status === 'conformed',
-    ).length;
+    if (!accountability || loadingResponsible) return [];
     const activeResponsible = responsible?.items.find(
       (item) => item.status === 'active',
     );
@@ -46,46 +52,67 @@ export function Standard261(props: StandardComponentProps) {
       activeResponsible?.user_name ??
       activeResponsible?.position_name ??
       'Responsable SST';
-    const cycleText = assessment.cycles
-      .map(
-        (cycle) =>
-          `${cycle.label}: ${cycle.compliance_pct.toFixed(1)}% (${cycle.compliant} cumplen, ${cycle.pending} pendientes)`,
-      )
-      .join('; ');
+    const compliance = accountability.compliance;
+    const indicators = accountability.indicators;
+    const budget = accountability.budget;
+    const cases = accountability.cases;
+    const training = accountability.training;
     const results = [
-      `Cumplimiento del plan: ${current.compliance_pct.toFixed(1)}% · ${
-        RATING_LABELS[current.rating ?? ''] ?? current.rating ?? 'Sin calificación'
+      compliance
+        ? `Cumplimiento del PHVA: ${compliance.compliance_pct.toFixed(1)} % (${
+            RATING_LABELS[compliance.rating ?? ''] ??
+            compliance.rating ??
+            'Sin calificación'
+          }). ${compliance.compliant} de ${compliance.total} estándares cumplen; ${compliance.partial} parciales, ${compliance.non_compliant} no cumplen y ${compliance.pending} pendientes.`
+        : 'Sin autoevaluación del año.',
+      `Indicadores: frecuencia ${indicators.frequency.toFixed(2)} %, severidad ${indicators.severity.toFixed(2)} %, mortalidad ${indicators.mortality.toFixed(2)} %, prevalencia de EL ${formatRatePer100k(indicators.prevalence)} trabajadores, incidencia de EL ${formatRatePer100k(indicators.incidence)} trabajadores y ausentismo por causa médica ${
+        indicators.scheduled_days > 0
+          ? `${indicators.absence_rate.toFixed(2)} %`
+          : 'sin días programados para calcular'
       }.`,
-      `${summary.compliant} de ${summary.total} estándares cumplen; ${summary.partial} parciales, ${summary.non_compliant} no cumplen y ${summary.pending} pendientes.`,
-      cycleText,
-      `${committeeCount} comité(s) conformado(s) y ${summary.auto} estándar(es) con evidencia automática.`,
-    ]
-      .filter(Boolean)
-      .join('\n');
-    const decisions =
-      summary.pending > 0 || summary.partial > 0
-        ? `Aprobar el plan de mejoramiento, asignar responsables y recursos para ${summary.pending} estándar(es) pendiente(s) y ${summary.partial} parcial(es). Hacer seguimiento mensual en el COPASST.`
-        : 'Mantener los controles, las evidencias y el seguimiento mensual de los indicadores.';
+      `AT: ${indicators.at_count} (${indicators.fatal_at_count} mortales), días perdidos: ${indicators.lost_days}. EL nuevas: ${indicators.new_el_count}; prevalentes: ${indicators.prevalent_el_count}. Incapacidades: ${indicators.incapacity_days} día(s) (${indicators.common_incapacity_days} comunes y ${indicators.work_incapacity_days} laborales); ${indicators.pending_incapacities} pendiente(s) por revisar.`,
+      `Capacitaciones ejecutadas: ${training.executed} de ${training.total} (${training.source}). EPP: ${accountability.epp.deliveries} entrega(s) y ${accountability.epp.items} ítem(s). Casos por áreas: ${cases.open} abierto(s) de ${cases.total}; ${cases.closed} cerrado(s).`,
+      budget
+        ? `Presupuesto SST: ${money(budget.executed_total)} ejecutados de ${money(
+            budget.approved_total,
+          )} aprobados (${budget.execution_pct.toFixed(1)} %); saldo ${money(
+            budget.remaining_total,
+          )} y proyección próximo año ${money(budget.next_year_projection)}.`
+        : 'Presupuesto SST: sin registro del estándar 1.1.3 para el año.',
+    ].join('\n');
+    const decisions = [
+      compliance && (compliance.pending > 0 || compliance.partial > 0)
+        ? `Aprobar el plan de mejoramiento y asignar responsables y recursos para ${compliance.pending} estándar(es) pendiente(s) y ${compliance.partial} parcial(es).`
+        : 'Mantener los controles y el seguimiento mensual de los estándares.',
+      cases.open > 0
+        ? `Asignar seguimiento a los ${cases.open} caso(s) abierto(s) por área y exigir fecha de solución en la próxima reunión.`
+        : 'Mantener el canal de casos por áreas y revisar los cierres con el COPASST.',
+      accountability.hygiene.critical_alerts > 0
+        ? `Priorizar el cierre de ${accountability.hygiene.critical_alerts} alerta(s) crítica(s) de higiene ocupacional.`
+        : 'Sostener las mediciones de higiene y la vigilancia de la salud.',
+      indicators.pending_incapacities > 0
+        ? `Revisar ${indicators.pending_incapacities} incapacidad(es) pendiente(s) y conciliar con nómina y la ARL.`
+        : 'Mantener conciliadas las incapacidades con nómina y la ARL.',
+    ].join(' ');
 
     return [
       {
         id: newMatrixRowId(),
-        source_ref: `assessment:${current.year}`,
+        source_ref: `accountability:${accountability.year}`,
         cells: {
-          report_date: new Date().toISOString().slice(0, 10),
-          audience: 'Alta dirección, COPASST, Comité de Convivencia y trabajadores',
+          report_date: TODAY_ISO,
+          audience:
+            'Alta dirección, COPASST, Comité de Convivencia y trabajadores',
           results,
           decisions,
           responsible: responsibleName,
           evidence:
-            'Informe generado automáticamente desde el mapa PHVA y los indicadores del SG-SST',
+            'Tablero consolidado de rendición de cuentas 2.6.1, acta de reunión y soportes de los módulos del SG-SST',
         },
       },
     ];
   }, [
-    assessment,
-    committees?.items,
-    loadingCommittees,
+    accountability,
     loadingResponsible,
     responsible?.items,
   ]);
@@ -94,26 +121,33 @@ export function Standard261(props: StandardComponentProps) {
 
   const headerContent = (
     <div className="standard-source-panel">
-      <Alert tone="info" title="Informe de rendición de cuentas">
-        El sistema prepara el informe con el cumplimiento del PHVA, los
-        indicadores y los comités conformados. Revisa el contenido, ajusta las
-        decisiones y guarda la fila para dejar la evidencia.{' '}
-        <Link to="/app/sst/cumplimiento/mapa">Abrir mapa PHVA</Link>.
+      <Alert tone="info" title="Acta de rendición de cuentas">
+        El tablero de arriba consolida los resultados del SG-SST y es la fuente
+        principal para rendir cuentas. Esta matriz conserva el acta formal con
+        la audiencia, los resultados presentados, las decisiones y los
+        responsables. Revisa el texto propuesto, ajusta los compromisos y
+        guarda la fila. Los casos por áreas se consultan en la bandeja de casos.
       </Alert>
-      <p className="table-secondary">
-        {assessment?.summary.total ?? 0} estándares evaluados ·{' '}
-        {committees?.items.length ?? 0} comité(s) en el año.
-      </p>
     </div>
   );
 
   return (
-    <StandardMatrixRecord
-      {...props}
-      template={template}
-      headerContent={headerContent}
-      seedRows={seedRows}
-      seedLabel="el mapa PHVA y los comités"
-    />
+    <>
+      <SstAccountabilityDashboard
+        year={props.workspace.year}
+        onYearChange={(year) =>
+          navigate(
+            `/app/sst?seccion=estandares&estandar=2.6.1&tab=registro&year=${year}`,
+          )
+        }
+      />
+      <StandardMatrixRecord
+        {...props}
+        template={template}
+        headerContent={headerContent}
+        seedRows={seedRows}
+        seedLabel="el consolidado del SG-SST"
+      />
+    </>
   );
 }

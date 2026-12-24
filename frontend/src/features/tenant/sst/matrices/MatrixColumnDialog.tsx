@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Modal } from '../../../../components/Modal';
+import { FullScreenView } from '../../../../components/FullScreenView';
 import { Alert } from '../../../../components/Alert';
 import type {
   SstMatrixColumn,
@@ -146,7 +146,7 @@ export function MatrixColumnDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={editing ? 'Editar columna' : 'Nueva columna'}
       eyebrow="Matriz flexible"
@@ -290,6 +290,6 @@ export function MatrixColumnDialog({
           {editing ? 'Guardar columna' : 'Agregar columna'}
         </button>
       </div>
-    </Modal>
+    </FullScreenView>
   );
 }

@@ -4,6 +4,8 @@ import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { assertTenantStoragePath } from '../../../lib/storage-path.js';
 import type {
+  AssignAffiliationInput,
+  CompanyArlContractInput,
   TerminateAffiliationInput,
   UpdateAffiliationInput,
 } from './schemas.js';
@@ -99,6 +101,106 @@ export async function listMyAffiliations(
   } catch (e) { throw mapPostgresError(e); }
 }
 
+export async function assignAffiliation(
+  pool: Pool,
+  actor: AffiliationActor,
+  input: AssignAffiliationInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      if (input.document_path) {
+        assertTenantStoragePath(actor.tenantId, input.document_path);
+      }
+      const employee = await client.query<{ id: string }>(
+        `SELECT id FROM hr.employees
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [input.employee_id, actor.tenantId],
+      );
+      if (!employee.rows[0]) {
+        throw new AppError(
+          'not_found',
+          'El colaborador no existe en la empresa',
+          404,
+        );
+      }
+      const startDate =
+        input.start_date ?? new Date().toISOString().slice(0, 10);
+      const scheduled =
+        new Date(`${startDate}T12:00:00`).getTime() > Date.now();
+      const status = scheduled ? 'scheduled' : 'active';
+
+      // Cambiar una ARL conserva la anterior como historial y cierra su
+      // vigencia el día anterior al nuevo inicio cuando este es futuro.
+      await client.query(
+        `UPDATE hr.social_security_affiliations
+            SET status = 'terminated',
+                end_date = COALESCE(
+                  end_date,
+                  CASE
+                    WHEN $4::date > current_date THEN $4::date - 1
+                    ELSE current_date
+                  END
+                ),
+                disaffiliation_due_date = COALESCE(disaffiliation_due_date, current_date),
+                notes = CASE
+                  WHEN $5::text IS NULL THEN notes
+                  ELSE concat_ws(' | ', nullif(notes, ''), $5)
+                END,
+                updated_at = now()
+          WHERE tenant_id = $1
+            AND employee_id = $2
+            AND entity_type = $3::app.affiliation_entity
+            AND deleted_at IS NULL
+            AND status IN ('active', 'scheduled')`,
+        [
+          actor.tenantId,
+          input.employee_id,
+          input.entity_type,
+          startDate,
+          `Reemplazada por ${input.entity_name}`,
+        ],
+      );
+
+      const inserted = await client.query<{ id: string }>(
+        `INSERT INTO hr.social_security_affiliations (
+           tenant_id, employee_id, contract_id, entity_type, entity_name,
+           affiliation_number, start_date, status, document_path, notes
+         ) VALUES (
+           $1, $2, NULL, $3::app.affiliation_entity, $4,
+           $5, $6::date, $7::app.affiliation_status, $8, $9
+         )
+         RETURNING id`,
+        [
+          actor.tenantId,
+          input.employee_id,
+          input.entity_type,
+          input.entity_name,
+          input.affiliation_number ?? null,
+          startDate,
+          status,
+          input.document_path ?? null,
+          input.notes ?? null,
+        ],
+      );
+
+      await client.query(
+        `UPDATE hr.document_compliance
+            SET deleted_at = now(), updated_at = now()
+          WHERE tenant_id = $1
+            AND employee_id = $2
+            AND document_type::text = $3
+            AND deleted_at IS NULL`,
+        [actor.tenantId, input.employee_id, input.entity_type],
+      );
+
+      return { id: inserted.rows[0]!.id };
+    });
+  } catch (e) {
+    throw mapPostgresError(e);
+  }
+}
+
 export async function updateAffiliation(
   pool: Pool,
   actor: AffiliationActor,
@@ -182,6 +284,112 @@ export async function updateAffiliation(
       return { id: updated.id };
     });
   } catch (e) { throw mapPostgresError(e); }
+}
+
+interface CompanyArlContractRow {
+  id: string;
+  provider_name: string;
+  contract_number: string;
+  start_date: string;
+  end_date: string | null;
+  status: 'active' | 'retired';
+  document_path: string | null;
+  document_name: string | null;
+  notes: string | null;
+  created_at: string;
+  retired_at: string | null;
+}
+
+export async function listCompanyArlContracts(
+  pool: Pool,
+  actor: AffiliationActor,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const result = await client.query<CompanyArlContractRow>(
+        `SELECT id, provider_name, contract_number,
+                start_date::text AS start_date, end_date::text AS end_date,
+                status, document_path, document_name, notes,
+                created_at, retired_at
+           FROM sst.company_arl_contracts
+          WHERE tenant_id = $1
+          ORDER BY (status = 'active') DESC, start_date DESC, created_at DESC`,
+        [actor.tenantId],
+      );
+      return {
+        current:
+          result.rows.find((item) => item.status === 'active') ?? null,
+        items: result.rows,
+      };
+    });
+  } catch (e) {
+    throw mapPostgresError(e);
+  }
+}
+
+export async function assignCompanyArlContract(
+  pool: Pool,
+  actor: AffiliationActor,
+  input: CompanyArlContractInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      if (input.document_path) {
+        assertTenantStoragePath(actor.tenantId, input.document_path);
+      }
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1), 0)', [
+        `company_arl:${actor.tenantId}`,
+      ]);
+      await client.query(
+        `UPDATE sst.company_arl_contracts
+            SET status = 'retired',
+                end_date = COALESCE(
+                  end_date,
+                  CASE
+                    WHEN $3::date > current_date THEN $3::date - 1
+                    ELSE current_date
+                  END
+                ),
+                retired_at = now(),
+                retired_by = $2,
+                notes = CASE
+                  WHEN $4::text IS NULL THEN notes
+                  ELSE concat_ws(' | ', nullif(notes, ''), $4)
+                END,
+                updated_at = now()
+          WHERE tenant_id = $1
+            AND status = 'active'`,
+        [
+          actor.tenantId,
+          actor.userId,
+          input.start_date,
+          `Reemplazada por ${input.provider_name}`,
+        ],
+      );
+      const inserted = await client.query<{ id: string }>(
+        `INSERT INTO sst.company_arl_contracts (
+           tenant_id, provider_name, contract_number, start_date, status,
+           document_path, document_name, notes, created_by
+         ) VALUES ($1, $2, $3, $4::date, 'active', $5, $6, $7, $8)
+         RETURNING id`,
+        [
+          actor.tenantId,
+          input.provider_name,
+          input.contract_number,
+          input.start_date,
+          input.document_path ?? null,
+          input.document_name ?? null,
+          input.notes ?? null,
+          actor.userId,
+        ],
+      );
+      return { id: inserted.rows[0]!.id };
+    });
+  } catch (e) {
+    throw mapPostgresError(e);
+  }
 }
 
 export async function terminateAffiliation(

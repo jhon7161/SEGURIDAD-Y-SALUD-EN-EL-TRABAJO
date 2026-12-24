@@ -6,6 +6,7 @@ import { assertTenantStoragePath } from '../../../lib/storage-path.js';
 import type {
   EmergencyBrigadeInput,
   EmergencyBrigadeMemberInput,
+  EmergencyContactInput,
   EmergencyDrillInput,
   EmergencyEvidenceInput,
   EmergencyPlanInput,
@@ -709,7 +710,7 @@ export async function createEmergencyEvidence(
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
       assertTenantStoragePath(actor.tenantId, input.file_path);
-      let siteId: string | null = null;
+      let siteId: string;
 
       if (input.member_id) {
         const result = await client.query<{ site_id: string }>(
@@ -837,6 +838,124 @@ export async function deleteEmergencyDrill(
   id: string,
 ) {
   return softDeleteEntity(pool, actor, 'sst.emergency_drills', id);
+}
+
+export async function listEmergencyContacts(
+  pool: Pool,
+  actor: EmergencyActor,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const result = await client.query(
+        `SELECT c.id, c.site_id, s.name AS site_name, c.name,
+                c.contact_type, c.phone, c.available_24h, c.sort_order,
+                c.notes, c.created_at, c.updated_at
+           FROM sst.emergency_contacts c
+           LEFT JOIN core.sites s ON s.id = c.site_id
+          WHERE c.tenant_id = $1 AND c.deleted_at IS NULL
+          ORDER BY c.sort_order, c.name`,
+        [actor.tenantId],
+      );
+      return { items: result.rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function createEmergencyContact(
+  pool: Pool,
+  actor: EmergencyActor,
+  input: EmergencyContactInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      if (input.site_id) {
+        await assertSite(client, actor.tenantId, input.site_id);
+      }
+      const result = await client.query<{ id: string }>(
+        `INSERT INTO sst.emergency_contacts (
+           tenant_id, site_id, name, contact_type, phone, available_24h,
+           sort_order, notes
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         RETURNING id`,
+        [
+          actor.tenantId,
+          input.site_id ?? null,
+          input.name,
+          input.contact_type,
+          input.phone,
+          input.available_24h ?? true,
+          input.sort_order ?? 0,
+          input.notes ?? null,
+        ],
+      );
+      return result.rows[0]!;
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function updateEmergencyContact(
+  pool: Pool,
+  actor: EmergencyActor,
+  id: string,
+  input: Partial<EmergencyContactInput>,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      if (input.site_id) {
+        await assertSite(client, actor.tenantId, input.site_id);
+      }
+      const fields: string[] = [];
+      const values: unknown[] = [];
+      let index = 1;
+      for (const key of [
+        'site_id',
+        'name',
+        'contact_type',
+        'phone',
+        'available_24h',
+        'sort_order',
+        'notes',
+      ] as const) {
+        if (input[key] !== undefined) {
+          fields.push(`${key} = $${index++}`);
+          values.push(input[key]);
+        }
+      }
+      if (fields.length === 0) {
+        throw new AppError('bad_request', 'Sin campos para actualizar', 400);
+      }
+      values.push(id, actor.tenantId);
+      const result = await client.query<{ id: string }>(
+        `UPDATE sst.emergency_contacts
+            SET ${fields.join(', ')}, updated_at = now()
+          WHERE id = $${index++} AND tenant_id = $${index}
+            AND deleted_at IS NULL
+          RETURNING id`,
+        values,
+      );
+      if (result.rowCount === 0) {
+        throw new AppError('not_found', 'Contacto no encontrado', 404);
+      }
+      return result.rows[0]!;
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function deleteEmergencyContact(
+  pool: Pool,
+  actor: EmergencyActor,
+  id: string,
+) {
+  return softDeleteEntity(pool, actor, 'sst.emergency_contacts', id);
 }
 
 async function softDeleteEntity(

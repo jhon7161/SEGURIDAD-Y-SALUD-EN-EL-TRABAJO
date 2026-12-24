@@ -1,0 +1,57 @@
+import { useSearchParams } from 'react-router-dom';
+import {
+  ModuleTabs,
+  ModuleTabsShell,
+  useModuleTab,
+  type ModuleTabItem,
+} from '../../components/ModuleTabs';
+import { TenantHygienePage } from './TenantHygienePage';
+import { TenantRisksPage } from './TenantRisksPage';
+import { TenantSstMatricesPage } from './TenantSstMatricesPage';
+import { TenantSstMatrixEditorPage } from './TenantSstMatrixEditorPage';
+
+type RiesgosTab = 'gtc45' | 'matrices' | 'higiene';
+
+const TABS: Array<ModuleTabItem<RiesgosTab>> = [
+  { id: 'gtc45', label: 'GTC 45' },
+  { id: 'matrices', label: 'Matrices flexibles' },
+  { id: 'higiene', label: 'Higiene ocupacional' },
+];
+
+/**
+ * Módulo único de gestión de riesgos: matriz GTC 45, matrices flexibles
+ * (con su editor interno) e higiene ocupacional en una sola ruta
+ * (/app/sst/riesgos).
+ */
+export function RiesgosPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [tab] = useModuleTab<RiesgosTab>(TABS, 'gtc45', 'seccion');
+  const matrixId = tab === 'matrices' ? searchParams.get('matriz') : null;
+  const showMatrixEditor = tab === 'matrices' && Boolean(matrixId);
+
+  function handleTabChange(id: RiesgosTab) {
+    const next = new URLSearchParams(searchParams);
+    next.delete('matriz');
+    next.set('seccion', id);
+    setSearchParams(next, { replace: true });
+  }
+
+  return (
+    <ModuleTabsShell className="module-page riesgos-page">
+      <ModuleTabs
+        label="Secciones de gestión de riesgos"
+        items={TABS}
+        active={tab}
+        onChange={handleTabChange}
+      />
+      {tab === 'gtc45' && <TenantRisksPage />}
+      {tab === 'matrices' &&
+        (showMatrixEditor ? (
+          <TenantSstMatrixEditorPage matrixId={matrixId ?? undefined} />
+        ) : (
+          <TenantSstMatricesPage />
+        ))}
+      {tab === 'higiene' && <TenantHygienePage />}
+    </ModuleTabsShell>
+  );
+}

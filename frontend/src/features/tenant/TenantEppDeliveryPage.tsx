@@ -1,21 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
-import { Modal } from '../../components/Modal';
+import { formatDate } from '../../lib/format';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
+import { InstallAppButton } from '../../components/InstallAppButton';
 import {
   useCreateEppDeliveryMutation,
-  useGetEppDeliveriesQuery,
   useGetEppDeliveryContextQuery,
-  useGetEppReceiptQuery,
-  useIdentifyEppBiometricMutation,
   useSearchEppWorkersQuery,
-  useVerifyEppWorkerAcceptanceMutation,
-  type EppBiometricIdentification,
-  type EppDelivery,
   type EppDeliveryContext,
   type EppDeliveryReceipt,
 } from '../api/tenantApi';
+import {
+  EPP_DELIVERY_REASONS,
+  eppDeliveryReasonLabel,
+  type EppDeliveryReason,
+} from './eppDeliveryReasons';
 
 function todayLocal(): string {
   const now = new Date();
@@ -28,6 +30,23 @@ function newIdempotencyKey(): string {
     return `epp-${crypto.randomUUID()}`;
   }
   return `epp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function deviceIdentifier(): string {
+  try {
+    const key = 'vamostio-epp-device';
+    const existing = window.localStorage.getItem(key);
+    if (existing) return existing;
+    const random =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID().slice(0, 8)
+        : String(Date.now()).slice(-8);
+    const created = `EPP-${random.toUpperCase()}`;
+    window.localStorage.setItem(key, created);
+    return created;
+  } catch {
+    return 'OPTIMUS-PWA';
+  }
 }
 
 const EXAM_LABELS: Record<string, string> = {
@@ -45,42 +64,58 @@ const CONCEPT_LABELS: Record<string, string> = {
   aplazado: 'Aplazado',
 };
 
+type DeliveryStep = 1 | 2 | 3;
+
+const EMPTY_LIST: never[] = [];
+const STEPS: Array<{ number: DeliveryStep; label: string }> = [
+  { number: 1, label: 'Trabajador' },
+  { number: 2, label: 'EPP y capacitación' },
+  { number: 3, label: 'Confirmar' },
+];
+
 export function TenantEppDeliveryPage() {
   const context = useAppSelector((state) => state.auth.context);
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) && !context?.read_only;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const legacyMode = searchParams.has('mode');
 
+  useEffect(() => {
+    if (!legacyMode) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('mode');
+    setSearchParams(next, { replace: true });
+  }, [legacyMode, searchParams, setSearchParams]);
+
+  const [step, setStep] = useState<DeliveryStep>(1);
   const [search, setSearch] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
-  const [verification, setVerification] =
-    useState<EppBiometricIdentification | null>(null);
-  const [deviceId, setDeviceId] = useState('TERMINAL-SST-01');
   const [selectedEppIds, setSelectedEppIds] = useState<string[]>([]);
   const [specialSelection, setSpecialSelection] = useState<
     Record<string, string>
   >({});
+  const [itemQuantities, setItemQuantities] = useState<Record<string, string>>(
+    {},
+  );
+  const [deliveryReason, setDeliveryReason] = useState<
+    EppDeliveryReason | ''
+  >('');
   const [checklist, setChecklist] = useState<Record<string, boolean>>({});
   const [emoAcknowledged, setEmoAcknowledged] = useState(false);
   const [notes, setNotes] = useState('');
+  const [acceptanceMode, setAcceptanceMode] = useState<'immediate' | 'remote'>(
+    'immediate',
+  );
+  const [workerIdentifier, setWorkerIdentifier] = useState('');
+  const [workerPassword, setWorkerPassword] = useState('');
+  const [deviceId] = useState(deviceIdentifier);
   const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<EppDeliveryReceipt | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [receiptDeliveryId, setReceiptDeliveryId] = useState<string | null>(null);
-  const [workerIdentifier, setWorkerIdentifier] = useState('');
-  const [workerPassword, setWorkerPassword] = useState('');
-  const [workerAcceptance, setWorkerAcceptance] = useState<{
-    method: 'password' | 'biometric';
-    identifier?: string;
-    password?: string;
-    verificationId?: string;
-    employeeName: string;
-  } | null>(null);
-  const [accepting, setAccepting] = useState(false);
-  const [acceptanceError, setAcceptanceError] = useState<string | null>(null);
-  const [acceptanceNotice, setAcceptanceNotice] = useState<string | null>(null);
+
+  const remoteAcceptance = acceptanceMode === 'remote';
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearchTerm(search.trim()), 350);
@@ -91,7 +126,7 @@ export function TenantEppDeliveryPage() {
     { search: searchTerm },
     { skip: searchTerm.length < 2 },
   );
-  const employees = workersData?.items ?? [];
+  const employees = workersData?.items ?? EMPTY_LIST;
 
   const {
     data: deliveryContext,
@@ -101,44 +136,19 @@ export function TenantEppDeliveryPage() {
     skip: !selectedEmployeeId,
   });
 
-  const [identify, { isLoading: identifying }] =
-    useIdentifyEppBiometricMutation();
-  const [verifyWorkerAcceptance] = useVerifyEppWorkerAcceptanceMutation();
   const [createDelivery, { isLoading: delivering }] =
     useCreateEppDeliveryMutation();
-  const { data: deliveriesData } = useGetEppDeliveriesQuery();
-  const { data: fetchedReceipt } = useGetEppReceiptQuery(
-    receiptDeliveryId ?? '',
-    { skip: !receiptDeliveryId },
-  );
-
-  useEffect(() => {
-    if (
-      receiptDeliveryId &&
-      fetchedReceipt &&
-      fetchedReceipt.delivery_id === receiptDeliveryId
-    ) {
-      setReceipt(fetchedReceipt);
-    }
-  }, [fetchedReceipt, receiptDeliveryId]);
 
   useEffect(() => {
     if (!deliveryContext) return;
-    const initial: string[] = [];
-    const specials: Record<string, string> = {};
+    const quantities: Record<string, string> = {};
     for (const item of deliveryContext.epp_items) {
-      if (item.is_special || item.requires_serial) {
-        const available = item.special_items[0];
-        if (available) {
-          initial.push(item.epp_id);
-          specials[item.epp_id] = available.id;
-        }
-      } else if (item.stock > 0) {
-        initial.push(item.epp_id);
-      }
+      quantities[item.epp_id] = String(item.quantity);
     }
-    setSelectedEppIds(initial);
-    setSpecialSelection(specials);
+    setSelectedEppIds([]);
+    setSpecialSelection({});
+    setItemQuantities(quantities);
+    setDeliveryReason('');
     const checks: Record<string, boolean> = {};
     for (const item of deliveryContext.checklist_template) {
       checks[item.code] = true;
@@ -147,12 +157,14 @@ export function TenantEppDeliveryPage() {
     setEmoAcknowledged(false);
     setNotes('');
     setError(null);
-    setWorkerAcceptance(null);
     setWorkerIdentifier('');
     setWorkerPassword('');
-    setAcceptanceError(null);
-    setAcceptanceNotice(null);
   }, [deliveryContext]);
+
+  useEffect(() => {
+    setError(null);
+    setSuccess(null);
+  }, [selectedEmployeeId]);
 
   const selectedWorker = useMemo(
     () => employees.find((employee) => employee.id === selectedEmployeeId),
@@ -175,50 +187,70 @@ export function TenantEppDeliveryPage() {
     );
   }, [deliveryContext, selectedEppIds]);
 
-  function resetTerminal() {
-    setVerification(null);
+  const selectedUnits = useMemo(
+    () =>
+      selectedItems.reduce((sum, item) => {
+        const quantity =
+          item.is_special || item.requires_serial
+            ? 1
+            : Number(itemQuantities[item.epp_id] ?? item.quantity);
+        return sum + (Number.isFinite(quantity) ? quantity : 0);
+      }, 0),
+    [itemQuantities, selectedItems],
+  );
+
+  const checklistCompleted = useMemo(
+    () =>
+      deliveryContext
+        ? deliveryContext.checklist_template.filter(
+            (item) => checklist[item.code],
+          ).length
+        : 0,
+    [checklist, deliveryContext],
+  );
+
+  const lastDeliveryByEpp = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const delivery of deliveryContext?.delivery_history ?? []) {
+      for (const item of delivery.items ?? []) {
+        if (!map.has(item.epp_id)) {
+          map.set(item.epp_id, delivery.delivered_at);
+        }
+      }
+    }
+    return map;
+  }, [deliveryContext?.delivery_history]);
+
+  function goToStep(next: DeliveryStep) {
+    setStep(next);
+    setError(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function clearWorker() {
     setSelectedEmployeeId('');
     setSelectedEppIds([]);
     setSpecialSelection({});
+    setItemQuantities({});
+    setDeliveryReason('');
     setChecklist({});
     setEmoAcknowledged(false);
     setNotes('');
-    setIdempotencyKey(newIdempotencyKey());
-    setError(null);
-    setSuccess(null);
-    setWorkerAcceptance(null);
     setWorkerIdentifier('');
     setWorkerPassword('');
-    setAcceptanceError(null);
-    setAcceptanceNotice(null);
+    setStep(1);
+    setError(null);
   }
 
-  async function runBiometric() {
-    if (!selectedEmployeeId) {
-      setError('Selecciona primero al trabajador.');
-      return;
-    }
-    setError(null);
+  function resetTerminal() {
+    clearWorker();
+    setSearch('');
+    setSearchTerm('');
     setSuccess(null);
-    try {
-      const result = await identify({
-        employee_id: selectedEmployeeId,
-        device_id: deviceId.trim() || 'TERMINAL-SST-01',
-        device_model: 'Lector biométrico (simulado)',
-        app_version: 'OPTIMUS-terminal-1.0',
-        provider: 'mock',
-      }).unwrap();
-      setVerification(result);
-      setIdempotencyKey(newIdempotencyKey());
-      setSuccess(
-        `Identidad verificada: ${result.employee.employee_name}. Proveedor ${result.provider}${result.simulated ? ' (simulación)' : ''}.`,
-      );
-    } catch (err) {
-      setVerification(null);
-      setError(
-        queryErrorMessage(err, 'No se pudo verificar la identidad del trabajador.'),
-      );
-    }
+    setError(null);
+    setReceipt(null);
+    setAcceptanceMode('immediate');
+    setIdempotencyKey(newIdempotencyKey());
   }
 
   function toggleEpp(eppId: string) {
@@ -229,162 +261,168 @@ export function TenantEppDeliveryPage() {
     );
   }
 
-  async function acceptWithPassword() {
-    if (!deliveryContext) return;
-    setAcceptanceError(null);
-    setAcceptanceNotice(null);
-    if (!workerIdentifier.trim() || !workerPassword) {
-      setAcceptanceError(
-        'El trabajador debe ingresar su correo o documento y su contraseña.',
-      );
-      return;
-    }
-    setAccepting(true);
-    try {
-      const result = await verifyWorkerAcceptance({
-        employee_id: deliveryContext.worker.id,
-        identifier: workerIdentifier.trim(),
-        password: workerPassword,
-      }).unwrap();
-      setWorkerAcceptance({
-        method: 'password',
-        identifier: workerIdentifier.trim(),
-        password: workerPassword,
-        employeeName: result.employee_name,
-      });
-      setAcceptanceNotice(
-        `Aceptación registrada por ${result.employee_name} con su usuario y contraseña. No se inició sesión.`,
-      );
-    } catch (acceptanceFailure) {
-      setAcceptanceError(
-        queryErrorMessage(
-          acceptanceFailure,
-          'No se pudo validar el usuario y la contraseña del trabajador.',
-        ),
-      );
-    } finally {
-      setAccepting(false);
-    }
-  }
-
-  async function acceptWithBiometric() {
-    if (!deliveryContext) return;
-    setAcceptanceError(null);
-    setAcceptanceNotice(null);
-    setAccepting(true);
-    try {
-      const result = await identify({
-        employee_id: deliveryContext.worker.id,
-        device_id: deviceId.trim() || 'TERMINAL-SST-01',
-        device_model: 'Lector biométrico (simulado)',
-        app_version: 'OPTIMUS-terminal-1.0',
-        provider: 'mock',
-      }).unwrap();
-      setWorkerAcceptance({
-        method: 'biometric',
-        verificationId: result.verification_id,
-        employeeName: result.employee.employee_name,
-      });
-      setAcceptanceNotice(
-        `Aceptación registrada con la huella de ${result.employee.employee_name}.${
-          result.simulated ? ' Verificación simulada del lector.' : ''
-        }`,
-      );
-    } catch (acceptanceFailure) {
-      setAcceptanceError(
-        queryErrorMessage(
-          acceptanceFailure,
-          'No se pudo registrar la aceptación con huella.',
-        ),
-      );
-    } finally {
-      setAccepting(false);
-    }
-  }
-
-  async function submitDelivery() {
-    if (!deliveryContext || !verification) return;
-    setError(null);
-    if (!workerAcceptance) {
-      setError(
-        'El trabajador debe aceptar la entrega con su usuario y contraseña o con su huella antes de generar el comprobante.',
-      );
-      return;
+  function validateAndBuildItems():
+    | {
+        ok: true;
+        items: Array<{
+          epp_id: string;
+          special_item_id: string | null;
+          quantity: number;
+        }>;
+      }
+    | { ok: false; message: string } {
+    if (!deliveryReason) {
+      return { ok: false, message: 'Selecciona el motivo de la entrega.' };
     }
     if (selectedItems.length === 0) {
-      setError('Selecciona al menos un EPP para entregar.');
-      return;
+      return {
+        ok: false,
+        message: 'Selecciona al menos un EPP para entregar.',
+      };
     }
-    if (deliveryContext.checklist_template.some((item) => !checklist[item.code])) {
-      setError(
-        'Debes completar todo el checklist de capacitación antes de la entrega.',
-      );
-      return;
+    if (
+      deliveryContext?.checklist_template.some(
+        (item) => !checklist[item.code],
+      )
+    ) {
+      return {
+        ok: false,
+        message:
+          'Debes completar todo el checklist de capacitación antes de la entrega.',
+      };
     }
     if (requiresEmoAck && !emoAcknowledged) {
-      setError(
-        'El EMO no está vigente. Marca la autorización expresa de SST para continuar.',
-      );
-      return;
+      return {
+        ok: false,
+        message:
+          'El EMO no está vigente. Marca la autorización expresa de SST para continuar.',
+      };
     }
+
+    const items: Array<{
+      epp_id: string;
+      special_item_id: string | null;
+      quantity: number;
+    }> = [];
     for (const item of selectedItems) {
       if (item.is_special || item.requires_serial) {
         if (!specialSelection[item.epp_id]) {
-          setError(`Selecciona el serial del EPP ${item.name}.`);
-          return;
+          return {
+            ok: false,
+            message: `Selecciona el serial del EPP ${item.name}.`,
+          };
         }
+        items.push({
+          epp_id: item.epp_id,
+          special_item_id: specialSelection[item.epp_id] ?? null,
+          quantity: 1,
+        });
+        continue;
       }
+      const quantity = Number(itemQuantities[item.epp_id] ?? item.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        return {
+          ok: false,
+          message: `Indica una cantidad válida para ${item.name}. Debe ser un número entero mayor a cero.`,
+        };
+      }
+      if (quantity > item.stock) {
+        return {
+          ok: false,
+          message: `La cantidad de ${item.name} supera el stock disponible (${item.stock}).`,
+        };
+      }
+      items.push({
+        epp_id: item.epp_id,
+        special_item_id: null,
+        quantity,
+      });
+    }
+    return { ok: true, items };
+  }
+
+  function continueFromWorker() {
+    if (!selectedEmployeeId) {
+      setError('Selecciona primero al trabajador.');
+      return;
+    }
+    if (!deliveryContext) {
+      setError('Espera a que cargue el contexto del trabajador.');
+      return;
+    }
+    goToStep(2);
+  }
+
+  function continueFromEpp() {
+    const result = validateAndBuildItems();
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    goToStep(3);
+  }
+
+  async function submitDelivery() {
+    if (!deliveryContext) return;
+    if (noApto) {
+      setError(
+        'El último EMO es NO APTO. La entrega está bloqueada hasta que SST actualice el concepto médico.',
+      );
+      return;
+    }
+    const result = validateAndBuildItems();
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    if (!remoteAcceptance && (!workerIdentifier.trim() || !workerPassword)) {
+      setError(
+        'Para la firma inmediata, el trabajador debe ingresar su correo o documento y su contraseña.',
+      );
+      return;
     }
 
+    setError(null);
     try {
-      const result = await createDelivery({
+      const created = await createDelivery({
         idempotency_key: idempotencyKey,
         employee_id: deliveryContext.worker.id,
         site_id: deliveryContext.worker.site_id,
         area_id: deliveryContext.worker.area_id,
         position_id: deliveryContext.worker.position_id,
-        biometric_verification_id:
-          workerAcceptance.method === 'biometric'
-            ? workerAcceptance.verificationId ?? verification.verification_id
-            : verification.verification_id,
-        worker_acceptance:
-          workerAcceptance.method === 'password'
-            ? {
-                method: 'password',
-                identifier: workerAcceptance.identifier,
-                password: workerAcceptance.password,
-              }
-            : {
-                method: 'biometric',
-                biometric_verification_id:
-                  workerAcceptance.verificationId ??
-                  verification.verification_id,
-              },
-        device_id: deviceId.trim() || null,
-        app_version: 'OPTIMUS-terminal-1.0',
+        acceptance_mode: remoteAcceptance ? 'remote' : 'immediate',
+        biometric_verification_id: null,
+        worker_acceptance: remoteAcceptance
+          ? undefined
+          : {
+              method: 'password',
+              identifier: workerIdentifier.trim(),
+              password: workerPassword,
+            },
+        device_id: deviceId,
+        app_version: 'OPTIMUS-PWA-1.0',
         emo_acknowledged: emoAcknowledged,
         notes: notes.trim() || null,
-        items: selectedItems.map((item) => ({
-          epp_id: item.epp_id,
-          special_item_id:
-            item.is_special || item.requires_serial
-              ? specialSelection[item.epp_id]
-              : null,
-          quantity:
-            item.is_special || item.requires_serial ? 1 : item.quantity,
-        })),
+        delivery_reason: deliveryReason,
+        items: result.items,
         checklist: deliveryContext.checklist_template.map((item) => ({
           item_code: item.code,
           completed: Boolean(checklist[item.code]),
         })),
       }).unwrap();
-      setReceipt(result);
+
+      setReceipt(remoteAcceptance ? null : created);
       setSuccess(
-        `Entrega registrada. Comprobante ${result.receipt_number} con hash SHA-256.`,
+        remoteAcceptance
+          ? 'Entrega registrada. Quedó pendiente de aceptación en el perfil del trabajador.'
+          : `Entrega registrada. Comprobante ${created.receipt_number} con hash SHA-256.`,
       );
       setIdempotencyKey(newIdempotencyKey());
-    } catch (err) {
-      setError(queryErrorMessage(err, 'No se pudo registrar la entrega de EPP.'));
+      clearWorker();
+    } catch (failure) {
+      setError(
+        queryErrorMessage(failure, 'No se pudo registrar la entrega de EPP.'),
+      );
     }
   }
 
@@ -412,55 +450,35 @@ export function TenantEppDeliveryPage() {
   }
 
   return (
-    <section className="panel panel--module delivery-terminal">
-      <div className="panel-header">
+    <section className="panel panel--module delivery-terminal delivery-terminal--compact">
+      <div className="delivery-terminal-head">
         <div>
-          <span className="module-chip">SST · Terminal de entrega</span>
-          <h2>Entrega de EPP con identificación biométrica</h2>
+          <span className="module-chip">SST · EPP</span>
+          <h2>Entrega de EPP</h2>
           <p>
-            Sesión administrativa, verificación de identidad, validación de EMO,
-            checklist de capacitación, descuento de inventario y comprobante con
-            hash SHA-256.
+            Identifica al trabajador, entrega el EPP y firma el comprobante en
+            este mismo teléfono o déjalo pendiente para su perfil.
           </p>
         </div>
-        <div className="row-actions">
-          <button
-            type="button"
+        <div className="delivery-terminal-actions">
+          <InstallAppButton />
+          <Link
+            to="/app/sst/operacion/epp?tab=deliveries"
             className="button button--ghost button--small"
-            onClick={() => setHistoryOpen(true)}
           >
-            Historial de entregas
-          </button>
-          <button
-            type="button"
+            Historial
+          </Link>
+          <Link
+            to="/app/sst?seccion=ciclo"
             className="button button--ghost button--small"
-            onClick={resetTerminal}
           >
-            Nueva sesión
-          </button>
+            Volver
+          </Link>
         </div>
-      </div>
-
-      <div className="delivery-admin-bar">
-        <span className="badge badge--sst">Sesión administrativa</span>
-        <span className="table-secondary">
-          Operador: {context?.user_id ?? 'Usuario SST'} · Dispositivo:
-        </span>
-        <input
-          className="input input--compact"
-          value={deviceId}
-          onChange={(event) => setDeviceId(event.target.value)}
-          aria-label="Identificador del dispositivo"
-        />
-        <span className="table-secondary">
-          {context?.read_only
-            ? 'Empresa en solo lectura: no se pueden registrar entregas.'
-            : 'Los movimientos quedan auditados en OPTIMUS.'}
-        </span>
       </div>
 
       {!canManage && (
-        <div style={{ padding: '0 16px 12px' }}>
+        <div className="delivery-alert">
           <Alert tone="warning">
             Se requiere el permiso <strong>sst.manage</strong> y una empresa
             habilitada para registrar entregas.
@@ -468,265 +486,413 @@ export function TenantEppDeliveryPage() {
         </div>
       )}
       {success && (
-        <div style={{ padding: '0 16px 12px' }}>
+        <div className="delivery-alert">
           <Alert tone="success" onClose={() => setSuccess(null)}>
             {success}
           </Alert>
         </div>
       )}
       {error && (
-        <div style={{ padding: '0 16px 12px' }}>
+        <div className="delivery-alert">
           <Alert tone="error" onClose={() => setError(null)}>
             {error}
           </Alert>
         </div>
       )}
 
-      <div className="delivery-grid">
-        <div className="delivery-step">
-          <div className="delivery-step-head">
-            <span className="delivery-step-number">1</span>
-            <div>
-              <h3>Identificación del trabajador</h3>
-              <p>Busca por nombre o documento y captura la huella.</p>
-            </div>
-          </div>
+      <ol className="delivery-steps" aria-label="Pasos de la entrega">
+        {STEPS.map((item) => (
+          <li
+            key={item.number}
+            className={`delivery-step-pill${
+              step === item.number ? ' delivery-step-pill--active' : ''
+            }${step > item.number ? ' delivery-step-pill--done' : ''}`}
+            aria-current={step === item.number ? 'step' : undefined}
+          >
+            <span>{step > item.number ? '✓' : item.number}</span>
+            {item.label}
+          </li>
+        ))}
+      </ol>
 
-          <label className="field">
-            <span>Buscar trabajador</span>
-            <input
-              className="input"
-              placeholder="Nombre o documento"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              disabled={Boolean(verification)}
-            />
-          </label>
-
-          {!verification && (
-            <div className="delivery-worker-list">
-              {employees.slice(0, 8).map((employee) => (
-                <button
-                  key={employee.id}
-                  type="button"
-                  className={`delivery-worker-card${selectedEmployeeId === employee.id ? ' delivery-worker-card--active' : ''}`}
-                  onClick={() => {
-                    setSelectedEmployeeId(employee.id);
-                    setVerification(null);
-                    setError(null);
-                  }}
-                >
-                  <strong>{employee.employee_name}</strong>
-                  <span>
-                    {employee.document_type} {employee.document_number}
-                  </span>
-                  <span className="table-secondary">
-                    {employee.position_name ?? 'Sin cargo'} ·{' '}
-                    {employee.site_name}
-                  </span>
-                </button>
-              ))}
-              {employees.length === 0 && (
-                <p className="table-secondary">
-                  Escribe al menos dos caracteres para buscar colaboradores
-                  activos.
-                </p>
-              )}
-            </div>
-          )}
-
-          {selectedWorker && !verification && (
-            <div className="delivery-biometric">
+      {step === 1 && (
+        <div className="delivery-stage">
+          <div className="delivery-stage-card">
+            <div className="delivery-stage-head">
               <div>
-                <strong>{selectedWorker.employee_name}</strong>
-                <p className="table-secondary">
-                  {selectedWorker.document_type}{' '}
-                  {selectedWorker.document_number} ·{' '}
-                  {selectedWorker.position_name ?? 'Sin cargo'}
+                <span className="eyebrow">Paso 1 de 3</span>
+                <h3>¿A quién le entregas el EPP?</h3>
+                <p>
+                  Busca por nombre o documento. El contexto de EMO, cargo y
+                  matriz de EPP se carga al seleccionarlo.
                 </p>
               </div>
+            </div>
+
+            {!selectedEmployeeId && (
+              <>
+                <label className="field">
+                  <span>Buscar trabajador</span>
+                  <input
+                    className="input"
+                    placeholder="Nombre o documento"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    autoFocus
+                  />
+                </label>
+                <div className="delivery-worker-list">
+                  {employees.slice(0, 8).map((employee) => (
+                    <button
+                      key={employee.id}
+                      type="button"
+                      className="delivery-worker-card"
+                      onClick={() => {
+                        setSelectedEmployeeId(employee.id);
+                        setError(null);
+                      }}
+                    >
+                      <strong>{employee.employee_name}</strong>
+                      <span>
+                        {employee.document_type} {employee.document_number}
+                      </span>
+                      <span className="table-secondary">
+                        {employee.position_name ?? 'Sin cargo'} ·{' '}
+                        {employee.site_name}
+                      </span>
+                    </button>
+                  ))}
+                  {searchTerm.length < 2 && (
+                    <p className="table-secondary">
+                      Escribe al menos dos caracteres para buscar colaboradores
+                      activos.
+                    </p>
+                  )}
+                  {searchTerm.length >= 2 && employees.length === 0 && (
+                    <p className="table-secondary">
+                      No encontramos colaboradores activos con ese nombre o
+                      documento.
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
+
+            {selectedEmployeeId && (
+              <>
+                <div className="delivery-worker-strip">
+                  <div>
+                    <strong>
+                      {deliveryContext?.worker.employee_name ??
+                        selectedWorker?.employee_name ??
+                        'Trabajador seleccionado'}
+                    </strong>
+                    <p className="table-secondary">
+                      {deliveryContext?.worker.document_number ??
+                        selectedWorker?.document_number}
+                      {deliveryContext?.worker.position_name
+                        ? ` · ${deliveryContext.worker.position_name}`
+                        : selectedWorker?.position_name
+                          ? ` · ${selectedWorker.position_name}`
+                          : ''}
+                      {deliveryContext?.worker.site_name
+                        ? ` · ${deliveryContext.worker.site_name}`
+                        : selectedWorker?.site_name
+                          ? ` · ${selectedWorker.site_name}`
+                          : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="button button--ghost button--small"
+                    onClick={clearWorker}
+                  >
+                    Cambiar
+                  </button>
+                </div>
+
+                {loadingContext && (
+                  <p className="table-secondary">
+                    Cargando EMO, restricciones y matriz de EPP…
+                  </p>
+                )}
+                {contextError && (
+                  <Alert tone="error">
+                    No se pudo cargar el contexto del trabajador. Revisa que
+                    tenga sede, cargo y matriz de EPP.
+                  </Alert>
+                )}
+
+                {deliveryContext && (
+                  <WorkerContextSummary
+                    context={deliveryContext}
+                    requiresEmoAck={requiresEmoAck}
+                    noApto={noApto}
+                    hasRestrictions={hasRestrictions}
+                  />
+                )}
+              </>
+            )}
+
+            <div className="delivery-stage-actions">
               <button
                 type="button"
                 className="button button--primary"
-                disabled={identifying || !canManage}
-                onClick={() => void runBiometric()}
+                disabled={!selectedEmployeeId || !deliveryContext || noApto}
+                onClick={continueFromWorker}
               >
-                {identifying ? 'Capturando huella…' : 'Capturar huella y verificar'}
+                Continuar
               </button>
-              <p className="table-secondary delivery-hint">
-                El proveedor biométrico actual es una simulación de terminal. La
-                huella real requiere el SDK del lector y la app móvil nativa.
-              </p>
             </div>
-          )}
+          </div>
+        </div>
+      )}
 
-          {verification && (
-            <div className="delivery-verified">
-              <span className="delivery-verified-icon">✓</span>
+      {step === 2 && deliveryContext && (
+        <div className="delivery-stage">
+          <div className="delivery-stage-card">
+            <div className="delivery-stage-head">
               <div>
-                <strong>{verification.employee.employee_name}</strong>
-                <p className="table-secondary">
-                  Documento {verification.employee.document_number} · verificación{' '}
-                  {verification.verification_id.slice(0, 8)}… · proveedor{' '}
-                  {verification.provider}
-                  {verification.simulated ? ' (simulación)' : ''}
+                <span className="eyebrow">Paso 2 de 3</span>
+                <h3>EPP, motivo y capacitación</h3>
+                <p>
+                  Marca solo lo que entregas en esta diligencia. El stock se
+                  descuenta al registrar.
                 </p>
               </div>
               <button
                 type="button"
                 className="button button--ghost button--small"
-                onClick={() => setVerification(null)}
+                onClick={() => goToStep(1)}
               >
-                Cambiar
+                Cambiar trabajador
               </button>
             </div>
-          )}
-        </div>
 
-        <div className="delivery-step">
-          <div className="delivery-step-head">
-            <span className="delivery-step-number">2</span>
-            <div>
-              <h3>Contexto SST y EPP a entregar</h3>
-              <p>
-                EMO, restricciones, profesiograma y matriz de EPP del cargo.
-              </p>
+            <div className="delivery-worker-strip">
+              <div>
+                <strong>{deliveryContext.worker.employee_name}</strong>
+                <p className="table-secondary">
+                  {deliveryContext.worker.document_number} ·{' '}
+                  {deliveryContext.worker.position_name ?? 'Sin cargo'} ·{' '}
+                  {deliveryContext.worker.area_name ?? 'Sin área'} · Tallas:
+                  camisa {deliveryContext.worker.shirt_size ?? '—'} / pantalón{' '}
+                  {deliveryContext.worker.pants_size ?? '—'} / botas{' '}
+                  {deliveryContext.worker.boot_size ?? '—'}
+                </p>
+              </div>
             </div>
-          </div>
 
-          {!verification && (
-            <p className="table-secondary">
-              Primero verifica la identidad del trabajador para cargar su
-              contexto.
-            </p>
-          )}
-          {verification && loadingContext && (
-            <p className="table-secondary">Cargando contexto del trabajador…</p>
-          )}
-          {verification && contextError && (
-            <Alert tone="error">
-              No se pudo cargar el contexto del trabajador. Revisa que tenga sede,
-              cargo y matriz de EPP.
-            </Alert>
-          )}
+            {deliveryContext.warnings.length > 0 && (
+              <div className="delivery-warnings">
+                {deliveryContext.warnings.map((warning) => (
+                  <Alert key={warning} tone="warning">
+                    {warning}
+                  </Alert>
+                ))}
+              </div>
+            )}
 
-          {verification && deliveryContext && (
-            <>
-              <DeliveryContextSummary context={deliveryContext} />
-              {deliveryContext.warnings.length > 0 && (
-                <div className="delivery-warnings">
-                  {deliveryContext.warnings.map((warning) => (
-                    <Alert key={warning} tone="warning">
-                      {warning}
-                    </Alert>
+            <details className="delivery-history-details">
+              <summary>
+                Historial reciente
+                <span className="table-secondary">
+                  {deliveryContext.delivery_history.length} entrega(s)
+                </span>
+              </summary>
+              {deliveryContext.delivery_history.length === 0 ? (
+                <p className="table-secondary">
+                  Este trabajador no tiene entregas de EPP registradas.
+                </p>
+              ) : (
+                <div className="delivery-history">
+                  {deliveryContext.delivery_history.map((delivery) => (
+                    <article
+                      key={delivery.id}
+                      className="delivery-history-card"
+                    >
+                      <div className="delivery-history-card__head">
+                        <strong>{formatDate(delivery.delivered_at)}</strong>
+                        <span
+                          className={`badge ${
+                            delivery.status === 'completada'
+                              ? 'badge--approved'
+                              : 'badge--pending'
+                          }`}
+                        >
+                          {delivery.status === 'completada'
+                            ? 'Completada'
+                            : 'Pendiente de aceptación'}
+                        </span>
+                      </div>
+                      <span className="table-secondary">
+                        {eppDeliveryReasonLabel(delivery.delivery_reason)}
+                        {delivery.receipt_number
+                          ? ` · Comprobante ${delivery.receipt_number}`
+                          : ''}
+                      </span>
+                      <ul className="delivery-history-items">
+                        {(delivery.items ?? []).map((item) => (
+                          <li key={`${delivery.id}-${item.epp_id}`}>
+                            {item.epp_name} × {item.quantity}
+                            {item.serial_number
+                              ? ` · serial ${item.serial_number}`
+                              : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    </article>
                   ))}
                 </div>
               )}
-              {noApto && (
-                <Alert tone="error">
-                  Último EMO NO APTO. La entrega está bloqueada hasta que SST
-                  autorice y actualice el concepto médico.
-                </Alert>
-              )}
-              {hasRestrictions && (
-                <Alert tone="info">
-                  Restricciones activas:{' '}
-                  {deliveryContext.restrictions
-                    .map((restriction) => restriction.description)
-                    .join(' · ')}
-                </Alert>
-              )}
+            </details>
 
-              <div className="delivery-epp-list">
-                {deliveryContext.epp_items.length === 0 && (
-                  <p className="table-secondary">
-                    El cargo no tiene matriz de EPP configurada.
-                  </p>
-                )}
-                {deliveryContext.epp_items.map((item) => {
-                  const selected = selectedEppIds.includes(item.epp_id);
-                  const needsSerial = item.is_special || item.requires_serial;
-                  const unavailable = needsSerial
-                    ? item.special_items.length === 0
-                    : item.stock < item.quantity;
-                  return (
-                    <div
-                      key={item.epp_id}
-                      className={`delivery-epp-card${selected ? ' delivery-epp-card--selected' : ''}${unavailable ? ' delivery-epp-card--unavailable' : ''}`}
-                    >
-                      <label className="checkbox-field">
-                        <input
-                          type="checkbox"
-                          checked={selected}
-                          disabled={unavailable || !canManage}
-                          onChange={() => toggleEpp(item.epp_id)}
-                        />
-                        <span>
-                          <strong>{item.name}</strong>
-                          <span className="table-secondary">
-                            {item.code} · cantidad {item.quantity} ·{' '}
-                            {needsSerial
-                              ? `${item.special_items.length} serial(es) disponible(s)`
-                              : `stock ${item.stock}`}
+            <label className="field">
+              <span>Motivo de la entrega *</span>
+              <select
+                className="input"
+                value={deliveryReason}
+                onChange={(event) =>
+                  setDeliveryReason(event.target.value as EppDeliveryReason | '')
+                }
+              >
+                <option value="">Selecciona el motivo</option>
+                {EPP_DELIVERY_REASONS.map((reason) => (
+                  <option key={reason.value} value={reason.value}>
+                    {reason.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="delivery-epp-list">
+              {deliveryContext.epp_items.length === 0 && (
+                <p className="table-secondary">
+                  El cargo no tiene matriz de EPP configurada.
+                </p>
+              )}
+              {deliveryContext.epp_items.map((item) => {
+                const selected = selectedEppIds.includes(item.epp_id);
+                const needsSerial = item.is_special || item.requires_serial;
+                const unavailable = needsSerial
+                  ? item.special_items.length === 0
+                  : item.stock < 1;
+                return (
+                  <div
+                    key={item.epp_id}
+                    className={`delivery-epp-card${
+                      selected ? ' delivery-epp-card--selected' : ''
+                    }${unavailable ? ' delivery-epp-card--unavailable' : ''}`}
+                  >
+                    <label className="checkbox-field">
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        disabled={unavailable || !canManage}
+                        onChange={() => toggleEpp(item.epp_id)}
+                      />
+                      <span>
+                        <strong>{item.name}</strong>
+                        <span className="table-secondary">
+                          {item.code} · matriz {item.quantity} ·{' '}
+                          {needsSerial
+                            ? `${item.special_items.length} serial(es) disponible(s)`
+                            : `stock ${item.stock}`}
+                        </span>
+                        <span className="table-secondary">
+                          {item.is_required ? 'Obligatorio' : 'Opcional'}
+                          {item.replacement_frequency_days
+                            ? ` · reposición cada ${item.replacement_frequency_days} días`
+                            : ''}
+                          {item.is_returnable
+                            ? ' · uniforme retornable al egreso'
+                            : ''}
+                        </span>
+                        {lastDeliveryByEpp.get(item.epp_id) && (
+                          <span className="delivery-last-delivery">
+                            Última entrega:{' '}
+                            {formatDate(
+                              lastDeliveryByEpp.get(item.epp_id) ?? null,
+                            )}
                           </span>
+                        )}
+                      </span>
+                    </label>
+                    {selected && !needsSerial && (
+                      <label className="field">
+                        <span>Cantidad a entregar</span>
+                        <input
+                          className="input"
+                          type="number"
+                          min={1}
+                          max={item.stock}
+                          step={1}
+                          value={
+                            itemQuantities[item.epp_id] ?? String(item.quantity)
+                          }
+                          onChange={(event) =>
+                            setItemQuantities((prev) => ({
+                              ...prev,
+                              [item.epp_id]: event.target.value,
+                            }))
+                          }
+                        />
+                        <span className="field-hint">
+                          Stock disponible: {item.stock}. Puedes ajustar la
+                          cantidad de la matriz.
                         </span>
                       </label>
-                      {needsSerial && selected && (
-                        <label className="field">
-                          <span>Serial a entregar</span>
-                          <select
-                            className="input"
-                            value={specialSelection[item.epp_id] ?? ''}
-                            onChange={(event) =>
-                              setSpecialSelection((prev) => ({
-                                ...prev,
-                                [item.epp_id]: event.target.value,
-                              }))
-                            }
-                          >
-                            <option value="">Selecciona…</option>
-                            {item.special_items.map((special) => (
-                              <option key={special.id} value={special.id}>
-                                {special.serial_number}
-                                {special.expiration_date
-                                  ? ` · vence ${special.expiration_date}`
-                                  : ''}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      )}
-                      {unavailable && (
-                        <span className="table-secondary">
-                          Sin stock o serial disponible para entregar.
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="delivery-step">
-          <div className="delivery-step-head">
-            <span className="delivery-step-number">3</span>
-            <div>
-              <h3>Capacitación y cierre</h3>
-              <p>
-                Checklist obligatorio, autorización EMO si aplica y comprobante.
-              </p>
+                    )}
+                    {needsSerial && selected && (
+                      <label className="field">
+                        <span>Serial a entregar</span>
+                        <select
+                          className="input"
+                          value={specialSelection[item.epp_id] ?? ''}
+                          onChange={(event) =>
+                            setSpecialSelection((prev) => ({
+                              ...prev,
+                              [item.epp_id]: event.target.value,
+                            }))
+                          }
+                        >
+                          <option value="">Selecciona…</option>
+                          {item.special_items.map((special) => (
+                            <option key={special.id} value={special.id}>
+                              {special.serial_number}
+                              {special.expiration_date
+                                ? ` · vence ${special.expiration_date}`
+                                : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {unavailable && (
+                      <span className="table-secondary">
+                        Sin stock o serial disponible para entregar.
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          </div>
 
-          {!deliveryContext && (
-            <p className="table-secondary">
-              El checklist se habilita cuando el trabajador está identificado.
-            </p>
-          )}
-          {deliveryContext && (
-            <>
+            <details className="delivery-checklist-box">
+              <summary>
+                Checklist de capacitación
+                <span
+                  className={`badge ${
+                    checklistCompleted ===
+                    deliveryContext.checklist_template.length
+                      ? 'badge--approved'
+                      : 'badge--pending'
+                  }`}
+                >
+                  {checklistCompleted}/
+                  {deliveryContext.checklist_template.length}
+                </span>
+              </summary>
               <div className="delivery-checklist">
                 {deliveryContext.checklist_template.map((item) => (
                   <label key={item.code} className="checkbox-field">
@@ -744,180 +910,257 @@ export function TenantEppDeliveryPage() {
                   </label>
                 ))}
               </div>
+            </details>
 
-              {requiresEmoAck && (
-                <label className="checkbox-field delivery-emo-ack">
-                  <input
-                    type="checkbox"
-                    checked={emoAcknowledged}
-                    onChange={(event) =>
-                      setEmoAcknowledged(event.target.checked)
-                    }
-                  />
-                  <span>
-                    Autorización expresa de SST: se entrega EPP pese a que el EMO
-                    no está vigente, dejando trazabilidad de la decisión.
-                  </span>
-                </label>
-              )}
-
-              <label className="field">
-                <span>Observaciones de la entrega</span>
-                <textarea
-                  className="input"
-                  rows={2}
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
+            {requiresEmoAck && (
+              <label className="checkbox-field delivery-emo-ack">
+                <input
+                  type="checkbox"
+                  checked={emoAcknowledged}
+                  onChange={(event) =>
+                    setEmoAcknowledged(event.target.checked)
+                  }
                 />
-              </label>
-
-              <div className="delivery-worker-acceptance">
-                <div className="delivery-step-head">
-                  <span className="delivery-step-number">4</span>
-                  <div>
-                    <h3>Aceptación del trabajador en el teléfono</h3>
-                    <p>
-                      Entrega el teléfono al trabajador. No inicia sesión:
-                      acepta con su usuario y contraseña o con su huella, como
-                      firma digital de la entrega.
-                    </p>
-                  </div>
-                </div>
-                {acceptanceNotice && (
-                  <Alert tone="success">{acceptanceNotice}</Alert>
-                )}
-                {acceptanceError && (
-                  <Alert tone="error">{acceptanceError}</Alert>
-                )}
-                {workerAcceptance ? (
-                  <div className="delivery-verified">
-                    <span className="delivery-verified-icon">✓</span>
-                    <div>
-                      <strong>{workerAcceptance.employeeName}</strong>
-                      <p className="table-secondary">
-                        Aceptación con{' '}
-                        {workerAcceptance.method === 'password'
-                          ? 'usuario y contraseña'
-                          : 'huella'}{' '}
-                        en el teléfono de SST. No se inició sesión.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="button button--ghost button--small"
-                      onClick={() => {
-                        setWorkerAcceptance(null);
-                        setAcceptanceNotice(null);
-                        setWorkerPassword('');
-                      }}
-                    >
-                      Cambiar
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <div className="row-actions">
-                      <button
-                        type="button"
-                        className="button button--ghost"
-                        disabled={accepting || !canManage}
-                        onClick={() => void acceptWithBiometric()}
-                      >
-                        {accepting
-                          ? 'Capturando…'
-                          : 'Aceptar con huella del trabajador'}
-                      </button>
-                    </div>
-                    <div className="form-grid form-grid--two">
-                      <label className="field">
-                        <span>Correo o documento del trabajador</span>
-                        <input
-                          className="input"
-                          value={workerIdentifier}
-                          onChange={(event) =>
-                            setWorkerIdentifier(event.target.value)
-                          }
-                          autoComplete="off"
-                          placeholder="Correo o número de documento"
-                        />
-                      </label>
-                      <label className="field">
-                        <span>Contraseña del trabajador</span>
-                        <input
-                          className="input"
-                          type="password"
-                          value={workerPassword}
-                          onChange={(event) =>
-                            setWorkerPassword(event.target.value)
-                          }
-                          autoComplete="new-password"
-                          placeholder="Contraseña personal"
-                        />
-                      </label>
-                    </div>
-                    <div className="row-actions">
-                      <button
-                        type="button"
-                        className="button button--primary"
-                        disabled={accepting || !canManage}
-                        onClick={() => void acceptWithPassword()}
-                      >
-                        {accepting
-                          ? 'Validando…'
-                          : 'Aceptar con usuario y contraseña'}
-                      </button>
-                    </div>
-                    <p className="table-secondary">
-                      La contraseña solo se usa para validar la firma digital
-                      del trabajador; no se inicia sesión ni se almacena en el
-                      comprobante.
-                    </p>
-                  </>
-                )}
-              </div>
-
-              <div className="delivery-summary">
-                <span>{selectedItems.length} EPP seleccionados</span>
                 <span>
-                  {deliveryContext.checklist_template.filter(
-                    (item) => checklist[item.code],
-                  ).length}
-                  /{deliveryContext.checklist_template.length} checklist
+                  Autorización expresa de SST: se entrega EPP pese a que el EMO
+                  no está vigente, dejando trazabilidad de la decisión.
                 </span>
-                <span>
+              </label>
+            )}
+
+            {noApto && (
+              <Alert tone="error">
+                Último EMO NO APTO. La entrega está bloqueada hasta que SST
+                autorice y actualice el concepto médico.
+              </Alert>
+            )}
+
+            <div className="delivery-stage-actions">
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() => goToStep(1)}
+              >
+                Atrás
+              </button>
+              <button
+                type="button"
+                className="button button--primary"
+                disabled={noApto}
+                onClick={continueFromEpp}
+              >
+                Continuar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {step === 3 && deliveryContext && (
+        <div className="delivery-stage">
+          <div className="delivery-stage-card">
+            <div className="delivery-stage-head">
+              <div>
+                <span className="eyebrow">Paso 3 de 3</span>
+                <h3>Confirma la entrega</h3>
+                <p>
+                  Revisa el resumen. La firma puede ser ahora en este teléfono o
+                  después desde el perfil del trabajador.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => goToStep(2)}
+              >
+                Editar EPP
+              </button>
+            </div>
+
+            <div className="delivery-summary-grid">
+              <div className="delivery-summary-item">
+                <span>Trabajador</span>
+                <strong>{deliveryContext.worker.employee_name}</strong>
+              </div>
+              <div className="delivery-summary-item">
+                <span>Motivo</span>
+                <strong>
+                  {deliveryReason
+                    ? eppDeliveryReasonLabel(deliveryReason)
+                    : 'Pendiente'}
+                </strong>
+              </div>
+              <div className="delivery-summary-item">
+                <span>EPP</span>
+                <strong>
+                  {selectedItems.length} ítem(s) · {selectedUnits} unidad(es)
+                </strong>
+              </div>
+              <div className="delivery-summary-item">
+                <span>Capacitación</span>
+                <strong>
+                  {checklistCompleted}/
+                  {deliveryContext.checklist_template.length}{' '}
+                  completada(s)
+                </strong>
+              </div>
+              <div className="delivery-summary-item">
+                <span>EMO</span>
+                <strong>
                   {requiresEmoAck
                     ? emoAcknowledged
-                      ? 'EMO autorizado'
-                      : 'EMO pendiente de autorización'
-                    : 'EMO vigente'}
-                </span>
+                      ? 'Autorizado por SST'
+                      : 'Pendiente de autorización'
+                    : 'Vigente'}
+                </strong>
               </div>
+              <div className="delivery-summary-item">
+                <span>Dispositivo</span>
+                <strong>{deviceId}</strong>
+              </div>
+            </div>
 
+            <div
+              className="delivery-choice-grid"
+              role="radiogroup"
+              aria-label="Forma de aceptación de la entrega"
+            >
+              <label
+                className={`delivery-choice${
+                  !remoteAcceptance ? ' delivery-choice--active' : ''
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="acceptance-mode"
+                  value="immediate"
+                  checked={!remoteAcceptance}
+                  onChange={() => {
+                    setAcceptanceMode('immediate');
+                    setError(null);
+                  }}
+                />
+                <span>
+                  <strong>Firmar ahora en este teléfono</strong>
+                  <small>
+                    El trabajador confirma con su usuario y contraseña. El
+                    comprobante se genera de inmediato.
+                  </small>
+                </span>
+              </label>
+              <label
+                className={`delivery-choice${
+                  remoteAcceptance ? ' delivery-choice--active' : ''
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="acceptance-mode"
+                  value="remote"
+                  checked={remoteAcceptance}
+                  onChange={() => {
+                    setAcceptanceMode('remote');
+                    setWorkerIdentifier('');
+                    setWorkerPassword('');
+                    setError(null);
+                  }}
+                />
+                <span>
+                  <strong>Aceptará desde su perfil</strong>
+                  <small>
+                    La entrega queda pendiente y el comprobante se genera cuando
+                    el trabajador la acepta.
+                  </small>
+                </span>
+              </label>
+            </div>
+
+            {!remoteAcceptance && (
+              <div className="delivery-acceptance-form">
+                <div className="form-grid form-grid--two">
+                  <label className="field">
+                    <span>Correo o documento del trabajador</span>
+                    <input
+                      className="input"
+                      value={workerIdentifier}
+                      onChange={(event) =>
+                        setWorkerIdentifier(event.target.value)
+                      }
+                      autoComplete="off"
+                      placeholder="Correo o número de documento"
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Contraseña del trabajador</span>
+                    <input
+                      className="input"
+                      type="password"
+                      value={workerPassword}
+                      onChange={(event) => setWorkerPassword(event.target.value)}
+                      autoComplete="new-password"
+                      placeholder="Contraseña personal"
+                    />
+                  </label>
+                </div>
+                <p className="table-secondary">
+                  La contraseña solo valida la firma; no inicia sesión ni queda
+                  guardada en el comprobante.
+                </p>
+              </div>
+            )}
+
+            {remoteAcceptance &&
+              !deliveryContext.worker.has_user_account && (
+                <Alert tone="warning">
+                  Este colaborador no tiene usuario para aceptar desde Mi perfil.
+                  Crea su acceso o elige la firma ahora en este teléfono.
+                </Alert>
+              )}
+
+            <label className="field">
+              <span>Observaciones de la entrega</span>
+              <textarea
+                className="input"
+                rows={2}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+              />
+            </label>
+
+            <div className="delivery-stage-actions">
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() => goToStep(2)}
+              >
+                Atrás
+              </button>
               <button
                 type="button"
                 className="button button--primary delivery-submit"
                 disabled={
                   !canManage ||
                   delivering ||
-                  !verification ||
-                  !workerAcceptance ||
                   noApto ||
-                  selectedItems.length === 0
+                  (remoteAcceptance &&
+                    !deliveryContext.worker.has_user_account)
                 }
                 onClick={() => void submitDelivery()}
               >
-                {delivering
-                  ? 'Registrando entrega…'
-                  : 'Confirmar entrega y generar comprobante'}
+                {delivering ? 'Registrando entrega…' : 'Registrar entrega'}
               </button>
-            </>
-          )}
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
-      <Modal
+      <FullScreenView
         open={Boolean(receipt)}
-        title={receipt ? `Comprobante ${receipt.receipt_number}` : 'Comprobante'}
+        title={
+          receipt
+            ? `Comprobante ${receipt.receipt_number ?? ''}`.trim()
+            : 'Comprobante'
+        }
         eyebrow="SST · Entrega de EPP"
         wide
         onClose={() => setReceipt(null)}
@@ -936,7 +1179,7 @@ export function TenantEppDeliveryPage() {
               <button
                 type="button"
                 className="button button--primary button--small"
-                onClick={() => void printReceipt()}
+                onClick={printReceipt}
               >
                 Imprimir / guardar PDF
               </button>
@@ -947,11 +1190,18 @@ export function TenantEppDeliveryPage() {
               >
                 Descargar HTML
               </button>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={resetTerminal}
+              >
+                Nueva entrega
+              </button>
             </div>
             {receipt.receipt_html ? (
               <iframe
                 className="receipt-preview"
-                title={receipt.receipt_number}
+                title={receipt.receipt_number ?? 'Comprobante de EPP'}
                 sandbox=""
                 srcDoc={receipt.receipt_html}
               />
@@ -962,136 +1212,79 @@ export function TenantEppDeliveryPage() {
             )}
           </>
         )}
-      </Modal>
-
-      <Modal
-        open={historyOpen}
-        title="Historial de entregas de EPP"
-        eyebrow="SST · Trazabilidad"
-        wide
-        onClose={() => setHistoryOpen(false)}
-      >
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Comprobante</th>
-                <th>Trabajador</th>
-                <th>Fecha</th>
-                <th>Ítems</th>
-                <th>Aceptación</th>
-                <th>Dispositivo</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(deliveriesData?.items ?? []).length === 0 && (
-                <tr>
-                  <td colSpan={7}>
-                    <span className="table-secondary">
-                      Aún no hay entregas registradas.
-                    </span>
-                  </td>
-                </tr>
-              )}
-              {(deliveriesData?.items ?? []).map((delivery: EppDelivery) => (
-                <tr key={delivery.id}>
-                  <td>{delivery.receipt_number ?? '—'}</td>
-                  <td>
-                    <div className="table-primary">{delivery.employee_name}</div>
-                    <div className="table-secondary">
-                      {delivery.document_number} · {delivery.site_name}
-                    </div>
-                  </td>
-                  <td>{delivery.delivered_at.slice(0, 16).replace('T', ' ')}</td>
-                  <td>{delivery.item_count}</td>
-                  <td>
-                    {delivery.worker_acceptance_method
-                      ? delivery.worker_acceptance_method === 'password'
-                        ? 'Contraseña'
-                        : delivery.worker_acceptance_method === 'biometric'
-                          ? 'Huella'
-                          : 'Asistida por SST'
-                      : 'Sin registrar'}
-                  </td>
-                  <td>{delivery.device_id ?? '—'}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="button button--ghost button--small"
-                      onClick={() => {
-                        setReceiptDeliveryId(delivery.id);
-                        setHistoryOpen(false);
-                      }}
-                    >
-                      Ver comprobante
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }
 
-function DeliveryContextSummary({ context }: { context: EppDeliveryContext }) {
+function WorkerContextSummary({
+  context,
+  requiresEmoAck,
+  noApto,
+  hasRestrictions,
+}: {
+  context: EppDeliveryContext;
+  requiresEmoAck: boolean;
+  noApto: boolean;
+  hasRestrictions: boolean;
+}) {
   return (
-    <div className="delivery-context">
-      <div className="delivery-worker-head">
-        <div>
-          <strong>{context.worker.employee_name}</strong>
-          <p className="table-secondary">
-            {context.worker.document_number} ·{' '}
-            {context.worker.position_name ?? 'Sin cargo'} ·{' '}
-            {context.worker.area_name ?? 'Sin área'} ·{' '}
-            {context.worker.site_name ?? 'Sin sede'}
-          </p>
-          <p className="table-secondary">
-            Sexo: {context.worker.gender ?? 'Sin especificar'} · Tallas: camisa{' '}
-            {context.worker.shirt_size ?? '—'} / pantalón{' '}
-            {context.worker.pants_size ?? '—'} / botas{' '}
-            {context.worker.boot_size ?? '—'}
-          </p>
-        </div>
+    <div className="delivery-worker-summary">
+      <div className="delivery-summary-badges">
+        <span
+          className={`badge ${
+            noApto
+              ? 'badge--self-non-compliant'
+              : requiresEmoAck
+                ? 'badge--pending'
+                : 'badge--self-compliant'
+          }`}
+        >
+          EMO{' '}
+          {context.exam?.concept
+            ? (CONCEPT_LABELS[context.exam.concept] ?? context.exam.concept)
+            : 'sin examen'}
+        </span>
         <span className="badge badge--sst">
           {context.profesiogram
             ? `Profesiograma v${context.profesiogram.version}`
             : 'Sin profesiograma'}
         </span>
+        {hasRestrictions && (
+          <span className="badge badge--pending">
+            {context.restrictions.length} restricción(es)
+          </span>
+        )}
       </div>
-      <div className="detail-grid">
-        <div>
-          <dt>Último EMO</dt>
-          <dd>
-            {context.exam
-              ? `${EXAM_LABELS[context.exam.exam_type] ?? context.exam.exam_type} · ${context.exam.performed_date ?? 'sin fecha'}`
-              : 'Sin EMO finalizado'}
-          </dd>
-        </div>
-        <div>
-          <dt>Concepto</dt>
-          <dd>
-            {context.exam?.concept
-              ? (CONCEPT_LABELS[context.exam.concept] ?? context.exam.concept)
-              : '—'}
-          </dd>
-        </div>
-        <div>
-          <dt>Próximo examen</dt>
-          <dd>{context.exam?.next_exam_date ?? 'Sin programar'}</dd>
-        </div>
-        <div>
-          <dt>Restricciones</dt>
-          <dd>
-            {context.restrictions.length > 0
-              ? `${context.restrictions.length} activa(s)`
-              : 'Ninguna'}
-          </dd>
-        </div>
-      </div>
+      <p className="table-secondary">
+        {context.exam
+          ? `Último EMO: ${
+              EXAM_LABELS[context.exam.exam_type] ?? context.exam.exam_type
+            } · ${context.exam.performed_date ?? 'sin fecha'}`
+          : 'Sin EMO finalizado'}
+        {context.exam?.next_exam_date
+          ? ` · Próximo: ${context.exam.next_exam_date}`
+          : ' · Próximo examen sin programar'}
+      </p>
+      {hasRestrictions && (
+        <p className="table-secondary">
+          Restricciones:{' '}
+          {context.restrictions
+            .map((restriction) => restriction.description)
+            .join(' · ')}
+        </p>
+      )}
+      {requiresEmoAck && (
+        <p className="delivery-warning">
+          El EMO no está vigente. Deberás marcar la autorización expresa de SST
+          en el paso 2.
+        </p>
+      )}
+      {noApto && (
+        <p className="delivery-warning">
+          El último concepto es NO APTO: la entrega está bloqueada.
+        </p>
+      )}
     </div>
   );
 }

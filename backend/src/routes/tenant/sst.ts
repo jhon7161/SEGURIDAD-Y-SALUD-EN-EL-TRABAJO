@@ -4,6 +4,7 @@ import {
   getSelfAssessment,
   recalculateSelfAssessment,
   updateSelfAssessmentItem,
+  updateSelfAssessmentPopulation,
 } from '../../modules/tenant/sst/service.js';
 import { listHighRiskCandidates } from '../../modules/tenant/sst/standards-service.js';
 import {
@@ -11,6 +12,7 @@ import {
   selfAssessmentQuerySchema,
   selfAssessmentYearSchema,
   updateSelfAssessmentItemSchema,
+  updateSelfAssessmentPopulationSchema,
 } from '../../modules/tenant/sst/schemas.js';
 import { tenantContext, tenantDbGuard } from './guards.js';
 
@@ -49,6 +51,27 @@ const sstRoutes: FastifyPluginAsync = async (app) => {
           requestId: ctx.requestId,
         },
         params.id,
+        input,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.put(
+    '/sst/self-assessment/population',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const query = selfAssessmentQuerySchema.parse(request.query);
+      const input = updateSelfAssessmentPopulationSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await updateSelfAssessmentPopulation(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        query.year ?? new Date().getFullYear(),
         input,
       );
       return reply.header('Cache-Control', 'no-store').send(result);

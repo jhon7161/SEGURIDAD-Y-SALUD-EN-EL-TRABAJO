@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../lib/api';
 import {
   useCreateEmergencyDrillMutation,
@@ -19,6 +19,7 @@ interface SiteOption {
 interface EmergencyDrillDialogProps {
   open: boolean;
   drill: EmergencyDrill | null;
+  initialType?: EmergencyDrillType;
   sites: SiteOption[];
   plans: EmergencyPlan[];
   brigades: EmergencyBrigade[];
@@ -26,9 +27,16 @@ interface EmergencyDrillDialogProps {
   onSaved: (message: string) => void;
 }
 
+function nowLocalDateTime(): string {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60_000;
+  return new Date(now.getTime() - offset).toISOString().slice(0, 16);
+}
+
 export function EmergencyDrillDialog({
   open,
   drill,
+  initialType = 'simulacro',
   sites,
   plans,
   brigades,
@@ -57,15 +65,22 @@ export function EmergencyDrillDialog({
 
   useEffect(() => {
     if (!open) return;
+    // oxlint-disable-next-line react/set-state-in-effect
     setError(null);
     setSiteId(drill?.site_id ?? sites[0]?.id ?? '');
     setPlanId(drill?.plan_id ?? '');
     setBrigadeId(drill?.brigade_id ?? '');
-    setDrillType(drill?.drill_type ?? 'simulacro');
+    const type = drill?.drill_type ?? initialType;
+    setDrillType(type);
     setTitle(drill?.title ?? '');
     setScheduledDate(drill?.scheduled_date ?? '');
-    setExecutedAt(drill?.executed_at?.slice(0, 16) ?? '');
-    setStatus(drill?.status ?? 'planned');
+    setExecutedAt(
+      drill?.executed_at?.slice(0, 16) ??
+        (type === 'emergencia_real' ? nowLocalDateTime() : ''),
+    );
+    setStatus(
+      drill?.status ?? (type === 'emergencia_real' ? 'executed' : 'planned'),
+    );
     setScenario(drill?.scenario ?? '');
     setParticipants(
       drill?.participants_count !== null && drill?.participants_count !== undefined
@@ -75,7 +90,7 @@ export function EmergencyDrillDialog({
     setFindings(drill?.findings ?? '');
     setActions(drill?.actions ?? '');
     setNotes(drill?.notes ?? '');
-  }, [open, drill, sites]);
+  }, [open, drill, sites, initialType]);
 
   const sitePlans = plans.filter((plan) => plan.site_id === siteId);
   const siteBrigades = brigades.filter((brigade) => brigade.site_id === siteId);
@@ -101,20 +116,38 @@ export function EmergencyDrillDialog({
     try {
       if (drill) {
         await updateDrill({ id: drill.id, body }).unwrap();
-        onSaved('Simulacro o emergencia actualizado.');
+        onSaved(
+          drillType === 'emergencia_real'
+            ? 'Emergencia real actualizada.'
+            : 'Simulacro actualizado.',
+        );
       } else {
         await createDrill(body).unwrap();
-        onSaved('Simulacro o emergencia registrado.');
+        onSaved(
+          drillType === 'emergencia_real'
+            ? 'Emergencia real registrada.'
+            : 'Simulacro registrado.',
+        );
       }
     } catch (err) {
       setError(queryErrorMessage(err, 'No se pudo guardar el registro.'));
     }
   }
 
+  const isReal =
+    drill?.drill_type === 'emergencia_real' ||
+    (!drill && initialType === 'emergencia_real');
+
   return (
-    <Modal
+    <FullScreenView
       open={open}
-      title={drill ? 'Editar simulacro o emergencia' : 'Registrar simulacro o emergencia'}
+      title={
+        drill
+          ? 'Editar simulacro o emergencia'
+          : isReal
+            ? 'Registrar emergencia real'
+            : 'Registrar simulacro'
+      }
       eyebrow="SST · Emergencias"
       wide
       onClose={onClose}
@@ -294,6 +327,6 @@ export function EmergencyDrillDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

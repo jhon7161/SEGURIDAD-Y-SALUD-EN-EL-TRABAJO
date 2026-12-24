@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
-import { OpenFileButton } from '../../OpenFileButton';
 import { formatDate } from '../../../../lib/format';
+import { OpenFileButton } from '../../OpenFileButton';
 import {
   useGetAffiliationsQuery,
+  useGetCompanyArlContractsQuery,
   type Affiliation,
 } from '../../../api/tenantApi';
+import { CompanyArlContractCard } from '../../CompanyArlContractCard';
+import { StandardRecordMeta } from '../StandardRecordMeta';
 import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { useStandardRecordForm } from '../useStandardRecordForm';
@@ -38,6 +41,8 @@ export function Standard114Affiliations({
 }: StandardComponentProps) {
   const form = useStandardRecordForm(workspace, onChanged);
   const { data, isLoading, isError } = useGetAffiliationsQuery();
+  const { data: companyArlData } = useGetCompanyArlContractsQuery();
+  const companyArl = companyArlData?.current ?? null;
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'active' | 'all'>('active');
   const [showAll, setShowAll] = useState(false);
@@ -47,13 +52,17 @@ export function Standard114Affiliations({
   const [coverageNotes, setCoverageNotes] = useState(
     String(form.payload.coverage_notes ?? ''),
   );
-  const [fallbackArl, setFallbackArl] = useState(
-    String(form.payload.arl_name ?? ''),
+  const [arlSupportDate, setArlSupportDate] = useState(
+    String(form.payload.arl_support_date ?? ''),
+  );
+  const [arlSupportNotes, setArlSupportNotes] = useState(
+    String(form.payload.arl_support_notes ?? ''),
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const canEdit = canManage && workspace.can_edit;
+
   const arlAffiliations = useMemo(
     () => (data?.items ?? []).filter((item) => item.entity_type === 'arl'),
     [data?.items],
@@ -71,18 +80,24 @@ export function Standard114Affiliations({
     (item) => item.status === 'pending_disaffiliation',
   );
   const summary = [
+    companyArl
+      ? `ARL de la empresa: ${companyArl.provider_name}, contrato ${companyArl.contract_number}.`
+      : 'Falta registrar la ARL de la empresa y su contrato.',
     `${activeArl.length} afiliación(es) ARL vigente(s) en ${new Set(
       activeArl.map((item) => item.employee_id),
     ).size} trabajador(es).`,
     arlNames.length > 0
-      ? `ARL: ${arlNames.join(', ')}.`
-      : 'No hay una ARL registrada en afiliaciones.',
+      ? `ARL de trabajadores: ${arlNames.join(', ')}.`
+      : 'No hay una ARL de trabajador registrada en afiliaciones.',
     pending.length > 0
       ? `${pending.length} afiliación(es) con desafiliación pendiente.`
       : 'Sin desafiliaciones pendientes.',
     withoutCertificate.length > 0
       ? `${withoutCertificate.length} afiliación(es) sin certificado cargado.`
       : 'Todas las afiliaciones vigentes tienen certificado.',
+    arlSupportNotes.trim()
+      ? `Asesoría o capacitación de la ARL registrada${arlSupportDate ? ` el ${arlSupportDate}` : ''}.`
+      : 'Sin registro de capacitación o asesoría de la ARL al COPASST y al SG-SST.',
   ].join(' ');
   const filtered = arlAffiliations.filter((item) => {
     if (statusFilter === 'active' && !isActiveArl(item)) return false;
@@ -100,10 +115,10 @@ export function Standard114Affiliations({
   async function save(complete: boolean) {
     setError(null);
     setNotice(null);
-    const arlName = arlNames.join(', ') || fallbackArl.trim();
+    const arlName = companyArl?.provider_name ?? '';
     if (complete && (!arlName || !paymentPeriod)) {
       setError(
-        'Registra al menos una ARL en afiliaciones y el periodo de pago verificado.',
+        'Registra la ARL de la empresa en la sección superior y el periodo de pago verificado.',
       );
       return;
     }
@@ -115,6 +130,8 @@ export function Standard114Affiliations({
           arl_name: arlName,
           payment_period: paymentPeriod,
           coverage_notes: coverageNotes.trim() || null,
+          arl_support_date: arlSupportDate || null,
+          arl_support_notes: arlSupportNotes.trim() || null,
         },
         status: complete ? 'complete' : 'in_progress',
       });
@@ -130,6 +147,12 @@ export function Standard114Affiliations({
 
   return (
     <>
+      <StandardRecordMeta
+        form={form}
+        canEdit={canEdit}
+        showSummary={false}
+      />
+
       <section
         className="form-section standard-panel"
         aria-labelledby="standard-114-title"
@@ -139,10 +162,9 @@ export function Standard114Affiliations({
             Afiliación al Sistema General de Riesgos Laborales
           </h3>
           <p>
-            La ARL y los contratos se toman de las afiliaciones de los
-            trabajadores. No se digita el nombre de la ARL a mano: si cambia, se
-            registra la terminación y la nueva afiliación, y aquí queda el
-            historial.
+            Registra la ARL con la que tiene contrato la empresa y revisa las
+            afiliaciones ARL de los trabajadores. Los cambios de contrato y de
+            afiliación se conservan en el historial.
           </p>
         </div>
 
@@ -169,9 +191,11 @@ export function Standard114Affiliations({
         )}
         {!canEdit && (
           <Alert tone="info">
-            Necesitas el permiso sst.manage para modificar este estándar.
+            Necesitas el permiso sst.manage, ser administrador o coordinador SST para modificar este estándar.
           </Alert>
         )}
+
+        <CompanyArlContractCard />
 
         <div className="affiliation-summary">
           <div>
@@ -201,28 +225,16 @@ export function Standard114Affiliations({
           </Alert>
         )}
 
-        <div className="form-grid form-grid--three">
+        <div className="form-grid form-grid--two">
           <label className="field">
-            <span>ARL (tomada del sistema)</span>
+            <span>ARL de la empresa (tomada del sistema)</span>
             <input
               className="input"
-              value={arlNames.join(', ')}
+              value={companyArl?.provider_name ?? ''}
               readOnly
-              placeholder="Se completa desde Afiliaciones"
+              placeholder="Regístrala en la sección ARL de la empresa"
             />
           </label>
-          {arlNames.length === 0 && (
-            <label className="field">
-              <span>ARL manual (solo si no está en Afiliaciones)</span>
-              <input
-                className="input"
-                value={fallbackArl}
-                disabled={!canEdit}
-                onChange={(event) => setFallbackArl(event.target.value)}
-                placeholder="Nombre de la ARL"
-              />
-            </label>
-          )}
           <label className="field">
             <span>Periodo de pago verificado *</span>
             <input
@@ -247,11 +259,36 @@ export function Standard114Affiliations({
           />
         </label>
 
+        <div className="form-grid form-grid--two">
+          <label className="field">
+            <span>Fecha de capacitación o asesoría de la ARL</span>
+            <input
+              className="input"
+              type="date"
+              value={arlSupportDate}
+              disabled={!canEdit}
+              onChange={(event) => setArlSupportDate(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Capacitación o asesoría de la ARL</span>
+            <textarea
+              className="input"
+              rows={2}
+              value={arlSupportNotes}
+              disabled={!canEdit}
+              onChange={(event) => setArlSupportNotes(event.target.value)}
+              placeholder="Ej.: capacitación al COPASST sobre SG-SST y asistencia técnica para la autoevaluación."
+            />
+          </label>
+        </div>
+
         <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
           <button
             type="button"
             className="button button--ghost"
             disabled={form.saving}
+            data-standard-save="primary"
             onClick={() => void save(false)}
           >
             Guardar avance
@@ -260,6 +297,7 @@ export function Standard114Affiliations({
             type="button"
             className="button button--primary"
             disabled={form.saving}
+            data-standard-save="complete"
             onClick={() => void save(true)}
           >
             Guardar como completo

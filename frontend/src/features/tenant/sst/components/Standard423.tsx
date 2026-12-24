@@ -1,7 +1,8 @@
+import { confirmAction } from '../../../../lib/confirm';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
-import { Modal } from '../../../../components/Modal';
+import { FullScreenView } from '../../../../components/FullScreenView';
 import { formatDateOnly } from '../../../../lib/format';
 import { queryErrorMessage } from '../../../../lib/api';
 import {
@@ -12,6 +13,7 @@ import {
   useUpdateSstManagementRecordMutation,
   type SstManagementRecord,
 } from '../../../api/tenantApi';
+import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -24,6 +26,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 interface PonStep {
   step: string;
+  phase: string;
   description: string;
   responsible: string;
   record: string;
@@ -32,6 +35,7 @@ interface PonStep {
 interface PonForm {
   code: string;
   title: string;
+  document_type: string;
   version: string;
   process: string;
   objective: string;
@@ -45,9 +49,17 @@ interface PonForm {
   file: File | null;
 }
 
+const DOCUMENT_TYPES = [
+  'Procedimiento',
+  'Instructivo',
+  'Ficha',
+  'Protocolo',
+];
+
 const emptyPon: PonForm = {
   code: '',
   title: '',
+  document_type: 'Procedimiento',
   version: '1.0',
   process: '',
   objective: '',
@@ -78,12 +90,126 @@ function metadataSteps(
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
     .map((item) => ({
       step: typeof item.step === 'string' ? item.step : '',
+      phase: typeof item.phase === 'string' ? item.phase : 'Durante',
       description:
         typeof item.description === 'string' ? item.description : '',
       responsible:
         typeof item.responsible === 'string' ? item.responsible : '',
       record: typeof item.record === 'string' ? item.record : '',
     }));
+}
+
+function templateSteps(documentType: string): PonStep[] {
+  if (documentType === 'Instructivo') {
+    return [
+      {
+        step: '1',
+        phase: 'Antes',
+        description:
+          'Leer el instructivo, verificar los EPP y las herramientas necesarias.',
+        responsible: 'Trabajador y supervisor',
+        record: 'Registro de lectura y lista de chequeo',
+      },
+      {
+        step: '2',
+        phase: 'Durante',
+        description:
+          'Aplicar las instrucciones paso a paso y detenerse si cambia la condición segura.',
+        responsible: 'Trabajador',
+        record: 'Registro de ejecución',
+      },
+      {
+        step: '3',
+        phase: 'Después',
+        description:
+          'Reportar novedades, guardar herramientas y actualizar el instructivo si cambió el proceso.',
+        responsible: 'Supervisor y SST',
+        record: 'Reporte de novedades',
+      },
+    ];
+  }
+  if (documentType === 'Ficha') {
+    return [
+      {
+        step: '1',
+        phase: 'Antes',
+        description:
+          'Identificar el peligro, la sustancia, el equipo o la tarea que describe la ficha.',
+        responsible: 'SST y jefe de área',
+        record: 'Ficha diligenciada',
+      },
+      {
+        step: '2',
+        phase: 'Durante',
+        description:
+          'Consultar los datos de seguridad, los controles y las precauciones antes de intervenir.',
+        responsible: 'Trabajador y supervisor',
+        record: 'Registro de consulta',
+      },
+      {
+        step: '3',
+        phase: 'Después',
+        description:
+          'Actualizar la ficha cuando cambie el producto, el equipo o el riesgo y divulgarla.',
+        responsible: 'SST',
+        record: 'Control de cambios y divulgación',
+      },
+    ];
+  }
+  if (documentType === 'Protocolo') {
+    return [
+      {
+        step: '1',
+        phase: 'Antes',
+        description:
+          'Activar el protocolo, verificar recursos, rutas de comunicación y responsables.',
+        responsible: 'Líder del protocolo',
+        record: 'Acta de activación',
+      },
+      {
+        step: '2',
+        phase: 'Durante',
+        description:
+          'Ejecutar la respuesta, registrar tiempos, decisiones y apoyo requerido.',
+        responsible: 'Equipo de respuesta',
+        record: 'Bitácora del evento',
+      },
+      {
+        step: '3',
+        phase: 'Después',
+        description:
+          'Evaluar la respuesta, informar a la alta dirección y actualizar el protocolo.',
+        responsible: 'SST y alta dirección',
+        record: 'Informe de evaluación y plan de mejora',
+      },
+    ];
+  }
+  return [
+    {
+      step: '1',
+      phase: 'Antes',
+      description:
+        'Planificar la actividad, revisar los peligros, permisos, EPP y recursos.',
+      responsible: 'Supervisor y SST',
+      record: 'Permiso de trabajo y análisis de riesgo',
+    },
+    {
+      step: '2',
+      phase: 'Durante',
+      description:
+        'Ejecutar el procedimiento paso a paso y aplicar los controles definidos.',
+      responsible: 'Trabajador y supervisor',
+      record: 'Registro de ejecución',
+    },
+    {
+      step: '3',
+      phase: 'Después',
+      description:
+        'Verificar la eficacia, reportar hallazgos y archivar la evidencia.',
+      responsible: 'SST',
+      record: 'Informe de cierre y evidencia',
+    },
+  ];
 }
 
 function escapeHtml(value: string): string {
@@ -145,14 +271,7 @@ export function Standard423({
   function openCreate() {
     setEditing(null);
     setForm({ ...emptyPon, approval_date: new Date().toISOString().slice(0, 10) });
-    setSteps([
-      {
-        step: '1',
-        description: '',
-        responsible: '',
-        record: '',
-      },
-    ]);
+    setSteps(templateSteps(emptyPon.document_type));
     setError(null);
     setModalOpen(true);
   }
@@ -163,6 +282,8 @@ export function Standard423({
     setForm({
       code: metadataText(metadata, 'pon_code'),
       title: record.title,
+      document_type:
+        metadataText(metadata, 'document_type') || 'Procedimiento',
       version: metadataText(metadata, 'version') || '1.0',
       process: metadataText(metadata, 'process'),
       objective: metadataText(metadata, 'objective'),
@@ -218,6 +339,7 @@ export function Standard423({
       const metadata = {
         ...(editing?.metadata ?? {}),
         pon_code: form.code.trim(),
+        document_type: form.document_type,
         version: form.version.trim(),
         process: form.process.trim(),
         objective: form.objective.trim(),
@@ -230,6 +352,7 @@ export function Standard423({
         steps: steps.filter(
           (step) =>
             step.step.trim() ||
+            step.phase.trim() ||
             step.description.trim() ||
             step.responsible.trim() ||
             step.record.trim(),
@@ -278,7 +401,7 @@ export function Standard423({
   }
 
   async function handleDelete(record: SstManagementRecord) {
-    if (!window.confirm(`¿Eliminar el PON "${record.title}"?`)) return;
+    if (!await confirmAction(`¿Eliminar el PON "${record.title}"?`)) return;
     setError(null);
     try {
       await deleteRecord(record.id).unwrap();
@@ -297,6 +420,7 @@ export function Standard423({
       .map(
         (step, index) => `
           <tr>
+            <td>${escapeHtml(step.phase || 'Durante')}</td>
             <td>${escapeHtml(step.step || String(index + 1))}</td>
             <td>${escapeHtml(step.description)}</td>
             <td>${escapeHtml(step.responsible)}</td>
@@ -338,7 +462,7 @@ export function Standard423({
   <p>${escapeHtml(metadataText(metadata, 'responsibilities') || 'Sin responsabilidades registradas.')}</p>
   <h2>Desarrollo del procedimiento</h2>
   <p>${escapeHtml(metadataText(metadata, 'content') || 'Sin desarrollo registrado.')}</p>
-  ${ponSteps.length > 0 ? `<h2>Pasos</h2><table><thead><tr><th>Paso</th><th>Descripción</th><th>Responsable</th><th>Registro</th></tr></thead><tbody>${stepsHtml}</tbody></table>` : ''}
+  ${ponSteps.length > 0 ? `<h2>Pasos</h2><table><thead><tr><th>Fase</th><th>Paso</th><th>Descripción</th><th>Responsable</th><th>Registro</th></tr></thead><tbody>${stepsHtml}</tbody></table>` : ''}
   <h2>Registros</h2>
   <p>${escapeHtml(metadataText(metadata, 'records') || 'Sin registros asociados.')}</p>
   <div class="sign">
@@ -439,6 +563,10 @@ export function Standard423({
                 <span className="badge badge--sst">
                   {metadataText(record.metadata, 'pon_code') || 'PON'}
                 </span>
+                <span className="badge badge--none">
+                  {metadataText(record.metadata, 'document_type') ||
+                    'Procedimiento'}
+                </span>
                 <span
                   className={
                     ['completed', 'verified'].includes(record.status)
@@ -495,7 +623,7 @@ export function Standard423({
         </div>
       )}
 
-      <Modal
+      <FullScreenView
         open={modalOpen}
         title={editing ? 'Editar PON' : 'Nuevo PON'}
         eyebrow="SST · 4.2.3 Procedimientos y protocolos"
@@ -521,6 +649,22 @@ export function Standard423({
                 onChange={(event) => updateForm({ version: event.target.value })}
                 placeholder="Ej. 1.0"
               />
+            </label>
+            <label className="field">
+              <span>Tipo de documento</span>
+              <select
+                className="input"
+                value={form.document_type}
+                onChange={(event) =>
+                  updateForm({ document_type: event.target.value })
+                }
+              >
+                {DOCUMENT_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="field">
               <span>Nombre del procedimiento *</span>
@@ -641,6 +785,18 @@ export function Standard423({
             <div className="pon-steps">
               {steps.map((step, index) => (
                 <div className="pon-step-row" key={index}>
+                  <select
+                    className="input"
+                    value={step.phase || 'Durante'}
+                    onChange={(event) =>
+                      updateStep(index, { phase: event.target.value })
+                    }
+                    aria-label={`Fase del paso ${index + 1}`}
+                  >
+                    <option value="Antes">Antes</option>
+                    <option value="Durante">Durante</option>
+                    <option value="Después">Después</option>
+                  </select>
                   <input
                     className="input"
                     value={step.step}
@@ -692,18 +848,33 @@ export function Standard423({
                 </div>
               ))}
             </div>
-            <button
-              type="button"
-              className="button button--ghost button--small"
-              onClick={() =>
-                setSteps((current) => [
-                  ...current,
-                  { step: String(current.length + 1), description: '', responsible: '', record: '' },
-                ])
-              }
-            >
-              + Agregar paso
-            </button>
+            <div className="row-actions">
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => setSteps(templateSteps(form.document_type))}
+              >
+                Cargar plantilla sugerida de {form.document_type.toLowerCase()}
+              </button>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() =>
+                  setSteps((current) => [
+                    ...current,
+                    {
+                      step: String(current.length + 1),
+                      phase: 'Durante',
+                      description: '',
+                      responsible: '',
+                      record: '',
+                    },
+                  ])
+                }
+              >
+                + Agregar paso
+              </button>
+            </div>
           </div>
 
           <label className="field">
@@ -728,6 +899,7 @@ export function Standard423({
             <button
               type="submit"
               className="button button--primary"
+              data-standard-save="primary"
               disabled={createState.isLoading || updateState.isLoading}
             >
               {createState.isLoading || updateState.isLoading
@@ -736,7 +908,12 @@ export function Standard423({
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
+      <StandardSupportPanels
+        workspace={workspace}
+        canManage={canManage}
+        onChanged={onChanged}
+      />
     </section>
   );
 }

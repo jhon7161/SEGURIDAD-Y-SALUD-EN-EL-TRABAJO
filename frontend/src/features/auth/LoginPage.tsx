@@ -19,7 +19,7 @@ function loginDestination(
 ): string {
   if (context.platform_admin) return '/plataforma';
   if ((context.roles ?? []).includes('auditor')) {
-    return '/app/sst/cumplimiento/auditoria';
+    return '/app/sst?seccion=auditoria';
   }
   if (
     requestedPath &&
@@ -223,10 +223,8 @@ export function LoginPage() {
           </form>
 
           <p className="auth-note">
-            Acceso de plataforma: la cuenta se crea directamente y no requiere
-            invitación por correo. Si eres administrador o colaborador de una
-            empresa, usa el enlace de activación que recibiste. Si tienes una
-            contraseña temporal, cámbiala al ingresar.
+            El acceso lo crea directamente el administrador de tu empresa. Si
+            tienes una contraseña temporal, cámbiala al ingresar.
           </p>
         </div>
 

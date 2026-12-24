@@ -27,26 +27,6 @@ const nullableReason = z
   .nullable()
   .optional();
 
-const riskOverrideSchema = z
-  .object({
-    risk_override: riskLevelSchema.nullable().optional(),
-    risk_override_reason: nullableReason,
-  })
-  .superRefine((value, ctx) => {
-    if (
-      value.risk_override &&
-      (!value.risk_override_reason ||
-        value.risk_override_reason.trim().length < 10)
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['risk_override_reason'],
-        message:
-          'El ajuste manual de riesgo requiere un motivo de al menos 10 caracteres',
-      });
-    }
-  });
-
 export const siteActivitySchema = z
   .object({
     site_id: z.string().uuid(),
@@ -75,7 +55,7 @@ export const updateTenantActivitySchema = z
     use_activity_risk: z.boolean().optional().default(true),
     risk_override: riskLevelSchema.nullable().optional(),
     risk_override_reason: nullableReason,
-    force_full_set_on_critical: z.boolean().optional().default(true),
+    force_full_set_on_critical: z.boolean().optional().default(false),
     secondary_activity_codes: z
       .array(activityCodeSchema)
       .max(30)
@@ -155,6 +135,10 @@ export const criticalActivitySchema = z.object({
   evidence_path: z.string().trim().max(600).nullable().optional(),
 });
 
+export const applyActivityProfileSchema = z.object({
+  site_id: z.string().uuid().nullable().optional(),
+});
+
 export const siteActivityParamsSchema = z.object({
   siteId: z.string().uuid(),
 });
@@ -172,3 +156,6 @@ export type UpdateSiteActivityInput = z.infer<
   typeof updateSiteActivitySchema
 >;
 export type CriticalActivityInput = z.infer<typeof criticalActivitySchema>;
+export type ApplyActivityProfileInput = z.infer<
+  typeof applyActivityProfileSchema
+>;

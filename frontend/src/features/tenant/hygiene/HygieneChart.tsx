@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { formatNumber } from './utils';
 
 export interface ChartSeries {
@@ -20,6 +21,9 @@ interface HygieneLineChartProps {
   unit: string;
   limits?: ChartLimit[];
   height?: number;
+  onOpen?: () => void;
+  openLabel?: string;
+  summary?: ReactNode;
 }
 
 const WIDTH = 640;
@@ -31,7 +35,10 @@ export function HygieneLineChart({
   series,
   unit,
   limits = [],
-  height = 220,
+  height = 230,
+  onOpen,
+  openLabel = 'Ver detalle',
+  summary,
 }: HygieneLineChartProps) {
   const padding = { left: 48, right: 16, top: 12, bottom: 30 };
   const innerWidth = WIDTH - padding.left - padding.right;
@@ -75,10 +82,18 @@ export function HygieneLineChart({
 
   return (
     <div className="panel" style={{ padding: 16 }}>
-      <div className="form-section-heading" style={{ marginBottom: 8 }}>
-        <h3 style={{ margin: 0 }}>{title}</h3>
-        {subtitle && <p>{subtitle}</p>}
+      <div className="hygiene-chart__head">
+        <div>
+          <h3 className="hygiene-chart__title">{title}</h3>
+          {subtitle && <p className="hygiene-chart__subtitle">{subtitle}</p>}
+        </div>
+        {onOpen && (
+          <span className="hygiene-chart__open">
+            {openLabel} <span aria-hidden="true">↗</span>
+          </span>
+        )}
       </div>
+      {summary && <div className="hygiene-chart__summary">{summary}</div>}
       <div
         style={{
           display: 'flex',
@@ -134,14 +149,14 @@ export function HygieneLineChart({
                 x2={WIDTH - padding.right}
                 y1={tick.y}
                 y2={tick.y}
-                stroke="rgba(148, 163, 184, 0.18)"
+                stroke="var(--line)"
               />
               <text
                 x={padding.left - 8}
                 y={tick.y + 4}
                 textAnchor="end"
-                fontSize="10"
-                fill="rgba(203, 213, 225, 0.7)"
+                fontSize="11"
+                fill="var(--muted-2)"
               >
                 {formatNumber(Number(tick.value.toFixed(2)))}
               </text>
@@ -164,7 +179,7 @@ export function HygieneLineChart({
                 x={WIDTH - padding.right}
                 y={y(limit.value) - 5}
                 textAnchor="end"
-                fontSize="10"
+                fontSize="11"
                 fill={limit.color ?? '#fb7185'}
               >
                 {limit.label}
@@ -178,8 +193,8 @@ export function HygieneLineChart({
               x={x(index)}
               y={height - 8}
               textAnchor="middle"
-              fontSize="10"
-              fill="rgba(203, 213, 225, 0.7)"
+              fontSize="11"
+              fill="var(--muted-2)"
             >
               {label}
             </text>

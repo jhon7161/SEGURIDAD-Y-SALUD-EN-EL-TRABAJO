@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import {
   useCreateEmployeeAccountMutation,
   useGetEmployeesQuery,
@@ -28,12 +29,24 @@ interface PasswordDialogState {
 
 export function TenantEmployeesPage() {
   const context = useAppSelector((state) => state.auth.context);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedProfileId = searchParams.get('colaborador');
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [siteFilter, setSiteFilter] = useState('');
-  const [showAll, setShowAll] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [attentionFilter, setAttentionFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('name');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const tableRef = useRef<HTMLDivElement>(null);
 
-  const { data, isLoading, isError, error } = useGetEmployeesQuery({
+  function goToPage(nextPage: number) {
+    setPage(nextPage);
+    if (tableRef.current) tableRef.current.scrollTop = 0;
+  }
+
+  const { currentData: data, isFetching, isError, error, refetch } = useGetEmployeesQuery({
     search: search || undefined,
     site_id: siteFilter || undefined,
   });
@@ -62,7 +75,7 @@ export function TenantEmployeesPage() {
   const permissions = context?.permissions ?? [];
   const readOnly = Boolean(context?.read_only);
   const canCreate = permissions.includes('employee.create') && !readOnly;
-  const canManageAccounts = permissions.includes('membership.invite') && !readOnly;
+  const canManageAccounts = permissions.includes('membership.create') && !readOnly;
   const canEditEmployee = permissions.includes('employee.update') && !readOnly;
   const canTerminate =
     permissions.includes('employee.terminate') && !readOnly;
@@ -70,8 +83,52 @@ export function TenantEmployeesPage() {
   const canManageDocuments =
     permissions.includes('document.create') && !readOnly;
 
-  const employees = data?.items ?? [];
-  const visibleEmployees = showAll ? employees : employees.slice(0, 10);
+  const employees = useMemo(() => data?.items ?? [], [data?.items]);
+  useEffect(() => {
+    if (!requestedProfileId) return;
+    const match = employees.find((employee) => employee.id === requestedProfileId);
+    if (match) setProfileEmployee(match);
+  }, [requestedProfileId, employees]);
+
+  function closeProfile() {
+    setProfileEmployee(null);
+    if (requestedProfileId) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('colaborador');
+      setSearchParams(next, { replace: true });
+    }
+  }
+
+  const filteredEmployees = useMemo(() => employees
+    .filter((employee) =>
+      (!statusFilter || employee.employment_status === statusFilter) &&
+      (attentionFilter === 'all' ||
+        (attentionFilter === 'documents' && employee.pending_requirements > 0) ||
+        (attentionFilter === 'profile' && !employee.job_profile_id) ||
+        (attentionFilter === 'access' && !employee.user_id && !employee.has_auth_user)),
+    )
+    .sort((a, b) => {
+      if (sortBy === 'pending') return b.pending_requirements - a.pending_requirements;
+      if (sortBy === 'site') return a.site_name.localeCompare(b.site_name, 'es');
+      const names = `${a.first_name} ${a.last_name ?? ''}`.localeCompare(
+        `${b.first_name} ${b.last_name ?? ''}`, 'es', { sensitivity: 'base' },
+      );
+      return sortBy === 'name-desc' ? -names : names;
+    }), [employees, statusFilter, attentionFilter, sortBy]);
+  const pageCount = Math.max(1, Math.ceil(filteredEmployees.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pageStart = (currentPage - 1) * pageSize;
+  const visibleEmployees = filteredEmployees.slice(pageStart, pageStart + pageSize);
+  const hasFilters = Boolean(search || siteFilter || statusFilter || attentionFilter !== 'all');
+
+  function clearFilters() {
+    setSearchInput('');
+    setSearch('');
+    setSiteFilter('');
+    setStatusFilter('');
+    setAttentionFilter('all');
+    goToPage(1);
+  }
   const sites = sitesData?.items ?? [];
   const withProfile = employees.filter(
     (employee) => employee.job_profile_id,
@@ -158,14 +215,9 @@ export function TenantEmployeesPage() {
     <>
       <div className="page-heading page-heading--row">
         <div>
-          <span className="eyebrow">Colaboradores</span>
           <span className="module-chip">TH · Personal</span>
           <h1>Equipo de trabajo</h1>
-          <p>
-            Registra a las personas que ingresaron al proceso de selección,
-            asigna su perfil de cargo y envíales acceso para que carguen sus
-            documentos.
-          </p>
+          <p>Gestiona colaboradores, documentos y perfiles desde un solo lugar.</p>
         </div>
         {canCreate && (
           <button
@@ -193,47 +245,45 @@ export function TenantEmployeesPage() {
         </p>
       )}
 
-      <section className="stats-grid" aria-label="Resumen de colaboradores">
+      <section className="stats-grid employees-summary" aria-label="Resumen de colaboradores">
         <article className="stat-card">
           <span className="stat-label">Colaboradores</span>
-          <strong className="stat-value">{data?.total ?? 0}</strong>
-          <span className="stat-hint">Registrados en tu alcance</span>
+          <strong className="stat-value">{data ? data.total.toLocaleString('es-CO') : '—'}</strong>
+          <span className="stat-hint">{search || siteFilter ? 'Según búsqueda y sede' : 'Registrados en tu alcance'}</span>
         </article>
         <article className="stat-card">
           <span className="stat-label">Con perfil de cargo</span>
-          <strong className="stat-value">{withProfile}</strong>
+          <strong className="stat-value">{data ? withProfile.toLocaleString('es-CO') : '—'}</strong>
           <span className="stat-hint">
-            {employees.length - withProfile} sin perfil
+            {data ? `${employees.length - withProfile} sin perfil · según búsqueda y sede` : 'Pendiente de consulta'}
           </span>
         </article>
         <article className="stat-card stat-card--accent">
           <span className="stat-label">Documentos pendientes</span>
-          <strong className="stat-value">{pendingDocuments}</strong>
-          <span className="stat-hint">Requisitos obligatorios por cargar</span>
+          <strong className="stat-value">{data ? pendingDocuments.toLocaleString('es-CO') : '—'}</strong>
+          <span className="stat-hint">Por cargar · según búsqueda y sede</span>
         </article>
       </section>
 
-      <section className="panel" aria-labelledby="employees-title">
+      <section className="panel employees-directory" aria-labelledby="employees-title" aria-busy={isFetching}>
         <div className="panel-header panel-header--stack">
           <div>
-            <h2 id="employees-title">Colaboradores registrados</h2>
-            <p>
-              Crea la cuenta del colaborador con la contraseña que definas y
-              compártela de forma segura. Al iniciar sesión quedará vinculado
-              a su ficha.
-            </p>
+            <h2 id="employees-title">Directorio de colaboradores</h2>
+            <p>Filtra por sede, estado o pendientes. Abre el perfil para consultar el detalle.</p>
           </div>
 
-          <div className="toolbar">
+          <div className="toolbar employees-toolbar">
             <form
               className="toolbar-search"
               onSubmit={(event) => {
                 event.preventDefault();
                 setSearch(searchInput.trim());
+                goToPage(1);
               }}
             >
               <input
                 className="input"
+                type="search"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
                 placeholder="Buscar por nombre, documento o correo"
@@ -252,6 +302,7 @@ export function TenantEmployeesPage() {
                   onClick={() => {
                     setSearchInput('');
                     setSearch('');
+                    goToPage(1);
                   }}
                 >
                   Limpiar
@@ -262,7 +313,10 @@ export function TenantEmployeesPage() {
             <select
               className="input select toolbar-select"
               value={siteFilter}
-              onChange={(event) => setSiteFilter(event.target.value)}
+              onChange={(event) => {
+                setSiteFilter(event.target.value);
+                goToPage(1);
+              }}
               aria-label="Filtrar por sede"
             >
               <option value="">Todas las sedes</option>
@@ -272,47 +326,75 @@ export function TenantEmployeesPage() {
                 </option>
               ))}
             </select>
+            <select
+              className="input select toolbar-select"
+              aria-label="Filtrar por estado laboral"
+              value={statusFilter}
+              onChange={(event) => { setStatusFilter(event.target.value); goToPage(1); }}
+            >
+              <option value="">Todos los estados</option>
+              {Object.entries(employmentStatusLabels).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
           </div>
-          <div className="row-actions" style={{ marginTop: 8 }}>
-            <span className="toolbar-summary">
-              <strong>{employees.length}</strong> colaboradores
-              {!showAll && employees.length > 10 ? ' · mostrando 10' : ''}
-            </span>
-            {employees.length > 10 && (
-              <button
-                type="button"
-                className="button button--ghost button--small"
-                onClick={() => setShowAll((prev) => !prev)}
-              >
-                {showAll
-                  ? 'Mostrar solo 10'
-                  : `Ver todos (${employees.length})`}
-              </button>
-            )}
+          <div className="employees-controls">
+            <div className="employees-views" role="group" aria-label="Priorizar colaboradores">
+              {[
+                ['all', 'Todos'], ['documents', 'Con pendientes'],
+                ['profile', 'Sin perfil'], ['access', 'Sin acceso'],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={attentionFilter === value}
+                  onClick={() => { setAttentionFilter(value); goToPage(1); }}
+                >{label}</button>
+              ))}
+            </div>
+            <label className="employees-sort">
+              <span>Ordenar</span>
+              <select className="input select" aria-label="Ordenar colaboradores" value={sortBy} onChange={(event) => {
+                setSortBy(event.target.value); goToPage(1);
+              }}>
+                <option value="name">Nombre A–Z</option>
+                <option value="name-desc">Nombre Z–A</option>
+                <option value="pending">Más pendientes</option>
+                <option value="site">Sede</option>
+              </select>
+            </label>
+            {hasFilters && <button type="button" className="button button--ghost button--small" onClick={clearFilters}>Quitar filtros</button>}
           </div>
         </div>
 
-        {isLoading ? (
-          <div className="table-loading">
+        {isFetching ? (
+          <div className="table-loading" role="status">
             <span className="spinner" aria-hidden="true" />
-            Cargando colaboradores…
+            Actualizando directorio…
           </div>
-        ) : employees.length === 0 ? (
+        ) : isError ? (
+          <div className="empty-state">
+            <h3>No pudimos consultar el directorio</h3>
+            <p>Tus filtros se conservan. Intenta cargar la información de nuevo.</p>
+            <button type="button" className="button button--primary" onClick={() => void refetch()}>Reintentar</button>
+          </div>
+        ) : filteredEmployees.length === 0 ? (
           <div className="empty-state">
             <span className="empty-icon" aria-hidden="true">
               ◉
             </span>
             <h3>
-              {search || siteFilter
-                ? 'No encontramos colaboradores con ese filtro'
+              {hasFilters
+                ? 'No encontramos colaboradores con esos filtros'
                 : 'Aún no hay colaboradores'}
             </h3>
             <p>
-              {search || siteFilter
-                ? 'Prueba con otro término de búsqueda o cambia la sede.'
+              {hasFilters
+                ? 'Prueba otro nombre, sede o estado; también puedes quitar los filtros.'
                 : 'Registra a la primera persona que ingresó a la empresa para asignarle su perfil de cargo.'}
             </p>
-            {canCreate && !search && !siteFilter && (
+            {hasFilters && <button type="button" className="button button--ghost" onClick={clearFilters}>Quitar filtros</button>}
+            {canCreate && !hasFilters && (
               <button
                 type="button"
                 className="button button--primary"
@@ -323,7 +405,7 @@ export function TenantEmployeesPage() {
             )}
           </div>
         ) : (
-          <div className="table-wrap">
+          <div ref={tableRef} className="table-wrap employees-table-scroll" tabIndex={0} role="region" aria-label="Listado de colaboradores, desplazamiento horizontal disponible">
             <table className="data-table data-table--employees">
               <caption className="sr-only">Colaboradores de la empresa</caption>
               <thead>
@@ -345,18 +427,20 @@ export function TenantEmployeesPage() {
                   return (
                     <tr key={employee.id}>
                       <td>
-                        <div className="table-primary">{displayName}</div>
-                        <div className="table-secondary">
-                          {documentTypeLabels[employee.document_type] ??
-                            employee.document_type}{' '}
-                          {employee.document_number}
+                        <div className="employee-identity">
+                          <span className="employee-initials" aria-hidden="true">{employee.first_name[0]}{employee.last_name?.[0]}</span>
+                          <div>
+                            <button type="button" className="employee-name" onClick={() => setProfileEmployee(employee)}>{displayName}</button>
+                            <div className="table-secondary" title={documentTypeLabels[employee.document_type]}>
+                              {employee.document_type} {employee.document_number}
+                            </div>
+                          </div>
                         </div>
-                        <div className="table-secondary">
-                          {employee.email ?? 'Sin correo'}
-                        </div>
-                        <div className="table-secondary">
-                          {employee.phone ?? 'Sin teléfono'}
-                        </div>
+                        <details className="employee-contact">
+                          <summary>Contacto</summary>
+                          <span>{employee.email ?? 'Sin correo'}</span>
+                          <span>{employee.phone ?? 'Sin teléfono'}</span>
+                        </details>
                       </td>
                       <td>{employee.site_name}</td>
                       <td>
@@ -431,6 +515,13 @@ export function TenantEmployeesPage() {
                           >
                             Perfil
                           </button>
+                          {(canEditEmployee ||
+                            (canTerminate && employee.employment_status !== 'terminated') ||
+                            (canRehire && employee.employment_status === 'terminated') ||
+                            (canManageAccounts && !employee.user_id && !employee.has_auth_user && employee.employment_status !== 'terminated')) && (
+                          <details className="employee-actions">
+                            <summary aria-label={`Gestionar a ${displayName}`}>Gestionar</summary>
+                            <div className="employee-actions__list">
                           {canEditEmployee && (
                             <button
                               type="button"
@@ -494,6 +585,9 @@ export function TenantEmployeesPage() {
                                 Restablecer contraseña
                               </button>
                             )}
+                            </div>
+                          </details>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -502,6 +596,29 @@ export function TenantEmployeesPage() {
               </tbody>
             </table>
           </div>
+        )}
+        {!isFetching && !isError && filteredEmployees.length > 0 && (
+          <nav className="directory-pagination" aria-label="Paginación de colaboradores">
+            <span role="status">
+              <strong>{pageStart + 1}–{Math.min(pageStart + pageSize, filteredEmployees.length)}</strong>
+              {' '}de {filteredEmployees.length.toLocaleString('es-CO')} colaboradores
+            </span>
+            <label>
+              <span>Por página</span>
+              <select className="input select" value={pageSize} onChange={(event) => {
+                setPageSize(Number(event.target.value)); goToPage(1);
+              }}>
+                {[25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </label>
+            <div className="directory-pagination__buttons">
+              <button type="button" className="button button--ghost button--small" aria-label="Primera página" disabled={currentPage === 1} onClick={() => goToPage(1)}>«</button>
+              <button type="button" className="button button--ghost button--small" disabled={currentPage === 1} onClick={() => goToPage(currentPage - 1)}>Anterior</button>
+              <span>{currentPage} / {pageCount}</span>
+              <button type="button" className="button button--ghost button--small" disabled={currentPage === pageCount} onClick={() => goToPage(currentPage + 1)}>Siguiente</button>
+              <button type="button" className="button button--ghost button--small" aria-label="Última página" disabled={currentPage === pageCount} onClick={() => goToPage(pageCount)}>»</button>
+            </div>
+          </nav>
         )}
       </section>
 
@@ -540,7 +657,7 @@ export function TenantEmployeesPage() {
         </p>
       )}
 
-      <Modal
+      <FullScreenView
         open={Boolean(passwordDialog)}
         title={
           passwordDialog?.kind === 'create'
@@ -629,10 +746,10 @@ export function TenantEmployeesPage() {
             </div>
           </form>
         )}
-      </Modal>
+      </FullScreenView>
 
-      <Modal
-        open={Boolean(profileEmployee)}
+      <FullScreenView
+        open={Boolean(profileEmployee) || Boolean(requestedProfileId)}
         title="Perfil del colaborador"
         eyebrow={
           profileEmployee
@@ -640,12 +757,12 @@ export function TenantEmployeesPage() {
             : undefined
         }
         wide
-        onClose={() => setProfileEmployee(null)}
+        onClose={closeProfile}
       >
-        {profileEmployee && (
+        {(profileEmployee || requestedProfileId) && (
           <EmployeeProfileView
-            employeeId={profileEmployee.id}
-            onBack={() => setProfileEmployee(null)}
+            employeeId={profileEmployee?.id ?? requestedProfileId ?? ''}
+            onBack={closeProfile}
           />
         )}
         {!canManageDocuments && (
@@ -654,7 +771,7 @@ export function TenantEmployeesPage() {
             reemplazar archivos se requiere el permiso de gestión documental.
           </p>
         )}
-      </Modal>
+      </FullScreenView>
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../lib/api';
 import {
   useCreateEmergencyPlanMutation,
@@ -88,7 +88,7 @@ export function EmergencyPlanDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={plan ? 'Editar plan de emergencias' : 'Nuevo plan de emergencias'}
       eyebrow="SST · Emergencias"
@@ -223,6 +223,6 @@ export function EmergencyPlanDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

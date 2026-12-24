@@ -253,6 +253,7 @@ export function calculatePayroll(
 export function conceptForAbsence(requestType: string): string {
   switch (requestType) {
     case 'incapacidad':
+    case 'soat':
       return 'INCAPACIDAD';
     case 'vacaciones':
       return 'VACACIONES';

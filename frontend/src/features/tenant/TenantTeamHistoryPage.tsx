@@ -75,6 +75,8 @@ function eventAmount(event: TeamHistoryEvent): string {
   return String(event.amount);
 }
 
+const EMPTY_LIST: never[] = [];
+
 export function TenantTeamHistoryPage() {
   const context = useAppSelector((state) => state.auth.context);
   const permissions = context?.permissions ?? [];
@@ -98,7 +100,7 @@ export function TenantTeamHistoryPage() {
     search: search.trim() || undefined,
     area_id: areaId || undefined,
   });
-  const employees = teamQuery.data?.items ?? [];
+  const employees = teamQuery.data?.items ?? EMPTY_LIST;
   const historyQuery = useGetEmployeeMonthlyHistoryQuery(
     { employeeId: selectedEmployeeId, months: selectedMonths },
     { skip: !selectedEmployeeId },

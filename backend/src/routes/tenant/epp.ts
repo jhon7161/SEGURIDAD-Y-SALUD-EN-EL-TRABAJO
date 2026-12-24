@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import {
+  acceptEppDelivery,
   adjustEppInventory,
   createEppCatalogItem,
   createEppDelivery,
@@ -10,9 +11,11 @@ import {
   getEppReceipt,
   getSpecialItemHistory,
   identifyBiometric,
+  listMyEppDeliveries,
   listEppDeliveries,
   listEppOverview,
   searchEppWorkers,
+  setEppCatalogReturnable,
   updatePurchaseStatus,
   updateSpecialItem,
   upsertEppBudget,
@@ -25,9 +28,12 @@ import {
   deliveryQuerySchema,
   deliverySchema,
   employeeParamsSchema,
+  eppCatalogReturnableSchema,
   eppCatalogSchema,
+  eppClearanceSchema,
   eppMatrixSchema,
   eppParamsSchema,
+  eppReturnSchema,
   eppWorkerSearchSchema,
   inspectionSchema,
   inventoryAdjustSchema,
@@ -38,7 +44,13 @@ import {
   workerAcceptanceVerifySchema,
 } from '../../modules/tenant/epp/schemas.js';
 import {
+  getEppReturnContext,
+  issueSstClearance,
+  registerEppReturn,
+} from '../../modules/tenant/epp/returns-service.js';
+import {
   tenantContext,
+  tenantDbAnyGuard,
   tenantDbGuard,
   tenantSessionGuard,
 } from './guards.js';
@@ -81,6 +93,28 @@ const eppRoutes: FastifyPluginAsync = async (app) => {
         input,
       );
       return reply.status(201).send(result);
+    },
+  );
+
+  app.patch(
+    '/sst/epp/catalog/:id/returnable',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = eppParamsSchema.parse(request.params);
+      const input = eppCatalogReturnableSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await setEppCatalogReturnable(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.id,
+        input.is_returnable,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
     },
   );
 
@@ -371,6 +405,103 @@ const eppRoutes: FastifyPluginAsync = async (app) => {
         input,
       );
       return reply.status(201).header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/sst/epp/returns/context/:employeeId',
+    tenantDbAnyGuard(['employee.read', 'sst.read', 'sst.manage']),
+    async (request, reply) => {
+      const params = employeeParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await getEppReturnContext(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.employeeId,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/epp/returns/clearance/:employeeId',
+    tenantDbAnyGuard(['employee.update', 'sst.manage']),
+    async (request, reply) => {
+      const params = employeeParamsSchema.parse(request.params);
+      const input = eppClearanceSchema.parse(request.body ?? {});
+      const ctx = tenantContext(request);
+      const result = await issueSstClearance(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.employeeId,
+        input,
+      );
+      return reply.status(201).header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/epp/returns',
+    tenantDbAnyGuard(['employee.update', 'sst.manage']),
+    async (request, reply) => {
+      const input = eppReturnSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await registerEppReturn(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        input,
+      );
+      return reply.status(201).header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/sst/epp/my-deliveries',
+    tenantSessionGuard(),
+    async (request, reply) => {
+      const ctx = tenantContext(request);
+      const result = await listMyEppDeliveries(app.db, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        requestId: ctx.requestId,
+        employeeId: ctx.employeeId,
+      });
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/epp/deliveries/:id/accept',
+    tenantSessionGuard(),
+    async (request, reply) => {
+      const params = eppParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await acceptEppDelivery(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.id,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
     },
   );
 

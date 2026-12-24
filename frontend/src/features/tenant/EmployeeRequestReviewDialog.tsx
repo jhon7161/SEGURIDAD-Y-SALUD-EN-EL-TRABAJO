@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import { formatDateOnly, formatDateTime } from '../../lib/format';
 import {
@@ -58,13 +58,16 @@ export function EmployeeRequestReviewDialog({
     if (!request || reviewing || !pending) return;
 
     setError(null);
+    const manualPayment =
+      request.request_type === 'soat' ||
+      request.request_type === 'calamidad';
     try {
       await reviewEmployeeRequest({
         id: request.id,
         body: {
           decision,
           review_notes: notes.trim() || undefined,
-          ...(decision === 'approved'
+          ...(decision === 'approved' && !manualPayment
             ? {
                 payment_rule:
                   request.request_type === 'incapacidad'
@@ -102,7 +105,7 @@ export function EmployeeRequestReviewDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={employeeRequestTypeLabels[request.request_type] ?? 'Novedad'}
       eyebrow="Revisión de novedad"
@@ -349,6 +352,15 @@ export function EmployeeRequestReviewDialog({
                   </div>
                 )}
 
+              {decision === 'approved' &&
+                (request.request_type === 'soat' ||
+                  request.request_type === 'calamidad') && (
+                  <p className="alert alert--info" role="status">
+                    La novedad queda registrada para el cuadro de turnos y los
+                    indicadores. Nómina define el pago del caso.
+                  </p>
+                )}
+
               <label className="field">
                 <span>Observaciones</span>
                 <textarea
@@ -391,6 +403,6 @@ export function EmployeeRequestReviewDialog({
           </div>
         )}
       </div>
-    </Modal>
+    </FullScreenView>
   );
 }

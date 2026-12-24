@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import { SstDomainIcon } from './sst/SstDomainIcon';
 import { useAppSelector } from '../../app/hooks';
 import {
+  useGetSstCampaignQuery,
   useGetTenantSettingsQuery,
   useGetTenantSitesQuery,
 } from '../api/tenantApi';
@@ -25,6 +28,13 @@ export function TenantHomePage() {
   const canReadSettings = permissions.includes('settings.read');
   const canSeeEmployees = permissions.includes('employee.read');
   const hasEmployee = Boolean(context?.employee_id);
+  const [activeView, setActiveView] = useState('company');
+  const shortcuts = [
+    { to: '/app/colaboradores', label: 'Talento humano', detail: 'Personas y documentos', icon: 'people' as const, visible: canSeeEmployees },
+    { to: '/app/sst?seccion=mapa', label: 'Seguridad y salud', detail: 'Mapa PHVA y estándares fijados', icon: 'health' as const, visible: permissions.includes('sst.read') },
+    { to: permissions.includes('nm.shift.manage') ? '/app/turnos' : '/app/nomina', label: 'Turnos y nómina', detail: 'Programación y liquidación', icon: 'operations' as const, visible: permissions.includes('nm.shift.manage') || permissions.includes('nm.payroll.read') || permissions.includes('nm.payroll.manage') },
+    { to: '/app/sst?seccion=mediciones', label: 'Indicadores SST', detail: 'Estructura, proceso y resultado', icon: 'compliance' as const, visible: permissions.includes('sst.read') },
+  ].filter((item) => item.visible);
 
   const {
     data: settingsData,
@@ -36,6 +46,28 @@ export function TenantHomePage() {
     isLoading: sitesLoading,
     isError: sitesError,
   } = useGetTenantSitesQuery(undefined, { skip: !canReadSettings });
+  const canSeeSst = permissions.includes('sst.read');
+  const classicMode = (() => {
+    try {
+      return (
+        window.localStorage.getItem('vamostio.sst.campaign-mode') === 'classic'
+      );
+    } catch {
+      return false;
+    }
+  })();
+  const { data: campaign } = useGetSstCampaignQuery(undefined, {
+    skip: !canSeeSst || !canReadSettings,
+    refetchOnMountOrArgChange: true,
+  });
+  const monthlyMissions = campaign?.monthly ?? [];
+  const monthlyCompleted = monthlyMissions.filter((mission) =>
+    ['completed', 'not_applicable'].includes(mission.status),
+  ).length;
+  const monthlyPercent =
+    monthlyMissions.length > 0
+      ? Math.round((monthlyCompleted / monthlyMissions.length) * 100)
+      : 0;
 
   if (!canReadSettings) {
     const target = canSeeEmployees
@@ -43,7 +75,7 @@ export function TenantHomePage() {
       : hasEmployee
         ? '/app/mi-perfil'
         : permissions.includes('job_profile.read')
-          ? '/app/perfiles'
+          ? '/app/estructura?seccion=perfiles'
           : '/app/novedades';
     return <Navigate to={target} replace />;
   }
@@ -55,24 +87,23 @@ export function TenantHomePage() {
   const activeSites = sites.filter((site) => site.status === 'active').length;
 
   return (
-    <>
-      <div className="page-heading page-heading--row">
+    <section className="home-dashboard">
+      <div className="page-heading page-heading--row dashboard-hero">
         <div>
-          <span className="module-chip">Resumen · TH</span>
+          <span className="module-chip">Centro de gestión · TH + SST</span>
           <h1>{settingsLoading ? 'Cargando empresa…' : company?.display_name}</h1>
           <p>
-            Estado general, sedes y accesos de la empresa. Gestiona
-            colaboradores, perfiles de cargo y novedades desde el menú
-            lateral.
+            Tu empresa de un vistazo. Personas, prevención y operación en un solo lugar.
           </p>
         </div>
+        <img className="dashboard-hero__art" src="/images/dashboard-talento-humano-azul-v2.webp" alt="" width={640} height={480} decoding="async" />
         {company && (
           <div className="heading-badges">
             <span className={badgeClass(company.status)}>
-              {tenantStatusLabels[company.status] ?? company.status}
+              Empresa · {tenantStatusLabels[company.status] ?? company.status}
             </span>
             <span className={badgeClass(context?.billing_status ?? null)}>
-              {context?.billing_status
+              Suscripción · {context?.billing_status
                 ? billingStatusLabels[context.billing_status] ??
                   context.billing_status
                 : 'Sin suscripción'}
@@ -88,9 +119,55 @@ export function TenantHomePage() {
         </p>
       )}
 
+      {campaign && (
+        <section className="home-campaign" aria-labelledby="home-campaign-title">
+          <div className="home-campaign__copy">
+            <span className="module-chip">SST · Campaña del mes</span>
+            <h2 id="home-campaign-title">Tu mes en SST</h2>
+            <p>
+              {monthlyCompleted} de {monthlyMissions.length} actividades del mes
+              cerradas.
+              {!classicMode && (
+                <>
+                  {' '}
+                  Nivel {campaign.progress.level} ·{' '}
+                  {campaign.progress.level_label}.
+                </>
+              )}
+            </p>
+          </div>
+          <div className="home-campaign__progress">
+            <div className="campaign-progress" aria-hidden="true">
+              <span style={{ width: `${monthlyPercent}%` }} />
+            </div>
+            <strong>{monthlyPercent}%</strong>
+            <span className="table-secondary">
+              Ciclo SG-SST · gestión por componentes
+            </span>
+          </div>
+          <div className="home-campaign__next">
+            <span className="stat-label">Siguiente paso</span>
+            <strong>
+              {campaign.next_mission?.title ?? 'Mes al día'}
+            </strong>
+            <div className="row-actions">
+              <Link
+                to="/app/sst?seccion=ciclo"
+                className="button button--primary button--small"
+              >
+                Abrir Ciclo SG-SST
+              </Link>
+              <Link to="/app/sst/inspecciones" className="button button--ghost button--small">
+                Inspeccionar
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
+
       <section className="stats-grid" aria-label="Resumen de la empresa">
         <article className="stat-card">
-          <span className="stat-label">Sedes</span>
+          <div className="stat-card__head"><span className="stat-label">Sedes</span><SstDomainIcon name="direction" size={20} /></div>
           <strong className="stat-value">
             {sitesLoading ? '—' : sites.length}
           </strong>
@@ -99,21 +176,21 @@ export function TenantHomePage() {
           </span>
         </article>
         <article className="stat-card">
-          <span className="stat-label">Riesgo de la empresa</span>
+          <div className="stat-card__head"><span className="stat-label">Riesgo de la empresa</span><SstDomainIcon name="risks" size={20} /></div>
           <strong className="stat-value">
             {settingsLoading ? '—' : company?.risk_level}
           </strong>
           <span className="stat-hint">Nivel asignado por la plataforma</span>
         </article>
         <article className="stat-card">
-          <span className="stat-label">Colaboradores</span>
+          <div className="stat-card__head"><span className="stat-label">Colaboradores</span><SstDomainIcon name="people" size={20} /></div>
           <strong className="stat-value">
             {settingsLoading ? '—' : company?.worker_count ?? 0}
           </strong>
           <span className="stat-hint">Conteo reportado</span>
         </article>
         <article className="stat-card stat-card--accent">
-          <span className="stat-label">Sede principal</span>
+          <div className="stat-card__head"><span className="stat-label">Sede principal</span><SstDomainIcon name="operations" size={20} /></div>
           <strong className="stat-value stat-value--text">
             {sitesLoading ? '—' : mainSite?.code ?? 'Sin sede'}
           </strong>
@@ -121,7 +198,24 @@ export function TenantHomePage() {
         </article>
       </section>
 
-      <div className="content-grid">
+      {shortcuts.length > 0 && (
+        <nav className="dashboard-shortcuts" aria-label="Accesos rápidos de gestión">
+          {shortcuts.map((item) => (
+            <Link key={item.to} to={item.to} className={`dashboard-shortcut dashboard-shortcut--${item.icon}`}>
+              <span className="dashboard-shortcut__icon"><SstDomainIcon name={item.icon} size={22} /></span>
+              <span><strong>{item.label}</strong><small>{item.detail}</small></span>
+              <span aria-hidden="true">↗</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+      <div className="dashboard-views" role="group" aria-label="Vistas del resumen">
+        {[['company', 'Empresa'], ['sites', 'Sedes'], ['access', 'Accesos']].map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={activeView === value} aria-controls="dashboard-view" onClick={() => setActiveView(value)}>{label}</button>
+        ))}
+      </div>
+      <div className="home-dashboard__workspace" id="dashboard-view">
+      {activeView === 'company' && (
         <section className="panel" aria-labelledby="company-summary-title">
           <div className="panel-header">
             <div>
@@ -173,7 +267,8 @@ export function TenantHomePage() {
             </dl>
           )}
         </section>
-
+      )}
+      {activeView === 'access' && (
         <section className="panel" aria-labelledby="company-access-title">
           <div className="panel-header">
             <div>
@@ -206,8 +301,8 @@ export function TenantHomePage() {
             sirven de respaldo.
           </p>
         </section>
-      </div>
-
+      )}
+      {activeView === 'sites' && (
       <section className="panel" aria-labelledby="sites-summary-title">
         <div className="panel-header">
           <div>
@@ -218,7 +313,7 @@ export function TenantHomePage() {
                 : `${sites.length} sede${sites.length === 1 ? '' : 's'} registrada${sites.length === 1 ? '' : 's'}.`}
             </p>
           </div>
-          <Link className="button button--ghost button--small" to="/app/sedes">
+          <Link className="button button--ghost button--small" to="/app/estructura?seccion=sedes">
             Administrar sedes
           </Link>
         </div>
@@ -235,7 +330,7 @@ export function TenantHomePage() {
             </span>
             <h3>Sin sedes</h3>
             <p>Agrega una sede para organizar áreas y colaboradores.</p>
-            <Link className="button button--primary" to="/app/sedes">
+            <Link className="button button--primary" to="/app/estructura?seccion=sedes">
               Crear sede
             </Link>
           </div>
@@ -262,18 +357,15 @@ export function TenantHomePage() {
           </div>
         )}
       </section>
-
-      <section className="panel" aria-labelledby="company-message-title">
-        <div className="panel-header">
-          <div>
-            <h2 id="company-message-title">Mensaje de acceso</h2>
-            <p>Texto que verán los usuarios de la empresa al iniciar sesión.</p>
-          </div>
-        </div>
-        <p className="company-message">
-          {settings?.login_message || 'La empresa no ha configurado un mensaje.'}
-        </p>
-      </section>
-    </>
+      )}
+      {activeView === 'company' && (
+        <details className="dashboard-message">
+          <summary>Mensaje de acceso</summary>
+          <p className="table-secondary">Texto visible al iniciar sesión.</p>
+          <p>{settings?.login_message || 'La empresa no ha configurado un mensaje.'}</p>
+        </details>
+      )}
+      </div>
+    </section>
   );
 }

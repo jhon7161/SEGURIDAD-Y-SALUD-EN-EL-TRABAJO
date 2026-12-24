@@ -3,7 +3,7 @@ import { formatDateOnly } from '../../../lib/format';
 import {
   eventConditionLabel,
   eventStatusLabel,
-  formatIndicator,
+  formatIndicatorByCode,
   type AtelEvent,
 } from './indicatorData';
 import { STANDARD_GUIDANCE_BY_CODE } from './standardGuidance.generated';
@@ -34,6 +34,7 @@ interface IndicatorMeasurementPanelProps {
   goalLabel?: string;
   sourceNote: ReactNode;
   warnings?: ReactNode;
+  isLoading?: boolean;
   breakdown?: {
     title: string;
     numeratorLabel: string;
@@ -69,10 +70,11 @@ export function IndicatorMeasurementPanel({
   goalLabel = 'Meta de referencia',
   sourceNote,
   warnings,
+  isLoading = false,
   breakdown,
   children,
 }: IndicatorMeasurementPanelProps) {
-  const tone = resultTone(result, goal);
+  const tone = isLoading ? 'neutral' : resultTone(result, goal);
   const guidance = STANDARD_GUIDANCE_BY_CODE.get(code);
   const periodDisplay = periodLabel.replace(/^del\s+/i, '');
   const periodCard =
@@ -161,13 +163,15 @@ export function IndicatorMeasurementPanel({
             aria-live="polite"
           >
             <span className="stat-label">{resultLabel}</span>
-            <strong>{formatIndicator(result)}</strong>
+            <strong>
+              {isLoading ? 'Calculando…' : formatIndicatorByCode(code, result)}
+            </strong>
             <span>
               {goal === null
                 ? 'Sin meta definida'
-                : `${goalLabel}: ${formatIndicator(goal)}`}
+                : `${goalLabel}: ${formatIndicatorByCode(code, goal)}`}
             </span>
-            {goal !== null && (
+            {!isLoading && goal !== null && (
               <span className="sst-indicator-result__status">
                 {tone === 'ok'
                   ? 'Dentro de la meta'
@@ -222,7 +226,7 @@ export function IndicatorMeasurementPanel({
                       <td>{row.label}</td>
                       <td>{row.numerator}</td>
                       <td>{row.denominator}</td>
-                      <td>{formatIndicator(row.result)}</td>
+                      <td>{formatIndicatorByCode(code, row.result)}</td>
                       <td>{row.detail ?? '—'}</td>
                     </tr>
                   ))}
@@ -243,6 +247,7 @@ interface IndicatorEventTableProps {
   title: string;
   emptyMessage: string;
   showLostDays?: boolean;
+  showChargedDays?: boolean;
 }
 
 export function IndicatorEventTable({
@@ -250,6 +255,7 @@ export function IndicatorEventTable({
   title,
   emptyMessage,
   showLostDays = false,
+  showChargedDays = false,
 }: IndicatorEventTableProps) {
   return (
     <div className="sst-indicator-events">
@@ -270,7 +276,8 @@ export function IndicatorEventTable({
                 <th>Fecha</th>
                 <th>Evento</th>
                 <th>Trabajador</th>
-                {showLostDays && <th>Días perdidos</th>}
+                {showLostDays && <th>Días de incapacidad</th>}
+                {showChargedDays && <th>Días cargados</th>}
                 <th>Situación</th>
                 <th>Estado</th>
               </tr>
@@ -287,6 +294,7 @@ export function IndicatorEventTable({
                   </td>
                   <td>{event.worker}</td>
                   {showLostDays && <td>{event.lostDays}</td>}
+                  {showChargedDays && <td>{event.chargedDays}</td>}
                   <td>
                     <span
                       className={

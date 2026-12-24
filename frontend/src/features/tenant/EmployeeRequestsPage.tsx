@@ -88,7 +88,9 @@ export function EmployeeRequestsPage() {
         ? typeFilter
         : undefined,
     request_types:
-      typeFilter === 'absence' ? 'incapacidad,licencia' : undefined,
+      typeFilter === 'absence'
+        ? 'incapacidad,licencia,soat,calamidad'
+        : undefined,
     month: monthFilter || undefined,
   };
 
@@ -120,11 +122,12 @@ export function EmployeeRequestsPage() {
         <div>
           <span className="eyebrow">Novedades</span>
           <span className="module-chip">SST · Novedades</span>
-          <h1>Incapacidades, licencias y permisos</h1>
+          <h1>Incapacidades, licencias, casos SOAT y calamidad</h1>
           <p>
             Reporta una novedad con su documento de soporte. Tu coordinador
             recibe una alerta, la revisa y su respuesta queda visible aquí.
-            Filtra por mes y tipo para revisar las incapacidades y licencias.
+            Filtra por mes y tipo para revisar incapacidades, licencias, casos
+            SOAT y calamidad.
           </p>
         </div>
         {canCreate && (
@@ -250,8 +253,8 @@ export function EmployeeRequestsPage() {
                 </h3>
                 <p>
                   {activeTab === 'inbox'
-                    ? 'Cuando alguien de tu equipo reporte una incapacidad, licencia o permiso, aparecerá en esta bandeja.'
-                    : 'Cuando necesites reportar una incapacidad, licencia o permiso, usa el botón Nueva novedad y adjunta el soporte.'}
+                    ? 'Cuando alguien de tu equipo reporte una incapacidad, licencia, caso SOAT o calamidad, aparecerá en esta bandeja.'
+                    : 'Cuando necesites reportar una incapacidad, licencia, caso SOAT o calamidad, usa el botón Nueva novedad y adjunta el soporte.'}
                 </p>
                 {activeTab === 'mine' && canCreate && (
                   <button

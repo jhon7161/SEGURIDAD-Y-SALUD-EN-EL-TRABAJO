@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import {
   useUpdateSubscriptionMutation,
@@ -99,7 +99,7 @@ export function EditPlanDialog({ open, tenant, onClose }: EditPlanDialogProps) {
   const isLoading = subLoading || tenantLoading;
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Editar plan"
       eyebrow={tenant.display_name}
@@ -205,6 +205,6 @@ export function EditPlanDialog({ open, tenant, onClose }: EditPlanDialogProps) {
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

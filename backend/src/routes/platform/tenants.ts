@@ -9,8 +9,10 @@ import {
   getTenant,
   listTenantAdmins,
   listTenantAuditors,
+  listTenantFeatures,
   listTenants,
   setTenantAdminPassword,
+  setTenantFeature,
   updateSubscription,
   updateTenant,
   type PlatformActor,
@@ -20,8 +22,10 @@ import {
   createTenantSchema,
   listTenantsQuerySchema,
   setAdminPasswordSchema,
+  tenantFeatureParamsSchema,
   tenantParamsSchema,
   updateSubscriptionSchema,
+  updateTenantFeatureSchema,
   updateTenantSchema,
 } from '../../modules/platform/tenants/schemas.js';
 
@@ -138,6 +142,37 @@ const tenantRoutes: FastifyPluginAsync = async (app) => {
         actorFrom(request),
       );
       return reply.send(result);
+    },
+  );
+
+  app.get(
+    '/tenants/:id/features',
+    platformGuard,
+    async (request, reply) => {
+      const params = tenantParamsSchema.parse(request.params);
+      const result = await listTenantFeatures(
+        app.db,
+        params.id,
+        actorFrom(request),
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.put(
+    '/tenants/:id/features/:feature',
+    platformGuard,
+    async (request, reply) => {
+      const params = tenantFeatureParamsSchema.parse(request.params);
+      const input = updateTenantFeatureSchema.parse(request.body);
+      const result = await setTenantFeature(
+        app.db,
+        params.id,
+        params.feature,
+        input.enabled,
+        actorFrom(request),
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
     },
   );
 

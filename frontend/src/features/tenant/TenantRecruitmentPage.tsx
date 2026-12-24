@@ -1,8 +1,9 @@
+import { promptAction } from '../../lib/confirm';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
 import { HireCandidateDialog } from './HireCandidateDialog';
 import { InterviewDialog } from './InterviewDialog';
@@ -241,13 +242,13 @@ export function TenantRecruitmentPage() {
         </div>
         <div className="page-actions">
           <Link
-            to="/app/reclutamiento/metricas"
+            to="/app/reclutamiento?seccion=metricas"
             className="button button--ghost button--small"
           >
             Métricas de selección
           </Link>
           <Link
-            to="/app/reclutamiento/entrevistas"
+            to="/app/reclutamiento?seccion=entrevistas"
             className="button button--ghost button--small"
           >
             Agenda de entrevistas
@@ -419,7 +420,15 @@ export function TenantRecruitmentPage() {
                           }
                         }}>Avanzar</button>
                         <button className="button button--ghost button--small" onClick={async () => {
-                          const reason = window.prompt('Motivo del rechazo (opcional):') ?? '';
+                          const reason = await promptAction({
+                            title: 'Rechazar postulación',
+                            message: 'Indica el motivo del rechazo. Es opcional.',
+                            inputLabel: 'Motivo',
+                            inputPlaceholder: 'Ej. No cumple el perfil del cargo',
+                            confirmLabel: 'Rechazar',
+                            tone: 'danger',
+                          });
+                          if (reason === null) return;
                           try { await decide({ applicationId: a.id, decision: 'reject', reason: reason || null }).unwrap(); } catch (err) { setError(queryErrorMessage(err, 'No se pudo rechazar.')); }
                         }}>Rechazar</button>
                       </>
@@ -444,7 +453,7 @@ export function TenantRecruitmentPage() {
                       </button>
                     )}
                     <Link
-                      to={`/app/reclutamiento/entrevistas?application_id=${a.id}`}
+                      to={`/app/reclutamiento?seccion=entrevistas&application_id=${a.id}`}
                       className="button button--ghost button--small"
                     >
                       Agenda
@@ -479,7 +488,7 @@ export function TenantRecruitmentPage() {
         </table>
       </div>
 
-      <Modal open={reqOpen} title="Nueva requisición" eyebrow="TH · Solicitud de personal" onClose={() => setReqOpen(false)} wide>
+      <FullScreenView open={reqOpen} title="Nueva requisición" eyebrow="TH · Solicitud de personal" onClose={() => setReqOpen(false)} wide>
         <form className="form-section" onSubmit={handleCreateReq}>
           <div className="form-grid form-grid--two">
             <label className="field"><span>Sede *</span>
@@ -545,9 +554,9 @@ export function TenantRecruitmentPage() {
             <button type="submit" className="button button--primary">Crear requisición</button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
 
-      <Modal open={vacOpen} title="Nueva vacante" onClose={() => setVacOpen(false)}>
+      <FullScreenView open={vacOpen} title="Nueva vacante" onClose={() => setVacOpen(false)}>
         <form className="form-section" onSubmit={handleCreateVac}>
           <label className="field"><span>Título</span>
             <input className="input" value={vacTitle} onChange={(e) => setVacTitle(e.target.value)} required />
@@ -560,7 +569,7 @@ export function TenantRecruitmentPage() {
             <button type="submit" className="button button--primary">Crear</button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
 
       <HireCandidateDialog
         open={hireOpen}

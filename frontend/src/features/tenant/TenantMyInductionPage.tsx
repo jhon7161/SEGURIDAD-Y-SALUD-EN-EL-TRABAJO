@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import {
   useGetMyInductionCertificatesQuery,
@@ -18,12 +18,14 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
+const CURRENT_YEAR = new Date().getFullYear();
+
 export function TenantMyInductionPage() {
   const { data, isError } = useGetMyInductionCoursesQuery();
   const { data: certificatesData } = useGetMyInductionCertificatesQuery();
   const trainingQuery = useGetSstStandardWorkspaceQuery({
     code: '1.2.1',
-    year: new Date().getFullYear(),
+    year: CURRENT_YEAR,
   });
   const trainingRows = Array.isArray(
     trainingQuery.data?.record?.payload.matrix_rows,
@@ -255,7 +257,7 @@ export function TenantMyInductionPage() {
         </div>
       )}
 
-      <Modal
+      <FullScreenView
         open={Boolean(activeCourse)}
         title={activeCourse?.title ?? 'Prueba'}
         eyebrow={
@@ -352,7 +354,7 @@ export function TenantMyInductionPage() {
             )}
           </form>
         )}
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }

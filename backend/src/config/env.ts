@@ -35,17 +35,14 @@ const envSchema = z
     // normal de la SPA y varias personas detrás de una misma NAT; se eleva en
     // entornos controlados de prueba de carga.
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(600),
-    // Requerida para enviar invitaciones/resets de admins con la plantilla de
-    // Supabase (Auth admin API). Si no está, el backend omite el envío y
-    // devuelve el enlace local en la respuesta. NUNCA se expone al frontend.
+    // Requerida para crear y actualizar usuarios en Supabase Auth (Auth admin
+    // API) y restablecer contraseñas. NUNCA se expone al frontend.
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
     // Dominio base de producción (sin esquema). Las empresas viven en
-    // subdominios: https://<slug>.<APP_BASE_DOMAIN>. Usado en los enlaces de
-    // invitación/login y en el redirectTo de Supabase.
+    // subdominios: https://<slug>.<APP_BASE_DOMAIN>.
     APP_BASE_DOMAIN: z.string().trim().default('vamostio.com'),
-    // URL base donde se sirve el frontend (la SPA). Los enlaces que el usuario
-    // abre en el navegador (invitación, login) se construyen contra esta URL,
-    // porque el frontend solo enruta /invitacion/:id/:token y /login en el
+    // URL base donde se sirve el frontend (la SPA). Los enlaces públicos y de
+    // login se construyen contra esta URL, porque el frontend se sirve en el
     // dominio principal, no en los subdominios de empresa. En producción debe
     // ser https://<APP_BASE_DOMAIN>; en desarrollo apunta al servidor de Vite.
     APP_PUBLIC_URL: z
@@ -57,6 +54,12 @@ const envSchema = z
           ? 'https://vamostio.com'
           : 'http://localhost:5173',
       ),
+    // Canal de correo para alertas de cumplimiento: reservado para un proveedor
+    // futuro. Por defecto las alertas son únicamente notificaciones internas.
+    COMPLIANCE_EMAIL_ALERTS_ENABLED: z
+      .string()
+      .optional()
+      .transform((value) => value === 'true'),
   })
   .superRefine((value, ctx) => {
     if (!value.SUPABASE_JWT_SECRET && !value.SUPABASE_ANON_KEY) {

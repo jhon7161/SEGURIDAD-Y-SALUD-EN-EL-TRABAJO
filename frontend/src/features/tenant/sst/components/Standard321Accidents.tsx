@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
 import { OpenFileButton } from '../../OpenFileButton';
 import { formatDate } from '../../../../lib/format';
@@ -188,10 +189,23 @@ export function Standard321Accidents({
       onChanged={onChanged}
       template={template}
       headerContent={
-        <AtelInvestigationsPanel
-          standardCode="3.2.1"
-          canManage={canManage && workspace.can_edit}
-        />
+        <>
+          <AtelInvestigationsPanel
+            standardCode="3.2.1"
+            canManage={canManage && workspace.can_edit}
+          />
+          <p className="table-secondary">
+            El análisis estadístico de AT/EL (eventos por mes, trimestre o
+            semestre y comparación entre años) está en{' '}
+            <Link
+              to={`/app/sst?seccion=mediciones&year=${workspace.year}#analisis-atel`}
+              className="sst-standard-link"
+            >
+              Indicadores · Análisis estadístico de AT/EL
+            </Link>
+            .
+          </p>
+        </>
       }
       footerContent={footerContent}
       seedRows={seedRows}

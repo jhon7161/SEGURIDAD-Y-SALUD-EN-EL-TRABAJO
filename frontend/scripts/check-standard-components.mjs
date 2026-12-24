@@ -110,6 +110,112 @@ for (const [code, component] of Object.entries(specials)) {
   }
 }
 
+const workspaceFile = join(sstDir, 'SstStandardsWorkspacePage.tsx');
+if (!existsSync(workspaceFile)) {
+  throw new Error('No existe el espacio único de estándares (SstStandardsWorkspacePage).');
+}
+const workspaceSource = readFileSync(workspaceFile, 'utf8');
+for (const token of [
+  'useGetSstSelfAssessmentQuery',
+  'SstStandardsNavBar',
+  'StandardWorkspace',
+  'SstStandardsMapPage',
+]) {
+  if (!workspaceSource.includes(token)) {
+    throw new Error(`El espacio de estándares no usa ${token}.`);
+  }
+}
+const navBarFile = join(sstDir, 'SstStandardsNavBar.tsx');
+if (!existsSync(navBarFile)) {
+  throw new Error('No existe la botonera de estándares (SstStandardsNavBar).');
+}
+const navBarSource = readFileSync(navBarFile, 'utf8');
+for (const token of ['sst-nav__component', 'onSelectComponent', 'onSelectStandard']) {
+  if (!navBarSource.includes(token)) {
+    throw new Error(`La botonera de estándares no usa ${token}.`);
+  }
+}
+const progressFile = join(sstDir, 'sstComponentProgress.ts');
+if (!existsSync(progressFile)) {
+  throw new Error('No existe el cálculo de avance por componente (sstComponentProgress).');
+}
+const progressSource = readFileSync(progressFile, 'utf8');
+for (const token of ['SST_COMPONENTS', 'computeSstComponentProgress', 'componentForStandard']) {
+  if (!progressSource.includes(token)) {
+    throw new Error(`El avance por componente no usa ${token}.`);
+  }
+}
+const catalogFile = join(
+  root,
+  'src/features/tenant/sst/sstComponentsCatalog.ts',
+);
+if (!existsSync(catalogFile)) {
+  throw new Error('No existe el catálogo de componentes del SG-SST.');
+}
+const catalogSource = readFileSync(catalogFile, 'utf8');
+for (const componentId of ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10']) {
+  if (!catalogSource.includes(`id: '${componentId}'`)) {
+    throw new Error(`Falta el componente ${componentId} en el catálogo del SG-SST.`);
+  }
+}
+if (!catalogSource.includes('validateSstComponentsCatalog')) {
+  throw new Error('El catálogo de componentes no incluye su validación de integridad.');
+}
+
+const compactCssFile = join(root, 'src/styles/sst-standard-compact.css');
+if (!existsSync(compactCssFile)) {
+  throw new Error('No existe el CSS de la ficha compacta (sst-standard-compact.css).');
+}
+const compactCssSource = readFileSync(compactCssFile, 'utf8');
+for (const token of [
+  '.standard-concrete',
+  '.standard-meta',
+  '.example-manager--compact',
+  '.standard-matrix-toolbar',
+]) {
+  if (!compactCssSource.includes(token)) {
+    throw new Error(`La ficha compacta no define ${token}.`);
+  }
+}
+for (const file of ['StandardConcreteSummary.tsx', 'StandardRecordMeta.tsx']) {
+  if (!existsSync(join(sstDir, file))) {
+    throw new Error(`Falta ${file} en la ficha del estándar.`);
+  }
+}
+const responsible111Source = readFileSync(
+  join(sstDir, 'components/Standard111Responsible.tsx'),
+  'utf8',
+);
+for (const token of ['StandardEvidencePanel', 'Cargar evidencia específica del estándar']) {
+  if (!responsible111Source.includes(token)) {
+    throw new Error(`1.1.1 no usa ${token} para la evidencia específica.`);
+  }
+}
+const responsibilities112Source = readFileSync(
+  join(sstDir, 'components/Standard112Responsibilities.tsx'),
+  'utf8',
+);
+for (const token of [
+  'SST_ECOSYSTEM_RACI_ROWS',
+  'SST_ECOSYSTEM_RACI_ROLES',
+  'StandardEvidencePanel',
+  'responsibility-raci-table',
+  'Asignar responsabilidad',
+]) {
+  if (!responsibilities112Source.includes(token)) {
+    throw new Error(`1.1.2 no usa ${token} en la matriz RACI.`);
+  }
+}
+const gridSource = readFileSync(
+  join(sstDir, 'matrices/FlexibleMatrixGrid.tsx'),
+  'utf8',
+);
+for (const token of ['essentialColumns', 'visibleColumns', 'compactColumns']) {
+  if (!gridSource.includes(token)) {
+    throw new Error(`La matriz flexible no usa ${token} para columnas esenciales.`);
+  }
+}
+
 console.log(
-  `Cobertura OK: ${definitions.length} estándares y ${registryCodes.length} componentes dedicados.`,
+  `Cobertura OK: ${definitions.length} estándares, ${registryCodes.length} componentes dedicados, 10 componentes de gestión y botonera persistente.`,
 );

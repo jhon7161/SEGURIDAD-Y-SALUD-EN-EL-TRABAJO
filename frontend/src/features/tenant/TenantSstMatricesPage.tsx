@@ -1,3 +1,4 @@
+import { confirmAction } from '../../lib/confirm';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -48,7 +49,7 @@ export function TenantSstMatricesPage() {
 
   async function removeMatrix(id: string, name: string) {
     if (
-      !window.confirm(
+      !await confirmAction(
         `¿Eliminar la matriz "${name}"? Esta acción conserva la auditoría pero la matriz dejará de estar disponible.`,
       )
     ) {
@@ -152,7 +153,7 @@ export function TenantSstMatricesPage() {
               </div>
               <div className="matrix-list__actions">
                 <Link
-                  to={`/app/sst/riesgos/matrices/${matrix.id}`}
+                  to={`/app/sst/riesgos?seccion=matrices&matriz=${matrix.id}`}
                   className="button button--primary button--small"
                 >
                   Abrir
@@ -182,7 +183,7 @@ export function TenantSstMatricesPage() {
         }}
         onCreated={(matrixId) => {
           setDialogOpen(false);
-          navigate(`/app/sst/riesgos/matrices/${matrixId}`);
+          navigate(`/app/sst/riesgos?seccion=matrices&matriz=${matrixId}`);
         }}
       />
     </section>

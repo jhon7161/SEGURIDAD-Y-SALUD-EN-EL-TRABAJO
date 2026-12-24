@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import {
   useCreateEmployeeMutation,
@@ -224,7 +224,7 @@ export function EmployeeFormDialog({
       : EMPLOYMENT_STATUSES.filter((status) => status !== 'terminated');
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={employee ? 'Editar colaborador' : 'Nuevo colaborador'}
       eyebrow="Colaboradores"
@@ -311,7 +311,7 @@ export function EmployeeFormDialog({
                 value={form.email}
                 onChange={(event) => update('email', event.target.value)}
                 maxLength={255}
-                placeholder="Para enviarle la invitación de acceso"
+                placeholder="Para crear su cuenta de acceso"
               />
             </label>
             <label className="field">
@@ -476,6 +476,6 @@ export function EmployeeFormDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

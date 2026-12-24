@@ -13,10 +13,17 @@ export interface AtelEvent {
   diagnosis: string;
   severity: string;
   lostDays: number;
+  /** Días cargados por muerte, invalidez o incapacidad permanente parcial. */
+  chargedDays: number;
   fatal: boolean;
   caseStatus: string;
   closedDate: string | null;
   status: string;
+}
+
+/** Indicadores de enfermedad laboral expresados por cada 100.000 trabajadores. */
+export function usesRatePer100k(code: string | null | undefined): boolean {
+  return code === '3.3.4' || code === '3.3.5';
 }
 
 function metadataText(
@@ -84,6 +91,7 @@ export function toAtelEvent(record: SstManagementRecord): AtelEvent | null {
     diagnosis: metadataText(record, 'diagnosis'),
     severity,
     lostDays: metadataNumber(record, 'lost_days'),
+    chargedDays: metadataNumber(record, 'charged_days'),
     fatal: /mortal|fallec|muert/.test(severity.toLowerCase()),
     caseStatus: metadataText(record, 'case_status').toLowerCase(),
     closedDate,
@@ -131,6 +139,10 @@ export function sumLostDays(events: AtelEvent[]): number {
   return events.reduce((total, event) => total + event.lostDays, 0);
 }
 
+export function sumChargedDays(events: AtelEvent[]): number {
+  return events.reduce((total, event) => total + event.chargedDays, 0);
+}
+
 export function percentage(
   numerator: number,
   denominator: number,
@@ -139,8 +151,34 @@ export function percentage(
   return Math.round((numerator / denominator) * 10000) / 100;
 }
 
+/** Tasa por cada 100.000 trabajadores (artículo 30, enfermedad laboral). */
+export function ratePer100k(
+  numerator: number,
+  denominator: number,
+): number {
+  if (denominator <= 0) return 0;
+  return Math.round((numerator / denominator) * 100000 * 100) / 100;
+}
+
 export function formatIndicator(value: number): string {
   return `${value.toFixed(2)} %`;
+}
+
+export function formatRatePer100k(value: number): string {
+  return `${value.toLocaleString('es-CO', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} por cada 100.000`;
+}
+
+/** Formatea según la unidad oficial del indicador. */
+export function formatIndicatorByCode(
+  code: string | null | undefined,
+  value: number,
+): string {
+  return usesRatePer100k(code)
+    ? formatRatePer100k(value)
+    : formatIndicator(value);
 }
 
 export function maxShiftWorkers(

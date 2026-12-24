@@ -11,6 +11,8 @@ import {
   isPrevalentInYear,
   maxShiftWorkers,
   percentage,
+  ratePer100k,
+  sumChargedDays,
   sumLostDays,
   type AtelEvent,
 } from './indicatorData';
@@ -25,7 +27,11 @@ export interface IndicatorMonthSummary {
   workers: number;
   accidents: number;
   lostDays: number;
+  chargedDays: number;
   elCases: number;
+  soatCases: number;
+  licenseCases: number;
+  calamityCases: number;
 }
 
 export interface SstIndicatorData {
@@ -33,8 +39,13 @@ export interface SstIndicatorData {
   isLoading: boolean;
   isError: boolean;
   workers: number;
+  /** Población adicional (independientes, cooperados, estudiantes, misión, contratistas). */
+  externalWorkers: number;
   workerSource: IndicatorWorkerSource;
   workerSourceLabel: string;
+  /** Promedio de trabajadores del periodo para enfermedad laboral. */
+  averageWorkers: number;
+  averageWorkersSourceLabel: string;
   events: AtelEvent[];
   yearEvents: AtelEvent[];
   atEvents: AtelEvent[];
@@ -42,8 +53,16 @@ export interface SstIndicatorData {
   newElEvents: AtelEvent[];
   prevalentElEvents: AtelEvent[];
   lostDays: number;
+  chargedDays: number;
+  /** Días de incapacidad por AT + días cargados (severidad del artículo 30). */
+  severityDays: number;
   months: IndicatorMonthSummary[];
   yearHours: SstMonthlyWorkHours[] | undefined;
+  scheduledDays: number;
+  commonIncapacityDays: number;
+  workIncapacityDays: number;
+  /** Incapacidad laboral (ARL) + común (EPS) para ausentismo. */
+  totalIncapacityDays: number;
   accidentsByMonth: Record<string, number>;
   lostDaysByMonth: Record<string, number>;
   frequency: number;
@@ -51,14 +70,22 @@ export interface SstIndicatorData {
   mortality: number;
   prevalence: number;
   incidence: number;
+  absenteeism: number;
 }
 
-export function useSstIndicatorData(year: number): SstIndicatorData {
-  const recordsQuery = useGetSstManagementRecordsQuery({
-    record_type: 'atel',
-  });
-  const yearHoursQuery = useGetSstYearHoursQuery({ year });
-  const assessmentQuery = useGetSstSelfAssessmentQuery({ year });
+export function useSstIndicatorData(
+  year: number,
+  enabled = true,
+): SstIndicatorData {
+  const recordsQuery = useGetSstManagementRecordsQuery(
+    { record_type: 'atel' },
+    { skip: !enabled },
+  );
+  const yearHoursQuery = useGetSstYearHoursQuery({ year }, { skip: !enabled });
+  const assessmentQuery = useGetSstSelfAssessmentQuery(
+    { year },
+    { skip: !enabled },
+  );
 
   return useMemo(() => {
     const events = getAtelEvents(recordsQuery.data?.items ?? []);
@@ -70,39 +97,71 @@ export function useSstIndicatorData(year: number): SstIndicatorData {
       isPrevalentInYear(event, year),
     );
     const hours = yearHoursQuery.data?.months ?? [];
-    const assessmentWorkers =
-      assessmentQuery.data?.assessment.worker_count ?? 0;
+    const assessment = assessmentQuery.data?.assessment;
+    const assessmentBaseWorkers = assessment?.worker_count ?? 0;
+    const externalWorkers =
+      (assessment?.independent_worker_count ?? 0) +
+      (assessment?.cooperative_worker_count ?? 0) +
+      (assessment?.student_worker_count ?? 0) +
+      (assessment?.mission_worker_count ?? 0) +
+      (assessment?.contractor_worker_count ?? 0);
     const assessmentSettled = !assessmentQuery.isLoading;
     const shiftWorkers = maxShiftWorkers(hours);
-    const workers =
-      assessmentWorkers > 0
-        ? assessmentWorkers
+    const baseWorkers =
+      assessmentBaseWorkers > 0
+        ? assessmentBaseWorkers
         : assessmentSettled
           ? shiftWorkers
           : 0;
+    const workers = baseWorkers + externalWorkers;
     const workerSource: IndicatorWorkerSource =
-      assessmentWorkers > 0
+      assessmentBaseWorkers > 0 || externalWorkers > 0
         ? 'self_assessment'
         : assessmentSettled && shiftWorkers > 0
           ? 'shifts'
           : 'none';
+    const externalLabel =
+      externalWorkers > 0 ? ` + ${externalWorkers} población adicional` : '';
     const workerSourceLabel =
-      assessmentWorkers > 0
-        ? `Autoevaluación ${year} · número de trabajadores`
+      assessmentBaseWorkers > 0
+        ? `Autoevaluación ${year} · ${assessmentBaseWorkers} empleados${externalLabel}`
         : !assessmentSettled
           ? 'Cargando el número de trabajadores de la autoevaluación…'
           : shiftWorkers > 0
-            ? 'Cuadro de turnos · máximo de trabajadores del año'
-            : 'Sin dato de trabajadores: completa la autoevaluación o el cuadro de turnos';
+            ? `Cuadro de turnos · máximo de trabajadores del año${externalLabel}`
+            : externalWorkers > 0
+              ? `Población adicional registrada en la autoevaluación (${externalWorkers})`
+              : 'Sin dato de trabajadores: completa la autoevaluación o el cuadro de turnos';
+
+    const monthlyWorkerValues = hours
+      .map((hour) => hour.workers)
+      .filter((value) => value > 0);
+    const averageWorkers =
+      monthlyWorkerValues.length > 0
+        ? Math.round(
+            (monthlyWorkerValues.reduce((total, value) => total + value, 0) /
+              monthlyWorkerValues.length +
+              externalWorkers) *
+              100,
+          ) / 100
+        : workers;
+    const averageWorkersSourceLabel =
+      monthlyWorkerValues.length > 0
+        ? `Promedio mensual del cuadro de turnos (${monthlyWorkerValues.length} mes(es))${externalLabel}`
+        : workerSourceLabel;
 
     const monthMap = new Map<string, IndicatorMonthSummary>();
     for (const hour of hours) {
       monthMap.set(hour.month, {
         month: hour.month,
-        workers: hour.workers,
+        workers: hour.workers + externalWorkers,
         accidents: 0,
         lostDays: 0,
+        chargedDays: 0,
         elCases: 0,
+        soatCases: hour.soat_cases,
+        licenseCases: hour.license_cases,
+        calamityCases: hour.calamity_cases,
       });
     }
     for (const event of atEvents) {
@@ -111,10 +170,15 @@ export function useSstIndicatorData(year: number): SstIndicatorData {
         workers: 0,
         accidents: 0,
         lostDays: 0,
+        chargedDays: 0,
         elCases: 0,
+        soatCases: 0,
+        licenseCases: 0,
+        calamityCases: 0,
       };
       entry.accidents += 1;
       entry.lostDays += event.lostDays;
+      entry.chargedDays += event.chargedDays;
       monthMap.set(event.month, entry);
     }
     for (const event of newElEvents) {
@@ -123,7 +187,11 @@ export function useSstIndicatorData(year: number): SstIndicatorData {
         workers: 0,
         accidents: 0,
         lostDays: 0,
+        chargedDays: 0,
         elCases: 0,
+        soatCases: 0,
+        licenseCases: 0,
+        calamityCases: 0,
       };
       entry.elCases += 1;
       monthMap.set(event.month, entry);
@@ -143,6 +211,21 @@ export function useSstIndicatorData(year: number): SstIndicatorData {
       months.map((month) => [month.month, month.lostDays]),
     );
     const lostDays = sumLostDays(atEvents);
+    const chargedDays = sumChargedDays(atEvents);
+    const severityDays = lostDays + chargedDays;
+    const scheduledDays = hours.reduce(
+      (total, item) => total + item.scheduled_days,
+      0,
+    );
+    const commonIncapacityDays = hours.reduce(
+      (total, item) => total + item.common_incapacity_days,
+      0,
+    );
+    const workIncapacityDays = hours.reduce(
+      (total, item) => total + item.work_incapacity_days,
+      0,
+    );
+    const totalIncapacityDays = commonIncapacityDays + workIncapacityDays;
 
     return {
       year,
@@ -155,8 +238,11 @@ export function useSstIndicatorData(year: number): SstIndicatorData {
         yearHoursQuery.isError ||
         assessmentQuery.isError,
       workers,
+      externalWorkers,
       workerSource,
       workerSourceLabel,
+      averageWorkers,
+      averageWorkersSourceLabel,
       events,
       yearEvents,
       atEvents,
@@ -164,18 +250,30 @@ export function useSstIndicatorData(year: number): SstIndicatorData {
       newElEvents,
       prevalentElEvents,
       lostDays,
+      chargedDays,
+      severityDays,
       months,
       yearHours: yearHoursQuery.data?.months,
+      scheduledDays,
+      commonIncapacityDays,
+      workIncapacityDays,
+      totalIncapacityDays,
       accidentsByMonth: allAccidentsByMonth,
       lostDaysByMonth,
       frequency: percentage(atEvents.length, workers),
-      severity: percentage(lostDays, workers),
+      severity: percentage(severityDays, workers),
       mortality: percentage(fatalAtEvents.length, atEvents.length),
-      prevalence: percentage(prevalentElEvents.length, workers),
-      incidence: percentage(newElEvents.length, workers),
+      prevalence: ratePer100k(prevalentElEvents.length, averageWorkers),
+      incidence: ratePer100k(newElEvents.length, averageWorkers),
+      absenteeism: percentage(totalIncapacityDays, scheduledDays),
     };
   }, [
     assessmentQuery.data?.assessment.worker_count,
+    assessmentQuery.data?.assessment.independent_worker_count,
+    assessmentQuery.data?.assessment.cooperative_worker_count,
+    assessmentQuery.data?.assessment.student_worker_count,
+    assessmentQuery.data?.assessment.mission_worker_count,
+    assessmentQuery.data?.assessment.contractor_worker_count,
     assessmentQuery.isError,
     assessmentQuery.isLoading,
     recordsQuery.data?.items,

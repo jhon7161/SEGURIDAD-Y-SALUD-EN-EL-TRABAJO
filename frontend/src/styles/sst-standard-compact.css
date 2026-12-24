@@ -1,0 +1,590 @@
+/* ==========================================================================
+   Estándar concreto: franja de requisito, datos arriba y matriz compacta
+   ========================================================================== */
+
+.standard-concrete {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)) auto;
+  gap: 10px 14px;
+  align-items: start;
+  padding: 12px 14px;
+  border: 1px solid #c7d2fe;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #eef2ff 0%, #ffffff 78%);
+}
+
+.standard-concrete__item {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.standard-concrete__label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #4f46e5;
+}
+
+.standard-concrete__item p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #1e293b;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.standard-concrete__guide {
+  align-self: center;
+  white-space: nowrap;
+}
+
+/* Datos del estándar compactos, al inicio del componente. */
+.standard-meta.standard-panel,
+.standard-meta {
+  display: grid;
+  gap: 8px;
+  margin-top: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.standard-meta__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.standard-meta__head h4 {
+  margin: 0;
+  font-size: 13.5px;
+  color: #0f172a;
+}
+
+.standard-meta__head .table-secondary {
+  font-size: 11.5px;
+}
+
+.standard-meta__grid {
+  gap: 10px 12px;
+  align-items: start;
+}
+
+.standard-meta__grid .field > span:first-child {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.standard-meta__summary textarea {
+  min-height: 38px;
+}
+
+/* Cabecera de la matriz y ayuda plegable. */
+.standard-matrix-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.standard-matrix-head {
+  display: grid;
+  gap: 4px;
+}
+
+.standard-matrix-head h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #0f172a;
+}
+
+.standard-matrix-help {
+  font-size: 12px;
+  color: #475569;
+  max-width: 900px;
+}
+
+.standard-matrix-help summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+  color: #4338ca;
+}
+
+.standard-matrix-help summary:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+.standard-matrix-help p {
+  margin: 6px 0 0;
+  line-height: 1.5;
+}
+
+.standard-matrix-toolbar {
+  margin-bottom: 0;
+}
+
+.standard-matrix-toolbar__meta {
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* Gestor de ejemplos compacto (una sola línea). */
+.example-manager.example-manager--compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-bottom: 0;
+  padding: 6px 10px;
+  border-style: dashed;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.example-manager--compact .example-manager__label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.example-manager--compact .example-manager__actions {
+  gap: 6px;
+  align-items: center;
+}
+
+/* 1.1.1: la evidencia específica se abre desde un solo botón en la cabecera. */
+.standard-responsible-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.standard-responsible-heading > div {
+  min-width: 0;
+}
+
+.standard-responsible-heading .standard-responsible-evidence-button {
+  flex: 0 0 auto;
+}
+
+/* Matriz compacta: menos altura de fila y celdas limpias. */
+.flex-matrix {
+  gap: 8px;
+}
+
+.flex-matrix__toolbar {
+  gap: 8px;
+}
+
+.flex-matrix__hidden-note {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.flex-matrix__scroll {
+  max-height: 62vh;
+  border-radius: 12px;
+}
+
+.flex-matrix__table thead th {
+  padding: 6px;
+}
+
+.flex-matrix__table .flex-matrix__input {
+  padding: 4px 6px;
+  font-size: 12px;
+  line-height: 1.25;
+  border-radius: 5px;
+}
+
+.flex-matrix__table .flex-matrix__textarea {
+  min-width: 150px;
+  height: 34px;
+  min-height: 34px;
+  max-height: 96px;
+  resize: vertical;
+}
+
+.flex-matrix__type {
+  font-size: 9.5px;
+}
+
+.flex-matrix__icon {
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+
+.flex-matrix__cell {
+  padding: 2px;
+}
+
+.flex-matrix__index {
+  width: 40px;
+  min-width: 40px;
+  padding: 6px 4px;
+}
+
+.flex-matrix__row-actions {
+  width: 30px;
+  min-width: 30px;
+}
+
+.flex-matrix__formula {
+  padding: 4px 6px;
+}
+
+.flex-matrix__attachment {
+  width: 96px;
+  min-width: 96px;
+}
+
+@media (max-width: 1100px) {
+  .standard-concrete {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .standard-concrete__item--wide {
+    grid-column: 1 / -1;
+  }
+
+  .standard-concrete__guide {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 640px) {
+  .standard-concrete {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 10px 12px;
+  }
+
+  .standard-meta__grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .standard-matrix-toolbar {
+    gap: 6px;
+  }
+
+  .standard-matrix-toolbar__meta {
+    display: none;
+  }
+
+  /* En móvil la barra fija prioriza guardar: sin exportación ni contadores. */
+  .standard-matrix-toolbar > .row-actions:first-child {
+    display: none;
+  }
+
+  .standard-matrix-toolbar > .row-actions:last-child {
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: stretch;
+    gap: 6px;
+  }
+
+  .standard-matrix-toolbar .button {
+    flex: 1 1 0;
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+
+  .standard-matrix-toolbar .matrix-editor__dirty {
+    display: none;
+  }
+
+  .standard-responsible-heading .standard-responsible-evidence-button {
+    width: 100%;
+  }
+
+  .standard-dirty-bar__hint {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   1.1.2: matriz RACI base automática + asignación desde el inicio
+   ========================================================================== */
+
+.standard-responsibilities-workspace .responsibility-sync-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 10px;
+  font-size: 11.5px;
+}
+
+.responsibility-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line, #e2e8f0);
+}
+
+.sst-embedded-standard .responsibility-toolbar {
+  position: sticky;
+  top: calc(var(--sst-nav-top) + var(--sst-nav-height) + 40px);
+  z-index: 11;
+  margin-inline: -18px;
+  padding: 8px 18px;
+  background: #ffffff;
+}
+
+.responsibility-toolbar .row-actions {
+  gap: 6px;
+  align-items: center;
+}
+
+.responsibility-raci-legend,
+.responsibility-raci-count,
+.responsibility-raci-note,
+.responsibility-people__meta {
+  font-size: 11.5px;
+}
+
+.responsibility-quick-form {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto;
+  gap: 10px 12px;
+  align-items: end;
+  padding: 10px 12px;
+  border: 1px dashed #c7d2fe;
+  border-radius: 12px;
+  background: #f8faff;
+}
+
+.responsibility-quick-form .field > span:first-child {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.responsibility-quick-form__actions {
+  align-self: end;
+}
+
+.responsibility-raci-wrap {
+  max-height: 66vh;
+  overflow: auto;
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 12px;
+}
+
+.responsibility-raci-table {
+  width: 100%;
+  min-width: 860px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.standard-responsibilities-workspace .responsibility-raci-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 3px;
+  background: #f8fafc;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.15;
+  text-align: center;
+  vertical-align: bottom;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+}
+
+.standard-responsibilities-workspace .responsibility-raci-table thead th:first-child {
+  text-align: left;
+}
+
+.standard-responsibilities-workspace .responsibility-raci-table tbody th {
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #1e293b;
+  text-align: left;
+  vertical-align: middle;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+.standard-responsibilities-workspace .responsibility-raci-table tbody td {
+  padding: 3px 2px;
+  text-align: center;
+  vertical-align: middle;
+  white-space: normal;
+}
+
+.responsibility-raci-table tr.responsibility-raci-row--custom {
+  background: #f5f3ff;
+}
+
+.standard-responsibilities-workspace .responsibility-raci-table tr.responsibility-raci-row--custom {
+  background: #f5f3ff;
+}
+
+.responsibility-raci-select {
+  width: 100%;
+  max-width: 56px;
+  height: 30px;
+  padding: 2px;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: center;
+  text-align-last: center;
+  border-radius: 7px;
+}
+
+.responsibility-raci-select--r,
+.responsibility-raci-value--r {
+  border-color: #c7d2fe;
+  background: #eef2ff;
+  color: #3730a3;
+}
+
+.responsibility-raci-select--a,
+.responsibility-raci-value--a {
+  border-color: #ddd6fe;
+  background: #f5f3ff;
+  color: #5b21b6;
+}
+
+.responsibility-raci-select--c,
+.responsibility-raci-value--c {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.responsibility-raci-select--i,
+.responsibility-raci-value--i {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.responsibility-raci-select--none,
+.responsibility-raci-value--none {
+  border-color: #e2e8f0;
+  background: #f8fafc;
+  color: #94a3b8;
+}
+
+.responsibility-raci-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.responsibility-raci-table td:last-child .button,
+.responsibility-raci-table .table-secondary {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.responsibility-raci-note {
+  margin: 0;
+}
+
+.responsibility-approval {
+  display: grid;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line, #e2e8f0);
+}
+
+.responsibility-approval .form-section-heading h4 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.responsibility-approval .form-section-heading p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+}
+
+.responsibility-people {
+  padding-top: 8px;
+  border-top: 1px dashed var(--line, #e2e8f0);
+}
+
+.responsibility-people > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #4338ca;
+}
+
+.responsibility-people__body {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.responsibility-people__meta {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .responsibility-quick-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .responsibility-toolbar {
+    align-items: stretch;
+  }
+
+  .responsibility-toolbar > .row-actions {
+    width: 100%;
+  }
+
+  .responsibility-raci-wrap {
+    max-height: 62vh;
+  }
+
+  .responsibility-raci-table {
+    min-width: 820px;
+  }
+}
+
+@media (max-width: 640px) {
+  .responsibility-raci-legend,
+  .responsibility-raci-count {
+    display: none;
+  }
+
+  .responsibility-toolbar .button {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+}

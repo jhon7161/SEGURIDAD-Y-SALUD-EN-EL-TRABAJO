@@ -119,6 +119,8 @@ export const emoListQuerySchema = z.object({
   concept: emoConceptSchema.optional(),
   pending: z.enum(['true', 'false']).optional(),
   with_restrictions: z.enum(['true', 'false']).optional(),
+  with_recommendations: z.enum(['true', 'false']).optional(),
+  track_access: z.enum(['true', 'false']).optional(),
 });
 
 export const recommendationListQuerySchema = z.object({
@@ -126,4 +128,18 @@ export const recommendationListQuerySchema = z.object({
   exam_id: z.string().uuid().optional(),
   kind: z.enum(['recommendation', 'restriction']).optional(),
   status: z.enum(['active', 'expired', 'lifted']).optional(),
+  track_access: z.enum(['true', 'false']).optional(),
+});
+
+export const medicalAccessLogQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(100),
+});
+
+export const emoPeopleQuerySchema = z.object({
+  search: z.string().trim().min(2).max(120),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const notifyUpcomingExamsQuerySchema = z.object({
+  days: z.coerce.number().int().min(1).max(365).default(30),
 });

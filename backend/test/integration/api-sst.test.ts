@@ -681,6 +681,7 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
         token: adminToken,
         body: {
           idempotency_key: `itest-http-${suffix}`,
+          delivery_reason: 'dotacion',
           employee_id: employeeId,
           site_id: h.tenantA.siteId,
           biometric_verification_id: biometric.body.verification_id,
@@ -703,6 +704,25 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
       { token: adminToken },
     );
     expect(receipt.body.receipt_number).toBe(delivery.body.receipt_number);
+    expect(receipt.body.receipt_json.delivery_reason).toBe('dotacion');
+
+    const withHistory = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/sst/epp/delivery-context/${employeeId}`,
+      200,
+      { token: adminToken },
+    );
+    expect(
+      withHistory.body.delivery_history.some(
+        (item: {
+          id: string;
+          items: Array<{ epp_name: string; quantity: number }> | null;
+        }) =>
+          item.id === delivery.body.delivery_id &&
+          (item.items ?? []).some((line) => line.quantity > 0),
+      ),
+    ).toBe(true);
 
     const deliveries = await expectStatus(
       h,
@@ -711,9 +731,14 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
       200,
       { token: adminToken },
     );
+    const deliveryRow = deliveries.body.items.find(
+      (item: { id: string }) => item.id === delivery.body.delivery_id,
+    );
+    expect(deliveryRow.items).toHaveLength(2);
     expect(
-      deliveries.body.items.some(
-        (item: { id: string }) => item.id === delivery.body.delivery_id,
+      deliveryRow.items.every(
+        (line: { epp_name: string; quantity: number }) =>
+          line.epp_name.length > 0 && line.quantity > 0,
       ),
     ).toBe(true);
   });
@@ -894,6 +919,27 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
       expect(updated.body.assessment.id).toBe(assessmentId);
     }
 
+    const populated = await expectStatus(
+      h,
+      'PUT',
+      `/v1/tenant/sst/self-assessment/population?year=${year}`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          independent_worker_count: 1,
+          cooperative_worker_count: 1,
+          student_worker_count: 1,
+          mission_worker_count: 1,
+          contractor_worker_count: 1,
+        },
+      },
+    );
+    expect(populated.body.assessment.external_worker_count).toBe(5);
+    expect(populated.body.assessment.total_indicator_worker_count).toBe(
+      populated.body.assessment.worker_count + 5,
+    );
+
     const recalculated = await expectStatus(
       h,
       'POST',
@@ -984,5 +1030,42 @@ describeDb('integración HTTP: SST, higiene, EPP y autoevaluación', () => {
         (item: { id: string }) => item.id === riskId,
       ),
     ).toBe(false);
+  });
+
+  it('cuenta SOAT, licencias y calamidad en el indicador mensual', async () => {
+    const month = dateOffset(0).slice(0, 7);
+    for (const requestType of ['soat', 'licencia', 'calamidad']) {
+      await h.superuser.query(
+        `INSERT INTO hr.employee_requests
+           (tenant_id, employee_id, site_id, request_type, subject, start_date,
+            end_date, document_path, document_name, document_mime,
+            document_size, status)
+         VALUES ($1,$2,$3,$4::app.employee_request_type,$5,$6,$6,$7,$8,
+                 'application/pdf',10,'approved')`,
+        [
+          h.tenantA.tenantId,
+          employeeId,
+          h.tenantA.siteId,
+          requestType,
+          `Indicador ${requestType}`,
+          dateOffset(0),
+          `test/${requestType}-${suffix}.pdf`,
+          `${requestType}.pdf`,
+        ],
+      );
+    }
+
+    const monthly = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/sst/indicators/monthly-hours?month=${month}`,
+      200,
+      { token: adminToken },
+    );
+    expect(monthly.body).toMatchObject({
+      soat_cases: 1,
+      license_cases: 1,
+      calamity_cases: 1,
+    });
   });
 });

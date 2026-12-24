@@ -19,13 +19,17 @@ import type { StandardMatrixTemplate } from './standardMatrixTemplates';
 import { buildStandardExampleOptions } from './standardExampleCatalog';
 import { templateRows } from './standardMatrixTemplates';
 import { StandardExampleManager } from './StandardExampleManager';
+import { StandardRecordMeta } from './StandardRecordMeta';
 import { StandardSupportPanels } from './StandardSupportPanels';
 import { useStandardEvidenceUpload } from './useStandardEvidenceUpload';
 import { useStandardRecordForm } from './useStandardRecordForm';
+import { useReportStandardDirty } from './StandardDirtyContext';
 
 interface StandardMatrixHeaderState {
   columns: SstMatrixColumn[];
   rows: SstMatrixRow[];
+  canEdit: boolean;
+  appendRows: (rows: SstMatrixRow[]) => void;
 }
 
 export interface StandardMatrixExtraContext {
@@ -33,6 +37,7 @@ export interface StandardMatrixExtraContext {
   rows: SstMatrixRow[];
   canEdit: boolean;
   form: ReturnType<typeof useStandardRecordForm>;
+  appendRows: (rows: SstMatrixRow[]) => void;
   saveMatrix: (
     complete: boolean,
     extraPayload?: Record<string, unknown>,
@@ -46,12 +51,25 @@ interface StandardMatrixRecordProps extends StandardComponentProps {
     | ReactNode
     | ((state: StandardMatrixHeaderState) => ReactNode);
   footerContent?: ReactNode;
+  showExamples?: boolean;
   renderExtraContent?: (context: StandardMatrixExtraContext) => ReactNode;
   renderRowActions?: (row: SstMatrixRow, rowIndex: number) => ReactNode;
+  /** Filas calculadas en vivo desde una fuente sincronizada (sin precarga manual). */
+  liveRows?: SstMatrixRow[];
   seedRows?: SstMatrixRow[];
   seedLabel?: string;
+  seedMatch?: (row: SstMatrixRow) => string;
   syncRows?: SstMatrixRow[];
   syncLabel?: string;
+  /** Columnas de las filas automáticas que se refrescan cuando cambia la fuente. */
+  syncUpdateKeys?: string[];
+  /** Refresca también el PDF adjunto de las filas automáticas. */
+  syncUpdateAttachment?: boolean;
+  /** Texto de la columna de PDF; por defecto “PDF actividad”. */
+  attachmentLabel?: string;
+  /** Solo permite abrir el PDF automático, sin subir ni quitar. */
+  attachmentReadOnly?: boolean;
+  getColumnOptions?: (column: SstMatrixColumn) => string[] | undefined;
 }
 
 function matrixFromPayload(
@@ -60,11 +78,37 @@ function matrixFromPayload(
 ): { columns: SstMatrixColumn[]; rows: SstMatrixRow[] } {
   const storedColumns = payload.matrix_columns;
   const storedRows = payload.matrix_rows;
+  if (!Array.isArray(storedColumns) || storedColumns.length === 0) {
+    return {
+      columns: template.columns,
+      rows: Array.isArray(storedRows) ? (storedRows as SstMatrixRow[]) : [],
+    };
+  }
+
+  const templateByKey = new Map(
+    template.columns.map((column) => [column.key, column]),
+  );
+  const merged = (storedColumns as SstMatrixColumn[]).map((column) => {
+    const current = templateByKey.get(column.key);
+    if (!current) return column;
+    if (current.type === 'select' || current.type === 'formula') {
+      return {
+        ...column,
+        type: current.type,
+        options: current.options ?? column.options,
+        formula: current.formula ?? column.formula,
+      };
+    }
+    return column;
+  });
+  for (const column of template.columns) {
+    if (!merged.some((item) => item.key === column.key)) {
+      merged.push(column);
+    }
+  }
+
   return {
-    columns:
-      Array.isArray(storedColumns) && storedColumns.length > 0
-        ? (storedColumns as SstMatrixColumn[])
-        : template.columns,
+    columns: merged,
     rows: Array.isArray(storedRows) ? (storedRows as SstMatrixRow[]) : [],
   };
 }
@@ -76,12 +120,20 @@ export function StandardMatrixRecord({
   template,
   headerContent,
   footerContent,
+  showExamples = true,
   renderExtraContent,
   renderRowActions,
+  liveRows,
   seedRows,
   seedLabel,
+  seedMatch,
   syncRows,
   syncLabel,
+  syncUpdateKeys,
+  syncUpdateAttachment = false,
+  attachmentLabel,
+  attachmentReadOnly = false,
+  getColumnOptions,
 }: StandardMatrixRecordProps) {
   const form = useStandardRecordForm(workspace, onChanged);
   const { uploadPdf } = useStandardEvidenceUpload();
@@ -89,9 +141,10 @@ export function StandardMatrixRecord({
     () => matrixFromPayload(form.payload, template).columns,
   );
   const [rows, setRows] = useState<SstMatrixRow[]>(
-    () => matrixFromPayload(form.payload, template).rows,
+    () => liveRows ?? matrixFromPayload(form.payload, template).rows,
   );
   const [dirty, setDirty] = useState(false);
+  useReportStandardDirty('matrix', dirty);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [columnDialogOpen, setColumnDialogOpen] = useState(false);
@@ -99,11 +152,45 @@ export function StandardMatrixRecord({
     null,
   );
   const lastLoaded = useRef<string | null>(null);
-  const seeded = useRef(false);
+  const liveSignatureRef = useRef<string | null>(null);
   const previousSyncRefs = useRef<Set<string>>(new Set());
   const dismissedSyncRefs = useRef<Set<string>>(new Set());
   const canEdit = canManage && workspace.can_edit;
-  const seedSourceLabel = seedLabel ?? 'la información existente';
+  const seedSourceLabel =
+    seedLabel ?? syncLabel ?? 'la información existente';
+  const keyForRow = useMemo(
+    () => seedMatch ?? ((row: SstMatrixRow) => row.source_ref ?? ''),
+    [seedMatch],
+  );
+  const appendRows = useCallback(
+    (nextRows: SstMatrixRow[]) => {
+      const currentKeys = new Set(
+        rows
+          .map((row) => keyForRow(row))
+          .filter((value): value is string => Boolean(value)),
+      );
+      const additions = nextRows.filter((row) => {
+        const key = keyForRow(row);
+        return Boolean(key) && !currentKeys.has(key);
+      });
+      if (additions.length === 0) return;
+      setRows((current) => [...current, ...additions]);
+      setDirty(true);
+      setNotice(
+        `Se agregaron ${additions.length} fila(s) desde ${seedSourceLabel}. Revisa y guarda el avance.`,
+      );
+    },
+    [keyForRow, rows, seedSourceLabel],
+  );
+  const autoSeedRows = useMemo(() => {
+    const unique = new Map<string, SstMatrixRow>();
+    for (const row of [...(seedRows ?? []), ...(syncRows ?? [])]) {
+      const key = keyForRow(row);
+      if (!key || unique.has(key)) continue;
+      unique.set(key, row);
+    }
+    return [...unique.values()];
+  }, [keyForRow, seedRows, syncRows]);
   const exampleOptions = useMemo(
     () =>
       buildStandardExampleOptions(
@@ -123,56 +210,140 @@ export function StandardMatrixRecord({
       template,
     );
     setColumns(loaded.columns);
-    setRows(loaded.rows);
+    setRows(liveRows ?? loaded.rows);
     setDirty(false);
-  }, [template, workspace.record?.payload, workspace.record?.updated_at]);
+  }, [
+    liveRows,
+    template,
+    workspace.record?.payload,
+    workspace.record?.updated_at,
+  ]);
+
+  // Filas sincronizadas: reflejan la fuente en vivo sin marcar la matriz como
+  // pendiente de guardar. Si el usuario está editando, no se pisan sus cambios.
+  useEffect(() => {
+    if (!liveRows || dirty) return;
+    const signature = JSON.stringify(liveRows);
+    if (liveSignatureRef.current === signature) return;
+    liveSignatureRef.current = signature;
+    setRows(liveRows);
+  }, [dirty, liveRows]);
 
   useEffect(() => {
-    if (seeded.current || !canEdit || !seedRows?.length) return;
-    seeded.current = true;
-    if (rows.length > 0) return;
-    setRows(seedRows);
-    setDirty(true);
-    setNotice(
-      `Se cargaron automáticamente ${seedRows.length} fila(s) desde ${seedSourceLabel}. Revisa y guarda el avance.`,
-    );
-  }, [canEdit, rows.length, seedRows, seedSourceLabel]);
+    if (!canEdit || liveRows) return;
 
-  useEffect(() => {
-    const currentRefs = new Set(
+    // Primera carga: si el estándar no tiene filas guardadas, siembra todas
+    // las filas de la fuente. Después solo se agregan las nuevas, sin botón.
+    if (
+      rows.length === 0 &&
+      seedRows?.length &&
+      dismissedSyncRefs.current.size === 0
+    ) {
+      setRows(seedRows);
+      setDirty(true);
+      setNotice(
+        `Se cargaron automáticamente ${seedRows.length} fila(s) desde ${seedSourceLabel}. Revisa y guarda el avance.`,
+      );
+      return;
+    }
+
+    const currentKeys = new Set(
       rows
-        .map((row) => row.source_ref)
+        .map((row) => keyForRow(row))
         .filter((value): value is string => Boolean(value)),
     );
     for (const ref of previousSyncRefs.current) {
-      if (!currentRefs.has(ref)) dismissedSyncRefs.current.add(ref);
+      if (!currentKeys.has(ref)) dismissedSyncRefs.current.add(ref);
     }
-    previousSyncRefs.current = currentRefs;
+    previousSyncRefs.current = currentKeys;
 
-    if (!canEdit || !syncRows?.length) return;
-    const missing = syncRows.filter((row) => {
-      if (!row.source_ref) return false;
+    const missing = autoSeedRows.filter((row) => {
+      const key = keyForRow(row);
       return (
-        !currentRefs.has(row.source_ref) &&
-        !dismissedSyncRefs.current.has(row.source_ref)
+        Boolean(key) &&
+        !currentKeys.has(key) &&
+        !dismissedSyncRefs.current.has(key)
       );
     });
     if (missing.length === 0) return;
-    setRows((current) => [...current, ...missing]);
+    setRows((current) => {
+      // Las filas manuales se mantienen al final; las automáticas se agrupan
+      // antes para no desplazar la fila que el usuario acaba de crear.
+      const firstManual = current.findIndex((row) => !row.source_ref);
+      if (firstManual < 0) return [...current, ...missing];
+      return [
+        ...current.slice(0, firstManual),
+        ...missing,
+        ...current.slice(firstManual),
+      ];
+    });
     setDirty(true);
     setNotice(
-      `Se agregaron ${missing.length} registro(s) nuevo(s) desde ${syncLabel ?? 'las inspecciones'}. Revisa y guarda el avance.`,
+      `Se agregaron ${missing.length} registro(s) nuevo(s) desde ${seedSourceLabel}. Revisa y guarda el avance.`,
     );
-  }, [canEdit, rows, syncLabel, syncRows]);
+  }, [
+    autoSeedRows,
+    canEdit,
+    keyForRow,
+    liveRows,
+    rows,
+    seedRows,
+    seedSourceLabel,
+  ]);
 
-  function loadSeedRows() {
-    if (!seedRows?.length) return;
-    setRows(seedRows);
+  // Las filas que vienen de otra fuente (por ejemplo, certificados aprobados)
+  // refrescan sus columnas administradas sin crear una copia ni exigir recarga.
+  useEffect(() => {
+    if (!canEdit || !syncRows?.length || !syncUpdateKeys?.length) return;
+    const sourceByKey = new Map(
+      syncRows.map((row) => [keyForRow(row), row]),
+    );
+    let changed = false;
+    const nextRows = rows.map((row) => {
+      if (!row.source_ref) return row;
+      const source = sourceByKey.get(keyForRow(row));
+      if (!source) return row;
+      let rowChanged = false;
+      const cells = { ...row.cells };
+      for (const key of syncUpdateKeys) {
+        const nextValue = source.cells[key] ?? null;
+        if (cells[key] !== nextValue) {
+          cells[key] = nextValue;
+          rowChanged = true;
+        }
+      }
+      let attachment = row.attachment ?? null;
+      if (syncUpdateAttachment) {
+        const nextAttachment = source.attachment ?? null;
+        const sameAttachment =
+          (attachment?.path ?? null) === (nextAttachment?.path ?? null) &&
+          (attachment?.name ?? null) === (nextAttachment?.name ?? null) &&
+          (attachment?.uploaded_at ?? null) ===
+            (nextAttachment?.uploaded_at ?? null);
+        if (!sameAttachment) {
+          attachment = nextAttachment;
+          rowChanged = true;
+        }
+      }
+      if (!rowChanged) return row;
+      changed = true;
+      return { ...row, cells, attachment };
+    });
+    if (!changed) return;
+    setRows(nextRows);
     setDirty(true);
     setNotice(
-      `Se cargaron ${seedRows.length} fila(s) desde ${seedSourceLabel}. Revisa y guarda el avance.`,
+      `Se actualizaron los datos automáticos desde ${seedSourceLabel}. Revisa y guarda el avance.`,
     );
-  }
+  }, [
+    canEdit,
+    keyForRow,
+    rows,
+    seedSourceLabel,
+    syncRows,
+    syncUpdateAttachment,
+    syncUpdateKeys,
+  ]);
 
   const handleGridChange = useCallback(
     (nextColumns: SstMatrixColumn[], nextRows: SstMatrixRow[]) => {
@@ -270,17 +441,18 @@ export function StandardMatrixRecord({
   return (
     <>
       <section
-        className="form-section standard-panel"
+        className="form-section standard-panel standard-matrix-panel"
         aria-labelledby="standard-matrix-title"
       >
-        <div className="form-section-heading">
+        <div className="standard-matrix-head">
           <h3 id="standard-matrix-title">{template.title}</h3>
-          <p>{template.description}</p>
+          <details className="standard-matrix-help">
+            <summary>¿Qué pide este estándar?</summary>
+            <p>{template.description}</p>
+          </details>
         </div>
 
-        {typeof headerContent === 'function'
-          ? headerContent({ columns, rows })
-          : headerContent}
+        <StandardRecordMeta form={form} canEdit={canEdit} />
 
         {notice && (
           <Alert tone="success" onClose={() => setNotice(null)}>
@@ -305,24 +477,12 @@ export function StandardMatrixRecord({
           </Alert>
         )}
 
-        <StandardExampleManager
-          options={exampleOptions}
-          rows={rows}
-          canEdit={canEdit}
-          onChange={applyExampleRows}
-        />
+        {typeof headerContent === 'function'
+          ? headerContent({ columns, rows, canEdit, appendRows })
+          : headerContent}
 
         <div className="standard-matrix-toolbar">
           <div className="row-actions">
-            {canEdit && seedRows && seedRows.length > 0 && (
-              <button
-                type="button"
-                className="button button--ghost button--small"
-                onClick={loadSeedRows}
-              >
-                Cargar desde {seedSourceLabel}
-              </button>
-            )}
             <button
               type="button"
               className="button button--ghost button--small"
@@ -332,6 +492,10 @@ export function StandardMatrixRecord({
             >
               Exportar CSV
             </button>
+            <span className="table-secondary standard-matrix-toolbar__meta">
+              {rows.length} fila{rows.length === 1 ? '' : 's'} ·{' '}
+              {columns.length} columna{columns.length === 1 ? '' : 's'}
+            </span>
           </div>
           <div className="row-actions">
             {dirty && <span className="matrix-editor__dirty">Sin guardar</span>}
@@ -341,6 +505,7 @@ export function StandardMatrixRecord({
                   type="button"
                   className="button button--ghost"
                   disabled={form.saving}
+                  data-standard-save="primary"
                   onClick={() => void saveMatrix(false)}
                 >
                   Guardar avance
@@ -349,6 +514,7 @@ export function StandardMatrixRecord({
                   type="button"
                   className="button button--primary"
                   disabled={form.saving}
+                  data-standard-save="complete"
                   onClick={() => void saveMatrix(true)}
                 >
                   Guardar como completo
@@ -357,6 +523,15 @@ export function StandardMatrixRecord({
             )}
           </div>
         </div>
+
+        {showExamples && !liveRows && (
+          <StandardExampleManager
+            options={exampleOptions}
+            rows={rows}
+            canEdit={canEdit}
+            onChange={applyExampleRows}
+          />
+        )}
 
         <FlexibleMatrixGrid
           columns={columns}
@@ -373,6 +548,10 @@ export function StandardMatrixRecord({
           readOnly={!canEdit}
           renderRowActions={renderRowActions}
           onUploadAttachment={canEdit ? uploadAttachment : undefined}
+          attachmentLabel={attachmentLabel}
+          attachmentReadOnly={attachmentReadOnly}
+          getColumnOptions={getColumnOptions}
+          compactColumns
         />
 
         {renderExtraContent?.({
@@ -380,6 +559,7 @@ export function StandardMatrixRecord({
           rows,
           canEdit,
           form,
+          appendRows,
           saveMatrix,
         })}
 

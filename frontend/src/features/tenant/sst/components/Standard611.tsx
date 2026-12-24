@@ -1,65 +1,90 @@
-import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
 import { Alert } from '../../../../components/Alert';
-import type { SstMatrixRow } from '../../../api/tenantApi';
-import { INDICATOR_CATALOG } from '../indicatorCatalog';
+import {
+  BASE_INDICATOR_COUNT,
+  OFFICIAL_RESULT_INDICATORS,
+  PROCESS_INDICATORS,
+  RESULT_INDICATORS,
+  STRUCTURE_INDICATORS,
+} from '../indicatorFamilies';
 import { StandardMatrixRecord } from '../StandardMatrixRecord';
 import { getStandardMatrixTemplate } from '../standardMatrixTemplates';
-import { newMatrixRowId } from '../matrices/matrixUtils';
+import { SstIndicatorComparisonView } from '../SstIndicatorComparisonView';
+import { useSstIndicatorFamilies } from '../useSstIndicatorFamilies';
 import type { StandardComponentProps } from '../standardComponentTypes';
 
 const template = getStandardMatrixTemplate('6.1.1');
 
 export function Standard611(props: StandardComponentProps) {
-  const seedRows = useMemo<SstMatrixRow[]>(
-    () =>
-      INDICATOR_CATALOG.map((item) => ({
-        id: newMatrixRowId(),
-        source_ref: `indicator-catalog:${item.indicator}`,
-        cells: {
-          indicator: item.indicator,
-          type: item.type,
-          formula: item.formula,
-          goal: item.goal,
-          period: item.period,
-          result: item.result,
-          analysis: item.analysis,
-          responsible: item.responsible,
-        },
-      })),
-    [],
+  const { matrixRows, isLoading } = useSstIndicatorFamilies(
+    props.workspace.year,
   );
+  const [compareOpen, setCompareOpen] = useState(false);
+  const previousYear = props.workspace.year - 1;
 
   if (!template) return null;
 
-  const normCount = INDICATOR_CATALOG.filter(
-    (item) => item.type === 'Norma',
-  ).length;
-  const processCount = INDICATOR_CATALOG.filter(
-    (item) => item.type === 'Proceso',
-  ).length;
-
   const headerContent = (
     <div className="standard-source-panel">
-      <Alert tone="info" title="Indicadores de la norma precargados">
-        La matriz incluye los {normCount} indicadores de accidentalidad y salud
-        exigidos por la Resolución 0312 (estándares 3.3.1 a 3.3.6) y{' '}
-        {processCount} indicadores de proceso. Puedes editar cualquier fila o
-        usar <strong>+ Fila</strong> para agregar un indicador propio.{' '}
-        <Link to="/app/sst/cumplimiento/estandares/3.3.1?tab=registro">
-          Ver frecuencia de accidentalidad
-        </Link>
-        .
+      <Alert tone="info" title="Indicadores sincronizados">
+        Las filas base de estructura, proceso y resultado se sincronizan
+        automáticamente con la autoevaluación, las investigaciones AT/EL, el
+        cuadro de turnos y las fuentes de cada indicador. No hay botones de
+        precarga: los cambios que hagas aquí (metas, análisis, fichas o filas
+        propias) se reflejan en el Dashboard y en Mediciones.
+        {isLoading ? ' Actualizando datos…' : ''}
       </Alert>
       <div className="emergency-standard-kpis">
-        <span className="badge badge--sst">{normCount} de norma</span>
-        <span className="badge badge--none">
-          {processCount} de proceso
+        <span className="badge badge--sst">
+          {STRUCTURE_INDICATORS.length} de estructura
         </span>
         <span className="badge badge--none">
-          {INDICATOR_CATALOG.length} indicadores base editables
+          {PROCESS_INDICATORS.length} de proceso
+        </span>
+        <span className="badge badge--none">
+          {RESULT_INDICATORS.length} de resultado
+        </span>
+        <span className="badge badge--none">
+          {OFFICIAL_RESULT_INDICATORS.length} mínimos de la Resolución 0312
+        </span>
+        <span className="badge badge--none">
+          {BASE_INDICATOR_COUNT} indicadores base sincronizados
         </span>
       </div>
+      <section
+        className="sst-indicator-comparison sst-indicator-comparison--matrix"
+        aria-labelledby="sst-611-comparison-title"
+      >
+        <div className="sst-indicator-comparison__head">
+          <div>
+            <strong id="sst-611-comparison-title">
+              Comparación con el año anterior
+            </strong>
+            <span className="table-secondary">
+              Consulta los resultados de {previousYear} frente a{' '}
+              {props.workspace.year} en pantalla completa (Decreto 1072 de
+              2015, art. 2.2.4.6.16, numeral 8).
+            </span>
+          </div>
+          <div className="row-actions">
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() => setCompareOpen(true)}
+            >
+              Comparar con {previousYear}
+            </button>
+          </div>
+        </div>
+      </section>
+      {compareOpen && (
+        <SstIndicatorComparisonView
+          open
+          year={props.workspace.year}
+          initialFamily="resultado"
+          onClose={() => setCompareOpen(false)}
+        />
+      )}
     </div>
   );
 
@@ -68,8 +93,8 @@ export function Standard611(props: StandardComponentProps) {
       {...props}
       template={template}
       headerContent={headerContent}
-      seedRows={seedRows}
-      seedLabel="los indicadores de la norma"
+      liveRows={matrixRows}
+      showExamples={false}
     />
   );
 }

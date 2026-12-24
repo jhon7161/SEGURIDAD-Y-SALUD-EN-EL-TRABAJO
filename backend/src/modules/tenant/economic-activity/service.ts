@@ -4,6 +4,7 @@ import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import type {
   ActivitySearchInput,
+  ApplyActivityProfileInput,
   CriticalActivityInput,
   SiteActivityInput,
   UpdateSiteActivityInput,
@@ -114,6 +115,7 @@ interface SiteActivity {
   code: string;
   name: string;
   is_main: boolean;
+  worker_count: number;
   base_risk: string | null;
   activity_code: string | null;
   activity_description: string | null;
@@ -187,20 +189,6 @@ async function loadActivity(
     [code],
   );
   return result.rows[0] ?? null;
-}
-
-async function loadActivities(
-  client: PoolClient,
-  codes: string[],
-): Promise<ActivityRow[]> {
-  if (codes.length === 0) return [];
-  const result = await client.query<ActivityRow>(
-    `${activitySelect()}
-      WHERE a.code = ANY($1::text[]) AND a.is_active
-      ORDER BY a.code`,
-    [codes],
-  );
-  return result.rows;
 }
 
 async function loadProfile(
@@ -427,6 +415,14 @@ async function buildTenantActivity(
         .then((result) => result.rows),
       client.query<SiteActivity>(
         `SELECT s.id, s.code, s.name, s.is_main,
+                (
+                  SELECT count(*)::int
+                    FROM hr.employees e
+                   WHERE e.tenant_id = s.tenant_id
+                     AND e.site_id = s.id
+                     AND e.deleted_at IS NULL
+                     AND e.employment_status NOT IN ('terminated', 'inactive')
+                ) AS worker_count,
                 s.risk_level::text AS base_risk,
                 ss.activity_code,
                 a.description AS activity_description,
@@ -653,6 +649,33 @@ async function assertSites(
   }
 }
 
+async function preserveSmallSet(
+  client: PoolClient,
+  tenantId: string,
+): Promise<boolean> {
+  const result = await client.query<{
+    count: number;
+    force: boolean | null;
+  }>(
+    `SELECT p.applicable_standard_count AS count,
+            s.force_full_set_on_critical AS force
+       FROM sst.tenant_profiles p
+       LEFT JOIN sst.tenant_activity_settings s ON s.tenant_id = p.tenant_id
+      WHERE p.tenant_id = $1`,
+    [tenantId],
+  );
+  const row = result.rows[0];
+  if (!row || Number(row.count) === 60 || row.force !== true) return false;
+  await client.query(
+    `UPDATE sst.tenant_activity_settings
+        SET force_full_set_on_critical = false,
+            updated_at = now()
+      WHERE tenant_id = $1`,
+    [tenantId],
+  );
+  return true;
+}
+
 async function applySites(
   client: PoolClient,
   actor: EconomicActivityActor,
@@ -839,6 +862,7 @@ export async function createCriticalActivity(
       if (input.site_id) {
         await assertSites(client, actor.tenantId, [input.site_id]);
       }
+      const setPreserved = await preserveSmallSet(client, actor.tenantId);
 
       const inserted = await client.query<{ id: string }>(
         `INSERT INTO sst.tenant_critical_activities
@@ -860,7 +884,7 @@ export async function createCriticalActivity(
       );
 
       await recompute(client, actor.tenantId);
-      return { id: inserted.rows[0]!.id };
+      return { id: inserted.rows[0]!.id, set_preserved: setPreserved };
     });
   } catch (error) {
     const pgError = error as { code?: string; constraint?: string };
@@ -871,6 +895,136 @@ export async function createCriticalActivity(
         409,
       );
     }
+    throw mapPostgresError(error);
+  }
+}
+
+export async function applyActivityProfile(
+  pool: Pool,
+  actor: EconomicActivityActor,
+  input: ApplyActivityProfileInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+      if (input.site_id) {
+        await assertSites(client, actor.tenantId, [input.site_id]);
+      }
+
+      const profileResult = await client.query<{
+        activity_profile_id: string | null;
+        standard_set: string;
+        applicable_standard_count: number;
+        activity_code: string | null;
+      }>(
+        `SELECT activity_profile_id, standard_set::text,
+                applicable_standard_count, activity_code
+           FROM sst.tenant_profiles
+          WHERE tenant_id = $1`,
+        [actor.tenantId],
+      );
+      const profile = profileResult.rows[0];
+      if (!profile?.activity_profile_id) {
+        throw new AppError(
+          'sst_profile_missing',
+          'La empresa no tiene un perfil sectorial. Configura la actividad económica principal antes de cargar sugerencias.',
+          409,
+        );
+      }
+
+      const [critical, missingEpp, outsideSet] = await Promise.all([
+        client.query<{ activity_code: string }>(
+          `SELECT activity_code
+             FROM sst.activity_profile_critical_activities
+            WHERE profile_id = $1
+            ORDER BY activity_code`,
+          [profile.activity_profile_id],
+        ),
+        client.query<{ code: string }>(
+          `SELECT pe.epp_code AS code
+             FROM sst.activity_profile_epp pe
+            WHERE pe.profile_id = $1
+              AND NOT EXISTS (
+                SELECT 1
+                  FROM sst.epp_catalog e
+                 WHERE e.tenant_id = $2
+                   AND e.code = pe.epp_code
+                   AND e.deleted_at IS NULL
+              )
+            ORDER BY pe.epp_code`,
+          [profile.activity_profile_id, actor.tenantId],
+        ),
+        client.query<{ code: string }>(
+          `SELECT sc.code
+             FROM sst.activity_profile_standards ps
+             JOIN sst.standards_catalog sc
+               ON sc.code = ps.standard_code AND sc.deleted_at IS NULL
+            WHERE ps.profile_id = $1
+              AND NOT EXISTS (
+                SELECT 1
+                  FROM sst.tenant_standards ts
+                  JOIN sst.standards_catalog tsc
+                    ON tsc.id = ts.standard_id
+                 WHERE ts.tenant_id = $2
+                   AND ts.is_applicable
+                   AND tsc.code = sc.code
+              )
+            ORDER BY sc.code`,
+          [profile.activity_profile_id, actor.tenantId],
+        ),
+      ]);
+
+      const setPreserved = await preserveSmallSet(client, actor.tenantId);
+
+      let inserted = 0;
+      for (const item of critical.rows) {
+        const result = await client.query(
+          `INSERT INTO sst.tenant_critical_activities
+             (tenant_id, site_id, activity_code, source, is_active,
+              start_date, created_by)
+           SELECT $1, $2, $3, 'profile', true, current_date, $4
+            WHERE NOT EXISTS (
+              SELECT 1
+                FROM sst.tenant_critical_activities
+               WHERE tenant_id = $1
+                 AND site_id IS NOT DISTINCT FROM $2::uuid
+                 AND activity_code = $3
+                 AND is_active
+                 AND deleted_at IS NULL
+            )
+           RETURNING id`,
+          [
+            actor.tenantId,
+            input.site_id ?? null,
+            item.activity_code,
+            actor.userId,
+          ],
+        );
+        inserted += result.rowCount ?? 0;
+      }
+
+      if (inserted > 0) {
+        await recompute(client, actor.tenantId);
+      }
+
+      return {
+        inserted,
+        skipped: critical.rows.length - inserted,
+        total: critical.rows.length,
+        site_id: input.site_id ?? null,
+        standard_set: profile.standard_set,
+        applicable_standard_count: profile.applicable_standard_count,
+        outside_set: outsideSet.rows.map((item) => item.code),
+        missing_epp: missingEpp.rows.map((item) => item.code),
+        set_preserved: setPreserved,
+      };
+    });
+  } catch (error) {
     throw mapPostgresError(error);
   }
 }

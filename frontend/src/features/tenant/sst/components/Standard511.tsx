@@ -26,6 +26,22 @@ const DRILL_STATUS_LABELS: Record<string, string> = {
   cancelled: 'Cancelado',
 };
 
+const EMERGENCY_PLAN_ASPECTS = [
+  'Identificar sistemáticamente las amenazas de la empresa.',
+  'Identificar los recursos disponibles y las capacidades de apoyo.',
+  'Analizar la vulnerabilidad frente a las amenazas identificadas.',
+  'Valorar y evaluar los riesgos según trabajadores, bienes y servicios.',
+  'Diseñar e implementar procedimientos para prevenir y controlar las amenazas priorizadas.',
+  'Formular el plan de emergencia para eventos potencialmente desastrosos.',
+  'Asignar los recursos para implementar los programas y acciones.',
+  'Implementar acciones para reducir la vulnerabilidad de la empresa.',
+  'Informar, capacitar y entrenar a todos los trabajadores.',
+  'Realizar simulacros como mínimo una vez al año.',
+  'Conformar, capacitar, entrenar y dotar la brigada de emergencias.',
+  'Inspeccionar con la periodicidad definida los equipos de emergencia.',
+  'Desarrollar planes de ayuda mutua y articulación con el entorno.',
+];
+
 function formatDate(value: string | null): string {
   if (!value) return 'Sin fecha';
   return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' }).format(
@@ -143,6 +159,27 @@ export function Standard511(props: StandardComponentProps) {
           Aún no hay un plan de emergencias registrado.
         </p>
       )}
+
+      <details className="legal-catalog__glossary" style={{ margin: 0 }}>
+        <summary>
+          <span>
+            <strong>Contenido mínimo del plan de emergencias</strong>
+            <span className="table-secondary">
+              Artículo 2.2.4.6.25 · 13 aspectos
+            </span>
+          </span>
+          <span className="badge badge--none">
+            {EMERGENCY_PLAN_ASPECTS.length} aspectos
+          </span>
+        </summary>
+        <div className="legal-catalog__glossary-body">
+          <ul className="standard-doc-checklist">
+            {EMERGENCY_PLAN_ASPECTS.map((aspect) => (
+              <li key={aspect}>{aspect}</li>
+            ))}
+          </ul>
+        </div>
+      </details>
 
       <div className="emergency-standard-kpis">
         <span className="badge badge--none">

@@ -1388,6 +1388,24 @@ export async function terminateEmployee(
         ],
       );
 
+      const terminationReason = input.termination_reason ?? '';
+      const closureReason = /renuncia/i.test(terminationReason)
+        ? 'Renuncia'
+        : /cambio|traslado|área|area/i.test(terminationReason)
+          ? 'Cambio de área'
+          : 'Terminación de contrato';
+      await client.query(
+        'SELECT app.close_high_risk_exposure($1,$2,$3::date,$4,$5,$6)',
+        [
+          actor.tenantId,
+          employeeId,
+          input.termination_date,
+          closureReason,
+          input.notes?.trim() || terminationReason,
+          actor.userId,
+        ],
+      );
+
       await client.query('SELECT app.refresh_compliance_statuses($1)', [
         actor.tenantId,
       ]);
@@ -1679,7 +1697,7 @@ export async function createEmployeeAccount(
 
     const canCreate = await client.query<{ allowed: boolean }>(
       'SELECT app.has_permission($1) AS allowed',
-      ['membership.invite'],
+      ['membership.create'],
     );
     if (!canCreate.rows[0]?.allowed) {
       throw new AppError(

@@ -681,6 +681,8 @@ function resolvePayment(
   payer: string;
   dayNumber: number | null;
 } {
+  // SOAT y calamidad se registran como ausencia, pero no tienen una regla de
+  // pago automática: nómina define el tratamiento del caso.
   const absenceStatus = ['incapacidad', 'licencia', 'vacaciones', 'permiso'].includes(
     row.status,
   );
@@ -755,9 +757,14 @@ function settleShift(row: ShiftRow, settings: ShiftSettingsRow) {
     salary > 0 && settings.monthly_hours > 0
       ? salary / settings.monthly_hours
       : 0;
-  const absence = ['incapacidad', 'licencia', 'vacaciones', 'permiso'].includes(
-    row.status,
-  );
+  const absence = [
+    'incapacidad',
+    'licencia',
+    'vacaciones',
+    'permiso',
+    'soat',
+    'calamidad',
+  ].includes(row.status);
 
   const ordinarySplit = splitNightMinutes(
     row.start_time,
@@ -1006,7 +1013,7 @@ export async function listShiftBoard(
               WHERE er.tenant_id = $1
                 AND er.deleted_at IS NULL
                 AND er.status = 'approved'
-                AND er.request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso')
+                AND er.request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso', 'soat', 'calamidad')
                 AND $2::date BETWEEN er.start_date AND COALESCE(er.end_date, er.start_date)
                 AND ($3::uuid IS NULL OR e.area_id = $3::uuid)
               ORDER BY e.first_name, e.last_name`,
@@ -1068,7 +1075,7 @@ export async function assignShift(
             AND employee_id = $2
             AND deleted_at IS NULL
             AND status = 'approved'
-            AND request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso')
+            AND request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso', 'soat', 'calamidad')
             AND $3::date BETWEEN start_date AND COALESCE(end_date, start_date)
           LIMIT 1`,
         [actor.tenantId, input.employee_id, input.shift_date],
@@ -1529,7 +1536,7 @@ async function fillEmployeeSequence(
         AND employee_id = $2
         AND deleted_at IS NULL
         AND status = 'approved'
-        AND request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso')
+        AND request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso', 'soat', 'calamidad')
         AND start_date <= $4::date
         AND COALESCE(end_date, start_date) >= $3::date`,
     [actor.tenantId, employeeId, start, end],
@@ -1920,7 +1927,7 @@ export async function fillAdministrativeMonth(
             AND employee_id = $2
             AND deleted_at IS NULL
             AND status = 'approved'
-            AND request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso')
+            AND request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso', 'soat', 'calamidad')
             AND start_date <= $4::date
             AND COALESCE(end_date, start_date) >= $3::date`,
         [actor.tenantId, input.employee_id, start, end],
@@ -2168,7 +2175,7 @@ export async function getEmployeeSettlement(
             AND er.employee_id = $2
             AND er.deleted_at IS NULL
             AND er.status = 'approved'
-            AND er.request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso')
+            AND er.request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso', 'soat', 'calamidad')
             AND er.start_date <= $4::date
             AND COALESCE(er.end_date, er.start_date) >= $3::date
           ORDER BY er.start_date, er.request_type`,
@@ -2791,7 +2798,7 @@ export async function getShiftGrid(
           WHERE er.tenant_id = $1
             AND er.deleted_at IS NULL
             AND er.status = 'approved'
-            AND er.request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso')
+            AND er.request_type IN ('incapacidad', 'licencia', 'vacaciones', 'permiso', 'soat', 'calamidad')
             AND er.start_date <= $3::date
             AND COALESCE(er.end_date, er.start_date) >= $2::date
             AND ($4::uuid IS NULL OR e.area_id = $4::uuid)`,
@@ -2843,9 +2850,11 @@ export async function getShiftGrid(
           );
           if (absence) {
             const code: ShiftGridCode =
-              absence.request_type === 'incapacidad'
+              absence.request_type === 'incapacidad' ||
+                absence.request_type === 'soat'
                 ? 'I'
-                : absence.request_type === 'licencia'
+                : absence.request_type === 'licencia' ||
+                    absence.request_type === 'calamidad'
                   ? 'LIC'
                   : absence.request_type === 'vacaciones'
                     ? 'VAC'
@@ -3017,7 +3026,9 @@ function currentMonth(): string {
 
 const ABSENCE_GRID_CODES: Record<string, ShiftGridCode> = {
   incapacidad: 'I',
+  soat: 'I',
   licencia: 'LIC',
+  calamidad: 'LIC',
   vacaciones: 'VAC',
   permiso: 'PER',
 };

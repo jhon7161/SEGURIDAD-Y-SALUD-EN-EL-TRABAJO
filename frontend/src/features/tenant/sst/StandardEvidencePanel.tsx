@@ -1,3 +1,4 @@
+import { confirmAction } from '../../../lib/confirm';
 import { useState } from 'react';
 import { queryErrorMessage } from '../../../lib/api';
 import { Alert } from '../../../components/Alert';
@@ -15,12 +16,15 @@ interface StandardEvidencePanelProps {
   workspace: SstStandardWorkspaceResponse;
   canManage: boolean;
   onChanged: () => void;
+  /** Dentro de una vista de pantalla completa: sin título repetido. */
+  embedded?: boolean;
 }
 
 interface EvidenceForm {
   title: string;
   entity_name: string;
   signed_date: string;
+  expires_at: string;
   notes: string;
   file: File | null;
 }
@@ -30,6 +34,7 @@ function emptyEvidence(): EvidenceForm {
     title: '',
     entity_name: '',
     signed_date: '',
+    expires_at: '',
     notes: '',
     file: null,
   };
@@ -39,6 +44,7 @@ export function StandardEvidencePanel({
   workspace,
   canManage,
   onChanged,
+  embedded = false,
 }: StandardEvidencePanelProps) {
   const [form, setForm] = useState<EvidenceForm>(emptyEvidence);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +80,7 @@ export function StandardEvidencePanel({
         file_path: path,
         file_name: form.file.name,
         signed_date: form.signed_date || null,
+        expires_at: form.expires_at || null,
         notes: form.notes.trim() || null,
       }).unwrap();
       setForm(emptyEvidence());
@@ -85,7 +92,7 @@ export function StandardEvidencePanel({
   }
 
   async function handleDelete(id: string) {
-    if (!window.confirm('¿Eliminar esta evidencia del expediente del estándar?')) {
+    if (!await confirmAction('¿Eliminar esta evidencia del expediente del estándar?')) {
       return;
     }
     setError(null);
@@ -100,28 +107,46 @@ export function StandardEvidencePanel({
   }
 
   return (
-    <section className="form-section standard-panel" aria-labelledby="standard-evidence-title">
+    <section
+      className="form-section standard-panel standard-evidence-panel"
+      aria-labelledby={embedded ? undefined : 'standard-evidence-title'}
+      aria-label={
+        embedded
+          ? `Evidencias específicas del estándar ${workspace.standard.code}`
+          : undefined
+      }
+    >
       <div className="form-section-heading">
-        <h3 id="standard-evidence-title">
-          Evidencias específicas del estándar {workspace.standard.code}
-        </h3>
-        <p>
-          Carga únicamente los documentos que demuestran este criterio. No
-          adjuntes una política genérica si el estándar pide otro soporte.
-        </p>
+        <div>
+          {!embedded && (
+            <h3 id="standard-evidence-title">
+              Evidencias específicas del estándar {workspace.standard.code}
+            </h3>
+          )}
+          <p>
+            Carga únicamente los documentos que demuestran este criterio. No
+            adjuntes una política genérica si el estándar pide otro soporte.
+          </p>
+        </div>
+        <span
+          className={`badge ${workspace.evidence.length > 0 ? 'badge--self-compliant' : 'badge--none'}`}
+        >
+          {workspace.evidence.length}{' '}
+          {workspace.evidence.length === 1 ? 'PDF cargado' : 'PDF cargados'}
+        </span>
       </div>
 
       {evidenceExamples.length > 0 && (
         <div className="standard-evidence-examples">
           <span className="table-secondary">
-            Soportes que el auditor espera para este estándar:
+            Soportes que el auditor espera para este estándar (clic para usar como título):
           </span>
           <div>
             {evidenceExamples.map((example) => (
               <button
                 key={example}
                 type="button"
-                className="standard-evidence-example"
+                className={`standard-evidence-example${form.title === example ? ' standard-evidence-example--active' : ''}`}
                 disabled={!canEdit}
                 onClick={() =>
                   setForm((current) => ({ ...current, title: example }))
@@ -194,6 +219,25 @@ export function StandardEvidencePanel({
               />
             </label>
             <label className="field">
+              <span>Vence el (opcional)</span>
+              <input
+                className="input"
+                type="date"
+                value={form.expires_at}
+                min={form.signed_date || undefined}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    expires_at: event.target.value,
+                  }))
+                }
+              />
+              <span className="form-note">
+                Sin vencimiento se considera vigente. La retención es de 20 años
+                desde la firma.
+              </span>
+            </label>
+            <label className="field">
               <span>PDF firmado *</span>
               <input
                 className="input"
@@ -206,6 +250,12 @@ export function StandardEvidencePanel({
                   }))
                 }
               />
+              {form.file && (
+                <span className="form-note">
+                  Seleccionado: <strong>{form.file.name}</strong> (
+                  {Math.max(1, Math.round(form.file.size / 1024))} KB)
+                </span>
+              )}
             </label>
           </div>
           <label className="field">
@@ -246,6 +296,7 @@ export function StandardEvidencePanel({
               <th>Evidencia</th>
               <th>Entidad</th>
               <th>Firmada</th>
+              <th>Vigencia</th>
               <th>Cargada</th>
               <th>Archivo</th>
               {canEdit && <th>Acciones</th>}
@@ -254,7 +305,7 @@ export function StandardEvidencePanel({
           <tbody>
             {workspace.evidence.length === 0 && (
               <tr>
-                <td colSpan={canEdit ? 6 : 5} className="table-empty">
+                <td colSpan={canEdit ? 7 : 6} className="table-empty">
                   Aún no hay evidencias firmadas para este estándar.
                 </td>
               </tr>
@@ -267,6 +318,28 @@ export function StandardEvidencePanel({
                 </td>
                 <td>{item.entity_name ?? '—'}</td>
                 <td>{formatDate(item.signed_date)}</td>
+                <td>
+                  <span
+                    className={`badge eco-badge eco-badge--${
+                      item.validity === 'expired'
+                        ? 'error'
+                        : item.validity === 'expiring'
+                          ? 'warning'
+                          : 'success'
+                    }`}
+                  >
+                    {item.validity === 'expired'
+                      ? 'Vencida'
+                      : item.validity === 'expiring'
+                        ? 'Por vencer'
+                        : 'Vigente'}
+                  </span>
+                  <div className="table-secondary">
+                    {item.expires_at
+                      ? `Vence ${formatDate(item.expires_at)}`
+                      : 'Sin vencimiento'}
+                  </div>
+                </td>
                 <td>{formatDateTime(item.created_at)}</td>
                 <td>
                   <OpenFileButton

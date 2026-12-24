@@ -103,7 +103,10 @@ export function buildAtelReportRows(
           event_type: eventType,
           worker:
             record.employee_name ?? record.user_name ?? 'Trabajador sin asignar',
-          report_date: record.signed_date ?? record.created_at.slice(0, 10),
+          report_date:
+            metaText(record, 'report_date') ||
+            record.signed_date ||
+            record.created_at.slice(0, 10),
           arl_report_number:
             metaText(record, 'arl_report_number') ||
             metaText(record, 'report_number'),
@@ -261,6 +264,10 @@ export function AtelInvestigationsPanel({
                   typeof record.metadata?.lost_days === 'number'
                     ? record.metadata.lost_days
                     : null;
+                const chargedDays =
+                  typeof record.metadata?.charged_days === 'number'
+                    ? record.metadata.charged_days
+                    : null;
                 const investigationDays = investigationDate
                   ? daysBetween(record.start_date, investigationDate)
                   : null;
@@ -325,7 +332,10 @@ export function AtelInvestigationsPanel({
                           <p>
                             <strong>Severidad:</strong> {severity}
                             {lostDays !== null
-                              ? ` · ${lostDays} día(s) perdido(s)`
+                              ? ` · ${lostDays} día(s) de incapacidad`
+                              : ''}
+                            {chargedDays !== null && chargedDays > 0
+                              ? ` + ${chargedDays} día(s) cargado(s)`
                               : ''}
                           </p>
                         )}

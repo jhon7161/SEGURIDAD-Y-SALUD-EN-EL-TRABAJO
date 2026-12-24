@@ -4,6 +4,7 @@ import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { getSupabaseAdmin } from '../../../lib/supabase.js';
+import { logMedicalAccess } from '../emo/access-log.js';
 import type { CreateDownloadUrlInput, CreateUploadUrlInput } from './schemas.js';
 
 export interface StorageActor {
@@ -229,6 +230,12 @@ function buildPlan(
       };
     }
 
+    case 'emo_candidate':
+      return {
+        bucket: 'employee-documents',
+        path: `${tenantId}/candidates/${input.candidate_id}/emo/${randomUUID()}.pdf`,
+      };
+
     case 'relocation': {
       if (!employee) {
         throw new AppError(
@@ -269,11 +276,37 @@ function buildPlan(
         path: `${tenantId}/committees/${input.committee_id}/acts/${randomUUID()}.pdf`,
       };
 
+    case 'committee_training_evidence':
+      return {
+        bucket: 'sst-evidence',
+        path: `${tenantId}/committees/${input.committee_id}/trainings/${randomUUID()}.pdf`,
+      };
+
+    case 'committee_inspection_evidence':
+      return {
+        bucket: 'sst-evidence',
+        path: `${tenantId}/committees/${input.committee_id}/inspections/${randomUUID()}.pdf`,
+      };
+
     case 'standard_evidence':
       return {
         bucket: 'sst-evidence',
         path: `${tenantId}/standards/${randomUUID()}.pdf`,
       };
+
+    case 'course_evidence': {
+      if (!employee) {
+        throw new AppError(
+          'internal_error',
+          'No se pudo resolver el colaborador del curso',
+          500,
+        );
+      }
+      return {
+        bucket: 'sst-evidence',
+        path: `${tenantId}/courses/${employee.id}/${randomUUID()}.pdf`,
+      };
+    }
 
     case 'stability_support': {
       if (!employee) {
@@ -305,6 +338,24 @@ function buildPlan(
       return {
         bucket: 'sst-evidence',
         path: `${tenantId}/epp/photos/${randomUUID()}.${extension}`,
+      };
+
+    case 'case_evidence':
+      return {
+        bucket: 'sst-evidence',
+        path: `${tenantId}/cases/${randomUUID()}.${extension}`,
+      };
+
+    case 'compliance_evidence':
+      return {
+        bucket: 'sst-evidence',
+        path: `${tenantId}/compliance/${input.instance_id}/${randomUUID()}.${extension}`,
+      };
+
+    case 'pesv_evidence':
+      return {
+        bucket: 'sst-evidence',
+        path: `${tenantId}/pesv/${randomUUID()}.${extension}`,
       };
   }
 }
@@ -397,6 +448,49 @@ async function planUpload(
       return buildPlan(actor.tenantId, input, null);
     }
 
+    if (input.purpose === 'case_evidence') {
+      return buildPlan(actor.tenantId, input, null);
+    }
+
+    if (input.purpose === 'compliance_evidence') {
+      const allowed = await client.query<{ allowed: boolean }>(
+        `SELECT EXISTS (
+           SELECT 1
+             FROM compliance.instances i
+            WHERE i.id = $1
+              AND i.tenant_id = $2
+              AND (
+                app.has_permission('compliance.manage')
+                OR i.responsible_user_id = app.current_user_id()
+                OR i.responsible_employee_id = app.current_employee_id()
+              )
+         ) AS allowed`,
+        [input.instance_id, actor.tenantId],
+      );
+      if (!allowed.rows[0]?.allowed) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para cargar evidencia de esta obligación',
+          403,
+        );
+      }
+      return buildPlan(actor.tenantId, input, null);
+    }
+
+    if (input.purpose === 'pesv_evidence') {
+      const canManage =
+        (await hasPermission(client, 'pesv.manage')) ||
+        (await hasPermission(client, 'sst.manage'));
+      if (!canManage) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para cargar evidencias del PESV',
+          403,
+        );
+      }
+      return buildPlan(actor.tenantId, input, null);
+    }
+
     if (input.purpose === 'employee_photo') {
       const employee = await resolveEmployeeForUpload(
         client,
@@ -463,6 +557,29 @@ async function planUpload(
       return buildPlan(actor.tenantId, input, null);
     }
 
+    if (
+      input.purpose === 'committee_training_evidence' ||
+      input.purpose === 'committee_inspection_evidence'
+    ) {
+      const canManage = await hasPermission(client, 'sst.manage');
+      if (!canManage) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para cargar evidencias del comité',
+          403,
+        );
+      }
+      const committee = await client.query<{ id: string }>(
+        `SELECT id FROM sst.committees
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [input.committee_id, actor.tenantId],
+      );
+      if (committee.rowCount === 0) {
+        throw new AppError('not_found', 'El comité no existe', 404);
+      }
+      return buildPlan(actor.tenantId, input, null);
+    }
+
     if (input.purpose === 'standard_evidence') {
       const canManage = await hasPermission(client, 'sst.manage');
       if (!canManage) {
@@ -473,6 +590,15 @@ async function planUpload(
         );
       }
       return buildPlan(actor.tenantId, input, null);
+    }
+
+    if (input.purpose === 'course_evidence') {
+      const employee = await resolveEmployeeForUpload(
+        client,
+        actor,
+        input.employee_id,
+      );
+      return buildPlan(actor.tenantId, input, employee);
     }
 
     if (input.purpose === 'stability_support') {
@@ -546,6 +672,44 @@ async function planUpload(
         input.employee_id,
       );
       return buildPlan(actor.tenantId, input, employee);
+    }
+
+    if (input.purpose === 'emo_candidate') {
+      const canUpload = await hasPermission(client, 'sst.manage');
+      if (!canUpload) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para cargar documentos de EMO de candidatos',
+          403,
+        );
+      }
+      const candidate = await client.query<{
+        candidate_id: string;
+        site_id: string | null;
+      }>(
+        `SELECT candidate_id, site_id
+           FROM app.emo_candidate_info($1, $2)`,
+        [input.candidate_id, actor.tenantId],
+      );
+      const candidateRow = candidate.rows[0];
+      if (!candidateRow) {
+        throw new AppError('not_found', 'Candidato no encontrado', 404);
+      }
+      if (candidateRow.site_id) {
+        const access = await client.query<{ allowed: boolean }>(
+          `SELECT app.has_tenant_wide_access()
+                  OR app.is_site_accessible($1) AS allowed`,
+          [candidateRow.site_id],
+        );
+        if (!access.rows[0]?.allowed) {
+          throw new AppError(
+            'forbidden',
+            'No tienes acceso a la sede del proceso de selección',
+            403,
+          );
+        }
+      }
+      return buildPlan(actor.tenantId, input, null);
     }
 
     if (input.purpose === 'affiliation_certificate') {
@@ -716,8 +880,45 @@ async function assertDownloadAllowed(
     if (input.bucket === 'sst-evidence') {
       // Las evidencias de estándares, matrices, AT/EL, SVE, alto riesgo y
       // controles se cargan con el propósito standard_evidence y comparten
-      // el prefijo del tenant. Se autorizan para quienes pueden leer o
+      // el prefijo del tenant. Las evidencias clínicas exigen
+      // sst.medical.read; las demás se autorizan para quienes pueden leer o
       // administrar SST.
+      const standardEvidence = await client.query<{ standard_code: string }>(
+        `SELECT standard_code
+           FROM sst.standard_evidence
+          WHERE tenant_id = $1
+            AND file_path = $2
+            AND deleted_at IS NULL
+          ORDER BY created_at DESC
+          LIMIT 1`,
+        [actor.tenantId, input.path],
+      );
+      if ((standardEvidence.rowCount ?? 0) > 0) {
+        const code = standardEvidence.rows[0]!.standard_code;
+        const clinical = [
+          '3.1.1',
+          '3.1.4',
+          '3.1.5',
+          '3.1.6',
+          '3.1.7',
+        ].includes(code);
+        if (clinical) {
+          if (await hasPermission(client, 'sst.medical.read')) return;
+          throw new AppError(
+            'forbidden',
+            'La evidencia clínica solo la ve el responsable de SST',
+            403,
+          );
+        }
+        if (
+          (await hasPermission(client, 'sst.read')) ||
+          (await hasPermission(client, 'sst.manage'))
+        ) {
+          return;
+        }
+        throw new AppError('not_found', 'Archivo no encontrado', 404);
+      }
+
       if (
         input.path.startsWith(`${actor.tenantId}/standards/`) &&
         !input.path.includes('..')
@@ -728,6 +929,40 @@ async function assertDownloadAllowed(
           : await hasPermission(client, 'sst.manage');
         if (canRead || canManage) return;
       }
+
+      const courseEvidence = await client.query<{ id: string }>(
+        `SELECT ce.id
+           FROM sst.course_evidences ce
+          WHERE ce.tenant_id = $1
+            AND ce.file_path = $2
+            AND (
+              app.has_permission('sst.read')
+              OR app.has_permission('sst.manage')
+              OR ce.employee_id = app.current_employee_id()
+            )`,
+        [actor.tenantId, input.path],
+      );
+      if ((courseEvidence.rowCount ?? 0) > 0) return;
+
+      const caseFile = await client.query<{ id: string }>(
+        `SELECT c.id
+           FROM sst.cases c
+          WHERE c.tenant_id = $1
+            AND c.photo_path = $2
+            AND c.deleted_at IS NULL
+            AND (
+              c.requester_user_id = app.current_user_id()
+              OR app.has_permission('case.read')
+              OR app.has_permission('case.manage')
+              OR (c.current_area = 'sst' AND app.has_permission('case.area.sst'))
+              OR (c.current_area = 'tic' AND app.has_permission('case.area.tic'))
+              OR (c.current_area = 'mantenimiento' AND app.has_permission('case.area.mantenimiento'))
+              OR (c.current_area = 'activos_fijos' AND app.has_permission('case.area.activos_fijos'))
+              OR (c.current_area = 'compras' AND app.has_permission('case.area.compras'))
+            )`,
+        [actor.tenantId, input.path],
+      );
+      if ((caseFile.rowCount ?? 0) > 0) return;
 
       const candidate = await client.query<{ id: string }>(
         `SELECT c.id
@@ -868,8 +1103,7 @@ async function assertDownloadAllowed(
           AND c.support_document_path = $2
           AND c.deleted_at IS NULL
           AND (
-            app.has_permission('employee.read')
-            OR app.has_permission('sst.manage')
+            app.has_permission('sst.medical.read')
             OR c.employee_id = app.current_employee_id()
           )`,
       [actor.tenantId, input.path],
@@ -886,20 +1120,48 @@ async function assertDownloadAllowed(
     );
     if (stageEvidence.rowCount && stageEvidence.rowCount > 0) return;
 
-    const emoDocument = await client.query<{ id: string }>(
-      `SELECT x.id
+    const emoDocument = await client.query<{
+      id: string;
+      employee_id: string;
+      document_kind: 'ips' | 'recommendations';
+      allowed: boolean;
+    }>(
+      `SELECT x.id, x.employee_id,
+              CASE
+                WHEN x.document_path = $2 THEN 'ips'
+                ELSE 'recommendations'
+              END AS document_kind,
+              (
+                app.has_permission('sst.medical.read')
+                OR (
+                  app.has_permission('sst.medical.self')
+                  AND x.employee_id = app.current_employee_id()
+                )
+              ) AS allowed
          FROM sst.occupational_exams x
         WHERE x.tenant_id = $1
           AND (x.document_path = $2 OR x.recommendations_document_path = $2)
           AND x.deleted_at IS NULL
-          AND (
-            app.has_permission('sst.read')
-            OR app.has_permission('sst.manage')
-            OR x.employee_id = app.current_employee_id()
-          )`,
+        ORDER BY allowed DESC, x.created_at DESC`,
       [actor.tenantId, input.path],
     );
-    if (emoDocument.rowCount && emoDocument.rowCount > 0) return;
+    if ((emoDocument.rowCount ?? 0) > 0) {
+      const document = emoDocument.rows[0]!;
+      if (!document.allowed) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para ver el detalle clínico de este examen',
+          403,
+        );
+      }
+      await logMedicalAccess(client, actor, {
+        accessKind: 'document',
+        employeeId: document.employee_id,
+        examId: document.id,
+        documentKind: document.document_kind,
+      });
+      return;
+    }
 
     const compliance = await client.query<{ id: string }>(
       `SELECT c.id
@@ -908,8 +1170,24 @@ async function assertDownloadAllowed(
           AND (c.file_path = $2 OR c.commitment_file_path = $2)
           AND c.deleted_at IS NULL
           AND (
-            app.has_permission('employee.read')
-            OR c.employee_id = app.current_employee_id()
+            (
+              c.document_type::text IN (
+                'occupational_exam','recommendation','restriction','vaccine'
+              )
+              AND (
+                app.has_permission('sst.medical.read')
+                OR c.employee_id = app.current_employee_id()
+              )
+            )
+            OR (
+              c.document_type::text NOT IN (
+                'occupational_exam','recommendation','restriction','vaccine'
+              )
+              AND (
+                app.has_permission('employee.read')
+                OR c.employee_id = app.current_employee_id()
+              )
+            )
           )`,
       [actor.tenantId, input.path],
     );
@@ -987,9 +1265,11 @@ async function assertDownloadAllowed(
         WHERE d.tenant_id = $1
           AND d.document_path = $2
           AND (
-            app.has_permission('sst.read')
-            OR app.has_permission('sst.manage')
-            OR d.employee_id = app.current_employee_id()
+            app.has_permission('sst.medical.read')
+            OR (
+              app.has_permission('sst.medical.self')
+              AND d.employee_id = app.current_employee_id()
+            )
           )`,
       [actor.tenantId, input.path],
     );

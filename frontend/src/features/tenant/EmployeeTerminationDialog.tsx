@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
 import { queryErrorMessage } from '../../lib/api';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
-import { useTerminateEmployeeMutation, type TenantEmployee } from '../api/tenantApi';
+import {
+  useGetEppReturnContextQuery,
+  useTerminateEmployeeMutation,
+  type TenantEmployee,
+} from '../api/tenantApi';
 
 interface EmployeeTerminationDialogProps {
   open: boolean;
@@ -34,6 +38,11 @@ export function EmployeeTerminationDialog({
   onSuccess,
 }: EmployeeTerminationDialogProps) {
   const [terminate, { isLoading }] = useTerminateEmployeeMutation();
+  const { data: eppReturns } = useGetEppReturnContextQuery(
+    employee?.id ?? '',
+    { skip: !open || !employee },
+  );
+  const pendingUniforms = eppReturns?.outstanding ?? [];
   const [date, setDate] = useState(today());
   const [reason, setReason] = useState(REASONS[0]!);
   const [notes, setNotes] = useState('');
@@ -75,7 +84,7 @@ export function EmployeeTerminationDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Registrar egreso"
       eyebrow={
@@ -96,6 +105,16 @@ export function EmployeeTerminationDialog({
           acceso del usuario. El colaborador, su historial y su cuenta se
           conservan para un futuro reingreso.
         </Alert>
+        {pendingUniforms.length > 0 && (
+          <Alert tone="warning" title="EPP uniforme pendiente de devolución">
+            {pendingUniforms.length} EPP uniforme(s) pendiente(s):{' '}
+            {pendingUniforms
+              .map((item) => `${item.name} (${item.pending_quantity})`)
+              .join(', ')}
+            . El paz y salvo SST se genera en EPP → Devoluciones y paz y salvo
+            cuando se registre la devolución.
+          </Alert>
+        )}
         <div className="form-grid form-grid--two">
           <label className="field">
             <span>Fecha de egreso *</span>
@@ -147,6 +166,6 @@ export function EmployeeTerminationDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

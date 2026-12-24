@@ -20,6 +20,17 @@ interface PositionRow {
   status: string;
 }
 
+interface CompanyRow {
+  legal_name: string;
+  display_name: string;
+  tax_id: string;
+  address: string | null;
+  city: string | null;
+  department: string | null;
+  phone: string | null;
+  email: string | null;
+}
+
 interface ProfesiogramRow {
   id: string;
   position_id: string;
@@ -233,6 +244,13 @@ export async function getProfesiogramOverview(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      const company = await client.query<CompanyRow>(
+        `SELECT legal_name, display_name, tax_id, address, city,
+                department, phone, email
+           FROM core.tenants
+          WHERE id = $1 AND deleted_at IS NULL`,
+        [actor.tenantId],
+      );
       const positions = await client.query<PositionRow>(
         `SELECT id, name, risk_level::text, status::text
            FROM core.positions
@@ -272,6 +290,7 @@ export async function getProfesiogramOverview(
         positionId,
       );
       return {
+        company: company.rows[0] ?? null,
         positions: positions.rows,
         paraclinicals: paraclinicals.rows,
         risks: risks.rows,

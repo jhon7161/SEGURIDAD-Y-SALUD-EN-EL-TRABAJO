@@ -1,3 +1,4 @@
+import { confirmAction } from '../../lib/confirm';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -15,8 +16,13 @@ import { MatrixColumnDialog } from './sst/matrices/MatrixColumnDialog';
 import { downloadMatrixCsv } from './sst/matrices/matrixUtils';
 import { useStandardEvidenceUpload } from './sst/useStandardEvidenceUpload';
 
-export function TenantSstMatrixEditorPage() {
-  const { id } = useParams<{ id: string }>();
+export function TenantSstMatrixEditorPage({
+  matrixId,
+}: {
+  matrixId?: string;
+} = {}) {
+  const { id: routeId } = useParams<{ id: string }>();
+  const id = matrixId ?? routeId;
   const navigate = useNavigate();
   const context = useAppSelector((state) => state.auth.context);
   const canManage =
@@ -149,7 +155,7 @@ export function TenantSstMatrixEditorPage() {
   async function remove() {
     if (!id || !data) return;
     if (
-      !window.confirm(
+      !await confirmAction(
         `¿Eliminar la matriz "${data.name}"? No se podrá recuperar desde la aplicación.`,
       )
     ) {
@@ -158,7 +164,7 @@ export function TenantSstMatrixEditorPage() {
     setError(null);
     try {
       await deleteMatrix(id).unwrap();
-      navigate('/app/sst/riesgos/matrices');
+      navigate('/app/sst/riesgos?seccion=matrices');
     } catch (err) {
       setError(queryErrorMessage(err, 'No se pudo eliminar la matriz.'));
     }
@@ -171,7 +177,10 @@ export function TenantSstMatrixEditorPage() {
           <Alert tone="error">
             No se encontró la matriz solicitada. Vuelve a la lista de matrices.
           </Alert>
-          <Link to="/app/sst/riesgos/matrices" className="button button--ghost">
+          <Link
+            to="/app/sst/riesgos?seccion=matrices"
+            className="button button--ghost"
+          >
             Volver a matrices
           </Link>
         </div>
@@ -195,7 +204,10 @@ export function TenantSstMatrixEditorPage() {
     <section className="panel panel--module matrix-editor">
       <div className="panel-header matrix-editor__header">
         <div className="matrix-editor__identity">
-          <Link to="/app/sst/riesgos/matrices" className="matrix-editor__back">
+          <Link
+            to="/app/sst/riesgos?seccion=matrices"
+            className="matrix-editor__back"
+          >
             ← Matrices flexibles
           </Link>
           <span className="module-chip">SST · Matriz flexible</span>

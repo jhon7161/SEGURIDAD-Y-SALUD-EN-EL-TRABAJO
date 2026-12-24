@@ -59,7 +59,6 @@ export interface NotificationSettings {
   sms_enabled?: boolean;
   license_warning?: boolean;
   contract_expiry?: boolean;
-  invitation_created?: boolean;
 }
 
 export interface TenantSettings {
@@ -235,6 +234,141 @@ export interface SstRiskAssessmentInput {
   notes?: string | null;
 }
 
+export interface SstRiskControlOverview extends SstRiskControl {
+  risk_assessment_id: string;
+  process: string | null;
+  task: string;
+  probability: number;
+  consequence: number;
+  risk_level: GtcRiskLevel;
+  evaluation_date: string;
+  hazard_name: string;
+  factor: GtcRiskFactor;
+  area_name: string | null;
+  position_name: string | null;
+  site_name: string | null;
+}
+
+export type SgsstFieldType =
+  | 'text'
+  | 'textarea'
+  | 'number'
+  | 'date'
+  | 'select'
+  | 'checkbox';
+
+export interface SgsstFieldDefinition {
+  key: string;
+  label: string;
+  type: SgsstFieldType;
+  required?: boolean;
+  options?: string[];
+  placeholder?: string;
+  help?: string;
+  column?: boolean;
+}
+
+export interface SgsstSectionDefinition {
+  code: string;
+  title: string;
+  description: string;
+  fields: SgsstFieldDefinition[];
+}
+
+export interface SgsstComponent {
+  code: string;
+  title: string;
+  description: string;
+  category: string;
+  icon: string;
+  kind: 'functional' | 'service';
+  sort_order: number;
+  sync_key: string | null;
+  sections: SgsstSectionDefinition[];
+  record_count: number;
+  completed_count: number;
+  pending_count: number;
+  last_update: string | null;
+}
+
+export interface SgsstRecord {
+  id: string;
+  component_code: string;
+  section_code: string;
+  title: string;
+  status: string;
+  data: Record<string, unknown>;
+  source_type: string | null;
+  source_id: string | null;
+  created_at: string;
+  updated_at: string;
+  created_by: string | null;
+  updated_by: string | null;
+  updated_by_name: string | null;
+}
+
+export interface SgsstRecordInput {
+  component_code: string;
+  section_code: string;
+  title: string;
+  status: string;
+  data: Record<string, unknown>;
+}
+
+export interface SgsstRecordUpdateInput {
+  section_code?: string;
+  title?: string;
+  status?: string;
+  data?: Record<string, unknown>;
+}
+
+export interface SgsstSyncResult {
+  component_code: string;
+  sync_key: string;
+  inserted: number;
+  updated: number;
+  total: number;
+}
+
+export interface SgsstCatalogDefinition {
+  code: string;
+  title: string;
+  description: string;
+  sort_order: number;
+  item_count: number;
+}
+
+export interface SgsstCatalogItem {
+  id: string;
+  tenant_id: string | null;
+  catalog_code: string;
+  item_code: string;
+  label: string;
+  parent_code: string | null;
+  metadata: Record<string, unknown>;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface SgsstCatalogItemInput {
+  item_code: string;
+  label: string;
+  parent_code?: string | null;
+  metadata?: Record<string, unknown>;
+  sort_order?: number;
+  is_active?: boolean;
+}
+
+export interface SgsstComponentSetting {
+  code: string;
+  title: string;
+  description: string;
+  category: string;
+  kind: string;
+  sort_order: number;
+  is_active: boolean;
+}
+
 export interface SstRiskControlInput {
   control_type: GtcControlType;
   description: string;
@@ -312,6 +446,16 @@ export interface SstProfesiogramCompliance {
 }
 
 export interface SstProfesiogramOverview {
+  company?: {
+    legal_name: string;
+    display_name: string;
+    tax_id: string;
+    address: string | null;
+    city: string | null;
+    department: string | null;
+    phone: string | null;
+    email: string | null;
+  } | null;
   positions: Array<{
     id: string;
     name: string;
@@ -366,6 +510,7 @@ export interface EppCatalogItem {
   category: EppCategory;
   unit: string;
   is_special: boolean;
+  is_returnable: boolean;
   requires_serial: boolean;
   requires_inspection: boolean;
   inspection_frequency_days: number | null;
@@ -398,6 +543,7 @@ export interface EppInventoryItem {
   id: string;
   site_id: string;
   epp_id: string;
+  is_returnable: boolean;
   batch: string;
   quantity_on_hand: number;
   quantity_reserved: number;
@@ -540,6 +686,7 @@ export interface EppDeliveryWorker {
   id: string;
   employee_name: string;
   document_number: string;
+  has_user_account?: boolean;
   site_id: string;
   site_name: string | null;
   area_id: string | null;
@@ -576,6 +723,7 @@ export interface EppDeliveryContext {
     name: string;
     category: EppCategory;
     is_special: boolean;
+    is_returnable: boolean;
     requires_serial: boolean;
     requires_inspection: boolean;
     quantity: number;
@@ -585,6 +733,20 @@ export interface EppDeliveryContext {
     stock: number;
     site_stock: number;
     special_items: EppDeliverySpecialItem[];
+  }>;
+  delivery_history: Array<{
+    id: string;
+    delivered_at: string;
+    status: string;
+    delivery_reason: string | null;
+    receipt_number: string | null;
+    worker_acceptance_method: string | null;
+    items: Array<{
+      epp_id: string;
+      epp_name: string;
+      quantity: number;
+      serial_number: string | null;
+    }> | null;
   }>;
   checklist_template: EppChecklistTemplateItem[];
   warnings: string[];
@@ -602,15 +764,109 @@ export interface EppBiometricIdentification {
   simulated: boolean;
 }
 
+export type EppReturnCondition = 'bueno' | 'regular' | 'malo';
+
+export interface EppReturnContext {
+  worker: {
+    id: string;
+    employee_name: string;
+    document_number: string;
+    email: string | null;
+    site_id: string;
+    site_name: string;
+    area_id: string | null;
+    area_name: string | null;
+    position_id: string | null;
+    position_name: string | null;
+    employment_status: string;
+    termination_date: string | null;
+    termination_reason: string | null;
+  };
+  outstanding: Array<{
+    epp_id: string;
+    code: string;
+    name: string;
+    category: EppCategory;
+    unit: string;
+    delivered_quantity: number;
+    returned_quantity: number;
+    pending_quantity: number;
+    last_delivered_at: string | null;
+  }>;
+  returns: Array<{
+    id: string;
+    returned_at: string;
+    notes: string | null;
+    received_by_name: string | null;
+    items: Array<{
+      epp_id: string;
+      epp_name: string;
+      quantity: number;
+      condition: EppReturnCondition;
+      notes: string | null;
+    }>;
+  }>;
+  clearance: {
+    id: string;
+    certificate_number: string;
+    certificate_hash: string;
+    certificate_html: string | null;
+    issued_at: string;
+    observations: string | null;
+    status: string;
+  } | null;
+  can_issue_clearance: boolean;
+}
+
+export interface RegisterEppReturnInput {
+  employee_id: string;
+  returned_at?: string;
+  notes?: string | null;
+  items: Array<{
+    epp_id: string;
+    quantity: number;
+    condition?: EppReturnCondition;
+    notes?: string | null;
+  }>;
+}
+
+export interface SstClearanceResponse {
+  id: string;
+  certificate_number: string;
+  certificate_hash: string;
+  certificate_html: string;
+  issued_at: string;
+}
+
 export interface EppDeliveryReceipt {
   delivery_id: string;
-  receipt_number: string;
-  receipt_hash: string;
-  receipt_json: Record<string, unknown>;
+  status?: string;
+  receipt_number: string | null;
+  receipt_hash: string | null;
+  receipt_json: Record<string, unknown> | null;
   receipt_html: string | null;
   signed_at?: string;
   worker_accepted_at?: string | null;
   worker_acceptance_method?: string | null;
+}
+
+export interface EppMyDelivery {
+  id: string;
+  employee_id: string;
+  site_id: string;
+  site_name: string;
+  delivered_at: string;
+  status: string;
+  delivery_reason: string | null;
+  worker_accepted_at: string | null;
+  worker_acceptance_method: string | null;
+  receipt_number: string | null;
+  receipt_hash: string | null;
+  items: Array<{
+    epp_name: string;
+    quantity: number;
+    serial_number: string | null;
+  }> | null;
 }
 
 export interface EppDelivery {
@@ -622,12 +878,22 @@ export interface EppDelivery {
   status: string;
   device_id: string | null;
   emo_acknowledged: boolean;
+  delivery_reason: string | null;
   employee_name: string;
   document_number: string;
   site_name: string;
+  area_id: string | null;
+  area_name: string | null;
+  position_name: string | null;
   receipt_number: string | null;
   receipt_hash: string | null;
   item_count: number;
+  items: Array<{
+    epp_id?: string;
+    epp_name: string;
+    quantity: number;
+    serial_number: string | null;
+  }> | null;
   worker_accepted_at: string | null;
   worker_acceptance_method: string | null;
 }
@@ -638,6 +904,7 @@ export interface CreateEppCatalogInput {
   category: EppCategory;
   unit?: string;
   is_special?: boolean;
+  is_returnable?: boolean;
   requires_serial?: boolean;
   requires_inspection?: boolean;
   inspection_frequency_days?: number | null;
@@ -743,7 +1010,9 @@ export interface CreateEppDeliveryInput {
   site_id: string;
   area_id?: string | null;
   position_id?: string | null;
+  acceptance_mode?: 'immediate' | 'remote';
   biometric_verification_id?: string | null;
+  delivery_reason: string;
   worker_acceptance?: EppWorkerAcceptance;
   device_id?: string | null;
   app_version?: string | null;
@@ -1614,13 +1883,19 @@ export interface ComplianceItem {
 
 export interface EmoExam {
   id: string;
-  employee_id: string;
+  employee_id: string | null;
+  candidate_id: string | null;
+  person_kind: 'employee' | 'candidate';
   employee_name: string;
+  vacancy_title: string | null;
+  application_status: string | null;
   document_number: string | null;
   site_id: string | null;
   site_name: string | null;
   area_id: string | null;
   area_name: string | null;
+  position_id: string | null;
+  position_name: string | null;
   exam_type: string;
   status: string;
   scheduled_date: string | null;
@@ -1634,6 +1909,22 @@ export interface EmoExam {
   notes: string | null;
   active_restrictions: number;
   created_at: string;
+}
+
+export interface EmoPerson {
+  id: string;
+  kind: 'employee' | 'candidate';
+  name: string;
+  document_type: string | null;
+  document_number: string | null;
+  site_id: string | null;
+  site_name: string | null;
+  position_id: string | null;
+  position_name: string | null;
+  employment_status: string | null;
+  has_active_user: boolean;
+  vacancy_title: string | null;
+  application_status: string | null;
 }
 
 export interface EmoRecommendation {
@@ -1652,6 +1943,19 @@ export interface EmoRecommendation {
   ips_document_path: string | null;
   recommendations_document_path: string | null;
   created_at: string;
+}
+
+export interface MedicalAccessLogEntry {
+  id: string;
+  occurred_at: string;
+  access_kind: string;
+  document_kind: string | null;
+  actor_email: string | null;
+  actor_name: string | null;
+  employee_name: string | null;
+  employee_document: string | null;
+  exam_type: string | null;
+  metadata: Record<string, unknown> | null;
 }
 
 export interface RelocationRestriction {
@@ -1948,6 +2252,34 @@ export interface Affiliation {
   disaffiliation_due_date: string | null;
   document_path: string | null;
   notes: string | null;
+}
+
+export interface CompanyArlContract {
+  id: string;
+  provider_name: string;
+  contract_number: string;
+  start_date: string;
+  end_date: string | null;
+  status: 'active' | 'retired';
+  document_path: string | null;
+  document_name: string | null;
+  notes: string | null;
+  created_at: string;
+  retired_at: string | null;
+}
+
+export interface CompanyArlContractsResponse {
+  current: CompanyArlContract | null;
+  items: CompanyArlContract[];
+}
+
+export interface AssignCompanyArlContractInput {
+  provider_name: string;
+  contract_number: string;
+  start_date: string;
+  document_path?: string | null;
+  document_name?: string | null;
+  notes?: string | null;
 }
 
 export interface ShiftAssignment {
@@ -2393,14 +2725,6 @@ export interface UpdateTenantEmployeeInput {
   job_profile_id?: string | null;
   coordinator_employee_id?: string | null;
   employment_status?: EmploymentStatus;
-}
-
-export interface InviteEmployeeResponse {
-  invitation_id: string;
-  email: string;
-  invitation_url: string;
-  email_sent: boolean;
-  expires_at: string;
 }
 
 export interface EmployeeAccountCredentials {
@@ -3180,6 +3504,8 @@ export type EmployeeRequestType =
   | 'licencia'
   | 'permiso'
   | 'vacaciones'
+  | 'soat'
+  | 'calamidad'
   | 'otro';
 
 export type EmployeeRequestStatus =
@@ -3422,6 +3748,40 @@ export interface EmergencyOverview {
   };
 }
 
+export type EmergencyContactType =
+  | 'arl'
+  | 'eps'
+  | 'bomberos'
+  | 'policia'
+  | 'ambulancia'
+  | 'defensa_civil'
+  | 'interno'
+  | 'otro';
+
+export interface EmergencyContact {
+  id: string;
+  site_id: string | null;
+  site_name: string | null;
+  name: string;
+  contact_type: EmergencyContactType;
+  phone: string;
+  available_24h: boolean;
+  sort_order: number;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateEmergencyContactInput {
+  site_id?: string | null;
+  name: string;
+  contact_type?: EmergencyContactType;
+  phone: string;
+  available_24h?: boolean;
+  sort_order?: number;
+  notes?: string | null;
+}
+
 export interface CreateEmergencyPlanInput {
   site_id: string;
   title: string;
@@ -3505,24 +3865,33 @@ export interface CreateUploadUrlInput {
     | 'induction_material'
     | 'contract'
     | 'compliance'
+    | 'emo_candidate'
     | 'relocation'
     | 'area_evidence'
     | 'committee_candidate_photo'
     | 'committee_act'
+    | 'committee_training_evidence'
+    | 'committee_inspection_evidence'
     | 'standard_evidence'
+    | 'course_evidence'
     | 'stability_support'
     | 'recruitment_evidence'
     | 'emergency_evidence'
-    | 'epp_photo';
+    | 'epp_photo'
+    | 'case_evidence'
+    | 'compliance_evidence'
+    | 'pesv_evidence';
   file_name: string;
   mime_type: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp';
   size_bytes: number;
   requirement_id?: string;
   employee_id?: string;
+  candidate_id?: string;
   course_id?: string;
   area_id?: string;
   application_id?: string;
   committee_id?: string;
+  instance_id?: string;
   target_type?: 'plan' | 'brigade' | 'member' | 'drill';
   target_id?: string;
 }
@@ -3626,6 +3995,7 @@ export interface SstTenantActivitySite {
   code: string;
   name: string;
   is_main: boolean;
+  worker_count: number;
   base_risk: SstRiskLevel | null;
   activity_code: string | null;
   activity_description: string | null;
@@ -3716,6 +4086,18 @@ export interface UpdateSstTenantActivityInput {
     risk_override?: SstRiskLevel | null;
     risk_override_reason?: string | null;
   }>;
+}
+
+export interface ApplySstActivityProfileResponse {
+  inserted: number;
+  skipped: number;
+  total: number;
+  site_id: string | null;
+  standard_set: string;
+  applicable_standard_count: number;
+  outside_set: string[];
+  missing_epp: string[];
+  set_preserved: boolean;
 }
 
 export interface SstSelfAssessmentAutoDetail {
@@ -3892,6 +4274,7 @@ export interface SstStandardWorkspaceHistory {
   summary: string | null;
   payload: Record<string, unknown>;
   changed_by: string | null;
+  changed_by_name: string | null;
   created_at: string;
 }
 
@@ -3911,7 +4294,116 @@ export interface SstStandardWorkspaceAssessmentItem {
   assessment_status: string;
 }
 
+export interface SstResourceBudgetRow {
+  id: string;
+  source: 'manual' | 'epp';
+  category: string;
+  name: string;
+  approved: number;
+  executed: number;
+  committed: number;
+  responsible: string;
+  start_date: string;
+  end_date: string;
+  evidence_path: string;
+  notes: string;
+}
+
+export interface SstResourceApprovalInput {
+  approved_by_name: string;
+  approved_date: string;
+  evidence_id: string;
+}
+
+export interface SstResourceSimpleBudget {
+  approved_total: number;
+  approved_date: string;
+  responsible_name: string;
+  evidence_path: string;
+  notes: string;
+}
+
+export interface SstResourceExpense {
+  id: string;
+  date: string;
+  category: string;
+  description: string;
+  amount: number;
+  provider: string;
+  support_path: string;
+  invoice_path: string;
+  invoice_name: string;
+  contract_path: string;
+  contract_name: string;
+  notes: string;
+}
+
+export interface SstResourceNextYear {
+  base: 'approved' | 'executed' | 'epp';
+  adjustment_pct: number;
+  base_amount: number;
+  projected_total: number;
+}
+
+export interface SstResourceBudget {
+  mode?: 'simple' | 'legacy';
+  budget?: SstResourceSimpleBudget | null;
+  expenses?: SstResourceExpense[];
+  approved_total?: number;
+  executed_total?: number;
+  remaining_total?: number;
+  execution_pct?: number;
+  next_year?: SstResourceNextYear | null;
+  rows: SstResourceBudgetRow[];
+  epp_budget: { id: string; year: number; projected_amount: number; executed_amount: number; notes: string | null } | null;
+  epp_committed: number;
+  projection: { items: { code: string; name: string; quantity: number; workers: number; unit_cost: number; total: number }[]; total: number; active_workers: number };
+  approval: (SstResourceApprovalInput & {
+    registered_by: string;
+    registered_at: string;
+    approved_total: number;
+    plan: { year: number; responsible_name: string; resources: Omit<SstResourceBudgetRow, 'source' | 'executed' | 'committed' | 'notes' | 'evidence_path'>[] };
+  }) | null;
+  approval_current: boolean;
+}
+
+export interface SstHighRiskWorkerMeasurement {
+  id: string;
+  type: string;
+  date: string;
+  next_date: string | null;
+  provider: string | null;
+  result: string | null;
+  concept: string | null;
+  notes: string | null;
+  evidence_path: string | null;
+}
+
+export interface SstHighRiskWorker {
+  id: string;
+  employee_id: string;
+  employee_name: string;
+  document_number: string | null;
+  position_name: string | null;
+  area_name: string | null;
+  area_id?: string | null;
+  critical_activity_code: string;
+  critical_activity_name: string;
+  risk_level: string;
+  start_date: string;
+  end_date: string | null;
+  closure_reason?: string | null;
+  closure_notes?: string | null;
+  pension_scheme: string | null;
+  pension_entity: string | null;
+  pension_evidence_path: string | null;
+  notes: string | null;
+  measurements: SstHighRiskWorkerMeasurement[];
+}
+
 export interface SstStandardWorkspaceResponse {
+  resource_budget?: SstResourceBudget | null;
+  high_risk_workers?: SstHighRiskWorker[] | null;
   year: number;
   definition: Record<string, unknown> | null;
   standard: SstStandardWorkspaceStandard;
@@ -3928,6 +4420,130 @@ export interface SstStandardWorkspaceResponse {
   effective_status: SstStandardWorkspaceStatus;
   assessment_finalized: boolean;
   can_edit: boolean;
+}
+
+export type SstCourseStatus =
+  | 'pending'
+  | 'uploaded'
+  | 'approved'
+  | 'rejected';
+
+export type SstCourseOrigin = 'evidence' | 'sst_designation' | null;
+
+export interface SstCourseRosterItem {
+  employee_id: string;
+  employee_name: string;
+  document_number: string | null;
+  position_name: string | null;
+  sources: string[];
+  course: {
+    id: string | null;
+    status: SstCourseStatus;
+    origin: SstCourseOrigin;
+    file_path: string | null;
+    file_name: string | null;
+    issued_at: string | null;
+    expires_at: string | null;
+    certificate_number: string | null;
+    hours: number | null;
+    uploaded_at: string | null;
+    approved_at: string | null;
+    reviewed_by_name: string | null;
+    review_notes: string | null;
+  };
+}
+
+export interface SstCourseRosterResponse {
+  year: number;
+  items: SstCourseRosterItem[];
+  summary: {
+    total: number;
+    approved: number;
+    uploaded: number;
+    pending: number;
+    rejected: number;
+  };
+}
+
+export interface SstCourseEvidenceInput {
+  employee_id?: string;
+  year?: number;
+  file_name: string;
+  storage_path: string;
+  issued_at?: string | null;
+  expires_at?: string | null;
+  certificate_number?: string | null;
+  hours?: number | null;
+}
+
+export interface SstCourseReviewInput {
+  decision: 'approved' | 'rejected';
+  notes?: string | null;
+}
+
+export type SstCampaignMissionStatus =
+  | 'pending'
+  | 'in_progress'
+  | 'completed'
+  | 'not_applicable'
+  | 'overdue';
+
+export interface SstCampaignMission {
+  id: string;
+  code: string;
+  period_year: number;
+  period_month: number;
+  stage: string;
+  category: string;
+  target_type: string;
+  target_value: string | null;
+  title: string;
+  description: string | null;
+  standard_codes: string[];
+  action_path: string | null;
+  icon: string | null;
+  status: SstCampaignMissionStatus;
+  progress: number;
+  target_count: number;
+  completed_count: number;
+  xp: number;
+  due_date: string | null;
+  completed_at: string | null;
+  notes: string | null;
+  evidence_path: string | null;
+  evidence_name: string | null;
+  metadata: Record<string, unknown>;
+}
+
+export interface SstCampaignProgress {
+  xp: number;
+  level: number;
+  level_label: string;
+  next_level_xp: number | null;
+  streak: number;
+  badges: string[];
+}
+
+export interface SstCampaignResponse {
+  year: number;
+  month: number;
+  progress: SstCampaignProgress;
+  summary: {
+    total: number;
+    completed: number;
+    pending: number;
+    overdue: number;
+    percent: number;
+  };
+  onboarding: SstCampaignMission[];
+  monthly: SstCampaignMission[];
+  inspection_round: {
+    missions: SstCampaignMission[];
+    total: number;
+    completed: number;
+    percent: number;
+  };
+  next_mission: SstCampaignMission | null;
 }
 
 export type SstMatrixColumnType =
@@ -4031,6 +4647,24 @@ export interface SstPolicyContent {
   signed_by: string | null;
   published_at: string | null;
   version: string | null;
+  objectives?: Array<{
+    code?: string;
+    objective: string;
+    indicator?: string;
+    target?: string;
+    responsible?: string;
+  }>;
+}
+
+export interface SstPolicyPublication {
+  id: string;
+  version: string;
+  summary: string | null;
+  policy_date: string | null;
+  signed_by: string | null;
+  published_at: string;
+  published_by: string | null;
+  published_by_name: string | null;
 }
 
 export interface SstPolicyState {
@@ -4041,6 +4675,7 @@ export interface SstPolicyState {
     eligible: number;
     pending: number;
   };
+  publications: SstPolicyPublication[];
 }
 
 export interface SstPolicyAcknowledgement {
@@ -4055,6 +4690,335 @@ export interface SstPolicyAcknowledgement {
   acknowledged_at: string;
 }
 
+export type SstCaseArea =
+  | 'sst'
+  | 'tic'
+  | 'mantenimiento'
+  | 'activos_fijos'
+  | 'compras';
+
+export type SstCaseStatus =
+  | 'open'
+  | 'in_progress'
+  | 'waiting'
+  | 'resolved'
+  | 'closed'
+  | 'cancelled';
+
+export type SstCasePriority = 'low' | 'medium' | 'high' | 'critical';
+
+export type SstCaseCategory =
+  | 'infraestructura'
+  | 'equipo'
+  | 'tecnologia'
+  | 'seguridad'
+  | 'compras'
+  | 'otro';
+
+export interface SstCase {
+  id: string;
+  case_number: string;
+  title: string;
+  description: string;
+  category: string;
+  priority: SstCasePriority;
+  status: SstCaseStatus;
+  origin_area: SstCaseArea;
+  current_area: SstCaseArea;
+  requester_user_id: string | null;
+  requester_employee_id: string | null;
+  site_id: string | null;
+  area_id: string | null;
+  asset_name: string | null;
+  asset_tag: string | null;
+  photo_path: string | null;
+  photo_name: string | null;
+  assigned_user_id: string | null;
+  resolution: string | null;
+  resolved_at: string | null;
+  closed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  requester_name: string | null;
+  requester_employee_name: string | null;
+  site_name: string | null;
+  area_name: string | null;
+  activity_count: number;
+  last_activity_at: string | null;
+}
+
+export interface SstCaseActivity {
+  id: string;
+  kind:
+    | 'creation'
+    | 'comment'
+    | 'transfer'
+    | 'status'
+    | 'resolution'
+    | 'assignment';
+  body: string | null;
+  from_area: string | null;
+  to_area: string | null;
+  from_status: string | null;
+  to_status: string | null;
+  author_user_id: string | null;
+  author_name: string | null;
+  created_at: string;
+}
+
+export interface SstCaseTransfer {
+  id: string;
+  from_area: string;
+  to_area: string;
+  reason: string;
+  notes: string | null;
+  transferred_by: string | null;
+  transferred_by_name: string | null;
+  created_at: string;
+}
+
+export interface SstCasePermissions {
+  can_manage: boolean;
+  can_transfer: boolean;
+  can_comment: boolean;
+}
+
+export interface SstCaseAccess {
+  can_manage_all: boolean;
+  can_read_all?: boolean;
+  areas: SstCaseArea[];
+}
+
+export interface SstCaseDetail {
+  case: SstCase;
+  activities: SstCaseActivity[];
+  transfers: SstCaseTransfer[];
+  permissions: SstCasePermissions;
+  access: SstCaseAccess;
+}
+
+export interface SstCaseListResponse {
+  items: SstCase[];
+  total: number;
+  permissions: {
+    can_manage_all: boolean;
+    can_read_all: boolean;
+    areas: SstCaseArea[];
+  };
+}
+
+export interface SstCaseFilters {
+  area?: SstCaseArea;
+  origin_area?: SstCaseArea;
+  status?: SstCaseStatus;
+  priority?: SstCasePriority;
+  site_id?: string;
+  search?: string;
+  year?: number;
+  month?: string;
+  mine?: boolean;
+}
+
+export interface CreateSstCaseInput {
+  title: string;
+  description: string;
+  current_area?: SstCaseArea;
+  category?: SstCaseCategory;
+  priority?: SstCasePriority;
+  site_id?: string | null;
+  area_id?: string | null;
+  asset_name?: string | null;
+  asset_tag?: string | null;
+  photo_path?: string | null;
+  photo_name?: string | null;
+}
+
+export interface UpdateSstCaseInput {
+  title?: string;
+  description?: string;
+  category?: SstCaseCategory;
+  priority?: SstCasePriority;
+  status?: SstCaseStatus;
+  site_id?: string | null;
+  area_id?: string | null;
+  asset_name?: string | null;
+  asset_tag?: string | null;
+  photo_path?: string | null;
+  photo_name?: string | null;
+  resolution?: string | null;
+  assigned_user_id?: string | null;
+}
+
+export interface TransferSstCaseInput {
+  to_area: SstCaseArea;
+  reason: string;
+  notes?: string | null;
+}
+
+export interface SstAccountabilityMonth {
+  month: string;
+  workers: number;
+  hours: number;
+  scheduled_days: number;
+  absences: number;
+  at_count: number;
+  lost_days: number;
+  el_new: number;
+  incapacity_count: number;
+  incapacity_days: number;
+  common_incapacity_days: number;
+  work_incapacity_days: number;
+  pending_incapacities: number;
+  other_absence_days: number;
+  absence_rate: number | null;
+  trainings_executed: number;
+  epp_deliveries: number;
+  epp_items: number;
+  cases_opened: number;
+  cases_closed: number;
+}
+
+export interface SstAccountabilityEvent {
+  id: string;
+  type: 'AT' | 'EL' | 'Incidente';
+  title: string;
+  date: string;
+  month: string;
+  worker: string;
+  diagnosis: string;
+  severity: string;
+  lost_days: number;
+  charged_days: number;
+  fatal: boolean;
+  case_status: string;
+  closed_date: string | null;
+  status: string;
+}
+
+export interface SstAccountability {
+  year: number;
+  generated_at: string;
+  workers: { count: number; source: string; average_count: number };
+  compliance: {
+    status: string;
+    compliance_pct: number;
+    rating: string | null;
+    worker_count: number;
+    finalized_at: string | null;
+    total: number;
+    compliant: number;
+    partial: number;
+    non_compliant: number;
+    pending: number;
+    auto: number;
+  } | null;
+  indicators: {
+    frequency: number;
+    severity: number;
+    mortality: number;
+    prevalence: number;
+    incidence: number;
+    absence_rate: number;
+    at_count: number;
+    fatal_at_count: number;
+    lost_days: number;
+    charged_days: number;
+    severity_days: number;
+    new_el_count: number;
+    prevalent_el_count: number;
+    common_incapacity_days: number;
+    work_incapacity_days: number;
+    incapacity_days: number;
+    pending_incapacities: number;
+    scheduled_days: number;
+  };
+  months: SstAccountabilityMonth[];
+  events: SstAccountabilityEvent[];
+  committees: { total: number; conformed: number };
+  training: {
+    source: string;
+    total: number;
+    executed: number;
+    programmed: number;
+    cancelled: number;
+    by_month: Record<string, number>;
+    management_total: number;
+    management_completed: number;
+  };
+  epp: {
+    deliveries: number;
+    items: number;
+    pending_acceptance: number;
+  };
+  hygiene: {
+    measurements: number;
+    dosimetry: number;
+    open_alerts: number;
+    critical_alerts: number;
+  };
+  emergency: { total: number; executed: number };
+  management: {
+    by_type: Record<
+      string,
+      {
+        total: number;
+        completed: number;
+        in_progress: number;
+        pending: number;
+        cancelled: number;
+      }
+    >;
+    plan_anual: {
+      total: number;
+      completed: number;
+      in_progress: number;
+      pending: number;
+      cancelled: number;
+    };
+    improvements: {
+      total: number;
+      completed: number;
+      in_progress: number;
+      pending: number;
+      cancelled: number;
+    };
+  };
+  budget: {
+    mode: 'simple' | 'legacy';
+    approved_total: number;
+    executed_total: number;
+    remaining_total: number;
+    execution_pct: number;
+    next_year_projection: number;
+    expenses_count: number;
+  } | null;
+  cases: {
+    total: number;
+    open: number;
+    resolved: number;
+    closed: number;
+    cancelled: number;
+    avg_resolution_days: number;
+    by_status: Record<string, number>;
+    by_area: Array<{
+      area: SstCaseArea;
+      total: number;
+      open: number;
+      closed: number;
+      participated: number;
+    }>;
+  };
+  policy: {
+    version: string;
+    published_at: string;
+    acknowledged: number;
+    eligible: number;
+    pending: number;
+  } | null;
+  emo: { performed: number; pending: number; due_soon: number };
+  sources: string[];
+}
+
 export type SstResponsibilityAudience =
   | 'sst_responsible'
   | 'manager'
@@ -4067,7 +5031,38 @@ export type SstResponsibilityAudience =
   | 'contractor'
   | 'management';
 
+export interface SstDesignationInput {
+  year: number;
+  full_name: string;
+  document_number: string;
+  position_name: string;
+  license_number: string;
+  license_expires_at: string | null;
+  license_file_path: string | null;
+  course_date: string | null;
+  course_expires_at: string | null;
+  course_file_path: string | null;
+  notes: string;
+}
+
+export interface SstRetirementInput {
+  year: number;
+  end_date: string;
+  reason: 'Renuncia' | 'Terminación del contrato' | 'Reestructuración' | 'Cambio de responsable' | 'Otra causa';
+  notes: string;
+}
+
 export interface SstResponsibility {
+  full_name?: string | null;
+  end_date?: string | null;
+  change_reason?: string | null;
+  change_notes?: string | null;
+  license_number?: string | null;
+  license_expires_at?: string | null;
+  license_file_path?: string | null;
+  course_date?: string | null;
+  course_expires_at?: string | null;
+  course_file_path?: string | null;
   id: string;
   standard_code: string | null;
   audience: SstResponsibilityAudience;
@@ -4097,10 +5092,344 @@ export interface SstStandardEvidence {
   file_name: string | null;
   mime_type: string;
   signed_date: string | null;
+  expires_at?: string | null;
+  year?: number | null;
+  retention_until?: string | null;
+  related_standard_codes?: string[] | null;
+  source_type?: string | null;
+  source_id?: string | null;
+  validity?: 'valid' | 'expiring' | 'expired';
   notes: string | null;
-  uploaded_by: string | null;
-  uploaded_by_name: string | null;
+  uploaded_by?: string | null;
+  uploaded_by_name?: string | null;
   created_at: string;
+}
+
+export type SstEcosystemVerifiedStatus =
+  | 'verified'
+  | 'declared_only'
+  | 'in_progress'
+  | 'pending'
+  | 'non_compliant'
+  | 'not_applicable';
+
+export interface SstEcosystemObjective {
+  id: string;
+  title: string;
+  indicator: string;
+  target: string;
+  responsible: string;
+  due_date: string;
+}
+
+export interface SstEcosystemPlanItem {
+  id: string;
+  activity: string;
+  standards: string[];
+  responsible: string;
+  resource: string;
+  months: number[];
+  status: 'planned' | 'executed';
+  progress: number;
+}
+
+export interface SstEcosystemTrainingItem {
+  id: string;
+  topic: string;
+  population: string;
+  standards: string[];
+  facilitator: string;
+  months: number[];
+  status: 'planned' | 'executed';
+}
+
+export interface SstEcosystemDesign {
+  context: {
+    scope: string;
+    sites: string[];
+    processes: string[];
+    worker_count: number;
+    risk_level: RiskLevel;
+    standard_set: 'small_7' | 'medium_21' | 'large_60';
+    responsible_name: string;
+    notes: string;
+  };
+  direction: {
+    policy: string;
+    policy_date: string;
+    responsible_name: string;
+    budget_cop: number;
+    resources_notes: string;
+    objectives: SstEcosystemObjective[];
+  };
+  plan: SstEcosystemPlanItem[];
+  training: SstEcosystemTrainingItem[];
+  raci: Record<string, Record<string, string>>;
+  sector_packages: string[];
+}
+
+export interface SstEcosystemCycleSummary {
+  id: string | null;
+  exists: boolean;
+  year: number;
+  status: 'draft' | 'active' | 'closing' | 'closed';
+  standard_set: 'small_7' | 'medium_21' | 'large_60';
+  risk_level: RiskLevel;
+  worker_count: number;
+  published_at: string | null;
+  closed_at: string | null;
+  design: SstEcosystemDesign;
+  closure: Record<string, unknown>;
+}
+
+export interface SstEcosystemSummary {
+  totalStandards: number;
+  totalWeight: number;
+  declaredEarned: number;
+  declaredPct: number;
+  declaredRating: string;
+  declaredRatingLabel: string;
+  verifiedEarned: number;
+  verifiedPct: number;
+  verifiedRating: string;
+  verifiedRatingLabel: string;
+  verifiedCount: number;
+  notApplicableCount: number;
+  declaredOnlyCount: number;
+  inProgressCount: number;
+  pendingCount: number;
+  nonCompliantCount: number;
+  missingEvidenceCount: number;
+  withoutEvidenceCount: number;
+  evidenceValid: number;
+  evidenceExpiring: number;
+  evidenceExpired: number;
+  openActions: number;
+  overdueActions: number;
+  closedActions: number;
+  planCompliancePct: number;
+  trainingCompliancePct: number;
+  planActivities: number;
+  trainingActivities: number;
+  planThisMonth: number;
+  trainingThisMonth: number;
+  today: string;
+}
+
+export interface SstEcosystemDesignProgress {
+  pct: number;
+  sections: Array<{
+    key: string;
+    label: string;
+    complete: boolean;
+    optional?: boolean;
+    detail: string;
+  }>;
+}
+
+export interface SstEcosystemPhase {
+  key: string;
+  label: string;
+  total: number;
+  verified: number;
+  weight: number;
+  verifiedWeight: number;
+  pct: number;
+}
+
+export interface SstEcosystemItem {
+  code: string;
+  title: string;
+  description: string;
+  cycle: string;
+  cycleLabel: string;
+  weight: number;
+  sort_order: number;
+  declaredStatus: string;
+  declaredScore: number;
+  declaredPct: number;
+  verifiedStatus: SstEcosystemVerifiedStatus;
+  verifiedLabel: string;
+  verifiedScore: number;
+  verifiedPct: number;
+  evidenceValid: number;
+  evidenceExpiring: number;
+  evidenceExpired: number;
+  evidenceTotal: number;
+  hasValidEvidence: boolean;
+  hasAutoEvidence: boolean;
+  autoEvidence: { status: string; summary: string; metrics: Record<string, number> } | null;
+  openActions: number;
+  overdueActions: number;
+  dueDate: string | null;
+  periodicityType: string;
+  periodicityDetail: string;
+  monthlyFocus: string;
+  annualFocus: string;
+  responsible: string;
+  evidenceHint: string;
+  retention: string;
+  whatToDo: string;
+  howOften: string;
+  when: string;
+  legalNorm: string;
+  receivesFrom: string[];
+  feedsTo: string[];
+  actionPath: string | null;
+  actionLabel: string | null;
+  modulePath: string | null;
+  missingEvidence: boolean;
+  standardLink: string;
+}
+
+export interface SstEcosystemAlert {
+  id: string;
+  tone: 'info' | 'warning' | 'error' | 'success';
+  title: string;
+  detail: string;
+  link?: string;
+  linkLabel?: string;
+}
+
+export interface SstEcosystemNextStep {
+  title: string;
+  detail: string;
+  link: string;
+  linkLabel: string;
+}
+
+export interface SstEcosystemSectorPackage {
+  id: string;
+  name: string;
+  triggeredWhen: string;
+  norm: string;
+  standards: string[];
+  evidenceHint: string;
+  applied: boolean;
+}
+
+export interface SstEcosystemOverview {
+  year: number;
+  cycle: SstEcosystemCycleSummary;
+  profile: {
+    risk_level: RiskLevel;
+    worker_count: number;
+    standard_set: 'small_7' | 'medium_21' | 'large_60';
+    applicable_standard_count: number;
+  } | null;
+  assessment: Record<string, unknown> | null;
+  design: SstEcosystemDesign;
+  summary: SstEcosystemSummary;
+  designProgress: SstEcosystemDesignProgress;
+  phases: SstEcosystemPhase[];
+  attention: SstEcosystemItem[];
+  alerts: SstEcosystemAlert[];
+  nextSteps: SstEcosystemNextStep[];
+  availableYears: number[];
+  closureInfo: {
+    canClose: boolean;
+    alreadyClosed: boolean;
+    closedAt: string | null;
+    nextYear: number;
+    gaps: Array<{
+      code: string;
+      title: string;
+      declaredStatus: string;
+      verifiedStatus: SstEcosystemVerifiedStatus;
+      verifiedLabel: string;
+      weight: number;
+      evidenceExpired: number;
+      openActions: number;
+    }>;
+    closure: Record<string, unknown>;
+  };
+  sectorPackages: SstEcosystemSectorPackage[];
+  counts: { items: number; actions: number };
+}
+
+export interface SstEcosystemStandardsResponse {
+  year: number;
+  cycle: {
+    id: string | null;
+    status: string;
+    standard_set: string;
+  };
+  summary: SstEcosystemSummary;
+  phases: SstEcosystemPhase[];
+  items: SstEcosystemItem[];
+}
+
+export interface SstEcosystemAction {
+  id: string;
+  title: string;
+  description: string | null;
+  record_type: string;
+  status: string;
+  is_open: boolean;
+  overdue: boolean;
+  due_date: string | null;
+  start_date: string | null;
+  progress: number;
+  evidence_path: string | null;
+  evidence_name: string | null;
+  metadata: Record<string, unknown>;
+}
+
+export interface SstEcosystemLinkedStandard {
+  code: string;
+  title: string;
+  direction: 'receives' | 'feeds';
+  declaredStatus: string;
+  verifiedStatus: SstEcosystemVerifiedStatus;
+  verifiedLabel: string;
+  weight: number;
+  evidenceValid: number;
+  openActions: number;
+  standardLink: string;
+}
+
+export interface SstEcosystemFlow {
+  id: string;
+  name: string;
+  trigger: string;
+  chainText: string;
+  chain: string[];
+  logic: string;
+  expectedResult: string;
+}
+
+export interface SstEcosystemStandardDetail {
+  year: number;
+  item: SstEcosystemItem;
+  guide: Record<string, unknown> | null;
+  evidenceRestricted: boolean;
+  evidence: SstStandardEvidence[];
+  actions: SstEcosystemAction[];
+  connections: {
+    receivesFrom: SstEcosystemLinkedStandard[];
+    feedsTo: SstEcosystemLinkedStandard[];
+    flows: SstEcosystemFlow[];
+  };
+  designMentions: {
+    plan: SstEcosystemPlanItem[];
+    training: SstEcosystemTrainingItem[];
+  };
+  sectorPackages: SstEcosystemSectorPackage[];
+  nextStep: {
+    label: string;
+    detail: string;
+    link: string;
+    actionLabel: string;
+  };
+}
+
+export interface SstEcosystemDesignInput {
+  context?: Partial<SstEcosystemDesign['context']>;
+  direction?: Partial<SstEcosystemDesign['direction']>;
+  plan?: SstEcosystemPlanItem[];
+  training?: SstEcosystemTrainingItem[];
+  raci?: Record<string, Record<string, string>>;
+  sector_packages?: string[];
 }
 
 export type SstManagementRecordType =
@@ -4200,6 +5529,7 @@ export interface SstEquipment {
   technical_sheet_path: string | null;
   technical_sheet_name: string | null;
   notes: string | null;
+  details: Record<string, unknown>;
   site_id: string | null;
   site_name: string | null;
   area_id: string | null;
@@ -4214,6 +5544,38 @@ export interface SstEquipment {
   maintenance_count: number;
   last_maintenance_at: string | null;
   next_maintenance_at: string | null;
+  item_count: number;
+  next_item_expiry: string | null;
+}
+
+export interface SstEquipmentItem {
+  id: string;
+  equipment_id: string;
+  name: string;
+  quantity: number;
+  unit: string;
+  expires_on: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SstEquipmentExpiration {
+  id: string;
+  equipment_id: string;
+  equipment_name: string;
+  category: string | null;
+  site_id: string | null;
+  site_name: string | null;
+  area_id: string | null;
+  area_name: string | null;
+  location_detail: string | null;
+  name: string;
+  quantity: number;
+  unit: string;
+  expires_on: string;
+  notes: string | null;
+  days_to_expire: number;
 }
 
 export interface SstEquipmentEvent {
@@ -4265,8 +5627,23 @@ export interface CreateSstEquipmentInput {
   technical_sheet_path?: string | null;
   technical_sheet_name?: string | null;
   notes?: string | null;
+  details?: Record<string, unknown>;
   retired_at?: string | null;
   retirement_reason?: string | null;
+}
+
+export interface CreateSstEquipmentItemInput {
+  name: string;
+  quantity?: number;
+  unit?: string;
+  expires_on?: string | null;
+  notes?: string | null;
+}
+
+export interface SstEquipmentExpirationsQuery {
+  within_days?: number;
+  include_expired?: boolean;
+  category?: string;
 }
 
 export interface CreateSstEquipmentEventInput {
@@ -4297,6 +5674,9 @@ export interface SstMonthlyWorkHours {
   absences: number;
   common_incapacity_days: number;
   work_incapacity_days: number;
+  soat_cases: number;
+  license_cases: number;
+  calamity_cases: number;
 }
 
 export interface SstYearWorkHours {
@@ -4319,6 +5699,13 @@ export interface SstSelfAssessmentResponse {
     rating: string | null;
     auto_refreshed_at: string | null;
     finalized_at: string | null;
+    independent_worker_count: number;
+    cooperative_worker_count: number;
+    student_worker_count: number;
+    mission_worker_count: number;
+    contractor_worker_count: number;
+    external_worker_count: number;
+    total_indicator_worker_count: number;
   };
   summary: {
     total: number;
@@ -4335,6 +5722,14 @@ export interface SstSelfAssessmentResponse {
   };
   cycles: SstSelfAssessmentCycleSummary[];
   items: SstSelfAssessmentItem[];
+}
+
+export interface SstWorkerPopulationInput {
+  independent_worker_count: number;
+  cooperative_worker_count: number;
+  student_worker_count: number;
+  mission_worker_count: number;
+  contractor_worker_count: number;
 }
 
 export interface UpdateSstSelfAssessmentItemInput {
@@ -4416,6 +5811,88 @@ export interface CommitteeAct {
   created_at: string;
 }
 
+export interface CommitteeMeetingAttendee {
+  meeting_id: string;
+  employee_id: string;
+  attended: boolean;
+  absence_reason: string | null;
+  employee_name: string;
+  party: CommitteeParty | null;
+  seat: CommitteeSeat | null;
+  role: CommitteeRole | null;
+}
+
+export interface CommitteeMeeting {
+  id: string;
+  act_id: string | null;
+  act_number: string | null;
+  meeting_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  place: string | null;
+  meeting_type?: 'ordinary' | 'extraordinary';
+  agenda: string;
+  topics: string | null;
+  conclusions: string | null;
+  status: 'scheduled' | 'held' | 'cancelled';
+  created_at: string;
+  attendees: CommitteeMeetingAttendee[];
+}
+
+export interface CommitteeTraining {
+  id: string;
+  training_date: string;
+  topic: string;
+  trainer: string | null;
+  modality: 'presencial' | 'virtual' | 'mixta';
+  duration_hours: number;
+  participant_count: number;
+  evidence_path: string | null;
+  evidence_file_name: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface CommitteeInspection {
+  id: string;
+  inspection_date: string;
+  scope: string;
+  inspector_name: string | null;
+  findings: string;
+  risks_identified: string | null;
+  recommendations: string | null;
+  follow_up_date: string | null;
+  status: 'open' | 'closed';
+  evidence_path: string | null;
+  evidence_file_name: string | null;
+  created_at: string;
+}
+
+export interface CommitteeComplianceRequirement {
+  code: string;
+  label: string;
+  legal_basis: string;
+  status: 'complete' | 'partial' | 'pending';
+  detail: string;
+}
+
+export interface CommitteeCompliance {
+  meeting_frequency: 'monthly' | 'quarterly';
+  meeting_frequency_label: string;
+  meeting_legal_basis: string;
+  meeting_requirement: string;
+  expected_meetings: number;
+  held_meetings: number;
+  meetings_with_act: number;
+  trainings_count: number;
+  inspections_count: number;
+  meeting_compliance_pct: number;
+  last_meeting_date: string | null;
+  next_meeting_date: string | null;
+  period_ended: boolean;
+  requirements: CommitteeComplianceRequirement[];
+}
+
 export interface CommitteeElection {
   id: string;
   nominations_open_at: string | null;
@@ -4453,10 +5930,15 @@ export interface Committee {
   legal_basis: string;
   legal_notice: string;
   notes: string | null;
+  created_at: string;
   election: CommitteeElection | null;
   candidates: CommitteeCandidate[];
   members: CommitteeMember[];
   acts: CommitteeAct[];
+  meetings: CommitteeMeeting[];
+  trainings: CommitteeTraining[];
+  inspections: CommitteeInspection[];
+  compliance: CommitteeCompliance;
   voting_evidence: {
     integrity_hash: string | null;
     votes_cast: number;
@@ -4516,6 +5998,761 @@ export interface ConformCommitteeInput {
   notes?: string | null;
 }
 
+export interface CreateCommitteeMeetingInput {
+  meeting_date: string;
+  start_time?: string | null;
+  end_time?: string | null;
+  place?: string | null;
+  meeting_type?: 'ordinary' | 'extraordinary';
+  agenda: string;
+  topics?: string | null;
+  conclusions?: string | null;
+  status?: 'scheduled' | 'held';
+  attendee_employee_ids?: string[];
+}
+
+export interface UpdateCommitteeMeetingInput
+  extends Omit<Partial<CreateCommitteeMeetingInput>, 'status'> {
+  status?: 'scheduled' | 'held' | 'cancelled';
+}
+
+export interface CreateCommitteeTrainingInput {
+  training_date: string;
+  topic: string;
+  trainer?: string | null;
+  modality?: 'presencial' | 'virtual' | 'mixta';
+  duration_hours?: number;
+  participant_count?: number;
+  evidence_path?: string | null;
+  evidence_file_name?: string | null;
+  notes?: string | null;
+}
+
+export interface CreateCommitteeInspectionInput {
+  inspection_date: string;
+  scope: string;
+  inspector_name?: string | null;
+  findings: string;
+  risks_identified?: string | null;
+  recommendations?: string | null;
+  follow_up_date?: string | null;
+  status?: 'open' | 'closed';
+  evidence_path?: string | null;
+  evidence_file_name?: string | null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Cumplimiento anual, PESV y convivencia laboral                             */
+/* -------------------------------------------------------------------------- */
+
+export type ComplianceArea =
+  | 'sst'
+  | 'th'
+  | 'nm'
+  | 'jr'
+  | 'convivencia'
+  | 'pesv'
+  | 'general';
+
+export type ComplianceStoredStatus =
+  | 'pending'
+  | 'in_progress'
+  | 'done'
+  | 'not_applicable';
+
+export type ComplianceEffectiveStatus =
+  | ComplianceStoredStatus
+  | 'overdue'
+  | 'due_soon';
+
+export interface ComplianceInstance {
+  id: string;
+  template_code: string;
+  period_key: string;
+  year: number;
+  site_id: string | null;
+  area: ComplianceArea;
+  category: string | null;
+  title: string;
+  description: string | null;
+  legal_norm: string | null;
+  legal_article: string | null;
+  legal_url: string | null;
+  source_type: string;
+  source_key: string | null;
+  action_path: string | null;
+  steps: string[];
+  evidence_hint: string | null;
+  due_date: string;
+  original_due_date: string;
+  responsible_user_id: string | null;
+  responsible_employee_id: string | null;
+  responsible_name: string | null;
+  status: ComplianceStoredStatus;
+  justification: string | null;
+  notes: string | null;
+  completed_at: string | null;
+  completed_by: string | null;
+  created_at: string;
+  updated_at: string;
+  effective_status: ComplianceEffectiveStatus;
+  days_remaining: number;
+  evidence_count: number;
+}
+
+export interface ComplianceCounts {
+  total: number;
+  overdue: number;
+  due_soon: number;
+  done: number;
+  not_applicable: number;
+  open: number;
+  completion_pct: number;
+}
+
+export interface ComplianceAreaSummary extends ComplianceCounts {
+  area: ComplianceArea;
+}
+
+export interface ComplianceSelfAssessment {
+  compliance_pct: number;
+  rating: string | null;
+  status: string;
+  finalized_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface ComplianceClosure {
+  id: string;
+  year: number;
+  status: 'draft' | 'closed';
+  checklist: Record<string, unknown>;
+  summary: Record<string, unknown>;
+  notes: string | null;
+  closed_at: string | null;
+  closed_by: string | null;
+  radicated_at: string | null;
+  radication_number: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ComplianceSummaryResponse {
+  year: number;
+  counts: ComplianceCounts;
+  byArea: ComplianceAreaSummary[];
+  upcoming: ComplianceInstance[];
+  previousYear: { year: number; counts: ComplianceCounts } | null;
+  selfAssessment: ComplianceSelfAssessment | null;
+  closure: ComplianceClosure | null;
+}
+
+export interface ComplianceListResponse {
+  year: number;
+  items: ComplianceInstance[];
+  total: number;
+}
+
+export interface ComplianceEvidence {
+  id: string;
+  file_path: string;
+  file_name: string;
+  mime_type: string | null;
+  size_bytes: number | null;
+  notes: string | null;
+  uploaded_by: string | null;
+  created_at: string;
+}
+
+export interface ComplianceActivity {
+  id: string;
+  kind: 'comment' | 'status' | 'evidence' | 'closure' | 'alert' | 'created';
+  body: string | null;
+  metadata: Record<string, unknown>;
+  author_user_id: string | null;
+  author_name: string | null;
+  created_at: string;
+}
+
+export interface ComplianceInstanceDetailResponse {
+  instance: ComplianceInstance;
+  evidence: ComplianceEvidence[];
+  activities: ComplianceActivity[];
+}
+
+export interface UpdateComplianceInstanceInput {
+  status?: ComplianceStoredStatus;
+  justification?: string | null;
+  notes?: string | null;
+  responsible_user_id?: string | null;
+  responsible_employee_id?: string | null;
+  responsible_name?: string | null;
+  due_date?: string;
+}
+
+export interface CreateComplianceInstanceInput {
+  title: string;
+  description?: string | null;
+  area: ComplianceArea;
+  category?: string | null;
+  due_date: string;
+  legal_norm?: string | null;
+  legal_article?: string | null;
+  legal_url?: string | null;
+  action_path?: string | null;
+  evidence_hint?: string | null;
+  steps?: string[];
+  site_id?: string | null;
+  responsible_user_id?: string | null;
+  responsible_employee_id?: string | null;
+  responsible_name?: string | null;
+  notes?: string | null;
+}
+
+export interface ComplianceEvidenceInput {
+  file_path: string;
+  file_name: string;
+  mime_type?: string | null;
+  size_bytes?: number | null;
+  notes?: string | null;
+}
+
+export interface ComplianceYearCloseResponse {
+  year: number;
+  counts: ComplianceCounts;
+  missingJustification: number;
+  canClose: boolean;
+  selfAssessment: ComplianceSelfAssessment | null;
+  closure: ComplianceClosure | null;
+}
+
+export interface ComplianceCloseInput {
+  confirm_self_assessment?: boolean;
+  confirm_next_plan?: boolean;
+  notes?: string | null;
+  radicated_at?: string | null;
+  radication_number?: string | null;
+}
+
+export interface ComplianceCloseResponse {
+  year: number;
+  counts: ComplianceCounts;
+  closure: ComplianceClosure | null;
+  updatedRadication?: boolean;
+}
+
+export interface ComplianceTemplate {
+  id: string;
+  code: string;
+  area: ComplianceArea;
+  category: string | null;
+  title: string;
+  description: string | null;
+  legal_norm: string | null;
+  legal_article: string | null;
+  legal_url: string | null;
+  source_type: string;
+  source_key: string | null;
+  responsible_role: string | null;
+  default_due_month: number | null;
+  default_due_day: number | null;
+  recurrence: 'annual' | 'monthly' | 'one_time';
+  evidence_hint: string | null;
+  action_path: string | null;
+  steps: string[];
+  active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ComplianceTemplateInput {
+  code: string;
+  area: ComplianceArea;
+  category?: string | null;
+  title: string;
+  description?: string | null;
+  legal_norm?: string | null;
+  legal_article?: string | null;
+  legal_url?: string | null;
+  source_type?: string;
+  source_key?: string | null;
+  responsible_role?: string | null;
+  default_due_month?: number | null;
+  default_due_day?: number | null;
+  recurrence?: 'annual' | 'monthly' | 'one_time';
+  evidence_hint?: string | null;
+  action_path?: string | null;
+  steps?: string[];
+  active?: boolean;
+  sort_order?: number;
+}
+
+export interface ComplianceTemplateUpdateInput
+  extends Partial<ComplianceTemplateInput> {}
+
+export interface ConvivenciaMeeting {
+  id: string;
+  act_id: string | null;
+  act_number: string | null;
+  meeting_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  place: string | null;
+  meeting_type: 'ordinary' | 'extraordinary';
+  agenda: string;
+  topics: string | null;
+  conclusions: string | null;
+  status: 'scheduled' | 'held' | 'cancelled';
+  created_at: string;
+  attendees_count: number;
+  invitees_count: number;
+  attendee_employee_ids: string[];
+}
+
+export interface ConvivenciaAct {
+  id: string;
+  act_number: string;
+  act_type: string;
+  act_date: string;
+  title: string;
+  content: string;
+  file_path: string | null;
+  file_name: string | null;
+  integrity_hash: string | null;
+  created_at: string;
+}
+
+export interface ConvivenciaCase {
+  id: string;
+  case_code: string;
+  case_type: 'acoso_laboral' | 'conflicto' | 'otro';
+  description: string;
+  status: 'open' | 'in_followup' | 'closed';
+  opened_at: string;
+  closed_at: string | null;
+  assigned_to: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SexualHarassmentReport {
+  id: string;
+  report_code: string;
+  description: string;
+  contact_preference: string | null;
+  status: 'received' | 'in_review' | 'closed';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConvivenciaOverviewResponse {
+  access: boolean;
+  year: number;
+  can_report_harassment: boolean;
+  permissions: {
+    can_manage: boolean;
+    can_view_harassment_reports: boolean;
+  };
+  committee: {
+    id: string;
+    type: string;
+    year: number;
+    period_start: string;
+    period_end: string;
+    status: string;
+    worker_count: number;
+    legal_mode: string | null;
+    legal_basis?: string | null;
+    legal_notice?: string | null;
+    notes: string | null;
+  } | null;
+  members: Array<{
+    employee_id: string;
+    party: string;
+    seat: string;
+    role: string;
+    employee_name: string;
+    document_number: string | null;
+    position_name: string | null;
+  }>;
+  meetings: ConvivenciaMeeting[];
+  acts: ConvivenciaAct[];
+  cases: ConvivenciaCase[];
+  harassment_reports: SexualHarassmentReport[];
+  stats: {
+    expected_meetings: number;
+    held_meetings: number;
+    held_ordinary_meetings: number;
+    ordinary_compliance_pct: number;
+    meetings_with_act: number;
+    open_cases: number;
+  } | null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* PESV · Plan Estratégico de Seguridad Vial                                  */
+/* -------------------------------------------------------------------------- */
+
+export type PesvExpiryStatus = 'missing' | 'expired' | 'warning' | 'valid';
+
+export interface PesvPlan {
+  id: string;
+  year: number;
+  title: string;
+  status: 'draft' | 'approved' | 'in_progress' | 'closed';
+  scope: string | null;
+  policy: string | null;
+  objectives: string | null;
+  methodology: string | null;
+  responsible_user_id: string | null;
+  responsible_employee_id: string | null;
+  responsible_name: string | null;
+  leader_name: string | null;
+  budget_cop: number;
+  start_date: string | null;
+  end_date: string | null;
+  approved_at: string | null;
+  approval_act_number: string | null;
+  evidence_path: string | null;
+  evidence_name: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PesvPlanActivity {
+  id: string;
+  plan_id: string;
+  component: 'diagnostico' | 'planeacion' | 'implementacion' | 'seguimiento' | 'evaluacion' | 'general';
+  title: string;
+  description: string | null;
+  responsible_user_id: string | null;
+  responsible_employee_id: string | null;
+  responsible_name: string | null;
+  due_date: string | null;
+  budget_cop: number;
+  status: 'pending' | 'in_progress' | 'done' | 'cancelled';
+  progress: number;
+  evidence_path: string | null;
+  evidence_name: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PesvPlanResponse {
+  year: number;
+  plan: PesvPlan | null;
+  activities: PesvPlanActivity[];
+  progress: {
+    total: number;
+    done: number;
+    in_progress: number;
+    pending: number;
+    pct: number;
+  };
+}
+
+export interface PesvDriver {
+  id: string;
+  employee_id: string | null;
+  full_name: string;
+  document_type: string;
+  document_number: string | null;
+  phone: string | null;
+  email: string | null;
+  driver_type: 'interno' | 'externo' | 'contratista';
+  status: 'active' | 'inactive' | 'suspended';
+  license_number: string | null;
+  license_categories: string[];
+  license_issue_date: string | null;
+  license_expiry_date: string | null;
+  license_issuer: string | null;
+  license_restrictions: string | null;
+  license_file_path: string | null;
+  license_file_name: string | null;
+  medical_exam_date: string | null;
+  medical_exam_expiry_date: string | null;
+  medical_concept: string | null;
+  medical_restrictions: string | null;
+  arl_affiliation: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
+  notes: string | null;
+  assigned_vehicles?: string | null;
+  license_status: PesvExpiryStatus;
+  license_days_remaining: number | null;
+  medical_status: PesvExpiryStatus;
+  medical_days_remaining: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PesvVehicle {
+  id: string;
+  site_id: string | null;
+  site_name?: string | null;
+  plate: string;
+  internal_code: string | null;
+  vehicle_type: string;
+  brand: string | null;
+  model: string | null;
+  model_year: number | null;
+  color: string | null;
+  vin: string | null;
+  engine_number: string | null;
+  ownership: 'propio' | 'leasing' | 'arrendado' | 'tercero';
+  status: 'active' | 'maintenance' | 'out_of_service' | 'retired';
+  odometer_km: number;
+  capacity: string | null;
+  default_driver_id: string | null;
+  default_driver_name?: string | null;
+  gps_provider: string | null;
+  notes: string | null;
+  documents_expired?: number;
+  documents_warning?: number;
+  next_maintenance_date?: string | null;
+  next_maintenance_km?: number | null;
+  maintenance_status?: PesvExpiryStatus;
+  maintenance_days_remaining?: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PesvVehicleDocument {
+  id: string;
+  vehicle_id: string;
+  vehicle_plate?: string;
+  vehicle_type?: string;
+  brand?: string | null;
+  model?: string | null;
+  document_type:
+    | 'soat'
+    | 'tecnomecanica'
+    | 'seguro_todo_riesgo'
+    | 'seguro_responsabilidad_civil'
+    | 'tarjeta_circulacion'
+    | 'permiso_transporte'
+    | 'otro';
+  policy_number: string | null;
+  issuer_name: string | null;
+  coverage: string | null;
+  start_date: string | null;
+  expiry_date: string;
+  file_path: string | null;
+  file_name: string | null;
+  notes: string | null;
+  status: PesvExpiryStatus;
+  days_remaining: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PesvMaintenance {
+  id: string;
+  vehicle_id: string;
+  vehicle_plate?: string;
+  vehicle_type?: string;
+  brand?: string | null;
+  model?: string | null;
+  vehicle_odometer?: number | null;
+  maintenance_type: 'preventivo' | 'correctivo' | 'inspeccion';
+  performed_date: string;
+  odometer_km: number | null;
+  next_date: string | null;
+  next_odometer_km: number | null;
+  workshop: string | null;
+  cost_cop: number;
+  findings: string | null;
+  actions: string | null;
+  evidence_path: string | null;
+  evidence_name: string | null;
+  next_status: PesvExpiryStatus;
+  next_days_remaining: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PesvInspection {
+  id: string;
+  vehicle_id: string;
+  vehicle_plate?: string;
+  vehicle_type?: string;
+  driver_id: string | null;
+  driver_name?: string | null;
+  inspection_date: string;
+  inspection_type: 'preoperacional' | 'periodica' | 'extraordinaria';
+  result: 'approved' | 'with_findings' | 'rejected';
+  odometer_km: number | null;
+  checklist: Record<string, unknown>;
+  findings: string | null;
+  actions: string | null;
+  evidence_path: string | null;
+  evidence_name: string | null;
+  inspected_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PesvRouteAssignment {
+  id: string;
+  route_id: string;
+  driver_id: string;
+  driver_name?: string;
+  vehicle_id: string;
+  vehicle_plate?: string;
+  schedule: string | null;
+  valid_from: string | null;
+  valid_until: string | null;
+  status: 'active' | 'inactive';
+  notes: string | null;
+  created_at: string;
+}
+
+export interface PesvRoute {
+  id: string;
+  code: string;
+  name: string;
+  origin: string;
+  destination: string;
+  route_type: 'urbana' | 'regional' | 'nacional' | 'rural';
+  distance_km: number | null;
+  estimated_duration_min: number | null;
+  risk_level: 'bajo' | 'medio' | 'alto' | 'critico';
+  road_conditions: string | null;
+  security_conditions: string | null;
+  speed_limits: string | null;
+  rest_points: string | null;
+  controls: string | null;
+  emergency_contacts: string | null;
+  approval_status: 'draft' | 'approved' | 'suspended';
+  approved_at: string | null;
+  approved_by: string | null;
+  review_date: string | null;
+  notes: string | null;
+  assignments: PesvRouteAssignment[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PesvTrip {
+  id: string;
+  route_id: string | null;
+  route_code?: string | null;
+  route_name?: string | null;
+  vehicle_id: string;
+  vehicle_plate?: string;
+  driver_id: string;
+  driver_name?: string;
+  trip_date: string;
+  departure_time: string | null;
+  arrival_time: string | null;
+  origin: string | null;
+  destination: string | null;
+  passengers: number;
+  cargo: string | null;
+  initial_odometer: number | null;
+  final_odometer: number | null;
+  checklist: Record<string, unknown>;
+  status: 'planned' | 'in_progress' | 'completed' | 'cancelled';
+  incidents: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PesvTraining {
+  id: string;
+  title: string;
+  topic: string | null;
+  training_date: string;
+  hours: number;
+  provider: string | null;
+  modality: 'presencial' | 'virtual' | 'mixta';
+  expiry_date: string | null;
+  driver_ids: string[];
+  driver_names?: string | null;
+  certificate_path: string | null;
+  certificate_name: string | null;
+  notes: string | null;
+  expiry_status: PesvExpiryStatus;
+  expiry_days_remaining: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PesvIncident {
+  id: string;
+  vehicle_id: string | null;
+  vehicle_plate?: string | null;
+  driver_id: string | null;
+  driver_name?: string | null;
+  route_id: string | null;
+  route_code?: string | null;
+  route_name?: string | null;
+  incident_date: string;
+  incident_time: string | null;
+  location: string | null;
+  incident_type: 'colision' | 'atropello' | 'volcamiento' | 'varada' | 'otro';
+  severity: 'leve' | 'grave' | 'mortal';
+  description: string | null;
+  injuries_count: number;
+  fatalities: number;
+  insurance_report_number: string | null;
+  atel_record_id: string | null;
+  status: 'open' | 'closed';
+  actions: string | null;
+  evidence_path: string | null;
+  evidence_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PesvAlert {
+  severity: 'overdue' | 'warning' | 'info';
+  category: string;
+  title: string;
+  detail: string;
+  due_date: string | null;
+  tab: string;
+}
+
+export interface PesvOverviewResponse {
+  year: number;
+  plan: PesvPlan | null;
+  plan_progress: {
+    total: number;
+    done: number;
+    in_progress: number;
+    pending: number;
+    pct: number;
+  };
+  activities: PesvPlanActivity[];
+  counts: {
+    drivers: {
+      total: number;
+      active: number;
+      license_expired: number;
+      license_warning: number;
+      license_missing: number;
+      medical_expired: number;
+      medical_warning: number;
+    };
+    vehicles: { total: number; active: number; maintenance: number; out_of_service: number };
+    documents: { total: number; valid: number; warning: number; expired: number };
+    maintenance: { total: number; overdue: number; warning: number; odometer_due: number };
+    inspections: { total: number; this_month: number; with_findings: number };
+    routes: { total: number; approved: number; draft: number; suspended: number };
+    trips: { total: number; planned: number; completed: number };
+    trainings: { total: number; valid: number; warning: number; expired: number };
+    incidents: { total: number; open: number; severe: number };
+  };
+  alerts: PesvAlert[];
+  upcoming_documents: PesvVehicleDocument[];
+  upcoming_maintenance: PesvMaintenance[];
+}
+
 export const tenantApi = createApi({
   reducerPath: 'tenantApi',
   baseQuery: fetchBaseQuery({
@@ -4552,6 +6789,8 @@ export const tenantApi = createApi({
     'PlantNeeds',
     'Compliance',
     'Induction',
+    'SstCourses',
+    'SstCampaign',
     'SstCommunication',
     'Shifts',
     'ContractTypes',
@@ -4568,6 +6807,7 @@ export const tenantApi = createApi({
     'HygieneDashboard',
     'HygieneConfig',
     'SstSelfAssessment',
+    'SstEcosystem',
     'SstStandards',
     'SstManagement',
     'SstEquipment',
@@ -4575,16 +6815,23 @@ export const tenantApi = createApi({
     'SstAudits',
     'SstMatrices',
     'SstPolicies',
+    'SstCases',
+    'SstAccountability',
     'EconomicActivity',
     'Sociodemographic',
     'Stability',
     'Committees',
     'RiskMatrix',
+    'Sgsst',
     'Profesiograms',
     'EppOverview',
     'EppDeliveries',
+    'EppReturns',
     'EmergencyPlan',
     'Payroll',
+    'ComplianceAnnual',
+    'ComplianceConvivencia',
+    'Pesv',
   ],
   endpoints: (builder) => ({
     getPublicTenantPage: builder.query<PublicTenantPage, string>({
@@ -4665,8 +6912,17 @@ export const tenantApi = createApi({
       query: (id) => ({ url: `/v1/tenant/th/plant-needs/${id}`, method: 'DELETE' }),
       invalidatesTags: ['PlantNeeds'],
     }),
+    getEmoPeople: builder.query<
+      { items: EmoPerson[]; total: number },
+      { search: string; limit?: number }
+    >({
+      query: ({ search, limit }) => ({
+        url: '/v1/tenant/sst/occupational-exams/people',
+        params: { search, limit },
+      }),
+    }),
     getEmoExams: builder.query<
-      { items: EmoExam[] },
+      { items: EmoExam[]; access?: string },
       {
         employee_id?: string;
         status?: string;
@@ -4675,6 +6931,8 @@ export const tenantApi = createApi({
         concept?: string;
         pending?: string;
         with_restrictions?: string;
+        with_recommendations?: string;
+        track_access?: string;
       } | void
     >({
       query: (args) => ({ url: '/v1/tenant/sst/occupational-exams', params: args ?? {} }),
@@ -4696,15 +6954,42 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: ['EmoExams', 'Compliance'],
     }),
+    notifyUpcomingEmoExams: builder.mutation<
+      { total: number; notified: number },
+      { days?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/occupational-exams/notify-upcoming',
+        method: 'POST',
+        params: args ?? {},
+      }),
+      invalidatesTags: ['Notifications'],
+    }),
     getEmoRecommendations: builder.query<
-      { items: EmoRecommendation[] },
-      { employee_id?: string; exam_id?: string; kind?: string; status?: string } | void
+      { items: EmoRecommendation[]; access?: string },
+      {
+        employee_id?: string;
+        exam_id?: string;
+        kind?: string;
+        status?: string;
+        track_access?: string;
+      } | void
     >({
       query: (args) => ({
         url: '/v1/tenant/sst/occupational-recommendations',
         params: args ?? {},
       }),
       providesTags: ['EmoRecommendations'],
+    }),
+    getMedicalAccessLog: builder.query<
+      { items: MedicalAccessLogEntry[] },
+      { limit?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/medical-access-log',
+        params: args ?? {},
+      }),
+      providesTags: ['EmoExams'],
     }),
     createEmoRecommendation: builder.mutation<{ id: string }, Record<string, unknown>>({
       query: (body) => ({
@@ -4824,7 +7109,7 @@ export const tenantApi = createApi({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: ['HygieneAreas', 'HygieneDashboard'],
+      invalidatesTags: ['HygieneAreas', 'HygieneDashboard', 'SstCampaign'],
     }),
     getHygieneEvidence: builder.query<
       { items: AreaEvidenceItem[] },
@@ -4969,6 +7254,18 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: ['SstSelfAssessment'],
     }),
+    updateSstSelfAssessmentPopulation: builder.mutation<
+      SstSelfAssessmentResponse,
+      { year: number; body: SstWorkerPopulationInput }
+    >({
+      query: ({ year, body }) => ({
+        url: '/v1/tenant/sst/self-assessment/population',
+        method: 'PUT',
+        params: { year },
+        body,
+      }),
+      invalidatesTags: ['SstSelfAssessment'],
+    }),
     recalculateSstSelfAssessment: builder.mutation<
       SstSelfAssessmentResponse,
       { year: number }
@@ -4991,6 +7288,71 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: ['SstSelfAssessment'],
     }),
+    getSstEcosystemOverview: builder.query<
+      SstEcosystemOverview,
+      { year?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/ecosystem/overview',
+        params: args ?? {},
+      }),
+      providesTags: ['SstEcosystem'],
+    }),
+    listSstEcosystemStandards: builder.query<
+      SstEcosystemStandardsResponse,
+      { year?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/ecosystem/standards',
+        params: args ?? {},
+      }),
+      providesTags: ['SstEcosystem'],
+    }),
+    getSstEcosystemStandard: builder.query<
+      SstEcosystemStandardDetail,
+      { code: string; year?: number }
+    >({
+      query: ({ code, year }) => ({
+        url: `/v1/tenant/sst/ecosystem/standards/${code}`,
+        params: year ? { year } : undefined,
+      }),
+      providesTags: ['SstEcosystem', 'StandardWorkspace'],
+    }),
+    saveSstEcosystemDesign: builder.mutation<
+      SstEcosystemOverview,
+      { year: number; body: SstEcosystemDesignInput }
+    >({
+      query: ({ year, body }) => ({
+        url: `/v1/tenant/sst/ecosystem/cycles/${year}/design`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['SstEcosystem'],
+    }),
+    publishSstEcosystemCycle: builder.mutation<
+      SstEcosystemOverview,
+      { year: number }
+    >({
+      query: ({ year }) => ({
+        url: `/v1/tenant/sst/ecosystem/cycles/${year}/publish`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['SstEcosystem'],
+    }),
+    closeSstEcosystemCycle: builder.mutation<
+      {
+        closedYear: number;
+        nextYear: number;
+        closure: Record<string, unknown>;
+      },
+      { year: number }
+    >({
+      query: ({ year }) => ({
+        url: `/v1/tenant/sst/ecosystem/cycles/${year}/close`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['SstEcosystem', 'SstSelfAssessment'],
+    }),
     getSstStandardEvidence: builder.query<
       { items: SstStandardEvidence[] },
       { standard_code?: string } | void
@@ -5010,7 +7372,11 @@ export const tenantApi = createApi({
         file_path: string;
         file_name?: string | null;
         signed_date?: string | null;
+        expires_at?: string | null;
         notes?: string | null;
+        related_standard_codes?: string[];
+        source_type?: string | null;
+        source_id?: string | null;
       }
     >({
       query: (body) => ({
@@ -5045,6 +7411,7 @@ export const tenantApi = createApi({
         body: {
           payload: Record<string, unknown>;
           status?: 'draft' | 'in_progress' | 'complete' | 'verified';
+          resource_approval?: SstResourceApprovalInput;
           summary?: string | null;
           responsible_user_id?: string | null;
           responsible_employee_id?: string | null;
@@ -5194,10 +7561,33 @@ export const tenantApi = createApi({
         evidence_path?: string | null;
         signed_date?: string | null;
         status?: 'active' | 'inactive';
+        designation?: SstDesignationInput;
       }
     >({
       query: (body) => ({
         url: '/v1/tenant/sst/responsibilities',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstStandards', 'SstSelfAssessment'],
+    }),
+    replaceSstCommitteeResponsibilities: builder.mutation<
+      { deleted: number; inserted: number },
+      {
+        delete_ids: string[];
+        responsibilities: Array<{
+          standard_code?: string | null;
+          audience: 'manager' | 'copasst' | 'convivencia';
+          user_id?: string | null;
+          employee_id?: string | null;
+          position_id?: string | null;
+          responsibility: string;
+          signed_date?: string | null;
+        }>;
+      }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/responsibilities/replace-committees',
         method: 'POST',
         body,
       }),
@@ -5217,6 +7607,8 @@ export const tenantApi = createApi({
           evidence_path: string | null;
           signed_date: string | null;
           status: 'active' | 'inactive';
+          designation: SstDesignationInput;
+          retirement: SstRetirementInput;
         }>;
       }
     >({
@@ -5301,6 +7693,25 @@ export const tenantApi = createApi({
       query: () => '/v1/tenant/sst/policies/current',
       providesTags: ['SstPolicies'],
     }),
+    publishSstPolicy: builder.mutation<
+      {
+        publication: SstPolicyPublication;
+        version: string;
+        published_at: string;
+      },
+      {
+        payload: Record<string, unknown>;
+        summary?: string | null;
+        status?: 'draft' | 'in_progress' | 'complete' | 'verified';
+      }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/policies/publish',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstPolicies', 'StandardWorkspace'],
+    }),
     acknowledgeSstPolicy: builder.mutation<
       { acknowledged_at: string; policy_version: string },
       void
@@ -5318,6 +7729,71 @@ export const tenantApi = createApi({
     >({
       query: () => '/v1/tenant/sst/policies/acknowledgements',
       providesTags: ['SstPolicies'],
+    }),
+    getSstAccountability: builder.query<
+      SstAccountability,
+      { year: number }
+    >({
+      query: ({ year }) => ({
+        url: '/v1/tenant/sst/accountability',
+        params: { year },
+      }),
+      providesTags: ['SstAccountability'],
+    }),
+    getSstCases: builder.query<
+      SstCaseListResponse,
+      SstCaseFilters | void
+    >({
+      query: (filters) => ({
+        url: '/v1/tenant/sst/cases',
+        params: filters ?? undefined,
+      }),
+      providesTags: ['SstCases'],
+    }),
+    getSstCase: builder.query<SstCaseDetail, string>({
+      query: (id) => `/v1/tenant/sst/cases/${id}`,
+      providesTags: ['SstCases'],
+    }),
+    createSstCase: builder.mutation<SstCaseDetail, CreateSstCaseInput>({
+      query: (body) => ({
+        url: '/v1/tenant/sst/cases',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstCases', 'SstAccountability', 'Notifications'],
+    }),
+    updateSstCase: builder.mutation<
+      SstCaseDetail,
+      { id: string; body: UpdateSstCaseInput }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/sst/cases/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['SstCases', 'SstAccountability', 'Notifications'],
+    }),
+    transferSstCase: builder.mutation<
+      SstCaseDetail,
+      { id: string; body: TransferSstCaseInput }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/sst/cases/${id}/transfers`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstCases', 'SstAccountability', 'Notifications'],
+    }),
+    commentSstCase: builder.mutation<
+      SstCaseDetail,
+      { id: string; body: { body: string } }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/sst/cases/${id}/comments`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstCases', 'Notifications'],
     }),
     getSstMonthlyHours: builder.query<
       SstMonthlyWorkHours,
@@ -5377,7 +7853,11 @@ export const tenantApi = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['SstManagement', 'SstSelfAssessment'],
+      invalidatesTags: [
+        'SstManagement',
+        'SstSelfAssessment',
+        'SstCampaign',
+      ],
     }),
     updateSstManagementRecord: builder.mutation<
       { id: string },
@@ -5407,14 +7887,22 @@ export const tenantApi = createApi({
         method: 'PATCH',
         body,
       }),
-      invalidatesTags: ['SstManagement', 'SstSelfAssessment'],
+      invalidatesTags: [
+        'SstManagement',
+        'SstSelfAssessment',
+        'SstCampaign',
+      ],
     }),
     deleteSstManagementRecord: builder.mutation<{ ok: boolean }, string>({
       query: (id) => ({
         url: `/v1/tenant/sst/management-records/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['SstManagement', 'SstSelfAssessment'],
+      invalidatesTags: [
+        'SstManagement',
+        'SstSelfAssessment',
+        'SstCampaign',
+      ],
     }),
     getSstEquipment: builder.query<
       { items: SstEquipment[] },
@@ -5431,6 +7919,61 @@ export const tenantApi = createApi({
       }),
       providesTags: ['SstEquipment'],
     }),
+    getSstEquipmentItems: builder.query<
+      { items: SstEquipmentItem[] },
+      string
+    >({
+      query: (equipmentId) => ({
+        url: `/v1/tenant/sst/equipment/${equipmentId}/items`,
+      }),
+      providesTags: ['SstEquipment'],
+    }),
+    createSstEquipmentItem: builder.mutation<
+      { id: string },
+      { equipmentId: string; body: CreateSstEquipmentItemInput }
+    >({
+      query: ({ equipmentId, body }) => ({
+        url: `/v1/tenant/sst/equipment/${equipmentId}/items`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstEquipment'],
+    }),
+    updateSstEquipmentItem: builder.mutation<
+      { id: string },
+      {
+        equipmentId: string;
+        itemId: string;
+        body: Partial<CreateSstEquipmentItemInput>;
+      }
+    >({
+      query: ({ equipmentId, itemId, body }) => ({
+        url: `/v1/tenant/sst/equipment/${equipmentId}/items/${itemId}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['SstEquipment'],
+    }),
+    deleteSstEquipmentItem: builder.mutation<
+      { ok: boolean },
+      { equipmentId: string; itemId: string }
+    >({
+      query: ({ equipmentId, itemId }) => ({
+        url: `/v1/tenant/sst/equipment/${equipmentId}/items/${itemId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['SstEquipment'],
+    }),
+    getSstEquipmentExpirations: builder.query<
+      { items: SstEquipmentExpiration[] },
+      SstEquipmentExpirationsQuery | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/equipment/expirations',
+        params: args ?? {},
+      }),
+      providesTags: ['SstEquipment'],
+    }),
     createSstEquipment: builder.mutation<
       { id: string },
       CreateSstEquipmentInput
@@ -5440,7 +7983,7 @@ export const tenantApi = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['SstEquipment', 'SstSelfAssessment'],
+      invalidatesTags: ['SstEquipment', 'SstSelfAssessment', 'SstCampaign'],
     }),
     updateSstEquipment: builder.mutation<
       { id: string },
@@ -5451,7 +7994,7 @@ export const tenantApi = createApi({
         method: 'PATCH',
         body,
       }),
-      invalidatesTags: ['SstEquipment', 'SstSelfAssessment'],
+      invalidatesTags: ['SstEquipment', 'SstSelfAssessment', 'SstCampaign'],
     }),
     getSstEquipmentEvents: builder.query<
       { items: SstEquipmentEvent[] },
@@ -5476,7 +8019,7 @@ export const tenantApi = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['SstEquipment', 'SstSelfAssessment'],
+      invalidatesTags: ['SstEquipment', 'SstSelfAssessment', 'SstCampaign'],
     }),
     deleteSstEquipmentEvent: builder.mutation<
       { ok: boolean },
@@ -5486,7 +8029,7 @@ export const tenantApi = createApi({
         url: `/v1/tenant/sst/equipment/${equipmentId}/events/${eventId}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['SstEquipment', 'SstSelfAssessment'],
+      invalidatesTags: ['SstEquipment', 'SstSelfAssessment', 'SstCampaign'],
     }),
     getSstEconomicActivities: builder.query<
       {
@@ -5539,6 +8082,17 @@ export const tenantApi = createApi({
       query: ({ siteId, body }) => ({
         url: `/v1/tenant/sst/economic-activity/sites/${siteId}`,
         method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['EconomicActivity', 'SstSelfAssessment', 'SstStandards'],
+    }),
+    applySstActivityProfile: builder.mutation<
+      ApplySstActivityProfileResponse,
+      { site_id?: string | null }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/economic-activity/apply-profile',
+        method: 'POST',
         body,
       }),
       invalidatesTags: ['EconomicActivity', 'SstSelfAssessment', 'SstStandards'],
@@ -5678,11 +8232,74 @@ export const tenantApi = createApi({
     }),
     uploadCommitteeAct: builder.mutation<
       Committee,
-      { id: string; body: { file_path: string; file_name?: string | null } }
+      { id: string; body: { file_path: string; file_name?: string | null; act_id?: string } }
     >({
       query: ({ id, body }) => ({
         url: `/v1/tenant/committees/${id}/act`,
         method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Committees', 'ComplianceConvivencia'],
+    }),
+    createCommitteeMeeting: builder.mutation<
+      Committee,
+      { id: string; body: CreateCommitteeMeetingInput }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/committees/${id}/meetings`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Committees', 'ComplianceConvivencia'],
+    }),
+    updateCommitteeMeeting: builder.mutation<
+      Committee,
+      { id: string; meetingId: string; body: UpdateCommitteeMeetingInput }
+    >({
+      query: ({ id, meetingId, body }) => ({
+        url: `/v1/tenant/committees/${id}/meetings/${meetingId}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Committees', 'ComplianceConvivencia'],
+    }),
+    createCommitteeTraining: builder.mutation<
+      Committee,
+      { id: string; body: CreateCommitteeTrainingInput }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/committees/${id}/trainings`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Committees'],
+    }),
+    createCommitteeInspection: builder.mutation<
+      Committee,
+      { id: string; body: CreateCommitteeInspectionInput }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/committees/${id}/inspections`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Committees'],
+    }),
+    updateCommitteeInspection: builder.mutation<
+      Committee,
+      {
+        id: string;
+        inspectionId: string;
+        body: {
+          status?: 'open' | 'closed';
+          follow_up_date?: string | null;
+          recommendations?: string | null;
+        };
+      }
+    >({
+      query: ({ id, inspectionId, body }) => ({
+        url: `/v1/tenant/committees/${id}/inspections/${inspectionId}`,
+        method: 'PATCH',
         body,
       }),
       invalidatesTags: ['Committees'],
@@ -5708,6 +8325,43 @@ export const tenantApi = createApi({
     getMyAffiliations: builder.query<{ items: MyAffiliation[] }, void>({
       query: () => ({ url: '/v1/tenant/affiliations/me' }),
       providesTags: ['Affiliations'],
+    }),
+    getCompanyArlContracts: builder.query<
+      CompanyArlContractsResponse,
+      void
+    >({
+      query: () => '/v1/tenant/affiliations/company-arl',
+      providesTags: ['Affiliations'],
+    }),
+    assignCompanyArlContract: builder.mutation<
+      { id: string },
+      AssignCompanyArlContractInput
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/affiliations/company-arl',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Affiliations', 'SstCampaign', 'Compliance'],
+    }),
+    assignAffiliation: builder.mutation<
+      { id: string },
+      {
+        employee_id: string;
+        entity_type?: 'eps' | 'arl' | 'pension' | 'compensation_fund';
+        entity_name: string;
+        affiliation_number?: string | null;
+        start_date?: string;
+        document_path?: string | null;
+        notes?: string | null;
+      }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/affiliations',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Affiliations', 'Compliance', 'SstCampaign'],
     }),
     updateAffiliation: builder.mutation<
       { id: string },
@@ -5868,6 +8522,103 @@ export const tenantApi = createApi({
     >({
       query: () => ({ url: '/v1/tenant/induction/my-certificates' }),
       providesTags: ['Induction'],
+    }),
+    getSstCourseRoster: builder.query<
+      SstCourseRosterResponse,
+      { year?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/courses',
+        params: args ?? {},
+      }),
+      providesTags: ['SstCourses'],
+    }),
+    getMySstCourses: builder.query<
+      SstCourseRosterResponse,
+      { year?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/courses/mine',
+        params: args ?? {},
+      }),
+      providesTags: ['SstCourses'],
+    }),
+    registerSstCourseEvidence: builder.mutation<
+      { id: string },
+      SstCourseEvidenceInput
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/courses/evidence',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstCourses'],
+    }),
+    registerMySstCourseEvidence: builder.mutation<
+      { id: string },
+      Omit<SstCourseEvidenceInput, 'employee_id'>
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/courses/mine/evidence',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstCourses'],
+    }),
+    reviewSstCourseEvidence: builder.mutation<
+      { id: string; status: SstCourseStatus },
+      { id: string } & SstCourseReviewInput
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/v1/tenant/sst/courses/${id}/review`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstCourses'],
+    }),
+    getSstCampaign: builder.query<
+      SstCampaignResponse,
+      { year?: number; month?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/campaign',
+        params: args ?? {},
+      }),
+      providesTags: ['SstCampaign'],
+    }),
+    completeSstMission: builder.mutation<
+      { id: string; status: string },
+      {
+        id: string;
+        year?: number;
+        month?: number;
+        notes?: string | null;
+        evidence_path?: string | null;
+        evidence_name?: string | null;
+        checklist?: Array<{
+          key: string;
+          label: string;
+          completed: boolean;
+        }>;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/v1/tenant/sst/campaign/missions/${id}/complete`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstCampaign'],
+    }),
+    skipSstMission: builder.mutation<
+      { id: string; status: string },
+      { id: string; reason?: string | null }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/v1/tenant/sst/campaign/missions/${id}/skip`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstCampaign'],
     }),
     getSstCommunicationChannels: builder.query<
       { items: SstCommunicationChannel[] },
@@ -7318,7 +10069,7 @@ export const tenantApi = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['RiskMatrix', 'Profesiograms'],
+      invalidatesTags: ['RiskMatrix', 'Profesiograms', 'StandardWorkspace'],
     }),
     updateRiskAssessment: builder.mutation<
       SstRiskAssessment,
@@ -7329,14 +10080,14 @@ export const tenantApi = createApi({
         method: 'PATCH',
         body,
       }),
-      invalidatesTags: ['RiskMatrix', 'Profesiograms'],
+      invalidatesTags: ['RiskMatrix', 'Profesiograms', 'StandardWorkspace'],
     }),
     deleteRiskAssessment: builder.mutation<{ ok: boolean }, string>({
       query: (id) => ({
         url: `/v1/tenant/sst/risk-assessments/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['RiskMatrix', 'Profesiograms'],
+      invalidatesTags: ['RiskMatrix', 'Profesiograms', 'StandardWorkspace'],
     }),
     getRiskControls: builder.query<
       { items: SstRiskControl[] },
@@ -7345,6 +10096,136 @@ export const tenantApi = createApi({
       query: (assessmentId) =>
         `/v1/tenant/sst/risk-assessments/${assessmentId}/controls`,
       providesTags: ['RiskMatrix'],
+    }),
+    getAllRiskControls: builder.query<
+      { items: SstRiskControlOverview[] },
+      void
+    >({
+      query: () => '/v1/tenant/sst/risk-controls',
+      providesTags: ['RiskMatrix'],
+    }),
+    getSgsstCatalog: builder.query<
+      { components: SgsstComponent[]; services: SgsstComponent[] },
+      void
+    >({
+      query: () => '/v1/tenant/sgsst/catalog',
+      providesTags: ['Sgsst'],
+    }),
+    getSgsstComponent: builder.query<
+      { component: SgsstComponent },
+      string
+    >({
+      query: (code) => `/v1/tenant/sgsst/components/${code}`,
+      providesTags: ['Sgsst'],
+    }),
+    getSgsstRecords: builder.query<
+      { items: SgsstRecord[] },
+      {
+        component: string;
+        section?: string;
+        search?: string;
+        status?: string;
+      }
+    >({
+      query: (params) => ({
+        url: '/v1/tenant/sgsst/records',
+        params,
+      }),
+      providesTags: ['Sgsst'],
+    }),
+    createSgsstRecord: builder.mutation<SgsstRecord, SgsstRecordInput>({
+      query: (body) => ({
+        url: '/v1/tenant/sgsst/records',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Sgsst'],
+    }),
+    updateSgsstRecord: builder.mutation<
+      SgsstRecord,
+      { id: string; body: SgsstRecordUpdateInput }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/sgsst/records/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Sgsst'],
+    }),
+    deleteSgsstRecord: builder.mutation<{ id: string }, string>({
+      query: (id) => ({
+        url: `/v1/tenant/sgsst/records/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Sgsst'],
+    }),
+    syncSgsstComponent: builder.mutation<SgsstSyncResult, string>({
+      query: (code) => ({
+        url: `/v1/tenant/sgsst/components/${code}/sync`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Sgsst'],
+    }),
+    getSgsstCatalogs: builder.query<
+      { items: SgsstCatalogDefinition[] },
+      void
+    >({
+      query: () => '/v1/tenant/sgsst/catalogs',
+      providesTags: ['Sgsst'],
+    }),
+    getSgsstCatalogItems: builder.query<
+      { items: SgsstCatalogItem[] },
+      string
+    >({
+      query: (code) => `/v1/tenant/sgsst/catalogs/${code}/items`,
+      providesTags: ['Sgsst'],
+    }),
+    createSgsstCatalogItem: builder.mutation<
+      SgsstCatalogItem,
+      { code: string; body: SgsstCatalogItemInput }
+    >({
+      query: ({ code, body }) => ({
+        url: `/v1/tenant/sgsst/catalogs/${code}/items`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Sgsst'],
+    }),
+    updateSgsstCatalogItem: builder.mutation<
+      SgsstCatalogItem,
+      { id: string; body: Partial<SgsstCatalogItemInput> }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/sgsst/catalog-items/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Sgsst'],
+    }),
+    deleteSgsstCatalogItem: builder.mutation<{ id: string }, string>({
+      query: (id) => ({
+        url: `/v1/tenant/sgsst/catalog-items/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Sgsst'],
+    }),
+    getSgsstComponentSettings: builder.query<
+      { items: SgsstComponentSetting[] },
+      void
+    >({
+      query: () => '/v1/tenant/sgsst/settings/components',
+      providesTags: ['Sgsst'],
+    }),
+    updateSgsstComponentSetting: builder.mutation<
+      { component_code: string; is_active: boolean },
+      { code: string; is_active: boolean }
+    >({
+      query: ({ code, is_active }) => ({
+        url: `/v1/tenant/sgsst/settings/components/${code}`,
+        method: 'PATCH',
+        body: { is_active },
+      }),
+      invalidatesTags: ['Sgsst'],
     }),
     createRiskControl: builder.mutation<
       { id: string },
@@ -7355,7 +10236,7 @@ export const tenantApi = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['RiskMatrix'],
+      invalidatesTags: ['RiskMatrix', 'StandardWorkspace'],
     }),
     updateRiskControl: builder.mutation<
       { id: string },
@@ -7366,7 +10247,7 @@ export const tenantApi = createApi({
         method: 'PATCH',
         body,
       }),
-      invalidatesTags: ['RiskMatrix'],
+      invalidatesTags: ['RiskMatrix', 'StandardWorkspace'],
     }),
     getProfesiograms: builder.query<
       SstProfesiogramOverview,
@@ -7407,6 +10288,33 @@ export const tenantApi = createApi({
       }),
       providesTags: ['EppOverview'],
     }),
+    getEppReturnContext: builder.query<EppReturnContext, string>({
+      query: (employeeId) =>
+        `/v1/tenant/sst/epp/returns/context/${employeeId}`,
+      providesTags: ['EppReturns', 'EppOverview'],
+    }),
+    registerEppReturn: builder.mutation<
+      { id: string },
+      RegisterEppReturnInput
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/epp/returns',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['EppReturns', 'EppOverview', 'EppDeliveries'],
+    }),
+    issueSstClearance: builder.mutation<
+      SstClearanceResponse,
+      { employeeId: string; observations?: string | null }
+    >({
+      query: ({ employeeId, ...body }) => ({
+        url: `/v1/tenant/sst/epp/returns/clearance/${employeeId}`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['EppReturns'],
+    }),
     createEppCatalogItem: builder.mutation<
       { id: string },
       CreateEppCatalogInput
@@ -7417,6 +10325,17 @@ export const tenantApi = createApi({
         body,
       }),
       invalidatesTags: ['EppOverview'],
+    }),
+    setEppCatalogReturnable: builder.mutation<
+      { id: string; is_returnable: boolean },
+      { eppId: string; is_returnable: boolean }
+    >({
+      query: ({ eppId, is_returnable }) => ({
+        url: `/v1/tenant/sst/epp/catalog/${eppId}/returnable`,
+        method: 'PATCH',
+        body: { is_returnable },
+      }),
+      invalidatesTags: ['EppOverview', 'EppReturns'],
     }),
     upsertEppMatrix: builder.mutation<{ id: string }, UpsertEppMatrixInput>({
       query: (body) => ({
@@ -7575,6 +10494,17 @@ export const tenantApi = createApi({
       }),
       providesTags: ['EppDeliveries'],
     }),
+    getMyEppDeliveries: builder.query<{ items: EppMyDelivery[] }, void>({
+      query: () => '/v1/tenant/sst/epp/my-deliveries',
+      providesTags: ['EppDeliveries'],
+    }),
+    acceptEppDelivery: builder.mutation<EppDeliveryReceipt, string>({
+      query: (id) => ({
+        url: `/v1/tenant/sst/epp/deliveries/${id}/accept`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['EppDeliveries', 'EppOverview'],
+    }),
     getEppReceipt: builder.query<EppDeliveryReceipt, string>({
       query: (deliveryId) =>
         `/v1/tenant/sst/epp/deliveries/${deliveryId}/receipt`,
@@ -7589,6 +10519,42 @@ export const tenantApi = createApi({
         params: args ?? undefined,
       }),
       providesTags: ['EmergencyPlan'],
+    }),
+    getEmergencyContacts: builder.query<
+      { items: EmergencyContact[] },
+      void
+    >({
+      query: () => '/v1/tenant/sst/emergency/contacts',
+      providesTags: ['EmergencyPlan'],
+    }),
+    createEmergencyContact: builder.mutation<
+      { id: string },
+      CreateEmergencyContactInput
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/emergency/contacts',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['EmergencyPlan'],
+    }),
+    updateEmergencyContact: builder.mutation<
+      { id: string },
+      { id: string; body: Partial<CreateEmergencyContactInput> }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/sst/emergency/contacts/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['EmergencyPlan'],
+    }),
+    deleteEmergencyContact: builder.mutation<{ id: string }, string>({
+      query: (id) => ({
+        url: `/v1/tenant/sst/emergency/contacts/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['EmergencyPlan'],
     }),
     createEmergencyPlan: builder.mutation<
       { id: string },
@@ -7731,6 +10697,382 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: ['EmergencyPlan'],
     }),
+    getComplianceSummary: builder.query<
+      ComplianceSummaryResponse,
+      { year?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/compliance/summary',
+        params: args ?? {},
+      }),
+      providesTags: ['ComplianceAnnual'],
+    }),
+    getComplianceInstances: builder.query<
+      ComplianceListResponse,
+      {
+        year?: number;
+        area?: ComplianceArea;
+        status?: ComplianceEffectiveStatus;
+        responsible_user_id?: string;
+        site_id?: string;
+        search?: string;
+        from?: string;
+        to?: string;
+        limit?: number;
+      } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/compliance/instances',
+        params: args ?? {},
+      }),
+      providesTags: ['ComplianceAnnual'],
+    }),
+    getComplianceInstance: builder.query<
+      ComplianceInstanceDetailResponse,
+      string
+    >({
+      query: (id) => `/v1/tenant/compliance/instances/${id}`,
+      providesTags: ['ComplianceAnnual'],
+    }),
+    createComplianceInstance: builder.mutation<
+      ComplianceInstanceDetailResponse,
+      CreateComplianceInstanceInput
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/compliance/instances',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['ComplianceAnnual', 'Notifications'],
+    }),
+    deleteComplianceInstance: builder.mutation<{ ok: boolean }, string>({
+      query: (id) => ({
+        url: `/v1/tenant/compliance/instances/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['ComplianceAnnual', 'Notifications'],
+    }),
+    updateComplianceInstance: builder.mutation<
+      ComplianceInstanceDetailResponse,
+      { id: string; body: UpdateComplianceInstanceInput }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/compliance/instances/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: [
+        'ComplianceAnnual',
+        'Notifications',
+        'SstManagement',
+        'SstSelfAssessment',
+      ],
+    }),
+    addComplianceEvidence: builder.mutation<
+      ComplianceInstanceDetailResponse,
+      { id: string; body: ComplianceEvidenceInput }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/compliance/instances/${id}/evidence`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['ComplianceAnnual'],
+    }),
+    addComplianceComment: builder.mutation<
+      ComplianceInstanceDetailResponse,
+      { id: string; body: { body: string } }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/compliance/instances/${id}/comments`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['ComplianceAnnual'],
+    }),
+    getComplianceYearClose: builder.query<
+      ComplianceYearCloseResponse,
+      { year?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/compliance/year-close',
+        params: args ?? {},
+      }),
+      providesTags: ['ComplianceAnnual'],
+    }),
+    closeComplianceYear: builder.mutation<
+      ComplianceCloseResponse,
+      { year: number; body: ComplianceCloseInput }
+    >({
+      query: ({ year, body }) => ({
+        url: `/v1/tenant/compliance/years/${year}/close`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['ComplianceAnnual', 'Notifications'],
+    }),
+    getComplianceMy: builder.query<
+      ComplianceListResponse,
+      { year?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/compliance/my',
+        params: args ?? {},
+      }),
+      providesTags: ['ComplianceAnnual'],
+    }),
+    getConvivenciaOverview: builder.query<
+      ConvivenciaOverviewResponse,
+      { year?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/compliance/convivencia/overview',
+        params: args ?? {},
+      }),
+      providesTags: ['ComplianceConvivencia'],
+    }),
+    createConvivenciaCase: builder.mutation<
+      ConvivenciaCase,
+      {
+        case_type: 'acoso_laboral' | 'conflicto' | 'otro';
+        description: string;
+        opened_at?: string;
+      }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/compliance/convivencia/cases',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['ComplianceConvivencia'],
+    }),
+    updateConvivenciaCase: builder.mutation<
+      ConvivenciaCase,
+      {
+        id: string;
+        body: {
+          status?: 'open' | 'in_followup' | 'closed';
+          description?: string;
+          assigned_to?: string | null;
+        };
+      }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/compliance/convivencia/cases/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['ComplianceConvivencia'],
+    }),
+    createSexualHarassmentReport: builder.mutation<
+      {
+        report_code: string;
+        status: string;
+        created_at: string;
+        message: string;
+      },
+      { description: string; contact_preference?: string | null }
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/compliance/convivencia/sexual-harassment-report',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['ComplianceConvivencia', 'Notifications'],
+    }),
+    updateSexualHarassmentReport: builder.mutation<
+      {
+        id: string;
+        report_code: string;
+        status: string;
+        created_at: string;
+        updated_at: string;
+      },
+      { id: string; body: { status: 'received' | 'in_review' | 'closed' } }
+    >({
+      query: ({ id, body }) => ({
+        url: `/v1/tenant/compliance/convivencia/sexual-harassment-reports/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['ComplianceConvivencia'],
+    }),
+    getPesvOverview: builder.query<PesvOverviewResponse, { year?: number } | void>({
+      query: (args) => ({ url: '/v1/tenant/pesv/overview', params: args ?? {} }),
+      providesTags: ['Pesv'],
+    }),
+    getPesvPlan: builder.query<PesvPlanResponse, { year?: number } | void>({
+      query: (args) => ({ url: '/v1/tenant/pesv/plan', params: args ?? {} }),
+      providesTags: ['Pesv'],
+    }),
+    savePesvPlan: builder.mutation<PesvPlan, { year: number } & Record<string, unknown>>({
+      query: (body) => ({ url: '/v1/tenant/pesv/plan', method: 'PUT', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual', 'SstManagement', 'SstSelfAssessment'],
+    }),
+    createPesvActivity: builder.mutation<PesvPlanActivity, Record<string, unknown>>({
+      query: (body) => ({ url: '/v1/tenant/pesv/plan/activities', method: 'POST', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual', 'SstManagement', 'SstSelfAssessment'],
+    }),
+    updatePesvActivity: builder.mutation<PesvPlanActivity, { id: string; body: Record<string, unknown> }>({
+      query: ({ id, body }) => ({ url: `/v1/tenant/pesv/plan/activities/${id}`, method: 'PATCH', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual', 'SstManagement', 'SstSelfAssessment'],
+    }),
+    deletePesvActivity: builder.mutation<{ ok: boolean }, string>({
+      query: (id) => ({ url: `/v1/tenant/pesv/plan/activities/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual', 'SstManagement', 'SstSelfAssessment'],
+    }),
+    getPesvDrivers: builder.query<{ items: PesvDriver[] }, void>({
+      query: () => '/v1/tenant/pesv/drivers',
+      providesTags: ['Pesv'],
+    }),
+    createPesvDriver: builder.mutation<PesvDriver, Record<string, unknown>>({
+      query: (body) => ({ url: '/v1/tenant/pesv/drivers', method: 'POST', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    updatePesvDriver: builder.mutation<PesvDriver, { id: string; body: Record<string, unknown> }>({
+      query: ({ id, body }) => ({ url: `/v1/tenant/pesv/drivers/${id}`, method: 'PATCH', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    deletePesvDriver: builder.mutation<{ ok: boolean }, string>({
+      query: (id) => ({ url: `/v1/tenant/pesv/drivers/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    getPesvVehicles: builder.query<{ items: PesvVehicle[] }, void>({
+      query: () => '/v1/tenant/pesv/vehicles',
+      providesTags: ['Pesv'],
+    }),
+    createPesvVehicle: builder.mutation<PesvVehicle, Record<string, unknown>>({
+      query: (body) => ({ url: '/v1/tenant/pesv/vehicles', method: 'POST', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    updatePesvVehicle: builder.mutation<PesvVehicle, { id: string; body: Record<string, unknown> }>({
+      query: ({ id, body }) => ({ url: `/v1/tenant/pesv/vehicles/${id}`, method: 'PATCH', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    deletePesvVehicle: builder.mutation<{ ok: boolean }, string>({
+      query: (id) => ({ url: `/v1/tenant/pesv/vehicles/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    getPesvVehicleDocuments: builder.query<{ items: PesvVehicleDocument[] }, void>({
+      query: () => '/v1/tenant/pesv/vehicle-documents',
+      providesTags: ['Pesv'],
+    }),
+    createPesvVehicleDocument: builder.mutation<PesvVehicleDocument, Record<string, unknown>>({
+      query: (body) => ({ url: '/v1/tenant/pesv/vehicle-documents', method: 'POST', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    updatePesvVehicleDocument: builder.mutation<PesvVehicleDocument, { id: string; body: Record<string, unknown> }>({
+      query: ({ id, body }) => ({ url: `/v1/tenant/pesv/vehicle-documents/${id}`, method: 'PATCH', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    deletePesvVehicleDocument: builder.mutation<{ ok: boolean }, string>({
+      query: (id) => ({ url: `/v1/tenant/pesv/vehicle-documents/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    getPesvMaintenance: builder.query<{ items: PesvMaintenance[] }, void>({
+      query: () => '/v1/tenant/pesv/maintenance',
+      providesTags: ['Pesv'],
+    }),
+    createPesvMaintenance: builder.mutation<PesvMaintenance, Record<string, unknown>>({
+      query: (body) => ({ url: '/v1/tenant/pesv/maintenance', method: 'POST', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    updatePesvMaintenance: builder.mutation<PesvMaintenance, { id: string; body: Record<string, unknown> }>({
+      query: ({ id, body }) => ({ url: `/v1/tenant/pesv/maintenance/${id}`, method: 'PATCH', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    deletePesvMaintenance: builder.mutation<{ ok: boolean }, string>({
+      query: (id) => ({ url: `/v1/tenant/pesv/maintenance/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    getPesvInspections: builder.query<{ items: PesvInspection[] }, void>({
+      query: () => '/v1/tenant/pesv/inspections',
+      providesTags: ['Pesv'],
+    }),
+    createPesvInspection: builder.mutation<PesvInspection, Record<string, unknown>>({
+      query: (body) => ({ url: '/v1/tenant/pesv/inspections', method: 'POST', body }),
+      invalidatesTags: ['Pesv'],
+    }),
+    updatePesvInspection: builder.mutation<PesvInspection, { id: string; body: Record<string, unknown> }>({
+      query: ({ id, body }) => ({ url: `/v1/tenant/pesv/inspections/${id}`, method: 'PATCH', body }),
+      invalidatesTags: ['Pesv'],
+    }),
+    deletePesvInspection: builder.mutation<{ ok: boolean }, string>({
+      query: (id) => ({ url: `/v1/tenant/pesv/inspections/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Pesv'],
+    }),
+    getPesvRoutes: builder.query<{ items: PesvRoute[] }, void>({
+      query: () => '/v1/tenant/pesv/routes',
+      providesTags: ['Pesv'],
+    }),
+    createPesvRoute: builder.mutation<PesvRoute, Record<string, unknown>>({
+      query: (body) => ({ url: '/v1/tenant/pesv/routes', method: 'POST', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    updatePesvRoute: builder.mutation<PesvRoute, { id: string; body: Record<string, unknown> }>({
+      query: ({ id, body }) => ({ url: `/v1/tenant/pesv/routes/${id}`, method: 'PATCH', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    deletePesvRoute: builder.mutation<{ ok: boolean }, string>({
+      query: (id) => ({ url: `/v1/tenant/pesv/routes/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    createPesvRouteAssignment: builder.mutation<PesvRouteAssignment, { routeId: string; body: Record<string, unknown> }>({
+      query: ({ routeId, body }) => ({ url: `/v1/tenant/pesv/routes/${routeId}/assignments`, method: 'POST', body }),
+      invalidatesTags: ['Pesv'],
+    }),
+    deletePesvRouteAssignment: builder.mutation<{ ok: boolean }, string>({
+      query: (id) => ({ url: `/v1/tenant/pesv/route-assignments/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Pesv'],
+    }),
+    getPesvTrips: builder.query<{ items: PesvTrip[] }, void>({
+      query: () => '/v1/tenant/pesv/trips',
+      providesTags: ['Pesv'],
+    }),
+    createPesvTrip: builder.mutation<PesvTrip, Record<string, unknown>>({
+      query: (body) => ({ url: '/v1/tenant/pesv/trips', method: 'POST', body }),
+      invalidatesTags: ['Pesv'],
+    }),
+    updatePesvTrip: builder.mutation<PesvTrip, { id: string; body: Record<string, unknown> }>({
+      query: ({ id, body }) => ({ url: `/v1/tenant/pesv/trips/${id}`, method: 'PATCH', body }),
+      invalidatesTags: ['Pesv'],
+    }),
+    deletePesvTrip: builder.mutation<{ ok: boolean }, string>({
+      query: (id) => ({ url: `/v1/tenant/pesv/trips/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Pesv'],
+    }),
+    getPesvTrainings: builder.query<{ items: PesvTraining[] }, void>({
+      query: () => '/v1/tenant/pesv/trainings',
+      providesTags: ['Pesv'],
+    }),
+    createPesvTraining: builder.mutation<PesvTraining, Record<string, unknown>>({
+      query: (body) => ({ url: '/v1/tenant/pesv/trainings', method: 'POST', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    updatePesvTraining: builder.mutation<PesvTraining, { id: string; body: Record<string, unknown> }>({
+      query: ({ id, body }) => ({ url: `/v1/tenant/pesv/trainings/${id}`, method: 'PATCH', body }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    deletePesvTraining: builder.mutation<{ ok: boolean }, string>({
+      query: (id) => ({ url: `/v1/tenant/pesv/trainings/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Pesv', 'ComplianceAnnual'],
+    }),
+    getPesvIncidents: builder.query<{ items: PesvIncident[] }, void>({
+      query: () => '/v1/tenant/pesv/road-incidents',
+      providesTags: ['Pesv'],
+    }),
+    createPesvIncident: builder.mutation<PesvIncident, Record<string, unknown>>({
+      query: (body) => ({ url: '/v1/tenant/pesv/road-incidents', method: 'POST', body }),
+      invalidatesTags: ['Pesv'],
+    }),
+    updatePesvIncident: builder.mutation<PesvIncident, { id: string; body: Record<string, unknown> }>({
+      query: ({ id, body }) => ({ url: `/v1/tenant/pesv/road-incidents/${id}`, method: 'PATCH', body }),
+      invalidatesTags: ['Pesv'],
+    }),
+    deletePesvIncident: builder.mutation<{ ok: boolean }, string>({
+      query: (id) => ({ url: `/v1/tenant/pesv/road-incidents/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Pesv'],
+    }),
     createUploadUrl: builder.mutation<SignedUploadUrl, CreateUploadUrlInput>({
       query: (body) => ({
         url: '/v1/tenant/storage/upload-url',
@@ -7760,10 +11102,13 @@ export const {
   useUpdateTenantSiteMutation,
   useGetTenantUsersQuery,
   useCreateTenantUserMutation,
+  useGetEmoPeopleQuery,
   useGetEmoExamsQuery,
   useCreateEmoExamMutation,
+  useNotifyUpcomingEmoExamsMutation,
   useUpdateEmoExamMutation,
   useGetEmoRecommendationsQuery,
+  useGetMedicalAccessLogQuery,
   useCreateEmoRecommendationMutation,
   useUpdateEmoRecommendationMutation,
   useGetRelocationsQuery,
@@ -7787,16 +11132,24 @@ export const {
   useCloseHygieneAlertMutation,
   useGetHygieneDashboardQuery,
   useGetSstSelfAssessmentQuery,
+  useGetSstEcosystemOverviewQuery,
+  useListSstEcosystemStandardsQuery,
+  useGetSstEcosystemStandardQuery,
+  useSaveSstEcosystemDesignMutation,
+  usePublishSstEcosystemCycleMutation,
+  useCloseSstEcosystemCycleMutation,
   useGetSstEconomicActivitiesQuery,
   useGetSstEconomicActivityQuery,
   useUpdateSstEconomicActivityMutation,
   useUpdateSstSiteEconomicActivityMutation,
+  useApplySstActivityProfileMutation,
   useGetSstEconomicActivityPreviewQuery,
   useGetSstCriticalActivitiesQuery,
   useGetSstHighRiskCandidatesQuery,
   useCreateSstCriticalActivityMutation,
   useDeleteSstCriticalActivityMutation,
   useUpdateSstSelfAssessmentItemMutation,
+  useUpdateSstSelfAssessmentPopulationMutation,
   useRecalculateSstSelfAssessmentMutation,
   useFinalizeSstSelfAssessmentMutation,
   useGetSstStandardEvidenceQuery,
@@ -7815,6 +11168,7 @@ export const {
   useCreateSstResponsibilityMutation,
   useUpdateSstResponsibilityMutation,
   useDeleteSstResponsibilityMutation,
+  useReplaceSstCommitteeResponsibilitiesMutation,
   useGetSstMatricesQuery,
   useGetSstMatrixSourcesQuery,
   usePreviewSstMatrixMutation,
@@ -7823,7 +11177,15 @@ export const {
   useUpdateSstMatrixMutation,
   useDeleteSstMatrixMutation,
   useGetSstPolicyStateQuery,
+  usePublishSstPolicyMutation,
   useAcknowledgeSstPolicyMutation,
+  useGetSstAccountabilityQuery,
+  useGetSstCasesQuery,
+  useGetSstCaseQuery,
+  useCreateSstCaseMutation,
+  useUpdateSstCaseMutation,
+  useTransferSstCaseMutation,
+  useCommentSstCaseMutation,
   useGetSstPolicyAcknowledgementsQuery,
   useGetSstMonthlyHoursQuery,
   useGetSstYearHoursQuery,
@@ -7834,6 +11196,11 @@ export const {
   useGetSstEquipmentQuery,
   useCreateSstEquipmentMutation,
   useUpdateSstEquipmentMutation,
+  useGetSstEquipmentItemsQuery,
+  useCreateSstEquipmentItemMutation,
+  useUpdateSstEquipmentItemMutation,
+  useDeleteSstEquipmentItemMutation,
+  useGetSstEquipmentExpirationsQuery,
   useGetSstEquipmentEventsQuery,
   useCreateSstEquipmentEventMutation,
   useDeleteSstEquipmentEventMutation,
@@ -7847,9 +11214,16 @@ export const {
   useCloseCommitteeVotingMutation,
   useConformCommitteeMutation,
   useUploadCommitteeActMutation,
+  useCreateCommitteeMeetingMutation,
+  useUpdateCommitteeMeetingMutation,
+  useCreateCommitteeTrainingMutation,
+  useCreateCommitteeInspectionMutation,
+  useUpdateCommitteeInspectionMutation,
   useNotifyCommitteeMutation,
   useGetAffiliationsQuery,
   useGetMyAffiliationsQuery,
+  useGetCompanyArlContractsQuery,
+  useAssignCompanyArlContractMutation,
   useGetInductionCoursesQuery,
   useGetInductionCertificatesQuery,
   useCreateInductionCourseMutation,
@@ -7858,6 +11232,14 @@ export const {
   useGetMyInductionCoursesQuery,
   useSubmitInductionAttemptMutation,
   useGetMyInductionCertificatesQuery,
+  useGetSstCourseRosterQuery,
+  useGetMySstCoursesQuery,
+  useRegisterSstCourseEvidenceMutation,
+  useRegisterMySstCourseEvidenceMutation,
+  useReviewSstCourseEvidenceMutation,
+  useGetSstCampaignQuery,
+  useCompleteSstMissionMutation,
+  useSkipSstMissionMutation,
   useGetSstCommunicationChannelsQuery,
   useCreateSstCommunicationChannelMutation,
   useUpdateSstCommunicationChannelMutation,
@@ -7866,6 +11248,7 @@ export const {
   useCreateSstCommunicationReportMutation,
   useGetSstCommunicationReportsQuery,
   useUpdateSstCommunicationReportMutation,
+  useAssignAffiliationMutation,
   useUpdateAffiliationMutation,
   useTerminateAffiliationMutation,
   useGetComplianceQuery,
@@ -8012,6 +11395,21 @@ export const {
   useUpdateRiskAssessmentMutation,
   useDeleteRiskAssessmentMutation,
   useGetRiskControlsQuery,
+  useGetAllRiskControlsQuery,
+  useGetSgsstCatalogQuery,
+  useGetSgsstComponentQuery,
+  useGetSgsstRecordsQuery,
+  useCreateSgsstRecordMutation,
+  useUpdateSgsstRecordMutation,
+  useDeleteSgsstRecordMutation,
+  useSyncSgsstComponentMutation,
+  useGetSgsstCatalogsQuery,
+  useGetSgsstCatalogItemsQuery,
+  useCreateSgsstCatalogItemMutation,
+  useUpdateSgsstCatalogItemMutation,
+  useDeleteSgsstCatalogItemMutation,
+  useGetSgsstComponentSettingsQuery,
+  useUpdateSgsstComponentSettingMutation,
   useCreateRiskControlMutation,
   useUpdateRiskControlMutation,
   useGetProfesiogramsQuery,
@@ -8019,6 +11417,7 @@ export const {
   useCreateSstParaclinicalMutation,
   useGetEppOverviewQuery,
   useCreateEppCatalogItemMutation,
+  useSetEppCatalogReturnableMutation,
   useUpsertEppMatrixMutation,
   useAdjustEppInventoryMutation,
   useCreateEppSpecialItemMutation,
@@ -8034,8 +11433,17 @@ export const {
   useVerifyEppWorkerAcceptanceMutation,
   useCreateEppDeliveryMutation,
   useGetEppDeliveriesQuery,
+  useGetEppReturnContextQuery,
+  useRegisterEppReturnMutation,
+  useIssueSstClearanceMutation,
+  useGetMyEppDeliveriesQuery,
+  useAcceptEppDeliveryMutation,
   useGetEppReceiptQuery,
   useGetEmergencyOverviewQuery,
+  useGetEmergencyContactsQuery,
+  useCreateEmergencyContactMutation,
+  useUpdateEmergencyContactMutation,
+  useDeleteEmergencyContactMutation,
   useCreateEmergencyPlanMutation,
   useUpdateEmergencyPlanMutation,
   useDeleteEmergencyPlanMutation,
@@ -8050,4 +11458,64 @@ export const {
   useDeleteEmergencyDrillMutation,
   useCreateEmergencyEvidenceMutation,
   useDeleteEmergencyEvidenceMutation,
+  useGetComplianceSummaryQuery,
+  useGetComplianceInstancesQuery,
+  useGetComplianceInstanceQuery,
+  useCreateComplianceInstanceMutation,
+  useDeleteComplianceInstanceMutation,
+  useUpdateComplianceInstanceMutation,
+  useAddComplianceEvidenceMutation,
+  useAddComplianceCommentMutation,
+  useGetComplianceYearCloseQuery,
+  useCloseComplianceYearMutation,
+  useGetComplianceMyQuery,
+  useGetConvivenciaOverviewQuery,
+  useCreateConvivenciaCaseMutation,
+  useUpdateConvivenciaCaseMutation,
+  useCreateSexualHarassmentReportMutation,
+  useUpdateSexualHarassmentReportMutation,
+  useGetPesvOverviewQuery,
+  useGetPesvPlanQuery,
+  useSavePesvPlanMutation,
+  useCreatePesvActivityMutation,
+  useUpdatePesvActivityMutation,
+  useDeletePesvActivityMutation,
+  useGetPesvDriversQuery,
+  useCreatePesvDriverMutation,
+  useUpdatePesvDriverMutation,
+  useDeletePesvDriverMutation,
+  useGetPesvVehiclesQuery,
+  useCreatePesvVehicleMutation,
+  useUpdatePesvVehicleMutation,
+  useDeletePesvVehicleMutation,
+  useGetPesvVehicleDocumentsQuery,
+  useCreatePesvVehicleDocumentMutation,
+  useUpdatePesvVehicleDocumentMutation,
+  useDeletePesvVehicleDocumentMutation,
+  useGetPesvMaintenanceQuery,
+  useCreatePesvMaintenanceMutation,
+  useUpdatePesvMaintenanceMutation,
+  useDeletePesvMaintenanceMutation,
+  useGetPesvInspectionsQuery,
+  useCreatePesvInspectionMutation,
+  useUpdatePesvInspectionMutation,
+  useDeletePesvInspectionMutation,
+  useGetPesvRoutesQuery,
+  useCreatePesvRouteMutation,
+  useUpdatePesvRouteMutation,
+  useDeletePesvRouteMutation,
+  useCreatePesvRouteAssignmentMutation,
+  useDeletePesvRouteAssignmentMutation,
+  useGetPesvTripsQuery,
+  useCreatePesvTripMutation,
+  useUpdatePesvTripMutation,
+  useDeletePesvTripMutation,
+  useGetPesvTrainingsQuery,
+  useCreatePesvTrainingMutation,
+  useUpdatePesvTrainingMutation,
+  useDeletePesvTrainingMutation,
+  useGetPesvIncidentsQuery,
+  useCreatePesvIncidentMutation,
+  useUpdatePesvIncidentMutation,
+  useDeletePesvIncidentMutation,
 } = tenantApi;

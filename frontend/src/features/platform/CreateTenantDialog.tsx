@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
 import { queryErrorMessage } from '../../lib/api';
 import { generatePassword } from '../../lib/password';
@@ -59,6 +59,7 @@ const defaultValues: CreateTenantFormValues = {
     password: '',
   },
   activate: false,
+  enable_pesv: false,
 };
 
 function slugify(value: string): string {
@@ -136,6 +137,7 @@ export function CreateTenantDialog({
           password: values.admin.password,
         },
         activate: values.activate ?? false,
+        enable_pesv: values.enable_pesv ?? false,
       }).unwrap();
 
       reset(defaultValues);
@@ -148,7 +150,7 @@ export function CreateTenantDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Nueva empresa"
       eyebrow="Alta de tenant"
@@ -498,6 +500,21 @@ export function CreateTenantDialog({
         </section>
 
         <section className="form-section">
+          <div className="form-section-heading">
+            <h3>Módulos opcionales</h3>
+            <p>
+              El módulo PESV solo se muestra a las empresas habilitadas. El
+              superadministrador puede activarlo ahora o después desde la lista
+              de empresas.
+            </p>
+          </div>
+          <label className="field field--checkbox">
+            <input type="checkbox" {...register('enable_pesv')} />
+            <span>Habilitar módulo PESV · Plan Estratégico de Seguridad Vial</span>
+          </label>
+        </section>
+
+        <section className="form-section">
           <label className="field field--checkbox">
             <input type="checkbox" {...register('activate')} />
             <span>Activar empresa al crear (sin periodo de prueba)</span>
@@ -513,6 +530,6 @@ export function CreateTenantDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

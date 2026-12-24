@@ -1,17 +1,21 @@
 import type { FastifyPluginAsync } from 'fastify';
 import {
   createEmergencyBrigade,
+  createEmergencyContact,
   createEmergencyDrill,
   createEmergencyEvidence,
   createEmergencyMember,
   createEmergencyPlan,
   deleteEmergencyBrigade,
+  deleteEmergencyContact,
   deleteEmergencyDrill,
   deleteEmergencyEvidence,
   deleteEmergencyMember,
   deleteEmergencyPlan,
   getEmergencyOverview,
+  listEmergencyContacts,
   updateEmergencyBrigade,
+  updateEmergencyContact,
   updateEmergencyDrill,
   updateEmergencyMember,
   updateEmergencyPlan,
@@ -19,6 +23,7 @@ import {
 import {
   emergencyBrigadeMemberSchema,
   emergencyBrigadeSchema,
+  emergencyContactSchema,
   emergencyDrillSchema,
   emergencyEvidenceSchema,
   emergencyOverviewQuerySchema,
@@ -26,6 +31,7 @@ import {
   emergencyPlanSchema,
   updateEmergencyBrigadeMemberSchema,
   updateEmergencyBrigadeSchema,
+  updateEmergencyContactSchema,
   updateEmergencyDrillSchema,
   updateEmergencyPlanSchema,
 } from '../../modules/tenant/emergency/schemas.js';
@@ -264,6 +270,67 @@ const tenantEmergencyRoutes: FastifyPluginAsync = async (app) => {
       const params = emergencyParamsSchema.parse(request.params);
       const ctx = tenantContext(request);
       const result = await deleteEmergencyEvidence(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.get(
+    '/sst/emergency/contacts',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const ctx = tenantContext(request);
+      const result = await listEmergencyContacts(app.db, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        requestId: ctx.requestId,
+      });
+      return reply.send(result);
+    },
+  );
+
+  app.post(
+    '/sst/emergency/contacts',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = emergencyContactSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createEmergencyContact(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        input,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.patch(
+    '/sst/emergency/contacts/:id',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = emergencyParamsSchema.parse(request.params);
+      const input = updateEmergencyContactSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await updateEmergencyContact(
+        app.db,
+        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        params.id,
+        input,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.delete(
+    '/sst/emergency/contacts/:id',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = emergencyParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await deleteEmergencyContact(
         app.db,
         { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
         params.id,

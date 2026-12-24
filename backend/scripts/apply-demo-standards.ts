@@ -585,51 +585,17 @@ try {
   );
   if (convivencia.rows[0]) {
     const committeeId = convivencia.rows[0].id;
-    await superuser.query(
-      `UPDATE sst.committees
-          SET status = 'conformed', updated_at = now()
-        WHERE id = $1`,
+    const election = await superuser.query<{ results: unknown }>(
+      `SELECT results FROM sst.committee_elections WHERE committee_id = $1`,
       [committeeId],
     );
-    const members = await superuser.query<{ id: string }>(
-      `SELECT id FROM hr.employees
-        WHERE tenant_id = $1 AND deleted_at IS NULL
-        ORDER BY hire_date, created_at
-        LIMIT 4`,
-      [tenantId],
-    );
-    const memberSeeds = [
-      [members.rows[0]?.id, 'employer', 'principal', 'president'],
-      [members.rows[1]?.id, 'employer', 'alternate', 'member'],
-      [members.rows[2]?.id, 'worker', 'principal', 'secretary'],
-      [members.rows[3]?.id, 'worker', 'alternate', 'member'],
-    ];
-    for (const [employeeId, party, seat, role] of memberSeeds) {
-      if (!employeeId) continue;
-      await superuser.query(
-        `INSERT INTO sst.committee_members
-           (committee_id, tenant_id, employee_id, party, seat, role)
-         VALUES ($1,$2,$3,$4,$5,$6)
-         ON CONFLICT (committee_id, employee_id) DO NOTHING`,
-        [committeeId, tenantId, employeeId, party, seat, role],
+    if (!election.rows[0]?.results) {
+      // No se fuerza una conformación sin votación. El demo completo se
+      // repara con scripts/fix-demo-convivencia-election.ts.
+      console.warn(
+        'Comité de convivencia sin resultados de votación; se omite la conformación demo.',
       );
     }
-    const actPath = `${tenantId}/committees/${committeeId}/acts/acta-convivencia.pdf`;
-    await upload(actPath);
-    await superuser.query(
-      `INSERT INTO sst.committee_acts
-         (committee_id, tenant_id, act_number, act_type, act_date, title,
-          content, file_path, file_name, created_by)
-       SELECT $1,$2,'ACTA-CONV-2026','conformacion',current_date,
-              'Acta de conformación del Comité de Convivencia Laboral',
-              'Conformación del Comité de Convivencia Laboral para el periodo vigente.',
-              $3,'acta-convivencia.pdf',$4
-        WHERE NOT EXISTS (
-          SELECT 1 FROM sst.committee_acts
-           WHERE committee_id = $1 AND act_number = 'ACTA-CONV-2026'
-        )`,
-      [committeeId, tenantId, actPath, userId],
-    );
   }
 
   const auth = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {

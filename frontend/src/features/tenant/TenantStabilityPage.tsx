@@ -1,3 +1,4 @@
+import { confirmAction } from '../../lib/confirm';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -74,7 +75,7 @@ export function TenantStabilityPage() {
   }
 
   async function handleDelete(item: StabilityCase) {
-    if (!window.confirm(`¿Eliminar el caso de ${item.employee_name}?`)) return;
+    if (!await confirmAction(`¿Eliminar el caso de ${item.employee_name}?`)) return;
     try {
       await deleteCase(item.id).unwrap();
       setNotice('Caso eliminado.');
@@ -97,7 +98,7 @@ export function TenantStabilityPage() {
         </div>
         <div className="row-actions">
           <Link
-            to="/app/sst/salud/sociodemografico"
+            to="/app/sst/salud?seccion=sociodemografico"
             className="button button--ghost button--small"
           >
             Perfil sociodemográfico
@@ -118,7 +119,7 @@ export function TenantStabilityPage() {
         <div style={{ padding: '0 16px 12px' }}>
           <Alert tone="info">
             Viendo los casos de un colaborador específico.{' '}
-            <Link to="/app/estabilidad-laboral">Ver todos</Link>
+            <Link to="/app/colaboradores?seccion=estabilidad">Ver todos</Link>
           </Alert>
         </div>
       )}

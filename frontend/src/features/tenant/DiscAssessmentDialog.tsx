@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import {
   useGetDiscAssessmentQuery,
@@ -89,6 +89,8 @@ function formatDate(value: string | null): string {
   }).format(date);
 }
 
+const EMPTY_LIST: never[] = [];
+
 export function DiscAssessmentDialog({
   open,
   application,
@@ -119,7 +121,7 @@ export function DiscAssessmentDialog({
   const [notice, setNotice] = useState<string | null>(null);
 
   const assessment = data?.assessment ?? null;
-  const questions = data?.questions ?? [];
+  const questions = data?.questions ?? EMPTY_LIST;
   const dimensions = data?.dimensions;
   const reviewed = assessment?.status === 'reviewed';
   const saving = submitting || interpreting;
@@ -150,6 +152,8 @@ export function DiscAssessmentDialog({
     setRisks(assessment.risks ?? '');
     setRecommendation(assessment.recommendation ?? 'advance');
     setScore(assessment.score === null ? '' : String(assessment.score));
+    // Se sincroniza al cargar o cambiar de evaluación, no en cada refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, assessment?.id]);
 
   const answeredCount = useMemo(
@@ -294,7 +298,7 @@ export function DiscAssessmentDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Prueba DISC y lectura psicológica"
       eyebrow={
@@ -669,6 +673,6 @@ export function DiscAssessmentDialog({
           </div>
         )}
       </div>
-    </Modal>
+    </FullScreenView>
   );
 }

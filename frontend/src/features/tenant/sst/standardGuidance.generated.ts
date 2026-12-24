@@ -865,20 +865,26 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     "code": "2.10.1",
     "title": "Evaluación y selección de proveedores y contratistas",
     "group": "gestion_integral",
-    "purpose": "Criterios de SST para evaluar y seleccionar proveedores y contratistas.",
-    "verificationCriteria": "Documento de criterios y registros de evaluación de proveedores.",
+    "purpose": "Criterios de SST y requisitos legales para evaluar y seleccionar proveedores y contratistas, incluido el plan de trabajo de los terceros y el registro legal de los productos.",
+    "verificationCriteria": "Documento de criterios, evaluación de proveedores, verificación legal, plan de trabajo de contratistas y registro del producto cuando aplique.",
     "steps": [
-      "Revisa qué debe demostrar la empresa: Criterios de SST para evaluar y seleccionar proveedores y contratistas.",
-      "Documenta la decisión, apruébala con la alta dirección, comunícala a todos los niveles y conserva la versión vigente.",
-      "Diligencia los campos propios del componente: Fecha de evaluación, Criterios de evaluación, Proveedores evaluados, Resultados.",
-      "Adjunta la evidencia firmada y verifica que cubra todas las sedes, cargos y trabajadores aplicables.",
-      "Revisa el resultado con el COPASST o la alta dirección y guarda la trazabilidad antes de marcarlo completo."
+      "Revisa qué debe demostrar la empresa: criterios de SST y requisitos legales para evaluar y seleccionar proveedores y contratistas.",
+      "Verifica la existencia legal y el cumplimiento del proveedor: Cámara de Comercio, RUT, SG-SST, ARL y afiliaciones de seguridad social.",
+      "Para contratistas, exige el plan de trabajo de las actividades que realizarán dentro de la empresa: riesgos, controles, responsables y cronograma.",
+      "Para proveedores, verifica que la empresa vendedora sea legal y que el producto esté debidamente registrado cuando aplique: registro sanitario, permiso, certificado, número, entidad y vigencia.",
+      "Evalúa el resultado, selecciona al tercero, firma el contrato y programa el seguimiento. Adjunta la evidencia y guarda la trazabilidad."
     ],
     "evidence": [
       "Fecha de evaluación",
       "Criterios de evaluación",
       "Proveedores evaluados",
       "Resultados",
+      "Cámara de Comercio, RUT, certificado SG-SST y ARL",
+      "Afiliaciones de seguridad social del contratista",
+      "Plan de trabajo del contratista",
+      "Registro sanitario, permiso o certificado del producto",
+      "Ficha técnica del producto",
+      "Contrato u orden de compra",
       "Documento aprobado y firmado por la alta dirección",
       "Registro de comunicación o divulgación",
       "Versión vigente y control de cambios"
@@ -892,11 +898,16 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     ],
     "commonMistakes": [
       "Tener documentos desactualizados o sin firma.",
+      "No exigir el plan de trabajo al contratista que realiza actividades dentro de la empresa.",
+      "No verificar que el producto que se compra esté legalmente registrado cuando la norma lo exige.",
       "No demostrar que la decisión fue comunicada.",
       "No relacionar el documento con los riesgos y objetivos de la empresa."
     ],
     "auditQuestions": [
       "¿Dónde está la evidencia que demuestra Evaluación y selección de proveedores y contratistas?",
+      "¿El contratista presentó el plan de trabajo de las actividades que realizará dentro de la empresa?",
+      "¿El producto cuenta con registro sanitario, permiso o certificado vigente cuando aplica?",
+      "¿La empresa vendedora es legal y los documentos están vigentes?",
       "¿La alta dirección aprobó y conoce el documento?",
       "¿Cómo se asegura que la versión vigente es la que usa la empresa?",
       "¿La evidencia cubre a todos los trabajadores y sedes aplicables?"
@@ -906,23 +917,22 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     "code": "2.11.1",
     "title": "Gestión del cambio",
     "group": "gestion_integral",
-    "purpose": "Procedimiento para evaluar el impacto de cambios internos o externos sobre la SST.",
-    "verificationCriteria": "Procedimiento y registros de evaluación de cambios.",
+    "purpose": "Identificar y evaluar el impacto de cambios internos o externos sobre la SST antes de implementarlos.",
+    "verificationCriteria": "Procedimiento y registros de evaluación de cambios con tipo, origen, impacto, acciones, aprobación y cierre.",
     "steps": [
-      "Revisa qué debe demostrar la empresa: Procedimiento para evaluar el impacto de cambios internos o externos sobre la SST.",
-      "Documenta la decisión, apruébala con la alta dirección, comunícala a todos los niveles y conserva la versión vigente.",
-      "Diligencia los campos propios del componente: Descripción del cambio, Fecha, Impacto en SST, Acciones, Aprobado por.",
-      "Adjunta la evidencia firmada y verifica que cubra todas las sedes, cargos y trabajadores aplicables.",
-      "Revisa el resultado con el COPASST o la alta dirección y guarda la trazabilidad antes de marcarlo completo."
+      "Clasifica el cambio con las listas desplegables: tipo, origen y nivel de impacto.",
+      "Evalúa el impacto en SST sobre personas, instalaciones, equipos, procesos y emergencias.",
+      "Define acciones y controles, responsables y fechas; los cambios de alto impacto requieren aprobación previa.",
+      "Documenta la aprobación, comunica el cambio a todos los niveles y ejecútalo.",
+      "Verifica la eficacia, cierra el cambio y conserva la evidencia y la trazabilidad."
     ],
     "evidence": [
-      "Descripción del cambio",
-      "Fecha",
-      "Impacto en SST",
-      "Acciones",
-      "Aprobado por",
-      "Documento aprobado y firmado por la alta dirección",
+      "Registro de evaluación del cambio",
+      "Tipo, origen y nivel de impacto",
+      "Impacto en SST y acciones y controles",
+      "Acta de aprobación de la alta dirección",
       "Registro de comunicación o divulgación",
+      "Evidencia de implementación y verificación de eficacia",
       "Versión vigente y control de cambios"
     ],
     "responsible": "Alta dirección y responsable del SG-SST",
@@ -930,19 +940,26 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     "requiredFields": [
       "Descripción del cambio",
       "Fecha",
+      "Tipo de cambio",
+      "Origen",
+      "Nivel de impacto",
       "Impacto en SST",
-      "Acciones",
-      "Aprobado por"
+      "Acciones y controles",
+      "Aprobado por",
+      "Estado de aprobación",
+      "Estado del cambio"
     ],
     "commonMistakes": [
-      "Tener documentos desactualizados o sin firma.",
-      "No demostrar que la decisión fue comunicada.",
-      "No relacionar el documento con los riesgos y objetivos de la empresa."
+      "Implementar cambios de alto impacto sin evaluar el riesgo ni aprobarlos.",
+      "No definir acciones, responsables o fechas para controlar el cambio.",
+      "No comunicar el cambio ni verificar su eficacia.",
+      "Tener documentos desactualizados o sin firma."
     ],
     "auditQuestions": [
       "¿Dónde está la evidencia que demuestra Gestión del cambio?",
-      "¿La alta dirección aprobó y conoce el documento?",
-      "¿Cómo se asegura que la versión vigente es la que usa la empresa?",
+      "¿El cambio fue clasificado y evaluado antes de implementarlo?",
+      "¿Los cambios de alto impacto tienen acciones y aprobación previa?",
+      "¿Cómo se verificó la eficacia y se cerró el cambio?",
       "¿La evidencia cubre a todos los trabajadores y sedes aplicables?"
     ]
   },
@@ -990,23 +1007,23 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     "code": "3.1.2",
     "title": "Actividades de medicina del trabajo y promoción de la salud",
     "group": "salud",
-    "purpose": "Desarrollar actividades de medicina del trabajo, prevención y promoción según el diagnóstico de salud y los riesgos prioritarios.",
-    "verificationCriteria": "Programa de actividades y evidencias de ejecución.",
+    "purpose": "Desarrollar las actividades básicas de medicina del trabajo, prevención y promoción exigidas por la ley, ajustadas al diagnóstico de salud y a los riesgos prioritarios de la empresa.",
+    "verificationCriteria": "Programa de actividades básicas y propias, con población objetivo, frecuencia, base legal y evidencias de ejecución.",
     "steps": [
-      "Revisa qué debe demostrar la empresa: Desarrollar actividades de medicina del trabajo, prevención y promoción según el diagnóstico de salud y los riesgos prioritarios.",
-      "Coordina la evaluación con la IPS o médico ocupacional, protege la confidencialidad y verifica conceptos, restricciones y seguimiento.",
-      "Diligencia los campos propios del componente: Año, Actividades, Participantes, Responsable.",
-      "Adjunta la evidencia firmada y verifica que cubra todas las sedes, cargos y trabajadores aplicables.",
-      "Revisa el resultado con el COPASST o la alta dirección y guarda la trazabilidad antes de marcarlo completo."
+      "Revisa la lista de actividades básicas cargada por el sistema: EMO, seguimiento a recomendaciones, vigilancia epidemiológica, vacunación, promoción, salud mental, detección temprana, salud visual y auditiva, reincorporación laboral, primeros auxilios, salud sexual y lactancia.",
+      "Ajusta la lista a la empresa: edita las actividades, elimina las que no apliquen y agrega las que necesite según el diagnóstico de salud y los riesgos.",
+      "Define población objetivo, frecuencia, fecha, responsables, temas y base legal de cada actividad.",
+      "Coordina la ejecución con la IPS o médico ocupacional, protege la confidencialidad y verifica conceptos, restricciones y seguimiento.",
+      "Adjunta listas de asistencia, certificados, material divulgado y demás evidencias; guarda la trazabilidad antes de marcarlo completo."
     ],
     "evidence": [
-      "Año",
-      "Actividades",
-      "Participantes",
-      "Responsable",
+      "Programa anual de medicina del trabajo, prevención y promoción",
+      "Actividades básicas de ley y actividades propias de la empresa",
+      "Población objetivo, frecuencia y base legal",
+      "Listas de asistencia, actas y material divulgado",
       "Concepto o certificado médico ocupacional",
-      "Registro de restricciones y recomendaciones",
-      "Soporte de seguimiento o reubicación cuando aplique"
+      "Registro de restricciones, recomendaciones y reincorporación laboral",
+      "Resultados de tamizajes y seguimiento a casos"
     ],
     "responsible": "Responsable del SG-SST con la IPS o médico ocupacional",
     "frequency": "Anual y por cada evento, ingreso, retiro o cambio de cargo.",
@@ -1015,12 +1032,14 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
       "Responsable"
     ],
     "commonMistakes": [
+      "No incluir las actividades básicas de medicina del trabajo, prevención y promoción.",
       "Exponer diagnósticos o datos clínicos sin control de acceso.",
       "No implementar las restricciones o recomendaciones.",
       "No hacer seguimiento a los casos que lo requieren."
     ],
     "auditQuestions": [
       "¿Dónde está la evidencia que demuestra Actividades de medicina del trabajo y promoción de la salud?",
+      "¿Están programadas y ejecutadas las actividades básicas de ley?",
       "¿La evaluación médica es vigente y corresponde al cargo?",
       "¿Cómo se implementaron las restricciones o recomendaciones?",
       "¿La evidencia cubre a todos los trabajadores y sedes aplicables?"
@@ -1276,44 +1295,50 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     "code": "3.1.9",
     "title": "Eliminación de residuos sólidos, líquidos o gaseosos",
     "group": "salud",
-    "purpose": "Eliminar los residuos y los residuos peligrosos sin poner en riesgo a los trabajadores.",
-    "verificationCriteria": "Evidencias de segregación, recolección y disposición; contrato con gestor cuando aplique.",
+    "purpose": "Identificar, segregar, recolectar y disponer los residuos sólidos, líquidos y gaseosos, incluidos los peligrosos, sin poner en riesgo a los trabajadores, pacientes, la comunidad y el ambiente.",
+    "verificationCriteria": "Inventario de residuos con color de caneca, tipo, empresa recolectora, contratos, manifiestos y certificados de disposición vigentes.",
     "steps": [
-      "Revisa qué debe demostrar la empresa: Eliminar los residuos y los residuos peligrosos sin poner en riesgo a los trabajadores.",
-      "Coordina la evaluación con la IPS o médico ocupacional, protege la confidencialidad y verifica conceptos, restricciones y seguimiento.",
-      "Diligencia los campos propios del componente: Tipos de residuos, Gestor, Número de manifiesto, Fecha de disposición, Evidencia.",
-      "Adjunta la evidencia firmada y verifica que cubra todas las sedes, cargos y trabajadores aplicables.",
-      "Revisa el resultado con el COPASST o la alta dirección y guarda la trazabilidad antes de marcarlo completo."
+      "Identifica todos los residuos que produce la empresa por área, proceso y sede, incluidos los de clínica, oficina, mantenimiento y cafetería.",
+      "Clasifica cada residuo por grupo (normal, especial o peligroso), clase, estado físico y color de caneca o bolsa.",
+      "Define el manejo y la segregación, los responsables internos y la frecuencia de recolección.",
+      "Selecciona la empresa o gestor autorizado que recoge cada residuo y verifica contrato, licencia, vigencia y cobertura.",
+      "Conserva manifiestos, actas, pesajes y certificados de disposición final; verifica la trazabilidad y la eficacia del gestor."
     ],
     "evidence": [
-      "Tipos de residuos",
-      "Gestor",
-      "Número de manifiesto",
-      "Fecha de disposición",
-      "Evidencia",
-      "Concepto o certificado médico ocupacional",
-      "Registro de restricciones y recomendaciones",
-      "Soporte de seguimiento o reubicación cuando aplique"
+      "Inventario de residuos por área, proceso y sede",
+      "Registro de color de caneca, grupo, clase y estado físico",
+      "Contratos, licencias y autorizaciones de los gestores",
+      "Manifiestos, actas de entrega y certificados de disposición final",
+      "Registros de pesaje, recolección y frecuencia",
+      "Capacitación y señalización para la segregación",
+      "Plan de contingencia por derrames, fugas o emergencias"
     ],
-    "responsible": "Responsable del SG-SST con la IPS o médico ocupacional",
-    "frequency": "Anual y por cada evento, ingreso, retiro o cambio de cargo.",
+    "responsible": "Responsable del SG-SST, servicios generales, gestores autorizados y COPASST",
+    "frequency": "Permanente, con recolección según la frecuencia definida y revisión anual del inventario y los contratos.",
     "requiredFields": [
-      "Tipos de residuos",
-      "Gestor",
-      "Número de manifiesto",
-      "Fecha de disposición",
+      "Residuo",
+      "Grupo",
+      "Clase de residuo",
+      "Estado físico",
+      "Color de caneca o bolsa",
+      "Empresa recolectora",
+      "Manifiesto o acta",
+      "Última recolección",
       "Evidencia"
     ],
     "commonMistakes": [
-      "Exponer diagnósticos o datos clínicos sin control de acceso.",
-      "No implementar las restricciones o recomendaciones.",
-      "No hacer seguimiento a los casos que lo requieren."
+      "Mezclar residuos peligrosos con ordinarios o aprovechables.",
+      "No definir el color de caneca ni la segregación por tipo de residuo.",
+      "Contratar gestores sin licencia, autorización o vigencia.",
+      "No conservar manifiestos, actas o certificados de disposición final.",
+      "No capacitar al personal ni señalizar los puntos de recolección."
     ],
     "auditQuestions": [
-      "¿Dónde está la evidencia que demuestra Eliminación de residuos sólidos, líquidos o gaseosos?",
-      "¿La evaluación médica es vigente y corresponde al cargo?",
-      "¿Cómo se implementaron las restricciones o recomendaciones?",
-      "¿La evidencia cubre a todos los trabajadores y sedes aplicables?"
+      "¿Dónde está la evidencia que demuestra la eliminación de residuos sólidos, líquidos o gaseosos?",
+      "¿Cada residuo tiene grupo, clase, estado físico y color de caneca definido?",
+      "¿Las empresas recolectoras tienen contrato, licencia y vigencia?",
+      "¿Se conservan manifiestos y certificados de disposición final?",
+      "¿La evidencia cubre todas las sedes, áreas y residuos aplicables?"
     ]
   },
   {
@@ -1488,17 +1513,17 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     "code": "3.3.2",
     "title": "Medición de la severidad de accidentalidad",
     "group": "salud",
-    "purpose": "Medir la severidad de los accidentes de trabajo con los días perdidos y el número de trabajadores, conforme al artículo 30.",
-    "verificationCriteria": "Días perdidos por AT, número de trabajadores, fórmula aplicada y análisis de los eventos que generaron incapacidad.",
+    "purpose": "Medir la severidad de los accidentes de trabajo con los días de incapacidad, los días cargados y el número de trabajadores, conforme al artículo 30.",
+    "verificationCriteria": "Días de incapacidad y días cargados por AT, número de trabajadores, fórmula aplicada y análisis de los eventos.",
     "steps": [
-      "Toma de 3.2.1 y 3.2.2 los AT del periodo y sus días perdidos.",
-      "Suma los días perdidos de todos los AT; no incluyas días de incapacidad común ni incidentes.",
+      "Toma de 3.2.1 y 3.2.2 los AT del periodo, sus días de incapacidad y sus días cargados.",
+      "Suma los días de incapacidad y los días cargados de todos los AT; no incluyas días de incapacidad común ni incidentes.",
       "Confirma el número de trabajadores de la autoevaluación o el máximo del cuadro de turnos.",
-      "Aplica IS = (días perdidos / N.º de trabajadores) × 100 y compara con la meta.",
+      "Aplica IS = ((días de incapacidad + días cargados) / N.º de trabajadores) × 100 y compara con la meta.",
       "Analiza los eventos de mayor severidad, las causas y las acciones de control."
     ],
     "evidence": [
-      "Investigaciones AT con días perdidos",
+      "Investigaciones AT con días de incapacidad y cargados",
       "Soportes de incapacidad o ARL",
       "Número de trabajadores",
       "Cálculo del índice de severidad",
@@ -1513,11 +1538,12 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     ],
     "commonMistakes": [
       "Sumar días de incapacidad común.",
+      "Omitir los días cargados por muerte, invalidez o incapacidad permanente parcial.",
       "Contar dos veces el mismo AT por tener varios soportes.",
-      "No actualizar los días perdidos cuando el trabajador sigue incapacitado."
+      "No actualizar los días de incapacidad o cargados del evento."
     ],
     "auditQuestions": [
-      "¿Los días perdidos coinciden con las investigaciones y soportes de la ARL?",
+      "¿Los días de incapacidad y cargados coinciden con las investigaciones y soportes de la ARL?",
       "¿Se excluyeron los incidentes y las incapacidades comunes?",
       "¿El denominador es el número de trabajadores vigente?",
       "¿Se analizaron los eventos de mayor severidad?"
@@ -1567,19 +1593,19 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     "title": "Medición de la prevalencia de enfermedad laboral",
     "group": "salud",
     "purpose": "Medir la prevalencia de enfermedad laboral: casos existentes en el periodo, incluidos los diagnosticados en años anteriores que siguen activos.",
-    "verificationCriteria": "Casos EL existentes, número de trabajadores, fórmula aplicada y seguimiento de los casos.",
+    "verificationCriteria": "Casos EL existentes, promedio de trabajadores, fórmula aplicada y seguimiento de los casos.",
     "steps": [
       "Identifica los casos EL de 3.2.2 y los que vienen de años anteriores y siguen activos.",
       "Excluye los casos cerrados antes del periodo y los que no tengan diagnóstico de enfermedad laboral.",
-      "Confirma el número de trabajadores de la autoevaluación o del cuadro de turnos.",
-      "Aplica PE = (casos existentes / N.º de trabajadores) × 100.",
+      "Confirma el promedio de trabajadores del periodo con el cuadro de turnos; si no hay turnos, usa la autoevaluación.",
+      "Aplica PE = (casos existentes / promedio de trabajadores) × 100.000 (por cada 100.000 trabajadores).",
       "Analiza la prevalencia por diagnóstico, área y peligro, y verifica el seguimiento con la ARL y el EMO."
     ],
     "evidence": [
       "Investigaciones EL de 3.2.2",
       "Conceptos de la ARL o EPS",
       "Seguimiento médico y restricciones",
-      "Número de trabajadores",
+      "Promedio de trabajadores",
       "Cálculo y análisis de prevalencia"
     ],
     "responsible": "Responsable del SG-SST con la ARL y el médico ocupacional",
@@ -1597,7 +1623,7 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     "auditQuestions": [
       "¿Los casos existentes están soportados con diagnóstico de EL?",
       "¿Se excluyeron los casos cerrados antes del periodo?",
-      "¿El número de trabajadores coincide con la autoevaluación?",
+      "¿El denominador es el promedio de trabajadores del periodo?",
       "¿Los casos tienen seguimiento y restricciones vigentes?"
     ]
   },
@@ -1606,19 +1632,19 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     "title": "Medición de la incidencia de enfermedad laboral",
     "group": "salud",
     "purpose": "Medir la incidencia de enfermedad laboral: casos nuevos diagnosticados en el periodo.",
-    "verificationCriteria": "Casos EL nuevos, número de trabajadores, fórmula aplicada y análisis por peligro.",
+    "verificationCriteria": "Casos EL nuevos, promedio de trabajadores, fórmula aplicada y análisis por peligro.",
     "steps": [
       "Identifica los casos EL diagnosticados por primera vez en el periodo.",
       "No incluyas casos de años anteriores que ya estaban activos; esos van en prevalencia.",
-      "Confirma el número de trabajadores de la autoevaluación o del cuadro de turnos.",
-      "Aplica IE = (casos nuevos / N.º de trabajadores) × 100.",
+      "Confirma el promedio de trabajadores del periodo con el cuadro de turnos; si no hay turnos, usa la autoevaluación.",
+      "Aplica IE = (casos nuevos / promedio de trabajadores) × 100.000 (por cada 100.000 trabajadores).",
       "Analiza la incidencia por área, cargo y peligro y refuerza los controles de exposición."
     ],
     "evidence": [
       "Investigaciones EL del periodo",
       "Concepto de la ARL o EPS",
       "Registro de casos nuevos",
-      "Número de trabajadores",
+      "Promedio de trabajadores",
       "Cálculo y análisis de incidencia"
     ],
     "responsible": "Responsable del SG-SST con la ARL y el médico ocupacional",
@@ -1636,7 +1662,7 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     "auditQuestions": [
       "¿Los casos nuevos tienen fecha de diagnóstico dentro del periodo?",
       "¿Se excluyeron los casos existentes de años anteriores?",
-      "¿El denominador es el número de trabajadores vigente?",
+      "¿El denominador es el promedio de trabajadores del periodo?",
       "¿Se reforzaron los controles del peligro asociado?"
     ]
   },
@@ -1644,18 +1670,18 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
     "code": "3.3.6",
     "title": "Medición del ausentismo por causa médica",
     "group": "salud",
-    "purpose": "Medir el ausentismo por causa médica con los días de incapacidad común y los días programados del cuadro de turnos.",
-    "verificationCriteria": "Días de incapacidad común, días programados, fórmula aplicada y análisis por mes y causa.",
+    "purpose": "Medir el ausentismo por causa médica con los días de incapacidad de origen laboral (ARL) y común (EPS), y los días programados del cuadro de turnos.",
+    "verificationCriteria": "Días de incapacidad laboral y común, días programados, fórmula aplicada y análisis por mes y causa.",
     "steps": [
-      "Toma del cuadro de turnos los días de incapacidad de origen común (EPS) y los días programados.",
-      "No sumes las incapacidades de origen laboral (ARL) al ausentismo común; muéstralas aparte.",
-      "Aplica A = (días de incapacidad común / días programados) × 100.",
+      "Toma del cuadro de turnos los días de incapacidad de origen laboral (ARL) y común (EPS), y los días programados.",
+      "Suma las incapacidades de origen laboral (ARL) y común (EPS) para el numerador del ausentismo.",
+      "Aplica A = (días de incapacidad laboral o común / días programados) × 100.",
       "Analiza el ausentismo por mes, área, diagnóstico y causa.",
       "Revisa las acciones de promoción y prevención y su efecto en el indicador."
     ],
     "evidence": [
       "Reporte del cuadro de turnos",
-      "Novedades de incapacidad común",
+      "Novedades de incapacidad laboral y común",
       "Días programados",
       "Cálculo del ausentismo",
       "Análisis y acciones"
@@ -1667,14 +1693,14 @@ export const STANDARD_GUIDANCE: StandardGuidance[] = [
       "Análisis"
     ],
     "commonMistakes": [
-      "Mezclar incapacidades comunes y laborales.",
+      "Excluir las incapacidades de origen laboral (ARL) del ausentismo.",
       "Usar días calendario en lugar de días programados.",
       "No descontar los días sin programación."
     ],
     "auditQuestions": [
-      "¿Los días de incapacidad común coinciden con las novedades aprobadas?",
+      "¿Los días de incapacidad ARL y común coinciden con las novedades aprobadas?",
       "¿Los días programados salen del cuadro de turnos?",
-      "¿Las incapacidades ARL se muestran aparte?",
+      "¿El numerador incluye tanto las incapacidades ARL como las comunes?",
       "¿Se analizaron las causas y las acciones de promoción?"
     ]
   },

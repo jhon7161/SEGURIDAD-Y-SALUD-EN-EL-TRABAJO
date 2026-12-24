@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import { generatePassword } from '../../lib/password';
 import {
@@ -130,7 +130,7 @@ export function TenantAdminDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Administradores de la empresa"
       eyebrow={tenantName}
@@ -411,6 +411,6 @@ export function TenantAdminDialog({
           </div>
         </form>
       </section>
-    </Modal>
+    </FullScreenView>
   );
 }

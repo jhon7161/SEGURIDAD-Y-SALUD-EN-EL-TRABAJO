@@ -149,6 +149,25 @@ export function Standard425(props: StandardComponentProps) {
         .
       </Alert>
 
+      <div className="row-actions" style={{ marginBottom: 12 }}>
+        <Link
+          to="/app/sst/operacion/epp?tab=deliver"
+          className="button button--primary button--small"
+        >
+          Entregar EPP
+        </Link>
+        <Link
+          to="/app/sst/operacion/epp?tab=special"
+          className="button button--ghost button--small"
+        >
+          Inspecciones de EPP
+        </Link>
+        <span className="table-secondary">
+          Diseñado para usarlo desde el celular: entrega, inspección y
+          comprobante sin abrir los demás módulos.
+        </span>
+      </div>
+
       <div className="stats-grid">
         <article className="stat-card stat-card--module">
           <span className="stat-label">Registros de mantenimiento</span>
@@ -237,7 +256,9 @@ export function Standard425(props: StandardComponentProps) {
       seedLabel="los mantenimientos registrados en Planes y mejora"
       syncRows={syncRows}
       syncLabel="los mantenimientos de equipos"
-      renderExtraContent={() => <SstEquipmentPanel canManage={canEdit} />}
+      renderExtraContent={() => (
+              <SstEquipmentPanel canManage={canEdit} showEppLink={false} />
+            )}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../lib/api';
 import {
   useCreateEmergencyEvidenceMutation,
@@ -118,7 +118,7 @@ export function EmergencyEvidenceDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={EVIDENCE_LABELS[evidenceType]}
       eyebrow="SST · Evidencias de emergencias"
@@ -210,6 +210,6 @@ export function EmergencyEvidenceDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

@@ -80,6 +80,13 @@ La guía se genera para los 60 estándares en
 la prueba de cobertura. Es una guía práctica: debe adaptarse a la actividad
 económica, el riesgo, el tamaño de la empresa y la normativa vigente.
 
+En **1.1.6** y **1.1.8**, la pestaña **Registro y evidencias** muestra la ficha
+de **conformación y elecciones** del comité: periodo, estado, fecha de la
+próxima elección, ruta de postulación/votación/escrutinio, origen de cada
+integrante y actas. La ficha está pensada para que el auditor entienda cómo se
+conformó el comité sin reconstruir el proceso. Ver
+`docs/SST-COMITES-ELECCIONES.md`.
+
 La ruta general del SG-SST que se muestra en el panel de auditoría es:
 
 1. Compromiso y responsable.

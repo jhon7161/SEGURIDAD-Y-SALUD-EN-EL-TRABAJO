@@ -176,3 +176,28 @@ export const emergencyParamsSchema = z.object({
 export const emergencyOverviewQuerySchema = z.object({
   site_id: z.string().uuid().optional(),
 });
+
+export const emergencyContactSchema = z.object({
+  site_id: z.string().uuid().nullable().optional(),
+  name: z.string().trim().min(2).max(160),
+  contact_type: z
+    .enum([
+      'arl',
+      'eps',
+      'bomberos',
+      'policia',
+      'ambulancia',
+      'defensa_civil',
+      'interno',
+      'otro',
+    ])
+    .default('otro'),
+  phone: z.string().trim().min(3).max(60),
+  available_24h: z.boolean().optional(),
+  sort_order: z.coerce.number().int().min(0).max(999).optional(),
+  notes: z.string().trim().max(1000).nullable().optional(),
+});
+
+export const updateEmergencyContactSchema = emergencyContactSchema.partial();
+
+export type EmergencyContactInput = z.infer<typeof emergencyContactSchema>;

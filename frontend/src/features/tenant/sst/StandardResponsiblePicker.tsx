@@ -16,12 +16,14 @@ interface StandardResponsiblePickerProps {
   selected: ResponsibleOption | null;
   onSelect: (option: ResponsibleOption | null) => void;
   disabled?: boolean;
+  hint?: string;
 }
 
 export function StandardResponsiblePicker({
   selected,
   onSelect,
   disabled = false,
+  hint,
 }: StandardResponsiblePickerProps) {
   const [search, setSearch] = useState('');
   const [focused, setFocused] = useState(false);
@@ -80,8 +82,10 @@ export function StandardResponsiblePicker({
     <div className="field standard-employee-search">
       <span>Responsable del estándar</span>
       <p className="standard-people-field__hint">
-        Selecciona un usuario del sistema o un colaborador. No se escribe un
-        nombre manual: queda vinculado a la persona registrada.
+        {hint ??
+          (selected
+            ? 'Responsable asignado. Usa Cambiar si otra persona o área es la responsable.'
+            : 'Selecciona un usuario del sistema o un colaborador. No se escribe un nombre manual: queda vinculado a la persona registrada.')}
       </p>
       {selected ? (
         <div className="standard-employee-selected">
@@ -112,6 +116,9 @@ export function StandardResponsiblePicker({
             onBlur={() => window.setTimeout(() => setFocused(false), 150)}
             placeholder="Buscar usuario o colaborador por nombre o cédula…"
             aria-label="Buscar responsable por nombre, correo o cédula"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-haspopup="listbox"
             aria-expanded={focused && term.length >= 2}
             aria-controls="standard-responsible-results"
           />

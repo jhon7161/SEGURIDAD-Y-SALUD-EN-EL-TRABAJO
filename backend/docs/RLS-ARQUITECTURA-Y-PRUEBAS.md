@@ -66,7 +66,7 @@ por la política. Por eso el script marca TI-12 como `INCONCLUSO` a propósito.
 
 **Certificación concluyente de Storage → vía API de Supabase** (lo que hace el
 frontend en producción, donde `auth.jwt()` sí se evalúa). Script:
-`backend/validate-storage-api.ts`. Crea un usuario real en Auth, lo siembra con una
+`backend/scripts/dev/validate-storage-api.ts`. Crea un usuario real en Auth, lo siembra con una
 empresa y membresía `company_admin`, hace login (el `custom_access_token_hook`
 inyecta `tenant_id`/`permissions` en el JWT) y prueba:
 
@@ -100,7 +100,7 @@ Implementación (migración `20261025020000_document_requests.sql`):
 - Políticas RLS de `hr.document_requests`: lectura para admins de la empresa o el
   empleado dueño; escritura solo para admins.
 
-Validación: `backend/validate-doc-requests.ts` crea dos usuarios reales en Auth (uno
+Validación: `backend/scripts/dev/validate-doc-requests.ts` crea dos usuarios reales en Auth (uno
 normal *site-scoped* y uno admin *tenant_wide*), siembra la empresa con una solicitud
 `id_copy` para el empleado del usuario normal, y comprueba como `app_backend`:
 
@@ -123,7 +123,7 @@ vincula el documento (`employee_documents.request_id`). Consecuencias:
 - Queda trazabilidad completa: documento → solicitud → empleado → usuario.
 - El admin de empresa no está sujeto a esta restricción (gestiona libremente).
 
-Validado con `backend/validate-doc-requests.ts` (contra el proyecto real):
+Validado con `backend/scripts/dev/validate-doc-requests.ts` (contra el proyecto real):
 
 - normal sube `id_copy` (solicitado) → **PERMITIDO** + ciclo cerrado ✓
 - normal 2ª vez `id_copy` (sin solicitud) → **DENEGADO** ✓
@@ -157,18 +157,18 @@ psql "postgresql://postgres.<ref>:<pw>@db.<ref>.supabase.co:5432/postgres" \
   escribir `core.platform_admins`.
 - **TI-12 / TI-13**: en SQL directo **no son concluyentes** (postgres bypasea RLS en
   Storage). TI-12 queda marcado como `INCONCLUSO`. La certificación real de Storage
-  se hace vía **API de Supabase** con `backend/validate-storage-api.ts` (propio
+  se hace vía **API de Supabase** con `backend/scripts/dev/validate-storage-api.ts` (propio
   PERMITIDO, ajeno DENEGADO).
 - **TI-CTRL**: el dueño ve todos los datos; `app_backend` solo los suyos.
 
 ## 5. Re-validación automática (opcional)
 
-`backend/validate-rls.ts` parsea el `.sql` y lo ejecuta contra el proyecto para
+`backend/scripts/dev/validate-rls.ts` parsea el `.sql` y lo ejecuta contra el proyecto para
 confirmar que sigue siendo correcto (usa dos conexiones porque el pooler prohíbe
 `SET ROLE`). No reemplaza la corrida del usuario en la conexión directa.
 
 ## 6. Pendientes (acción manual)
-- **Rotación de contraseña de DB**: ya realizada (dashboard + `apply-db-password.ts`).
+- **Rotación de contraseña de DB**: ya realizada (dashboard + `backend/scripts/dev/apply-db-password.ts`).
   Queda activar `auth_leaked_password_protection` en el dashboard
   (`Authentication → Providers/Settings`).
 - **Migración de solicitudes de documentos**: ya aplicada al proyecto real

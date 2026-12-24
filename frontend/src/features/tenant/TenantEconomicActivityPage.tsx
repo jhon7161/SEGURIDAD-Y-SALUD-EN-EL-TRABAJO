@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import {
+  useApplySstActivityProfileMutation,
   useCreateSstCriticalActivityMutation,
   useDeleteSstCriticalActivityMutation,
   useGetSstCriticalActivitiesQuery,
@@ -12,6 +13,7 @@ import {
   useGetSstEconomicActivityQuery,
   useUpdateSstEconomicActivityMutation,
   useUpdateSstSiteEconomicActivityMutation,
+  type ApplySstActivityProfileResponse,
   type SstEconomicActivity,
   type SstRiskLevel,
   type SstTenantActivitySite,
@@ -91,6 +93,7 @@ export function TenantEconomicActivityPage() {
   const [updateActivity, updateState] = useUpdateSstEconomicActivityMutation();
   const [updateSite, updateSiteState] =
     useUpdateSstSiteEconomicActivityMutation();
+  const [applyProfile, applyState] = useApplySstActivityProfileMutation();
   const [createCritical, createCriticalState] =
     useCreateSstCriticalActivityMutation();
   const [deleteCritical] = useDeleteSstCriticalActivityMutation();
@@ -114,13 +117,16 @@ export function TenantEconomicActivityPage() {
   const [selectedActivities, setSelectedActivities] = useState<
     Record<string, SstEconomicActivity>
   >({});
+  const [applySiteId, setApplySiteId] = useState('');
+  const [applyResult, setApplyResult] =
+    useState<ApplySstActivityProfileResponse | null>(null);
 
   const [draft, setDraft] = useState<UpdateSstTenantActivityInput>({
     main_activity_code: null,
     use_activity_risk: true,
     risk_override: null,
     risk_override_reason: null,
-    force_full_set_on_critical: true,
+    force_full_set_on_critical: false,
     secondary_activity_codes: [],
     sites: [],
   });
@@ -333,6 +339,26 @@ export function TenantEconomicActivityPage() {
     }
   }
 
+  async function handleApplyProfile() {
+    setError(null);
+    setNotice(null);
+    setApplyResult(null);
+    try {
+      const result = await applyProfile({
+        site_id: applySiteId || null,
+      }).unwrap();
+      setApplyResult(result);
+      await Promise.all([criticalQuery.refetch(), activityQuery.refetch()]);
+    } catch (err) {
+      setError(
+        queryErrorMessage(
+          err,
+          'No se pudieron cargar las actividades críticas del perfil.',
+        ),
+      );
+    }
+  }
+
   async function handleDeleteCritical(id: string) {
     setError(null);
     try {
@@ -363,7 +389,7 @@ export function TenantEconomicActivityPage() {
         </div>
         <div className="row-actions">
           <Link
-            to="/app/sst/cumplimiento/mapa"
+            to="/app/sst?seccion=mapa"
             className="button button--ghost button--small"
           >
             Ver mapa PHVA
@@ -534,7 +560,7 @@ export function TenantEconomicActivityPage() {
                   />
                 </label>
                 <label className="field">
-                  <span>Actividad crítica y set completo</span>
+                  <span>Set completo por actividad crítica</span>
                   <select
                     className="input select"
                     value={
@@ -548,10 +574,12 @@ export function TenantEconomicActivityPage() {
                       }))
                     }
                   >
-                    <option value="true">
-                      Forzar 60 estándares si hay actividad crítica
+                    <option value="false">
+                      Mantener el set por trabajadores y riesgo (recomendado)
                     </option>
-                    <option value="false">No forzar automáticamente</option>
+                    <option value="true">
+                      Ampliar a 60 si hay actividad crítica (opcional)
+                    </option>
                   </select>
                 </label>
                 <div className="field">
@@ -714,8 +742,86 @@ export function TenantEconomicActivityPage() {
                 {data.profile && (
                   <p className="muted">{data.profile.source}</p>
                 )}
+                <p className="table-secondary">
+                  Set legal aplicable: <strong>{data.standard_set.label}</strong>.{' '}
+                  {data.risk.rationale}
+                </p>
               </div>
             </div>
+
+            {data.profile && (
+              <div className="profile-apply">
+                <div>
+                  <h4>Cargar el plan sugerido del perfil</h4>
+                  <p className="table-secondary">
+                    Se cargan las actividades críticas del perfil en toda la
+                    empresa o en una sede. El set legal no cambia: esta empresa
+                    mantiene <strong>{data.standard_set.label}</strong> (
+                    {data.standard_set.count} estándares).
+                  </p>
+                </div>
+                <div className="profile-apply__actions">
+                  <label className="field field--compact">
+                    <span>Aplicar a</span>
+                    <select
+                      className="input"
+                      value={applySiteId}
+                      disabled={applyState.isLoading}
+                      onChange={(event) => setApplySiteId(event.target.value)}
+                    >
+                      <option value="">Toda la empresa</option>
+                      {data.sites.map((site) => (
+                        <option key={site.id} value={site.id}>
+                          {site.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="button button--primary button--small"
+                    disabled={!canManage || applyState.isLoading}
+                    onClick={() => void handleApplyProfile()}
+                  >
+                    {applyState.isLoading
+                      ? 'Cargando…'
+                      : 'Cargar actividades críticas'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {applyResult && (
+              <Alert tone="success" onClose={() => setApplyResult(null)}>
+                {applyResult.total === 0
+                  ? 'El perfil sectorial no tiene actividades críticas configuradas.'
+                  : applyResult.inserted > 0
+                    ? `Se cargaron ${applyResult.inserted} actividad(es) crítica(s) desde el perfil.${applyResult.skipped > 0 ? ` ${applyResult.skipped} ya estaban registradas.` : ''}`
+                    : `Las ${applyResult.total} actividades críticas del perfil ya estaban registradas para este alcance.`}
+              </Alert>
+            )}
+            {applyResult && applyResult.outside_set.length > 0 && (
+              <Alert tone="warning">
+                El perfil sugiere estándares fuera del set legal (
+                {applyResult.outside_set.join(', ')}). No se cargan
+                automáticamente para no convertir esta empresa en un set de 60.
+              </Alert>
+            )}
+            {applyResult?.set_preserved && (
+              <Alert tone="info">
+                Se mantuvo el set legal de{' '}
+                {applyResult.applicable_standard_count} estándares. Las
+                actividades críticas no amplían el set automáticamente; si
+                necesitas 60, actívalo en la configuración de actividad
+                económica.
+              </Alert>
+            )}
+            {applyResult && applyResult.missing_epp.length > 0 && (
+              <Alert tone="info">
+                EPP del perfil pendiente de configurar en el catálogo:{' '}
+                {applyResult.missing_epp.join(', ')}.
+              </Alert>
+            )}
 
             {data.profile && (
               <div className="split-grid">
@@ -805,10 +911,10 @@ export function TenantEconomicActivityPage() {
               <Link to="/app/sst/operacion/epp" className="button button--ghost button--small">
                 Ir a EPP
               </Link>
-              <Link to="/app/sst/salud/emo" className="button button--ghost button--small">
+              <Link to="/app/sst/salud?seccion=emo" className="button button--ghost button--small">
                 Ir a EMO
               </Link>
-              <Link to="/app/sst/riesgos/higiene" className="button button--ghost button--small">
+              <Link to="/app/sst/riesgos?seccion=higiene" className="button button--ghost button--small">
                 Ir a higiene
               </Link>
             </div>
@@ -878,10 +984,31 @@ export function TenantEconomicActivityPage() {
           <section className="panel panel--nested" style={{ margin: '0 16px 16px' }}>
             <div className="panel-header">
               <div>
+                <span className="module-chip">SST · 1.1.4</span>
+                <h3>Contrato ARL de la empresa</h3>
+                <p>
+                  El contrato, los cambios y la evidencia se gestionan en
+                  Afiliaciones y en el estándar 1.1.4, que comparten la misma
+                  fuente de verdad.
+                </p>
+              </div>
+              <Link
+                to="/app/sst?seccion=estandares&estandar=1.1.4&tab=registro#arl"
+                className="button button--primary button--small"
+              >
+                Gestionar contrato ARL
+              </Link>
+            </div>
+          </section>
+
+          <section className="panel panel--nested" style={{ margin: '0 16px 16px' }}>
+            <div className="panel-header">
+              <div>
                 <h3>Actividades críticas de la empresa</h3>
                 <p>
-                  Pueden forzar el set de 60 estándares y alimentar las
-                  mediciones periódicas del módulo de alto riesgo.
+                  Sugieren mediciones periódicas y alimentan el módulo de alto
+                  riesgo. No amplían el set legal por sí solas; la ampliación a
+                  60 es una decisión manual.
                 </p>
               </div>
             </div>
@@ -1009,7 +1136,7 @@ export function TenantEconomicActivityPage() {
         </>
       )}
 
-      <Modal
+      <FullScreenView
         open={Boolean(selectedSite)}
         title="Configurar sede"
         eyebrow="Actividad económica"
@@ -1114,7 +1241,7 @@ export function TenantEconomicActivityPage() {
               </div>
           </>
         )}
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }

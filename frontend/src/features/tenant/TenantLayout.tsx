@@ -1,32 +1,151 @@
-import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { AppHeader } from '../../components/AppHeader';
+import { PageLoading } from '../../components/LoadingScreen';
 import { useGetTenantSettingsQuery } from '../api/tenantApi';
 import { badgeClass, billingStatusLabels } from './labels';
 import { NotificationsPanel } from './NotificationsPanel';
+import { SstDomainIcon } from './sst/SstDomainIcon';
+import type { SstDomainIconName } from './sst/sstDomains';
+
+const SstAssistantPanel = lazy(() =>
+  import('./sst/assistant/SstAssistantPanel').then((module) => ({
+    default: module.SstAssistantPanel,
+  })),
+);
+
+const NAVIGATION_ICONS: Record<string, SstDomainIconName> = {
+  me: 'people',
+  audit_ministry: 'compliance',
+  principal: 'direction',
+  selection: 'people',
+  onboarding: 'compliance',
+  people: 'people',
+  organization: 'operations',
+  analytics: 'improvement',
+  sst: 'health',
+  compliance: 'compliance',
+  nm: 'operations',
+  admin: 'direction',
+};
+
+/**
+ * Traduce las URLs canónicas consolidadas (con ?seccion=...) a las rutas
+ * equivalentes que conoce el conocimiento del Asistente SST, para que su
+ * contexto ("Estás en…") y las sugerencias sigan funcionando sin cambios.
+ */
+function legacyAssistantPath(pathname: string, search: string): string {
+  const params = new URLSearchParams(search);
+  const seccion = params.get('seccion');
+  if (pathname === '/app/sst') {
+    if (seccion === 'dashboard') return '/app/sst/consolidado';
+    if (seccion === 'mediciones') return '/app/sst/cumplimiento/mediciones';
+    if (seccion === 'auditoria') return '/app/sst/cumplimiento/auditoria';
+    if (seccion === 'condicionales') {
+      return '/app/sst/cumplimiento/condicionales';
+    }
+    if (seccion === 'estandares') {
+      const estandar = params.get('estandar');
+      return estandar
+        ? `/app/sst/cumplimiento/estandares/${estandar}`
+        : '/app/sst/cumplimiento/mapa';
+    }
+    if (seccion === 'mapa') return '/app/sst/cumplimiento/mapa';
+    // «ciclo», «diseno» y la entrada sin sección usan la ficha del ciclo
+    // anual del SG-SST (/app/sst), no el Mapa PHVA.
+    return '/app/sst';
+  }
+  if (pathname === '/app/sst/salud') {
+    if (seccion === 'entorno') return '/app/sst/entorno-saludable';
+    return `/app/sst/salud/${seccion ?? 'emo'}`;
+  }
+  if (pathname === '/app/sst/direccion') {
+    return seccion === 'actividad-economica'
+      ? '/app/sst/direccion/actividad-economica'
+      : '/app/sst/direccion/politica';
+  }
+  if (pathname === '/app/sst/riesgos') {
+    if (seccion === 'matrices') return '/app/sst/riesgos/matrices';
+    if (seccion === 'higiene') return '/app/sst/riesgos/higiene';
+    return '/app/sst/riesgos';
+  }
+  if (pathname === '/app/sst/operacion/epp') {
+    return params.get('tab') === 'deliver'
+      ? '/app/sst/operacion/entrega-epp'
+      : '/app/sst/operacion/epp';
+  }
+  if (pathname === '/app/sst/comunicacion') {
+    const caso = params.get('caso');
+    if (caso === 'nuevo') return '/app/sst/casos/nuevo';
+    if (caso) return `/app/sst/casos/${caso}`;
+    return '/app/sst/comunicacion';
+  }
+  if (pathname === '/app/comites') {
+    return seccion === 'convivencia'
+      ? '/app/convivencia'
+      : '/app/sst/personas/comites';
+  }
+  if (pathname === '/app/mi-perfil') {
+    if (seccion === 'induccion') return '/app/mi-induccion';
+    if (seccion === 'capacitacion') return '/app/mi-capacitacion';
+    return '/app/mi-perfil';
+  }
+  if (pathname === '/app/colaboradores') {
+    if (seccion === 'historial') return '/app/equipo/historial';
+    if (seccion === 'estabilidad') return '/app/estabilidad-laboral';
+    return '/app/colaboradores';
+  }
+  if (pathname === '/app/estructura') {
+    if (seccion === 'sedes') return '/app/sedes';
+    if (seccion === 'perfiles') return '/app/perfiles';
+    if (params.get('cargo')) return `/app/th/cargos/${params.get('cargo')}`;
+    return '/app/th/estructura';
+  }
+  if (pathname === '/app/cumplimiento') {
+    const obligacion = params.get('obligacion');
+    if (obligacion) return `/app/cumplimiento/obligaciones/${obligacion}`;
+    if (seccion === 'calendario') return '/app/cumplimiento/calendario';
+    if (seccion === 'cierre') return '/app/cumplimiento/cierre';
+    return '/app/cumplimiento';
+  }
+  if (pathname === '/app/reclutamiento') {
+    if (seccion === 'entrevistas') return '/app/reclutamiento/entrevistas';
+    if (seccion === 'metricas') return '/app/reclutamiento/metricas';
+    return '/app/reclutamiento';
+  }
+  return pathname;
+}
 
 export function TenantLayout() {
   const location = useLocation();
-  const standardContext = new URLSearchParams(location.search).get('standard');
+  const navigate = useNavigate();
+  const layoutSearchParams = new URLSearchParams(location.search);
+  const standardContext = layoutSearchParams.get('standard');
+  const canonicalSstStandard =
+    location.pathname === '/app/sst' &&
+    layoutSearchParams.get('seccion') === 'estandares';
   const showStandardContext =
     Boolean(standardContext) &&
+    !canonicalSstStandard &&
     !location.pathname.startsWith('/app/sst/cumplimiento/estandares') &&
     !location.pathname.startsWith('/app/sst/mejora');
   const context = useAppSelector((state) => state.auth.context);
-  const moduleClass = ['/app/sst/salud/emo', '/app/sst/salud/reubicaciones', '/app/sst/riesgos/higiene', '/app/sst', '/app/sst/personas/comites'].some(
-    (path) => location.pathname.startsWith(path),
-  )
+  const moduleClass = location.pathname.startsWith('/app/sst')
     ? 'workspace--sst'
-    : location.pathname.startsWith('/app/turnos')
-      ? 'workspace--nm'
-      : location.pathname.startsWith('/app/juridica')
-        ? 'workspace--jr'
-        : ['/app/usuarios', '/app/roles', '/app/configuracion', '/app/sedes'].some((path) =>
-              location.pathname.startsWith(path),
-            )
-          ? 'workspace--shared'
-          : 'workspace--th';
+    : ['/app/cumplimiento', '/app/comites', '/app/convivencia', '/app/pesv'].some(
+          (path) => location.pathname.startsWith(path),
+        )
+      ? 'workspace--compliance'
+      : location.pathname.startsWith('/app/turnos')
+        ? 'workspace--nm'
+        : location.pathname.startsWith('/app/juridica')
+          ? 'workspace--jr'
+          : ['/app/usuarios', '/app/roles', '/app/configuracion', '/app/estructura'].some((path) =>
+                location.pathname.startsWith(path),
+              )
+            ? 'workspace--shared'
+            : 'workspace--th';
   const permissions = context?.permissions ?? [];
   const hasPermission = (code: string) => permissions.includes(code);
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>(() => {
@@ -37,6 +156,10 @@ export function TenantLayout() {
       return [];
     }
   });
+  const [navSearch, setNavSearch] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const closeAssistant = useCallback(() => setAssistantOpen(false), []);
   const [sidebarVisible, setSidebarVisible] = useState(() => {
     try {
       return window.localStorage.getItem('vamostio-sidebar-hidden') !== '1';
@@ -81,10 +204,6 @@ export function TenantLayout() {
     (context?.roles ?? []).includes('company_admin') ||
       context?.platform_admin,
   );
-  const canSeeStability =
-    hasPermission('employee.read') || hasPermission('sst.manage');
-  const canSeeSizes =
-    hasPermission('employee.read') || hasPermission('sst.read');
   const canReviewRequests =
     Boolean(context?.can_review_requests) ||
     hasPermission('employee_request.review');
@@ -97,6 +216,17 @@ export function TenantLayout() {
   const isMinistryAuditor = Boolean(
     (context?.roles ?? []).includes('auditor'),
   );
+  const canSeeConvivencia =
+    hasPermission('convivencia.case.read') ||
+    hasPermission('sst.read') ||
+    hasPermission('sst.manage') ||
+    hasPermission('compliance.close');
+  const enabledFeatures = context?.enabled_features ?? [];
+  const pesvEnabled =
+    enabledFeatures.includes('pesv') &&
+    (hasPermission('sst.read') ||
+      hasPermission('pesv.manage') ||
+      hasPermission('sst.manage'));
 
   const { data } = useGetTenantSettingsQuery(undefined, {
     skip: !canReadSettings,
@@ -135,18 +265,23 @@ interface NavGroup {
                     end: false,
                   },
                   {
-                    to: '/app/mi-induccion',
-                    label: 'Mi inducción',
+                    to: '/app/afiliaciones',
+                    label: 'Mis afiliaciones',
                     end: false,
                   },
                   {
-                    to: '/app/sst/direccion/politica',
+                    to: '/app/sst/direccion?seccion=politica',
                     label: 'Política SST',
                     end: false,
                   },
                   {
-                    to: '/app/sst/personas/comites',
-                    label: 'Comités y elecciones',
+                    to: '/app/comites?seccion=convivencia&vista=gestion',
+                    label: 'Comités y convivencia',
+                    end: false,
+                  },
+                  {
+                    to: '/app/sst/comunicacion?caso=nuevo',
+                    label: 'Reportar caso',
                     end: false,
                   },
                 ]
@@ -154,7 +289,7 @@ interface NavGroup {
             ...(canSeeProfiles && !hasEmployee
               ? [
                   {
-                    to: '/app/perfiles',
+                    to: '/app/estructura?seccion=perfiles',
                     label: 'Perfiles de cargo',
                     end: false,
                   },
@@ -178,12 +313,16 @@ interface NavGroup {
             id: 'audit_ministry',
             label: 'Auditoría Ministerio',
             items: [
-              { to: '/app/sst/cumplimiento/auditoria', label: 'Panel de auditoría' },
-              {
-                to: '/app/sst/cumplimiento/mapa',
-                label: 'Mapa PHVA',
-                end: false,
-              },
+              { to: '/app/sst?seccion=auditoria', label: 'Panel de auditoría' },
+              ...(hasPermission('compliance.read')
+                ? [
+                    {
+                      to: '/app/cumplimiento',
+                      label: 'Cumplimiento anual',
+                      end: false,
+                    },
+                  ]
+                : []),
             ],
           },
         ]
@@ -205,12 +344,7 @@ interface NavGroup {
               ? [
                   {
                     to: '/app/reclutamiento',
-                    label: 'Requisiciones y vacantes',
-                    end: false,
-                  },
-                  {
-                    to: '/app/reclutamiento/entrevistas',
-                    label: 'Entrevistas',
+                    label: 'Reclutamiento y selección',
                     end: false,
                   },
                 ]
@@ -255,33 +389,6 @@ interface NavGroup {
                   },
                 ]
               : []),
-            ...(canSeeEmployees || canReviewRequests
-              ? [
-                  {
-                    to: '/app/equipo/historial',
-                    label: 'Historial del equipo',
-                    end: false,
-                  },
-                ]
-              : []),
-            ...(canSeeStability
-              ? [
-                  {
-                    to: '/app/estabilidad-laboral',
-                    label: 'Estabilidad laboral',
-                    end: false,
-                  },
-                ]
-              : []),
-            ...(canSeeSizes
-              ? [
-                  {
-                    to: '/app/tallas',
-                    label: 'Tallas y dotación',
-                    end: false,
-                  },
-                ]
-              : []),
             ...(canReviewRequests || canSeeOwnRequests
               ? [{ to: '/app/novedades', label: 'Novedades', end: false }]
               : []),
@@ -294,20 +401,13 @@ interface NavGroup {
           id: 'organization',
           label: 'Organización',
           items: [
-            ...(hasPermission('area.read')
+            ...(hasPermission('area.read') ||
+            canSeeProfiles ||
+            (isCompanyAdmin && canSeeSites)
               ? [
                   {
-                    to: '/app/th/estructura',
-                    label: 'Cargos y estructura',
-                    end: false,
-                  },
-                ]
-              : []),
-            ...(canSeeProfiles
-              ? [
-                  {
-                    to: '/app/perfiles',
-                    label: 'Perfiles de cargo',
+                    to: '/app/estructura',
+                    label: 'Estructura y organización',
                     end: false,
                   },
                 ]
@@ -315,14 +415,54 @@ interface NavGroup {
           ],
         },
         {
-          id: 'analytics',
-          label: 'Indicadores',
+          id: 'compliance',
+          label: 'Cumplimiento',
           items: [
-            ...(hasPermission('recruitment.read')
+            ...(hasPermission('compliance.read')
               ? [
                   {
-                    to: '/app/reclutamiento/metricas',
-                    label: 'Métricas de selección',
+                    to: '/app/cumplimiento',
+                    label: 'Cumplimiento anual',
+                    end: false,
+                  },
+                ]
+              : []),
+            ...(hasPermission('sst.read') || hasPermission('sst.manage')
+              ? [
+                  {
+                    to: '/app/sst/eventos',
+                    label: 'AT / EL · Eventos',
+                    end: false,
+                  },
+                ]
+              : []),
+            ...(pesvEnabled
+              ? [
+                  {
+                    to: '/app/pesv',
+                    label: 'PESV · Seguridad vial',
+                    end: false,
+                  },
+                ]
+              : []),
+            ...(canSeeConvivencia
+              ? [
+                  {
+                    to: '/app/comites',
+                    label: 'Comités y convivencia',
+                    end: false,
+                  },
+                ]
+              : []),
+            ...(!hasPermission('compliance.read') &&
+            !hasPermission('sst.read') &&
+            !hasPermission('sst.manage') &&
+            !pesvEnabled &&
+            !canSeeConvivencia
+              ? [
+                  {
+                    to: '/app/comites?seccion=convivencia&vista=gestion',
+                    label: 'Canal confidencial',
                     end: false,
                   },
                 ]
@@ -334,8 +474,12 @@ interface NavGroup {
           label: 'SST · SG-SST',
           items: [
             {
-              to: '/app/sst',
-              label: 'Abrir SG-SST',
+              to: hasPermission('sst.read')
+                ? '/app/sst'
+                : '/app/sst/direccion?seccion=politica',
+              label: hasPermission('sst.read')
+                ? 'Ciclo SG-SST'
+                : 'Mi espacio SST',
               end: false,
             },
           ],
@@ -357,15 +501,6 @@ interface NavGroup {
           id: 'admin',
           label: 'Administración',
           items: [
-            ...(isCompanyAdmin && canSeeSites
-              ? [
-                  {
-                    to: '/app/sedes',
-                    label: 'Sedes y áreas',
-                    end: false,
-                  },
-                ]
-              : []),
             ...(hasPermission('role.read')
               ? [{ to: '/app/roles', label: 'Roles', end: false }]
               : []),
@@ -398,20 +533,83 @@ interface NavGroup {
     navigation.length > 0 &&
     navigation.every((group) => collapsedGroups.includes(group.id));
 
+  const normalizeSearch = (value: string) =>
+    value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const searchTerm = normalizeSearch(navSearch.trim());
+  const visibleNavigation = navigation
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        normalizeSearch(`${group.label} ${item.label}`).includes(searchTerm),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+  const currentItem = navigation
+    .flatMap((group) => group.items)
+    .filter((item) => location.pathname === item.to ||
+      (!item.end && location.pathname.startsWith(`${item.to}/`)))
+    .sort((a, b) => b.to.length - a.to.length)[0];
+  const workspaceLabel = isEmployeeView ? 'Mi espacio' :
+    moduleClass === 'workspace--sst' ? 'Seguridad y salud en el trabajo' :
+    moduleClass === 'workspace--compliance' ? 'Cumplimiento y convivencia' :
+    moduleClass === 'workspace--nm' ? 'Nómina y turnos' :
+    moduleClass === 'workspace--shared' ? 'Administración' :
+    moduleClass === 'workspace--jr' ? 'Gestión jurídica' : 'Talento humano';
+  const focusedDelivery =
+    location.pathname === '/app/sst/operacion/epp' &&
+    new URLSearchParams(location.search).get('tab') === 'deliver';
+  const showBack = !focusedDelivery && location.pathname !== '/app';
+
+  function handleBack() {
+    const historyIndex =
+      (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (historyIndex > 0) {
+      navigate(-1);
+      return;
+    }
+    navigate('/app');
+  }
+
   return (
-    <div className="app-shell">
+    <div className="app-shell app-shell--enterprise">
+      <a className="skip-link" href="#workspace-content">Saltar al contenido</a>
       <AppHeader surface="tenant" />
       <div
         className={`workspace ${moduleClass}${
           sidebarVisible ? '' : ' workspace--sidebar-hidden'
-        }`}
+        }${location.pathname === '/app' ? ' workspace--dashboard' : ''}${location.pathname === '/app/colaboradores' ? ' workspace--directory' : ''}${focusedDelivery ? ' workspace--focused' : ''}`}
       >
-        {sidebarVisible && (
-        <aside className="workspace-sidebar">
+        {!focusedDelivery && (
+        <div className="workspace-mobile-bar">
+          <span>{workspaceLabel}</span>
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="workspace-navigation"
+            onClick={() => {
+              setSidebarVisible(true);
+              setMobileMenuOpen((open) => !open);
+            }}
+          >
+            {mobileMenuOpen ? 'Cerrar menú' : 'Menú de módulos'}
+          </button>
+        </div>
+        )}
+        {sidebarVisible && !focusedDelivery && (
+        <aside
+          id="workspace-navigation"
+          className={`workspace-sidebar${mobileMenuOpen ? ' workspace-sidebar--mobile-open' : ''}`}
+        >
           <div className="workspace-company">
-            <span className="eyebrow">Empresa</span>
-            <strong>{companyName}</strong>
-            {slug && <span className="workspace-slug">/{slug}</span>}
+            <div className="workspace-company__identity">
+              <span className="workspace-company__avatar" aria-hidden="true">{companyName.charAt(0)}</span>
+              <div className="workspace-company__copy">
+                <span className="eyebrow">Espacio de trabajo</span>
+                <strong>{companyName}</strong>
+                {slug && <span className="workspace-slug">/{slug}</span>}
+              </div>
+            </div>
             <button
               type="button"
               className="workspace-sidebar-hide"
@@ -423,11 +621,25 @@ interface NavGroup {
             </button>
           </div>
 
+          <label className="workspace-nav-search">
+            <span className="sr-only">Buscar módulo</span>
+            <input
+              type="search"
+              className="input"
+              placeholder="Buscar módulo…"
+              value={navSearch}
+              onChange={(event) => setNavSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setNavSearch('');
+              }}
+            />
+          </label>
           <div className="workspace-nav-tools">
             <span className="workspace-nav-tools-label">Módulos</span>
             <button
               type="button"
               className="workspace-nav-toggle-all"
+              disabled={Boolean(searchTerm)}
               onClick={() =>
                 setCollapsedGroups(
                   allCollapsed ? [] : navigation.map((group) => group.id),
@@ -439,8 +651,13 @@ interface NavGroup {
           </div>
 
           <nav className="workspace-nav" aria-label="Navegación de la empresa">
-            {navigation.map((group) => {
-              const collapsed = collapsedGroups.includes(group.id);
+            {visibleNavigation.length === 0 && (
+              <p className="workspace-search-empty" role="status">
+                No hay módulos con ese nombre.
+              </p>
+            )}
+            {visibleNavigation.map((group) => {
+              const collapsed = !searchTerm && collapsedGroups.includes(group.id);
               return (
                 <div
                   key={group.id}
@@ -453,7 +670,7 @@ interface NavGroup {
                     aria-expanded={!collapsed}
                     aria-controls={`nav-group-${group.id}`}
                   >
-                    <span>{group.label}</span>
+                    <span><SstDomainIcon name={NAVIGATION_ICONS[group.id]} size={17} />{group.label}</span>
                     <span className="workspace-group-chevron" aria-hidden="true">
                       {collapsed ? '▸' : '▾'}
                     </span>
@@ -468,6 +685,10 @@ interface NavGroup {
                         key={item.to}
                         to={item.to}
                         end={item.end}
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          setNavSearch('');
+                        }}
                         className={({ isActive }) =>
                           `workspace-link${isActive ? ' workspace-link--active' : ''}`
                         }
@@ -505,8 +726,25 @@ interface NavGroup {
         </aside>
         )}
 
-        <main className="workspace-main">
-          {!sidebarVisible && (
+        <main className="workspace-main" id="workspace-content" tabIndex={-1}>
+          {!focusedDelivery && (
+          <div className="workspace-context">
+            {showBack && (
+              <button
+                type="button"
+                className="workspace-back"
+                onClick={handleBack}
+                aria-label="Volver atrás"
+                title="Volver a la página anterior"
+              >
+                <span aria-hidden="true">←</span> Volver
+              </button>
+            )}
+            <span>{workspaceLabel}</span>
+            {currentItem && <><span aria-hidden="true">/</span><strong>{currentItem.label}</strong></>}
+          </div>
+          )}
+          {!sidebarVisible && !focusedDelivery && (
             <button
               type="button"
               className="workspace-sidebar-show button button--ghost button--small"
@@ -523,13 +761,13 @@ interface NavGroup {
               </span>
               <div className="row-actions">
                 <Link
-                  to={`/app/sst/cumplimiento/estandares/${standardContext}?tab=registro`}
+                  to={`/app/sst?seccion=estandares&estandar=${standardContext}&tab=registro`}
                   className="button button--ghost button--small"
                 >
                   Volver al estándar
                 </Link>
                 <Link
-                  to="/app/sst/cumplimiento/mapa"
+                  to="/app/sst?seccion=mapa"
                   className="button button--ghost button--small"
                 >
                   Mapa PHVA
@@ -544,9 +782,48 @@ interface NavGroup {
               facturación.
             </div>
           )}
-          <Outlet />
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
+      <button
+        type="button"
+        className={`sst-assistant-launcher${
+          assistantOpen ? ' sst-assistant-launcher--hidden' : ''
+        }`}
+        onClick={() => setAssistantOpen(true)}
+        aria-label="Abrir Asistente SST"
+        aria-haspopup="dialog"
+        aria-controls="sst-assistant-panel"
+        aria-expanded={assistantOpen}
+        tabIndex={assistantOpen ? -1 : 0}
+        aria-hidden={assistantOpen || undefined}
+        title="Asistente SST: normativa, funcionamiento de la app y diagnóstico de tu empresa"
+      >
+        <span className="sst-assistant-launcher__icon" aria-hidden="true">
+          IA
+        </span>
+        <span className="sst-assistant-launcher__copy">
+          <strong>Asistente SST</strong>
+          <small>Normativa · App · Brechas</small>
+        </span>
+      </button>
+      {assistantOpen && (
+        <Suspense
+          fallback={
+            <div className="sst-assistant-boot" role="status">
+              Cargando Asistente SST…
+            </div>
+          }
+        >
+          <SstAssistantPanel
+            pathname={legacyAssistantPath(location.pathname, location.search)}
+            search={location.search}
+            onClose={closeAssistant}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -65,6 +65,11 @@ export const createUploadUrlSchema = z.discriminatedUnion('purpose', [
     mime_type: z.literal('application/pdf'),
   }),
   fileSchema.extend({
+    purpose: z.literal('emo_candidate'),
+    candidate_id: z.string().uuid(),
+    mime_type: z.literal('application/pdf'),
+  }),
+  fileSchema.extend({
     purpose: z.literal('relocation'),
     employee_id: z.string().uuid(),
     mime_type: z.literal('application/pdf'),
@@ -90,7 +95,22 @@ export const createUploadUrlSchema = z.discriminatedUnion('purpose', [
     mime_type: z.literal('application/pdf'),
   }),
   fileSchema.extend({
+    purpose: z.literal('committee_training_evidence'),
+    committee_id: z.string().uuid(),
+    mime_type: z.literal('application/pdf'),
+  }),
+  fileSchema.extend({
+    purpose: z.literal('committee_inspection_evidence'),
+    committee_id: z.string().uuid(),
+    mime_type: z.literal('application/pdf'),
+  }),
+  fileSchema.extend({
     purpose: z.literal('standard_evidence'),
+    mime_type: z.literal('application/pdf'),
+  }),
+  fileSchema.extend({
+    purpose: z.literal('course_evidence'),
+    employee_id: z.string().uuid().optional(),
     mime_type: z.literal('application/pdf'),
   }),
   fileSchema.extend({
@@ -109,6 +129,16 @@ export const createUploadUrlSchema = z.discriminatedUnion('purpose', [
   fileSchema.extend({
     purpose: z.literal('epp_photo'),
     mime_type: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+  }),
+  fileSchema.extend({
+    purpose: z.literal('compliance_evidence'),
+    instance_id: z.string().uuid(),
+  }),
+  fileSchema.extend({
+    purpose: z.literal('pesv_evidence'),
+  }),
+  fileSchema.extend({
+    purpose: z.literal('case_evidence'),
   }),
 ]);
 

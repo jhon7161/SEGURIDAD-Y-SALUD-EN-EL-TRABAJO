@@ -31,12 +31,12 @@ function monthLabel(value: string) {
   }).format(date);
 }
 
+const CURRENT_MONTH = new Date().toISOString().slice(0, 7);
+
 export function TenantRecruitmentMetricsPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [month, setMonth] = useState(
-    new Date().toISOString().slice(0, 7),
-  );
+  const [month, setMonth] = useState(CURRENT_MONTH);
   const { data, isLoading, isError } = useGetRecruitmentMetricsQuery({
     from: from || undefined,
     to: to || undefined,
@@ -74,7 +74,7 @@ export function TenantRecruitmentMetricsPage() {
             Volver a reclutamiento
           </Link>
           <Link
-            to="/app/reclutamiento/entrevistas"
+            to="/app/reclutamiento?seccion=entrevistas"
             className="button button--ghost button--small"
           >
             Agenda de entrevistas

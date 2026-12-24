@@ -199,6 +199,91 @@ describeDb('integración HTTP: componentes dedicados de los 60 estándares', () 
     expect(savedAgain.body.effective_status).toBe('compliant');
   });
 
+  it('exige justificación reforzada para marcar un estándar como No aplica', async () => {
+    await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/sst/standards/1.1.2/override',
+      422,
+      {
+        token: adminToken,
+        body: {
+          status: 'not_applicable',
+          reason: 'No aplica según análisis.',
+          year,
+        },
+      },
+    );
+  });
+
+  it('guarda el presupuesto simplificado de 1.1.3 y calcula saldo y proyección', async () => {
+    await expectStatus(
+      h,
+      'PUT',
+      `/v1/tenant/sst/standards/1.1.3/record?year=${year}`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          payload: {
+            budget: {
+              approved_total: 50000000,
+              approved_date: `${year}-01-15`,
+              responsible_name: 'Gerencia',
+              evidence_path: '',
+              notes: '',
+            },
+            expenses: [
+              {
+                id: 'g1',
+                date: `${year}-02-01`,
+                category: 'EPP',
+                description: 'Botas mensajero',
+                amount: 100000,
+                provider: 'Proveedor EPP',
+                support_path: '',
+                notes: '',
+              },
+              {
+                id: 'g2',
+                date: `${year}-02-05`,
+                category: 'Extintores',
+                description: 'Recarga de extintores',
+                amount: 250000,
+                provider: '',
+                support_path: '',
+                notes: '',
+              },
+            ],
+            next_year: { base: 'approved', adjustment_pct: 5 },
+          },
+          status: 'complete',
+        },
+      },
+    );
+
+    const workspace = await expectStatus(
+      h,
+      'GET',
+      `/v1/tenant/sst/standards/1.1.3/workspace?year=${year}`,
+      200,
+      { token: adminToken },
+    );
+    expect(workspace.body.resource_budget).toMatchObject({
+      mode: 'simple',
+      approved_total: 50000000,
+      executed_total: 350000,
+      remaining_total: 49650000,
+    });
+    expect(workspace.body.resource_budget.next_year).toMatchObject({
+      base: 'approved',
+      adjustment_pct: 5,
+      projected_total: 52500000,
+    });
+    expect(workspace.body.effective_status).toBe('compliant');
+    expect(workspace.body.record.status).toBe('complete');
+  });
+
   it('aísla registros y evidencias entre empresas', async () => {
     const tokenB = await h.tokenFor({
       tenantId: h.tenantB.tenantId,

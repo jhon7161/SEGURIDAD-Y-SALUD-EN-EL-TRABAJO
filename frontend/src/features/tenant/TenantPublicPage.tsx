@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useGetPublicTenantPageQuery, useGetPublicVacanciesQuery, useApplyToVacancyMutation, useUploadResumeMutation } from '../api/tenantApi';
 import { Brand } from '../../components/Brand';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 
 export function TenantPublicPage() {
@@ -154,7 +154,7 @@ export function TenantPublicPage() {
         </div>
       </section>
 
-      <Modal open={applyOpen} title="Postularse a la vacante" onClose={() => setApplyOpen(false)}>
+      <FullScreenView open={applyOpen} title="Postularse a la vacante" onClose={() => setApplyOpen(false)}>
         <form className="form-section" onSubmit={handleApply}>
           <div className="form-grid form-grid--two">
             <label className="field"><span>Tipo de documento</span>
@@ -250,7 +250,7 @@ export function TenantPublicPage() {
             <button type="submit" className="button button--primary">Enviar postulación</button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
     </main>
   );
 }

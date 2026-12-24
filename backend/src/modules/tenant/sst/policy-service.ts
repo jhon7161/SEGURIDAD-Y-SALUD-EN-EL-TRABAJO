@@ -2,6 +2,8 @@ import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
+import { saveStandardRecordWithClient } from './workspace-service.js';
+import type { SaveStandardRecordInput } from './workspace-schemas.js';
 
 export interface PolicyActor {
   tenantId: string;
@@ -12,6 +14,17 @@ export interface PolicyActor {
 interface PolicyRecordRow {
   payload: Record<string, unknown>;
   updated_at: string;
+}
+
+interface PolicyPublicationRow {
+  id: string;
+  version: string;
+  summary: string | null;
+  policy_date: string | null;
+  signed_by: string | null;
+  published_at: string;
+  published_by: string | null;
+  published_by_name: string | null;
 }
 
 function policyVersion(record: PolicyRecordRow): string {
@@ -32,6 +45,7 @@ function policyContent(record: PolicyRecordRow | null) {
       signed_by: null,
       published_at: null,
       version: null,
+      objectives: [],
     };
   }
   const payload = record.payload;
@@ -49,6 +63,9 @@ function policyContent(record: PolicyRecordRow | null) {
     published_at:
       typeof payload.published_at === 'string' ? payload.published_at : null,
     version: policyVersion(record),
+    objectives: Array.isArray(payload.policy_objectives)
+      ? payload.policy_objectives
+      : [],
   };
 }
 
@@ -71,14 +88,17 @@ async function loadMyAcknowledgment(
   tenantId: string,
   standardCode: string,
   userId: string,
+  version: string | null,
 ) {
+  if (!version) return null;
   const result = await client.query<{ acknowledged_at: string }>(
     `SELECT acknowledged_at::text
        FROM sst.policy_acknowledgements
       WHERE tenant_id = $1 AND standard_code = $2 AND user_id = $3
+        AND policy_version = $4
       ORDER BY acknowledged_at DESC
       LIMIT 1`,
-    [tenantId, standardCode, userId],
+    [tenantId, standardCode, userId, version],
   );
   return result.rows[0]?.acknowledged_at ?? null;
 }
@@ -101,11 +121,13 @@ export async function getPolicyState(
         actor.tenantId,
         standardCode,
       );
+      const version = record ? policyVersion(record) : null;
       const myAcknowledgedAt = await loadMyAcknowledgment(
         client,
         actor.tenantId,
         standardCode,
         actor.userId,
+        version,
       );
       const counts = await client.query<{
         acknowledged: number;
@@ -114,17 +136,30 @@ export async function getPolicyState(
         `SELECT
            (SELECT count(DISTINCT a.user_id)::int
               FROM sst.policy_acknowledgements a
-             WHERE a.tenant_id = $1 AND a.standard_code = $2) AS acknowledged,
+             WHERE a.tenant_id = $1 AND a.standard_code = $2
+               AND a.policy_version = $3) AS acknowledged,
            (SELECT count(*)::int
               FROM hr.employees e
              WHERE e.tenant_id = $1
                AND e.user_id IS NOT NULL
                AND e.deleted_at IS NULL
                AND e.employment_status NOT IN ('terminated', 'inactive')) AS eligible`,
-        [actor.tenantId, standardCode],
+        [actor.tenantId, standardCode, version],
       );
       const acknowledged = counts.rows[0]?.acknowledged ?? 0;
       const eligible = counts.rows[0]?.eligible ?? 0;
+      const publications = await client.query<PolicyPublicationRow>(
+        `SELECT p.id, p.version, p.summary, p.policy_date::text,
+                p.signed_by, p.published_at::text, p.published_by,
+                coalesce(m.full_name, m.email::text) AS published_by_name
+           FROM sst.policy_publications p
+           LEFT JOIN core.memberships m
+             ON m.user_id = p.published_by AND m.tenant_id = p.tenant_id
+          WHERE p.tenant_id = $1 AND p.standard_code = $2
+          ORDER BY p.published_at DESC
+          LIMIT 50`,
+        [actor.tenantId, standardCode],
+      );
       return {
         policy: policyContent(record),
         my_acknowledged_at: myAcknowledgedAt,
@@ -133,6 +168,7 @@ export async function getPolicyState(
           eligible,
           pending: Math.max(eligible - acknowledged, 0),
         },
+        publications: publications.rows,
       };
     });
   } catch (error) {
@@ -197,6 +233,104 @@ export async function acknowledgePolicy(
   }
 }
 
+export async function publishPolicy(
+  pool: Pool,
+  actor: PolicyActor,
+  input: SaveStandardRecordInput,
+  standardCode = '2.1.1',
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+      const now = new Date().toISOString();
+      const version = `${now.slice(0, 10)} ${now.slice(11, 19)}`;
+      const payload: Record<string, unknown> = {
+        ...(input.payload ?? {}),
+        published_at: now,
+        policy_version: version,
+      };
+
+      await saveStandardRecordWithClient(
+        client,
+        actor,
+        standardCode,
+        { ...input, payload, status: 'complete' },
+        new Date().getUTCFullYear(),
+      );
+
+      const summary =
+        input.summary ??
+        (typeof payload.policy_summary === 'string'
+          ? payload.policy_summary
+          : null);
+      const policyDate =
+        typeof payload.policy_date === 'string' && payload.policy_date
+          ? payload.policy_date
+          : null;
+      const signedBy =
+        typeof payload.signed_by === 'string' ? payload.signed_by : null;
+
+      const publication = await client.query<PolicyPublicationRow>(
+        `INSERT INTO sst.policy_publications
+           (tenant_id, standard_code, version, summary, policy_date, signed_by,
+            published_at, published_by, payload)
+         VALUES ($1,$2,$3,$4,$5::date,$6,$7::timestamptz,$8,$9::jsonb)
+         RETURNING id, version, summary, policy_date::text, signed_by,
+                   published_at::text, published_by,
+                   (
+                     SELECT coalesce(m.full_name, m.email::text)
+                       FROM core.memberships m
+                      WHERE m.user_id = $8 AND m.tenant_id = $1
+                      LIMIT 1
+                   ) AS published_by_name`,
+        [
+          actor.tenantId,
+          standardCode,
+          version,
+          summary,
+          policyDate,
+          signedBy,
+          now,
+          actor.userId,
+          JSON.stringify(payload),
+        ],
+      );
+      const pub = publication.rows[0]!;
+
+      await client.query(
+        `INSERT INTO hr.notifications
+           (tenant_id, recipient_user_id, kind, title, message, entity_type,
+            entity_id)
+         SELECT $1, e.user_id, 'sst_policy.published', $2, $3, 'sst_policy', $4
+           FROM hr.employees e
+          WHERE e.tenant_id = $1
+            AND e.deleted_at IS NULL
+            AND e.user_id IS NOT NULL
+            AND e.employment_status NOT IN ('terminated', 'inactive')`,
+        [
+          actor.tenantId,
+          'Nueva política SST publicada',
+          'La empresa publicó una nueva versión de la política del SG-SST. Léela y registra tu acuse en la aplicación.',
+          pub.id,
+        ],
+      );
+
+      return {
+        publication: pub,
+        version,
+        published_at: now,
+      };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
 export async function listPolicyAcknowledgements(
   pool: Pool,
   actor: PolicyActor,
@@ -215,6 +349,7 @@ export async function listPolicyAcknowledgements(
         actor.tenantId,
         standardCode,
       );
+      const version = record ? policyVersion(record) : null;
       const result = await client.query<{
         id: string;
         user_id: string;
@@ -237,8 +372,9 @@ export async function listPolicyAcknowledgements(
            LEFT JOIN core.memberships m
              ON m.user_id = a.user_id AND m.tenant_id = a.tenant_id
           WHERE a.tenant_id = $1 AND a.standard_code = $2
+            AND a.policy_version = $3
           ORDER BY a.acknowledged_at DESC`,
-        [actor.tenantId, standardCode],
+        [actor.tenantId, standardCode, version],
       );
       return {
         policy: policyContent(record),

@@ -89,6 +89,7 @@ export const createTenantFormSchema = z.object({
       .max(72),
   }),
   activate: z.boolean().optional(),
+  enable_pesv: z.boolean().optional(),
 });
 
 export type CreateTenantFormValues = z.infer<typeof createTenantFormSchema>;

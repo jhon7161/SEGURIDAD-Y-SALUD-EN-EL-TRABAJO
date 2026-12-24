@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
 import {
   useApplyRelocationMutation,
@@ -58,6 +59,8 @@ function emptyForm() {
 function displayRisk(level: string | null | undefined): string {
   return level ? `Riesgo ${level}` : 'Sin riesgo configurado';
 }
+
+const EMPTY_LIST: never[] = [];
 
 export function TenantRelocationsPage() {
   const context = useAppSelector((state) => state.auth.context);
@@ -133,7 +136,7 @@ export function TenantRelocationsPage() {
 
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) && !context?.read_only;
-  const relocations = relocationsData?.items ?? [];
+  const relocations = relocationsData?.items ?? EMPTY_LIST;
   const sites = sitesData?.items ?? [];
   const areas = (areasData?.items ?? []).filter(
     (area) => area.site_id === form.destination_site_id,
@@ -345,15 +348,23 @@ export function TenantRelocationsPage() {
             médicas, con historial de origen y destino.
           </p>
         </div>
-        {canManage && (
-          <button
-            type="button"
-            className="button button--primary button--small"
-            onClick={openCreate}
+        <div className="row-actions">
+          <Link
+            to="/app/sst?seccion=ciclo"
+            className="button button--ghost button--small"
           >
-            Nueva reubicación
-          </button>
-        )}
+            Volver al Ciclo SG-SST
+          </Link>
+          {canManage && (
+            <button
+              type="button"
+              className="button button--primary button--small"
+              onClick={openCreate}
+            >
+              Nueva reubicación
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="form-section" style={{ padding: '16px 16px 0' }}>
@@ -566,7 +577,7 @@ export function TenantRelocationsPage() {
         </table>
       </div>
 
-      <Modal
+      <FullScreenView
         open={createOpen}
         title="Nueva reubicación laboral"
         eyebrow="SST · Reubicación"
@@ -942,9 +953,9 @@ export function TenantRelocationsPage() {
             </>
           )}
         </form>
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={Boolean(detail)}
         title="Detalle de la reubicación"
         eyebrow={detail?.employee_name}
@@ -1047,9 +1058,9 @@ export function TenantRelocationsPage() {
             )}
           </div>
         )}
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={Boolean(action)}
         title={
           action?.type === 'apply'
@@ -1128,7 +1139,7 @@ export function TenantRelocationsPage() {
             </div>
           </div>
         )}
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }

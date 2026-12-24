@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import {
   useCreateLegalContractMutation,
@@ -147,7 +147,7 @@ export function LegalContractDialog({
   const busy = creating || updating;
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={
         contract
@@ -370,6 +370,6 @@ export function LegalContractDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

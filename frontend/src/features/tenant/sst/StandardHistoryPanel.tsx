@@ -1,4 +1,5 @@
 import type { SstStandardWorkspaceResponse } from '../../api/tenantApi';
+import { StandardPayloadView } from './StandardPayloadView';
 import { formatDateTime } from './standardUi';
 
 interface StandardHistoryPanelProps {
@@ -22,12 +23,16 @@ function historyStatusClass(status: string): string {
 
 export function StandardHistoryPanel({ workspace }: StandardHistoryPanelProps) {
   return (
-    <section className="form-section standard-panel" aria-labelledby="standard-history-title">
+    <section
+      className="form-section standard-panel"
+      aria-labelledby="standard-history-title"
+    >
       <div className="form-section-heading">
         <h3 id="standard-history-title">Trazabilidad del estándar</h3>
         <p>
-          Cada guardado conserva el estado, el resumen y los datos del registro.
-          Sirve como historial de auditoría ante el Ministerio del Trabajo.
+          {workspace.standard.code === '1.1.1'
+            ? 'Aquí se registran cambios en la documentación, designaciones y retiros; no son nuevas asignaciones por cada guardado. Los períodos de cada responsable están en el historial de designaciones.'
+            : 'Cada guardado conserva el estado, el resumen y los datos del registro. Sirve como historial de auditoría ante el Ministerio del Trabajo.'}
         </p>
       </div>
 
@@ -50,12 +55,17 @@ export function StandardHistoryPanel({ workspace }: StandardHistoryPanelProps) {
               </div>
               <p>{entry.summary ?? 'Cambio sin resumen.'}</p>
               <span className="table-secondary">
-                Usuario: {entry.changed_by ?? 'sistema'}
+                Usuario:{' '}
+                {entry.changed_by_name ??
+                  (entry.changed_by ? 'Usuario de la empresa' : 'Sistema')}
               </span>
               {Object.keys(entry.payload ?? {}).length > 0 && (
                 <details className="standard-history__details">
                   <summary>Ver datos guardados</summary>
-                  <pre>{JSON.stringify(entry.payload, null, 2)}</pre>
+                  <StandardPayloadView
+                    payload={entry.payload}
+                    fieldSchema={workspace.standard.field_schema}
+                  />
                 </details>
               )}
             </li>

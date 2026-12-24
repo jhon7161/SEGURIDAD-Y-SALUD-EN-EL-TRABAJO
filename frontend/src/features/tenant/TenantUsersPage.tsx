@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { generatePassword } from '../../lib/password';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
 import {
   useCreateTenantUserMutation,
@@ -38,6 +38,8 @@ interface ResetState {
   password: string;
 }
 
+const EMPTY_LIST: never[] = [];
+
 export function TenantUsersPage() {
   const context = useAppSelector((state) => state.auth.context);
   const { data, isLoading, isError, refetch } = useGetTenantUsersQuery();
@@ -56,7 +58,7 @@ export function TenantUsersPage() {
   const [siteFilter, setSiteFilter] = useState('');
   const [showAll, setShowAll] = useState(false);
 
-  const users = data?.items ?? [];
+  const users = data?.items ?? EMPTY_LIST;
   const roleList = (roles ?? []).filter(
     (role) =>
       ![
@@ -94,7 +96,7 @@ export function TenantUsersPage() {
       (context?.roles ?? []).includes('company_admin') ||
         context?.platform_admin,
     ) &&
-    (context?.permissions.includes('membership.invite') ?? false) &&
+    (context?.permissions.includes('membership.create') ?? false) &&
     !context?.read_only;
   const canUpdate = (context?.permissions.includes('membership.update') ?? false) && !context?.read_only;
 
@@ -284,7 +286,7 @@ export function TenantUsersPage() {
         </table>
       </div>
 
-      <Modal
+      <FullScreenView
         open={createOpen}
         title="Nuevo usuario"
         eyebrow="Alta de usuario"
@@ -422,9 +424,9 @@ export function TenantUsersPage() {
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={Boolean(reset)}
         title="Cambiar contraseña"
         eyebrow={reset?.email}
@@ -480,7 +482,7 @@ export function TenantUsersPage() {
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }

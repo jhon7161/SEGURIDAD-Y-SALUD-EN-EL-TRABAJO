@@ -3,11 +3,13 @@ import {
   acknowledgePolicy,
   getPolicyState,
   listPolicyAcknowledgements,
+  publishPolicy,
 } from '../../modules/tenant/sst/policy-service.js';
 import {
   acknowledgePolicySchema,
   policyQuerySchema,
 } from '../../modules/tenant/sst/policy-schemas.js';
+import { saveStandardRecordSchema } from '../../modules/tenant/sst/workspace-schemas.js';
 import {
   tenantContext,
   tenantDbGuard,
@@ -31,6 +33,27 @@ const sstPolicyRoutes: FastifyPluginAsync = async (app) => {
         query.standard_code,
       );
       return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/policies/publish',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const query = policyQuerySchema.parse(request.query);
+      const input = saveStandardRecordSchema.parse(request.body ?? {});
+      const ctx = tenantContext(request);
+      const result = await publishPolicy(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        input,
+        query.standard_code,
+      );
+      return reply.status(201).send(result);
     },
   );
 

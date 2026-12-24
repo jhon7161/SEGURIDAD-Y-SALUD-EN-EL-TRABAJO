@@ -31,7 +31,10 @@ import tenantRiskRoutes from './routes/tenant/risks.js';
 import tenantProfesiogramRoutes from './routes/tenant/profesiograms.js';
 import tenantEppRoutes from './routes/tenant/epp.js';
 import tenantSstRoutes from './routes/tenant/sst.js';
+import tenantSstEcosystemRoutes from './routes/tenant/sst-ecosystem.js';
 import tenantSstStandardsRoutes from './routes/tenant/sst-standards.js';
+import tenantSstCourseRoutes from './routes/tenant/sst-courses.js';
+import tenantSstCampaignRoutes from './routes/tenant/sst-campaign.js';
 import tenantSstManagementRoutes from './routes/tenant/sst-management.js';
 import tenantEconomicActivityRoutes from './routes/tenant/economic-activity.js';
 import tenantSstWorkspaceRoutes from './routes/tenant/sst-workspaces.js';
@@ -41,6 +44,9 @@ import tenantSstAuditRoutes from './routes/tenant/sst-audits.js';
 import tenantSstMatrixRoutes from './routes/tenant/sst-matrices.js';
 import tenantSstPolicyRoutes from './routes/tenant/sst-policies.js';
 import tenantSstIndicatorRoutes from './routes/tenant/sst-indicators.js';
+import tenantSstCaseRoutes from './routes/tenant/sst-cases.js';
+import tenantSgsstRoutes from './routes/tenant/sgsst.js';
+import tenantSstAccountabilityRoutes from './routes/tenant/sst-accountability.js';
 import tenantSociodemographicRoutes from './routes/tenant/sociodemographic.js';
 import tenantStabilityRoutes from './routes/tenant/stability.js';
 import tenantCommitteeRoutes from './routes/tenant/committees.js';
@@ -51,6 +57,9 @@ import tenantContractRoutes from './routes/tenant/contracts.js';
 import tenantEmergencyRoutes from './routes/tenant/emergency.js';
 import tenantStorageRoutes from './routes/tenant/storage.js';
 import tenantInductionRoutes from './routes/tenant/induction.js';
+import tenantComplianceAnnualRoutes from './routes/tenant/compliance-annual.js';
+import tenantPesvRoutes from './routes/tenant/pesv.js';
+import platformComplianceRoutes from './routes/platform/compliance.js';
 
 export interface BuildAppOptions {
   pool?: Pool;
@@ -146,6 +155,7 @@ export async function buildApp(
   await app.register(publicRoutes, { prefix: '/v1/public' });
   await app.register(platformTenantRoutes, { prefix: '/v1/platform' });
   await app.register(platformPlanRoutes, { prefix: '/v1/platform' });
+  await app.register(platformComplianceRoutes, { prefix: '/v1/platform' });
   await app.register(tenantSettingsRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSiteRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantRoleRoutes, { prefix: '/v1/tenant' });
@@ -163,7 +173,10 @@ export async function buildApp(
   await app.register(tenantProfesiogramRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantEppRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstRoutes, { prefix: '/v1/tenant' });
+  await app.register(tenantSstEcosystemRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstStandardsRoutes, { prefix: '/v1/tenant' });
+  await app.register(tenantSstCourseRoutes, { prefix: '/v1/tenant' });
+  await app.register(tenantSstCampaignRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstManagementRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantEconomicActivityRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstWorkspaceRoutes, { prefix: '/v1/tenant' });
@@ -173,6 +186,9 @@ export async function buildApp(
   await app.register(tenantSstMatrixRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstPolicyRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstIndicatorRoutes, { prefix: '/v1/tenant' });
+  await app.register(tenantSstCaseRoutes, { prefix: '/v1/tenant' });
+  await app.register(tenantSgsstRoutes, { prefix: '/v1/tenant' });
+  await app.register(tenantSstAccountabilityRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSociodemographicRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantStabilityRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantCommitteeRoutes, { prefix: '/v1/tenant' });
@@ -183,6 +199,8 @@ export async function buildApp(
   await app.register(tenantEmergencyRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantStorageRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantInductionRoutes, { prefix: '/v1/tenant' });
+  await app.register(tenantComplianceAnnualRoutes, { prefix: '/v1/tenant' });
+  await app.register(tenantPesvRoutes, { prefix: '/v1/tenant' });
 
   return app;
 }

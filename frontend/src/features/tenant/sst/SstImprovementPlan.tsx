@@ -1,20 +1,24 @@
+import { confirmAction } from '../../../lib/confirm';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../lib/api';
 import { formatDateOnly } from '../../../lib/format';
 import { OpenFileButton } from '../OpenFileButton';
 import {
   useCreateSstManagementRecordMutation,
   useDeleteSstManagementRecordMutation,
+  useGetSstAuditsQuery,
   useGetSstManagementRecordsQuery,
+  useGetSstSelfAssessmentQuery,
   useUpdateSstManagementRecordMutation,
   type SstManagementRecord,
   type SstManagementRecordStatus,
   type SstMatrixRow,
 } from '../../api/tenantApi';
 import { StandardSupportPanels } from './StandardSupportPanels';
+import { SstImprovementPlanReports } from './SstImprovementPlanReports';
 import type { StandardComponentProps } from './standardComponentTypes';
 import { useStandardEvidenceUpload } from './useStandardEvidenceUpload';
 
@@ -60,6 +64,7 @@ interface PlanAction {
   progress: number;
   effectiveness: string;
   followUp: string;
+  resources: string;
   evidencePath: string | null;
   evidenceName: string | null;
   readOnly: boolean;
@@ -77,6 +82,7 @@ interface ActionDraft {
   progress: string;
   effectiveness: string;
   followUp: string;
+  resources: string;
   standards: string[];
   evidence: File | null;
   evidencePath: string | null;
@@ -87,6 +93,12 @@ function todayLocal(): string {
   const now = new Date();
   const offset = now.getTimezoneOffset() * 60_000;
   return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+}
+
+function addDaysLocal(dateValue: string, days: number): string {
+  const [year, month, day] = dateValue.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return date.toISOString().slice(0, 10);
 }
 
 function metaText(
@@ -126,13 +138,14 @@ function sourceLabel(source: string): string {
   if (source === 'equipment_inspection') return 'Inspección de equipos';
   if (source === 'equipment_maintenance') return 'Mantenimiento de equipos';
   if (source === 'improvement_plan') return 'Plan de mejoramiento';
+  if (source === 'self_assessment') return 'Autoevaluación 0312';
+  if (source === 'audit_ministry')
+    return 'Recomendación del Ministerio del Trabajo';
   return source || 'Plan de mejoramiento';
 }
 
 function improvementStandards(record: SstManagementRecord): string[] {
-  const standards = record.standard_codes.filter((code) =>
-    code.startsWith('7.1.'),
-  );
+  const standards = record.standard_codes.filter(Boolean);
   return standards.length > 0 ? standards : ['7.1.1', '7.1.4'];
 }
 
@@ -157,14 +170,15 @@ function recordToAction(record: SstManagementRecord): PlanAction {
     progress: record.progress,
     effectiveness: metaText(record.metadata, 'effectiveness') || 'Pendiente',
     followUp: metaText(record.metadata, 'follow_up'),
+    resources: metaText(record.metadata, 'resources'),
     evidencePath: record.evidence_path,
     evidenceName: record.evidence_name,
     readOnly: false,
     originLink:
       metaText(record.metadata, 'source') === 'equipment_inspection'
-        ? '/app/sst/cumplimiento/estandares/4.2.4?tab=registro'
+        ? '/app/sst?seccion=estandares&estandar=4.2.4&tab=registro'
         : metaText(record.metadata, 'source') === 'equipment_maintenance'
-          ? '/app/sst/cumplimiento/estandares/4.2.5?tab=registro'
+          ? '/app/sst?seccion=estandares&estandar=4.2.5&tab=registro'
           : null,
   };
 }
@@ -187,10 +201,11 @@ function atelToAction(record: SstManagementRecord): PlanAction {
     progress: record.progress,
     effectiveness: metaText(record.metadata, 'effectiveness') || 'Pendiente',
     followUp: metaText(record.metadata, 'follow_up'),
+    resources: '',
     evidencePath: record.evidence_path,
     evidenceName: record.evidence_name,
     readOnly: true,
-    originLink: '/app/sst/mejora?type=atel&standard=7.1.3',
+    originLink: null,
   };
 }
 
@@ -224,6 +239,7 @@ function legacyToAction(
           : 0,
     effectiveness: text('effectiveness') || 'Pendiente',
     followUp: '',
+    resources: text('resources') || text('recursos'),
     evidencePath: row.attachment?.path ?? null,
     evidenceName: row.attachment?.name ?? (text('evidence') || null),
     readOnly: true,
@@ -249,6 +265,7 @@ function emptyDraft(standardCode: ImprovementStandard): ActionDraft {
     progress: '0',
     effectiveness: 'Pendiente',
     followUp: '',
+    resources: '',
     standards:
       standardCode === '7.1.4'
         ? ['7.1.4']
@@ -280,7 +297,8 @@ function actionToDraft(action: PlanAction): ActionDraft {
     progress: String(action.progress),
     effectiveness: action.effectiveness,
     followUp: action.followUp,
-    standards: action.standards.filter((code) => code.startsWith('7.1.')),
+    resources: action.resources,
+    standards: action.standards,
     evidence: null,
     evidencePath: action.evidencePath,
     evidenceName: action.evidenceName,
@@ -297,12 +315,18 @@ export function SstImprovementPlan({
     useGetSstManagementRecordsQuery({ record_type: 'mejora' });
   const { data: atelData, isLoading: loadingAtel } =
     useGetSstManagementRecordsQuery({ record_type: 'atel' });
+  const { data: assessmentData } = useGetSstSelfAssessmentQuery({
+    year: workspace.year,
+  });
+  const { data: auditsData } = useGetSstAuditsQuery({ year: workspace.year });
   const [createRecord, { isLoading: creating }] =
     useCreateSstManagementRecordMutation();
   const [updateRecord, { isLoading: updating }] =
     useUpdateSstManagementRecordMutation();
   const [deleteRecord] = useDeleteSstManagementRecordMutation();
   const { uploadPdf } = useStandardEvidenceUpload();
+  const [creatingGaps, setCreatingGaps] = useState(false);
+  const [creatingAuditActions, setCreatingAuditActions] = useState(false);
 
   const [standardFilter, setStandardFilter] = useState<
     'all' | ImprovementStandard
@@ -351,6 +375,30 @@ export function SstImprovementPlan({
     [atelActions, improvementActions, legacyActions],
   );
 
+  const gapCandidates = useMemo(() => {
+    const covered = new Set<string>();
+    for (const action of actions) {
+      if (action.statusKey === 'cancelled') continue;
+      for (const code of action.standards) covered.add(code);
+    }
+    return (assessmentData?.items ?? []).filter(
+      (item) =>
+        (item.status === 'non_compliant' || item.status === 'partial') &&
+        !covered.has(item.code),
+    );
+  }, [actions, assessmentData?.items]);
+
+  const auditCandidates = useMemo(() => {
+    const covered = new Set(
+      (improvementsData?.items ?? [])
+        .map((record) => metaText(record.metadata, 'audit_id'))
+        .filter(Boolean),
+    );
+    return (auditsData?.items ?? []).filter(
+      (audit) => audit.status === 'issued' && !covered.has(audit.id),
+    );
+  }, [auditsData?.items, improvementsData?.items]);
+
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return actions.filter((action) => {
@@ -376,7 +424,7 @@ export function SstImprovementPlan({
         return false;
       }
       if (!term) return true;
-      return `${action.title} ${action.description} ${action.source} ${action.responsible}`
+      return `${action.title} ${action.description} ${action.source} ${action.responsible} ${action.resources}`
         .toLowerCase()
         .includes(term);
     });
@@ -457,6 +505,7 @@ export function SstImprovementPlan({
           source_label: draft.source.trim() || 'Plan de mejoramiento',
           effectiveness: draft.effectiveness,
           follow_up: draft.followUp.trim(),
+          resources: draft.resources.trim(),
         },
       };
       if (editingId) {
@@ -472,6 +521,134 @@ export function SstImprovementPlan({
       setError(
         queryErrorMessage(saveError, 'No se pudo guardar la acción de mejora.'),
       );
+    }
+  }
+
+  async function createGapActions() {
+    if (!canEdit || gapCandidates.length === 0 || creatingGaps) return;
+    setError(null);
+    setNotice(null);
+    setCreatingGaps(true);
+    const today = todayLocal();
+    const dueDate = addDaysLocal(today, 30);
+    let created = 0;
+    try {
+      for (let start = 0; start < gapCandidates.length; start += 5) {
+        const chunk = gapCandidates.slice(start, start + 5);
+        await Promise.all(
+          chunk.map(async (item) => {
+            const statusLabel =
+              item.status === 'partial' ? 'Parcial' : 'No cumple';
+            const detail = [
+              item.verification_criteria ?? '',
+              item.notes ?? '',
+            ]
+              .filter(Boolean)
+              .join(' ');
+            await createRecord({
+              record_type: 'mejora',
+              standard_codes: Array.from(new Set([item.code, '7.1.4'])),
+              title: `Cerrar brecha ${item.code} · ${item.title}`.slice(0, 240),
+              description: `${statusLabel} en la autoevaluación ${workspace.year}. ${detail}`
+                .trim()
+                .slice(0, 5000),
+              start_date: today,
+              due_date: dueDate,
+              status: 'planned',
+              progress: 0,
+              metadata: {
+                source: 'self_assessment',
+                source_label: 'Autoevaluación 0312',
+                assessment_year: workspace.year,
+                effectiveness: 'Pendiente',
+                follow_up: '',
+                resources: '',
+              },
+            }).unwrap();
+          }),
+        );
+        created += chunk.length;
+      }
+      setNotice(
+        `Se crearon ${created} acción(es) para las brechas de la autoevaluación.`,
+      );
+      onChanged();
+    } catch (gapError) {
+      setError(
+        queryErrorMessage(
+          gapError,
+          'No se pudieron crear las acciones de las brechas.',
+        ),
+      );
+    } finally {
+      setCreatingGaps(false);
+    }
+  }
+
+  async function createAuditPlanActions() {
+    if (!canEdit || auditCandidates.length === 0 || creatingAuditActions) {
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setCreatingAuditActions(true);
+    const today = todayLocal();
+    let created = 0;
+    try {
+      for (let start = 0; start < auditCandidates.length; start += 5) {
+        const chunk = auditCandidates.slice(start, start + 5);
+        await Promise.all(
+          chunk.map(async (audit) => {
+            const dueDate =
+              audit.due_date && audit.due_date >= today
+                ? audit.due_date
+                : addDaysLocal(today, 30);
+            await createRecord({
+              record_type: 'mejora',
+              standard_codes: Array.from(
+                new Set([audit.standard_code, '7.1.4']),
+              ),
+              title:
+                `Plan Ministerio ${audit.standard_code} · ${audit.audit_date}`.slice(
+                  0,
+                  240,
+                ),
+              description:
+                `Hallazgos: ${audit.findings}\n\nRecomendación: ${audit.recommendation}`.slice(
+                  0,
+                  5000,
+                ),
+              start_date: today,
+              due_date: dueDate,
+              status: 'planned',
+              progress: 0,
+              metadata: {
+                source: 'audit_ministry',
+                source_label: 'Recomendación del Ministerio del Trabajo',
+                audit_id: audit.id,
+                source_standard_code: audit.standard_code,
+                effectiveness: 'Pendiente',
+                follow_up: '',
+                resources: '',
+              },
+            }).unwrap();
+          }),
+        );
+        created += chunk.length;
+      }
+      setNotice(
+        `Se crearon ${created} acción(es) para las recomendaciones del Ministerio del Trabajo.`,
+      );
+      onChanged();
+    } catch (auditError) {
+      setError(
+        queryErrorMessage(
+          auditError,
+          'No se pudieron convertir las recomendaciones del Ministerio.',
+        ),
+      );
+    } finally {
+      setCreatingAuditActions(false);
     }
   }
 
@@ -496,6 +673,7 @@ export function SstImprovementPlan({
             source_label: 'Importado de la matriz anterior',
             effectiveness: action.effectiveness,
             follow_up: action.followUp,
+            resources: action.resources,
           },
         }).unwrap();
       }
@@ -516,7 +694,7 @@ export function SstImprovementPlan({
 
   async function removeAction(action: PlanAction) {
     if (!action.recordId || action.readOnly) return;
-    if (!window.confirm(`¿Eliminar la acción “${action.title}”?`)) return;
+    if (!await confirmAction(`¿Eliminar la acción “${action.title}”?`)) return;
     try {
       await deleteRecord(action.recordId).unwrap();
       setNotice('Acción eliminada del plan.');
@@ -584,6 +762,34 @@ export function SstImprovementPlan({
                 + Nueva acción
               </button>
             )}
+            {canEdit &&
+              standardCode === '7.1.4' &&
+              gapCandidates.length > 0 && (
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  onClick={() => void createGapActions()}
+                  disabled={creatingGaps || creatingAuditActions}
+                >
+                  {creatingGaps
+                    ? 'Creando acciones…'
+                    : `Consolidar ${gapCandidates.length} brecha(s) de la autoevaluación`}
+                </button>
+              )}
+            {canEdit &&
+              standardCode === '7.1.4' &&
+              auditCandidates.length > 0 && (
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  onClick={() => void createAuditPlanActions()}
+                  disabled={creatingGaps || creatingAuditActions}
+                >
+                  {creatingAuditActions
+                    ? 'Creando plan…'
+                    : `Convertir ${auditCandidates.length} recomendación(es) del Ministerio`}
+                </button>
+              )}
             {canEdit && legacyActions.length > 0 && (
               <button
                 type="button"
@@ -725,6 +931,11 @@ export function SstImprovementPlan({
                             {action.description}
                           </div>
                         )}
+                        {action.resources && (
+                          <div className="table-secondary">
+                            <strong>Recursos:</strong> {action.resources}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <div className="improvement-plan__standards">
@@ -790,7 +1001,11 @@ export function SstImprovementPlan({
                                 Ver origen
                               </Link>
                             ) : (
-                              <span className="table-secondary">Histórico</span>
+                              <span className="table-secondary">
+                                {action.source === 'Investigación AT/EL'
+                                  ? 'Se gestiona en la investigación AT/EL'
+                                  : 'Histórico'}
+                              </span>
                             )
                           ) : (
                             <>
@@ -830,13 +1045,21 @@ export function SstImprovementPlan({
         </p>
       </section>
 
+      {standardCode === '7.1.4' && (
+        <SstImprovementPlanReports
+          year={workspace.year}
+          canEdit={canEdit}
+          onChanged={onChanged}
+        />
+      )}
+
       <StandardSupportPanels
         workspace={workspace}
         canManage={canManage}
         onChanged={onChanged}
       />
 
-      <Modal
+      <FullScreenView
         open={modalOpen}
         wide
         title={editingId ? 'Actualizar acción de mejora' : 'Nueva acción de mejora'}
@@ -995,6 +1218,21 @@ export function SstImprovementPlan({
             />
           </label>
           <label className="field improvement-plan__notes">
+            <span>Recursos administrativos y financieros</span>
+            <textarea
+              className="input"
+              rows={2}
+              value={draft.resources}
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  resources: event.target.value,
+                }))
+              }
+              placeholder="Ej.: presupuesto aprobado, personal asignado, compras, capacitaciones y soportes."
+            />
+          </label>
+          <label className="field improvement-plan__notes">
             <span>Seguimiento y verificación de eficacia</span>
             <textarea
               className="input"
@@ -1040,6 +1278,7 @@ export function SstImprovementPlan({
           <button
             type="button"
             className="button button--primary"
+            data-standard-save="primary"
             disabled={creating || updating}
             onClick={() => void saveAction()}
           >
@@ -1050,7 +1289,7 @@ export function SstImprovementPlan({
                 : 'Guardar acción'}
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
     </>
   );
 }

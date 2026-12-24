@@ -1,5 +1,5 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import type { Session } from '@supabase/supabase-js';
+import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import type { Session, User } from '@supabase/supabase-js';
 import { ApiError, apiFetch } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 
@@ -13,6 +13,7 @@ export interface AuthContext {
   tenant_wide: boolean;
   employee_id: string | null;
   can_review_requests: boolean;
+  enabled_features: string[];
   billing_status: string | null;
   read_only: boolean;
   platform_admin: boolean;
@@ -168,6 +169,7 @@ function contextFromToken(token: string): AuthContext {
     tenant_wide: Boolean(payload?.tenant_wide),
     employee_id: asNullableString(payload?.employee_id),
     can_review_requests: false,
+    enabled_features: asStringArray(payload?.enabled_features),
     billing_status: asNullableString(payload?.billing_status),
     read_only: Boolean(payload?.read_only),
     platform_admin: Boolean(payload?.platform_admin),
@@ -360,6 +362,14 @@ const authSlice = createSlice({
     clearError(state) {
       state.error = null;
     },
+    updateSessionUser(state, action: PayloadAction<User>) {
+      if (!state.session || state.session.user.id !== action.payload.id) return;
+      state.session.user = action.payload;
+      if (state.context) {
+        state.accounts = upsertAccount(state.accounts, state.session, state.context);
+        persistAccounts(state.accounts);
+      }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -478,5 +488,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearSession, clearError } = authSlice.actions;
+export const { clearSession, clearError, updateSessionUser } = authSlice.actions;
 export default authSlice.reducer;

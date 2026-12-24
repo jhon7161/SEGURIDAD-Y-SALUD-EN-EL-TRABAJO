@@ -10,7 +10,7 @@ import {
   type TenantSite,
 } from '../api/tenantApi';
 import { SiteFormDialog } from './SiteFormDialog';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
 import { badgeClass, siteStatusLabels } from './labels';
 
@@ -369,7 +369,7 @@ export function TenantSitesPage() {
         )}
       </section>
 
-      <Modal
+      <FullScreenView
         open={areaOpen}
         title="Nueva área"
         eyebrow="Estructura por sede"
@@ -423,7 +423,7 @@ export function TenantSitesPage() {
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
 
       <SiteFormDialog
         open={dialogOpen}

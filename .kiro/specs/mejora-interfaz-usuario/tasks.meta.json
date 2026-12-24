@@ -1,0 +1,408 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create design tokens file with color palette (primary, secondary, success, warning, danger, neutral)": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772468415
+      },
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772477657
+      },
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794774309578
+      }
+    ],
+    "1.2 Define typography system and spacing scale": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772468693
+      },
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772477838
+      },
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794774309934
+      }
+    ],
+    "2.1 Create base Button component with accessibility support": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772468857
+      },
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794774312499
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868434325
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868702892
+      }
+    ],
+    "2.3 Create Form, Input, and Select components": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772469062
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868708716
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868725139
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794869708886
+      }
+    ],
+    "2.5 Create Card, Badge, and Modal components": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772469193
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868708836
+      }
+    ],
+    "2.7 Create Table component with consistent patterns": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772469303
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868708948
+      }
+    ],
+    "2.9 Export component library with comprehensive types": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772469393
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868709100
+      }
+    ],
+    "3.1 Create responsive layout system with header, sidebar, and content": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772469483
+      },
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794774312809
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868703094
+      }
+    ],
+    "3.2 Implement breadcrumb navigation component": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772469618
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868709250
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868725401
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794869709051
+      }
+    ],
+    "3.3 Build sidebar navigation with module support": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772469703
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868709356
+      }
+    ],
+    "4.1 Create feature flag system for gradual rollout": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772469782
+      },
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794774313057
+      }
+    ],
+    "4.2 Write migration guide for developers": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772469868
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868709458
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868725693
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794869709295
+      }
+    ],
+    "4.3 Set up design system theme provider": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772469950
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868709571
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868726002
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794869709486
+      }
+    ],
+    "5.1 Refactor Dashboard layout with new component library": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772470806
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868709676
+      }
+    ],
+    "5.3 Update Dashboard forms with new Form components": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772471415
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868709781
+      }
+    ],
+    "5.5 Migrate Dashboard tables with new Table component": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772471568
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868709886
+      }
+    ],
+    "6.1 Update Nomina forms and tables with new components": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772471762
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868709992
+      }
+    ],
+    "7.1 Update Turnos UI with new design system": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772471880
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868710094
+      }
+    ],
+    "8.1 Update each module with new component library": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772472048
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868710206
+      }
+    ],
+    "9.1 Run axe-core accessibility tests on all modules": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772472217
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868710317
+      }
+    ],
+    "9.2 Manual accessibility testing with assistive technologies": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772472348
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868710424
+      }
+    ],
+    "10.1 Document component library API": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772472470
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868710535
+      }
+    ],
+    "10.2 Create design tokens reference guide": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772472611
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868710643
+      }
+    ],
+    "10.3 Maintain version control and changelog": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772472750
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868710748
+      }
+    ],
+    "11.1 Verify consistency across all modules": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772472908
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868710848
+      }
+    ],
+    "11.2 Performance testing and optimization": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772473081
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868710957
+      }
+    ],
+    "11.3 Checkpoint - Ensure all tests pass and requirements met": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794772473225
+      },
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794868711071
+      }
+    ],
+    "1. Create design system documentation and tokens": [
+      {
+        "executionId": "08b2fb68-dafe-46c7-8df5-03297e25f88c",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794774310108
+      }
+    ],
+    "4. Establish migration framework and documentation": [
+      {
+        "executionId": "b38c54d9-ef30-4afb-9983-e2d715cad439",
+        "chatSessionId": "sess_7df0bd4c-b693-4937-8502-4706b5f1a067",
+        "timestamp": 1794869709599
+      }
+    ]
+  }
+}

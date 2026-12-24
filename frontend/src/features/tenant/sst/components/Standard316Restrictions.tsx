@@ -5,6 +5,7 @@ import {
   useGetEmoRecommendationsQuery,
   type EmoRecommendation,
 } from '../../../api/tenantApi';
+import { StandardRecordMeta } from '../StandardRecordMeta';
 import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { useStandardRecordForm } from '../useStandardRecordForm';
@@ -100,6 +101,11 @@ export function Standard316Restrictions({
 
   return (
     <>
+      <StandardRecordMeta
+        form={form}
+        canEdit={canEdit}
+      />
+
       <section
         className="form-section standard-panel"
         aria-labelledby="standard-316-title"
@@ -220,6 +226,7 @@ export function Standard316Restrictions({
                 type="button"
                 className="button button--ghost"
                 disabled={form.saving}
+                data-standard-save="primary"
                 onClick={() => void save(false)}
               >
                 Guardar avance
@@ -228,6 +235,7 @@ export function Standard316Restrictions({
                 type="button"
                 className="button button--primary"
                 disabled={form.saving}
+                data-standard-save="complete"
                 onClick={() => void save(true)}
               >
                 Guardar como completo

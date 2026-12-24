@@ -2,7 +2,10 @@ import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
-import type { UpdateSelfAssessmentItemInput } from './schemas.js';
+import type {
+  UpdateSelfAssessmentItemInput,
+  UpdateSelfAssessmentPopulationInput,
+} from './schemas.js';
 import { loadAutoEvidence } from './auto-evidence.js';
 
 export interface SelfAssessmentActor {
@@ -47,6 +50,11 @@ interface AssessmentRow {
   rating: string | null;
   auto_refreshed_at: Date | null;
   finalized_at: Date | null;
+  independent_worker_count: number;
+  cooperative_worker_count: number;
+  student_worker_count: number;
+  mission_worker_count: number;
+  contractor_worker_count: number;
 }
 
 interface ItemRow {
@@ -171,7 +179,10 @@ async function getAssessment(
             ) AS applicable_item_count,
             a.applicable_weight::text, a.earned_score::text,
             a.compliance_pct::text, a.rating::text,
-            a.auto_refreshed_at, a.finalized_at
+            a.auto_refreshed_at, a.finalized_at,
+            a.independent_worker_count, a.cooperative_worker_count,
+            a.student_worker_count, a.mission_worker_count,
+            a.contractor_worker_count
        FROM sst.self_assessments a
       WHERE a.tenant_id = $1 AND a.year = $2`,
     [tenantId, year],
@@ -262,6 +273,11 @@ async function ensureAssessment(
       rating: null,
       auto_refreshed_at: null,
       finalized_at: null,
+      independent_worker_count: 0,
+      cooperative_worker_count: 0,
+      student_worker_count: 0,
+      mission_worker_count: 0,
+      contractor_worker_count: 0,
     };
   } else if (!snapshotSame) {
     await client.query(
@@ -458,7 +474,10 @@ async function buildResponse(
             standard_set::text, applicable_standard_count,
             applicable_weight::text, earned_score::text,
             compliance_pct::text, rating::text,
-            auto_refreshed_at, finalized_at
+            auto_refreshed_at, finalized_at,
+            independent_worker_count, cooperative_worker_count,
+            student_worker_count, mission_worker_count,
+            contractor_worker_count
        FROM sst.self_assessments
       WHERE id = $1 AND tenant_id = $2`,
     [assessmentId, tenantId],
@@ -569,6 +588,24 @@ async function buildResponse(
       rating: row.rating ?? ratingFor(numberValue(row.compliance_pct)),
       auto_refreshed_at: row.auto_refreshed_at,
       finalized_at: row.finalized_at,
+      independent_worker_count: row.independent_worker_count,
+      cooperative_worker_count: row.cooperative_worker_count,
+      student_worker_count: row.student_worker_count,
+      mission_worker_count: row.mission_worker_count,
+      contractor_worker_count: row.contractor_worker_count,
+      external_worker_count:
+        row.independent_worker_count +
+        row.cooperative_worker_count +
+        row.student_worker_count +
+        row.mission_worker_count +
+        row.contractor_worker_count,
+      total_indicator_worker_count:
+        row.worker_count +
+        row.independent_worker_count +
+        row.cooperative_worker_count +
+        row.student_worker_count +
+        row.mission_worker_count +
+        row.contractor_worker_count,
     },
     summary,
     cycles,
@@ -710,6 +747,43 @@ export async function recalculateSelfAssessment(
       await ensureAssessment(client, actor, year);
       await recalculateAssessment(client, actor, assessment.id, year);
       return buildResponse(client, actor.tenantId, assessment.id);
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function updateSelfAssessmentPopulation(
+  pool: Pool,
+  actor: SelfAssessmentActor,
+  year: number,
+  input: UpdateSelfAssessmentPopulationInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const { assessmentId } = await ensureAssessment(client, actor, year);
+      await client.query(
+        `UPDATE sst.self_assessments
+            SET independent_worker_count = $2,
+                cooperative_worker_count = $3,
+                student_worker_count = $4,
+                mission_worker_count = $5,
+                contractor_worker_count = $6,
+                updated_by = $7,
+                updated_at = now()
+          WHERE id = $1`,
+        [
+          assessmentId,
+          input.independent_worker_count,
+          input.cooperative_worker_count,
+          input.student_worker_count,
+          input.mission_worker_count,
+          input.contractor_worker_count,
+          actor.userId,
+        ],
+      );
+      return buildResponse(client, actor.tenantId, assessmentId);
     });
   } catch (error) {
     throw mapPostgresError(error);

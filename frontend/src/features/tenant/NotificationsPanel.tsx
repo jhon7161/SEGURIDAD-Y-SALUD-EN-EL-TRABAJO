@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { queryErrorMessage } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
@@ -17,14 +17,20 @@ export function NotificationsPanel() {
   const { data, isLoading, isFetching, refetch } = useGetNotificationsQuery(
     undefined,
     {
-      // Por defecto se consulta cada hora mientras la sesión siga abierta.
-      // El usuario puede actualizar manualmente cuando lo necesite.
-      pollingInterval: 60 * 60 * 1000,
+      // Se actualiza sola: cada minuto con el panel abierto, cada hora si está
+      // cerrado, y al recuperar foco o conexión.
+      pollingInterval: open ? 60 * 1000 : 60 * 60 * 1000,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
     },
   );
   const [markRead] = useMarkNotificationReadMutation();
   const [markAllRead, { isLoading: markingAll }] =
     useMarkAllNotificationsReadMutation();
+
+  useEffect(() => {
+    if (open) void refetch();
+  }, [open, refetch]);
 
   const notifications = data?.items ?? [];
   const unread = data?.unread_count ?? 0;
@@ -55,6 +61,26 @@ export function NotificationsPanel() {
     ) {
       navigate('/app/mi-perfil');
       setOpen(false);
+      return;
+    }
+    if (
+      notification.entity_type === 'compliance_instance' ||
+      notification.kind.startsWith('compliance.')
+    ) {
+      if (notification.entity_type === 'compliance_instance' && notification.entity_id) {
+        navigate(`/app/cumplimiento?obligacion=${notification.entity_id}`);
+      } else if (notification.entity_type === 'sexual_harassment_report') {
+        navigate('/app/comites?seccion=convivencia&vista=gestion&canal=1');
+      } else {
+        navigate('/app/cumplimiento');
+      }
+      setOpen(false);
+      return;
+    }
+    if (notification.entity_type === 'sexual_harassment_report') {
+      navigate('/app/comites?seccion=convivencia&vista=gestion&canal=1');
+      setOpen(false);
+      return;
     }
   }
 
@@ -97,14 +123,11 @@ export function NotificationsPanel() {
           <div className="notifications-head">
             <strong>Notificaciones</strong>
             <div className="row-actions">
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => void refetch()}
-                disabled={isFetching}
-              >
-                {isFetching ? 'Actualizando…' : 'Actualizar'}
-              </button>
+              {isFetching && !isLoading && (
+                <span className="table-secondary" role="status">
+                  Actualizando…
+                </span>
+              )}
               {unread > 0 && (
                 <button
                   type="button"

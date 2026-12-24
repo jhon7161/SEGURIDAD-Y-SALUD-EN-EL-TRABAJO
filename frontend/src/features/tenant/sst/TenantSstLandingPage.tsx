@@ -13,10 +13,10 @@ export function TenantSstLandingPage() {
     return <TenantSstOverviewPage />;
   }
   if (canReadEmployees) {
-    return <Navigate to="/app/sst/salud/sociodemografico" replace />;
+    return <Navigate to="/app/colaboradores" replace />;
   }
   if (hasEmployee) {
-    return <Navigate to="/app/sst/personas/comites" replace />;
+    return <Navigate to="/app/comites" replace />;
   }
-  return <Navigate to="/app/sst/direccion/politica" replace />;
+  return <Navigate to="/app/sst/direccion?seccion=politica" replace />;
 }

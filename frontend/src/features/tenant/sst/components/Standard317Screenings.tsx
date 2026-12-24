@@ -1,3 +1,4 @@
+import { confirmAction } from '../../../../lib/confirm';
 import { useMemo, useRef, useState } from 'react';
 import { Alert } from '../../../../components/Alert';
 import { formatDateOnly } from '../../../../lib/format';
@@ -229,6 +230,78 @@ function glucoseLabel(glucose: number | null): string {
   return 'Normal';
 }
 
+type RiskFilter = 'all' | 'critical' | 'warning' | 'normal';
+type MetricFilter = 'all' | 'bmi' | 'pressure' | 'glucose';
+
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function worstTone(tones: Tone[]): Tone | null {
+  if (tones.length === 0) return null;
+  if (tones.includes('danger')) return 'danger';
+  if (tones.includes('warn')) return 'warn';
+  if (tones.includes('ok')) return 'ok';
+  return 'info';
+}
+
+function metricTone(
+  item: HealthScreening,
+  metric: MetricFilter,
+): Tone | null {
+  if (metric === 'bmi') {
+    return item.bmi === null ? null : bmiTone(item.bmi);
+  }
+  if (metric === 'pressure') {
+    return item.systolic === null || item.diastolic === null
+      ? null
+      : bloodPressureTone(item.systolic, item.diastolic);
+  }
+  if (metric === 'glucose') {
+    return item.glucose === null ? null : glucoseTone(item.glucose);
+  }
+  const tones: Tone[] = [];
+  if (item.bmi !== null) tones.push(bmiTone(item.bmi));
+  if (item.systolic !== null && item.diastolic !== null) {
+    tones.push(bloodPressureTone(item.systolic, item.diastolic));
+  }
+  if (item.glucose !== null) tones.push(glucoseTone(item.glucose));
+  return worstTone(tones);
+}
+
+function matchesScreeningFilters(
+  item: HealthScreening,
+  riskFilter: RiskFilter,
+  metricFilter: MetricFilter,
+  search: string,
+): boolean {
+  const text = normalizeSearchText(search.trim());
+  if (text) {
+    const haystack = normalizeSearchText(
+      [
+        item.employee_name,
+        item.document_number,
+        item.position_name ?? '',
+        item.area_name ?? '',
+        item.site_name ?? '',
+        item.notes,
+      ].join(' '),
+    );
+    if (!haystack.includes(text)) return false;
+  }
+
+  if (riskFilter === 'all' && metricFilter === 'all') return true;
+  const tone = metricTone(item, metricFilter);
+  if (tone === null) return false;
+  if (riskFilter === 'all') return true;
+  if (riskFilter === 'critical') return tone === 'danger';
+  if (riskFilter === 'warning') return tone === 'warn';
+  return tone === 'ok';
+}
+
 function employeeShortName(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return parts.length > 2 ? `${parts[0]} ${parts[1]}` : name;
@@ -457,6 +530,9 @@ export function Standard317Screenings({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [riskFilter, setRiskFilter] = useState<RiskFilter>('all');
+  const [metricFilter, setMetricFilter] = useState<MetricFilter>('all');
+  const [search, setSearch] = useState('');
   const formRef = useRef<HTMLDivElement>(null);
 
   const latestByEmployee = useMemo(() => {
@@ -472,28 +548,53 @@ export function Standard317Screenings({
     );
   }, [screenings]);
 
+  const filteredScreenings = useMemo(
+    () =>
+      screenings.filter((item) =>
+        matchesScreeningFilters(item, riskFilter, metricFilter, search),
+      ),
+    [screenings, riskFilter, metricFilter, search],
+  );
+
+  const filteredLatestByEmployee = useMemo(
+    () =>
+      latestByEmployee.filter((item) =>
+        matchesScreeningFilters(item, riskFilter, metricFilter, search),
+      ),
+    [latestByEmployee, riskFilter, metricFilter, search],
+  );
+
+  const criticalCount = useMemo(
+    () =>
+      filteredScreenings.filter(
+        (item) => metricTone(item, metricFilter) === 'danger',
+      ).length,
+    [filteredScreenings, metricFilter],
+  );
+
   const stats = useMemo(() => {
-    const bmis = latestByEmployee
+    const bmis = filteredLatestByEmployee
       .map((item) => item.bmi)
       .filter((value): value is number => value !== null);
     return {
       total: screenings.length,
       people: latestByEmployee.length,
+      filteredPeople: filteredLatestByEmployee.length,
       averageBmi:
         bmis.length > 0
           ? bmis.reduce((total, value) => total + value, 0) / bmis.length
           : null,
-      highBloodPressure: latestByEmployee.filter(
+      highBloodPressure: filteredLatestByEmployee.filter(
         (item) =>
           bloodPressureTone(item.systolic, item.diastolic) === 'danger',
       ).length,
-      alteredGlucose: latestByEmployee.filter(
+      alteredGlucose: filteredLatestByEmployee.filter(
         (item) => item.glucose !== null && item.glucose >= 100,
       ).length,
     };
-  }, [latestByEmployee, screenings.length]);
+  }, [filteredLatestByEmployee, latestByEmployee.length, screenings.length]);
 
-  const bmiData = latestByEmployee
+  const bmiData = filteredLatestByEmployee
     .filter((item) => item.bmi !== null)
     .map((item) => ({
       key: item.id,
@@ -508,7 +609,7 @@ export function Standard317Screenings({
     ) * 5,
   );
 
-  const pressureData = latestByEmployee
+  const pressureData = filteredLatestByEmployee
     .filter((item) => item.systolic !== null && item.diastolic !== null)
     .map((item) => ({
       key: item.id,
@@ -529,7 +630,7 @@ export function Standard317Screenings({
     ) * 20,
   );
 
-  const glucoseData = latestByEmployee
+  const glucoseData = filteredLatestByEmployee
     .filter((item) => item.glucose !== null)
     .map((item) => ({
       key: item.id,
@@ -669,7 +770,7 @@ export function Standard317Screenings({
 
   async function handleDelete(item: HealthScreening) {
     if (
-      !window.confirm(
+      !await confirmAction(
         `¿Eliminar el tamizaje de ${item.employee_name} del ${formatDateOnly(item.screening_date)}? Los demás registros no se modifican.`,
       )
     ) {
@@ -749,11 +850,17 @@ export function Standard317Screenings({
       <div className="screening-summary">
         <div>
           <span className="stat-label">Tamizajes registrados</span>
-          <strong>{stats.total}</strong>
+          <strong>{filteredScreenings.length}</strong>
+          {filteredScreenings.length !== stats.total && (
+            <span className="table-secondary">de {stats.total}</span>
+          )}
         </div>
         <div>
           <span className="stat-label">Colaboradores tamizados</span>
-          <strong>{stats.people}</strong>
+          <strong>{stats.filteredPeople}</strong>
+          {stats.filteredPeople !== stats.people && (
+            <span className="table-secondary">de {stats.people}</span>
+          )}
         </div>
         <div>
           <span className="stat-label">IMC promedio</span>
@@ -945,6 +1052,85 @@ export function Standard317Screenings({
         </Alert>
       )}
 
+      <div className="screening-filters">
+        <div className="screening-filters__heading">
+          <div>
+            <h4>Filtrar tamizajes</h4>
+            <p className="table-secondary">
+              Filtra por riesgo o variable para revisar los datos críticos de
+              los tamizajes. Los gráficos y los indicadores se recalculan con
+              los filtros activos.
+            </p>
+          </div>
+          <span className="table-secondary">
+            {filteredScreenings.length} de {screenings.length} registro(s) ·{' '}
+            {filteredLatestByEmployee.length} colaborador(es)
+          </span>
+        </div>
+        <div className="screening-filters__grid">
+          <label className="field">
+            <span>Buscar colaborador</span>
+            <input
+              className="input"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Nombre, cédula, área, cargo o nota"
+            />
+          </label>
+          <label className="field">
+            <span>Riesgo</span>
+            <select
+              className="input"
+              value={riskFilter}
+              onChange={(event) =>
+                setRiskFilter(event.target.value as RiskFilter)
+              }
+            >
+              <option value="all">Todos</option>
+              <option value="critical">Críticos</option>
+              <option value="warning">En riesgo</option>
+              <option value="normal">Normales</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Variable</span>
+            <select
+              className="input"
+              value={metricFilter}
+              onChange={(event) =>
+                setMetricFilter(event.target.value as MetricFilter)
+              }
+            >
+              <option value="all">Todas</option>
+              <option value="bmi">IMC</option>
+              <option value="pressure">Tensión arterial</option>
+              <option value="glucose">Glucometría</option>
+            </select>
+          </label>
+          <div className="screening-filters__actions">
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() => {
+                setSearch('');
+                setRiskFilter('all');
+                setMetricFilter('all');
+              }}
+            >
+              Limpiar filtros
+            </button>
+          </div>
+        </div>
+        {criticalCount > 0 && (
+          <Alert tone="warning">
+            {criticalCount} tamizaje(s) con datos críticos para los filtros
+            seleccionados. Revisa el historial y define el seguimiento con el
+            colaborador.
+          </Alert>
+        )}
+      </div>
+
       <div className="screening-charts-block">
         <div className="screening-block-heading">
           <h4>Gráficos del último tamizaje</h4>
@@ -1033,13 +1219,18 @@ export function Standard317Screenings({
         <div className="screening-block-heading">
           <h4>Historial de tamizajes</h4>
           <span className="table-secondary">
-            {screenings.length} registro(s)
+            {filteredScreenings.length} de {screenings.length} registro(s)
           </span>
         </div>
         {screenings.length === 0 ? (
           <Alert tone="info">
             Aún no hay tamizajes registrados. Usa el formulario para guardar el
             primero.
+          </Alert>
+        ) : filteredScreenings.length === 0 ? (
+          <Alert tone="info">
+            No hay tamizajes con estos filtros. Prueba con otro riesgo, otra
+            variable o limpia los filtros.
           </Alert>
         ) : (
           <div className="table-wrap" tabIndex={0}>
@@ -1057,7 +1248,7 @@ export function Standard317Screenings({
                 </tr>
               </thead>
               <tbody>
-                {screenings.map((item) => {
+                {filteredScreenings.map((item) => {
                   const tone = bmiTone(item.bmi);
                   return (
                     <tr key={item.id}>

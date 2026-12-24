@@ -65,6 +65,7 @@ interface TenantListItemRow {
   billing_cycle: string | null;
   contracted_users: number | null;
   site_count: number;
+  pesv_enabled: boolean;
 }
 
 interface TenantDetailRow {
@@ -374,6 +375,18 @@ export async function createTenant(
 
       const site = firstRow(siteResult, 'No se pudo crear la sede principal');
 
+      await client.query(
+        `INSERT INTO core.tenant_features
+           (tenant_id, feature_code, enabled, enabled_by, enabled_at)
+         VALUES ($1, 'pesv', $2, $3, CASE WHEN $2 THEN now() ELSE NULL END)
+         ON CONFLICT (tenant_id, feature_code) DO UPDATE SET
+           enabled = EXCLUDED.enabled,
+           enabled_by = EXCLUDED.enabled_by,
+           enabled_at = CASE WHEN EXCLUDED.enabled THEN now() ELSE core.tenant_features.enabled_at END,
+           updated_at = now()`,
+        [tenant.id, Boolean(input.enable_pesv), actor.userId],
+      );
+
       return { tenant, subscription, site };
     });
   } catch (error) {
@@ -557,28 +570,24 @@ export async function setTenantAdminPassword(
   actor: PlatformActor,
   input: { email: string; password: string },
 ) {
-  let admin: { user_id: string | null; full_name: string; status: string } | null = null;
-
-  try {
-    admin = await withTransaction(pool, async (client) => {
-      await setPlatformContext(client, actor.userId, actor.requestId);
-      const result = await client.query<{ user_id: string | null; full_name: string; status: string }>(
-        `SELECT m.user_id, m.full_name, m.status::text AS status
-           FROM core.memberships m
-           JOIN core.membership_roles mr ON mr.membership_id = m.id
-           JOIN core.roles r ON r.id = mr.role_id
-          WHERE m.tenant_id = $1
-            AND lower(m.email::text) = lower($2)
-            AND r.code = 'company_admin'
-            AND m.deleted_at IS NULL
-          LIMIT 1`,
-        [tenantId, input.email],
-      );
-      return result.rows[0] ?? null;
-    });
-  } catch (error) {
+  const admin = await withTransaction(pool, async (client) => {
+    await setPlatformContext(client, actor.userId, actor.requestId);
+    const result = await client.query<{ user_id: string | null; full_name: string; status: string }>(
+      `SELECT m.user_id, m.full_name, m.status::text AS status
+         FROM core.memberships m
+         JOIN core.membership_roles mr ON mr.membership_id = m.id
+         JOIN core.roles r ON r.id = mr.role_id
+        WHERE m.tenant_id = $1
+          AND lower(m.email::text) = lower($2)
+          AND r.code = 'company_admin'
+          AND m.deleted_at IS NULL
+        LIMIT 1`,
+      [tenantId, input.email],
+    );
+    return result.rows[0] ?? null;
+  }).catch((error: unknown) => {
     throw mapPostgresError(error);
-  }
+  });
 
   if (!admin) {
     throw new AppError(
@@ -629,6 +638,13 @@ export async function listTenants(
                 t.risk_level, t.worker_count, t.created_at,
                 s.plan_code, s.status AS billing_status, s.contracted_users,
                 s.billing_cycle,
+                EXISTS (
+                  SELECT 1
+                    FROM core.tenant_features tf
+                   WHERE tf.tenant_id = t.id
+                     AND tf.feature_code = 'pesv'
+                     AND tf.enabled = true
+                ) AS pesv_enabled,
                 (
                   SELECT count(*)::int
                     FROM core.sites st
@@ -727,10 +743,107 @@ export async function getTenant(
         [tenantId],
       );
 
+      const featuresResult = await client.query<{
+        feature_code: string;
+        enabled: boolean;
+        enabled_at: Date | null;
+      }>(
+        `SELECT feature_code, enabled, enabled_at
+           FROM core.tenant_features
+          WHERE tenant_id = $1
+          ORDER BY feature_code`,
+        [tenantId],
+      );
+
       return {
         ...tenant,
         license_usage: usageResult.rows[0] ?? null,
+        features: featuresResult.rows,
       };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function listTenantFeatures(
+  pool: Pool,
+  tenantId: string,
+  actor: PlatformActor,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setPlatformContext(client, actor.userId, actor.requestId);
+      const tenant = await client.query(
+        'SELECT 1 FROM core.tenants WHERE id = $1 AND deleted_at IS NULL',
+        [tenantId],
+      );
+      if (tenant.rowCount === 0) {
+        throw new AppError('not_found', 'Empresa no encontrada', 404);
+      }
+      const result = await client.query<{
+        feature_code: string;
+        enabled: boolean;
+        enabled_at: Date | null;
+      }>(
+        `SELECT feature_code, enabled, enabled_at
+           FROM core.tenant_features
+          WHERE tenant_id = $1
+          ORDER BY feature_code`,
+        [tenantId],
+      );
+      const byCode = new Map(
+        result.rows.map((row) => [row.feature_code, row]),
+      );
+      const items = (['pesv'] as const).map((feature_code) => {
+        const row = byCode.get(feature_code);
+        return {
+          feature_code,
+          enabled: Boolean(row?.enabled),
+          enabled_at: row?.enabled_at ?? null,
+        };
+      });
+      return { items };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function setTenantFeature(
+  pool: Pool,
+  tenantId: string,
+  feature: 'pesv',
+  enabled: boolean,
+  actor: PlatformActor,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setPlatformContext(client, actor.userId, actor.requestId);
+      const tenant = await client.query(
+        'SELECT 1 FROM core.tenants WHERE id = $1 AND deleted_at IS NULL',
+        [tenantId],
+      );
+      if (tenant.rowCount === 0) {
+        throw new AppError('not_found', 'Empresa no encontrada', 404);
+      }
+      const result = await client.query<{
+        feature_code: string;
+        enabled: boolean;
+        enabled_at: Date | null;
+      }>(
+        `INSERT INTO core.tenant_features
+           (tenant_id, feature_code, enabled, enabled_by, enabled_at)
+         VALUES ($1, $2, $3, $4, CASE WHEN $3 THEN now() ELSE NULL END)
+         ON CONFLICT (tenant_id, feature_code) DO UPDATE SET
+           enabled = EXCLUDED.enabled,
+           enabled_by = EXCLUDED.enabled_by,
+           enabled_at = CASE WHEN EXCLUDED.enabled THEN now() ELSE core.tenant_features.enabled_at END,
+           updated_at = now()
+         RETURNING feature_code, enabled, enabled_at`,
+        [tenantId, feature, enabled, actor.userId],
+      );
+      return result.rows[0]!;
     });
   } catch (error) {
     throw mapPostgresError(error);

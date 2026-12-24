@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../lib/api';
 import {
   useCreateEmergencyMemberMutation,
@@ -95,7 +95,7 @@ export function EmergencyMemberDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={member ? 'Editar integrante' : 'Agregar integrante a la brigada'}
       eyebrow="SST · Conformación jerárquica"
@@ -214,6 +214,6 @@ export function EmergencyMemberDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

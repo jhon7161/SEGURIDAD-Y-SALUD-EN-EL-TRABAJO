@@ -84,7 +84,21 @@ describeDb('integración HTTP: responsables y evidencias de estándares SST', ()
           employee_id: employeeId,
           responsibility:
             'Implementar y mantener el SG-SST y rendir cuentas anualmente.',
+          evidence_path: `test/${suffix}/acta-designacion.pdf`,
           signed_date: dateOffset(-5),
+          designation: {
+            year: new Date().getUTCFullYear(),
+            full_name: `Laura Estándares ${suffix}`,
+            document_number: `EST${suffix}`,
+            position_name: 'Responsable SST',
+            license_number: `LIC-${suffix}`,
+            license_expires_at: dateOffset(365),
+            license_file_path: `test/${suffix}/licencia-sst.pdf`,
+            course_date: dateOffset(-30),
+            course_expires_at: dateOffset(365),
+            course_file_path: `test/${suffix}/curso-50-horas.pdf`,
+            notes: 'Designación creada por la prueba de integración.',
+          },
         },
       },
     );
@@ -338,22 +352,32 @@ describeDb('integración HTTP: responsables y evidencias de estándares SST', ()
     expect(byCode.get('3.1.5')).toMatchObject({ status: 'non_compliant' });
   });
 
-  it('elimina responsable y evidencia sin afectar a otras empresas', async () => {
-    const deletedResponsibility = await expectStatus(
-      h,
-      'DELETE',
-      `/v1/tenant/sst/responsibilities/${responsibilityId}`,
-      200,
-      { token: adminToken },
-    );
-    expect(deletedResponsibility.body.ok).toBe(true);
-
+  it('retira el responsable, conserva historial y elimina evidencia', async () => {
+    // La designación vigente no se borra: se retira para conservar el periodo.
     await expectStatus(
       h,
       'DELETE',
-      `/v1/tenant/sst/standard-evidence/${evidenceId}`,
-      200,
+      `/v1/tenant/sst/responsibilities/${responsibilityId}`,
+      409,
       { token: adminToken },
+    );
+
+    await expectStatus(
+      h,
+      'PATCH',
+      `/v1/tenant/sst/responsibilities/${responsibilityId}`,
+      200,
+      {
+        token: adminToken,
+        body: {
+          retirement: {
+            year: new Date().getUTCFullYear(),
+            end_date: dateOffset(0),
+            reason: 'Cambio de responsable',
+            notes: 'Retiro creado por la prueba de integración.',
+          },
+        },
+      },
     );
 
     const responsibilities = await expectStatus(
@@ -363,11 +387,19 @@ describeDb('integración HTTP: responsables y evidencias de estándares SST', ()
       200,
       { token: adminToken },
     );
-    expect(
-      responsibilities.body.items.some(
-        (item: { id: string }) => item.id === responsibilityId,
-      ),
-    ).toBe(false);
+    const retired = responsibilities.body.items.find(
+      (item: { id: string }) => item.id === responsibilityId,
+    );
+    expect(retired).toMatchObject({ status: 'inactive' });
+    expect(retired.end_date).toBe(dateOffset(0));
+
+    await expectStatus(
+      h,
+      'DELETE',
+      `/v1/tenant/sst/standard-evidence/${evidenceId}`,
+      200,
+      { token: adminToken },
+    );
 
     const evidence = await expectStatus(
       h,

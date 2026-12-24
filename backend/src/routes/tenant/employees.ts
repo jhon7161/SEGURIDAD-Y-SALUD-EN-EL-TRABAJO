@@ -311,7 +311,7 @@ const tenantEmployeeRoutes: FastifyPluginAsync = async (app) => {
 
   app.post(
     '/employees/:id/create-account',
-    tenantDbGuard('membership.invite'),
+    tenantDbGuard('membership.create'),
     async (request, reply) => {
       const params = employeeParamsSchema.parse(request.params);
       const body = employeePasswordSchema.parse(request.body);

@@ -47,7 +47,6 @@ const notificationsSchema = z
     sms_enabled: z.boolean().optional(),
     license_warning: z.boolean().optional(),
     contract_expiry: z.boolean().optional(),
-    invitation_created: z.boolean().optional(),
   })
   .strict();
 

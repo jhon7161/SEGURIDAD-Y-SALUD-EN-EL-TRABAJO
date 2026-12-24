@@ -8,6 +8,7 @@ import {
   useGetInductionCoursesQuery,
   type InductionKind,
 } from '../../../api/tenantApi';
+import { StandardRecordMeta } from '../StandardRecordMeta';
 import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { useStandardRecordForm } from '../useStandardRecordForm';
@@ -16,6 +17,8 @@ const KIND_LABELS: Record<InductionKind, string> = {
   induccion: 'Inducción',
   reinduccion: 'Reinducción',
 };
+
+const EMPTY_LIST: never[] = [];
 
 export function Standard122Induction({
   workspace,
@@ -29,11 +32,14 @@ export function Standard122Induction({
   const {
     data: certificatesData,
     isLoading: loadingCertificates,
-    isFetching: fetchingCertificates,
-    refetch: refetchCertificates,
   } = useGetInductionCertificatesQuery(
     kindFilter ? { kind: kindFilter } : undefined,
-    { refetchOnMountOrArgChange: true },
+    {
+      refetchOnMountOrArgChange: true,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+      pollingInterval: 5 * 60 * 1000,
+    },
   );
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
@@ -41,7 +47,7 @@ export function Standard122Induction({
 
   const canEdit = canManage && workspace.can_edit;
   const courses = coursesData?.items ?? [];
-  const certificates = certificatesData?.items ?? [];
+  const certificates = certificatesData?.items ?? EMPTY_LIST;
   const filteredCourses = kindFilter
     ? courses.filter((course) => course.kind === kindFilter)
     : courses;
@@ -101,6 +107,12 @@ export function Standard122Induction({
 
   return (
     <>
+      <StandardRecordMeta
+        form={form}
+        canEdit={canEdit}
+        showSummary={false}
+      />
+
       <section
         className="form-section standard-panel"
         aria-labelledby="standard-122-title"
@@ -113,6 +125,17 @@ export function Standard122Induction({
             firmadas se cargan como evidencia del estándar.
           </p>
         </div>
+
+        <details className="policy-legal-checklist">
+          <summary>Cobertura y oportunidad de la inducción (art. 2.2.4.6.11)</summary>
+          <ul className="standard-doc-checklist">
+            <li>Inducción antes del inicio de labores para todo trabajador nuevo.</li>
+            <li>Cobertura de trabajadores dependientes, contratistas, cooperados, en misión y aprendices.</li>
+            <li>Incluye identificación y control de peligros, riesgos y prevención de AT/EL.</li>
+            <li>Registro documentado de asistencia, evaluación y certificado.</li>
+            <li>Reinducción periódica y revisión anual con COPASST y alta dirección.</li>
+          </ul>
+        </details>
 
         {notice && (
           <Alert tone="success" onClose={() => setNotice(null)}>
@@ -271,20 +294,11 @@ export function Standard122Induction({
             </select>
           </label>
         </div>
-        <div className="row-actions" style={{ marginBottom: 10 }}>
-          <button
-            type="button"
-            className="button button--ghost button--small"
-            disabled={fetchingCertificates}
-            onClick={() => void refetchCertificates()}
-          >
-            {fetchingCertificates ? 'Actualizando…' : 'Actualizar certificados'}
-          </button>
-          <span className="table-secondary">
-            Incluye nombre, documento, cargo, sede/área y certificado del
-            trabajador aprobado.
-          </span>
-        </div>
+        <p className="table-secondary" style={{ marginBottom: 10 }}>
+          Incluye nombre, documento, cargo, sede/área y certificado del
+          trabajador aprobado. La lista se actualiza automáticamente con los
+          cursos y certificados emitidos.
+        </p>
         <div className="table-wrap" tabIndex={0}>
           <table className="data-table data-table--wide">
             <thead>
@@ -363,6 +377,7 @@ export function Standard122Induction({
                 type="button"
                 className="button button--ghost"
                 disabled={form.saving}
+                data-standard-save="primary"
                 onClick={() => void save(false)}
               >
                 Guardar avance
@@ -371,6 +386,7 @@ export function Standard122Induction({
                 type="button"
                 className="button button--primary"
                 disabled={form.saving}
+                data-standard-save="complete"
                 onClick={() => void save(true)}
               >
                 Guardar como completo

@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import {
+  applyActivityProfile,
   createCriticalActivity,
   deleteCriticalActivity,
   getActivity,
@@ -13,6 +14,7 @@ import {
 import {
   activityCodeParamsSchema,
   activitySearchSchema,
+  applyActivityProfileSchema,
   criticalActivityParamsSchema,
   criticalActivitySchema,
   siteActivityParamsSchema,
@@ -130,6 +132,21 @@ const economicActivityRoutes: FastifyPluginAsync = async (app) => {
         params.code,
       );
       return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/sst/economic-activity/apply-profile',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const input = applyActivityProfileSchema.parse(request.body ?? {});
+      const ctx = tenantContext(request);
+      const result = await applyActivityProfile(app.db, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        requestId: ctx.requestId,
+      }, input);
+      return reply.send(result);
     },
   );
 

@@ -4,9 +4,12 @@ import { Alert } from '../../../../components/Alert';
 import type { SstMatrixRow } from '../../../api/tenantApi';
 import { StandardMatrixRecord } from '../StandardMatrixRecord';
 import { getStandardMatrixTemplate } from '../standardMatrixTemplates';
-import { newMatrixRowId } from '../matrices/matrixUtils';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { useSstIndicatorData } from '../useSstIndicatorData';
+import {
+  mergeLiveMatrixRows,
+  savedRowsFromWorkspace,
+} from '../indicatorSync';
 import {
   formatIndicator,
   monthLabel,
@@ -22,11 +25,11 @@ const template = getStandardMatrixTemplate('3.3.3');
 export function Standard333(props: StandardComponentProps) {
   const data = useSstIndicatorData(props.workspace.year);
 
-  const seedRows = useMemo<SstMatrixRow[]>(() => {
+  const derivedRows = useMemo<SstMatrixRow[]>(() => {
     if (data.workers <= 0 && data.atEvents.length === 0) return [];
     return [
       {
-        id: newMatrixRowId(),
+        id: `live-atel:${data.year}`,
         source_ref: `atel:${data.year}`,
         cells: {
           period: `Año ${data.year}`,
@@ -37,7 +40,22 @@ export function Standard333(props: StandardComponentProps) {
         },
       },
     ];
-  }, [data.atEvents.length, data.fatalAtEvents.length, data.mortality, data.workers, data.year]);
+  }, [
+    data.atEvents.length,
+    data.fatalAtEvents.length,
+    data.mortality,
+    data.workers,
+    data.year,
+  ]);
+
+  const liveRows = useMemo(
+    () =>
+      mergeLiveMatrixRows(savedRowsFromWorkspace(props.workspace), derivedRows, {
+        prefixes: ['atel:'],
+        lockedKeys: ['period', 'deaths', 'total_accidents', 'result'],
+      }),
+    [derivedRows, props.workspace],
+  );
 
   const breakdown = useMemo(() => {
     const months = data.months.filter((month) => month.accidents > 0);
@@ -88,11 +106,11 @@ export function Standard333(props: StandardComponentProps) {
       sourceNote={
         <>
           Datos tomados de las investigaciones AT/EL de{' '}
-          <Link to="/app/sst/cumplimiento/estandares/3.2.1?tab=registro">
+          <Link to="/app/sst?seccion=estandares&estandar=3.2.1&tab=registro">
             3.2.1
           </Link>{' '}
           y{' '}
-          <Link to="/app/sst/cumplimiento/estandares/3.2.2?tab=registro">
+          <Link to="/app/sst?seccion=estandares&estandar=3.2.2&tab=registro">
             3.2.2
           </Link>
           . La condición de mortalidad se registra en la severidad del evento.
@@ -128,8 +146,8 @@ export function Standard333(props: StandardComponentProps) {
       {...props}
       template={template}
       headerContent={headerContent}
-      seedRows={seedRows}
-      seedLabel="los AT mortales de las investigaciones"
+      liveRows={liveRows}
+      showExamples={false}
     />
   );
 }

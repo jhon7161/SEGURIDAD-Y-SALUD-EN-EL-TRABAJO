@@ -117,7 +117,7 @@ export function Standard411(props: StandardComponentProps) {
         cells: {
           step: '4. Revisar y actualizar',
           description:
-            'Revisión anual de la metodología y actualización por cambios en procesos, instalaciones, sustancias o Accidentes de Trabajo. Participación del COPASST.',
+            'Revisión anual y actualización ante AT mortal, evento catastrófico o cambios en procesos, instalaciones, maquinaria o equipos. Priorizar cancerígenos, informar al COPASST e identificar trabajadores de alto riesgo.',
           responsible: 'COPASST y Responsable SST',
           evidence: 'Acta de revisión de la metodología y de la matriz GTC 45',
         },
@@ -143,6 +143,32 @@ export function Standard411(props: StandardComponentProps) {
         la aprobación y guarda; no necesitas crear la metodología desde cero.{' '}
         <Link to="/app/sst/riesgos">Abrir la matriz GTC 45</Link>.
       </Alert>
+
+      <details className="policy-legal-checklist">
+        <summary>Actualización, cancerígenos y participación (art. 2.2.4.6.15)</summary>
+        <ul className="standard-doc-checklist">
+          <li>
+            Revisión y actualización anual de la identificación de peligros,
+            evaluación y valoración de riesgos.
+          </li>
+          <li>
+            Actualización ante accidente de trabajo mortal, evento catastrófico
+            o cambios en procesos, instalaciones, maquinaria o equipos.
+          </li>
+          <li>
+            Priorizar agentes potencialmente cancerígenos, independientemente de
+            su dosis o nivel de exposición.
+          </li>
+          <li>
+            Participación y compromiso de todos los niveles de la empresa e
+            informe de resultados al COPASST o Vigía.
+          </li>
+          <li>
+            Identificar y relacionar los trabajadores de alto riesgo del
+            Decreto 2090 de 2003.
+          </li>
+        </ul>
+      </details>
 
       {isLoading && (
         <p className="table-secondary">Cargando la matriz GTC 45…</p>

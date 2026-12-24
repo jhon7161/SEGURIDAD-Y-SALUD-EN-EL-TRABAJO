@@ -1,0 +1,54 @@
+{
+  "id": "/app/sst/operacion/epp?tab=deliver",
+  "name": "OPTIMUS · Entregar EPP",
+  "short_name": "Entregar EPP",
+  "description": "Terminal de entrega de EPP de OPTIMUS: identifica al trabajador, registra la entrega y genera el comprobante.",
+  "lang": "es-CO",
+  "dir": "ltr",
+  "start_url": "/app/sst/operacion/epp?tab=deliver",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#f7f8fa",
+  "theme_color": "#0d4c7a",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Historial de entregas",
+      "short_name": "Historial",
+      "url": "/app/sst/operacion/epp?tab=deliveries",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

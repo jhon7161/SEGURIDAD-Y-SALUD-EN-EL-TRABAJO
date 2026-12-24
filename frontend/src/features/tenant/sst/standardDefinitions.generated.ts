@@ -34,7 +34,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
     "fields": [],
     "requiredFields": [],
     "evidenceKind": "responsible",
-    "modulePath": "/app/sst/cumplimiento/estandares/1.1.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=1.1.1",
     "autoRule": null
   },
   {
@@ -77,7 +77,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "communication_date"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/1.1.2",
+    "modulePath": "/app/sst?seccion=estandares&estandar=1.1.2",
     "autoRule": null
   },
   {
@@ -90,7 +90,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
     "fields": [],
     "requiredFields": [],
     "evidenceKind": "resources",
-    "modulePath": "/app/sst/cumplimiento/estandares/1.1.3",
+    "modulePath": "/app/sst?seccion=estandares&estandar=1.1.3",
     "autoRule": null
   },
   {
@@ -132,7 +132,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "payment_period"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/1.1.4",
+    "modulePath": "/app/sst?seccion=estandares&estandar=1.1.4",
     "autoRule": null
   },
   {
@@ -145,8 +145,8 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
     "fields": [],
     "requiredFields": [],
     "evidenceKind": "high_risk",
-    "modulePath": "/app/sst/cumplimiento/estandares/1.1.5",
-    "autoRule": null
+    "modulePath": "/app/sst?seccion=estandares&estandar=1.1.5",
+    "autoRule": "high_risk_workers"
   },
   {
     "code": "1.1.6",
@@ -194,7 +194,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "period_end"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/1.1.6",
+    "modulePath": "/app/sst?seccion=estandares&estandar=1.1.6",
     "autoRule": null
   },
   {
@@ -241,7 +241,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "topics"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/1.1.7",
+    "modulePath": "/app/sst?seccion=estandares&estandar=1.1.7",
     "autoRule": null
   },
   {
@@ -290,7 +290,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "period_end"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/1.1.8",
+    "modulePath": "/app/sst?seccion=estandares&estandar=1.1.8",
     "autoRule": null
   },
   {
@@ -337,7 +337,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "responsible"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/1.2.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=1.2.1",
     "autoRule": null
   },
   {
@@ -378,7 +378,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "topics"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/1.2.2",
+    "modulePath": "/app/sst?seccion=estandares&estandar=1.2.2",
     "autoRule": null
   },
   {
@@ -426,7 +426,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "certificate_number"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/1.2.3",
+    "modulePath": "/app/sst?seccion=estandares&estandar=1.2.3",
     "autoRule": null
   },
   {
@@ -476,7 +476,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "policy_summary"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/2.1.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=2.1.1",
     "autoRule": null
   },
   {
@@ -526,7 +526,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "responsible"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/2.2.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=2.2.1",
     "autoRule": null
   },
   {
@@ -569,7 +569,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "action_plan"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/2.3.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=2.3.1",
     "autoRule": null
   },
   {
@@ -617,7 +617,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "approval_date"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/2.4.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=2.4.1",
     "autoRule": null
   },
   {
@@ -660,7 +660,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "inventory_date"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/2.5.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=2.5.1",
     "autoRule": null
   },
   {
@@ -703,7 +703,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "decisions"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/2.6.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=2.6.1",
     "autoRule": null
   },
   {
@@ -746,7 +746,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "last_review"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/2.7.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=2.7.1",
     "autoRule": null
   },
   {
@@ -789,7 +789,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "responsible"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/2.8.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=2.8.1",
     "autoRule": null
   },
   {
@@ -825,7 +825,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "evaluation_examples"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/2.9.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=2.9.1",
     "autoRule": null
   },
   {
@@ -867,7 +867,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "results"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/2.10.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=2.10.1",
     "autoRule": null
   },
   {
@@ -917,7 +917,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "approved_by"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/2.11.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=2.11.1",
     "autoRule": null
   },
   {
@@ -958,7 +958,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "findings"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.1.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.1.1",
     "autoRule": null
   },
   {
@@ -999,7 +999,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "responsible"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.1.2",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.1.2",
     "autoRule": null
   },
   {
@@ -1040,7 +1040,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "shared_date"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.1.3",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.1.3",
     "autoRule": null
   },
   {
@@ -1081,7 +1081,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "next_exams"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.1.4",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.1.4",
     "autoRule": null
   },
   {
@@ -1124,7 +1124,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "access_policy"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.1.5",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.1.5",
     "autoRule": null
   },
   {
@@ -1165,7 +1165,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "verification_date"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.1.6",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.1.6",
     "autoRule": null
   },
   {
@@ -1206,7 +1206,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "topics"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.1.7",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.1.7",
     "autoRule": null
   },
   {
@@ -1271,7 +1271,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "findings"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.1.8",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.1.8",
     "autoRule": null
   },
   {
@@ -1321,7 +1321,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "evidence"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.1.9",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.1.9",
     "autoRule": null
   },
   {
@@ -1376,7 +1376,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "arl_report_number"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.2.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.2.1",
     "autoRule": null
   },
   {
@@ -1431,7 +1431,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "copasst_participation"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.2.2",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.2.2",
     "autoRule": null
   },
   {
@@ -1472,7 +1472,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "conclusions"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.2.3",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.2.3",
     "autoRule": null
   },
   {
@@ -1526,7 +1526,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "analysis"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.3.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.3.1",
     "autoRule": null
   },
   {
@@ -1580,7 +1580,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "analysis"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.3.2",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.3.2",
     "autoRule": null
   },
   {
@@ -1634,7 +1634,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "analysis"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.3.3",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.3.3",
     "autoRule": null
   },
   {
@@ -1688,7 +1688,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "analysis"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.3.4",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.3.4",
     "autoRule": null
   },
   {
@@ -1742,7 +1742,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "analysis"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.3.5",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.3.5",
     "autoRule": null
   },
   {
@@ -1789,7 +1789,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "analysis"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/3.3.6",
+    "modulePath": "/app/sst?seccion=estandares&estandar=3.3.6",
     "autoRule": null
   },
   {
@@ -1832,7 +1832,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "responsible"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/4.1.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=4.1.1",
     "autoRule": null
   },
   {
@@ -1881,7 +1881,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "findings"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/4.1.2",
+    "modulePath": "/app/sst?seccion=estandares&estandar=4.1.2",
     "autoRule": null
   },
   {
@@ -1924,7 +1924,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "inventory_date"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/4.1.3",
+    "modulePath": "/app/sst?seccion=estandares&estandar=4.1.3",
     "autoRule": null
   },
   {
@@ -1979,7 +1979,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "copasst_shared"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/4.1.4",
+    "modulePath": "/app/sst?seccion=estandares&estandar=4.1.4",
     "autoRule": null
   },
   {
@@ -2022,7 +2022,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "verification"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/4.2.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=4.2.1",
     "autoRule": null
   },
   {
@@ -2064,7 +2064,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "actions"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/4.2.2",
+    "modulePath": "/app/sst?seccion=estandares&estandar=4.2.2",
     "autoRule": null
   },
   {
@@ -2120,7 +2120,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "delivery_date"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/4.2.3",
+    "modulePath": "/app/sst?seccion=estandares&estandar=4.2.3",
     "autoRule": null
   },
   {
@@ -2170,7 +2170,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "actions"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/4.2.4",
+    "modulePath": "/app/sst?seccion=estandares&estandar=4.2.4",
     "autoRule": null
   },
   {
@@ -2220,7 +2220,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "next_date"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/4.2.5",
+    "modulePath": "/app/sst?seccion=estandares&estandar=4.2.5",
     "autoRule": null
   },
   {
@@ -2266,7 +2266,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "verification_date"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/4.2.6",
+    "modulePath": "/app/sst?seccion=estandares&estandar=4.2.6",
     "autoRule": null
   },
   {
@@ -2322,7 +2322,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "review_date"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/5.1.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=5.1.1",
     "autoRule": null
   },
   {
@@ -2364,7 +2364,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "last_drill_date"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/5.1.2",
+    "modulePath": "/app/sst?seccion=estandares&estandar=5.1.2",
     "autoRule": null
   },
   {
@@ -2407,7 +2407,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "responsible"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/6.1.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=6.1.1",
     "autoRule": null
   },
   {
@@ -2457,7 +2457,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "report_date"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/6.1.2",
+    "modulePath": "/app/sst?seccion=estandares&estandar=6.1.2",
     "autoRule": null
   },
   {
@@ -2500,7 +2500,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "decisions"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/6.1.3",
+    "modulePath": "/app/sst?seccion=estandares&estandar=6.1.3",
     "autoRule": null
   },
   {
@@ -2543,7 +2543,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "evidence"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/6.1.4",
+    "modulePath": "/app/sst?seccion=estandares&estandar=6.1.4",
     "autoRule": null
   },
   {
@@ -2604,7 +2604,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "status"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/7.1.1",
+    "modulePath": "/app/sst?seccion=estandares&estandar=7.1.1",
     "autoRule": null
   },
   {
@@ -2654,7 +2654,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "verification"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/7.1.2",
+    "modulePath": "/app/sst?seccion=estandares&estandar=7.1.2",
     "autoRule": null
   },
   {
@@ -2704,7 +2704,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "verification"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/7.1.3",
+    "modulePath": "/app/sst?seccion=estandares&estandar=7.1.3",
     "autoRule": null
   },
   {
@@ -2766,7 +2766,7 @@ export const STANDARD_DEFINITIONS: StandardDefinition[] = [
       "evidence"
     ],
     "evidenceKind": "standard_record",
-    "modulePath": "/app/sst/cumplimiento/estandares/7.1.4",
+    "modulePath": "/app/sst?seccion=estandares&estandar=7.1.4",
     "autoRule": null
   }
 ];

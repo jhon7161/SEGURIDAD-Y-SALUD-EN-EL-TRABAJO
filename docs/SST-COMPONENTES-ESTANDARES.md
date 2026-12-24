@@ -16,9 +16,11 @@ evidencia mínima, responsable, frecuencia, errores frecuentes y preguntas del
 auditor) queda como opción, junto con el historial, la auditoría del Ministerio y
 el paquete. La guía de los 60 estándares se valida en la prueba de cobertura. El
 perfil de auditor se documenta en `docs/SST-AUDITORIA-MINISTERIO.md`. El
-componente también puede abrirse embebido desde el espacio del dominio, sin
-cambiar de ruta ni duplicar botones; conserva las mismas pestañas, permisos y
-trazabilidad.
+componente también puede abrirse embebido desde el espacio del dominio y desde
+el **Consolidado SG-SST** (`/app/sst/consolidado`), sin cambiar de ruta ni
+duplicar botones; conserva las mismas pestañas, permisos, registro y
+trazabilidad. El consolidado agrupa la lectura por proceso/sede y enlaza al
+mismo registro: no existe una copia paralela.
 
 Los campos de **integrantes** y **participantes**, el responsable de 1.1.1, los
 trabajadores de alto riesgo de 1.1.5 y el formulario **Asignar responsabilidad
@@ -31,7 +33,14 @@ y usuario del sistema son excluyentes.
   los campos propios del criterio, evidencia firmada, historial, ajuste manual y
   paquete Ministerio.
 - **1.1.1 Responsable del SG-SST** (`responsible`): designación vigente,
-  historial de designaciones, acto firmado, licencia SST y curso de 50 horas.
+  historial de designaciones, acto firmado, licencia SST y curso de 50 horas. La
+  evidencia específica adicional del estándar se abre desde un solo botón en la
+  cabecera del responsable (formulario y tabla a pantalla completa).
+- **1.1.2 Responsabilidades en el SG-SST:** matriz RACI del libro base (15
+  procesos × 8 roles) precargada automáticamente; cada empresa ajusta las letras
+  R/A/C/I y agrega procesos propios con **Asignar responsabilidad** al inicio de
+  la matriz. La evidencia específica se abre desde un solo botón superior y las
+  asignaciones por persona o comité quedan en un desplegable.
 - **1.1.3 Asignación de recursos** (`resources`): rubros aprobados, ejecutados y
   comprometidos, proyección de EPP desde la matriz por cargo y trabajadores
   activos.
@@ -75,7 +84,10 @@ El estado efectivo del componente se resuelve en este orden:
 4. pendiente.
 
 El ajuste manual exige una justificación de al menos 10 caracteres, permiso
-`sst.manage` y queda incluido en el paquete Ministerio. Guardar nueva evidencia
+`sst.manage` y queda incluido en el paquete Ministerio. Si el estado ajustado es
+**No aplica**, la justificación debe tener al menos 30 caracteres y explicar por
+qué el estándar no le corresponde a la empresa; no sustituye la evidencia ni
+sirve para ocultar estándares exigibles. Guardar nueva evidencia
 en el registro revoca el ajuste manual anterior. No es necesario para el uso
 normal: en la interfaz vive en la pestaña **Auditoría**, dentro de **Opciones
 avanzadas**, y el formulario solo se despliega con **Configurar ajuste**. Solo
@@ -100,8 +112,10 @@ Frontend:
 - `/app/sst/cumplimiento/mapa`: **única ruta** de estándares y autoevaluación.
   Agrupa los ciclos PHVA y muestra estado, puntaje, método, plan aplicable,
   riesgo, trabajadores, actividad económica, perfil y cumplimiento por ciclo.
-  Permite filtrar por estado, ciclo y fuente, cambiar de año, recalcular,
-  finalizar, exportar CSV y abrir el formato oficial 0312 con el artículo 28.
+  Permite filtrar por estado, ciclo y fuente, cambiar de año, finalizar,
+  exportar CSV y abrir el formato oficial 0312 con el artículo 28. La
+  autoevaluación se recalcula automáticamente al consultarla (no hay botón
+  manual de recálculo).
   Cada fila abre el componente dedicado; no hay modal de resultado genérico.
 - `/app/sst/cumplimiento/estandares/:code`: componente dedicado del estándar.
   No repite la lista lateral de los 60 códigos.
@@ -109,10 +123,17 @@ Frontend:
   redirigen al Mapa PHVA.
 
 Las matrices de 1.1.2, 2.6.1, 3.1.3, 3.2.1, 3.2.2, 3.3.1, 3.3.2, 3.3.3, 3.3.4,
-3.3.5, 4.1.1, 4.1.2 y 4.1.4 se alimentan de datos existentes (comités, licencia,
+3.3.5, 4.1.1 y 4.1.4 se alimentan de datos existentes (comités, licencia,
 profesiograma, EPP, FURAT/FUREL, investigaciones AT/EL, cuadro de turnos, matriz
-GTC 45 y mediciones de Higiene ocupacional). El usuario revisa, ajusta y guarda;
-no necesita crear la matriz desde cero. Los indicadores 3.3.1 a 3.3.5 aplican las
+GTC 45 y mediciones de Higiene ocupacional). Las filas faltantes se agregan
+automáticamente al abrir el estándar; **no hay botones “Cargar desde…”**. El
+usuario revisa, ajusta y guarda; no necesita crear la matriz desde cero.
+
+**4.1.2 va más allá:** no guarda filas. Renderiza la misma matriz GTC 45 de
+`/app/sst/riesgos` y el registro del estándar se sincroniza solo con conteos y
+participantes. Ver `docs/SST-412-MATRIZ-UNICA.md`.
+
+Los indicadores 3.3.1 a 3.3.5 aplican las
 fórmulas del artículo 30 de la Resolución 0312 de 2019 y usan el `worker_count`
 de la autoevaluación como denominador principal, con el cuadro de turnos como
 respaldo. El detalle está en `docs/SST-INDICADORES-ARTICULO-30.md`.
@@ -131,11 +152,12 @@ El paquete incluye:
   recomendación y fecha compromiso;
 - advertencias por evidencia faltante, campos obligatorios pendientes, ajuste
   manual vigente o autoevaluación finalizada;
-- datos completos del registro.
+- datos del registro como **ficha legible**: nombre, documento, cargo, fechas,
+  licencia, curso y archivos, sin IDs internos ni JSON crudo.
 
 La vista se imprime desde el navegador y se puede guardar como PDF. El endpoint
 `ministry-package` devuelve la misma información en JSON para integraciones o
-entregas electrónicas futuras.
+entregas electrónicas futuras; ese JSON técnico no es lo que ve el usuario.
 
 ## 5. Fases
 
@@ -237,24 +259,38 @@ Los componentes dejaron de ser formularios genéricos. Las evidencias se toman
 de la guía de cada estándar, el responsable se busca en usuarios o colaboradores,
 y los estándares con estructura tabular usan `StandardMatrixRecord`.
 
+Para empresas nuevas, la **Ruta SST** integrada en el Consolidado
+(`/app/sst/consolidado?fase=planear`) muestra el conjunto aplicable (7, 21 o
+60), la preparación pendiente, las obligaciones de Planear y el siguiente
+estándar por completar. El Mapa PHVA conserva el índice completo y enlaza a la
+Ruta en el Consolidado. Ver `docs/SST-RUTA-INICIO.md`.
+
 Cambios principales:
 
 - 1.1.1: evidencias propias del responsable, sin ejemplo de política genérica.
-- 1.1.2: matriz de responsabilidades por actor, con búsqueda de personas.
-- 1.1.4: ARL, contrato y certificados tomados de Afiliaciones.
-- 1.1.6/1.1.8: integrantes desde comités y matriz de actas mensuales.
+- 1.1.2: matriz RACI del libro base (15 procesos × 8 roles) precargada
+  automáticamente, con procesos propios por empresa y responsabilidades por
+  persona o comité en un desplegable; evidencia específica tras un botón
+  superior.
+- 1.1.4: ARL de la empresa con contrato, PDF e historial, más las afiliaciones
+  ARL y certificados de los trabajadores tomados de Afiliaciones.
+- 1.1.6/1.1.8: integrantes desde comités, conformación en tabla tipo GTC 45, ficha de elecciones con próxima renovación y matriz de actas mensuales. La ficha y sus reglas están en `docs/SST-COMITES-ELECCIONES.md`.
 - 1.2.2: cursos, cuestionarios y certificados del módulo de inducción.
-- 2.1.1: publicación de la política y acuse de recibo en `/app/sst/direccion/politica`.
+- 2.1.1: publicación de la política y acuse de recibo en `/app/sst/direccion/politica`. Muestra los objetivos de 2.2.1, el checklist legal y bloquea la publicación hasta que existan los tres objetivos mínimos completos.
+- 2.2.1: objetivos del SG-SST con contexto de la política vigente. Si la matriz está vacía, carga los tres objetivos mínimos del artículo 2.2.4.6.7 del Decreto 1072 y permite agregar los faltantes sin duplicarlos.
 - 3.1.1: tablero agregado sin listar trabajadores.
 - 3.1.4/3.1.6: exámenes por mes con IPS y restricciones desde EMO.
+- Las evidencias de 3.1.1, 3.1.4, 3.1.5, 3.1.6 y 3.1.7 solo se listan y
+  descargan con `sst.medical.read`; el resto de roles ve el estado del estándar.
 - 3.2.1/3.2.2: investigaciones AT/EL cargadas por el colaborador, con panel,
   causas, acciones, COPASST y PDF descargable.
 - 3.3.1 a 3.3.5: panel de resultado con fórmula del artículo 30, numerador,
   denominador, fuente del número de trabajadores, detalle de eventos y matriz
-  editable. Calculan frecuencia, severidad, mortalidad, prevalencia e incidencia
-  con los AT/EL de 3.2.1 y 3.2.2.
+  editable. Calculan frecuencia, severidad (días de incapacidad + días
+  cargados), mortalidad, prevalencia e incidencia; estas dos últimas se expresan
+  por cada 100.000 trabajadores con el promedio de trabajadores del periodo.
 - 3.3.6: ausentismo por causa médica alimentado con las incapacidades de origen
-  común y los días programados del cuadro de turnos.
+  laboral (ARL) y común (EPS) y los días programados del cuadro de turnos.
 - 4.2.3: componente flexible de PON con versión, pasos, responsables, registros,
   aprobación, PDF e impresión.
 - 4.2.5: componente de seguridad industrial con tablero de mantenimiento,
@@ -262,9 +298,31 @@ Cambios principales:
 - 4.1.1: metodología alimentada por la matriz GTC 45 real, con resumen de
   peligros, niveles, controles y exposiciones de trabajadores.
 - 7.1.3: acciones de mejora tomadas de las investigaciones AT/EL.
-- 1.2.1, 2.4.1, 2.5.1, 2.7.1, 3.1.3, 3.1.9 y 3.3.1: matrices con ejemplo
-  editable. En 3.3.1 el botón **Cargar resultado anual** agrega la fila del año
-  con el número de trabajadores y los AT del periodo.
+- 2.3.1: evaluación inicial PHVA con puente al plan. Resume la línea base,
+  cuenta las brechas parciales/no conformes y permite convertirlas en
+  actividades de 2.4.1, vinculadas al objetivo del SG-SST y al estándar de
+  origen.
+- 2.4.1: plan anual profesional con agenda de 12 meses, estados planificado,
+  ejecutado y no ejecutado, seguimiento realizado o no realizado, observaciones
+  y evidencia PDF por actividad. Cada actividad puede vincularse a un objetivo
+  de 2.2.1 y conservar su origen en la evaluación inicial. Registra quién
+  aprueba el plan como empleador y bloquea el cierre completo si no hay
+  objetivos vinculados. Se guarda en el mismo registro del estándar y también se
+  abre desde **Planes, programas y mejora**.
+- 3.1.3: tabla profesional de perfiles de cargo con tareas, medio, riesgos y
+  EPP en chips de color, restricciones, médico/IPS, fecha de envío y evidencia
+  PDF; estadísticas, búsqueda, filtros, edición en pantalla completa y columnas
+  adicionales configurables por empresa.
+- Matrices genéricas: todas las matrices de la app conservan la edición por
+  celdas, las filas y columnas configurables, los filtros por columna y los PDF
+  por fila; ahora incluyen tarjetas de resumen, búsqueda global y un estilo de
+  tabla más limpio y espacioso.
+- 1.2.1, 2.5.1 y 3.1.9: matrices con ejemplo editable. En 3.3.1 a 3.3.6 la
+  matriz se sincroniza automáticamente con las fuentes, sin botones de
+  precarga.
+- 2.7.1: la matriz legal usa un catálogo normativo con búsqueda, normas base,
+  enlaces oficiales y alertas de novedad; reemplaza el botón de ejemplos
+  genéricos. Ver `docs/SST-NORMA-COLOMBIANA.md`, sección 2.7.
 - Los demás estándares de seguimiento también tienen plantilla de matriz con
   ejemplo (`standardMatrixTemplatesExtra.ts`); en total son 49 plantillas.
 

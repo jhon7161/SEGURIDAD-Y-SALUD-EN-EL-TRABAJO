@@ -1,0 +1,1936 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useAppSelector } from '../../../app/hooks';
+import { Alert } from '../../../components/Alert';
+import { queryErrorMessage } from '../../../lib/api';
+import {
+  useGetSstEcosystemOverviewQuery,
+  usePublishSstEcosystemCycleMutation,
+  useSaveSstEcosystemDesignMutation,
+  type SstEcosystemDesign,
+  type SstEcosystemObjective,
+  type SstEcosystemOverview,
+  type SstEcosystemPlanItem,
+  type SstEcosystemTrainingItem,
+} from '../../api/tenantApi';
+import {
+  SST_ECOSYSTEM_CONNECTION_FLOWS,
+  SST_ECOSYSTEM_KEY_DOCUMENTS,
+  SST_ECOSYSTEM_RACI_ROLES,
+  SST_ECOSYSTEM_RACI_ROWS,
+  SST_ECOSYSTEM_SECTOR_PACKAGES,
+  SST_ECOSYSTEM_STANDARDS,
+  SST_ECOSYSTEM_TRAINING_TEMPLATE,
+  SST_ECOSYSTEM_WORK_PLAN_TEMPLATE,
+} from './ecosystemCatalog.generated';
+import { SstResponsibilitiesByRoleView } from './SstResponsibilitiesByRoleView';
+
+type StepId = 'contexto' | 'direccion' | 'plan' | 'capacitacion' | 'revision';
+
+const STEPS: Array<{ id: StepId; label: string; hint: string }> = [
+  { id: 'contexto', label: 'Contexto y alcance', hint: 'Empresa, sedes, riesgo y paquetes' },
+  { id: 'direccion', label: 'Dirección y RACI', hint: 'Política, objetivos, recursos y responsabilidades' },
+  { id: 'plan', label: 'Plan de trabajo', hint: 'Actividades, responsables y cronograma' },
+  { id: 'capacitacion', label: 'Plan de capacitación', hint: 'Temas, población y meses' },
+  { id: 'revision', label: 'Revisar y publicar', hint: 'Resumen y publicación del ciclo' },
+];
+
+const MONTHS = [
+  { value: 1, label: 'Ene', long: 'Enero' },
+  { value: 2, label: 'Feb', long: 'Febrero' },
+  { value: 3, label: 'Mar', long: 'Marzo' },
+  { value: 4, label: 'Abr', long: 'Abril' },
+  { value: 5, label: 'May', long: 'Mayo' },
+  { value: 6, label: 'Jun', long: 'Junio' },
+  { value: 7, label: 'Jul', long: 'Julio' },
+  { value: 8, label: 'Ago', long: 'Agosto' },
+  { value: 9, label: 'Sep', long: 'Septiembre' },
+  { value: 10, label: 'Oct', long: 'Octubre' },
+  { value: 11, label: 'Nov', long: 'Noviembre' },
+  { value: 12, label: 'Dic', long: 'Diciembre' },
+];
+
+const STANDARD_OPTIONS = [...SST_ECOSYSTEM_STANDARDS].sort((a, b) =>
+  a.code.localeCompare(b.code, undefined, { numeric: true }),
+);
+
+function defaultCycleYear(): number {
+  const now = new Date();
+  const month = now.getMonth();
+  return month === 10 || month === 11
+    ? now.getFullYear() + 1
+    : now.getFullYear();
+}
+
+function cloneDesign(design: SstEcosystemDesign): SstEcosystemDesign {
+  return JSON.parse(JSON.stringify(design)) as SstEcosystemDesign;
+}
+
+function templatePlan(year: number): SstEcosystemPlanItem[] {
+  return SST_ECOSYSTEM_WORK_PLAN_TEMPLATE.map((item) => ({
+    id: `${year}-${item.key}`,
+    activity: item.activity,
+    standards: [...item.standards],
+    responsible: item.responsible || 'Coordinación SST',
+    resource: item.resource || '',
+    months: item.months.length > 0 ? [...item.months] : [1],
+    status: 'planned' as const,
+    progress: 0,
+  }));
+}
+
+function templateTraining(year: number): SstEcosystemTrainingItem[] {
+  return SST_ECOSYSTEM_TRAINING_TEMPLATE.map((item) => ({
+    id: `${year}-${item.key}`,
+    topic: item.topic,
+    population: item.population,
+    standards: [...item.standards],
+    facilitator: item.facilitator || 'Por asignar',
+    months: item.months.length > 0 ? [...item.months] : [1],
+    status: 'planned' as const,
+  }));
+}
+
+function defaultRaci(): Record<string, Record<string, string>> {
+  const raci: Record<string, Record<string, string>> = {};
+  for (const row of SST_ECOSYSTEM_RACI_ROWS) {
+    raci[row.process] = {};
+    for (const role of SST_ECOSYSTEM_RACI_ROLES) {
+      raci[row.process]![role.key] = row.assignments[role.key] || '-';
+    }
+  }
+  return raci;
+}
+
+function prepareDesign(overview: SstEcosystemOverview): SstEcosystemDesign {
+  const design = cloneDesign(overview.design);
+  if (overview.cycle.status !== 'closed' && design.plan.length === 0) {
+    design.plan = templatePlan(overview.year);
+  }
+  if (overview.cycle.status !== 'closed' && design.training.length === 0) {
+    design.training = templateTraining(overview.year);
+  }
+  if (
+    !design.raci ||
+    typeof design.raci !== 'object' ||
+    Object.keys(design.raci).length === 0
+  ) {
+    design.raci = defaultRaci();
+  }
+  return design;
+}
+
+function cleanDesignForSave(design: SstEcosystemDesign): SstEcosystemDesign {
+  return {
+    ...design,
+    context: {
+      ...design.context,
+      sites: design.context.sites.map((item) => item.trim()).filter(Boolean),
+      processes: design.context.processes
+        .map((item) => item.trim())
+        .filter(Boolean),
+    },
+    direction: {
+      ...design.direction,
+      objectives: design.direction.objectives.filter(
+        (item) => item.title.trim().length > 0,
+      ),
+    },
+    plan: design.plan
+      .filter((item) => item.activity.trim().length > 0)
+      .map((item) => ({
+        ...item,
+        activity: item.activity.trim(),
+        responsible: item.responsible.trim(),
+        resource: item.resource.trim(),
+        standards: [...new Set(item.standards)],
+        months: [...new Set(item.months)].sort((a, b) => a - b),
+        progress: item.status === 'executed' ? 100 : item.progress,
+      })),
+    training: design.training
+      .filter((item) => item.topic.trim().length > 0)
+      .map((item) => ({
+        ...item,
+        topic: item.topic.trim(),
+        population: item.population.trim(),
+        facilitator: item.facilitator.trim(),
+        standards: [...new Set(item.standards)],
+        months: [...new Set(item.months)].sort((a, b) => a - b),
+      })),
+    sector_packages: [...new Set(design.sector_packages)],
+  };
+}
+
+function StandardsInput({
+  value,
+  onChange,
+  label,
+  disabled,
+}: {
+  value: string[];
+  onChange: (codes: string[]) => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  const joined = value.join(', ');
+  const [text, setText] = useState(joined);
+  useEffect(() => {
+    setText(joined);
+  }, [joined]);
+
+  function commit() {
+    const codes = [
+      ...new Set(text.match(/\d+\.\d+\.\d+/g) ?? []),
+    ].filter((code) =>
+      STANDARD_OPTIONS.some((standard) => standard.code === code),
+    );
+    onChange(codes);
+    setText(codes.join(', '));
+  }
+
+  return (
+    <label className="field">
+      <span>Estándares conectados</span>
+      <input
+        className="input"
+        value={text}
+        disabled={disabled}
+        aria-label={label}
+        placeholder="Ej.: 4.1.2, 4.2.6"
+        onChange={(event) => setText(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+        }}
+      />
+    </label>
+  );
+}
+
+function MonthsPicker({
+  value,
+  onChange,
+  label,
+  disabled,
+}: {
+  value: number[];
+  onChange: (months: number[]) => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  function toggle(month: number) {
+    const next = value.includes(month)
+      ? value.filter((item) => item !== month)
+      : [...value, month].sort((a, b) => a - b);
+    onChange(next);
+  }
+  return (
+    <div className="field eco-months-field">
+      <span>{label}</span>
+      <div className="eco-months" role="group" aria-label={label}>
+        {MONTHS.map((month) => {
+          const active = value.includes(month.value);
+          return (
+            <button
+              key={month.value}
+              type="button"
+              className={`eco-month${active ? ' eco-month--active' : ''}`}
+              aria-pressed={active}
+              aria-label={month.long}
+              disabled={disabled}
+              onClick={() => toggle(month.value)}
+            >
+              {month.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function StepCheck({
+  complete,
+  label,
+}: {
+  complete: boolean;
+  label: string;
+}) {
+  return (
+    <span
+      className={`eco-step-check${complete ? ' is-complete' : ''}`}
+      aria-label={complete ? `${label}: completo` : `${label}: pendiente`}
+    >
+      {complete ? '✓' : '○'}
+    </span>
+  );
+}
+
+export function SstDesignPage() {
+  const context = useAppSelector((state) => state.auth.context);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedYear = Number(searchParams.get('year'));
+  const year =
+    Number.isInteger(requestedYear) &&
+    requestedYear >= 2020 &&
+    requestedYear <= 2100
+      ? requestedYear
+      : defaultCycleYear();
+  const { data, isLoading, isError, error, refetch } =
+    useGetSstEcosystemOverviewQuery({ year });
+  const [saveDesign, saveState] = useSaveSstEcosystemDesignMutation();
+  const [publishCycle, publishState] = usePublishSstEcosystemCycleMutation();
+
+  const [step, setStep] = useState<StepId>('contexto');
+  const [responsibilitiesOpen, setResponsibilitiesOpen] = useState(false);
+  const [design, setDesign] = useState<SstEcosystemDesign | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const initializedKey = useRef<string | null>(null);
+  const noticeRef = useRef<HTMLDivElement | null>(null);
+
+  const canManage =
+    (context?.permissions.includes('sst.manage') ?? false) &&
+    !context?.read_only;
+  const readOnly =
+    !canManage || Boolean(data && data.cycle.status === 'closed');
+
+  useEffect(() => {
+    if (!data || data.year !== year) return;
+    const key = `${data.year}-${data.cycle.id ?? 'new'}-${data.cycle.status === 'closed' ? 'closed' : 'open'}`;
+    if (initializedKey.current === key) return;
+    initializedKey.current = key;
+    setDesign(prepareDesign(data));
+    setDirty(false);
+    setSaveError(null);
+    setNotice(null);
+  }, [data, year]);
+
+  const currentDesign = design;
+
+  const completion = useMemo(() => {
+    if (!currentDesign) {
+      return {
+        contexto: false,
+        direccion: false,
+        plan: false,
+        capacitacion: false,
+        revision: false,
+      };
+    }
+    return {
+      contexto:
+        Boolean(
+          currentDesign.context.scope.trim() ||
+            currentDesign.context.sites.length ||
+            currentDesign.context.processes.length,
+        ) && currentDesign.context.worker_count > 0,
+      direccion:
+        Boolean(currentDesign.direction.policy.trim()) &&
+        currentDesign.direction.objectives.length > 0,
+      plan: currentDesign.plan.some((item) => item.activity.trim().length > 0),
+      capacitacion: currentDesign.training.some(
+        (item) => item.topic.trim().length > 0,
+      ),
+      revision:
+        Boolean(currentDesign.direction.policy.trim()) &&
+        currentDesign.direction.objectives.length > 0 &&
+        currentDesign.plan.some((item) => item.activity.trim().length > 0) &&
+        currentDesign.training.some((item) => item.topic.trim().length > 0),
+    };
+  }, [currentDesign]);
+
+  function mutate(updater: (draft: SstEcosystemDesign) => SstEcosystemDesign) {
+    setDesign((current) => (current ? updater(current) : current));
+    setDirty(true);
+    setNotice(null);
+    setSaveError(null);
+  }
+
+  function changeYear(nextYear: number) {
+    const next = new URLSearchParams(searchParams);
+    next.set('seccion', 'diseno');
+    next.set('year', String(nextYear));
+    setSearchParams(next, { replace: true });
+    setStep('contexto');
+    initializedKey.current = null;
+  }
+
+  async function handleSave(silent = false): Promise<boolean> {
+    if (!currentDesign || readOnly) return false;
+    setSaveError(null);
+    setNotice(null);
+    try {
+      await saveDesign({
+        year,
+        body: cleanDesignForSave(currentDesign),
+      }).unwrap();
+      setDirty(false);
+      if (!silent) {
+        setNotice('Diseño guardado. El ciclo queda en borrador hasta que lo publiques.');
+      }
+      return true;
+    } catch (failure) {
+      setSaveError(
+        queryErrorMessage(failure, 'No se pudo guardar el diseño del ciclo.'),
+      );
+      return false;
+    }
+  }
+
+  async function handlePublish() {
+    if (!currentDesign || readOnly) return;
+    setSaveError(null);
+    setNotice(null);
+    try {
+      await saveDesign({
+        year,
+        body: cleanDesignForSave(currentDesign),
+      }).unwrap();
+      await publishCycle({ year }).unwrap();
+      setDirty(false);
+      setNotice(
+        'Ciclo publicado. El diseño queda activo y ya puedes hacer seguimiento y cerrar el año.',
+      );
+    } catch (failure) {
+      setSaveError(
+        queryErrorMessage(
+          failure,
+          'No se pudo publicar el ciclo. Revisa que el diseño esté completo.',
+        ),
+      );
+    }
+  }
+
+  function scrollToNotice() {
+    window.requestAnimationFrame(() => {
+      noticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
+
+  if (isLoading || (!data && !isError)) {
+    return (
+      <section className="panel panel--module eco-page">
+        <div className="table-loading" role="status">
+          Cargando el diseño del SG-SST…
+        </div>
+      </section>
+    );
+  }
+
+  if (isError || !data || !currentDesign) {
+    return (
+      <section className="panel panel--module eco-page">
+        <Alert tone="error" title="No se pudo cargar el diseño del ciclo">
+          {queryErrorMessage(
+            error,
+            'Revisa la conexión e inténtalo de nuevo.',
+          )}
+          <div className="row-actions" style={{ marginTop: 10 }}>
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() => void refetch()}
+            >
+              Reintentar
+            </button>
+          </div>
+        </Alert>
+      </section>
+    );
+  }
+
+  const cycle = data.cycle;
+  const years = Array.from(
+    new Set([...data.availableYears, year].map(Number)),
+  ).sort((a, b) => b - a);
+  const busy = saveState.isLoading || publishState.isLoading;
+  const planExecuted = currentDesign.plan.filter(
+    (item) => item.status === 'executed',
+  ).length;
+  const trainingExecuted = currentDesign.training.filter(
+    (item) => item.status === 'executed',
+  ).length;
+
+  return (
+    <div className="eco-page eco-design-page">
+      <header className="panel panel--module eco-hero">
+        <div className="eco-hero__copy">
+          <span className="module-chip">SST · Diseño del SG-SST</span>
+          <h1>Diseñar SG-SST {year}</h1>
+          <p>
+            Diseña el sistema del año: alcance, política, objetivos,
+            responsables, plan de trabajo y capacitación. Al publicarlo, los
+            estándares quedan conectados a la operación y a la verificación con
+            evidencia.
+          </p>
+          <div className="row-actions eco-hero__badges">
+            <span
+              className={`badge ${
+                cycle.status === 'closed'
+                  ? 'badge--none'
+                  : cycle.status === 'active'
+                    ? 'badge--self-compliant'
+                    : 'badge--pending'
+              }`}
+            >
+              {cycle.status === 'closed'
+                ? 'Ciclo cerrado'
+                : cycle.status === 'active'
+                  ? 'Ciclo publicado'
+                  : 'Borrador'}
+            </span>
+            {dirty && (
+              <span className="badge badge--self-partial">Cambios sin guardar</span>
+            )}
+            <label className="field field--compact eco-year-select">
+              <span>Año</span>
+              <select
+                className="input input--compact"
+                value={year}
+                aria-label="Año del diseño SG-SST"
+                onChange={(event) => changeYear(Number(event.target.value))}
+              >
+                {years.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+        <div className="eco-hero__actions">
+          <Link
+            to={`/app/sst?seccion=ciclo&year=${year}`}
+            className="button button--ghost button--small"
+          >
+            ← Volver al ciclo
+          </Link>
+          {!readOnly && (
+            <>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                disabled={busy}
+                onClick={() => {
+                  void handleSave().then((ok) => {
+                    if (ok) scrollToNotice();
+                  });
+                }}
+              >
+                {saveState.isLoading ? 'Guardando…' : 'Guardar borrador'}
+              </button>
+              <button
+                type="button"
+                className="button button--primary button--small"
+                disabled={busy}
+                onClick={() => {
+                  void handlePublish().then(scrollToNotice);
+                }}
+              >
+                {publishState.isLoading ? 'Publicando…' : 'Publicar ciclo'}
+              </button>
+            </>
+          )}
+        </div>
+      </header>
+
+      {readOnly && (
+        <Alert tone="info">
+          {cycle.status === 'closed'
+            ? 'Este ciclo está cerrado y se conserva como histórico. Para hacer cambios, abre o crea el ciclo del siguiente año.'
+            : 'Tienes acceso de solo lectura al diseño. Se requiere el permiso sst.manage para editarlo o publicarlo.'}
+        </Alert>
+      )}
+
+      <div ref={noticeRef}>
+        {notice && (
+          <Alert tone="success" title="Listo">
+            {notice}{' '}
+            <Link
+              to={`/app/sst?seccion=ciclo&year=${year}`}
+              className="compliance-inline-link"
+            >
+              Ir al ciclo
+            </Link>
+          </Alert>
+        )}
+        {saveError && (
+          <Alert tone="error" title="Revisa el diseño">
+            {saveError}
+          </Alert>
+        )}
+      </div>
+
+      <nav className="eco-stepper" aria-label="Pasos del diseño del SG-SST">
+        {STEPS.map((item, index) => {
+          const complete = completion[item.id];
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`eco-step${step === item.id ? ' eco-step--active' : ''}`}
+              aria-current={step === item.id ? 'step' : undefined}
+              onClick={() => setStep(item.id)}
+            >
+              <span className="eco-step__number">{index + 1}</span>
+              <span className="eco-step__copy">
+                <strong>
+                  {item.label} <StepCheck complete={complete} label={item.label} />
+                </strong>
+                <small>{item.hint}</small>
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {step === 'contexto' && (
+        <section
+          className="panel panel--module eco-section"
+          aria-labelledby="eco-step-contexto"
+        >
+          <div className="panel-header">
+            <div>
+              <span className="module-chip">Paso 1 · Contexto</span>
+              <h2 id="eco-step-contexto">Contexto y alcance del SG-SST</h2>
+              <p>
+                Define qué cubre el sistema este año. El tamaño de la empresa y
+                el riesgo orientan los estándares aplicables y los paquetes
+                sectoriales.
+              </p>
+            </div>
+          </div>
+
+          <div className="eco-form-grid">
+            <label className="field eco-field--wide">
+              <span>Alcance del SG-SST *</span>
+              <textarea
+                className="input textarea"
+                rows={4}
+                disabled={readOnly}
+                value={currentDesign.context.scope}
+                placeholder="Describe sedes, procesos, tipos de trabajadores y actividad que cubre el SG-SST."
+                onChange={(event) =>
+                  mutate((draft) => ({
+                    ...draft,
+                    context: { ...draft.context, scope: event.target.value },
+                  }))
+                }
+              />
+              <span className="field-hint">
+                Ej.: Clínica con sedes en Bogotá y Soacha: consulta externa,
+                laboratorio, imágenes diagnósticas y procesos administrativos.
+              </span>
+            </label>
+
+            <label className="field">
+              <span>Número de trabajadores *</span>
+              <input
+                className="input"
+                type="number"
+                min={0}
+                disabled={readOnly}
+                value={currentDesign.context.worker_count}
+                onChange={(event) =>
+                  mutate((draft) => ({
+                    ...draft,
+                    context: {
+                      ...draft.context,
+                      worker_count: Math.max(0, Number(event.target.value) || 0),
+                    },
+                  }))
+                }
+              />
+            </label>
+
+            <label className="field">
+              <span>Clase de riesgo más alta *</span>
+              <select
+                className="input"
+                disabled={readOnly}
+                value={currentDesign.context.risk_level}
+                onChange={(event) =>
+                  mutate((draft) => ({
+                    ...draft,
+                    context: {
+                      ...draft.context,
+                      risk_level: event.target.value as SstEcosystemDesign['context']['risk_level'],
+                    },
+                  }))
+                }
+              >
+                {['I', 'II', 'III', 'IV', 'V'].map((level) => (
+                  <option key={level} value={level}>
+                    Riesgo {level}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="field">
+              <span>Plan de estándares aplicables</span>
+              <select
+                className="input"
+                disabled={readOnly}
+                value={currentDesign.context.standard_set}
+                onChange={(event) =>
+                  mutate((draft) => ({
+                    ...draft,
+                    context: {
+                      ...draft.context,
+                      standard_set: event.target.value as SstEcosystemDesign['context']['standard_set'],
+                    },
+                  }))
+                }
+              >
+                <option value="small_7">7 estándares · hasta 10 trabajadores</option>
+                <option value="medium_21">21 estándares · 11 a 50 trabajadores</option>
+                <option value="large_60">60 estándares · más de 50 o riesgo IV-V</option>
+              </select>
+              <span className="field-hint">
+                La selección orienta el diseño; la autoevaluación 0312 conserva
+                el conjunto aplicable configuraado para la empresa.
+              </span>
+            </label>
+
+            <label className="field">
+              <span>Responsable del diseño</span>
+              <input
+                className="input"
+                disabled={readOnly}
+                value={currentDesign.context.responsible_name}
+                placeholder="Nombre o rol del responsable SST"
+                onChange={(event) =>
+                  mutate((draft) => ({
+                    ...draft,
+                    context: {
+                      ...draft.context,
+                      responsible_name: event.target.value,
+                    },
+                  }))
+                }
+              />
+            </label>
+
+            <label className="field">
+              <span>Sedes cubiertas (una por línea)</span>
+              <textarea
+                className="input textarea"
+                rows={3}
+                disabled={readOnly}
+                value={currentDesign.context.sites.join('\n')}
+                onChange={(event) =>
+                  mutate((draft) => ({
+                    ...draft,
+                    context: {
+                      ...draft.context,
+                      sites: event.target.value
+                        .split('\n')
+                        .map((item) => item.trim())
+                        .filter(Boolean),
+                    },
+                  }))
+                }
+              />
+            </label>
+
+            <label className="field">
+              <span>Procesos o áreas (uno por línea)</span>
+              <textarea
+                className="input textarea"
+                rows={4}
+                disabled={readOnly}
+                value={currentDesign.context.processes.join('\n')}
+                onChange={(event) =>
+                  mutate((draft) => ({
+                    ...draft,
+                    context: {
+                      ...draft.context,
+                      processes: event.target.value
+                        .split('\n')
+                        .map((item) => item.trim())
+                        .filter(Boolean),
+                    },
+                  }))
+                }
+              />
+            </label>
+
+            <label className="field eco-field--wide">
+              <span>Notas del alcance</span>
+              <textarea
+                className="input textarea"
+                rows={2}
+                disabled={readOnly}
+                value={currentDesign.context.notes}
+                onChange={(event) =>
+                  mutate((draft) => ({
+                    ...draft,
+                    context: { ...draft.context, notes: event.target.value },
+                  }))
+                }
+              />
+            </label>
+          </div>
+
+          <div className="eco-subsection">
+            <div className="eco-subsection__head">
+              <div>
+                <h3>Paquetes sectoriales aplicables</h3>
+                <p className="table-secondary">
+                  Obligaciones complementarias según la actividad. No suman
+                  puntaje en la Resolución 0312, pero conectan estándares y
+                  evidencias exigibles.
+                </p>
+              </div>
+              <span className="badge badge--none">
+                {currentDesign.sector_packages.length} seleccionado(s)
+              </span>
+            </div>
+            <div className="eco-package-grid">
+              {SST_ECOSYSTEM_SECTOR_PACKAGES.map((pkg) => {
+                const checked = currentDesign.sector_packages.includes(pkg.id);
+                const linked = pkg.standards
+                  .map((code) =>
+                    STANDARD_OPTIONS.find((item) => item.code === code),
+                  )
+                  .filter(Boolean);
+                return (
+                  <label
+                    key={pkg.id}
+                    className={`eco-package${checked ? ' eco-package--active' : ''}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={readOnly}
+                      onChange={(event) =>
+                        mutate((draft) => ({
+                          ...draft,
+                          sector_packages: event.target.checked
+                            ? [...new Set([...draft.sector_packages, pkg.id])]
+                            : draft.sector_packages.filter(
+                                (item) => item !== pkg.id,
+                              ),
+                        }))
+                      }
+                    />
+                    <div>
+                      <strong>{pkg.name}</strong>
+                      <span className="table-secondary">{pkg.triggeredWhen}</span>
+                      <small>
+                        {pkg.norm}
+                        {linked.length > 0
+                          ? ` · Conecta con ${pkg.standards.join(', ')}`
+                          : ''}
+                      </small>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {step === 'direccion' && (
+        <>
+          <section
+            className="panel panel--module eco-section"
+            aria-labelledby="eco-step-direccion"
+          >
+            <div className="panel-header">
+              <div>
+                <span className="module-chip">Paso 2 · Dirección</span>
+                <h2 id="eco-step-direccion">Política, objetivos y recursos</h2>
+                <p>
+                  La alta dirección define el rumbo del SG-SST. Todo lo que
+                  registres aquí queda conectado con los estándares 2.1.1,
+                  2.2.1, 1.1.3 y 2.4.1.
+                </p>
+              </div>
+            </div>
+
+            <div className="eco-form-grid">
+              <label className="field eco-field--wide">
+                <span>Política de Seguridad y Salud en el Trabajo *</span>
+                <textarea
+                  className="input textarea"
+                  rows={5}
+                  disabled={readOnly}
+                  value={currentDesign.direction.policy}
+                  placeholder="Compromisos de la alta dirección con la protección de la seguridad y salud de los trabajadores."
+                  onChange={(event) =>
+                    mutate((draft) => ({
+                      ...draft,
+                      direction: {
+                        ...draft.direction,
+                        policy: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Fecha de la política</span>
+                <input
+                  className="input"
+                  type="date"
+                  disabled={readOnly}
+                  value={currentDesign.direction.policy_date}
+                  onChange={(event) =>
+                    mutate((draft) => ({
+                      ...draft,
+                      direction: {
+                        ...draft.direction,
+                        policy_date: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Responsable del SG-SST</span>
+                <input
+                  className="input"
+                  disabled={readOnly}
+                  value={currentDesign.direction.responsible_name}
+                  placeholder="Nombre o rol"
+                  onChange={(event) =>
+                    mutate((draft) => ({
+                      ...draft,
+                      direction: {
+                        ...draft.direction,
+                        responsible_name: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Presupuesto aprobado (COP)</span>
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  disabled={readOnly}
+                  value={currentDesign.direction.budget_cop}
+                  onChange={(event) =>
+                    mutate((draft) => ({
+                      ...draft,
+                      direction: {
+                        ...draft.direction,
+                        budget_cop: Math.max(0, Number(event.target.value) || 0),
+                      },
+                    }))
+                  }
+                />
+              </label>
+              <label className="field eco-field--wide">
+                <span>Recursos y notas de aprobación</span>
+                <textarea
+                  className="input textarea"
+                  rows={2}
+                  disabled={readOnly}
+                  value={currentDesign.direction.resources_notes}
+                  placeholder="Personas, recursos técnicos, tiempos y aprobación de la gerencia."
+                  onChange={(event) =>
+                    mutate((draft) => ({
+                      ...draft,
+                      direction: {
+                        ...draft.direction,
+                        resources_notes: event.target.value,
+                      },
+                    }))
+                  }
+                />
+              </label>
+            </div>
+
+            <div className="eco-subsection">
+              <div className="eco-subsection__head">
+                <div>
+                  <h3>Objetivos medibles del SG-SST</h3>
+                  <p className="table-secondary">
+                    Cada objetivo debe tener indicador, meta, responsable y
+                    fecha. Alimentan el plan de trabajo y los indicadores.
+                  </p>
+                </div>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className="button button--ghost button--small"
+                    onClick={() =>
+                      mutate((draft) => ({
+                        ...draft,
+                        direction: {
+                          ...draft.direction,
+                          objectives: [
+                            ...draft.direction.objectives,
+                            {
+                              id: `obj-${Date.now()}`,
+                              title: '',
+                              indicator: '',
+                              target: '',
+                              responsible: '',
+                              due_date: '',
+                            },
+                          ],
+                        },
+                      }))
+                    }
+                  >
+                    + Agregar objetivo
+                  </button>
+                )}
+              </div>
+              {currentDesign.direction.objectives.length === 0 ? (
+                <p className="table-secondary">
+                  Aún no hay objetivos. Agrega al menos uno medible.
+                </p>
+              ) : (
+                <div className="eco-edit-list">
+                  {currentDesign.direction.objectives.map((objective, index) => (
+                    <article key={objective.id} className="eco-edit-item">
+                      <div className="eco-edit-item__head">
+                        <strong>Objetivo {index + 1}</strong>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            aria-label={`Eliminar objetivo ${index + 1}`}
+                            onClick={() =>
+                              mutate((draft) => ({
+                                ...draft,
+                                direction: {
+                                  ...draft.direction,
+                                  objectives: draft.direction.objectives.filter(
+                                    (item) => item.id !== objective.id,
+                                  ),
+                                },
+                              }))
+                            }
+                          >
+                            Eliminar
+                          </button>
+                        )}
+                      </div>
+                      <div className="eco-form-grid">
+                        <label className="field eco-field--wide">
+                          <span>Objetivo *</span>
+                          <input
+                            className="input"
+                            disabled={readOnly}
+                            value={objective.title}
+                            placeholder="Ej.: Reducir la accidentalidad laboral"
+                            onChange={(event) =>
+                              mutate((draft) => ({
+                                ...draft,
+                                direction: {
+                                  ...draft.direction,
+                                  objectives: draft.direction.objectives.map(
+                                    (item): SstEcosystemObjective =>
+                                      item.id === objective.id
+                                        ? { ...item, title: event.target.value }
+                                        : item,
+                                  ),
+                                },
+                              }))
+                            }
+                          />
+                        </label>
+                        <label className="field">
+                          <span>Indicador</span>
+                          <input
+                            className="input"
+                            disabled={readOnly}
+                            value={objective.indicator}
+                            onChange={(event) =>
+                              mutate((draft) => ({
+                                ...draft,
+                                direction: {
+                                  ...draft.direction,
+                                  objectives: draft.direction.objectives.map(
+                                    (item): SstEcosystemObjective =>
+                                      item.id === objective.id
+                                        ? {
+                                            ...item,
+                                            indicator: event.target.value,
+                                          }
+                                        : item,
+                                  ),
+                                },
+                              }))
+                            }
+                          />
+                        </label>
+                        <label className="field">
+                          <span>Meta</span>
+                          <input
+                            className="input"
+                            disabled={readOnly}
+                            value={objective.target}
+                            onChange={(event) =>
+                              mutate((draft) => ({
+                                ...draft,
+                                direction: {
+                                  ...draft.direction,
+                                  objectives: draft.direction.objectives.map(
+                                    (item): SstEcosystemObjective =>
+                                      item.id === objective.id
+                                        ? { ...item, target: event.target.value }
+                                        : item,
+                                  ),
+                                },
+                              }))
+                            }
+                          />
+                        </label>
+                        <label className="field">
+                          <span>Responsable</span>
+                          <input
+                            className="input"
+                            disabled={readOnly}
+                            value={objective.responsible}
+                            onChange={(event) =>
+                              mutate((draft) => ({
+                                ...draft,
+                                direction: {
+                                  ...draft.direction,
+                                  objectives: draft.direction.objectives.map(
+                                    (item): SstEcosystemObjective =>
+                                      item.id === objective.id
+                                        ? {
+                                            ...item,
+                                            responsible: event.target.value,
+                                          }
+                                        : item,
+                                  ),
+                                },
+                              }))
+                            }
+                          />
+                        </label>
+                        <label className="field">
+                          <span>Fecha</span>
+                          <input
+                            className="input"
+                            type="date"
+                            disabled={readOnly}
+                            value={objective.due_date}
+                            onChange={(event) =>
+                              mutate((draft) => ({
+                                ...draft,
+                                direction: {
+                                  ...draft.direction,
+                                  objectives: draft.direction.objectives.map(
+                                    (item): SstEcosystemObjective =>
+                                      item.id === objective.id
+                                        ? {
+                                            ...item,
+                                            due_date: event.target.value,
+                                          }
+                                        : item,
+                                  ),
+                                },
+                              }))
+                            }
+                          />
+                        </label>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section
+            className="panel panel--module eco-section"
+            aria-labelledby="eco-raci-title"
+          >
+            <div className="panel-header">
+              <div>
+                <span className="module-chip">Paso 2 · RACI</span>
+                <h2 id="eco-raci-title">Matriz de responsabilidades</h2>
+                <p>
+                  R ejerce, A responde y aprueba, C se consulta, I se informa.
+                  El empleador conserva la responsabilidad legal del SG-SST.
+                </p>
+              </div>
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  onClick={() => setResponsibilitiesOpen(true)}
+                  title="Ver responsabilidades según el perfil conforme al Capítulo 6 del Decreto 1072 de 2015"
+                >
+                  Responsabilidades por perfil (Cap. 6)
+                </button>
+              </div>
+            </div>
+            <div className="table-wrap" tabIndex={0}>
+              <table className="data-table eco-raci-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Proceso</th>
+                    {SST_ECOSYSTEM_RACI_ROLES.map((role) => (
+                      <th key={role.key} scope="col">
+                        {role.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {SST_ECOSYSTEM_RACI_ROWS.map((row) => {
+                    const current =
+                      currentDesign.raci[row.process] ?? row.assignments;
+                    return (
+                      <tr key={row.process}>
+                        <th scope="row">{row.process}</th>
+                        {SST_ECOSYSTEM_RACI_ROLES.map((role) => {
+                          const value = current[role.key] ?? '-';
+                          return (
+                            <td key={role.key}>
+                              <select
+                                className="input input--compact eco-raci-select"
+                                aria-label={`${row.process} · ${role.label}`}
+                                disabled={readOnly}
+                                value={value}
+                                onChange={(event) =>
+                                  mutate((draft) => ({
+                                    ...draft,
+                                    raci: {
+                                      ...draft.raci,
+                                      [row.process]: {
+                                        ...(draft.raci[row.process] ?? {}),
+                                        [role.key]: event.target.value,
+                                      },
+                                    },
+                                  }))
+                                }
+                              >
+                                <option value="R">R</option>
+                                <option value="A">A</option>
+                                <option value="C">C</option>
+                                <option value="I">I</option>
+                                <option value="-">—</option>
+                              </select>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
+
+      {step === 'plan' && (
+        <section
+          className="panel panel--module eco-section"
+          aria-labelledby="eco-step-plan"
+        >
+          <div className="panel-header">
+            <div>
+              <span className="module-chip">Paso 3 · Plan de trabajo</span>
+              <h2 id="eco-step-plan">Plan de trabajo anual {year}</h2>
+              <p>
+                Convierte objetivos y brechas en actividades concretas con
+                responsables, recursos y meses. Los estándares conectados se
+                nutren de estas actividades.
+              </p>
+            </div>
+            {!readOnly && (
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  onClick={() =>
+                    mutate((draft) => ({
+                      ...draft,
+                      plan: [
+                        ...draft.plan,
+                        {
+                          id: `plan-${Date.now()}`,
+                          activity: '',
+                          standards: [],
+                          responsible:
+                            draft.direction.responsible_name ||
+                            draft.context.responsible_name ||
+                            'Coordinación SST',
+                          resource: '',
+                          months: [],
+                          status: 'planned',
+                          progress: 0,
+                        },
+                      ],
+                    }))
+                  }
+                >
+                  + Nueva actividad
+                </button>
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  onClick={() =>
+                    mutate((draft) => ({
+                      ...draft,
+                      plan:
+                        draft.plan.length === 0 ||
+                        draft.plan.every((item) => !item.activity.trim())
+                          ? templatePlan(year)
+                          : [...draft.plan, ...templatePlan(year).filter((suggestion) => !draft.plan.some((item) => item.activity === suggestion.activity))],
+                    }))
+                  }
+                >
+                  Cargar plantilla sugerida
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="eco-plan-summary">
+            <span className="badge badge--none">
+              {currentDesign.plan.length} actividad(es)
+            </span>
+            <span className="badge badge--self-compliant">
+              {planExecuted} ejecutada(s)
+            </span>
+            <span className="table-secondary">
+              Las actividades marcadas como ejecutadas suman al cumplimiento
+              del plan.
+            </span>
+          </div>
+
+          <div className="eco-edit-list">
+            {currentDesign.plan.map((item, index) => (
+              <article key={item.id} className="eco-edit-item">
+                <div className="eco-edit-item__head">
+                  <div>
+                    <strong>Actividad {index + 1}</strong>
+                    {item.standards.length > 0 && (
+                      <span className="table-secondary">
+                        {' '}
+                        · {item.standards.join(', ')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="row-actions">
+                    <label className="eco-inline-field">
+                      <span>Estado</span>
+                      <select
+                        className="input input--compact"
+                        disabled={readOnly}
+                        aria-label={`Estado de la actividad ${index + 1}`}
+                        value={item.status}
+                        onChange={(event) => {
+                          const status = event.target.value as
+                            | 'planned'
+                            | 'executed';
+                          mutate((draft) => ({
+                            ...draft,
+                            plan: draft.plan.map((planItem) =>
+                              planItem.id === item.id
+                                ? {
+                                    ...planItem,
+                                    status,
+                                    progress:
+                                      status === 'executed'
+                                        ? 100
+                                        : Math.min(planItem.progress, 99),
+                                  }
+                                : planItem,
+                            ),
+                          }));
+                        }}
+                      >
+                        <option value="planned">Programada</option>
+                        <option value="executed">Ejecutada</option>
+                      </select>
+                    </label>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        aria-label={`Eliminar actividad ${index + 1}`}
+                        onClick={() =>
+                          mutate((draft) => ({
+                            ...draft,
+                            plan: draft.plan.filter(
+                              (planItem) => planItem.id !== item.id,
+                            ),
+                          }))
+                        }
+                      >
+                        Eliminar
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="eco-form-grid">
+                  <label className="field eco-field--wide">
+                    <span>Actividad *</span>
+                    <input
+                      className="input"
+                      disabled={readOnly}
+                      value={item.activity}
+                      placeholder="Ej.: Actualizar la matriz de peligros con participación"
+                      onChange={(event) =>
+                        mutate((draft) => ({
+                          ...draft,
+                          plan: draft.plan.map((planItem): SstEcosystemPlanItem =>
+                            planItem.id === item.id
+                              ? { ...planItem, activity: event.target.value }
+                              : planItem,
+                          ),
+                        }))
+                      }
+                    />
+                  </label>
+                  <StandardsInput
+                    value={item.standards}
+                    label={`Estándares de la actividad ${index + 1}`}
+                    disabled={readOnly}
+                    onChange={(standards) =>
+                      mutate((draft) => ({
+                        ...draft,
+                        plan: draft.plan.map((planItem): SstEcosystemPlanItem =>
+                          planItem.id === item.id
+                            ? { ...planItem, standards }
+                            : planItem,
+                        ),
+                      }))
+                    }
+                  />
+                  <label className="field">
+                    <span>Responsable</span>
+                    <input
+                      className="input"
+                      disabled={readOnly}
+                      value={item.responsible}
+                      onChange={(event) =>
+                        mutate((draft) => ({
+                          ...draft,
+                          plan: draft.plan.map((planItem): SstEcosystemPlanItem =>
+                            planItem.id === item.id
+                              ? { ...planItem, responsible: event.target.value }
+                              : planItem,
+                          ),
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Meta / recurso</span>
+                    <input
+                      className="input"
+                      disabled={readOnly}
+                      value={item.resource}
+                      onChange={(event) =>
+                        mutate((draft) => ({
+                          ...draft,
+                          plan: draft.plan.map((planItem): SstEcosystemPlanItem =>
+                            planItem.id === item.id
+                              ? { ...planItem, resource: event.target.value }
+                              : planItem,
+                          ),
+                        }))
+                      }
+                    />
+                  </label>
+                  <div className="eco-field--wide">
+                    <MonthsPicker
+                      label="Meses programados"
+                      value={item.months}
+                      disabled={readOnly}
+                      onChange={(months) =>
+                        mutate((draft) => ({
+                          ...draft,
+                          plan: draft.plan.map((planItem): SstEcosystemPlanItem =>
+                            planItem.id === item.id
+                              ? { ...planItem, months }
+                              : planItem,
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {step === 'capacitacion' && (
+        <section
+          className="panel panel--module eco-section"
+          aria-labelledby="eco-step-training"
+        >
+          <div className="panel-header">
+            <div>
+              <span className="module-chip">Paso 4 · Capacitación</span>
+              <h2 id="eco-step-training">Plan de capacitación {year}</h2>
+              <p>
+                Programa los temas según los peligros, exámenes, eventos y
+                estándares. Cada tema queda conectado con los estándares que
+                fortalece.
+              </p>
+            </div>
+            {!readOnly && (
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  onClick={() =>
+                    mutate((draft) => ({
+                      ...draft,
+                      training: [
+                        ...draft.training,
+                        {
+                          id: `training-${Date.now()}`,
+                          topic: '',
+                          population: '',
+                          standards: [],
+                          facilitator: '',
+                          months: [],
+                          status: 'planned',
+                        },
+                      ],
+                    }))
+                  }
+                >
+                  + Nuevo tema
+                </button>
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  onClick={() =>
+                    mutate((draft) => ({
+                      ...draft,
+                      training:
+                        draft.training.length === 0 ||
+                        draft.training.every((item) => !item.topic.trim())
+                          ? templateTraining(year)
+                          : [...draft.training, ...templateTraining(year).filter((suggestion) => !draft.training.some((item) => item.topic === suggestion.topic))],
+                    }))
+                  }
+                >
+                  Cargar plantilla sugerida
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="eco-plan-summary">
+            <span className="badge badge--none">
+              {currentDesign.training.length} tema(s)
+            </span>
+            <span className="badge badge--self-compliant">
+              {trainingExecuted} ejecutado(s)
+            </span>
+          </div>
+
+          <div className="eco-edit-list">
+            {currentDesign.training.map((item, index) => (
+              <article key={item.id} className="eco-edit-item">
+                <div className="eco-edit-item__head">
+                  <div>
+                    <strong>Tema {index + 1}</strong>
+                    {item.standards.length > 0 && (
+                      <span className="table-secondary">
+                        {' '}
+                        · {item.standards.join(', ')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="row-actions">
+                    <label className="eco-inline-field">
+                      <span>Estado</span>
+                      <select
+                        className="input input--compact"
+                        disabled={readOnly}
+                        aria-label={`Estado del tema ${index + 1}`}
+                        value={item.status}
+                        onChange={(event) => {
+                          const status = event.target.value as
+                            | 'planned'
+                            | 'executed';
+                          mutate((draft) => ({
+                            ...draft,
+                            training: draft.training.map((trainingItem) =>
+                              trainingItem.id === item.id
+                                ? { ...trainingItem, status }
+                                : trainingItem,
+                            ),
+                          }));
+                        }}
+                      >
+                        <option value="planned">Programado</option>
+                        <option value="executed">Ejecutado</option>
+                      </select>
+                    </label>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        aria-label={`Eliminar tema ${index + 1}`}
+                        onClick={() =>
+                          mutate((draft) => ({
+                            ...draft,
+                            training: draft.training.filter(
+                              (trainingItem) => trainingItem.id !== item.id,
+                            ),
+                          }))
+                        }
+                      >
+                        Eliminar
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="eco-form-grid">
+                  <label className="field eco-field--wide">
+                    <span>Tema *</span>
+                    <input
+                      className="input"
+                      disabled={readOnly}
+                      value={item.topic}
+                      placeholder="Ej.: Uso y cuidado de EPP"
+                      onChange={(event) =>
+                        mutate((draft) => ({
+                          ...draft,
+                          training: draft.training.map(
+                            (trainingItem): SstEcosystemTrainingItem =>
+                              trainingItem.id === item.id
+                                ? { ...trainingItem, topic: event.target.value }
+                                : trainingItem,
+                          ),
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Población objetivo</span>
+                    <input
+                      className="input"
+                      disabled={readOnly}
+                      value={item.population}
+                      placeholder="Ej.: Todos, brigada, COPASST"
+                      onChange={(event) =>
+                        mutate((draft) => ({
+                          ...draft,
+                          training: draft.training.map(
+                            (trainingItem): SstEcosystemTrainingItem =>
+                              trainingItem.id === item.id
+                                ? {
+                                    ...trainingItem,
+                                    population: event.target.value,
+                                  }
+                                : trainingItem,
+                          ),
+                        }))
+                      }
+                    />
+                  </label>
+                  <StandardsInput
+                    value={item.standards}
+                    label={`Estándares del tema ${index + 1}`}
+                    disabled={readOnly}
+                    onChange={(standards) =>
+                      mutate((draft) => ({
+                        ...draft,
+                        training: draft.training.map(
+                          (trainingItem): SstEcosystemTrainingItem =>
+                            trainingItem.id === item.id
+                              ? { ...trainingItem, standards }
+                              : trainingItem,
+                        ),
+                      }))
+                    }
+                  />
+                  <label className="field">
+                    <span>Facilitador</span>
+                    <input
+                      className="input"
+                      disabled={readOnly}
+                      value={item.facilitator}
+                      placeholder="Por asignar"
+                      onChange={(event) =>
+                        mutate((draft) => ({
+                          ...draft,
+                          training: draft.training.map(
+                            (trainingItem): SstEcosystemTrainingItem =>
+                              trainingItem.id === item.id
+                                ? {
+                                    ...trainingItem,
+                                    facilitator: event.target.value,
+                                  }
+                                : trainingItem,
+                          ),
+                        }))
+                      }
+                    />
+                  </label>
+                  <div className="eco-field--wide">
+                    <MonthsPicker
+                      label="Meses programados"
+                      value={item.months}
+                      disabled={readOnly}
+                      onChange={(months) =>
+                        mutate((draft) => ({
+                          ...draft,
+                          training: draft.training.map(
+                            (trainingItem): SstEcosystemTrainingItem =>
+                              trainingItem.id === item.id
+                                ? { ...trainingItem, months }
+                                : trainingItem,
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {step === 'revision' && (
+        <section
+          className="panel panel--module eco-section"
+          aria-labelledby="eco-step-review"
+        >
+          <div className="panel-header">
+            <div>
+              <span className="module-chip">Paso 5 · Publicación</span>
+              <h2 id="eco-step-review">Revisar y publicar el ciclo {year}</h2>
+              <p>
+                Al publicar, el ciclo queda activo para seguimiento. Si aún
+                faltan secciones obligatorias, el sistemaindicará exactamente
+                qué completar.
+              </p>
+            </div>
+          </div>
+
+          <div className="eco-review-grid">
+            <article className="eco-review-card">
+              <div className="eco-review-card__head">
+                <h3>Contexto y alcance</h3>
+                <StepCheck complete={completion.contexto} label="Contexto" />
+              </div>
+              <p>
+                {currentDesign.context.scope.trim() ||
+                  'Aún no has definido el alcance.'}
+              </p>
+              <dl className="eco-dl">
+                <div>
+                  <dt>Trabajadores</dt>
+                  <dd>{currentDesign.context.worker_count}</dd>
+                </div>
+                <div>
+                  <dt>Riesgo</dt>
+                  <dd>{currentDesign.context.risk_level}</dd>
+                </div>
+                <div>
+                  <dt>Sedes</dt>
+                  <dd>{currentDesign.context.sites.length}</dd>
+                </div>
+                <div>
+                  <dt>Procesos</dt>
+                  <dd>{currentDesign.context.processes.length}</dd>
+                </div>
+                <div>
+                  <dt>Paquetes sectoriales</dt>
+                  <dd>{currentDesign.sector_packages.length}</dd>
+                </div>
+              </dl>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => setStep('contexto')}
+              >
+                Editar contexto
+              </button>
+            </article>
+
+            <article className="eco-review-card">
+              <div className="eco-review-card__head">
+                <h3>Política y objetivos</h3>
+                <StepCheck complete={completion.direccion} label="Dirección" />
+              </div>
+              <p>
+                {currentDesign.direction.policy.trim().slice(0, 220) ||
+                  'Aún no has registrado la política.'}
+                {currentDesign.direction.policy.trim().length > 220 ? '…' : ''}
+              </p>
+              <dl className="eco-dl">
+                <div>
+                  <dt>Objetivos</dt>
+                  <dd>{currentDesign.direction.objectives.length}</dd>
+                </div>
+                <div>
+                  <dt>Presupuesto</dt>
+                  <dd>
+                    {new Intl.NumberFormat('es-CO', {
+                      style: 'currency',
+                      currency: 'COP',
+                      maximumFractionDigits: 0,
+                    }).format(currentDesign.direction.budget_cop)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Responsable</dt>
+                  <dd>
+                    {currentDesign.direction.responsible_name ||
+                      currentDesign.context.responsible_name ||
+                      'Sin asignar'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Procesos RACI</dt>
+                  <dd>{Object.keys(currentDesign.raci).length}</dd>
+                </div>
+              </dl>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => setStep('direccion')}
+              >
+                Editar dirección y RACI
+              </button>
+            </article>
+
+            <article className="eco-review-card">
+              <div className="eco-review-card__head">
+                <h3>Plan de trabajo</h3>
+                <StepCheck complete={completion.plan} label="Plan" />
+              </div>
+              <p>
+                {currentDesign.plan.length} actividad(es) · {planExecuted}{' '}
+                ejecutada(s) ·{' '}
+                {currentDesign.plan.filter((item) => item.months.length > 0).length}{' '}
+                con cronograma.
+              </p>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => setStep('plan')}
+              >
+                Editar plan
+              </button>
+            </article>
+
+            <article className="eco-review-card">
+              <div className="eco-review-card__head">
+                <h3>Plan de capacitación</h3>
+                <StepCheck complete={completion.capacitacion} label="Capacitación" />
+              </div>
+              <p>
+                {currentDesign.training.length} tema(s) · {trainingExecuted}{' '}
+                ejecutado(s) ·{' '}
+                {new Set(
+                  currentDesign.training.flatMap((item) => item.standards),
+                ).size}{' '}
+                estándar(es) conectados.
+              </p>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => setStep('capacitacion')}
+              >
+                Editar capacitación
+              </button>
+            </article>
+          </div>
+
+          <div className="eco-subsection">
+            <div className="eco-subsection__head">
+              <div>
+                <h3>Documentos clave del SG-SST</h3>
+                <p className="table-secondary">
+                  Referencia de los documentos que el sistema mantiene vivos y
+                  conectados a la operación.
+                </p>
+              </div>
+            </div>
+            <ul className="eco-documents">
+              {SST_ECOSYSTEM_KEY_DOCUMENTS.map((doc) => (
+                <li key={doc.name}>
+                  <strong>{doc.name}</strong>
+                  <span className="table-secondary">{doc.standards}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="eco-subsection">
+            <div className="eco-subsection__head">
+              <div>
+                <h3>Flujos conectados del ecosistema</h3>
+                <p className="table-secondary">
+                  Cada registro guarda su origen y dispara la siguiente tarea.
+                  Las acciones de todas las fuentes van a una sola matriz.
+                </p>
+              </div>
+            </div>
+            <div className="eco-flow-grid">
+              {SST_ECOSYSTEM_CONNECTION_FLOWS.map((flow) => (
+                <article key={flow.id} className="eco-flow-card">
+                  <strong>{flow.name}</strong>
+                  <span className="table-secondary">{flow.trigger}</span>
+                  <p className="eco-flow-chain">{flow.chainText}</p>
+                  <p className="table-secondary">{flow.logic}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+
+          {!readOnly && (
+            <div className="eco-publish-actions">
+              <button
+                type="button"
+                className="button button--ghost"
+                disabled={busy}
+                onClick={() => {
+                  void handleSave().then((ok) => {
+                    if (ok) scrollToNotice();
+                  });
+                }}
+              >
+                {saveState.isLoading ? 'Guardando…' : 'Guardar borrador'}
+              </button>
+              <button
+                type="button"
+                className="button button--primary"
+                disabled={busy}
+                onClick={() => {
+                  void handlePublish().then(scrollToNotice);
+                }}
+              >
+                {publishState.isLoading ? 'Publicando…' : 'Publicar ciclo'}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      <SstResponsibilitiesByRoleView
+        open={responsibilitiesOpen}
+        year={year}
+        onClose={() => setResponsibilitiesOpen(false)}
+      />
+    </div>
+  );
+}

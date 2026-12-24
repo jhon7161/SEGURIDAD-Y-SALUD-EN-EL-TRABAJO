@@ -43,6 +43,7 @@ export const eppCatalogSchema = z.object({
   category: eppCategorySchema,
   unit: z.string().trim().max(40).optional().default('unidad'),
   is_special: z.boolean().optional().default(false),
+  is_returnable: z.boolean().optional().default(false),
   requires_serial: z.boolean().optional().default(false),
   requires_inspection: z.boolean().optional().default(false),
   inspection_frequency_days: z.coerce.number().int().min(1).max(3650).optional().nullable(),
@@ -54,6 +55,10 @@ export const eppCatalogSchema = z.object({
 });
 
 export const eppCatalogUpdateSchema = eppCatalogSchema.partial();
+
+export const eppCatalogReturnableSchema = z.object({
+  is_returnable: z.boolean(),
+});
 
 export const eppMatrixSchema = z.object({
   position_id: z.string().uuid(),
@@ -194,6 +199,17 @@ export const biometricIdentifySchema = z
     path: ['employee_id'],
   });
 
+export const eppDeliveryReasonSchema = z.enum([
+  'ingreso',
+  'dotacion',
+  'reposicion',
+  'cambio',
+  'vencimiento',
+  'otro',
+]);
+
+export type EppDeliveryReason = z.infer<typeof eppDeliveryReasonSchema>;
+
 export const deliveryItemSchema = z.object({
   epp_id: z.string().uuid(),
   special_item_id: z.string().uuid().optional().nullable(),
@@ -230,12 +246,14 @@ export const deliverySchema = z.object({
   site_id: z.string().uuid(),
   area_id: z.string().uuid().optional().nullable(),
   position_id: z.string().uuid().optional().nullable(),
+  acceptance_mode: z.enum(['immediate', 'remote']).default('immediate'),
   biometric_verification_id: z.string().uuid().optional().nullable(),
   worker_acceptance: workerAcceptanceSchema.optional(),
   device_id: z.string().trim().max(160).optional().nullable(),
   app_version: z.string().trim().max(40).optional().nullable(),
   emo_acknowledged: z.boolean().optional().default(false),
   notes: z.string().trim().max(3000).optional().nullable(),
+  delivery_reason: eppDeliveryReasonSchema,
   items: z.array(deliveryItemSchema).min(1).max(100),
   checklist: z
     .array(
@@ -247,6 +265,37 @@ export const deliverySchema = z.object({
     .min(1)
     .max(30),
 });
+
+export const eppReturnSchema = z.object({
+  employee_id: z.string().uuid(),
+  returned_at: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
+  items: z
+    .array(
+      z.object({
+        epp_id: z.string().uuid(),
+        quantity: z.coerce.number().int().min(1).max(1000),
+        condition: z
+          .enum(['bueno', 'regular', 'malo'])
+          .optional()
+          .default('bueno'),
+        notes: z.string().trim().max(1000).nullable().optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
+export type EppReturnInput = z.infer<typeof eppReturnSchema>;
+
+export const eppClearanceSchema = z.object({
+  observations: z.string().trim().max(2000).nullable().optional(),
+});
+
+export type EppClearanceInput = z.infer<typeof eppClearanceSchema>;
 
 export const deliveryQuerySchema = z.object({
   employee_id: z.string().uuid().optional(),

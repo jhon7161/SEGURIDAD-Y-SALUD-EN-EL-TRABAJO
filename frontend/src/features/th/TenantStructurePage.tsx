@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
 import {
   useGetAreasQuery,
@@ -294,7 +294,7 @@ export function TenantStructurePage() {
                 <td>{position.status}</td>
                 <td className="table-actions">
                   <Link
-                    to={`/app/th/cargos/${position.id}`}
+                    to={`/app/estructura?seccion=estructura&cargo=${position.id}`}
                     className="button button--primary button--small"
                   >
                     Ficha 360
@@ -313,7 +313,7 @@ export function TenantStructurePage() {
         </table>
       </div>
 
-      <Modal open={posOpen} title="Nuevo cargo" onClose={() => setPosOpen(false)}>
+      <FullScreenView open={posOpen} title="Nuevo cargo" onClose={() => setPosOpen(false)}>
         <form className="form-section" onSubmit={handlePosition}>
           <label className="field"><span>Nombre</span><input className="input" value={posName} onChange={(e) => setPosName(e.target.value)} required /></label>
           <label className="field"><span>Perfil de cargo (opcional)</span>
@@ -324,9 +324,9 @@ export function TenantStructurePage() {
           </label>
           <div className="form-actions"><button type="button" className="button button--ghost" onClick={() => setPosOpen(false)}>Cancelar</button><button className="button button--primary" type="submit">Crear</button></div>
         </form>
-      </Modal>
+      </FullScreenView>
 
-      <Modal open={needOpen} title="Definir planta" onClose={() => setNeedOpen(false)}>
+      <FullScreenView open={needOpen} title="Definir planta" onClose={() => setNeedOpen(false)}>
         <form className="form-section" onSubmit={handleNeed}>
           <label className="field"><span>Área</span>
             <select className="input" value={needArea} onChange={(e) => setNeedArea(e.target.value)} required>
@@ -348,7 +348,7 @@ export function TenantStructurePage() {
           <label className="field"><span>Cantidad requerida</span><input className="input" type="number" min="0" value={needCount} onChange={(e) => setNeedCount(e.target.value)} required /></label>
           <div className="form-actions"><button type="button" className="button button--ghost" onClick={() => setNeedOpen(false)}>Cancelar</button><button className="button button--primary" type="submit">Guardar</button></div>
         </form>
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }

@@ -1,0 +1,1107 @@
+/* ==========================================================================
+   Ecosistema SG-SST: ciclo anual, diseño, conexiones y evidencias
+   ========================================================================== */
+
+.eco-page {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.eco-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.eco-badge--success {
+  color: #166534;
+  background: #dcfce7;
+  border-color: #86efac;
+}
+
+.eco-badge--warning {
+  color: #854d0e;
+  background: #fef9c3;
+  border-color: #fde047;
+}
+
+.eco-badge--info {
+  color: #1e40af;
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+
+.eco-badge--error {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+
+.eco-badge--neutral {
+  color: #334155;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.eco-code {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.eco-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+  background:
+    radial-gradient(circle at 92% 0%, rgba(99, 102, 241, 0.12), transparent 42%),
+    #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.eco-hero__copy {
+  min-width: 0;
+  flex: 1 1 520px;
+}
+
+.eco-hero__copy h1 {
+  margin: 8px 0 6px;
+  font-size: clamp(24px, 2.6vw, 32px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+.eco-hero__copy p {
+  margin: 0;
+  max-width: 820px;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.eco-hero__badges {
+  gap: 8px;
+  margin-top: 12px;
+  align-items: center;
+}
+
+.eco-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.eco-year-select {
+  min-width: 110px;
+}
+
+.eco-year-select .input {
+  width: 100%;
+}
+
+.eco-alert-list {
+  display: grid;
+  gap: 8px;
+}
+
+.eco-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.eco-kpi {
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+
+.eco-kpi .stat-value {
+  font-size: 30px;
+  line-height: 1.1;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.eco-kpi .stat-value small {
+  font-size: 14px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.eco-kpi--primary {
+  border-color: #a5b4fc;
+  background: linear-gradient(180deg, #eef2ff 0%, #ffffff 70%);
+}
+
+.eco-kpi--primary .stat-value {
+  color: #3730a3;
+}
+
+.eco-page .eco-section {
+  margin-top: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  min-width: 0;
+}
+
+.eco-page .eco-section .form-section-heading {
+  margin-bottom: 12px;
+}
+
+.eco-page .eco-section .form-section-heading h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  line-height: 1.25;
+  color: #0f172a;
+}
+
+.eco-page .eco-section .form-section-heading p {
+  margin: 0;
+  max-width: 900px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.eco-phase-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.eco-phase-card {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.eco-phase-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eco-phase-card__head strong {
+  font-size: 13px;
+  color: #334155;
+}
+
+.eco-phase-card__head span {
+  font-size: 16px;
+  font-weight: 800;
+  color: #3730a3;
+  font-variant-numeric: tabular-nums;
+}
+
+.eco-phase-card p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.eco-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.eco-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4f46e5, #6366f1);
+}
+
+.eco-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.eco-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.eco-checklist li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.eco-checklist__mark {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.eco-checklist li.is-complete .eco-checklist__mark {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.eco-checklist li > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.eco-checklist li strong {
+  font-size: 13px;
+  color: #1e293b;
+}
+
+.eco-checklist li span.table-secondary {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.eco-next-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  counter-reset: eco-next;
+}
+
+.eco-next-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.eco-next-list li > div {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.eco-next-list li strong {
+  font-size: 13px;
+  color: #1e293b;
+}
+
+.eco-next-list li p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.eco-attention-table td {
+  vertical-align: top;
+}
+
+.eco-attention-table .table-primary {
+  font-size: 12.5px;
+}
+
+.eco-empty {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.eco-empty strong {
+  font-size: 14px;
+  color: #1e293b;
+}
+
+.eco-empty p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.eco-empty--success {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.eco-empty--success strong {
+  color: #166534;
+}
+
+.eco-closure {
+  border-color: #c7d2fe;
+}
+
+.eco-closure__action,
+.eco-closure__done {
+  display: grid;
+  gap: 10px;
+}
+
+.eco-closure__action p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* --------------------------------------------------------------------------
+   Diseño del SG-SST
+   -------------------------------------------------------------------------- */
+
+.eco-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.eco-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  color: #334155;
+  font-family: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.eco-step:hover {
+  border-color: #a5b4fc;
+  background: #f8faff;
+}
+
+.eco-step--active {
+  border-color: #6366f1;
+  background: #eef2ff;
+  box-shadow: 0 1px 3px rgba(79, 70, 229, 0.16);
+}
+
+.eco-step:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+.eco-step__number {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.eco-step--active .eco-step__number {
+  background: #4f46e5;
+  color: #ffffff;
+}
+
+.eco-step__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.eco-step__copy strong {
+  font-size: 12px;
+  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.eco-step__copy small {
+  font-size: 10.5px;
+  color: #64748b;
+  line-height: 1.35;
+}
+
+.eco-step-check {
+  display: inline-grid;
+  place-items: center;
+  font-size: 10.5px;
+  color: #64748b;
+}
+
+.eco-step-check.is-complete {
+  color: #15803d;
+}
+
+.eco-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  align-items: start;
+}
+
+.eco-field--wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.eco-page .field > span:first-child {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.eco-subsection {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.eco-subsection__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.eco-subsection__head h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  color: #0f172a;
+}
+
+.eco-subsection__head p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.eco-package-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.eco-package {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.eco-package input[type='checkbox'] {
+  margin-top: 3px;
+  accent-color: #4f46e5;
+}
+
+.eco-package--active {
+  border-color: #818cf8;
+  background: #f5f7ff;
+}
+
+.eco-package > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.eco-package strong {
+  font-size: 13px;
+  color: #1e293b;
+}
+
+.eco-package span {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.eco-package small {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #64748b;
+}
+
+.eco-edit-list {
+  display: grid;
+  gap: 10px;
+}
+
+.eco-edit-item {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.eco-edit-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eco-edit-item__head strong {
+  font-size: 12.5px;
+  color: #334155;
+}
+
+.eco-edit-item .eco-form-grid {
+  gap: 10px 12px;
+}
+
+.eco-inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #475569;
+}
+
+.eco-inline-field .input {
+  width: auto;
+  min-width: 112px;
+}
+
+.eco-plan-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.eco-plan-summary .table-secondary {
+  font-size: 12px;
+}
+
+.eco-months-field > span:first-child {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.eco-months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.eco-month {
+  min-width: 38px;
+  padding: 5px 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.eco-month:hover:not(:disabled) {
+  border-color: #818cf8;
+  background: #eef2ff;
+}
+
+.eco-month--active {
+  background: #4f46e5;
+  border-color: #4f46e5;
+  color: #ffffff;
+}
+
+.eco-month:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.eco-raci-table th[scope='row'] {
+  min-width: 170px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  text-align: left;
+}
+
+.eco-raci-table thead th {
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.eco-raci-table thead th:first-child {
+  text-align: left;
+}
+
+.eco-raci-select {
+  width: 62px;
+  min-width: 62px;
+  padding: 4px 6px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.eco-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.eco-review-card {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+
+.eco-review-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eco-review-card h3 {
+  margin: 0;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.eco-review-card p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.eco-dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.eco-dl--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+}
+
+.eco-dl > div {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.eco-dl dt {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.eco-dl dd {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #1e293b;
+  overflow-wrap: anywhere;
+}
+
+.eco-documents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px 14px;
+}
+
+.eco-documents li {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.eco-documents strong {
+  font-size: 12.5px;
+  color: #1e293b;
+}
+
+.eco-documents span {
+  font-size: 11.5px;
+}
+
+.eco-flow-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.eco-flow-card {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+
+.eco-flow-card strong {
+  font-size: 13px;
+  color: #1e293b;
+}
+
+.eco-flow-card span,
+.eco-flow-card p {
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.eco-flow-chain {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.eco-publish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e2e8f0;
+}
+
+/* --------------------------------------------------------------------------
+   Ficha de estándar conectado
+   -------------------------------------------------------------------------- */
+
+.eco-detail {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.eco-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.eco-detail-card {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #f8fafc;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+
+.eco-detail-card--status {
+  background: linear-gradient(180deg, #eef2ff 0%, #ffffff 75%);
+  border-color: #c7d2fe;
+}
+
+.eco-detail-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eco-detail-card__head h3 {
+  margin: 0;
+  font-size: 15px;
+  color: #0f172a;
+}
+
+.eco-detail-card > p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #334155;
+}
+
+.eco-inline-note {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #c7d2fe;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #334155;
+}
+
+.eco-connection-panel {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+  min-width: 0;
+}
+
+.eco-connection-panel h3 {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  color: #0f172a;
+}
+
+.eco-link-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.eco-link-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.eco-link-list__copy {
+  min-width: 0;
+  flex: 1 1 220px;
+  display: grid;
+  gap: 2px;
+}
+
+.eco-link-list__copy .table-primary {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.eco-link-list__copy .table-secondary {
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.eco-chain {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.eco-chain__code {
+  display: inline-flex;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #c7d2fe;
+  color: #3730a3;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.eco-chain__code--current {
+  background: #4f46e5;
+  border-color: #4f46e5;
+  color: #ffffff;
+}
+
+.eco-design-mentions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.eco-design-mentions h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #0f172a;
+}
+
+.eco-mention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.eco-mention-list li {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.eco-mention-list strong {
+  font-size: 12px;
+  color: #1e293b;
+  line-height: 1.4;
+}
+
+.eco-mention-list span {
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.eco-small-table .table-primary {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.eco-small-table .table-secondary {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.eco-detail .form-section-heading h2 {
+  font-size: 16px;
+  margin: 0 0 4px;
+}
+
+.eco-detail .form-section-heading p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+@media (max-width: 1100px) {
+  .eco-stepper {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .eco-phase-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .eco-two-col,
+  .eco-detail-grid,
+  .eco-review-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .eco-stepper {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .eco-hero {
+    padding: 16px;
+  }
+
+  .eco-form-grid,
+  .eco-dl--two {
+    grid-template-columns: 1fr;
+  }
+
+  .eco-phase-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .eco-hero__actions {
+    width: 100%;
+  }
+
+  .eco-hero__actions .button,
+  .eco-hero__actions .eco-year-select {
+    flex: 1 1 160px;
+  }
+
+  .eco-page .eco-section {
+    padding: 14px;
+  }
+
+  .eco-next-list li {
+    flex-direction: column;
+  }
+
+  .eco-month {
+    min-width: 36px;
+    padding: 5px 6px;
+  }
+
+  .eco-raci-table th[scope='row'] {
+    min-width: 130px;
+  }
+}

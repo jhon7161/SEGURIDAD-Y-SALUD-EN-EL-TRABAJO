@@ -5,22 +5,34 @@ import {
   closeVoting,
   conformCommittee,
   createCommittee,
+  createCommitteeInspection,
+  createCommitteeMeeting,
+  createCommitteeTraining,
   listCommittees,
   notifyCommittee,
   openNominations,
   openVoting,
   updateCandidateStatus,
+  updateCommitteeInspection,
+  updateCommitteeMeeting,
   uploadAct,
 } from '../../modules/tenant/committees/service.js';
 import {
   candidateStatusSchema,
   committeeCandidateParamsSchema,
+  committeeInspectionParamsSchema,
+  committeeMeetingParamsSchema,
   committeeParamsSchema,
   committeesQuerySchema,
   conformCommitteeSchema,
   createCandidateSchema,
+  createCommitteeInspectionSchema,
+  createCommitteeMeetingSchema,
   createCommitteeSchema,
+  createCommitteeTrainingSchema,
   notifyCommitteeSchema,
+  updateCommitteeInspectionSchema,
+  updateCommitteeMeetingSchema,
   uploadActSchema,
   voteSchema,
 } from '../../modules/tenant/committees/schemas.js';
@@ -232,6 +244,118 @@ const committeeRoutes: FastifyPluginAsync = async (app) => {
           employeeId: ctx.employeeId,
         },
         params.id,
+        input,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/committees/:id/meetings',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = committeeParamsSchema.parse(request.params);
+      const input = createCommitteeMeetingSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createCommitteeMeeting(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.id,
+        input,
+      );
+      return reply.status(201).header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.patch(
+    '/committees/:id/meetings/:meetingId',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = committeeMeetingParamsSchema.parse(request.params);
+      const input = updateCommitteeMeetingSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await updateCommitteeMeeting(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.id,
+        params.meetingId,
+        input,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/committees/:id/trainings',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = committeeParamsSchema.parse(request.params);
+      const input = createCommitteeTrainingSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createCommitteeTraining(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.id,
+        input,
+      );
+      return reply.status(201).header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.post(
+    '/committees/:id/inspections',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = committeeParamsSchema.parse(request.params);
+      const input = createCommitteeInspectionSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await createCommitteeInspection(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.id,
+        input,
+      );
+      return reply.status(201).header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.patch(
+    '/committees/:id/inspections/:inspectionId',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = committeeInspectionParamsSchema.parse(request.params);
+      const input = updateCommitteeInspectionSchema.parse(request.body);
+      const ctx = tenantContext(request);
+      const result = await updateCommitteeInspection(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+          employeeId: ctx.employeeId,
+        },
+        params.id,
+        params.inspectionId,
         input,
       );
       return reply.header('Cache-Control', 'no-store').send(result);

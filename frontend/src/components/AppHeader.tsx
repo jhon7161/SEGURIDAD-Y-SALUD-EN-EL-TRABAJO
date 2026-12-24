@@ -138,6 +138,7 @@ export function AppHeader({ surface }: AppHeaderProps) {
               className="account-menu-toggle"
               onClick={() => setMenuOpen((open) => !open)}
               aria-expanded={menuOpen}
+              aria-label={`Opciones de cuenta ${initial} ${email || 'Sin sesión'}`}
               aria-haspopup="menu"
             >
               <span className="avatar" aria-hidden="true">

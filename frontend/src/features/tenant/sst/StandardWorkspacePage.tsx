@@ -1,4 +1,13 @@
-import { createElement, Suspense, useLayoutEffect, useMemo, useState } from 'react';
+import {
+  createElement,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
@@ -7,7 +16,9 @@ import {
   useGetSstStandardWorkspaceQuery,
   type SstStandardWorkspaceResponse,
 } from '../../api/tenantApi';
+import { EstandarConexionesPanel } from './EstandarConexionesPanel';
 import { StandardAuditPanel } from './StandardAuditPanel';
+import { StandardConcreteSummary } from './StandardConcreteSummary';
 import { StandardConfigurationPending } from './StandardConfigurationPending';
 import {
   STANDARD_BY_CODE,
@@ -18,7 +29,7 @@ import { StandardGuidancePanel } from './StandardGuidancePanel';
 import { StandardHistoryPanel } from './StandardHistoryPanel';
 import { StandardMinistryPackage } from './StandardMinistryPackage';
 import { StandardOverridePanel } from './StandardOverridePanel';
-import { SST_DOMAINS } from './sstDomains';
+import { SstPinButton } from './SstPinnedStandards';
 import {
   auditResultClass,
   auditResultLabel,
@@ -28,11 +39,23 @@ import {
   statusLabelEs,
 } from './standardUi';
 import { workspaceStatusClass } from './useStandardRecordForm';
+import { StandardDirtyContext } from './StandardDirtyContext';
+import { StandardLegalCard, StandardRecordStatus } from './StandardRecordStatus';
+import { PLANNING_CODES } from './planning';
 
-type WorkspaceTab = 'registro' | 'guia' | 'historial' | 'auditoria' | 'paquete';
+const PLANNING_CODE_SET = new Set<string>(PLANNING_CODES);
+
+type WorkspaceTab =
+  | 'registro'
+  | 'conexiones'
+  | 'guia'
+  | 'historial'
+  | 'auditoria'
+  | 'paquete';
 
 const TABS: Array<{ id: WorkspaceTab; label: string }> = [
   { id: 'registro', label: 'Registro y evidencias' },
+  { id: 'conexiones', label: 'Conexiones' },
   { id: 'guia', label: 'Guía' },
   { id: 'historial', label: 'Historial' },
   { id: 'auditoria', label: 'Auditoría' },
@@ -59,9 +82,9 @@ function WorkspaceHeader({
   next,
   year,
   position,
-  domain,
   embedded = false,
   onBack,
+  standardQuery,
 }: {
   workspace: SstStandardWorkspaceResponse;
   canAudit: boolean;
@@ -70,13 +93,11 @@ function WorkspaceHeader({
   next: { code: string; title: string } | null;
   year: number;
   position: { index: number; total: number };
-  domain: { id: string; title: string } | null;
   embedded?: boolean;
   onBack?: () => void;
+  standardQuery: string;
 }) {
   const standard = workspace.standard;
-  const definition = STANDARD_BY_CODE.get(standard.code);
-  const phase = definition?.phase ?? standard.phase;
   const record = workspace.record;
   const latestAudit = workspace.audits[0] ?? null;
 
@@ -85,16 +106,10 @@ function WorkspaceHeader({
       <div>
         {!embedded && (
           <div className="standard-workspace-breadcrumb">
-            <Link to="/app/sst">Tablero SST</Link>
+            <span className="standard-workspace-breadcrumb__root">
+              Mapa PHVA
+            </span>
             <span aria-hidden="true">/</span>
-            {domain ? (
-              <>
-                <Link to={`/app/sst/dominios/${domain.id}`}>
-                  {domain.title}
-                </Link>
-                <span aria-hidden="true">/</span>
-              </>
-            ) : null}
             <span>Estándar {standard.code}</span>
           </div>
         )}
@@ -108,7 +123,6 @@ function WorkspaceHeader({
           <span className="badge badge--sst">{standard.cycle}</span>
           <span className="badge badge--none">{standard.group_name}</span>
           <span className="badge badge--none">Peso {standard.weight}</span>
-          <span className="badge badge--custom">Fase {phase}</span>
           {latestAudit && (
             <span className={auditResultClass(latestAudit.result)}>
               Auditoría: {auditResultLabel(latestAudit.result)}
@@ -123,25 +137,28 @@ function WorkspaceHeader({
         </div>
       </div>
       <div className="row-actions">
-        {embedded && onBack ? (
-          <button
-            type="button"
-            className="button button--ghost button--small"
-            onClick={onBack}
-          >
-            ← Volver a estándares
-          </button>
+        <SstPinButton code={standard.code} />
+        {embedded ? (
+          onBack ? (
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={onBack}
+            >
+              ← Volver al mapa PHVA
+            </button>
+          ) : null
         ) : (
           <Link
-            to="/app/sst"
-            className="button button--ghost button--small"
+            to={`/app/sst?seccion=mapa&year=${year}`}
+            className="button button--primary button--small"
           >
-            ← Volver al tablero
+            ← Volver al mapa PHVA
           </Link>
         )}
         {!embedded && previous && (
           <Link
-            to={`/app/sst/cumplimiento/estandares/${previous.code}?year=${year}`}
+            to={`/app/sst?seccion=estandares&estandar=${previous.code}&${standardQuery}`}
             className="button button--ghost button--small"
             title={`Anterior: ${previous.code} · ${previous.title}`}
           >
@@ -150,7 +167,7 @@ function WorkspaceHeader({
         )}
         {!embedded && next && (
           <Link
-            to={`/app/sst/cumplimiento/estandares/${next.code}?year=${year}`}
+            to={`/app/sst?seccion=estandares&estandar=${next.code}&${standardQuery}`}
             className="button button--ghost button--small"
             title={`Siguiente: ${next.code} · ${next.title}`}
           >
@@ -172,16 +189,10 @@ function WorkspaceHeader({
         {!embedded && (
           <>
             <Link
-              to="/app/sst/cumplimiento/auditoria"
+              to="/app/sst?seccion=auditoria"
               className="button button--ghost button--small"
             >
               Panel de auditoría
-            </Link>
-            <Link
-              to="/app/sst/cumplimiento/mapa"
-              className="button button--ghost button--small"
-            >
-              Mapa PHVA
             </Link>
           </>
         )}
@@ -277,7 +288,7 @@ function OverviewTab({
                 'Componente especializado con evidencia propia del estándar.'}
           </p>
           {standard.action_path &&
-            !standard.action_path.includes('/sst/estandares') && (
+            !standard.action_path.includes('/estandares/') && (
               <Link
                 to={standard.action_path}
                 className="button button--ghost button--small"
@@ -328,6 +339,7 @@ function OverviewTab({
           {formatDate(latestAudit.due_date)}.
         </Alert>
       )}
+      <StandardLegalCard workspace={workspace} />
     </div>
   );
 }
@@ -338,6 +350,8 @@ interface StandardWorkspaceProps {
   requestedTab?: string | null;
   embedded?: boolean;
   onBack?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  syncTabToUrl?: boolean;
 }
 
 export function StandardWorkspace({
@@ -346,19 +360,33 @@ export function StandardWorkspace({
   requestedTab,
   embedded = false,
   onBack,
+  onDirtyChange,
+  syncTabToUrl = false,
 }: StandardWorkspaceProps) {
   const context = useAppSelector((state) => state.auth.context);
+  const [workspaceParams, setWorkspaceParams] = useSearchParams();
   const initialTab: WorkspaceTab =
     requestedTab && TABS.some((tab) => tab.id === requestedTab)
       ? (requestedTab as WorkspaceTab)
       : 'registro';
   const [tab, setTab] = useState<WorkspaceTab>(initialTab);
+  function selectTab(nextTab: WorkspaceTab) {
+    setTab(nextTab);
+    if (!syncTabToUrl) return;
+    const next = new URLSearchParams(workspaceParams);
+    next.set('tab', nextTab);
+    setWorkspaceParams(next, { replace: true });
+  }
   const orderedStandards = useMemo(
     () =>
       [...STANDARD_DEFINITIONS].sort((a, b) =>
         a.code.localeCompare(b.code, undefined, { numeric: true }),
       ),
     [],
+  );
+  const standardQuery = useMemo(
+    () => new URLSearchParams({ year: String(year) }).toString(),
+    [year],
   );
   const { data, isLoading, isError, error, refetch } =
     useGetSstStandardWorkspaceQuery(
@@ -397,6 +425,64 @@ export function StandardWorkspace({
     }
   }, [embedded, requestedTab, code]);
 
+  const containerRef = useRef<HTMLElement | null>(null);
+  const [dirtyKeys, setDirtyKeys] = useState<Record<string, true>>({});
+  const reportDirty = useCallback((key: string, dirty: boolean) => {
+    setDirtyKeys((current) => {
+      if (dirty === Boolean(current[key])) return current;
+      const next = { ...current };
+      if (dirty) next[key] = true;
+      else delete next[key];
+      return next;
+    });
+  }, []);
+  const dirtyReporter = useMemo(() => ({ report: reportDirty }), [reportDirty]);
+  const isDirty = Object.keys(dirtyKeys).length > 0;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
+  useEffect(
+    () => () => {
+      onDirtyChange?.(false);
+    },
+    [onDirtyChange],
+  );
+
+  useEffect(() => {
+    if (!isDirty) return;
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
+
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if (
+        !(event.ctrlKey || event.metaKey) ||
+        event.key.toLowerCase() !== 's'
+      ) {
+        return;
+      }
+      const target =
+        containerRef.current?.querySelector<HTMLButtonElement>(
+          '.full-screen-view [data-standard-save="primary"]:not(:disabled)',
+        ) ??
+        containerRef.current?.querySelector<HTMLButtonElement>(
+          '[data-standard-save="primary"]:not(:disabled)',
+        );
+      if (!target) return;
+      event.preventDefault();
+      target.click();
+    }
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
+
   if (!code || !/^\d+\.\d+\.\d+$/.test(code)) {
     return (
       <section className="panel panel--module">
@@ -415,7 +501,7 @@ export function StandardWorkspace({
         <div className="panel-header">
           <div>
             <span className="module-chip">SST · Estándar</span>
-            <h2>Componente dedicado del estándar</h2>
+            <h2>Estándar {code}</h2>
             <p>Cargando guía, evidencia y trazabilidad…</p>
           </div>
         </div>
@@ -434,14 +520,17 @@ export function StandardWorkspace({
           </div>
         </div>
         <div style={{ padding: 24 }}>
-          <Alert tone="error" title="Error al cargar el componente">
+          <Alert tone="error" title="Error al cargar el estándar">
             {queryErrorMessage(
               error,
-              'El estándar no tiene un componente disponible.',
+              'El estándar no tiene contenido disponible.',
             )}
           </Alert>
           <div className="row-actions" style={{ marginTop: 12 }}>
-            <Link to="/app/sst/cumplimiento/mapa" className="button button--ghost">
+            <Link
+              to={`/app/sst?seccion=mapa&year=${year}`}
+              className="button button--ghost"
+            >
               Volver al mapa PHVA
             </Link>
           </div>
@@ -460,12 +549,23 @@ export function StandardWorkspace({
     standardIndex >= 0 && standardIndex < orderedStandards.length - 1
       ? orderedStandards[standardIndex + 1]
       : null;
-  const domain =
-    SST_DOMAINS.find((item) => item.standards.includes(data.standard.code)) ??
-    null;
+  const visiblePrevious =
+    PLANNING_CODE_SET.has(data.standard.code) &&
+    previous &&
+    PLANNING_CODE_SET.has(previous.code)
+      ? null
+      : previous;
+  const visibleNext =
+    PLANNING_CODE_SET.has(data.standard.code) &&
+    next &&
+    PLANNING_CODE_SET.has(next.code)
+      ? null
+      : next;
 
   return (
+    <StandardDirtyContext.Provider value={dirtyReporter}>
     <section
+      ref={containerRef}
       className={
         embedded
           ? 'standard-workspace standard-workspace--embedded'
@@ -475,17 +575,17 @@ export function StandardWorkspace({
       <WorkspaceHeader
         workspace={data}
         canAudit={canAudit}
-        onOpenAudit={() => setTab('auditoria')}
-        previous={previous}
-        next={next}
+        onOpenAudit={() => selectTab('auditoria')}
+        previous={visiblePrevious}
+        next={visibleNext}
         year={year}
         position={{
           index: standardIndex >= 0 ? standardIndex + 1 : 1,
           total: orderedStandards.length,
         }}
-        domain={domain}
         embedded={embedded}
         onBack={onBack}
+        standardQuery={standardQuery}
       />
 
       <div className="standard-workspace-layout standard-workspace-layout--full">
@@ -500,7 +600,7 @@ export function StandardWorkspace({
                 aria-selected={tab === item.id}
                 aria-controls={`standard-panel-${item.id}`}
                 className={`standard-tab${tab === item.id ? ' standard-tab--active' : ''}`}
-                onClick={() => setTab(item.id)}
+                onClick={() => selectTab(item.id)}
               >
                 {item.label}
               </button>
@@ -517,8 +617,19 @@ export function StandardWorkspace({
           <OverviewTab workspace={data} canManage={canManage} />
         )}
 
+        {tab === 'conexiones' && (
+          <div className="standard-workspace-body">
+            <EstandarConexionesPanel code={data.standard.code} year={year} />
+          </div>
+        )}
+
         {tab === 'registro' && (
           <div className="standard-workspace-body">
+            <StandardConcreteSummary
+              code={data.standard.code}
+              onOpenGuide={() => selectTab('guia')}
+            />
+            <StandardRecordStatus workspace={data} />
             {Component ? (
               <Suspense fallback={<WorkspaceLoading />}>
                 {createElement(Component, {
@@ -571,19 +682,36 @@ export function StandardWorkspace({
           </div>
         </div>
       </div>
+      {isDirty && (
+        <div className="standard-dirty-bar" role="status" aria-live="polite">
+          <span>
+            <strong>Cambios sin guardar</strong> en este estándar.
+          </span>
+          <span className="standard-dirty-bar__hint">
+            Usa Guardar del estándar o Ctrl + S
+          </span>
+        </div>
+      )}
     </section>
+    </StandardDirtyContext.Provider>
   );
 }
 
-export function StandardWorkspacePage() {
-  const { code = '' } = useParams();
+export function StandardWorkspacePage({
+  code: codeProp,
+}: {
+  code?: string;
+} = {}) {
+  const { code: routeCode = '' } = useParams();
+  const code = codeProp ?? routeCode;
   const [searchParams] = useSearchParams();
   const year = Number(searchParams.get('year')) || currentYear();
   return (
     <StandardWorkspace
       code={code}
       year={year}
-      requestedTab={searchParams.get('tab')}
+      requestedTab={searchParams.get('tab') as string | null}
+      syncTabToUrl
     />
   );
 }

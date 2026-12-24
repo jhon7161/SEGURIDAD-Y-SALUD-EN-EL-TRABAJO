@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import {
   useCreateMyStabilityCaseMutation,
   useCreateStabilityCaseMutation,
@@ -36,6 +36,8 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+const EMPTY_LIST: never[] = [];
+
 export function StabilityReportDialog({
   open,
   mode,
@@ -48,7 +50,7 @@ export function StabilityReportDialog({
   const { data: typesData } = useGetStabilityTypesQuery(undefined, {
     skip: !open,
   });
-  const types = typesData?.items ?? [];
+  const types = typesData?.items ?? EMPTY_LIST;
   const [createSelf, { isLoading: creatingSelf }] =
     useCreateMyStabilityCaseMutation();
   const [createAdmin, { isLoading: creatingAdmin }] =
@@ -224,7 +226,7 @@ export function StabilityReportDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={
         editing
@@ -423,6 +425,6 @@ export function StabilityReportDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

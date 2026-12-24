@@ -68,9 +68,22 @@ export const createTenantSchema = z.object({
       .max(72),
   }),
   activate: z.boolean().optional().default(false),
+  enable_pesv: z.boolean().optional().default(false),
 });
 
 export type CreateTenantInput = z.infer<typeof createTenantSchema>;
+
+export const platformFeatureSchema = z.enum(['pesv']);
+export type PlatformFeature = z.infer<typeof platformFeatureSchema>;
+
+export const tenantFeatureParamsSchema = z.object({
+  id: z.string().uuid(),
+  feature: platformFeatureSchema,
+});
+
+export const updateTenantFeatureSchema = z.object({
+  enabled: z.boolean(),
+});
 
 export const listTenantsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

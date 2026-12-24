@@ -1,5 +1,18 @@
 # Arquitectura profesional del SG-SST
 
+> **Actualización (ecosistema SG-SST):** la entrada canónica `/app/sst` abre el
+> **Ciclo anual** del año (`?seccion=ciclo`), no el Mapa PHVA. El **Mapa PHVA**
+> (`?seccion=mapa`) es el **espacio único de estándares**: una botonera fija con
+> los 10 componentes de gestión permite abrir y cambiar de estándar sin salir de
+> la página (el estándar se incrusta y `← Mapa PHVA` devuelve el mapa con su
+> estado). El menú lateral conserva un único enlace, **Ciclo SG-SST**. El
+> antiguo **Consolidado/Dashboard** y las páginas de **dominios** se retiraron:
+> `?seccion=dashboard` redirige al Ciclo anual o al componente solicitado y
+> `/app/sst/dominios/:id` redirige al mapa. Alertas y vencimientos viven en
+> Ciclo anual; Documentos del SG-SST y Glosario SST en Mapa PHVA; y
+> Responsabilidades por perfil en Diseño SG-SST. Ver
+> `docs/SST-ECOSISTEMA-CICLO-ANUAL.md`.
+
 ## 1. Principio
 
 La Resolución 0312 de 2019 es un **instrumento de evaluación**, no un modelo
@@ -54,10 +67,12 @@ y evidencia asociada.
 
 ## 5. Navegación en la aplicación
 
-La aplicación tiene una sola entrada al SG-SST: **SST · SG-SST →
-/app/sst**. Dentro de esa ruta hay una navegación secundaria por dominios y
-subsecciones. El menú principal ya no repite los módulos de SST en varios
-grupos.
+La aplicación tiene dos entradas en el grupo **SST · SG-SST** del menú:
+**Mapa PHVA** (`/app/sst/cumplimiento/mapa`) y **Consolidado SG-SST**
+(`/app/sst/consolidado`). El mapa es el índice único de los 60 estándares y de
+la autoevaluación; desde allí se abren los componentes, el Consolidado, la
+auditoría y los reportes. El menú principal ya no repite los módulos de SST en
+varios grupos.
 
 ```text
 /app/sst
@@ -80,21 +95,29 @@ grupos.
 │   ├── SVE · Vigilancia epidemiológica
 │   └── Reubicación laboral
 ├── Operación
-│   ├── EPP e inventario
+│   ├── EPP
 │   └── Entrega de EPP
 ├── Emergencias
 │   └── Plan de emergencias
 ├── Cumplimiento
 │   ├── Mapa PHVA
 │   └── Auditoría Ministerio
+├── Consolidado SG-SST
+│   ├── Ruta SST integrada (Planear, Hacer, Verificar y Actuar)
+│   └── Vista única por empresa o sede
 └── Mejora
     └── Planes y mejora
 ```
 
-El **Mapa PHVA** (`/app/sst/cumplimiento/mapa`) es la única entrada a los
-estándares y a la autoevaluación. Conserva los 60 componentes, sus evidencias y
+El **Mapa PHVA** (`/app/sst/cumplimiento/mapa`) es la vista canónica de los
+estándares y de la autoevaluación. Conserva los 60 componentes, sus evidencias y
 el estado de cumplimiento. No hay páginas paralelas de autoevaluación o de
-listado de estándares.
+listado de estándares. El **Consolidado SG-SST** (`/app/sst/consolidado`) es una
+vista de lectura que reutiliza los mismos registros y módulos, con alcance de
+empresa o sede, e integra la **Ruta SST** por fases del Decreto 1072 de 2015.
+No crea registros paralelos ni reemplaza el Mapa PHVA. Los módulos de
+Inspecciones, Comunicación, Entorno saludable, Rendición de cuentas y Casos por
+áreas siguen accesibles desde las tarjetas y acciones del Consolidado.
 
 El tablero muestra el **responsable vigente del SG-SST** y el número de
 designaciones anteriores. El componente 1.1.1 conserva el acto, la licencia, el
@@ -109,20 +132,34 @@ colaboradores.
 El **Profesiograma** mantiene los cinco tipos de EMO definidos por la norma y
 permite agregar exámenes o paraclínicos propios de la empresa. Los exámenes
 personalizados quedan en el catálogo de la empresa y se pueden asociar a
-cualquier tipo de examen.
+cualquier tipo de examen. La pantalla permite descargar el profesiograma de
+todos los cargos en PDF para enviarlo a la IPS y en CSV/Excel para análisis;
+los documentos no incluyen diagnósticos ni datos clínicos individuales.
 
-El **SVE · Vigilancia epidemiológica** (`/app/sst/salud/sve`) organiza los
-programas visual, cardiovascular y osteomuscular. Los candidatos se detectan
-desde el profesiograma (paraclínicos y riesgos del cargo), el EMO y las
+La página **Vigilancia epidemiológica** (`/app/sst/salud/sve`) integra el SVE y
+organiza los programas visual, cardiovascular, osteomuscular y psicosocial. Los candidatos se
+detectan desde el profesiograma (paraclínicos y riesgos del cargo), el EMO y las
 recomendaciones activas. Cada programa permite seguimiento, próxima evaluación,
 hallazgos, restricciones y PDF de evidencia sin crear una lista paralela de
-trabajadores. Ver `docs/SST-SVE.md`.
+trabajadores. El programa psicosocial registra la batería de la Resolución 2764
+de 2022 como control agregado por área o empresa, con periodicidad anual o
+bianual y plan de intervención. La página abre con un panorama integral que
+resume el perfil sociodemográfico (3.1.1), el personal expuesto (1.1.5), los
+programas SVE y la batería psicosocial, y enlaza a cada módulo. El consolidado
+incluye una tarjeta **Vigilancia epidemiológica** que agrupa estos accesos y
+abre la página integrada. Las vistas de Vigilancia, Perfil sociodemográfico,
+Alto riesgo, Batería psicosocial y EMO comparten una barra persistente con la
+sección activa resaltada; así se navega entre módulos sin perder el contexto.
+Ver `docs/SST-SVE.md` y `docs/SST-CONSOLIDADO-DIARIO.md`.
 
-El estándar **6.1.1** precarga los indicadores de norma y de proceso, con
-fórmula, meta, periodo, resultado, análisis y responsable. Las fórmulas de
-frecuencia, severidad y mortalidad siguen el artículo 30 de la Resolución 0312
-de 2019 y se calculan sobre el número de trabajadores. Se pueden editar o
-agregar indicadores propios. Ver `docs/SST-INDICADORES.md`.
+El estándar **6.1.1** sincroniza los indicadores de estructura (11),
+proceso (18) y resultado (15: 6 mínimos de la Resolución 0312 y 9
+complementarios del Decreto 1072), con ficha técnica completa y sin botones de
+precarga. Las fórmulas de frecuencia, severidad y mortalidad siguen el artículo
+30 de la Resolución 0312 de 2019 y se calculan sobre el número de trabajadores.
+Se pueden editar metas, análisis y fichas o agregar indicadores propios, que se
+reflejan automáticamente en el Dashboard y en Mediciones. Ver
+`docs/SST-INDICADORES.md`.
 
 Las investigaciones de **AT/EL e incidentes** se cargan desde
 **Planes y mejora → AT/EL** con el trabajador afectado, el reporte a la ARL, las
@@ -143,8 +180,8 @@ meses. El estándar **1.2.1** presenta el programa de capacitación como tablero
 por estados, con tema, fecha, responsable y PDF por fila.
 
 El estándar **3.3.6** toma del cuadro de turnos los días de incapacidad de origen
-común (EPS) y los días programados; las incapacidades de origen laboral (ARL) se
-muestran aparte. La página **Mediciones de los estándares**
+común (EPS) y laboral (ARL), y los días programados; ambos orígenes suman en el
+ausentismo por causa médica. La página **Mediciones de los estándares**
 (`/app/sst/cumplimiento/mediciones`) resume qué indicadores se alimentan del
 cuadro de turnos y cuáles registra el SST. El estándar **4.2.5** incorpora un
 componente de seguridad industrial para el mantenimiento de instalaciones,
@@ -156,6 +193,12 @@ La vista **Exámenes EMO** muestra por trabajador el informe de la IPS y el PDF
 de recomendaciones generado por SST. Ambos se pueden adjuntar, reemplazar y
 abrir desde la columna **Documentos** de la fila del examen y desde la tabla de
 recomendaciones.
+
+El detalle clínico y los PDF están segmentados por permisos:
+`sst.medical.read` para el responsable SST y el administrador,
+`sst.medical.self` para el propio trabajador y `sst.medical.status` para el
+resto de roles, que solo ven estado y fechas. Cada consulta o descarga queda en
+`sst.medical_access_log`. Ver `docs/SST-PRIVACIDAD-EXPEDIENTE-MEDICO.md`.
 
 La **matriz de EPP por cargo** se puede editar y guardar desde Operación → EPP.
 Cada EPP especial permite cargar foto, ficha o certificado, PDFs de
@@ -187,22 +230,20 @@ El componente abre en Registro y evidencias, permite navegar al estándar anteri
 o siguiente y, al volver, el mapa conserva filtros y posición. El tablero muestra
 los cuatro ciclos con su avance y enlaza al mapa, sin duplicar componentes.
 
-El tablero del SG-SST incluye, dentro de cada dominio, la lista completa de sus
-estándares con código, título, ciclo PHVA y estado de cumplimiento. Los 60
-estándares aparecen una sola vez y cada uno abre su componente canónico.
-
-Cada dominio tiene una vista de pantalla completa en
-`/app/sst/dominios/:domainId`. Muestra el avance del dominio, los conteos por
-estado y por ciclo PHVA, los accesos rápidos a los módulos y una tarjeta por
-estándar con búsqueda, filtros por estado y ciclo, y enlace directo al
-componente.
+El **Mapa PHVA** incluye la lista completa de los 60 estándares con código,
+título, ciclo PHVA y estado de cumplimiento. Cada estándar aparece una sola vez
+y abre su componente canónico. La vista por dominio sigue disponible como ruta
+directa en `/app/sst/dominios/:domainId` para enlaces antiguos: muestra el
+avance del dominio, los conteos por estado y ciclo, los accesos rápidos a los
+módulos y una tarjeta por estándar. No es una segunda entrada de navegación.
 
 Las matrices de los estándares se alimentan de los datos existentes: comités y
 licencia SST en 1.1.2; perfiles de cargo y profesiograma en 3.1.3; FURAT/FUREL e
 investigaciones AT/EL en 3.2.1 y 3.2.2; `worker_count` de la autoevaluación y AT
 en 3.3.1; días perdidos e investigaciones AT en 3.3.2; AT mortales en 3.3.3;
 casos EL existentes y nuevos en 3.3.4 y 3.3.5; incapacidades comunes del cuadro
-de turnos en 3.3.6; GTC 45 y participación de los comités en 4.1.2; metodología
+de turnos en 3.3.6; la misma matriz GTC 45 en vivo en 4.1.2, sin copia ni
+recarga; metodología
 y peligros reales de GTC 45 en 4.1.1; mediciones de Higiene ocupacional en 4.1.4;
 plan y simulacros en 5.1.1; brigadas e integrantes en 5.1.2; indicadores de norma
 y proceso en 6.1.1; acciones de mejora de investigaciones en 7.1.3; y el informe

@@ -1,18 +1,26 @@
-import { useMemo, useState } from 'react';
+import { confirmAction } from '../../lib/confirm';
+import { useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { formatDate } from '../../lib/format';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
 import {
   useCreateUploadUrlMutation,
+  useAssignAffiliationMutation,
   useGetAffiliationsQuery,
+  useGetCompanyArlContractsQuery,
   useGetEmployeesQuery,
   useGetTenantSitesQuery,
   useTerminateAffiliationMutation,
   useUpdateAffiliationMutation,
   type Affiliation,
 } from '../api/tenantApi';
+import {
+  CompanyArlContractCard,
+  type CompanyArlContractCardHandle,
+} from './CompanyArlContractCard';
 import { uploadFileToSignedUrl } from './files';
 import { OpenFileButton } from './OpenFileButton';
 
@@ -37,21 +45,132 @@ const STATUS_LABELS: Record<string, string> = {
   rejected: 'Rechazada',
 };
 
+const EMPTY_LIST: never[] = [];
+
+type AffiliationFilter =
+  | 'all'
+  | 'affiliated'
+  | 'terminated'
+  | 'pending'
+  | 'mixed';
+
+const AFFILIATION_FILTERS: Array<{
+  id: AffiliationFilter;
+  label: string;
+  title: string;
+}> = [
+  {
+    id: 'all',
+    label: 'Todos',
+    title: 'Todos los colaboradores con afiliaciones registradas.',
+  },
+  {
+    id: 'affiliated',
+    label: 'Afiliados',
+    title:
+      'Colaboradores con al menos una afiliación activa o programada.',
+  },
+  {
+    id: 'terminated',
+    label: 'Desafiliados',
+    title:
+      'Colaboradores cuyas afiliaciones registradas están todas terminadas.',
+  },
+  {
+    id: 'pending',
+    label: 'Pendientes',
+    title: 'Colaboradores con alguna desafiliación pendiente.',
+  },
+  {
+    id: 'mixed',
+    label: 'Mixtos',
+    title:
+      'Colaboradores con afiliaciones activas y afiliaciones terminadas al mismo tiempo.',
+  },
+];
+
+const EMPTY_FILTER_LABELS: Record<AffiliationFilter, string> = {
+  all: 'No hay afiliaciones que coincidan con el filtro.',
+  affiliated:
+    'No hay colaboradores con afiliaciones activas o programadas para este filtro.',
+  terminated:
+    'No hay colaboradores con todas sus afiliaciones terminadas para este filtro.',
+  pending:
+    'No hay colaboradores con desafiliaciones pendientes para este filtro.',
+  mixed:
+    'No hay colaboradores con afiliaciones activas y terminadas para este filtro.',
+};
+
+interface AffiliationGroupState {
+  active: number;
+  pending: number;
+  terminated: number;
+  registered: number;
+  hasActive: boolean;
+  hasPending: boolean;
+  hasTerminated: boolean;
+  fullyTerminated: boolean;
+  isMixed: boolean;
+}
+
+function affiliationGroupState(group: {
+  affiliations: Affiliation[];
+}): AffiliationGroupState {
+  const active = group.affiliations.filter(
+    (item) => item.status === 'active' || item.status === 'scheduled',
+  ).length;
+  const pending = group.affiliations.filter(
+    (item) => item.status === 'pending_disaffiliation',
+  ).length;
+  const terminated = group.affiliations.filter(
+    (item) => item.status === 'terminated',
+  ).length;
+  const registered = group.affiliations.length;
+  return {
+    active,
+    pending,
+    terminated,
+    registered,
+    hasActive: active > 0,
+    hasPending: pending > 0,
+    hasTerminated: terminated > 0,
+    fullyTerminated: registered > 0 && terminated === registered,
+    isMixed: active > 0 && terminated > 0,
+  };
+}
+
 export function TenantAffiliationsPage() {
   const context = useAppSelector((state) => state.auth.context);
+  const [searchParams, setSearchParams] = useSearchParams();
   const { data, isError, refetch } = useGetAffiliationsQuery(undefined, {
     refetchOnMountOrArgChange: true,
   });
+  const { data: companyArlData } = useGetCompanyArlContractsQuery();
+  const companyArl = companyArlData?.current ?? null;
   const { data: employeesData } = useGetEmployeesQuery({});
   const { data: sitesData } = useGetTenantSitesQuery();
   const [updateAffiliation, { isLoading: updating }] =
     useUpdateAffiliationMutation();
+  const [assignAffiliation, { isLoading: assigningArl }] =
+    useAssignAffiliationMutation();
   const [createUploadUrl, { isLoading: uploadingCertificate }] =
     useCreateUploadUrlMutation();
   const [terminateAffiliation, { isLoading: terminating }] =
     useTerminateAffiliationMutation();
 
   const [editing, setEditing] = useState<Affiliation | null>(null);
+  const [arlOpen, setArlOpen] = useState(
+    () => searchParams.get('action') === 'arl',
+  );
+  const [arlForm, setArlForm] = useState(() => ({
+    employee_id: '',
+    entity_name: '',
+    affiliation_number: '',
+    start_date: new Date().toISOString().slice(0, 10),
+    notes: '',
+  }));
+  const [arlFile, setArlFile] = useState<File | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState({
     entity_name: '',
     affiliation_number: '',
@@ -63,15 +182,27 @@ export function TenantAffiliationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [siteFilter, setSiteFilter] = useState('');
+  const [affiliationFilter, setAffiliationFilter] =
+    useState<AffiliationFilter>('all');
   const [showAll, setShowAll] = useState(false);
 
   const canManage =
     (context?.permissions.includes('employee.update') ?? false) &&
     !context?.read_only;
+  const canManageCompanyArl =
+    !context?.read_only &&
+    ((context?.permissions.includes('employee.update') ?? false) ||
+      (context?.permissions.includes('sst.manage') ?? false));
+  const companyArlRef = useRef<CompanyArlContractCardHandle>(null);
 
-  const items = data?.items ?? [];
-  const employees = employeesData?.items ?? [];
-  const sites = sitesData?.items ?? [];
+  const items = data?.items ?? EMPTY_LIST;
+  const employees = employeesData?.items ?? EMPTY_LIST;
+  const activeEmployees = employees.filter(
+    (employee) =>
+      employee.employment_status !== 'terminated' &&
+      employee.employment_status !== 'inactive',
+  );
+  const sites = sitesData?.items ?? EMPTY_LIST;
   const employeeById = useMemo(
     () => new Map(employees.map((employee) => [employee.id, employee])),
     [employees],
@@ -107,19 +238,50 @@ export function TenantAffiliationsPage() {
       a.employee_name.localeCompare(b.employee_name),
     );
   }, [items, employeeById]);
+  const filterCounts = useMemo(() => {
+    const counts: Record<AffiliationFilter, number> = {
+      all: grouped.length,
+      affiliated: 0,
+      terminated: 0,
+      pending: 0,
+      mixed: 0,
+    };
+    for (const group of grouped) {
+      const state = affiliationGroupState(group);
+      if (state.hasActive) counts.affiliated += 1;
+      if (state.fullyTerminated) counts.terminated += 1;
+      if (state.hasPending) counts.pending += 1;
+      if (state.isMixed) counts.mixed += 1;
+    }
+    return counts;
+  }, [grouped]);
   const filteredGroups = useMemo(() => {
     const term = search.trim().toLowerCase();
     return grouped.filter((group) => {
+      const state = affiliationGroupState(group);
+      if (affiliationFilter === 'affiliated' && !state.hasActive) return false;
+      if (affiliationFilter === 'terminated' && !state.fullyTerminated) {
+        return false;
+      }
+      if (affiliationFilter === 'pending' && !state.hasPending) return false;
+      if (affiliationFilter === 'mixed' && !state.isMixed) return false;
       const matchesSearch =
         !term ||
         group.employee_name.toLowerCase().includes(term) ||
         (group.document_number ?? '').toLowerCase().includes(term);
       return matchesSearch && (!siteFilter || group.site_id === siteFilter);
     });
-  }, [grouped, search, siteFilter]);
+  }, [affiliationFilter, grouped, search, siteFilter]);
   const visibleGroups = showAll
     ? filteredGroups
     : filteredGroups.slice(0, 10);
+  const arlCoverage = grouped.filter((group) =>
+    group.affiliations.some(
+      (item) =>
+        item.entity_type === 'arl' &&
+        (item.status === 'active' || item.status === 'scheduled'),
+    ),
+  ).length;
   const summary = useMemo(
     () => ({
       active: items.filter((item) => item.status === 'active').length,
@@ -194,7 +356,7 @@ export function TenantAffiliationsPage() {
 
   async function handleTerminate(item: Affiliation) {
     if (
-      !window.confirm(
+      !await confirmAction(
         `¿Confirmar la desafiliación de ${ENTITY_LABELS[item.entity_type] ?? item.entity_type} para ${item.employee_name}?`,
       )
     ) {
@@ -206,6 +368,81 @@ export function TenantAffiliationsPage() {
       if (editing?.id === item.id) setEditing(null);
     } catch (err) {
       setError(queryErrorMessage(err, 'No se pudo desafiliar.'));
+    }
+  }
+
+  function openArlAssignment() {
+    setArlForm({
+      employee_id: '',
+      entity_name: companyArl?.provider_name ?? '',
+      affiliation_number: '',
+      start_date: new Date().toISOString().slice(0, 10),
+      notes: '',
+    });
+    setArlFile(null);
+    setError(null);
+    setNotice(null);
+    setArlOpen(true);
+  }
+
+  function closeArlAssignment() {
+    setArlOpen(false);
+    setArlFile(null);
+    setError(null);
+    if (searchParams.has('action')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('action');
+      setSearchParams(next, { replace: true });
+    }
+  }
+
+  async function handleAssignArl(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    if (!arlForm.employee_id) {
+      setError('Selecciona el colaborador al que se asignará la ARL.');
+      return;
+    }
+    if (!arlForm.entity_name.trim()) {
+      setError('Escribe el nombre de la ARL.');
+      return;
+    }
+    try {
+      let documentPath: string | null = null;
+      if (arlFile) {
+        if (arlFile.type !== 'application/pdf') {
+          setError('El soporte de ARL debe ser un PDF.');
+          return;
+        }
+        if (arlFile.size > 10 * 1024 * 1024) {
+          setError('El soporte supera el límite de 10 MB.');
+          return;
+        }
+        const upload = await createUploadUrl({
+          purpose: 'affiliation_certificate',
+          employee_id: arlForm.employee_id,
+          file_name: arlFile.name,
+          mime_type: 'application/pdf',
+          size_bytes: arlFile.size,
+        }).unwrap();
+        await uploadFileToSignedUrl(upload, arlFile);
+        documentPath = upload.path;
+      }
+      await assignAffiliation({
+        employee_id: arlForm.employee_id,
+        entity_type: 'arl',
+        entity_name: arlForm.entity_name.trim(),
+        affiliation_number: arlForm.affiliation_number.trim() || null,
+        start_date: arlForm.start_date || undefined,
+        document_path: documentPath,
+        notes: arlForm.notes.trim() || null,
+      }).unwrap();
+      setArlOpen(false);
+      setNotice(
+        'ARL asignada. Si había una ARL anterior, quedó cerrada en el historial.',
+      );
+    } catch (err) {
+      setError(queryErrorMessage(err, 'No se pudo asignar la ARL.'));
     }
   }
 
@@ -283,13 +520,56 @@ export function TenantAffiliationsPage() {
             inmediata.
           </p>
         </div>
-        <span className="count-pill">{grouped.length} colaboradores</span>
+        <div className="row-actions affiliations-header-actions">
+          <div className="affiliations-arl-actions">
+            {canManage && (
+              <button
+                type="button"
+                className="button button--primary button--small"
+                onClick={openArlAssignment}
+              >
+                Asignar ARL a trabajador
+              </button>
+            )}
+            {canManageCompanyArl && (
+              <button
+                type="button"
+                className="button button--primary button--small"
+                onClick={() => companyArlRef.current?.openForm()}
+              >
+                Asignar ARL a empresa
+              </button>
+            )}
+          </div>
+          <span className="count-pill">{grouped.length} colaboradores</span>
+          <Link
+            to="/app/sst"
+            className="button button--ghost button--small"
+          >
+            Ciclo SG-SST
+          </Link>
+          <Link
+            to="/app/sst?seccion=mapa"
+            className="button button--ghost button--small"
+          >
+            Mapa PHVA
+          </Link>
+        </div>
       </div>
+
+      <CompanyArlContractCard ref={companyArlRef} showStandardLink hideAction />
 
       <div className="stats-grid" style={{ padding: '16px' }}>
         <article className="stat-card stat-card--module">
-          <span className="stat-label">Activas</span>
+          <span className="stat-label">Afiliaciones activas</span>
           <strong className="stat-value">{summary.active}</strong>
+        </article>
+        <article className="stat-card stat-card--module">
+          <span className="stat-label">Cobertura ARL</span>
+          <strong className="stat-value">
+            {arlCoverage}/{grouped.length}
+          </strong>
+          <span className="stat-hint">Colaboradores con ARL activa</span>
         </article>
         <article className="stat-card stat-card--module">
           <span className="stat-label">Colaboradores sin cuenta</span>
@@ -304,7 +584,7 @@ export function TenantAffiliationsPage() {
           <strong className="stat-value">{summary.pending}</strong>
         </article>
         <article className="stat-card stat-card--module">
-          <span className="stat-label">Terminadas</span>
+          <span className="stat-label">Afiliaciones terminadas</span>
           <strong className="stat-value">{summary.terminated}</strong>
         </article>
       </div>
@@ -312,6 +592,13 @@ export function TenantAffiliationsPage() {
       {error && (
         <div style={{ padding: '0 16px 12px' }}>
           <Alert tone="error" onClose={() => setError(null)}>{error}</Alert>
+        </div>
+      )}
+      {notice && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="success" onClose={() => setNotice(null)}>
+            {notice}
+          </Alert>
         </div>
       )}
       {isError && (
@@ -378,6 +665,34 @@ export function TenantAffiliationsPage() {
             </select>
           </label>
         </div>
+        <div
+          className="affiliation-filter-row"
+          role="group"
+          aria-label="Filtrar por estado de afiliación"
+        >
+          {AFFILIATION_FILTERS.map((filter) => (
+            <button
+              key={filter.id}
+              type="button"
+              className={`affiliation-filter${
+                affiliationFilter === filter.id
+                  ? ' affiliation-filter--active'
+                  : ''
+              }`}
+              aria-pressed={affiliationFilter === filter.id}
+              title={filter.title}
+              onClick={() => {
+                setAffiliationFilter(filter.id);
+                setShowAll(false);
+              }}
+            >
+              {filter.label}
+              <span className="affiliation-filter__count">
+                {filterCounts[filter.id]}
+              </span>
+            </button>
+          ))}
+        </div>
         <div className="row-actions" style={{ marginTop: 8 }}>
           <span className="toolbar-summary">
             <strong>{filteredGroups.length}</strong> colaboradores
@@ -402,6 +717,7 @@ export function TenantAffiliationsPage() {
             onClick={() => {
               setSearch('');
               setSiteFilter('');
+              setAffiliationFilter('all');
               setShowAll(false);
             }}
           >
@@ -448,7 +764,7 @@ export function TenantAffiliationsPage() {
             {visibleGroups.length === 0 && (
               <tr>
                 <td colSpan={7} className="table-empty">
-                  No hay afiliaciones que coincidan con el filtro.
+                  {EMPTY_FILTER_LABELS[affiliationFilter]}
                 </td>
               </tr>
             )}
@@ -456,7 +772,151 @@ export function TenantAffiliationsPage() {
         </table>
       </div>
 
-      <Modal
+      <FullScreenView
+        open={arlOpen}
+        title="Asignar o cambiar ARL"
+        eyebrow="Seguridad social · ARL"
+        onClose={() => {
+          closeArlAssignment();
+        }}
+      >
+        <form className="form-section" onSubmit={handleAssignArl}>
+          {error && (
+            <Alert tone="error" onClose={() => setError(null)}>
+              {error}
+            </Alert>
+          )}
+          <Alert tone="info" title="Cómo funciona el cambio de ARL">
+            Si el colaborador ya tiene una ARL activa, se cierra en el historial
+            y se crea la nueva. Los soportes anteriores no se borran.
+          </Alert>
+          {companyArl && (
+            <Alert tone="info">
+              ARL de la empresa: <strong>{companyArl.provider_name}</strong>{' '}
+              (contrato {companyArl.contract_number}). Se usa como referencia
+              para la nueva afiliación del trabajador.
+            </Alert>
+          )}
+          <div className="form-grid form-grid--two">
+            <label className="field">
+              <span>Colaborador *</span>
+              <select
+                className="input"
+                value={arlForm.employee_id}
+                onChange={(event) =>
+                  setArlForm({ ...arlForm, employee_id: event.target.value })
+                }
+              >
+                <option value="">Selecciona un colaborador</option>
+                {activeEmployees.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employee.first_name} {employee.last_name ?? ''} ·{' '}
+                    {employee.document_number}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>ARL *</span>
+              <input
+                className="input"
+                list="arl-providers"
+                value={arlForm.entity_name}
+                onChange={(event) =>
+                  setArlForm({ ...arlForm, entity_name: event.target.value })
+                }
+                placeholder="Ej.: ARL Sura"
+              />
+              <datalist id="arl-providers">
+                {companyArl && (
+                  <option value={companyArl.provider_name}>
+                    ARL de la empresa
+                  </option>
+                )}
+                <option value="ARL Sura" />
+                <option value="ARL Positiva" />
+                <option value="ARL Colmena" />
+                <option value="ARL Bolívar" />
+                <option value="AXA Colpatria ARL" />
+                <option value="Seguros del Estado ARL" />
+                <option value="ARL Liberty" />
+                <option value="ARL Mapfre" />
+              </datalist>
+            </label>
+            <label className="field">
+              <span>Número de afiliación</span>
+              <input
+                className="input"
+                value={arlForm.affiliation_number}
+                onChange={(event) =>
+                  setArlForm({
+                    ...arlForm,
+                    affiliation_number: event.target.value,
+                  })
+                }
+              />
+            </label>
+            <label className="field">
+              <span>Inicio de vigencia</span>
+              <input
+                className="input"
+                type="date"
+                value={arlForm.start_date}
+                onChange={(event) =>
+                  setArlForm({ ...arlForm, start_date: event.target.value })
+                }
+              />
+            </label>
+          </div>
+          <label className="field">
+            <span>Soporte PDF de la ARL</span>
+            <input
+              className="input"
+              type="file"
+              accept="application/pdf"
+              onChange={(event) =>
+                setArlFile(event.target.files?.[0] ?? null)
+              }
+            />
+            <span className="field-hint">
+              Opcional. Se guarda como certificado de afiliación del
+              colaborador.
+            </span>
+          </label>
+          <label className="field">
+            <span>Notas del cambio</span>
+            <textarea
+              className="input"
+              rows={3}
+              value={arlForm.notes}
+              onChange={(event) =>
+                setArlForm({ ...arlForm, notes: event.target.value })
+              }
+              placeholder="Ej.: cambio de ARL por renovación de póliza."
+            />
+          </label>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={closeArlAssignment}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="button button--primary"
+              disabled={assigningArl || uploadingCertificate}
+            >
+              {assigningArl || uploadingCertificate
+                ? 'Guardando…'
+                : 'Guardar ARL'}
+            </button>
+          </div>
+        </form>
+      </FullScreenView>
+
+      <FullScreenView
         open={Boolean(editing)}
         title="Editar afiliación"
         eyebrow={
@@ -573,7 +1033,7 @@ export function TenantAffiliationsPage() {
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }

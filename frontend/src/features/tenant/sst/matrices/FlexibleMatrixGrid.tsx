@@ -1,3 +1,4 @@
+import { confirmAction, notifyAction } from '../../../../lib/confirm';
 import {
   memo,
   useCallback,
@@ -28,23 +29,32 @@ const SELECT_TONES: Record<string, string> = {
   Activa: 'ok',
   Evaluado: 'ok',
   Cerrado: 'ok',
+  Cerrada: 'ok',
   Completo: 'ok',
   Norma: 'ok',
+  Resultado: 'ok',
+  Estructura: 'info',
   Sí: 'ok',
   Apto: 'ok',
   Cumple: 'ok',
+  Normal: 'ok',
+  Dispuesta: 'ok',
   Programada: 'warn',
   Reprogramada: 'warn',
   Pendiente: 'warn',
   'Por incluir': 'warn',
   Parcial: 'warn',
   Proceso: 'warn',
+  Especial: 'warn',
   'En ejecución': 'info',
   'En seguimiento': 'info',
   Semiautomático: 'info',
   Automático: 'info',
   Propio: 'info',
+  Recolectada: 'info',
   Cancelada: 'danger',
+  Peligroso: 'danger',
+  Vencida: 'danger',
   'No cumple': 'danger',
   'No apto': 'danger',
   Retirado: 'danger',
@@ -61,12 +71,18 @@ interface FlexibleMatrixGridProps {
   renderRowActions?: (row: SstMatrixRow, rowIndex: number) => ReactNode;
   onUploadAttachment?: (file: File) => Promise<SstMatrixAttachment>;
   attachmentBucket?: StorageBucket;
+  attachmentLabel?: string;
+  attachmentReadOnly?: boolean;
+  getColumnOptions?: (column: SstMatrixColumn) => string[] | undefined;
+  /** En estándares: muestra columnas esenciales y permite ver todas. */
+  compactColumns?: boolean;
 }
 
 interface CellInputProps {
   column: SstMatrixColumn;
   row: SstMatrixRow;
   columns: SstMatrixColumn[];
+  options?: string[];
   disabled: boolean;
   onChange: (value: SstMatrixCell) => void;
 }
@@ -75,6 +91,7 @@ function CellInput({
   column,
   row,
   columns,
+  options,
   disabled,
   onChange,
 }: CellInputProps) {
@@ -106,11 +123,21 @@ function CellInput({
   }
 
   if (column.type === 'select') {
-    const tone = SELECT_TONES[String(value ?? '')] ?? '';
+    const currentValue = value === null ? '' : String(value);
+    const selectOptions = options ?? column.options ?? [];
+    const hasCurrentOption = selectOptions.includes(currentValue);
+    const tone = SELECT_TONES[currentValue] ?? '';
+    const colorClass =
+      column.key === 'bin_color' && currentValue
+        ? ` flex-matrix__input--bin-${currentValue
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()}`
+        : '';
     return (
       <select
-        className={`flex-matrix__input${tone ? ` flex-matrix__input--${tone}` : ''}`}
-        value={value === null ? '' : String(value)}
+        className={`flex-matrix__input${tone ? ` flex-matrix__input--${tone}` : ''}${colorClass}`}
+        value={currentValue}
         disabled={disabled}
         aria-label={column.label}
         onChange={(event) =>
@@ -118,7 +145,10 @@ function CellInput({
         }
       >
         <option value="">—</option>
-        {(column.options ?? []).map((option) => (
+        {currentValue && !hasCurrentOption && (
+          <option value={currentValue}>{currentValue} (actual)</option>
+        )}
+        {selectOptions.map((option) => (
           <option key={option} value={option}>
             {option}
           </option>
@@ -200,9 +230,10 @@ function filterCellText(
 function filterOptions(
   rows: SstMatrixRow[],
   column: SstMatrixColumn,
+  getColumnOptions?: (column: SstMatrixColumn) => string[] | undefined,
 ): string[] {
   if (column.type === 'checkbox') return ['Sí', 'No'];
-  const values = new Set(column.options ?? []);
+  const values = new Set(getColumnOptions?.(column) ?? column.options ?? []);
   for (const row of rows) {
     const value = row.cells[column.key];
     if (value !== null && value !== undefined && value !== '') {
@@ -216,20 +247,20 @@ interface MatrixRowViewProps {
   row: SstMatrixRow;
   rowIndex: number;
   columns: SstMatrixColumn[];
+  visibleColumns: SstMatrixColumn[];
   readOnly: boolean;
   renderRowActions?: (row: SstMatrixRow, rowIndex: number) => ReactNode;
   attachmentBucket: StorageBucket;
+  attachmentReadOnly?: boolean;
   uploading: boolean;
   attachmentError?: string;
+  getColumnOptions?: (column: SstMatrixColumn) => string[] | undefined;
   onUploadAttachment?: (
     row: SstMatrixRow,
     file: File,
   ) => Promise<void>;
-  onRemoveAttachment: (row: SstMatrixRow) => void;  onCellChange: (
-    rowId: string,
-    columnKey: string,
-    value: SstMatrixCell,
-  ) => void;
+  onRemoveAttachment: (row: SstMatrixRow) => void;
+  onCellChange: (rowId: string, columnKey: string, value: SstMatrixCell) => void;
   onRemove: (row: SstMatrixRow) => void;
 }
 
@@ -237,17 +268,24 @@ const MatrixRowView = memo(function MatrixRowView({
   row,
   rowIndex,
   columns,
+  visibleColumns,
   readOnly,
   renderRowActions,
   attachmentBucket,
+  attachmentReadOnly = false,
   uploading,
   attachmentError,
+  getColumnOptions,
   onUploadAttachment,
   onRemoveAttachment,
   onCellChange,
   onRemove,
 }: MatrixRowViewProps) {
   const isExample = row.source_ref?.startsWith('example:') ?? false;
+  // En matrices con PDF automático, las filas que vienen de otra fuente no se
+  // editan aquí: el certificado se carga en Mi capacitación. Las filas manuales
+  // conservan su propio soporte.
+  const attachmentLocked = attachmentReadOnly && Boolean(row.source_ref);
   return (
     <tr
       className={isExample ? 'flex-matrix__row--example' : undefined}
@@ -261,7 +299,7 @@ const MatrixRowView = memo(function MatrixRowView({
           </span>
         )}
       </th>
-      {columns.map((column) => {
+      {visibleColumns.map((column) => {
         const display =
           column.type === 'formula' || column.type === 'checkbox';
         const resolved = display
@@ -272,6 +310,7 @@ const MatrixRowView = memo(function MatrixRowView({
             column={column}
             row={row}
             columns={columns}
+            options={getColumnOptions?.(column)}
             disabled={readOnly}
             onChange={(value) => onCellChange(row.id, column.key, value)}
           />
@@ -305,7 +344,7 @@ const MatrixRowView = memo(function MatrixRowView({
               path={row.attachment.path}
               label="Ver PDF"
             />
-            {!readOnly && (
+            {!readOnly && !attachmentLocked && (
               <button
                 type="button"
                 className="flex-matrix__icon flex-matrix__icon--danger"
@@ -317,7 +356,7 @@ const MatrixRowView = memo(function MatrixRowView({
               </button>
             )}
           </div>
-        ) : readOnly || !onUploadAttachment ? (
+        ) : readOnly || attachmentLocked || !onUploadAttachment ? (
           <span className="table-secondary">—</span>
         ) : (
           <label className="matrix-attachment__upload">
@@ -367,6 +406,10 @@ export function FlexibleMatrixGrid({
   renderRowActions,
   onUploadAttachment,
   attachmentBucket = 'sst-evidence',
+  attachmentLabel = 'PDF actividad',
+  attachmentReadOnly = false,
+  getColumnOptions,
+  compactColumns: compactColumnsEnabled = false,
 }: FlexibleMatrixGridProps) {
   const stateRef = useRef({ columns, rows });
   const [uploadingRowId, setUploadingRowId] = useState<string | null>(null);
@@ -379,8 +422,46 @@ export function FlexibleMatrixGrid({
   const [attachmentFilter, setAttachmentFilter] = useState<
     'all' | 'with' | 'without'
   >('all');
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [showAllColumns, setShowAllColumns] = useState(false);
+
+  const canCompactColumns = compactColumnsEnabled && columns.length >= 12;
+  const essentialColumns = useMemo(() => {
+    if (!canCompactColumns) return columns;
+    const coreKeys = new Set([
+      'formula',
+      'status',
+      'approval_status',
+      'responsible',
+    ]);
+    const keys = new Set<string>();
+    let firstCount = 0;
+    columns.forEach((column) => {
+      if (firstCount < 6) {
+        keys.add(column.key);
+        firstCount += 1;
+      }
+      if (
+        column.required ||
+        column.type === 'formula' ||
+        coreKeys.has(column.key)
+      ) {
+        keys.add(column.key);
+      }
+    });
+    return columns.filter((column) => keys.has(column.key));
+  }, [columns, canCompactColumns]);
+  const compactColumns = canCompactColumns && !showAllColumns;
+  const visibleColumns = compactColumns ? essentialColumns : columns;
+  const hiddenColumnCount = columns.length - visibleColumns.length;
+  const requestAddColumn = () => {
+    if (canCompactColumns) setShowAllColumns(true);
+    onAddColumn();
+  };
 
   const hasFilters =
+    Boolean(globalSearch.trim()) ||
     columns.some((column) => Boolean(columnFilters[column.key]?.trim())) ||
     attachmentFilter !== 'all';
 
@@ -395,11 +476,19 @@ export function FlexibleMatrixGrid({
         )
         .filter(([, value]) => Boolean(value)),
     );
+    const globalTerm = globalSearch.trim().toLowerCase();
     return rows
       .map((row, index) => ({ row, index }))
       .filter(({ row }) => {
         if (attachmentFilter === 'with' && !row.attachment) return false;
         if (attachmentFilter === 'without' && row.attachment) return false;
+        if (globalTerm) {
+          const haystack = columns
+            .map((column) => filterCellText(row, column, columns))
+            .join(' ')
+            .toLowerCase();
+          if (!haystack.includes(globalTerm)) return false;
+        }
         for (const column of columns) {
           const filter = normalizedFilters.get(column.key);
           if (!filter) continue;
@@ -416,11 +505,12 @@ export function FlexibleMatrixGrid({
         }
         return true;
       });
-  }, [attachmentFilter, columnFilters, columns, rows]);
+  }, [attachmentFilter, columnFilters, columns, globalSearch, rows]);
 
   function clearFilters() {
     setColumnFilters({});
     setAttachmentFilter('all');
+    setGlobalSearch('');
   }
 
   useEffect(() => {
@@ -443,8 +533,11 @@ export function FlexibleMatrixGrid({
   );
 
   const removeRow = useCallback(
-    (row: SstMatrixRow) => {
-      if (rowHasData(row) && !window.confirm('¿Eliminar esta fila y sus datos?')) {
+    async (row: SstMatrixRow) => {
+      if (
+        rowHasData(row) &&
+        !(await confirmAction('¿Eliminar esta fila y sus datos?'))
+      ) {
         return;
       }
       const current = stateRef.current;
@@ -482,9 +575,9 @@ export function FlexibleMatrixGrid({
     onChange(reordered, rows);
   }
 
-  function removeColumn(column: SstMatrixColumn) {
+  async function removeColumn(column: SstMatrixColumn) {
     if (columns.length === 1) {
-      window.alert('La matriz debe conservar al menos una columna.');
+      void notifyAction('La matriz debe conservar al menos una columna.');
       return;
     }
     const hasData = rows.some((row) => {
@@ -493,9 +586,9 @@ export function FlexibleMatrixGrid({
     });
     if (
       hasData &&
-      !window.confirm(
+      !(await confirmAction(
         `¿Eliminar la columna "${column.label}" y todos sus datos?`,
-      )
+      ))
     ) {
       return;
     }
@@ -543,18 +636,25 @@ export function FlexibleMatrixGrid({
     [onUploadAttachment, updateAttachment],
   );
 
-  function handleRemoveAttachment(row: SstMatrixRow) {
-    if (!window.confirm('¿Quitar el PDF de esta fila?')) return;
+  async function handleRemoveAttachment(row: SstMatrixRow) {
+    if (!(await confirmAction('¿Quitar el PDF de esta fila?'))) return;
     updateAttachment(row.id, null);
   }
 
   return (
     <div className="flex-matrix">
       <div className="flex-matrix__toolbar">
-        <div>
+        <div className="flex-matrix__toolbar-info">
           <strong>{filteredRows.length}</strong>
           {hasFilters ? ` de ${rows.length}` : ''} filas ·{' '}
-          <strong>{columns.length}</strong> columnas
+          <strong>{visibleColumns.length}</strong>
+          {compactColumns ? ` de ${columns.length}` : ''} columnas
+          {hiddenColumnCount > 0 && (
+            <span className="flex-matrix__hidden-note">
+              {' '}
+              · {hiddenColumnCount} oculta{hiddenColumnCount === 1 ? '' : 's'}
+            </span>
+          )}
           {hasFilters && (
             <button
               type="button"
@@ -565,24 +665,63 @@ export function FlexibleMatrixGrid({
             </button>
           )}
         </div>
-        {!readOnly && (
-          <div className="row-actions">
-            <button
-              type="button"
-              className="button button--ghost button--small"
-              onClick={onAddColumn}
-            >
-              + Columna
-            </button>
-            <button
-              type="button"
-              className="button button--primary button--small"
-              onClick={addRow}
-            >
-              + Fila
-            </button>
-          </div>
-        )}
+        <div className="flex-matrix__toolbar-search">
+          <input
+            className="input flex-matrix__global-search"
+            type="search"
+            placeholder="Buscar en la matriz…"
+            value={globalSearch}
+            aria-label="Buscar en la matriz"
+            onChange={(event) => setGlobalSearch(event.target.value)}
+          />
+        </div>
+        <div className="row-actions">
+          <button
+            type="button"
+            className={`button button--ghost button--small${
+              filtersOpen ? ' button--primary' : ''
+            }`}
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((current) => !current)}
+          >
+            {filtersOpen ? 'Ocultar filtros' : 'Filtrar'}
+          </button>
+          {!readOnly && (
+            <>
+              {canCompactColumns && (
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  aria-pressed={showAllColumns}
+                  onClick={() => setShowAllColumns((current) => !current)}
+                  title={
+                    showAllColumns
+                      ? 'Mostrar solo las columnas esenciales'
+                      : 'Mostrar todas las columnas de la matriz'
+                  }
+                >
+                  {showAllColumns
+                    ? `Ver esenciales (${essentialColumns.length})`
+                    : `Ver todas (${columns.length})`}
+                </button>
+              )}
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={requestAddColumn}
+              >
+                + Columna
+              </button>
+              <button
+                type="button"
+                className="button button--primary button--small"
+                onClick={addRow}
+              >
+                + Fila
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="flex-matrix__scroll">
@@ -592,7 +731,7 @@ export function FlexibleMatrixGrid({
               <th className="flex-matrix__index" scope="col">
                 #
               </th>
-              {columns.map((column, index) => (
+              {visibleColumns.map((column, index) => (
                 <th
                   key={column.key}
                   scope="col"
@@ -652,7 +791,7 @@ export function FlexibleMatrixGrid({
                 </th>
               ))}
               <th className="flex-matrix__attachment" scope="col">
-                PDF actividad
+                {attachmentLabel}
               </th>
               {!readOnly && (
                 <th className="flex-matrix__row-actions" scope="col">
@@ -661,13 +800,14 @@ export function FlexibleMatrixGrid({
                     className="flex-matrix__icon"
                     title="Agregar columna"
                     aria-label="Agregar columna"
-                    onClick={onAddColumn}
+                    onClick={requestAddColumn}
                   >
                     +
                   </button>
                 </th>
               )}
             </tr>
+            {filtersOpen && (
             <tr className="flex-matrix__filters">
               <th className="flex-matrix__index" scope="col">
                 {hasFilters ? (
@@ -684,7 +824,7 @@ export function FlexibleMatrixGrid({
                   <span className="flex-matrix__filter-label">Filtrar</span>
                 )}
               </th>
-              {columns.map((column) => (
+              {visibleColumns.map((column) => (
                 <th key={`filter-${column.key}`} scope="col">
                   {column.type === 'select' || column.type === 'checkbox' ? (
                     <select
@@ -699,7 +839,7 @@ export function FlexibleMatrixGrid({
                       }
                     >
                       <option value="">Todos</option>
-                      {filterOptions(rows, column).map((option) => (
+                      {filterOptions(rows, column, getColumnOptions).map((option) => (
                         <option key={option} value={option}>
                           {option}
                         </option>
@@ -742,13 +882,14 @@ export function FlexibleMatrixGrid({
                 <th className="flex-matrix__row-actions" scope="col" />
               )}
             </tr>
+            )}
           </thead>
           <tbody>
             {rows.length === 0 && (
               <tr>
                 <td
                   className="flex-matrix__empty"
-                  colSpan={columns.length + (readOnly ? 2 : 3)}
+                  colSpan={visibleColumns.length + (readOnly ? 2 : 3)}
                 >
                   {readOnly
                     ? 'La matriz no tiene filas.'
@@ -760,7 +901,7 @@ export function FlexibleMatrixGrid({
               <tr>
                 <td
                   className="flex-matrix__empty"
-                  colSpan={columns.length + (readOnly ? 2 : 3)}
+                  colSpan={visibleColumns.length + (readOnly ? 2 : 3)}
                 >
                   No hay filas que coincidan con los filtros.
                   <button
@@ -779,9 +920,12 @@ export function FlexibleMatrixGrid({
                 row={row}
                 rowIndex={index}
                 columns={columns}
+                visibleColumns={visibleColumns}
                 readOnly={readOnly}
                 renderRowActions={renderRowActions}
                 attachmentBucket={attachmentBucket}
+                attachmentReadOnly={attachmentReadOnly}
+                getColumnOptions={getColumnOptions}
                 uploading={uploadingRowId === row.id}
                 attachmentError={attachmentErrors[row.id]}
                 onUploadAttachment={

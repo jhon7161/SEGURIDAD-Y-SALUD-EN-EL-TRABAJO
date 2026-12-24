@@ -1,3 +1,4 @@
+import { confirmAction } from '../../../lib/confirm';
 import { useMemo } from 'react';
 import type { SstMatrixRow } from '../../api/tenantApi';
 import { newMatrixRowId } from './matrices/matrixUtils';
@@ -75,12 +76,12 @@ export function StandardExampleManager({
     );
   }
 
-  function removeExamples() {
+  async function removeExamples() {
     if (!canEdit || exampleRowCount === 0) return;
     if (
-      !window.confirm(
+      !(await confirmAction(
         `¿Quitar ${exampleRowCount} fila(s) de ejemplo? Las filas propias y la información existente no se eliminan.`,
-      )
+      ))
     ) {
       return;
     }
@@ -93,33 +94,28 @@ export function StandardExampleManager({
   if (!canEdit) return null;
 
   return (
-    <section className="example-manager" aria-label="Ejemplos de la matriz">
-      <div className="example-manager__head">
-        <div className="example-manager__copy">
-          <strong>Ejemplos de la matriz</strong>
-          <p className="table-secondary">
-            Agrega un ejemplo de apoyo a la matriz sin sobrescribir lo que ya
-            existe. Si no lo necesitas, quítalo con “Quitar ejemplos”.
-          </p>
-        </div>
-        <div className="example-manager__actions">
+    <section
+      className="example-manager example-manager--compact"
+      aria-label="Ejemplos de la matriz"
+    >
+      <span className="example-manager__label">Ejemplos</span>
+      <div className="example-manager__actions">
+        <button
+          type="button"
+          className="button button--ghost button--small"
+          onClick={addExample}
+        >
+          Agregar ejemplo
+        </button>
+        {exampleRowCount > 0 && (
           <button
             type="button"
-            className="button button--primary button--small"
-            onClick={addExample}
+            className="button button--ghost button--small"
+            onClick={removeExamples}
           >
-            Agregar ejemplo
+            Quitar ejemplos
           </button>
-          {exampleRowCount > 0 && (
-            <button
-              type="button"
-              className="button button--ghost button--small"
-              onClick={removeExamples}
-            >
-              Quitar ejemplos
-            </button>
-          )}
-        </div>
+        )}
       </div>
     </section>
   );

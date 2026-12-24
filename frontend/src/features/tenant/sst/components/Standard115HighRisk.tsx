@@ -1,20 +1,33 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
-import { Modal } from '../../../../components/Modal';
+import { FullScreenView } from '../../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../../lib/api';
 import { OpenFileButton } from '../../OpenFileButton';
 import {
   useCreateSstStandardEvidenceMutation,
   useGetEmployeesQuery,
+  useGetHygieneAlertsQuery,
+  useGetHygieneDosimetryQuery,
+  useGetHygieneMeasurementsQuery,
   useGetSstCriticalActivitiesQuery,
   useGetSstHighRiskCandidatesQuery,
-  type SstHighRiskCandidate,
+  type DosimetryRecord,
+  type HygieneAlert,
+  type HygieneMeasurement,
+  type SstHighRiskWorker,
 } from '../../../api/tenantApi';
+import {
+  ALERT_STATUS_LABELS,
+  FACTOR_LABELS,
+  MONTHS,
+  SEVERITY_LABELS,
+} from '../../hygiene/utils';
 import {
   employeeOptionFromTenant,
   type EmployeeOption,
 } from '../EmployeeSearchPicker';
+import { StandardRecordMeta } from '../StandardRecordMeta';
 import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import {
@@ -46,12 +59,15 @@ interface RiskWorker {
   employee_name: string;
   document_number: string;
   position_name: string;
+  area_id: string;
   area_name: string;
   critical_activity_code: string;
   critical_activity_name: string;
   risk_level: string;
   start_date: string;
   end_date: string;
+  closure_reason: string;
+  closure_notes: string;
   pension_scheme: string;
   pension_entity: string;
   pension_evidence_path: string;
@@ -77,8 +93,50 @@ const PENSION_SCHEMES = [
   'No aplica',
 ];
 
+const DOSIMETRY_RESULT_LABELS: Record<string, string> = {
+  compliant: 'Dentro de límites',
+  warning: 'Alerta preventiva',
+  exceeded: 'Fuera de límite',
+};
+
 function uid(): string {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function readApiWorkers(
+  workers: SstHighRiskWorker[] | null | undefined,
+): RiskWorker[] {
+  return (workers ?? []).map((worker) => ({
+    id: worker.id,
+    employee_id: worker.employee_id,
+    employee_name: worker.employee_name,
+    document_number: worker.document_number ?? '',
+    position_name: worker.position_name ?? '',
+    area_id: worker.area_id ?? '',
+    area_name: worker.area_name ?? '',
+    critical_activity_code: worker.critical_activity_code,
+    critical_activity_name: worker.critical_activity_name,
+    risk_level: worker.risk_level,
+    start_date: worker.start_date,
+    end_date: worker.end_date ?? '',
+    closure_reason: worker.closure_reason ?? '',
+    closure_notes: worker.closure_notes ?? '',
+    pension_scheme: worker.pension_scheme ?? '',
+    pension_entity: worker.pension_entity ?? '',
+    pension_evidence_path: worker.pension_evidence_path ?? '',
+    notes: worker.notes ?? '',
+    measurements: worker.measurements.map((measurement) => ({
+      id: measurement.id,
+      type: measurement.type,
+      date: measurement.date,
+      next_date: measurement.next_date ?? '',
+      provider: measurement.provider ?? '',
+      result: measurement.result ?? '',
+      concept: measurement.concept ?? '',
+      notes: measurement.notes ?? '',
+      evidence_path: measurement.evidence_path ?? '',
+    })),
+  }));
 }
 
 function readWorkers(payload: Record<string, unknown>): RiskWorker[] {
@@ -89,12 +147,15 @@ function readWorkers(payload: Record<string, unknown>): RiskWorker[] {
       employee_name: textValue(worker.employee_name),
       document_number: textValue(worker.document_number),
       position_name: textValue(worker.position_name),
+      area_id: textValue(worker.area_id),
       area_name: textValue(worker.area_name),
       critical_activity_code: textValue(worker.critical_activity_code),
       critical_activity_name: textValue(worker.critical_activity_name),
       risk_level: textValue(worker.risk_level) || 'IV',
       start_date: textValue(worker.start_date),
       end_date: textValue(worker.end_date),
+      closure_reason: textValue(worker.closure_reason),
+      closure_notes: textValue(worker.closure_notes),
       pension_scheme: textValue(worker.pension_scheme),
       pension_entity: textValue(worker.pension_entity),
       pension_evidence_path: textValue(worker.pension_evidence_path),
@@ -144,22 +205,39 @@ export function Standard115HighRisk({
       { skip: workerSearchTerm.length < 2 },
     );
   const { data: activitiesData } = useGetSstCriticalActivitiesQuery();
-  const {
-    data: highRiskCandidatesData,
-    refetch: refetchHighRiskCandidates,
-  } = useGetSstHighRiskCandidatesQuery();
+  const { data: highRiskCandidatesData } = useGetSstHighRiskCandidatesQuery();
+  const { data: dosimetryData } = useGetHygieneDosimetryQuery({
+    year: workspace.year,
+  });
+  const { data: hygieneAlertsData } = useGetHygieneAlertsQuery();
+  const { data: hygieneMeasurementsData } = useGetHygieneMeasurementsQuery({
+    year: workspace.year,
+  });
   const [createEvidence, createEvidenceState] =
     useCreateSstStandardEvidenceMutation();
   const { uploadPdf } = useStandardEvidenceUpload();
-  const [workers, setWorkers] = useState<RiskWorker[]>(() =>
-    readWorkers(payload),
-  );
+  const [workers, setWorkers] = useState<RiskWorker[]>(() => {
+    const fromPayload = readWorkers(payload);
+    return fromPayload.length > 0 || payload.workers_initialized === true
+      ? fromPayload
+      : readApiWorkers(workspace.high_risk_workers);
+  });
   const [responsibleName, setResponsibleName] = useState(() =>
     textValue(payload.responsible_name),
   );
   const [search, setSearch] = useState('');
   const [riskFilter, setRiskFilter] = useState('');
   const [activityFilter, setActivityFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'active' | 'closed' | 'all'>(
+    'active',
+  );
+  const [expandedWorkerId, setExpandedWorkerId] = useState<string | null>(null);
+  const [closing, setClosing] = useState<{
+    workerId: string;
+    reason: string;
+    date: string;
+    notes: string;
+  } | null>(null);
   const [configuring, setConfiguring] = useState<{
     employee: EmployeeOption;
     workerId: string | null;
@@ -181,7 +259,10 @@ export function Standard115HighRisk({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const autoAdded = useRef(false);
+  const [showCandidatesModal, setShowCandidatesModal] = useState(false);
+  const [selectedCandidates, setSelectedCandidates] = useState<Set<string>>(
+    new Set(),
+  );
   const canEdit = canManage && workspace.can_edit;
 
   const catalog = activitiesData?.catalog ?? [];
@@ -199,29 +280,21 @@ export function Standard115HighRisk({
         }));
 
   useEffect(() => {
-    setWorkers(readWorkers(payload));
+    const fromPayload = readWorkers(payload);
+    setWorkers(
+      fromPayload.length > 0 || payload.workers_initialized === true
+        ? fromPayload
+        : readApiWorkers(workspace.high_risk_workers),
+    );
     setResponsibleName(textValue(payload.responsible_name));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspace.record?.updated_at]);
 
-  useEffect(() => {
-    if (autoAdded.current || !canEdit || !highRiskCandidatesData) return;
-    autoAdded.current = true;
-    const additions = buildAutomaticWorkers(
-      highRiskCandidatesData.items ?? [],
-      workers,
-    );
-    if (additions.length === 0) return;
-    setWorkers((current) => [...current, ...additions]);
-    setNotice(
-      `Se agregaron automáticamente ${additions.length} trabajador(es) de alto riesgo desde la actividad, el riesgo y la matriz GTC 45. Revisa y guarda el avance.`,
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canEdit, highRiskCandidatesData, workers]);
-
   const filteredWorkers = useMemo(() => {
     const term = search.trim().toLowerCase();
     return workers.filter((worker) => {
+      if (statusFilter === 'active' && worker.end_date) return false;
+      if (statusFilter === 'closed' && !worker.end_date) return false;
       if (riskFilter && worker.risk_level !== riskFilter) return false;
       if (
         activityFilter &&
@@ -236,9 +309,10 @@ export function Standard115HighRisk({
         worker.critical_activity_name.toLowerCase().includes(term)
       );
     });
-  }, [workers, search, riskFilter, activityFilter]);
+  }, [workers, search, riskFilter, activityFilter, statusFilter]);
 
   const activeWorkers = workers.filter((worker) => !worker.end_date);
+  const closedWorkers = workers.filter((worker) => worker.end_date);
   const withMeasurements = activeWorkers.filter(
     (worker) => worker.measurements.length > 0,
   );
@@ -259,10 +333,57 @@ export function Standard115HighRisk({
         isDateSoon(measurement.next_date),
     ),
   );
+  const dosimetryByEmployee = useMemo(() => {
+    const map = new Map<string, DosimetryRecord>();
+    for (const record of dosimetryData?.items ?? []) {
+      if (!map.has(record.employee_id)) map.set(record.employee_id, record);
+    }
+    return map;
+  }, [dosimetryData]);
+  const dosimetryById = useMemo(() => {
+    const map = new Map<string, DosimetryRecord>();
+    for (const record of dosimetryData?.items ?? []) {
+      map.set(record.id, record);
+    }
+    return map;
+  }, [dosimetryData]);
+  const measurementById = useMemo(() => {
+    const map = new Map<string, HygieneMeasurement>();
+    for (const record of hygieneMeasurementsData?.items ?? []) {
+      map.set(record.id, record);
+    }
+    return map;
+  }, [hygieneMeasurementsData]);
+  const activeHygieneAlerts = useMemo(
+    () =>
+      (hygieneAlertsData?.items ?? []).filter(
+        (alert) => alert.status !== 'closed',
+      ),
+    [hygieneAlertsData],
+  );
+  const criticalHygieneAlerts = activeHygieneAlerts.filter(
+    (alert) => alert.severity === 'critical',
+  );
+  const radiationWorkers = activeWorkers.filter(
+    (worker) => worker.critical_activity_code === 'IONIZING_RADIATION',
+  );
+  const missingDosimetry = radiationWorkers.filter(
+    (worker) => !dosimetryByEmployee.has(worker.employee_id),
+  );
+  const highRiskEmployeeIds = new Set(
+    activeWorkers.map((worker) => worker.employee_id),
+  );
+  const dosimetryAlerts = [...dosimetryByEmployee.entries()]
+    .filter(
+      ([employeeId, record]) =>
+        highRiskEmployeeIds.has(employeeId) && record.result !== 'compliant',
+    )
+    .map(([, record]) => record);
   const complete =
     activeWorkers.length > 0 &&
     withMeasurements.length === activeWorkers.length &&
-    withPension.length > 0;
+    withPension.length > 0 &&
+    missingDosimetry.length === 0;
 
   const configuredEmployeeIds = new Set(
     activeWorkers.map((worker) => worker.employee_id),
@@ -286,60 +407,145 @@ export function Standard115HighRisk({
     );
   }
 
-  function buildAutomaticWorkers(
-    candidates: SstHighRiskCandidate[],
-    currentWorkers: RiskWorker[],
-  ): RiskWorker[] {
-    const existing = new Set(
-      currentWorkers.map(
-        (worker) =>
-          `${worker.employee_id}|${worker.critical_activity_code}`,
-      ),
-    );
-    return candidates
-      .filter(
-        (candidate) =>
-          !existing.has(
-            `${candidate.employee_id}|${candidate.critical_activity_code}`,
-          ),
-      )
-      .map((candidate) => ({
-        id: uid(),
-        employee_id: candidate.employee_id,
-        employee_name: candidate.employee_name,
-        document_number: candidate.document_number,
-        position_name: candidate.position_name ?? '',
-        area_name: candidate.area_name ?? '',
-        critical_activity_code: candidate.critical_activity_code,
-        critical_activity_name: candidate.critical_activity_name,
-        risk_level: candidate.risk_level,
-        start_date: todayIso(),
-        end_date: '',
-        pension_scheme: 'Pendiente de trámite',
-        pension_entity: '',
-        pension_evidence_path: '',
-        notes: `Generado automáticamente desde la matriz de riesgos (${candidate.hazard_name}).`,
-        measurements: [],
-      }));
+  function workerHygieneAlerts(worker: RiskWorker): HygieneAlert[] {
+    return activeHygieneAlerts.filter((alert) => {
+      if (alert.employee_id) return alert.employee_id === worker.employee_id;
+      if (worker.area_id && alert.area_id) {
+        return alert.area_id === worker.area_id;
+      }
+      return Boolean(
+        worker.area_name &&
+          alert.area_name &&
+          alert.area_name === worker.area_name,
+      );
+    });
   }
 
-  async function addAutomaticFromRisks() {
+  function alertPeriodLabel(alert: HygieneAlert): string {
+    const dosimetry = dosimetryById.get(alert.source_id);
+    if (dosimetry) {
+      return `${MONTHS[dosimetry.month - 1] ?? dosimetry.month} ${dosimetry.year}`;
+    }
+    const measurement = measurementById.get(alert.source_id);
+    if (measurement) {
+      const [year, month] = measurement.measured_at
+        .slice(0, 10)
+        .split('-')
+        .map(Number);
+      if (year && month) {
+        return `${MONTHS[month - 1] ?? month} ${year}`;
+      }
+    }
+    return formatDate(alert.created_at);
+  }
+
+  function alertValueLabel(alert: HygieneAlert): string {
+    const dosimetry = dosimetryById.get(alert.source_id);
+    if (dosimetry) {
+      return `${dosimetry.dose_msv} mSv · acumulado ${dosimetry.annual_accumulated_msv} mSv`;
+    }
+    const measurement = measurementById.get(alert.source_id);
+    if (measurement) {
+      return `${measurement.value} ${measurement.unit}`;
+    }
+    if (alert.measured_value !== null) {
+      return `${alert.measured_value}${
+        alert.limit_value !== null ? ` / límite ${alert.limit_value}` : ''
+      }`;
+    }
+    return '—';
+  }
+
+  // Activities with legal right to special pension (according to Colombian law)
+  const specialPensionActivities = [
+    'minería subterránea',
+    'altas temperaturas',
+    'radiaciones ionizantes',
+    'sustancias cancerígenas',
+    'control de tránsito aéreo',
+    'extinción de incendios',
+    'custodia penitenciaria',
+    'INPEC',
+  ];
+  
+  // Derive hazard areas and Risk 5 candidates for manual selection
+  const hazardRisks = specialPensionActivities;
+  const candidatesData = highRiskCandidatesData?.items ?? [];
+  const configuredCandidateIds = new Set(
+    workers.map((w) => `${w.employee_id}|${w.critical_activity_code}`),
+  );
+  
+  const availableCandidates = candidatesData.filter(
+    (candidate) =>
+      !configuredCandidateIds.has(
+        `${candidate.employee_id}|${candidate.critical_activity_code}`,
+      ),
+  );
+
+  const risk5Candidates = availableCandidates.filter(
+    (candidate) => candidate.risk_level === 'V',
+  );
+
+  const uniqueAreas = Array.from(
+    new Map(
+      availableCandidates
+        .filter((c) => hazardRisks.some((h) => c.hazard_name?.toLowerCase().includes(h)))
+        .map((c) => [c.area_name, c]),
+    ).values(),
+  ).sort((a, b) => (a.area_name ?? '').localeCompare(b.area_name ?? ''));
+
+  function toggleCandidateSelection(candidateId: string) {
+    setSelectedCandidates((current) => {
+      const next = new Set(current);
+      if (next.has(candidateId)) {
+        next.delete(candidateId);
+      } else {
+        next.add(candidateId);
+      }
+      return next;
+    });
+  }
+
+  function addSelectedCandidates() {
     setError(null);
     setNotice(null);
-    const result = await refetchHighRiskCandidates();
-    const additions = buildAutomaticWorkers(
-      result.data?.items ?? highRiskCandidatesData?.items ?? [],
-      workers,
+    
+    const toAdd = availableCandidates.filter((c) =>
+      selectedCandidates.has(`${c.employee_id}|${c.critical_activity_code}`),
     );
-    if (additions.length === 0) {
-      setNotice(
-        'No hay trabajadores nuevos de alto riesgo según la matriz GTC 45.',
-      );
+
+    if (toAdd.length === 0) {
+      setNotice('Selecciona al menos un trabajador para agregar.');
       return;
     }
-    setWorkers((current) => [...current, ...additions]);
+
+    const newWorkers = toAdd.map((candidate) => ({
+      id: uid(),
+      employee_id: candidate.employee_id,
+      employee_name: candidate.employee_name,
+      document_number: candidate.document_number,
+      position_name: candidate.position_name ?? '',
+      area_id: candidate.area_id ?? '',
+      area_name: candidate.area_name ?? '',
+      critical_activity_code: candidate.critical_activity_code,
+      critical_activity_name: candidate.critical_activity_name,
+      risk_level: candidate.risk_level,
+      start_date: todayIso(),
+      end_date: '',
+      closure_reason: '',
+      closure_notes: '',
+      pension_scheme: 'Pendiente de trámite',
+      pension_entity: '',
+      pension_evidence_path: '',
+      notes: `Agregado manualmente desde ${candidate.hazard_name ?? 'matriz de riesgos'}.`,
+      measurements: [] as Measurement[],
+    }));
+
+    setWorkers((current) => [...current, ...newWorkers]);
+    setSelectedCandidates(new Set());
+    setShowCandidatesModal(false);
     setNotice(
-      `Se agregaron ${additions.length} trabajador(es) desde la matriz de riesgos. Completa pensión y mediciones.`,
+      `Se agregaron ${newWorkers.length} trabajador(es) de alto riesgo. Completa pensión y mediciones.`,
     );
   }
 
@@ -350,7 +556,7 @@ export function Standard115HighRisk({
       document_number: worker.document_number,
       position_id: null,
       position_name: worker.position_name,
-      area_id: null,
+      area_id: worker.area_id,
       area_name: worker.area_name,
       site_name: null,
     };
@@ -420,13 +626,16 @@ export function Standard115HighRisk({
         employee_name: employee.full_name,
         document_number: employee.document_number,
         position_name: employee.position_name ?? '',
+        area_id: employee.area_id ?? '',
         area_name: employee.area_name ?? '',
         critical_activity_code: configDraft.critical_activity_code,
         critical_activity_name:
           activity?.name ?? configDraft.critical_activity_code,
         risk_level: configDraft.risk_level,
         start_date: configDraft.start_date,
-        end_date: '',
+        end_date: configuringWorker?.end_date ?? '',
+        closure_reason: configuringWorker?.closure_reason ?? '',
+        closure_notes: configuringWorker?.closure_notes ?? '',
         pension_scheme: configDraft.pension_scheme,
         pension_entity: configDraft.pension_entity,
         pension_evidence_path: pensionEvidencePath,
@@ -510,13 +719,60 @@ export function Standard115HighRisk({
     }
   }
 
-  function closeExposure(workerId: string) {
+  function openCloseExposure(workerId: string) {
+    setClosing({
+      workerId,
+      reason: 'Renuncia',
+      date: todayIso(),
+      notes: '',
+    });
+  }
+
+  function confirmCloseExposure() {
+    if (!closing) return;
+    if (!closing.reason || !closing.date) {
+      setError('Indica el motivo y la fecha de cierre de la exposición.');
+      return;
+    }
+    if (closing.reason === 'Otra causa' && !closing.notes.trim()) {
+      setError('Describe la otra causa del cierre de la exposición.');
+      return;
+    }
+    setWorkers((current) =>
+      current.map((worker) =>
+        worker.id === closing.workerId
+          ? {
+              ...worker,
+              end_date: closing.date,
+              closure_reason: closing.reason,
+              closure_notes: closing.notes.trim(),
+            }
+          : worker,
+      ),
+    );
+    setClosing(null);
+    setExpandedWorkerId(closing.workerId);
+    setNotice(
+      'Exposición cerrada. El trabajador queda en la lista de cerrados y conserva su historial. Guarda los cambios para confirmar.',
+    );
+  }
+
+  function reopenExposure(workerId: string) {
     setWorkers((current) =>
       current.map((worker) =>
         worker.id === workerId
-          ? { ...worker, end_date: todayIso() }
+          ? {
+              ...worker,
+              end_date: '',
+              closure_reason: '',
+              closure_notes: '',
+            }
           : worker,
       ),
+    );
+    setExpandedWorkerId(workerId);
+    setNotice(
+      'Exposición reabierta. El trabajador vuelve a la lista de activos. Guarda los cambios para confirmar.',
     );
   }
 
@@ -525,7 +781,7 @@ export function Standard115HighRisk({
     setNotice(null);
     if (status === 'complete' && !complete) {
       setError(
-        'Para completar el estándar registra trabajadores activos, pensión especial y al menos una medición por trabajador.',
+        'Para completar el estándar registra trabajadores activos, pensión especial, al menos una medición por trabajador y dosimetría del año para quienes están expuestos a radiaciones ionizantes.',
       );
       return;
     }
@@ -536,9 +792,10 @@ export function Standard115HighRisk({
           ...payload,
           responsible_name: responsibleName.trim(),
           workers,
+          workers_initialized: true,
         },
         status,
-        summary: `${activeWorkers.length} trabajador(es) de alto riesgo; ${withMeasurements.length} con mediciones; ${withPension.length} con pensión especial.`,
+        summary: `${activeWorkers.length} trabajador(es) de alto riesgo; ${withMeasurements.length} con mediciones; ${withPension.length} con pensión especial; ${radiationWorkers.length - missingDosimetry.length}/${radiationWorkers.length} con dosimetría.`,
       });
       setNotice(
         status === 'complete'
@@ -585,6 +842,13 @@ export function Standard115HighRisk({
 
   return (
     <>
+      <StandardRecordMeta
+        form={formHook}
+        canEdit={canEdit}
+        showSummary={false}
+        showResponsible={false}
+      />
+
       <section className="form-section standard-panel" aria-labelledby="standard-115-title">
         <div className="form-section-heading">
           <h3 id="standard-115-title">
@@ -649,7 +913,44 @@ export function Standard115HighRisk({
             <span className="stat-label">Mediciones vencidas</span>
             <strong>{expiredMeasurements.length}</strong>
           </div>
+          {radiationWorkers.length > 0 && (
+            <div>
+              <span className="stat-label">Dosimetría del año</span>
+              <strong>
+                {radiationWorkers.length - missingDosimetry.length}/
+                {radiationWorkers.length}
+              </strong>
+            </div>
+          )}
+          {closedWorkers.length > 0 && (
+            <div>
+              <span className="stat-label">Exposiciones cerradas</span>
+              <strong>{closedWorkers.length}</strong>
+            </div>
+          )}
+          {activeHygieneAlerts.length > 0 && (
+            <div>
+              <span className="stat-label">Alertas de higiene</span>
+              <strong>{activeHygieneAlerts.length}</strong>
+              <span className="table-secondary">
+                {criticalHygieneAlerts.length} crítica(s)
+              </span>
+            </div>
+          )}
         </div>
+
+        {(missingDosimetry.length > 0 || dosimetryAlerts.length > 0) && (
+          <Alert
+            tone={dosimetryAlerts.length > 0 ? 'error' : 'warning'}
+            title="Dosimetría pendiente o en alerta"
+          >
+            {missingDosimetry.length > 0 &&
+              `${missingDosimetry.length} trabajador(es) expuestos a radiaciones no tienen dosimetría registrada en Higiene. `}
+            {dosimetryAlerts.length > 0 &&
+              `${dosimetryAlerts.length} registro(s) de dosimetría están en alerta o fuera del límite. `}
+            <Link to="/app/sst/riesgos?seccion=higiene">Abrir Higiene → Dosimetría</Link>.
+          </Alert>
+        )}
 
         {(expiredMeasurements.length > 0 || soonMeasurements.length > 0) && (
           <Alert
@@ -666,11 +967,96 @@ export function Standard115HighRisk({
           </Alert>
         )}
 
+        {activeHygieneAlerts.length > 0 && (
+          <Alert
+            tone={criticalHygieneAlerts.length > 0 ? 'error' : 'warning'}
+            title="Alertas de higiene del periodo"
+          >
+            {activeHygieneAlerts.length} alerta(s) abierta(s) o atendida(s);{' '}
+            {criticalHygieneAlerts.length} son críticas. Se cruzan con cada
+            trabajador cuando coinciden el empleado o su área, y conservan el
+            registro mensual que las originó.{' '}
+            <Link to="/app/sst/riesgos?seccion=higiene&tab=alertas">
+              Abrir Higiene → Alertas
+            </Link>
+            .
+          </Alert>
+        )}
+
+        {activeHygieneAlerts.length > 0 && (
+          <div className="standard-hygiene-alerts">
+            <h5>Alertas de higiene y registro mensual</h5>
+            <div className="table-wrap" tabIndex={0}>
+              <table className="data-table data-table--wide">
+                <thead>
+                  <tr>
+                    <th>Trabajador / área</th>
+                    <th>Factor</th>
+                    <th>Alerta</th>
+                    <th>Registro mensual</th>
+                    <th>Valor medido</th>
+                    <th>Severidad</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeHygieneAlerts.map((alert) => (
+                    <tr key={alert.id}>
+                      <td>
+                        <strong>
+                          {alert.employee_name ??
+                            alert.area_name ??
+                            'Sin asignar'}
+                        </strong>
+                        <div className="table-secondary">
+                          {alert.area_name ?? 'Sin área'}
+                          {alert.site_name ? ` · ${alert.site_name}` : ''}
+                        </div>
+                      </td>
+                      <td>{FACTOR_LABELS[alert.factor] ?? alert.factor}</td>
+                      <td>
+                        <strong>{alert.title}</strong>
+                        <div className="table-secondary">{alert.protocol}</div>
+                      </td>
+                      <td>{alertPeriodLabel(alert)}</td>
+                      <td>{alertValueLabel(alert)}</td>
+                      <td>
+                        <span
+                          className={
+                            alert.severity === 'critical'
+                              ? 'badge badge--self-non-compliant'
+                              : 'badge badge--self-partial'
+                          }
+                        >
+                          {SEVERITY_LABELS[alert.severity] ?? alert.severity}
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={
+                            alert.status === 'open'
+                              ? 'badge badge--self-non-compliant'
+                              : alert.status === 'acknowledged'
+                                ? 'badge badge--self-partial'
+                                : 'badge badge--self-compliant'
+                          }
+                        >
+                          {ALERT_STATUS_LABELS[alert.status] ?? alert.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {registered.length === 0 && (
           <Alert tone="info">
             No hay actividades críticas registradas para la empresa. Puedes
             seleccionarlas del catálogo o configurarlas en{' '}
-            <Link to="/app/sst/direccion/actividad-economica">actividad económica</Link>.
+            <Link to="/app/sst/direccion?seccion=actividad-economica">actividad económica</Link>.
           </Alert>
         )}
 
@@ -683,6 +1069,20 @@ export function Standard115HighRisk({
             placeholder="Buscar trabajador, documento o actividad"
             aria-label="Buscar trabajador de alto riesgo"
           />
+          <select
+            className="input input--compact"
+            value={statusFilter}
+            onChange={(event) =>
+              setStatusFilter(
+                event.target.value as 'active' | 'closed' | 'all',
+              )
+            }
+            aria-label="Filtrar por estado de exposición"
+          >
+            <option value="active">Exposición activa</option>
+            <option value="closed">Exposición cerrada</option>
+            <option value="all">Todos</option>
+          </select>
           <select
             className="input input--compact"
             value={riskFilter}
@@ -713,9 +1113,30 @@ export function Standard115HighRisk({
             <button
               type="button"
               className="button button--ghost button--small"
-              onClick={() => void addAutomaticFromRisks()}
+              onClick={() => setShowCandidatesModal(true)}
             >
-              Agregar automáticamente desde riesgos
+              Seleccionar trabajadores de alto riesgo
+            </button>
+          </div>
+        )}
+
+        {closedWorkers.length > 0 && (
+          <div
+            className="row-actions"
+            style={{ justifyContent: 'flex-start', marginTop: 8 }}
+          >
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() =>
+                setStatusFilter(
+                  statusFilter === 'closed' ? 'active' : 'closed',
+                )
+              }
+            >
+              {statusFilter === 'closed'
+                ? 'Volver a exposiciones activas'
+                : `Ver histórico de exposiciones cerradas (${closedWorkers.length})`}
             </button>
           </div>
         )}
@@ -787,10 +1208,15 @@ export function Standard115HighRisk({
 
         {filteredWorkers.length === 0 ? (
           <div className="empty-state empty-state--compact">
-            <h3>Sin trabajadores de alto riesgo</h3>
+            <h3>
+              {statusFilter === 'closed'
+                ? 'Sin exposiciones cerradas'
+                : 'Sin trabajadores de alto riesgo'}
+            </h3>
             <p>
-              Registra los trabajadores expuestos a riesgo IV–V o a actividades
-              críticas.
+              {statusFilter === 'closed'
+                ? 'Los trabajadores que cierren su exposición por renuncia, cambio de área o terminación aparecerán aquí.'
+                : 'Registra los trabajadores expuestos a riesgo IV–V o a actividades críticas.'}
             </p>
           </div>
         ) : (
@@ -804,6 +1230,8 @@ export function Standard115HighRisk({
                   !isDateExpired(measurement.next_date) &&
                   isDateSoon(measurement.next_date),
               );
+              const dosimetry = dosimetryByEmployee.get(worker.employee_id);
+              const workerAlerts = workerHygieneAlerts(worker);
               return (
                 <article
                   key={worker.id}
@@ -811,11 +1239,56 @@ export function Standard115HighRisk({
                 >
                   <div className="standard-risk-card__top">
                     <div>
-                      <h4>{worker.employee_name}</h4>
+                      <h4>
+                        {worker.end_date ? (
+                          <button
+                            type="button"
+                            className="link-button standard-risk-card__name"
+                            onClick={() =>
+                              setExpandedWorkerId(
+                                expandedWorkerId === worker.id
+                                  ? null
+                                  : worker.id,
+                              )
+                            }
+                          >
+                            {worker.employee_name}
+                          </button>
+                        ) : (
+                          worker.employee_name
+                        )}
+                      </h4>
                       <p className="table-secondary">
                         {worker.document_number} · {worker.position_name || 'Sin cargo'} ·{' '}
                         {worker.area_name || 'Sin área'}
                       </p>
+                      {worker.end_date && (
+                        <p className="table-secondary">
+                          Cerrada el {formatDate(worker.end_date)}
+                          {worker.closure_reason
+                            ? ` · ${worker.closure_reason}`
+                            : ''}
+                          {worker.closure_notes
+                            ? ` · ${worker.closure_notes}`
+                            : ''}
+                          {' · '}
+                          <button
+                            type="button"
+                            className="link-button"
+                            onClick={() =>
+                              setExpandedWorkerId(
+                                expandedWorkerId === worker.id
+                                  ? null
+                                  : worker.id,
+                              )
+                            }
+                          >
+                            {expandedWorkerId === worker.id
+                              ? 'Ocultar registro'
+                              : 'Ver registro'}
+                          </button>
+                        </p>
+                      )}
                       <div className="row-actions">
                         <span className="badge badge--sst">
                           Riesgo {worker.risk_level}
@@ -841,6 +1314,36 @@ export function Standard115HighRisk({
                             Medición próxima
                           </span>
                         ) : null}
+                        {dosimetry ? (
+                          dosimetry.result !== 'compliant' ? (
+                            <span className="badge badge--self-non-compliant">
+                              Dosimetría en alerta
+                            </span>
+                          ) : null
+                        ) : worker.critical_activity_code ===
+                          'IONIZING_RADIATION' ? (
+                          <span className="badge badge--self-non-compliant">
+                            Sin dosimetría
+                          </span>
+                        ) : null}
+                        {workerAlerts.length > 0 && (
+                          <span
+                            className={
+                              workerAlerts.some(
+                                (alert) => alert.severity === 'critical',
+                              )
+                                ? 'badge badge--self-non-compliant'
+                                : 'badge badge--self-partial'
+                            }
+                          >
+                            Alerta higiene
+                            {workerAlerts.some(
+                              (alert) => alert.severity === 'critical',
+                            )
+                              ? ' crítica'
+                              : ''}
+                          </span>
+                        )}
                         {worker.end_date && (
                           <span className="badge badge--inactive">
                             Exposición cerrada
@@ -868,11 +1371,20 @@ export function Standard115HighRisk({
                           <button
                             type="button"
                             className="button button--ghost button--small"
-                            onClick={() => closeExposure(worker.id)}
+                            onClick={() => openCloseExposure(worker.id)}
                           >
                             Cerrar exposición
                           </button>
                         </>
+                      )}
+                      {worker.end_date && canEdit && (
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          onClick={() => reopenExposure(worker.id)}
+                        >
+                          Reabrir exposición
+                        </button>
                       )}
                       {canEdit && !worker.end_date && (
                         <label className="button button--ghost button--small">
@@ -891,6 +1403,7 @@ export function Standard115HighRisk({
                     </div>
                   </div>
 
+                  {(!worker.end_date || expandedWorkerId === worker.id) && (
                   <div className="table-wrap" tabIndex={0}>
                     <table className="data-table">
                       <thead>
@@ -904,7 +1417,7 @@ export function Standard115HighRisk({
                         </tr>
                       </thead>
                       <tbody>
-                        {worker.measurements.length === 0 && (
+                        {worker.measurements.length === 0 && !dosimetry && (
                           <tr>
                             <td colSpan={6} className="table-empty">
                               Sin mediciones periódicas registradas.
@@ -946,9 +1459,107 @@ export function Standard115HighRisk({
                             </td>
                           </tr>
                         ))}
+                        {dosimetry && (
+                          <tr>
+                            <td>Dosimetría (Higiene)</td>
+                            <td>{formatDate(dosimetry.measured_at)}</td>
+                            <td>—</td>
+                            <td>{dosimetry.provider || '—'}</td>
+                            <td>
+                              <span
+                                className={
+                                  dosimetry.result === 'compliant'
+                                    ? 'badge badge--self-compliant'
+                                    : 'badge badge--self-non-compliant'
+                                }
+                              >
+                                {dosimetry.dose_msv} mSv
+                              </span>{' '}
+                              Acumulado {dosimetry.annual_accumulated_msv} mSv ·{' '}
+                              {DOSIMETRY_RESULT_LABELS[dosimetry.result] ??
+                                dosimetry.result}
+                            </td>
+                            <td>
+                              {dosimetry.document_path ? (
+                                <OpenFileButton
+                                  bucket="employee-documents"
+                                  path={dosimetry.document_path}
+                                  label="Abrir PDF"
+                                />
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                          </tr>
+                        )}
                       </tbody>
                     </table>
                   </div>
+                  )}
+
+                  {workerAlerts.length > 0 && (
+                    <div className="standard-hygiene-alerts">
+                      <h5>Alertas de higiene y registro mensual</h5>
+                      <div className="table-wrap" tabIndex={0}>
+                        <table className="data-table data-table--wide">
+                          <thead>
+                            <tr>
+                              <th>Factor</th>
+                              <th>Alerta</th>
+                              <th>Registro mensual</th>
+                              <th>Valor medido</th>
+                              <th>Severidad</th>
+                              <th>Estado</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {workerAlerts.map((alert) => (
+                              <tr key={alert.id}>
+                                <td>
+                                  {FACTOR_LABELS[alert.factor] ?? alert.factor}
+                                </td>
+                                <td>
+                                  <strong>{alert.title}</strong>
+                                  <div className="table-secondary">
+                                    {alert.area_name ?? 'Sin área'} ·{' '}
+                                    {alert.protocol}
+                                  </div>
+                                </td>
+                                <td>{alertPeriodLabel(alert)}</td>
+                                <td>{alertValueLabel(alert)}</td>
+                                <td>
+                                  <span
+                                    className={
+                                      alert.severity === 'critical'
+                                        ? 'badge badge--self-non-compliant'
+                                        : 'badge badge--self-partial'
+                                    }
+                                  >
+                                    {SEVERITY_LABELS[alert.severity] ??
+                                      alert.severity}
+                                  </span>
+                                </td>
+                                <td>
+                                  <span
+                                    className={
+                                      alert.status === 'open'
+                                        ? 'badge badge--self-non-compliant'
+                                        : alert.status === 'acknowledged'
+                                          ? 'badge badge--self-partial'
+                                          : 'badge badge--self-compliant'
+                                    }
+                                  >
+                                    {ALERT_STATUS_LABELS[alert.status] ??
+                                      alert.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
 
                   {canEdit && !worker.end_date && (
                     <div className="standard-measurement-form">
@@ -1121,6 +1732,7 @@ export function Standard115HighRisk({
                 type="button"
                 className="button button--ghost"
                 disabled={saving || formHook.saving}
+                data-standard-save="primary"
                 onClick={() => void save('in_progress')}
               >
                 {saving ? 'Guardando…' : 'Guardar avance'}
@@ -1129,6 +1741,7 @@ export function Standard115HighRisk({
                 type="button"
                 className="button button--primary"
                 disabled={saving || formHook.saving}
+                data-standard-save="complete"
                 onClick={() => void save('complete')}
               >
                 {saving ? 'Guardando…' : 'Guardar como completo'}
@@ -1144,7 +1757,7 @@ export function Standard115HighRisk({
         onChanged={onChanged}
       />
 
-      <Modal
+      <FullScreenView
         open={Boolean(configuring)}
         title="Configurar trabajador de alto riesgo"
         eyebrow={configuringEmployee?.full_name ?? 'Trabajador'}
@@ -1330,7 +1943,195 @@ export function Standard115HighRisk({
             </div>
           </div>
         )}
-      </Modal>
+      </FullScreenView>
+
+      <FullScreenView
+        open={showCandidatesModal}
+        title="Seleccionar trabajadores de alto riesgo"
+        eyebrow="Actividades con derecho a pensión especial"
+        wide
+        onClose={() => {
+          setShowCandidatesModal(false);
+          setSelectedCandidates(new Set());
+        }}
+      >
+        <div className="standard-candidates-selection">
+          {uniqueAreas.length > 0 && (
+            <div className="standard-candidates-section">
+              <h4>Áreas con actividades de alto riesgo</h4>
+              <p className="table-secondary">
+                Estas áreas tienen trabajadores en actividades con derecho a pensión especial: minería subterránea, altas temperaturas, radiaciones ionizantes, sustancias cancerígenas, control de tránsito aéreo, extinción de incendios, custodia penitenciaria.
+              </p>
+              <div className="standard-areas-list">
+                {uniqueAreas.map((candidate) => (
+                  <article key={`area-${candidate.area_name}`} className="standard-area-card">
+                    <div>
+                      <strong>{candidate.area_name}</strong>
+                      <span className="table-secondary">{candidate.hazard_name}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {risk5Candidates.length > 0 && (
+            <div className="standard-candidates-section">
+              <h4>Trabajadores con Riesgo V disponibles</h4>
+              <p className="table-secondary">
+                Selecciona los trabajadores que deben ser marcados para pensión especial.
+              </p>
+              <div className="standard-risk5-list">
+                {risk5Candidates.map((candidate) => {
+                  const candidateId = `${candidate.employee_id}|${candidate.critical_activity_code}`;
+                  const isSelected = selectedCandidates.has(candidateId);
+                  return (
+                    <label
+                      key={candidateId}
+                      className="standard-risk5-item"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleCandidateSelection(candidateId)}
+                      />
+                      <div>
+                        <strong>{candidate.employee_name}</strong>
+                        <span className="table-secondary">
+                          {candidate.document_number} · {candidate.position_name ?? 'Sin cargo'} · {candidate.area_name ?? 'Sin área'}
+                        </span>
+                        <div className="row-actions">
+                          <span className="badge badge--sst">
+                            Riesgo {candidate.risk_level}
+                          </span>
+                          <span className="table-secondary">
+                            {candidate.critical_activity_name}
+                          </span>
+                        </div>
+                        <span className="table-secondary" style={{ fontSize: '0.85em' }}>
+                          Riesgo ARL: {candidate.hazard_name}
+                        </span>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {risk5Candidates.length === 0 && (
+            <div className="empty-state empty-state--compact">
+              <p>No hay trabajadores de alto riesgo nuevos para agregar.</p>
+            </div>
+          )}
+
+          <div className="standard-form-footer">
+            <span className="table-secondary">
+              {selectedCandidates.size} trabajador(es) seleccionado(s)
+            </span>
+            <div className="row-actions">
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() => {
+                  setShowCandidatesModal(false);
+                  setSelectedCandidates(new Set());
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="button button--primary"
+                disabled={selectedCandidates.size === 0 || saving}
+                onClick={() => addSelectedCandidates()}
+              >
+                {saving ? 'Agregando…' : `Agregar ${selectedCandidates.size} trabajador(es)`}
+              </button>
+            </div>
+          </div>
+        </div>
+      </FullScreenView>
+
+      <FullScreenView
+        open={Boolean(closing)}
+        title="Cerrar exposición del trabajador"
+        onClose={() => setClosing(null)}
+      >
+        {closing && (
+          <form
+            className="form-section"
+            onSubmit={(event) => {
+              event.preventDefault();
+              confirmCloseExposure();
+            }}
+          >
+            <p className="table-secondary">
+              Trabajador:{' '}
+              <strong>
+                {workers.find((worker) => worker.id === closing.workerId)
+                  ?.employee_name ?? 'Sin nombre'}
+              </strong>
+            </p>
+            <div className="form-grid form-grid--two">
+              <label className="field">
+                <span>Motivo del cierre *</span>
+                <select
+                  className="input select"
+                  value={closing.reason}
+                  onChange={(event) =>
+                    setClosing({ ...closing, reason: event.target.value })
+                  }
+                >
+                  <option value="Renuncia">Renuncia</option>
+                  <option value="Cambio de área">Cambio de área</option>
+                  <option value="Cambio de cargo">Cambio de cargo</option>
+                  <option value="Terminación de contrato">
+                    Terminación de contrato
+                  </option>
+                  <option value="Otra causa">Otra causa</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Fecha de cierre *</span>
+                <input
+                  className="input"
+                  type="date"
+                  value={closing.date}
+                  onChange={(event) =>
+                    setClosing({ ...closing, date: event.target.value })
+                  }
+                  required
+                />
+              </label>
+            </div>
+            <label className="field">
+              <span>Observaciones</span>
+              <textarea
+                className="input"
+                rows={3}
+                value={closing.notes}
+                onChange={(event) =>
+                  setClosing({ ...closing, notes: event.target.value })
+                }
+                placeholder="Ej.: renuncia voluntaria, traslado a otra área o terminación del contrato."
+              />
+            </label>
+            <div className="form-actions">
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() => setClosing(null)}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="button button--primary">
+                Confirmar cierre
+              </button>
+            </div>
+          </form>
+        )}
+      </FullScreenView>
     </>
   );
 }

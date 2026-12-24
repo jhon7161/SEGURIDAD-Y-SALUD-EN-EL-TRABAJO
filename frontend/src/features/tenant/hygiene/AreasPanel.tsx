@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { queryErrorMessage } from '../../../lib/api';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { Alert } from '../../../components/Alert';
 import { OpenFileButton } from '../OpenFileButton';
 import {
@@ -117,6 +117,9 @@ function EvidenceCard({ item }: { item: AreaEvidenceItem }) {
   );
 }
 
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
+const EMPTY_LIST: never[] = [];
+
 export function AreasPanel({
   canManage,
   radiationEnabled,
@@ -125,6 +128,7 @@ export function AreasPanel({
   const [searchInput, setSearchInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedArea, setSelectedArea] = useState<HygieneArea | null>(null);
+  const [detailArea, setDetailArea] = useState<HygieneArea | null>(null);
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [characterizationOpen, setCharacterizationOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,7 +139,7 @@ export function AreasPanel({
     kind: 'photo',
     title: '',
     description: '',
-    captured_at: new Date().toISOString().slice(0, 10),
+    captured_at: TODAY_ISO,
   });
   const [charForm, setCharForm] = useState({
     is_radiation_area: false,
@@ -171,9 +175,9 @@ export function AreasPanel({
     useCreateHygieneEvidenceMutation();
   const [createUploadUrl] = useCreateUploadUrlMutation();
 
-  const areas = areasData?.items ?? [];
-  const sites = sitesData?.items ?? [];
-  const evidence = evidenceData?.items ?? [];
+  const areas = areasData?.items ?? EMPTY_LIST;
+  const sites = sitesData?.items ?? EMPTY_LIST;
+  const evidence = evidenceData?.items ?? EMPTY_LIST;
 
   const summary = useMemo(
     () => ({
@@ -209,7 +213,7 @@ export function AreasPanel({
       kind: 'photo',
       title: '',
       description: '',
-      captured_at: new Date().toISOString().slice(0, 10),
+      captured_at: TODAY_ISO,
     });
     setFile(null);
     setEvidenceError(null);
@@ -288,7 +292,7 @@ export function AreasPanel({
         kind: 'photo',
         title: '',
         description: '',
-        captured_at: new Date().toISOString().slice(0, 10),
+        captured_at: TODAY_ISO,
       });
       setSuccess('Evidencia cargada correctamente.');
     } catch (err) {
@@ -338,7 +342,7 @@ export function AreasPanel({
             Limpiar filtros
           </button>
           <Link
-            to="/app/sedes"
+            to="/app/estructura?seccion=sedes"
             className="button button--ghost button--small"
           >
             Gestionar sedes y áreas
@@ -400,6 +404,13 @@ export function AreasPanel({
                 <td>
                   <div className="table-primary">{area.name}</div>
                   <div className="table-secondary">{area.site_name ?? '—'}</div>
+                  <div className="table-secondary">
+                    {area.process_description ?? 'Sin descripción del proceso'}
+                  </div>
+                  <div className="table-secondary">
+                    {area.work_schedule ?? 'Sin horario'} · Factores:{' '}
+                    {area.hazards ?? 'sin registrar'}
+                  </div>
                 </td>
                 <td>
                   <span
@@ -410,6 +421,9 @@ export function AreasPanel({
                   </span>
                   <div className="table-secondary">
                     {area.worker_count ?? 0} trabajadores
+                  </div>
+                  <div className="table-secondary">
+                    Inspección: {formatDate(area.last_inspection_at)}
                   </div>
                 </td>
                 {radiationEnabled && (
@@ -435,6 +449,13 @@ export function AreasPanel({
                 </td>
                 <td className="table-actions">
                   <div className="row-actions">
+                    <button
+                      type="button"
+                      className="button button--ghost button--small"
+                      onClick={() => setDetailArea(area)}
+                    >
+                      Ver ficha
+                    </button>
                     <button
                       type="button"
                       className="button button--ghost button--small"
@@ -466,7 +487,101 @@ export function AreasPanel({
         </table>
       </div>
 
-      <Modal
+      <FullScreenView
+        open={Boolean(detailArea)}
+        title={detailArea?.name ?? 'Ficha del área'}
+        eyebrow={detailArea?.site_name ?? 'Caracterización del área'}
+        wide
+        onClose={() => setDetailArea(null)}
+      >
+        {detailArea && (
+          <div className="form-section">
+            <div className="detail-grid">
+              <div>
+                <dt>Estado</dt>
+                <dd>
+                  {CHARACTERIZATION_LABELS[
+                    detailArea.characterization_status
+                  ] ?? detailArea.characterization_status}
+                </dd>
+              </div>
+              <div>
+                <dt>Trabajadores expuestos</dt>
+                <dd>{detailArea.worker_count ?? 0}</dd>
+              </div>
+              <div>
+                <dt>Última inspección</dt>
+                <dd>{formatDate(detailArea.last_inspection_at)}</dd>
+              </div>
+              <div>
+                <dt>Última medición</dt>
+                <dd>{formatDate(detailArea.last_measurement_at)}</dd>
+              </div>
+              <div>
+                <dt>Mediciones registradas</dt>
+                <dd>{detailArea.measurement_count}</dd>
+              </div>
+              <div>
+                <dt>Evidencias</dt>
+                <dd>{detailArea.evidence_count}</dd>
+              </div>
+              <div>
+                <dt>Alertas abiertas</dt>
+                <dd>{detailArea.open_alerts}</dd>
+              </div>
+              {radiationEnabled && (
+                <div>
+                  <dt>Área radiológica</dt>
+                  <dd>{detailArea.is_radiation_area ? 'Sí' : 'No'}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Descripción del proceso</dt>
+                <dd>
+                  {detailArea.process_description ??
+                    'Sin descripción registrada.'}
+                </dd>
+              </div>
+              <div>
+                <dt>Horario / turnos</dt>
+                <dd>{detailArea.work_schedule ?? 'Sin horario registrado.'}</dd>
+              </div>
+              <div>
+                <dt>Factores de riesgo identificados</dt>
+                <dd>{detailArea.hazards ?? 'Sin factores registrados.'}</dd>
+              </div>
+            </div>
+            <div className="row-actions" style={{ marginTop: 16 }}>
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() => {
+                  const area = detailArea;
+                  setDetailArea(null);
+                  openEvidence(area);
+                }}
+              >
+                Ver evidencias ({detailArea.evidence_count})
+              </button>
+              {canManage && (
+                <button
+                  type="button"
+                  className="button button--primary"
+                  onClick={() => {
+                    const area = detailArea;
+                    setDetailArea(null);
+                    openCharacterization(area);
+                  }}
+                >
+                  Caracterizar área
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </FullScreenView>
+
+      <FullScreenView
         open={characterizationOpen}
         title="Caracterización del área"
         eyebrow={selectedArea?.name}
@@ -598,9 +713,9 @@ export function AreasPanel({
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={evidenceOpen}
         title="Evidencia del área"
         eyebrow={selectedArea?.name}
@@ -751,7 +866,7 @@ export function AreasPanel({
             <p className="table-secondary">Aún no hay evidencia para esta área.</p>
           )}
         </div>
-      </Modal>
+      </FullScreenView>
     </div>
   );
 }

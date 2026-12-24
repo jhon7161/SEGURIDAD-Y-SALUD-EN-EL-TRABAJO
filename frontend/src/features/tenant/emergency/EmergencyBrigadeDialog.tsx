@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../lib/api';
 import {
   useCreateEmergencyBrigadeMutation,
@@ -86,7 +86,7 @@ export function EmergencyBrigadeDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={brigade ? 'Editar brigada' : 'Nueva brigada'}
       eyebrow="SST · Emergencias"
@@ -211,6 +211,6 @@ export function EmergencyBrigadeDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

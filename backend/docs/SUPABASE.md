@@ -2,8 +2,16 @@
 
 > Documento operativo del estado real de Supabase para el Bloque 1.
 > No contiene contraseñas, `service_role`, `sb_secret_...`, PAT ni cadenas de conexión.
-> Última verificación contra el proyecto remoto: **2026-10-24**.
-> Última migración aplicada: **20261024002500**.
+> Última verificación contra el proyecto remoto: **2026-11-21**.
+> Última migración aplicada: **20261122000200**.
+>
+> **Nota de vigencia (2026-11-21):** el flujo de invitaciones por correo fue
+> eliminado. Las cuentas las crea el administrador directamente con contraseña.
+> Se eliminaron `core.invitations`, `app.accept_invitation`,
+> `app.expire_invitations`, `app.reissue_pending_invitation`,
+> `app.validate_invitation` y el cron `vamostio_expire_invitations`. El permiso
+> `membership.invite` se renombró a `membership.create`. Las secciones de este
+> documento que describen invitaciones son históricas.
 
 ## 0. Datos del proyecto
 
@@ -17,7 +25,7 @@
 | Esquemas de negocio | `core`, `billing`, `hr`, `sst`, `audit` |
 | Esquema público | `public` (solo vistas públicas y el wrapper del Auth Hook) |
 | Storage | 5 buckets, 9 políticas |
-| Migraciones | 24 aplicadas |
+| Migraciones | 169 aplicadas |
 | Tablas | 30 |
 | Políticas RLS | 89 |
 | Triggers | 60 |
@@ -30,7 +38,7 @@
 | Filas de elegibilidad legal | 5 |
 | Estándares SST | 60 |
 | Buckets | 5 |
-| Cron jobs | 2 (`vamostio_refresh_worker_counts`, `vamostio_expire_invitations`) |
+| Cron jobs | 1 (`vamostio_refresh_worker_counts`) |
 
 ---
 
@@ -114,7 +122,6 @@ Estado actual:
 | `core.roles` | Roles fijos del sistema y roles personalizados. | `id`, `tenant_id` (NULL = sistema), `code`, `name`, `scope`, `is_system`, `is_read_only`, `deleted_at` |
 | `core.permissions` | Catálogo de permisos atómicos. | `code`, `module`, `action`, `scope`, `description` |
 | `core.role_permissions` | Mapeo rol → permiso. | `role_id`, `permission_code` |
-| `core.invitations` | Invitaciones por correo, con token hasheado. | `id`, `tenant_id`, `email`, `role_id`, `site_id`, `token_hash`, `status`, `expires_at`, `invited_by`, `accepted_at` |
 | `core.platform_admins` | Superadministradores de plataforma, separados de las membresías. | `user_id`, `email`, `full_name`, `status`, `created_by` |
 | `core.platform_pages` | Páginas públicas de la plataforma. | `id`, `slug`, `title`, `content`, `seo`, `status`, `published_at` |
 | `core.public_pages` | Página pública de cada empresa. | `id`, `tenant_id`, `slug`, `title`, `content`, `seo`, `status`, `published_at` |
@@ -218,7 +225,6 @@ core.tenants
   │           └── core.roles
   │                 └── core.role_permissions
   │                       └── core.permissions
-  ├── core.invitations
   ├── core.public_pages
   ├── core.tenant_settings
   ├── core.tenant_domains
@@ -252,7 +258,6 @@ billing.plans
 | `app.contract_type` | `indefinido`, `fijo`, `obra_labor`, `aprendizaje`, `prestacion_servicios`, `practicante` |
 | `app.document_type` | `CC`, `CE`, `NIT`, `PASSPORT`, `OTHER` |
 | `app.employment_status` | `active`, `on_leave`, `suspended`, `terminated`, `inactive` |
-| `app.invitation_status` | `pending`, `accepted`, `expired`, `revoked` |
 | `app.license_event_type` | `initial`, `increase`, `decrease`, `plan_change`, `renewal`, `cancel` |
 | `app.membership_status` | `invited`, `active`, `suspended`, `revoked` |
 | `app.plan_code` | `basic`, `intermediate`, `premium` |
@@ -292,7 +297,7 @@ billing.plans
 | `employee.read` | employees | read | site | Ver colaboradores de las sedes accesibles. |
 | `employee.terminate` | employees | terminate | site | Terminar la relación laboral de un colaborador. |
 | `employee.update` | employees | update | site | Actualizar colaboradores de las sedes accesibles. |
-| `membership.invite` | memberships | invite | tenant | Invitar miembros a la empresa. |
+| `membership.create` | memberships | create | tenant | Crear usuarios y cuentas de acceso de la empresa. |
 | `membership.read` | memberships | read | tenant | Ver miembros y sus roles. |
 | `membership.revoke` | memberships | revoke | tenant | Revocar el acceso de miembros. |
 | `membership.update` | memberships | update | tenant | Actualizar o suspender miembros. |
@@ -342,12 +347,12 @@ billing.plans
 | Rol | Permisos |
 |---|---|
 | `auditor` | `area.read`, `audit.read`, `billing.read`, `contract.read`, `document.read`, `employee.read`, `license.read`, `membership.read`, `position.read`, `public_page.read`, `report.read`, `role.read`, `settings.read`, `site.read`, `sst.read`, `tenant.read` |
-| `company_admin` | `area.create`, `area.delete`, `area.read`, `area.update`, `audit.read`, `billing.read`, `contract.create`, `contract.read`, `contract.terminate`, `contract.update`, `document.create`, `document.delete`, `document.read`, `employee.create`, `employee.read`, `employee.terminate`, `employee.update`, `license.read`, `membership.invite`, `membership.read`, `membership.revoke`, `membership.update`, `position.manage`, `position.read`, `public_page.publish`, `public_page.read`, `public_page.update`, `report.read`, `role.assign`, `role.create`, `role.delete`, `role.read`, `role.update`, `settings.read`, `settings.update`, `site.create`, `site.delete`, `site.read`, `site.update`, `sst.manage`, `sst.read`, `tenant.read`, `tenant.update` |
+| `company_admin` | `area.create`, `area.delete`, `area.read`, `area.update`, `audit.read`, `billing.read`, `contract.create`, `contract.read`, `contract.terminate`, `contract.update`, `document.create`, `document.delete`, `document.read`, `employee.create`, `employee.read`, `employee.terminate`, `employee.update`, `license.read`, `membership.create`, `membership.read`, `membership.revoke`, `membership.update`, `position.manage`, `position.read`, `public_page.publish`, `public_page.read`, `public_page.update`, `report.read`, `role.assign`, `role.create`, `role.delete`, `role.read`, `role.update`, `settings.read`, `settings.update`, `site.create`, `site.delete`, `site.read`, `site.update`, `sst.manage`, `sst.read`, `tenant.read`, `tenant.update` |
 | `employee` | `position.read`, `public_page.read`, `site.read`, `sst.read` |
 | `hr_manager` | `area.read`, `contract.create`, `contract.read`, `contract.terminate`, `contract.update`, `document.create`, `document.delete`, `document.read`, `employee.create`, `employee.read`, `employee.terminate`, `employee.update`, `membership.read`, `position.read`, `public_page.read`, `report.read`, `role.read`, `settings.read`, `site.read`, `sst.read`, `tenant.read` |
 | `national_hr_manager` | `area.read`, `audit.read`, `contract.read`, `document.read`, `employee.read`, `membership.read`, `position.read`, `public_page.read`, `report.read`, `role.read`, `settings.read`, `site.read`, `sst.read`, `tenant.read` |
 | `national_sst_coordinator` | `area.read`, `audit.read`, `document.read`, `employee.read`, `position.read`, `public_page.read`, `report.read`, `settings.read`, `site.read`, `sst.read`, `tenant.read` |
-| `site_admin` | `area.create`, `area.delete`, `area.read`, `area.update`, `contract.create`, `contract.read`, `contract.terminate`, `contract.update`, `document.create`, `document.delete`, `document.read`, `employee.create`, `employee.read`, `employee.terminate`, `employee.update`, `membership.invite`, `membership.read`, `membership.revoke`, `membership.update`, `position.read`, `public_page.read`, `report.read`, `role.assign`, `role.read`, `settings.read`, `site.read`, `site.update`, `sst.manage`, `sst.read` |
+| `site_admin` | `area.create`, `area.delete`, `area.read`, `area.update`, `contract.create`, `contract.read`, `contract.terminate`, `contract.update`, `document.create`, `document.delete`, `document.read`, `employee.create`, `employee.read`, `employee.terminate`, `employee.update`, `membership.create`, `membership.read`, `membership.revoke`, `membership.update`, `position.read`, `public_page.read`, `report.read`, `role.assign`, `role.read`, `settings.read`, `site.read`, `site.update`, `sst.manage`, `sst.read` |
 | `sst_manager` | `area.read`, `document.create`, `document.delete`, `document.read`, `employee.read`, `position.read`, `public_page.read`, `report.read`, `settings.read`, `site.read`, `sst.manage`, `sst.read`, `tenant.read` |
 | `supervisor` | `area.read`, `contract.read`, `document.read`, `employee.read`, `position.read`, `public_page.read`, `report.read`, `site.read`, `sst.read` |
 
@@ -473,7 +478,6 @@ Las 30 tablas de negocio tienen `ROW LEVEL SECURITY` habilitado. `app_backend` n
   - `sst.tenant_profiles`
   - `sst.tenant_standards`
 - **Auditoría:** la plataforma solo ve `audit.event_log` y `audit.login_events` con `tenant_id IS NULL`. No ve la auditoría de negocio de una empresa.
-- **Invitaciones:** `invitations_member_write` exige `membership.invite`; `invitations_platform_company_admin` permite a la plataforma crear la invitación del primer `company_admin`.
 - **Configuración:** `tenant_settings_member_select` exige `settings.read`; `tenant_settings_member_update` exige `settings.update`. La vista pública de login no depende de esta política.
 - **Append-only:** `app_backend` no puede `UPDATE`/`DELETE` en `audit.event_log`, `audit.login_events`, `billing.license_events` ni `billing.subscription_events`.
 - **Vistas públicas:** `anon` y `authenticated` solo tienen `SELECT`; se revocaron `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES` y `TRIGGER`.
@@ -917,7 +921,7 @@ sst-evidence/{tenant_id}/{site_id}/{archivo}
 
 ---
 
-## 11. Migraciones aplicadas (23)
+## 11. Migraciones aplicadas
 
 | Versión | Nombre | Propósito |
 |---|---|---|
@@ -952,8 +956,16 @@ sst-evidence/{tenant_id}/{site_id}/{archivo}
 | `20261024002800` | `search_path` fijo | Fija `search_path = pg_catalog` en 13 funciones sin `SECURITY DEFINER` para evitar secuestro de resolución. |
 | `20261024002900` | Extensiones fuera de `public` | Mueve `citext`, `pg_trgm`, `btree_gist` y `unaccent` al esquema `extensions`. |
 | `20261024003000` | `search_path` del backend | Fija `search_path` explícito de `app_backend` (`extensions, public, app, core, billing, hr, sst, audit`). |
+| `20261121001200` | `sst_matrix_selects` | Listas desplegables de 2.11.1 y actividades básicas de 3.1.2 con migración de filas existentes. |
+| `20261122000000` | `sst_waste_management` | Residuos 3.1.9: color de caneca, tipo de residuo, empresas recolectoras y manifiestos. |
+| `20261122000100` | `sgsst_component_catalog` | Catálogo de 22 componentes funcionales y 6 servicios transversales del SG-SST integral, con registros propios y sincronización. |
+| `20261122000200` | `sgsst_catalogs_settings` | Catálogos maestros y activación de componentes por empresa. |
 
-> El workspace no es un repositorio Git. Las migraciones están en `supabase/migrations` y se aplican con `npx supabase db push --linked --include-all`.
+> La tabla anterior conserva las migraciones base documentadas; el historial
+> completo está en `supabase_migrations.schema_migrations` (169 aplicadas).
+> El workspace no es un repositorio Git. Las migraciones están en
+> `supabase/migrations` y se aplican con
+> `npx supabase db push --linked --include-all`.
 
 ### 11.1 Protección de contraseñas filtradas (pendiente de dashboard)
 
@@ -980,7 +992,7 @@ El advisor de seguridad `auth_leaked_password_protection` reporta que Supabase A
 | Tramos de precio | 15 |
 | Página de plataforma | 1 (`inicio`) |
 | Buckets | 5 |
-| Cron jobs | 2 (`vamostio_refresh_worker_counts`, `vamostio_expire_invitations`) |
+| Cron jobs | 1 (`vamostio_refresh_worker_counts`) |
 
 ### 12.2 Estado de datos después de la limpieza y el bootstrap
 

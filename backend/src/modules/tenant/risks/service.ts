@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
+import { syncStandard412 } from './standard-sync.js';
 import type {
   CreateRiskAssessmentInput,
   CreateRiskControlInput,
@@ -151,6 +152,12 @@ export async function listRiskMatrix(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      const canManage = await client.query<{ allowed: boolean }>(
+        "SELECT app.has_permission('sst.manage') AS allowed",
+      );
+      if (canManage.rows[0]?.allowed) {
+        await syncStandard412(client, actor.tenantId, actor.userId);
+      }
 
       const levels = await client.query<{
         level: string;
@@ -299,6 +306,7 @@ export async function createRiskAssessment(
         ],
       );
 
+      await syncStandard412(client, actor.tenantId, actor.userId);
       return getAssessment(client, actor.tenantId, result.rows[0]!.id);
     });
   } catch (error) {
@@ -356,6 +364,7 @@ export async function updateRiskAssessment(
         ],
       );
 
+      await syncStandard412(client, actor.tenantId, actor.userId);
       return getAssessment(client, actor.tenantId, id);
     });
   } catch (error) {
@@ -384,6 +393,7 @@ export async function deleteRiskAssessment(
           404,
         );
       }
+      await syncStandard412(client, actor.tenantId, actor.userId);
       return { ok: true };
     });
   } catch (error) {
@@ -408,6 +418,42 @@ export async function listRiskControls(
           WHERE tenant_id = $1 AND risk_assessment_id = $2
           ORDER BY hierarchy_order, created_at`,
         [actor.tenantId, assessmentId],
+      );
+      return { items: result.rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function listAllRiskControls(
+  pool: Pool,
+  actor: RiskActor,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const result = await client.query(
+        `SELECT c.id, c.risk_assessment_id, c.control_type::text,
+                c.description, c.hierarchy_order, c.responsible,
+                c.due_date::text, c.status, c.evidence_path,
+                c.verified_at, c.created_at,
+                r.process, r.task, r.probability, r.consequence,
+                r.risk_level::text, r.evaluation_date::text,
+                h.name AS hazard_name, h.factor::text,
+                a.name AS area_name, p.name AS position_name,
+                s.name AS site_name
+           FROM sst.risk_controls c
+           JOIN sst.risk_assessments r ON r.id = c.risk_assessment_id
+           JOIN sst.hazard_catalog h ON h.id = r.hazard_id
+           LEFT JOIN core.areas a ON a.id = r.area_id
+           LEFT JOIN core.positions p ON p.id = r.position_id
+           LEFT JOIN core.sites s ON s.id = r.site_id
+          WHERE c.tenant_id = $1
+            AND r.tenant_id = $1
+            AND r.deleted_at IS NULL
+          ORDER BY c.hierarchy_order, c.created_at`,
+        [actor.tenantId],
       );
       return { items: result.rows };
     });
@@ -444,6 +490,7 @@ export async function createRiskControl(
           input.evidence_path ?? null,
         ],
       );
+      await syncStandard412(client, actor.tenantId, actor.userId);
       return { id: result.rows[0]!.id };
     });
   } catch (error) {
@@ -502,6 +549,7 @@ export async function updateRiskControl(
           actor.tenantId,
         ],
       );
+      await syncStandard412(client, actor.tenantId, actor.userId);
       return { id: controlId };
     });
   } catch (error) {

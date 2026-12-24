@@ -18,6 +18,7 @@ import {
   saveProfesiogram,
 } from '../../src/modules/tenant/profesiograms/service.js';
 import {
+  acceptEppDelivery,
   adjustEppInventory,
   createEppDelivery,
   createPurchaseRequest,
@@ -26,6 +27,7 @@ import {
   getEppReceipt,
   identifyBiometric,
   listEppOverview,
+  listMyEppDeliveries,
   searchEppWorkers,
   updatePurchaseStatus,
   upsertEppBudget,
@@ -74,12 +76,13 @@ describeDb('integración: flujo SST GTC 45, profesiograma y entrega de EPP', () 
     );
     await superuser.query(
       `INSERT INTO hr.employees
-         (id, tenant_id, site_id, area_id, position_id, document_type,
+         (id, tenant_id, user_id, site_id, area_id, position_id, document_type,
           document_number, first_name, last_name, employment_status)
-       VALUES ($1, $2, $3, $4, $5, 'CC', $6, 'Ana', 'Pérez', 'active')`,
+       VALUES ($1, $2, $3, $4, $5, $6, 'CC', $7, 'Ana', 'Pérez', 'active')`,
       [
         employeeId,
         tenant.tenantId,
+        tenant.userId,
         tenant.siteId,
         areaId,
         positionId,
@@ -437,6 +440,8 @@ describeDb('integración: flujo SST GTC 45, profesiograma y entrega de EPP', () 
         },
         {
           idempotency_key: `${idempotencyKey}-noemo`,
+          acceptance_mode: 'immediate',
+          delivery_reason: 'dotacion',
           employee_id: employeeId,
           site_id: tenant.siteId,
           biometric_verification_id: biometric.verification_id,
@@ -458,6 +463,8 @@ describeDb('integración: flujo SST GTC 45, profesiograma y entrega de EPP', () 
         },
         {
           idempotency_key: `${idempotencyKey}-nocheck`,
+          acceptance_mode: 'immediate',
+          delivery_reason: 'dotacion',
           employee_id: employeeId,
           site_id: tenant.siteId,
           biometric_verification_id: biometric.verification_id,
@@ -478,6 +485,8 @@ describeDb('integración: flujo SST GTC 45, profesiograma y entrega de EPP', () 
       },
       {
         idempotency_key: idempotencyKey,
+        acceptance_mode: 'immediate',
+        delivery_reason: 'dotacion',
         employee_id: employeeId,
         site_id: tenant.siteId,
         biometric_verification_id: biometric.verification_id,
@@ -497,6 +506,7 @@ describeDb('integración: flujo SST GTC 45, profesiograma y entrega de EPP', () 
 
     expect(receipt.receipt_hash).toMatch(/^[a-f0-9]{64}$/);
     expect(receipt.receipt_number).toMatch(/^EPP-\d{4}-\d{5}$/);
+    expect(receipt.receipt_json?.delivery_reason).toBe('dotacion');
 
     const afterDelivery = await listEppOverview(
       pool,
@@ -524,6 +534,8 @@ describeDb('integración: flujo SST GTC 45, profesiograma y entrega de EPP', () 
       },
       {
         idempotency_key: idempotencyKey,
+        acceptance_mode: 'immediate',
+        delivery_reason: 'dotacion',
         employee_id: employeeId,
         site_id: tenant.siteId,
         biometric_verification_id: biometric.verification_id,
@@ -545,5 +557,82 @@ describeDb('integración: flujo SST GTC 45, profesiograma y entrega de EPP', () 
       receipt.delivery_id,
     );
     expect(stored.receipt_hash).toBe(receipt.receipt_hash);
+  });
+
+  it('registra una entrega remota y el trabajador la acepta desde su perfil', async () => {
+    const context = await getEppDeliveryContext(
+      pool,
+      {
+        tenantId: tenant.tenantId,
+        userId: tenant.userId,
+        requestId: 'itest-remote-context',
+        employeeId: null,
+      },
+      employeeId,
+    );
+    expect(context.worker.has_user_account).toBe(true);
+    const checklist = context.checklist_template.map((item) => ({
+      item_code: item.code,
+      completed: true,
+    }));
+
+    const pending = await createEppDelivery(
+      pool,
+      {
+        tenantId: tenant.tenantId,
+        userId: tenant.userId,
+        requestId: 'itest-remote-delivery',
+        employeeId: null,
+      },
+      {
+        idempotency_key: `itest-remote-${Date.now()}`,
+        acceptance_mode: 'remote',
+        delivery_reason: 'dotacion',
+        employee_id: employeeId,
+        site_id: tenant.siteId,
+        emo_acknowledged: true,
+        items: [{ epp_id: eppCascoId, quantity: 1 }],
+        checklist,
+      },
+    );
+    expect('status' in pending ? pending.status : null).toBe(
+      'pendiente_aceptacion',
+    );
+    expect(pending.receipt_number).toBeNull();
+
+    const workerActor = {
+      tenantId: tenant.tenantId,
+      userId: tenant.userId,
+      requestId: 'itest-remote-worker',
+      employeeId,
+    };
+    const mine = await listMyEppDeliveries(pool, workerActor);
+    expect(
+      mine.items.some(
+        (delivery) =>
+          delivery.id === pending.delivery_id &&
+          delivery.status === 'pendiente_aceptacion',
+      ),
+    ).toBe(true);
+
+    const accepted = await acceptEppDelivery(
+      pool,
+      workerActor,
+      pending.delivery_id,
+    );
+    expect(
+      'worker_acceptance_method' in accepted
+        ? accepted.worker_acceptance_method
+        : null,
+    ).toBe('profile');
+    expect(accepted.receipt_number).toMatch(/^EPP-\d{4}-\d{5}$/);
+
+    const afterAcceptance = await listMyEppDeliveries(pool, workerActor);
+    const completed = afterAcceptance.items.find(
+      (delivery) => delivery.id === pending.delivery_id,
+    );
+    expect(completed?.status).toBe('completada');
+    expect(completed?.worker_acceptance_method).toBe('profile');
+    expect(completed?.receipt_number).toBe(accepted.receipt_number);
   });
 });

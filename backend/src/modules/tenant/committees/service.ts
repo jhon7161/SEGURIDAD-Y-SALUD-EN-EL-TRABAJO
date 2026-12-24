@@ -15,7 +15,12 @@ import type {
   ConformCommitteeInput,
   CreateCandidateInput,
   CreateCommitteeInput,
+  CreateCommitteeInspectionInput,
+  CreateCommitteeMeetingInput,
+  CreateCommitteeTrainingInput,
   NotifyCommitteeInput,
+  UpdateCommitteeInspectionInput,
+  UpdateCommitteeMeetingInput,
   UploadActInput,
 } from './schemas.js';
 
@@ -46,6 +51,7 @@ interface CommitteeRow {
   voter_roll_count: number | null;
   votes_cast: number | null;
   results: Record<string, unknown> | null;
+  created_at: Date;
 }
 
 interface CandidateRow {
@@ -87,6 +93,62 @@ interface ActRow {
   file_path: string | null;
   file_name: string | null;
   integrity_hash: string | null;
+  created_at: Date;
+}
+
+interface MeetingRow {
+  id: string;
+  act_id: string | null;
+  act_number: string | null;
+  meeting_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  place: string | null;
+  meeting_type: string;
+  agenda: string;
+  topics: string | null;
+  conclusions: string | null;
+  status: string;
+  created_at: Date;
+}
+
+interface MeetingAttendeeRow {
+  meeting_id: string;
+  employee_id: string;
+  attended: boolean;
+  absence_reason: string | null;
+  employee_name: string;
+  party: string | null;
+  seat: string | null;
+  role: string | null;
+}
+
+interface TrainingRow {
+  id: string;
+  training_date: string;
+  topic: string;
+  trainer: string | null;
+  modality: string;
+  duration_hours: number;
+  participant_count: number;
+  evidence_path: string | null;
+  evidence_file_name: string | null;
+  notes: string | null;
+  created_at: Date;
+}
+
+interface InspectionRow {
+  id: string;
+  inspection_date: string;
+  scope: string;
+  inspector_name: string | null;
+  findings: string;
+  risks_identified: string | null;
+  recommendations: string | null;
+  follow_up_date: string | null;
+  status: string;
+  evidence_path: string | null;
+  evidence_file_name: string | null;
   created_at: Date;
 }
 
@@ -175,7 +237,7 @@ async function getCommitteeRow(
   const result = await client.query<CommitteeRow>(
     `SELECT c.id, c.type::text, c.year, c.period_start::text, c.period_end::text,
             c.status::text, c.worker_count, c.principals_per_party,
-            c.alternates_per_party, c.legal_mode, c.notes,
+            c.alternates_per_party, c.legal_mode, c.notes, c.created_at,
             e.id AS election_id, e.nominations_open_at, e.nominations_close_at,
             e.voting_open_at, e.voting_close_at, e.voter_roll_count,
             e.votes_cast, e.results
@@ -220,6 +282,206 @@ async function signAct(
     ? await createSignedUrlForPath('sst-evidence', row.file_path, 900)
     : null;
   return { ...row, file_url };
+}
+
+const COMMITTEE_MEETING_CADENCE: Record<
+  CommitteeType,
+  {
+    key: 'monthly' | 'quarterly';
+    months: number;
+    label: string;
+    legalBasis: string;
+    requirement: string;
+  }
+> = {
+  copasst: {
+    key: 'monthly',
+    months: 1,
+    label: 'mensual',
+    legalBasis:
+      'Decreto 1072 de 2015, art. 2.2.4.6.8 y Resolución 2013 de 1986',
+    requirement:
+      'El COPASST debe reunirse mensualmente y dejar acta de cada reunión.',
+  },
+  convivencia: {
+    key: 'monthly',
+    months: 1,
+    label: 'mensual',
+    legalBasis: 'Resolución 3461 de 2025, art. 9',
+    requirement:
+      'El Comité de Convivencia Laboral debe reunirse ordinariamente cada mes para actividades administrativas y de forma extraordinaria cuando reciba una queja, dejando acta.',
+  },
+};
+
+function parseIsoDate(value: string): Date {
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+  return new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1));
+}
+
+function isoDateOnly(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+function todayUtc(): Date {
+  return parseIsoDate(isoDateOnly(new Date()));
+}
+
+function addUtcMonths(value: Date, months: number): Date {
+  const firstOfMonth = new Date(
+    Date.UTC(value.getUTCFullYear(), value.getUTCMonth() + months, 1),
+  );
+  const lastDay = new Date(
+    Date.UTC(
+      firstOfMonth.getUTCFullYear(),
+      firstOfMonth.getUTCMonth() + 1,
+      0,
+    ),
+  ).getUTCDate();
+  firstOfMonth.setUTCDate(Math.min(value.getUTCDate(), lastDay));
+  return firstOfMonth;
+}
+
+type MeetingViewRow = MeetingRow & { attendees: MeetingAttendeeRow[] };
+
+function buildCommitteeCompliance(
+  row: CommitteeRow,
+  meetings: MeetingViewRow[],
+  acts: ActRow[],
+  trainingsCount: number,
+  inspectionsCount: number,
+) {
+  const cadence = COMMITTEE_MEETING_CADENCE[row.type];
+  const today = todayUtc();
+  const periodStart = parseIsoDate(row.period_start);
+  const periodEnd = parseIsoDate(row.period_end);
+  const limit = periodEnd < today ? periodEnd : today;
+  const periodEnded = periodEnd < today;
+
+  let expectedMeetings = 0;
+  if (limit >= periodStart) {
+    const elapsedMonths =
+      (limit.getUTCFullYear() - periodStart.getUTCFullYear()) * 12 +
+      (limit.getUTCMonth() - periodStart.getUTCMonth());
+    expectedMeetings = Math.floor(elapsedMonths / cadence.months) + 1;
+  }
+
+  const heldMeetings = meetings
+    .filter((meeting) => {
+      const meetingDate = parseIsoDate(meeting.meeting_date);
+      return (
+        meeting.status === 'held' &&
+        meetingDate >= periodStart &&
+        meetingDate <= today
+      );
+    })
+    .sort((a, b) => b.meeting_date.localeCompare(a.meeting_date));
+  const meetingsWithAct = heldMeetings.filter((meeting) => meeting.act_id);
+  const meetingPct =
+    expectedMeetings > 0
+      ? Math.min(
+          100,
+          Math.round((heldMeetings.length / expectedMeetings) * 100),
+        )
+      : 0;
+
+  let nextMeetingDate: string | null = null;
+  if (today < periodStart) {
+    nextMeetingDate = row.period_start;
+  } else if (!periodEnded) {
+    let next = heldMeetings[0]
+      ? addUtcMonths(
+          parseIsoDate(heldMeetings[0].meeting_date),
+          cadence.months,
+        )
+      : today;
+    while (next < today) {
+      next = addUtcMonths(next, cadence.months);
+    }
+    if (next > periodEnd) {
+      next = periodEnd;
+    }
+    nextMeetingDate = isoDateOnly(next);
+  }
+
+  const hasConformationAct = acts.some(
+    (act) => act.act_type === 'conformacion',
+  );
+  const meetingsComplete =
+    expectedMeetings > 0 && heldMeetings.length >= expectedMeetings;
+  const minutesComplete =
+    heldMeetings.length > 0 && meetingsWithAct.length === heldMeetings.length;
+
+  return {
+    meeting_frequency: cadence.key,
+    meeting_frequency_label: cadence.label,
+    meeting_legal_basis: cadence.legalBasis,
+    meeting_requirement: cadence.requirement,
+    expected_meetings: expectedMeetings,
+    held_meetings: heldMeetings.length,
+    meetings_with_act: meetingsWithAct.length,
+    trainings_count: trainingsCount,
+    inspections_count: inspectionsCount,
+    meeting_compliance_pct: meetingPct,
+    last_meeting_date: heldMeetings[0]?.meeting_date ?? null,
+    next_meeting_date: nextMeetingDate,
+    period_ended: periodEnded,
+    requirements: [
+      {
+        code: 'meetings',
+        label: `Reunión ${cadence.label} del comité`,
+        legal_basis: cadence.legalBasis,
+        status: meetingsComplete
+          ? 'complete'
+          : heldMeetings.length > 0
+            ? 'partial'
+            : 'pending',
+        detail: `${heldMeetings.length} de ${expectedMeetings} reunión(es) registrada(s) en el periodo.`,
+      },
+      {
+        code: 'minutes',
+        label: 'Acta de cada reunión',
+        legal_basis:
+          'Resolución 3461 de 2025, arts. 8 y 11',
+        status: minutesComplete
+          ? 'complete'
+          : heldMeetings.length > 0
+            ? 'partial'
+            : 'pending',
+        detail: `${meetingsWithAct.length} de ${heldMeetings.length} reunión(es) tienen acta generada.`,
+      },
+      {
+        code: 'training',
+        label: 'Capacitación de los integrantes',
+        legal_basis: cadence.legalBasis,
+        status: trainingsCount > 0 ? 'complete' : 'pending',
+        detail:
+          trainingsCount > 0
+            ? `${trainingsCount} capacitación(es) registrada(s).`
+            : 'Aún no hay capacitaciones registradas.',
+      },
+      {
+        code: 'inspections',
+        label: 'Participación en inspecciones',
+        legal_basis:
+          'Decreto 1072 de 2015, art. 2.2.4.6.8 y Resolución 2013 de 1986',
+        status: inspectionsCount > 0 ? 'complete' : 'pending',
+        detail:
+          inspectionsCount > 0
+            ? `${inspectionsCount} inspección(es) registrada(s).`
+            : 'Aún no hay inspecciones con participación del comité.',
+      },
+      {
+        code: 'conformation',
+        label: 'Acta de conformación',
+        legal_basis:
+          'Resolución 2013 de 1986 (COPASST) y Resolución 3461 de 2025, arts. 3 y 5 (CCL)',
+        status: hasConformationAct ? 'complete' : 'pending',
+        detail: hasConformationAct
+          ? 'El acta de conformación está disponible.'
+          : 'Falta el acta de conformación del comité.',
+      },
+    ],
+  };
 }
 
 async function buildCommitteeView(
@@ -280,6 +542,63 @@ async function buildCommitteeView(
     [row.id],
   );
 
+  const meetings = await client.query<MeetingRow>(
+    `SELECT m.id, m.act_id, a.act_number, m.meeting_date::text,
+            m.start_time::text, m.end_time::text, m.place,
+            COALESCE(m.meeting_type, 'ordinary') AS meeting_type, m.agenda,
+            m.topics, m.conclusions, m.status, m.created_at
+       FROM sst.committee_meetings m
+       LEFT JOIN sst.committee_acts a ON a.id = m.act_id
+      WHERE m.committee_id = $1
+        AND m.deleted_at IS NULL
+      ORDER BY m.meeting_date DESC, m.start_time DESC NULLS LAST, m.created_at DESC`,
+    [row.id],
+  );
+
+  const meetingAttendees = meetings.rows.length
+    ? await client.query<MeetingAttendeeRow>(
+        `SELECT ma.meeting_id, ma.employee_id, ma.attended, ma.absence_reason,
+                trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
+                m.party::text, m.seat::text, m.role::text
+           FROM sst.committee_meeting_attendees ma
+           JOIN hr.employees e ON e.id = ma.employee_id
+           LEFT JOIN sst.committee_members m
+             ON m.committee_id = $2
+            AND m.employee_id = ma.employee_id
+            AND m.is_active
+          WHERE ma.meeting_id = ANY($1::uuid[])
+            AND ma.tenant_id = $3
+          ORDER BY e.first_name, e.last_name`,
+        [
+          meetings.rows.map((meeting) => meeting.id),
+          row.id,
+          actor.tenantId,
+        ],
+      )
+    : { rows: [] as MeetingAttendeeRow[] };
+
+  const trainings = await client.query<TrainingRow>(
+    `SELECT id, training_date::text, topic, trainer, modality,
+            duration_hours::float8, participant_count, evidence_path,
+            evidence_file_name, notes, created_at
+       FROM sst.committee_trainings
+      WHERE committee_id = $1
+        AND deleted_at IS NULL
+      ORDER BY training_date DESC, created_at DESC`,
+    [row.id],
+  );
+
+  const inspections = await client.query<InspectionRow>(
+    `SELECT id, inspection_date::text, scope, inspector_name, findings,
+            risks_identified, recommendations, follow_up_date::text, status,
+            evidence_path, evidence_file_name, created_at
+       FROM sst.committee_inspections
+      WHERE committee_id = $1
+        AND deleted_at IS NULL
+      ORDER BY inspection_date DESC, created_at DESC`,
+    [row.id],
+  );
+
   const myVote = row.election_id && employeeId
     ? await client.query<{ candidate_id: string }>(
         `SELECT candidate_id
@@ -316,6 +635,16 @@ async function buildCommitteeView(
 
   const candidateViews = await Promise.all(candidates.rows.map(signCandidate));
   const actViews = await Promise.all(acts.rows.map(signAct));
+  const attendeesByMeeting = new Map<string, MeetingAttendeeRow[]>();
+  for (const attendee of meetingAttendees.rows) {
+    const list = attendeesByMeeting.get(attendee.meeting_id) ?? [];
+    list.push(attendee);
+    attendeesByMeeting.set(attendee.meeting_id, list);
+  }
+  const meetingViews: MeetingViewRow[] = meetings.rows.map((meeting) => ({
+    ...meeting,
+    attendees: attendeesByMeeting.get(meeting.id) ?? [],
+  }));
   const myCandidate = employeeId
     ? candidateViews.find((candidate) => candidate.employee_id === employeeId) ?? null
     : null;
@@ -345,6 +674,7 @@ async function buildCommitteeView(
     legal_basis: seats.legalBasis,
     legal_notice: seats.notice,
     notes: row.notes,
+    created_at: row.created_at,
     election: row.election_id
       ? {
           id: row.election_id,
@@ -366,6 +696,16 @@ async function buildCommitteeView(
     candidates: candidateViews,
     members: members.rows,
     acts: actViews,
+    meetings: meetingViews,
+    trainings: trainings.rows,
+    inspections: inspections.rows,
+    compliance: buildCommitteeCompliance(
+      row,
+      meetingViews,
+      acts.rows,
+      trainings.rows.length,
+      inspections.rows.length,
+    ),
     voting_evidence: isManager
       ? {
           integrity_hash: votingHash,
@@ -484,19 +824,26 @@ export async function listCommittees(
       }
 
       const rows = await client.query<CommitteeRow>(
-        `SELECT c.id, c.type::text, c.year, c.period_start::text, c.period_end::text,
+        `SELECT DISTINCT ON (c.type)
+                c.id, c.type::text, c.year, c.period_start::text, c.period_end::text,
                 c.status::text, c.worker_count, c.principals_per_party,
-                c.alternates_per_party, c.legal_mode, c.notes,
+                c.alternates_per_party, c.legal_mode, c.notes, c.created_at,
                 e.id AS election_id, e.nominations_open_at, e.nominations_close_at,
                 e.voting_open_at, e.voting_close_at, e.voter_roll_count,
                 e.votes_cast, e.results
            FROM sst.committees c
            LEFT JOIN sst.committee_elections e ON e.committee_id = c.id
           WHERE c.tenant_id = $1
-            AND c.year = $2
             AND c.deleted_at IS NULL
             AND ($3::boolean OR c.status <> 'draft')
-          ORDER BY c.type`,
+            AND (
+              c.year = $2
+              OR (
+                c.period_start <= make_date($2, 12, 31)
+                AND c.period_end >= make_date($2, 1, 1)
+              )
+            )
+          ORDER BY c.type, (c.year = $2) DESC, c.period_start DESC`,
         [actor.tenantId, year, isManager],
       );
 
@@ -1686,6 +2033,644 @@ export async function conformCommittee(
   }
 }
 
+async function resolveMeetingAttendees(
+  client: PoolClient,
+  tenantId: string,
+  employeeIds: string[],
+): Promise<string[]> {
+  const unique = [...new Set(employeeIds)];
+  if (unique.length === 0) return [];
+  const employees = await client.query<{ id: string }>(
+    `SELECT id
+       FROM hr.employees
+      WHERE tenant_id = $1
+        AND id = ANY($2::uuid[])
+        AND deleted_at IS NULL`,
+    [tenantId, unique],
+  );
+  if (employees.rowCount !== unique.length) {
+    throw new AppError(
+      'bad_request',
+      'Uno o más asistentes no pertenecen a la empresa.',
+      400,
+    );
+  }
+  return unique;
+}
+
+async function loadMeetingAttendees(
+  client: PoolClient,
+  meetingId: string,
+  tenantId: string,
+): Promise<MeetingAttendeeRow[]> {
+  const result = await client.query<MeetingAttendeeRow>(
+    `SELECT ma.meeting_id, ma.employee_id, ma.attended, ma.absence_reason,
+            trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
+            m.party::text, m.seat::text, m.role::text
+       FROM sst.committee_meeting_attendees ma
+       JOIN hr.employees e ON e.id = ma.employee_id
+       LEFT JOIN sst.committee_members m
+         ON m.committee_id = (
+              SELECT committee_id
+                FROM sst.committee_meetings
+               WHERE id = ma.meeting_id
+            )
+        AND m.employee_id = ma.employee_id
+        AND m.is_active
+      WHERE ma.meeting_id = $1
+        AND ma.tenant_id = $2
+      ORDER BY e.first_name, e.last_name`,
+    [meetingId, tenantId],
+  );
+  return result.rows;
+}
+
+async function writeMeetingAct(
+  client: PoolClient,
+  actor: CommitteeActor,
+  row: CommitteeRow,
+  meeting: {
+    id: string;
+    meeting_date: string;
+    start_time: string | null;
+    end_time: string | null;
+    place: string | null;
+    agenda: string;
+    topics: string | null;
+    conclusions: string | null;
+  },
+  attendees: MeetingAttendeeRow[],
+  actId: string | null,
+): Promise<string> {
+  const company = await client.query<{
+    display_name: string;
+    legal_name: string;
+  }>(
+    `SELECT t.display_name, t.legal_name
+       FROM core.tenants t
+      WHERE t.id = $1`,
+    [actor.tenantId],
+  );
+  const companyName =
+    company.rows[0]?.display_name ??
+    company.rows[0]?.legal_name ??
+    'la empresa';
+
+  const signatures = await client.query<{
+    employee_name: string;
+    role: string;
+  }>(
+    `SELECT trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
+            m.role::text
+       FROM sst.committee_members m
+       JOIN hr.employees e ON e.id = m.employee_id
+      WHERE m.committee_id = $1
+        AND m.is_active
+        AND m.role IN ('president', 'secretary')`,
+    [row.id],
+  );
+  const president =
+    signatures.rows.find((item) => item.role === 'president')?.employee_name ??
+    'Presidente del comité';
+  const secretary =
+    signatures.rows.find((item) => item.role === 'secretary')?.employee_name ??
+    'Secretario del comité';
+
+  let actNumber: string | null = null;
+  if (actId) {
+    const current = await client.query<{ act_number: string }>(
+      `SELECT act_number
+         FROM sst.committee_acts
+        WHERE id = $1 AND committee_id = $2 AND tenant_id = $3`,
+      [actId, row.id, actor.tenantId],
+    );
+    actNumber = current.rows[0]?.act_number ?? null;
+  }
+  if (!actNumber) {
+    const count = await client.query<{ count: number }>(
+      `SELECT count(*)::int AS count
+         FROM sst.committee_acts
+        WHERE committee_id = $1 AND act_type = 'reunion'`,
+      [row.id],
+    );
+    actNumber = `ACTA-${row.type.toUpperCase()}-${row.year}-REUNION-${String(
+      (count.rows[0]?.count ?? 0) + 1,
+    ).padStart(2, '0')}`;
+  }
+
+  const attendanceLines =
+    attendees.length > 0
+      ? attendees
+          .map((attendee) => {
+            const role = [
+              attendee.role,
+              attendee.party === 'employer'
+                ? 'Empleador'
+                : attendee.party === 'worker'
+                  ? 'Trabajadores'
+                  : null,
+            ]
+              .filter(Boolean)
+              .join(' - ');
+            const state = attendee.attended
+              ? 'Asistió'
+              : `No asistió${attendee.absence_reason ? ` - ${attendee.absence_reason}` : ''}`;
+            return `- ${attendee.employee_name}${role ? ` (${role})` : ''}: ${state}.`;
+          })
+          .join('\n')
+      : '- Sin asistentes registrados.';
+
+  const content = [
+    'ACTA DE REUNIÓN',
+    committeeTypeLabel(row.type).toUpperCase(),
+    '',
+    `Acta No. ${actNumber}`,
+    `Empresa: ${companyName}`,
+    `Tipo de reunión: ${(meeting as MeetingRow).meeting_type === 'extraordinary' ? 'Extraordinaria' : 'Ordinaria'}`,
+    `Fecha: ${meeting.meeting_date}`,
+    `Hora: ${meeting.start_time ?? 'No registrada'} - ${meeting.end_time ?? 'No registrada'}`,
+    `Lugar: ${meeting.place ?? 'No registrado'}`,
+    `Periodo: ${row.period_start} a ${row.period_end}`,
+    '',
+    'ASISTENTES',
+    attendanceLines,
+    '',
+    'ORDEN DEL DÍA',
+    meeting.agenda,
+    '',
+    'TEMAS TRATADOS',
+    meeting.topics ?? 'Sin temas adicionales registrados.',
+    '',
+    'CONCLUSIONES Y COMPROMISOS',
+    meeting.conclusions ?? 'Sin conclusiones registradas.',
+    '',
+    `Constancia: esta reunión corresponde a la periodicidad ${COMMITTEE_MEETING_CADENCE[row.type].label} del comité.`,
+    '',
+    'FIRMAS',
+    '',
+    '_______________________________',
+    `${president} - Presidente`,
+    '',
+    '_______________________________',
+    `${secretary} - Secretario`,
+  ].join('\n');
+
+  const title = `Acta de reunión - ${committeeShortLabel(row.type)} ${row.year}`;
+  if (actId) {
+    await client.query(
+      `UPDATE sst.committee_acts
+          SET act_date = $2::date,
+              title = $3,
+              content = $4,
+              updated_at = now()
+        WHERE id = $1`,
+      [actId, meeting.meeting_date, title, content],
+    );
+    return actId;
+  }
+  const inserted = await client.query<{ id: string }>(
+    `INSERT INTO sst.committee_acts (
+       committee_id, tenant_id, act_number, act_type, act_date, title,
+       content, created_by
+     ) VALUES ($1, $2, $3, 'reunion', $4::date, $5, $6, $7)
+     RETURNING id`,
+    [
+      row.id,
+      actor.tenantId,
+      actNumber,
+      meeting.meeting_date,
+      title,
+      content,
+      actor.userId,
+    ],
+  );
+  return inserted.rows[0]!.id;
+}
+
+export async function createCommitteeMeeting(
+  pool: Pool,
+  actor: CommitteeActor,
+  committeeId: string,
+  input: CreateCommitteeMeetingInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const isManager = await hasPermission(client, 'sst.manage');
+      if (!isManager) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para registrar reuniones del comité',
+          403,
+        );
+      }
+      const row = await getCommitteeRow(client, actor.tenantId, committeeId);
+      assertStatus(row, ['conformed']);
+      const attendeeIds = await resolveMeetingAttendees(
+        client,
+        actor.tenantId,
+        input.attendee_employee_ids,
+      );
+
+      const created = await client.query<MeetingRow>(
+        `INSERT INTO sst.committee_meetings (
+           committee_id, tenant_id, meeting_date, start_time, end_time,
+           place, meeting_type, agenda, topics, conclusions, status,
+           created_by, updated_by
+         ) VALUES ($1, $2, $3::date, $4::time, $5::time, $6, $7, $8, $9, $10, $11, $12, $12)
+         RETURNING id, act_id, NULL::text AS act_number, meeting_date::text,
+                   start_time::text, end_time::text, place, meeting_type,
+                   agenda, topics, conclusions, status, created_at`,
+        [
+          row.id,
+          actor.tenantId,
+          input.meeting_date,
+          input.start_time ?? null,
+          input.end_time ?? null,
+          input.place ?? null,
+          input.meeting_type ?? 'ordinary',
+          input.agenda,
+          input.topics ?? null,
+          input.conclusions ?? null,
+          input.status,
+          actor.userId,
+        ],
+      );
+      const meeting = created.rows[0]!;
+
+      for (const employeeId of attendeeIds) {
+        await client.query(
+          `INSERT INTO sst.committee_meeting_attendees
+             (meeting_id, tenant_id, employee_id, attended)
+           VALUES ($1, $2, $3, true)
+           ON CONFLICT (meeting_id, employee_id) DO NOTHING`,
+          [meeting.id, actor.tenantId, employeeId],
+        );
+      }
+
+      if (input.status === 'held') {
+        const attendees = await loadMeetingAttendees(
+          client,
+          meeting.id,
+          actor.tenantId,
+        );
+        const actId = await writeMeetingAct(
+          client,
+          actor,
+          row,
+          meeting,
+          attendees,
+          null,
+        );
+        await client.query(
+          `UPDATE sst.committee_meetings SET act_id = $2 WHERE id = $1`,
+          [meeting.id, actId],
+        );
+      }
+
+      return getCommitteeViewById(
+        client,
+        actor,
+        committeeId,
+        isManager,
+        await hasPermission(client, 'sst.read'),
+        await resolveEmployeeId(client, actor),
+      );
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function updateCommitteeMeeting(
+  pool: Pool,
+  actor: CommitteeActor,
+  committeeId: string,
+  meetingId: string,
+  input: UpdateCommitteeMeetingInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const isManager = await hasPermission(client, 'sst.manage');
+      if (!isManager) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para actualizar reuniones del comité',
+          403,
+        );
+      }
+      const row = await getCommitteeRow(client, actor.tenantId, committeeId);
+      assertStatus(row, ['conformed']);
+      const existing = await client.query<MeetingRow>(
+        `SELECT id, act_id, NULL::text AS act_number, meeting_date::text,
+                start_time::text, end_time::text, place,
+                COALESCE(meeting_type, 'ordinary') AS meeting_type, agenda,
+                topics, conclusions, status, created_at
+           FROM sst.committee_meetings
+          WHERE id = $1
+            AND committee_id = $2
+            AND tenant_id = $3
+            AND deleted_at IS NULL`,
+        [meetingId, committeeId, actor.tenantId],
+      );
+      const meeting = existing.rows[0];
+      if (!meeting) {
+        throw new AppError('not_found', 'La reunión no existe', 404);
+      }
+
+      const next = {
+        meeting_date: input.meeting_date ?? meeting.meeting_date,
+        start_time:
+          input.start_time === undefined ? meeting.start_time : input.start_time,
+        end_time:
+          input.end_time === undefined ? meeting.end_time : input.end_time,
+        place: input.place === undefined ? meeting.place : input.place,
+        meeting_type:
+          input.meeting_type ?? meeting.meeting_type ?? 'ordinary',
+        agenda: input.agenda ?? meeting.agenda,
+        topics: input.topics === undefined ? meeting.topics : input.topics,
+        conclusions:
+          input.conclusions === undefined
+            ? meeting.conclusions
+            : input.conclusions,
+        status: input.status ?? meeting.status,
+      };
+
+      await client.query(
+        `UPDATE sst.committee_meetings
+            SET meeting_date = $2::date,
+                start_time = $3::time,
+                end_time = $4::time,
+                place = $5,
+                meeting_type = $6,
+                agenda = $7,
+                topics = $8,
+                conclusions = $9,
+                status = $10,
+                updated_by = $11,
+                updated_at = now()
+          WHERE id = $1`,
+        [
+          meeting.id,
+          next.meeting_date,
+          next.start_time,
+          next.end_time,
+          next.place,
+          next.meeting_type,
+          next.agenda,
+          next.topics,
+          next.conclusions,
+          next.status,
+          actor.userId,
+        ],
+      );
+
+      if (input.attendee_employee_ids) {
+        const attendeeIds = await resolveMeetingAttendees(
+          client,
+          actor.tenantId,
+          input.attendee_employee_ids,
+        );
+        await client.query(
+          `DELETE FROM sst.committee_meeting_attendees WHERE meeting_id = $1`,
+          [meeting.id],
+        );
+        for (const employeeId of attendeeIds) {
+          await client.query(
+            `INSERT INTO sst.committee_meeting_attendees
+               (meeting_id, tenant_id, employee_id, attended)
+             VALUES ($1, $2, $3, true)`,
+            [meeting.id, actor.tenantId, employeeId],
+          );
+        }
+      }
+
+      let actId = meeting.act_id;
+      if (next.status === 'held') {
+        const attendees = await loadMeetingAttendees(
+          client,
+          meeting.id,
+          actor.tenantId,
+        );
+        actId = await writeMeetingAct(
+          client,
+          actor,
+          row,
+          { ...meeting, ...next },
+          attendees,
+          actId,
+        );
+        if (actId !== meeting.act_id) {
+          await client.query(
+            `UPDATE sst.committee_meetings SET act_id = $2 WHERE id = $1`,
+            [meeting.id, actId],
+          );
+        }
+      }
+
+      return getCommitteeViewById(
+        client,
+        actor,
+        committeeId,
+        isManager,
+        await hasPermission(client, 'sst.read'),
+        await resolveEmployeeId(client, actor),
+      );
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function createCommitteeTraining(
+  pool: Pool,
+  actor: CommitteeActor,
+  committeeId: string,
+  input: CreateCommitteeTrainingInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const isManager = await hasPermission(client, 'sst.manage');
+      if (!isManager) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para registrar capacitaciones del comité',
+          403,
+        );
+      }
+      const row = await getCommitteeRow(client, actor.tenantId, committeeId);
+      assertStatus(row, ['conformed']);
+      if (input.evidence_path) {
+        assertTenantStoragePath(
+          actor.tenantId,
+          input.evidence_path,
+          `${actor.tenantId}/committees/${committeeId}/trainings/`,
+        );
+      }
+      await client.query(
+        `INSERT INTO sst.committee_trainings (
+           committee_id, tenant_id, training_date, topic, trainer, modality,
+           duration_hours, participant_count, evidence_path,
+           evidence_file_name, notes, created_by, updated_by
+         ) VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)`,
+        [
+          committeeId,
+          actor.tenantId,
+          input.training_date,
+          input.topic,
+          input.trainer ?? null,
+          input.modality,
+          input.duration_hours,
+          input.participant_count,
+          input.evidence_path ?? null,
+          input.evidence_file_name ?? null,
+          input.notes ?? null,
+          actor.userId,
+        ],
+      );
+      return getCommitteeViewById(
+        client,
+        actor,
+        committeeId,
+        isManager,
+        await hasPermission(client, 'sst.read'),
+        await resolveEmployeeId(client, actor),
+      );
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function createCommitteeInspection(
+  pool: Pool,
+  actor: CommitteeActor,
+  committeeId: string,
+  input: CreateCommitteeInspectionInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const isManager = await hasPermission(client, 'sst.manage');
+      if (!isManager) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para registrar inspecciones del comité',
+          403,
+        );
+      }
+      const row = await getCommitteeRow(client, actor.tenantId, committeeId);
+      assertStatus(row, ['conformed']);
+      if (input.evidence_path) {
+        assertTenantStoragePath(
+          actor.tenantId,
+          input.evidence_path,
+          `${actor.tenantId}/committees/${committeeId}/inspections/`,
+        );
+      }
+      await client.query(
+        `INSERT INTO sst.committee_inspections (
+           committee_id, tenant_id, inspection_date, scope, inspector_name,
+           findings, risks_identified, recommendations, follow_up_date,
+           status, evidence_path, evidence_file_name, created_by, updated_by
+         ) VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, $9::date, $10, $11, $12, $13, $13)`,
+        [
+          committeeId,
+          actor.tenantId,
+          input.inspection_date,
+          input.scope,
+          input.inspector_name ?? null,
+          input.findings,
+          input.risks_identified ?? null,
+          input.recommendations ?? null,
+          input.follow_up_date ?? null,
+          input.status,
+          input.evidence_path ?? null,
+          input.evidence_file_name ?? null,
+          actor.userId,
+        ],
+      );
+      return getCommitteeViewById(
+        client,
+        actor,
+        committeeId,
+        isManager,
+        await hasPermission(client, 'sst.read'),
+        await resolveEmployeeId(client, actor),
+      );
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function updateCommitteeInspection(
+  pool: Pool,
+  actor: CommitteeActor,
+  committeeId: string,
+  inspectionId: string,
+  input: UpdateCommitteeInspectionInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const isManager = await hasPermission(client, 'sst.manage');
+      if (!isManager) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para actualizar inspecciones del comité',
+          403,
+        );
+      }
+      await getCommitteeRow(client, actor.tenantId, committeeId);
+      const updated = await client.query(
+        `UPDATE sst.committee_inspections
+            SET status = coalesce($3, status),
+                follow_up_date = CASE
+                  WHEN $4::boolean THEN $5::date
+                  ELSE follow_up_date
+                END,
+                recommendations = CASE
+                  WHEN $6::boolean THEN $7
+                  ELSE recommendations
+                END,
+                updated_by = $8,
+                updated_at = now()
+          WHERE id = $1
+            AND committee_id = $2
+            AND tenant_id = $9
+            AND deleted_at IS NULL`,
+        [
+          inspectionId,
+          committeeId,
+          input.status ?? null,
+          input.follow_up_date !== undefined,
+          input.follow_up_date ?? null,
+          input.recommendations !== undefined,
+          input.recommendations ?? null,
+          actor.userId,
+          actor.tenantId,
+        ],
+      );
+      if (updated.rowCount === 0) {
+        throw new AppError('not_found', 'La inspección no existe', 404);
+      }
+      return getCommitteeViewById(
+        client,
+        actor,
+        committeeId,
+        isManager,
+        await hasPermission(client, 'sst.read'),
+        await resolveEmployeeId(client, actor),
+      );
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
 export async function uploadAct(
   pool: Pool,
   actor: CommitteeActor,
@@ -1709,12 +2694,21 @@ export async function uploadAct(
         input.file_path,
         `${actor.tenantId}/committees/${committeeId}/acts/`,
       );
-      const act = await client.query<{ id: string }>(
-        `SELECT id FROM sst.committee_acts
-          WHERE committee_id = $1 AND tenant_id = $2
-          ORDER BY created_at DESC LIMIT 1`,
-        [committeeId, actor.tenantId],
-      );
+      const act = input.act_id
+        ? await client.query<{ id: string }>(
+            `SELECT id FROM sst.committee_acts
+              WHERE id = $1
+                AND committee_id = $2
+                AND tenant_id = $3
+              LIMIT 1`,
+            [input.act_id, committeeId, actor.tenantId],
+          )
+        : await client.query<{ id: string }>(
+            `SELECT id FROM sst.committee_acts
+              WHERE committee_id = $1 AND tenant_id = $2
+              ORDER BY created_at DESC LIMIT 1`,
+            [committeeId, actor.tenantId],
+          );
       if (act.rowCount === 0) {
         throw new AppError(
           'committee_invalid_status',

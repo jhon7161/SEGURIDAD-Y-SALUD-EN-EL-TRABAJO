@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Alert } from '../../../components/Alert';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../lib/api';
 import {
   useConformCommitteeMutation,
@@ -21,6 +21,8 @@ interface CommitteeConformDialogProps {
   onClose: () => void;
   onSaved: () => void;
 }
+
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
 export function CommitteeConformDialog({
   open,
@@ -43,7 +45,7 @@ export function CommitteeConformDialog({
   );
   const [presidentId, setPresidentId] = useState('');
   const [secretaryId, setSecretaryId] = useState('');
-  const [actDate, setActDate] = useState(new Date().toISOString().slice(0, 10));
+  const [actDate, setActDate] = useState(TODAY_ISO);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -171,7 +173,7 @@ export function CommitteeConformDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Conformar comité y generar acta"
       eyebrow={committee.short_label}
@@ -345,6 +347,6 @@ export function CommitteeConformDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

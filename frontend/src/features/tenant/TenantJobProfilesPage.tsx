@@ -1,3 +1,4 @@
+import { confirmAction } from '../../lib/confirm';
 import { useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
@@ -45,7 +46,7 @@ export function TenantJobProfilesPage() {
   }
 
   async function handleDelete(profile: JobProfile) {
-    const confirmed = window.confirm(
+    const confirmed = await confirmAction(
       `¿Eliminar el perfil de cargo "${profile.name}"? ` +
         'Los requisitos dejarán de mostrarse a los colaboradores asignados.',
     );

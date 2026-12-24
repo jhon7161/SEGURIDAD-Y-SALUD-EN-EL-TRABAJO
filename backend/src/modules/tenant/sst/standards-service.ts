@@ -2,9 +2,17 @@ import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
+import {
+  assertNewDesignation,
+  clearSstDesignation,
+  lockSstResponsible,
+  retireSstDesignation,
+  saveSstDesignation,
+} from './responsible-service.js';
 import type {
   CreateResponsibilityInput,
   CreateStandardEvidenceInput,
+  ReplaceCommitteeResponsibilitiesInput,
   UpdateResponsibilityInput,
 } from './standards-schemas.js';
 
@@ -16,6 +24,49 @@ export interface StandardsActor {
 
 async function ctx(client: PoolClient, actor: StandardsActor) {
   await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
+}
+
+/**
+ * Evidencias que pueden contener información clínica. Solo las consulta
+ * quien tiene sst.medical.read; el resto de roles ve el estado del estándar.
+ */
+const CLINICAL_EVIDENCE_STANDARDS = [
+  '3.1.1',
+  '3.1.4',
+  '3.1.5',
+  '3.1.6',
+  '3.1.7',
+] as const;
+
+async function hasPermission(
+  client: PoolClient,
+  permission: string,
+): Promise<boolean> {
+  const result = await client.query<{ allowed: boolean }>(
+    'SELECT app.has_permission($1) AS allowed',
+    [permission],
+  );
+  return Boolean(result.rows[0]?.allowed);
+}
+
+async function assertClinicalEvidenceAccess(
+  client: PoolClient,
+  standardCode?: string | null,
+): Promise<void> {
+  if (!standardCode) return;
+  if (
+    !CLINICAL_EVIDENCE_STANDARDS.includes(
+      standardCode as (typeof CLINICAL_EVIDENCE_STANDARDS)[number],
+    )
+  ) {
+    return;
+  }
+  if (await hasPermission(client, 'sst.medical.read')) return;
+  throw new AppError(
+    'forbidden',
+    'La evidencia clínica solo la ve el responsable de SST',
+    403,
+  );
 }
 
 async function assertStandard(
@@ -45,7 +96,11 @@ async function assertEmployee(
     [employeeId, tenantId],
   );
   if (result.rowCount === 0) {
-    throw new AppError('bad_request', 'El colaborador no pertenece a la empresa', 400);
+    throw new AppError(
+      'bad_request',
+      'El colaborador no pertenece a la empresa',
+      400,
+    );
   }
 }
 
@@ -61,7 +116,11 @@ async function assertPosition(
     [positionId, tenantId],
   );
   if (result.rowCount === 0) {
-    throw new AppError('bad_request', 'El cargo no pertenece a la empresa', 400);
+    throw new AppError(
+      'bad_request',
+      'El cargo no pertenece a la empresa',
+      400,
+    );
   }
 }
 
@@ -77,7 +136,11 @@ async function assertMembership(
     [userId, tenantId],
   );
   if (result.rowCount === 0) {
-    throw new AppError('bad_request', 'El usuario no pertenece a la empresa', 400);
+    throw new AppError(
+      'bad_request',
+      'El usuario no pertenece a la empresa',
+      400,
+    );
   }
 }
 
@@ -89,16 +152,28 @@ export async function listStandardEvidence(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      const canReadMedical = await hasPermission(client, 'sst.medical.read');
+      await assertClinicalEvidenceAccess(client, standardCode);
       const params: unknown[] = [actor.tenantId];
       let filter = '';
       if (standardCode) {
         params.push(standardCode);
         filter = ` AND e.standard_code = $${params.length}`;
+      } else if (!canReadMedical) {
+        filter = ` AND e.standard_code NOT IN ('3.1.1','3.1.4','3.1.5','3.1.6','3.1.7')`;
       }
       const result = await client.query(
         `SELECT e.id, e.standard_code, e.title, e.entity_name, e.file_path,
                 e.file_name, e.mime_type, e.signed_date::text, e.notes,
                 e.uploaded_by, e.created_at,
+                e.expires_at::text, e.year, e.retention_until::text,
+                e.related_standard_codes, e.source_type, e.source_id,
+                CASE
+                  WHEN e.expires_at IS NULL THEN 'valid'
+                  WHEN e.expires_at < CURRENT_DATE THEN 'expired'
+                  WHEN e.expires_at <= CURRENT_DATE + 30 THEN 'expiring'
+                  ELSE 'valid'
+                END AS validity,
                 coalesce(m.full_name, 'Usuario SST') AS uploaded_by_name
            FROM sst.standard_evidence e
            LEFT JOIN core.memberships m
@@ -126,11 +201,19 @@ export async function createStandardEvidence(
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
       await assertStandard(client, input.standard_code);
+      await assertClinicalEvidenceAccess(client, input.standard_code);
       const result = await client.query<{ id: string }>(
         `INSERT INTO sst.standard_evidence
            (tenant_id, standard_code, title, entity_name, file_path, file_name,
-            mime_type, signed_date, notes, uploaded_by)
-         VALUES ($1,$2,$3,$4,$5,$6,'application/pdf',$7::date,$8,$9)
+            mime_type, signed_date, expires_at, notes, uploaded_by, year,
+            retention_until, related_standard_codes, source_type, source_id)
+         VALUES (
+           $1, $2, $3, $4, $5, $6, 'application/pdf', $7::date, $8::date, $9,
+           $10,
+           EXTRACT(YEAR FROM COALESCE($7::date, CURRENT_DATE))::int,
+           (COALESCE($7::date, CURRENT_DATE) + interval '20 years')::date,
+           $11::text[], $12, $13
+         )
          RETURNING id`,
         [
           actor.tenantId,
@@ -140,8 +223,12 @@ export async function createStandardEvidence(
           input.file_path,
           input.file_name ?? null,
           input.signed_date ?? null,
+          input.expires_at ?? null,
           input.notes ?? null,
           actor.userId,
+          input.related_standard_codes ?? [],
+          input.source_type ?? null,
+          input.source_id ?? null,
         ],
       );
       return { id: result.rows[0]!.id };
@@ -159,6 +246,19 @@ export async function deleteStandardEvidence(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      const existing = await client.query<{ standard_code: string }>(
+        `SELECT standard_code
+           FROM sst.standard_evidence
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [id, actor.tenantId],
+      );
+      if (existing.rowCount === 0) {
+        throw new AppError('not_found', 'Evidencia no encontrada', 404);
+      }
+      await assertClinicalEvidenceAccess(
+        client,
+        existing.rows[0]!.standard_code,
+      );
       const result = await client.query(
         `UPDATE sst.standard_evidence
             SET deleted_at = now(), updated_at = now()
@@ -197,13 +297,17 @@ export async function listResponsibilities(
         `SELECT r.id, r.standard_code, r.audience, r.user_id, r.employee_id,
                 r.position_id, r.responsibility, r.evidence_path,
                 r.signed_date::text, r.status, r.created_at, r.updated_at,
+                sr.full_name, sr.end_date::text, sr.change_reason, sr.change_notes,
+                sr.license_number, sr.license_expires_at::text, sr.license_file_path,
+                sr.course_date::text, sr.course_expires_at::text, sr.course_file_path,
                 trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
-                e.document_number,
-                p.name AS position_name,
+                coalesce(sr.document_number, e.document_number) AS document_number,
+                coalesce(sr.position_name, p.name) AS position_name,
                 s.name AS site_name,
                 m.email AS user_email,
                 coalesce(m.full_name, m.email) AS user_name
            FROM sst.responsibility_assignments r
+           LEFT JOIN sst.sst_responsibles sr ON sr.id = r.id AND sr.tenant_id = r.tenant_id
            LEFT JOIN hr.employees e ON e.id = r.employee_id
            LEFT JOIN core.positions p ON p.id = r.position_id
            LEFT JOIN core.sites s ON s.id = e.site_id
@@ -239,13 +343,17 @@ export async function listMyResponsibilities(
         `SELECT r.id, r.standard_code, r.audience, r.user_id, r.employee_id,
                 r.position_id, r.responsibility, r.evidence_path,
                 r.signed_date::text, r.status, r.created_at, r.updated_at,
+                sr.full_name, sr.end_date::text, sr.change_reason, sr.change_notes,
+                sr.license_number, sr.license_expires_at::text, sr.license_file_path,
+                sr.course_date::text, sr.course_expires_at::text, sr.course_file_path,
                 trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
-                e.document_number,
-                p.name AS position_name,
+                coalesce(sr.document_number, e.document_number) AS document_number,
+                coalesce(sr.position_name, p.name) AS position_name,
                 s.name AS site_name,
                 m.email AS user_email,
                 coalesce(m.full_name, m.email) AS user_name
            FROM sst.responsibility_assignments r
+           LEFT JOIN sst.sst_responsibles sr ON sr.id = r.id AND sr.tenant_id = r.tenant_id
            LEFT JOIN hr.employees e ON e.id = r.employee_id
            LEFT JOIN core.positions p ON p.id = r.position_id
            LEFT JOIN core.sites s ON s.id = e.site_id
@@ -291,19 +399,20 @@ export async function createResponsibility(
       await assertPosition(client, actor.tenantId, input.position_id);
       await assertMembership(client, actor.tenantId, input.user_id);
 
-      // Solo puede existir un responsable SST vigente. Al designar uno nuevo,
-      // la designación anterior pasa al historial como inactiva.
-      if (input.audience === 'sst_responsible' && input.status !== 'inactive') {
-        await client.query(
-          `UPDATE sst.responsibility_assignments
-              SET status = 'inactive', updated_at = now()
-            WHERE tenant_id = $1
-              AND audience = 'sst_responsible'
-              AND status = 'active'
-              AND deleted_at IS NULL`,
-          [actor.tenantId],
+      if (
+        input.designation &&
+        (input.audience !== 'sst_responsible' || input.status === 'inactive')
+      ) {
+        throw new AppError(
+          'bad_request',
+          'La designación requiere un responsable SST activo.',
+          400,
         );
       }
+      if (input.audience === 'sst_responsible')
+        await lockSstResponsible(client, actor);
+      if (input.audience === 'sst_responsible' && input.status !== 'inactive')
+        await assertNewDesignation(client, actor);
 
       const result = await client.query<{ id: string }>(
         `INSERT INTO sst.responsibility_assignments
@@ -326,7 +435,22 @@ export async function createResponsibility(
           actor.userId,
         ],
       );
-      return { id: result.rows[0]!.id };
+      const id = result.rows[0]!.id;
+      if (input.designation) {
+        await saveSstDesignation(
+          client,
+          actor,
+          {
+            id,
+            employee_id: input.employee_id ?? null,
+            user_id: input.user_id ?? null,
+            signed_date: input.signed_date ?? null,
+            evidence_path: input.evidence_path ?? null,
+          },
+          input.designation,
+        );
+      }
+      return { id };
     });
   } catch (error) {
     throw mapPostgresError(error);
@@ -342,6 +466,7 @@ export async function updateResponsibility(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      await lockSstResponsible(client, actor);
       const existing = await client.query<{
         id: string;
         standard_code: string | null;
@@ -365,24 +490,112 @@ export async function updateResponsibility(
         throw new AppError('not_found', 'Responsabilidad no encontrada', 404);
       }
       const merged = { ...row, ...input };
+      if (
+        row.audience === 'sst_responsible' &&
+        (merged.employee_id !== row.employee_id ||
+          merged.user_id !== row.user_id ||
+          merged.audience !== row.audience)
+      ) {
+        throw new AppError(
+          'bad_request',
+          'Para cambiar de persona, retira la designación y crea una nueva.',
+          400,
+        );
+      }
+      if (
+        row.audience === 'sst_responsible' &&
+        row.status === 'active' &&
+        merged.status !== 'active' &&
+        !input.retirement
+      ) {
+        throw new AppError(
+          'bad_request',
+          'Usa la acción de retiro para cerrar la designación.',
+          400,
+        );
+      }
+      if (input.designation || input.retirement) {
+        if (
+          row.audience !== 'sst_responsible' ||
+          row.status !== 'active' ||
+          (input.designation && input.retirement)
+        ) {
+          throw new AppError(
+            'conflict',
+            'Solo se puede modificar la designación SST vigente.',
+            409,
+          );
+        }
+        if (input.designation) {
+          const identity = await client.query<{
+            full_name: string | null;
+            document_number: string | null;
+          }>(
+            `SELECT full_name, document_number FROM sst.sst_responsibles
+              WHERE id = $1 AND tenant_id = $2`,
+            [id, actor.tenantId],
+          );
+          const person = identity.rows[0];
+          if (
+            person &&
+            (input.designation.full_name !== person.full_name ||
+              input.designation.document_number !==
+                (person.document_number ?? ''))
+          ) {
+            throw new AppError(
+              'bad_request',
+              'Para cambiar de persona, retira la designación y crea una nueva.',
+              400,
+            );
+          }
+        }
+        if (input.designation && merged.status !== 'active') {
+          throw new AppError(
+            'bad_request',
+            'Usa la acción de retiro para cerrar la designación.',
+            400,
+          );
+        }
+        if (input.retirement) {
+          if (Object.keys(input).some((key) => key !== 'retirement')) {
+            throw new AppError(
+              'bad_request',
+              'El retiro solo admite fecha, motivo y observaciones.',
+              400,
+            );
+          }
+          await retireSstDesignation(client, actor, id, input.retirement);
+          merged.status = 'inactive';
+        }
+      }
       await assertStandard(client, merged.standard_code);
       await assertEmployee(client, actor.tenantId, merged.employee_id);
       await assertPosition(client, actor.tenantId, merged.position_id);
       await assertMembership(client, actor.tenantId, merged.user_id);
       if (
+        row.audience === 'sst_responsible' &&
+        row.status === 'inactive' &&
+        merged.status === 'active'
+      ) {
+        throw new AppError(
+          'conflict',
+          'Una designación retirada no se reactiva. Crea una nueva designación.',
+          409,
+        );
+      }
+      if (row.audience === 'sst_responsible' && row.status === 'inactive') {
+        throw new AppError(
+          'conflict',
+          'Una designación retirada está en solo lectura.',
+          409,
+        );
+      }
+      if (
+        row.audience !== 'sst_responsible' &&
         merged.audience === 'sst_responsible' &&
         merged.status === 'active'
       ) {
-        await client.query(
-          `UPDATE sst.responsibility_assignments
-              SET status = 'inactive', updated_at = now()
-            WHERE tenant_id = $1
-              AND id <> $2
-              AND audience = 'sst_responsible'
-              AND status = 'active'
-              AND deleted_at IS NULL`,
-          [actor.tenantId, id],
-        );
+        await assertNewDesignation(client, actor);
       }
       await client.query(
         `UPDATE sst.responsibility_assignments
@@ -411,6 +624,10 @@ export async function updateResponsibility(
           actor.tenantId,
         ],
       );
+      if (input.designation)
+        await saveSstDesignation(client, actor, merged, input.designation);
+      if (input.retirement)
+        await clearSstDesignation(client, actor, input.retirement.year);
       return { id };
     });
   } catch (error) {
@@ -426,6 +643,18 @@ export async function deleteResponsibility(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      await lockSstResponsible(client, actor);
+      const designation = await client.query(
+        `SELECT id FROM sst.responsibility_assignments
+          WHERE id = $1 AND tenant_id = $2 AND audience = 'sst_responsible' AND deleted_at IS NULL`,
+        [id, actor.tenantId],
+      );
+      if (designation.rowCount)
+        throw new AppError(
+          'conflict',
+          'Retira al responsable desde el estándar 1.1.1 para conservar su período e historial.',
+          409,
+        );
       const result = await client.query(
         `UPDATE sst.responsibility_assignments
             SET deleted_at = now(), updated_at = now()
@@ -436,6 +665,67 @@ export async function deleteResponsibility(
         throw new AppError('not_found', 'Responsabilidad no encontrada', 404);
       }
       return { ok: true };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+/**
+ * Reemplaza en una sola transacción las responsabilidades genéricas de comités
+ * por las responsabilidades específicas de presidente, secretario, principales
+ * y suplentes. Evita decenas de solicitudes individuales desde la interfaz.
+ */
+export async function replaceCommitteeResponsibilities(
+  pool: Pool,
+  actor: StandardsActor,
+  input: ReplaceCommitteeResponsibilitiesInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      for (const item of input.responsibilities) {
+        await assertStandard(client, item.standard_code);
+        await assertEmployee(client, actor.tenantId, item.employee_id);
+        await assertPosition(client, actor.tenantId, item.position_id);
+        await assertMembership(client, actor.tenantId, item.user_id);
+      }
+
+      let deleted = 0;
+      if (input.delete_ids.length > 0) {
+        const result = await client.query(
+          `UPDATE sst.responsibility_assignments
+              SET deleted_at = now(), updated_at = now()
+            WHERE tenant_id = $1
+              AND id = ANY($2::uuid[])
+              AND deleted_at IS NULL
+              AND audience IN ('copasst', 'convivencia', 'manager')`,
+          [actor.tenantId, input.delete_ids],
+        );
+        deleted = result.rowCount ?? 0;
+      }
+
+      for (const item of input.responsibilities) {
+        await client.query(
+          `INSERT INTO sst.responsibility_assignments
+             (tenant_id, standard_code, audience, user_id, employee_id,
+              position_id, responsibility, signed_date, status, created_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8::date,'active',$9)`,
+          [
+            actor.tenantId,
+            item.standard_code ?? null,
+            item.audience,
+            item.user_id ?? null,
+            item.employee_id ?? null,
+            item.position_id ?? null,
+            item.responsibility,
+            item.signed_date ?? null,
+            actor.userId,
+          ],
+        );
+      }
+
+      return { deleted, inserted: input.responsibilities.length };
     });
   } catch (error) {
     throw mapPostgresError(error);

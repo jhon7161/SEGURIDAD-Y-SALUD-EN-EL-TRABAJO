@@ -76,6 +76,7 @@ async function assertEmployee(
 ) {
   const result = await client.query<{
     id: string;
+    user_id: string | null;
     site_id: string;
     area_id: string | null;
     position_id: string | null;
@@ -85,7 +86,7 @@ async function assertEmployee(
     area_name: string | null;
     position_name: string | null;
   }>(
-    `SELECT e.id, e.site_id, e.area_id, e.position_id,
+    `SELECT e.id, e.user_id, e.site_id, e.area_id, e.position_id,
             trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
             e.document_number, e.employment_status::text,
             a.name AS area_name, p.name AS position_name
@@ -292,10 +293,12 @@ async function assertEpp(
     name: string;
     category: string;
     is_special: boolean;
+    is_returnable: boolean;
     requires_serial: boolean;
     requires_inspection: boolean;
   }>(
-    `SELECT id, code, name, category::text, is_special, requires_serial, requires_inspection
+    `SELECT id, code, name, category::text, is_special, is_returnable,
+            requires_serial, requires_inspection
        FROM sst.epp_catalog
       WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
     [eppId, tenantId],
@@ -390,9 +393,9 @@ export async function listEppOverview(
 
       const catalog = await client.query(
         `SELECT id, code, name, category::text, unit, is_special,
-                requires_serial, requires_inspection, inspection_frequency_days,
-                useful_life_days, min_stock, reorder_point,
-                reference_unit_cost::text, notes
+                is_returnable, requires_serial, requires_inspection,
+                inspection_frequency_days, useful_life_days, min_stock,
+                reorder_point, reference_unit_cost::text, notes
            FROM sst.epp_catalog
           WHERE tenant_id = $1 AND deleted_at IS NULL
           ORDER BY category, name`,
@@ -417,7 +420,7 @@ export async function listEppOverview(
 
       const inventory = await client.query(
         `SELECT coalesce(i.id::text, e.id::text || ':' || s.id::text) AS id,
-                s.id AS site_id, e.id AS epp_id,
+                s.id AS site_id, e.id AS epp_id, e.is_returnable,
                 coalesce(i.batch, 'GENERAL') AS batch,
                 coalesce(i.quantity_on_hand, 0) AS quantity_on_hand,
                 coalesce(i.quantity_reserved, 0) AS quantity_reserved,
@@ -551,10 +554,10 @@ export async function createEppCatalogItem(
       await ctx(client, actor);
       const result = await client.query<{ id: string }>(
         `INSERT INTO sst.epp_catalog (
-           tenant_id, code, name, category, unit, is_special, requires_serial,
-           requires_inspection, inspection_frequency_days, useful_life_days,
-           min_stock, reorder_point, reference_unit_cost, notes
-         ) VALUES ($1, $2, $3, $4::sst.epp_category, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+           tenant_id, code, name, category, unit, is_special, is_returnable,
+           requires_serial, requires_inspection, inspection_frequency_days,
+           useful_life_days, min_stock, reorder_point, reference_unit_cost, notes
+         ) VALUES ($1, $2, $3, $4::sst.epp_category, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
          RETURNING id`,
         [
           actor.tenantId,
@@ -563,6 +566,7 @@ export async function createEppCatalogItem(
           input.category,
           input.unit,
           input.is_special,
+          input.is_returnable,
           input.requires_serial,
           input.requires_inspection,
           input.inspection_frequency_days ?? null,
@@ -574,6 +578,32 @@ export async function createEppCatalogItem(
         ],
       );
       return { id: result.rows[0]!.id };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function setEppCatalogReturnable(
+  pool: Pool,
+  actor: EppActor,
+  eppId: string,
+  isReturnable: boolean,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const result = await client.query<{ id: string }>(
+        `UPDATE sst.epp_catalog
+            SET is_returnable = $1, updated_at = now()
+          WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL
+          RETURNING id`,
+        [isReturnable, eppId, actor.tenantId],
+      );
+      if (!result.rows[0]) {
+        throw new AppError('not_found', 'EPP no encontrado', 404);
+      }
+      return { id: result.rows[0].id, is_returnable: isReturnable };
     });
   } catch (error) {
     throw mapPostgresError(error);
@@ -1328,6 +1358,7 @@ export async function getEppDeliveryContext(
             name: string;
             category: string;
             is_special: boolean;
+            is_returnable: boolean;
             requires_serial: boolean;
             requires_inspection: boolean;
             quantity: number;
@@ -1337,13 +1368,14 @@ export async function getEppDeliveryContext(
             stock: number;
             site_stock: number;
           }>(
-            `SELECT epp_id, code, name, category, is_special, requires_serial,
-                    requires_inspection, quantity, is_required,
+            `SELECT epp_id, code, name, category, is_special, is_returnable,
+                    requires_serial, requires_inspection, quantity, is_required,
                     replacement_frequency_days, notes, stock, site_stock
                FROM (
                  SELECT DISTINCT ON (m.epp_id)
                         m.epp_id, e.code, e.name, e.category::text AS category,
-                        e.is_special, e.requires_serial, e.requires_inspection,
+                        e.is_special, e.is_returnable, e.requires_serial,
+                        e.requires_inspection,
                         m.quantity, m.is_required, m.replacement_frequency_days,
                         m.notes,
                         coalesce(i.quantity_on_hand, 0) AS stock,
@@ -1387,6 +1419,46 @@ export async function getEppDeliveryContext(
         [actor.tenantId, employee.site_id, employeeId],
       );
 
+      const deliveryHistory = await client.query<{
+        id: string;
+        delivered_at: Date;
+        status: string;
+        delivery_reason: string | null;
+        receipt_number: string | null;
+        worker_acceptance_method: string | null;
+        items: Array<{
+          epp_id: string;
+          epp_name: string;
+          quantity: number;
+          serial_number: string | null;
+        }> | null;
+      }>(
+        `SELECT d.id, d.delivered_at, d.status::text AS status,
+                d.delivery_reason, r.receipt_number,
+                d.worker_acceptance_method,
+                (
+                  SELECT json_agg(json_build_object(
+                    'epp_id', c.id,
+                    'epp_name', c.name,
+                    'quantity', di.quantity,
+                    'serial_number', di.serial_number
+                  ) ORDER BY c.name)
+                    FROM sst.epp_delivery_items di
+                    JOIN sst.epp_catalog c ON c.id = di.epp_id
+                   WHERE di.tenant_id = d.tenant_id
+                     AND di.delivery_id = d.id
+                ) AS items
+           FROM sst.epp_deliveries d
+           LEFT JOIN sst.epp_receipts r
+             ON r.delivery_id = d.id AND r.tenant_id = d.tenant_id
+          WHERE d.tenant_id = $1
+            AND d.employee_id = $2
+            AND d.status::text IN ('completada', 'pendiente_aceptacion')
+          ORDER BY d.delivered_at DESC
+          LIMIT 10`,
+        [actor.tenantId, employeeId],
+      );
+
       const warnings: string[] = [];
       if (!exam) {
         warnings.push('El colaborador no tiene EMO finalizado registrado.');
@@ -1419,6 +1491,7 @@ export async function getEppDeliveryContext(
           id: employee.id,
           employee_name: employee.employee_name,
           document_number: employee.document_number,
+          has_user_account: Boolean(employee.user_id),
           site_id: employee.site_id,
           site_name: site.rows[0]?.name ?? null,
           area_id: employee.area_id,
@@ -1440,6 +1513,7 @@ export async function getEppDeliveryContext(
             (special) => special.epp_id === item.epp_id,
           ),
         })),
+        delivery_history: deliveryHistory.rows,
         checklist_template: CHECKLIST_TEMPLATE,
         warnings,
       };
@@ -1519,6 +1593,15 @@ export async function identifyBiometric(
   }
 }
 
+async function lockEppReceiptSequence(
+  client: PoolClient,
+  tenantId: string,
+): Promise<void> {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1), 0)', [
+    `epp_receipt:${tenantId}:${new Date().getFullYear()}`,
+  ]);
+}
+
 function buildReceiptNumber(count: number): string {
   const year = new Date().getFullYear();
   return `EPP-${year}-${String(count + 1).padStart(5, '0')}`;
@@ -1533,12 +1616,27 @@ function escapeHtml(value: string | number | null | undefined): string {
     .replace(/'/g, '&#39;');
 }
 
+const EPP_DELIVERY_REASON_LABELS: Record<string, string> = {
+  ingreso: 'Ingreso / vinculación',
+  dotacion: 'Dotación periódica',
+  reposicion: 'Reposición por desgaste',
+  cambio: 'Cambio por daño o pérdida',
+  vencimiento: 'Vencimiento del EPP',
+  otro: 'Otro motivo',
+};
+
+function eppDeliveryReasonLabel(value: string | null | undefined): string {
+  if (!value) return 'Sin registrar';
+  return EPP_DELIVERY_REASON_LABELS[value] ?? value;
+}
+
 function receiptHtml(payload: {
   receipt_number: string;
   employee_name: string;
   document_number: string;
   position_name: string | null;
   area_name: string | null;
+  delivery_reason: string | null;
   items: Array<{
     epp_name: string;
     quantity: number;
@@ -1569,12 +1667,15 @@ function receiptHtml(payload: {
   <p><strong>${escapeHtml(payload.receipt_number)}</strong> · ${escapeHtml(payload.signed_at)}</p>
   <p><strong>Trabajador:</strong> ${escapeHtml(payload.employee_name)} · ${escapeHtml(payload.document_number)}<br>
   <strong>Cargo:</strong> ${escapeHtml(payload.position_name)} · <strong>Área:</strong> ${escapeHtml(payload.area_name)}<br>
+  <strong>Motivo de la entrega:</strong> ${escapeHtml(eppDeliveryReasonLabel(payload.delivery_reason))}<br>
   <strong>Aceptación del trabajador:</strong> ${escapeHtml(
     payload.worker_acceptance_method === 'password'
       ? 'Confirmada con usuario y contraseña en el teléfono de SST'
       : payload.worker_acceptance_method === 'biometric'
         ? 'Confirmada con huella en el teléfono de SST'
-        : 'Confirmación asistida por SST',
+        : payload.worker_acceptance_method === 'profile'
+          ? 'Confirmada por el trabajador desde su perfil'
+          : 'Confirmación asistida por SST',
   )} · ${escapeHtml(payload.worker_accepted_at)}</p>
   <table><thead><tr><th>EPP</th><th>Cantidad</th><th>Serial</th><th>Vencimiento</th></tr></thead><tbody>${rows}</tbody></table>
   <h2>Capacitación</h2><ul>${checks}</ul>
@@ -1583,6 +1684,157 @@ function receiptHtml(payload: {
   <p>_______________________________<br>Firma del trabajador</p>
   <p>_______________________________<br>Responsable SST</p>
   </body></html>`;
+}
+
+interface AcceptedDeliveryInfo {
+  method: 'password' | 'biometric' | 'profile' | 'sst_assisted';
+  acceptedBy: string | null;
+  acceptedAt: string;
+  reference: string | null;
+  biometricVerificationId: string | null;
+}
+
+async function buildReceiptForDelivery(
+  client: PoolClient,
+  actor: EppActor,
+  deliveryId: string,
+  acceptance: AcceptedDeliveryInfo,
+) {
+  const deliveryResult = await client.query<{
+    id: string;
+    employee_id: string;
+    site_id: string;
+    area_id: string | null;
+    position_id: string | null;
+    employee_name: string;
+    document_number: string;
+    site_name: string;
+    area_name: string | null;
+    position_name: string | null;
+    delivery_reason: string | null;
+  }>(
+    `SELECT d.id, d.employee_id, d.site_id, d.area_id, d.position_id,
+            d.delivery_reason,
+            trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
+            e.document_number, s.name AS site_name,
+            a.name AS area_name, p.name AS position_name
+       FROM sst.epp_deliveries d
+       JOIN hr.employees e ON e.id = d.employee_id
+       JOIN core.sites s ON s.id = d.site_id
+       LEFT JOIN core.areas a ON a.id = coalesce(d.area_id, e.area_id)
+       LEFT JOIN core.positions p ON p.id = coalesce(d.position_id, e.position_id)
+      WHERE d.id = $1 AND d.tenant_id = $2`,
+    [deliveryId, actor.tenantId],
+  );
+  const delivery = deliveryResult.rows[0];
+  if (!delivery) {
+    throw new AppError('not_found', 'Entrega de EPP no encontrada', 404);
+  }
+
+  const itemResult = await client.query<{
+    epp_name: string;
+    quantity: number;
+    serial_number: string | null;
+    expiration_date: string | null;
+  }>(
+    `SELECT c.name AS epp_name, i.quantity, i.serial_number,
+            i.expiration_date::text
+       FROM sst.epp_delivery_items i
+       JOIN sst.epp_catalog c ON c.id = i.epp_id
+      WHERE i.tenant_id = $1 AND i.delivery_id = $2
+      ORDER BY c.name`,
+    [actor.tenantId, deliveryId],
+  );
+  const checklistResult = await client.query<{
+    item_code: string;
+    completed: boolean;
+  }>(
+    `SELECT item_code, completed
+       FROM sst.epp_delivery_checklist
+      WHERE tenant_id = $1 AND delivery_id = $2
+      ORDER BY item_code`,
+    [actor.tenantId, deliveryId],
+  );
+
+  await lockEppReceiptSequence(client, actor.tenantId);
+  const receiptCount = await client.query<{ count: number }>(
+    `SELECT count(*)::int AS count
+       FROM sst.epp_receipts
+      WHERE tenant_id = $1 AND receipt_number LIKE $2`,
+    [actor.tenantId, `EPP-${new Date().getFullYear()}-%`],
+  );
+  const receiptNumber = buildReceiptNumber(receiptCount.rows[0]?.count ?? 0);
+  const receiptJson = {
+    tenant_id: actor.tenantId,
+    delivery_id: deliveryId,
+    receipt_number: receiptNumber,
+    employee_id: delivery.employee_id,
+    employee_name: delivery.employee_name,
+    document_number: delivery.document_number,
+    site_id: delivery.site_id,
+    area_id: delivery.area_id,
+    position_id: delivery.position_id,
+    area_name: delivery.area_name,
+    position_name: delivery.position_name,
+    delivery_reason: delivery.delivery_reason,
+    items: itemResult.rows,
+    checklist: checklistResult.rows,
+    biometric_verification_id: acceptance.biometricVerificationId,
+    worker_acceptance: {
+      method: acceptance.method,
+      accepted_by: acceptance.acceptedBy,
+      accepted_at: acceptance.acceptedAt,
+      reference: acceptance.reference,
+    },
+    device_id: 'perfil-trabajador',
+    signed_by: actor.userId,
+    signed_at: acceptance.acceptedAt,
+  };
+  const receiptHash = createHash('sha256')
+    .update(JSON.stringify(receiptJson))
+    .digest('hex');
+  const html = receiptHtml({
+    receipt_number: receiptNumber,
+    employee_name: delivery.employee_name,
+    document_number: delivery.document_number,
+    position_name: delivery.position_name,
+    area_name: delivery.area_name,
+    delivery_reason: delivery.delivery_reason,
+    items: itemResult.rows,
+    checklist: checklistResult.rows,
+    receipt_hash: receiptHash,
+    signed_at: acceptance.acceptedAt,
+    worker_acceptance_method: acceptance.method,
+    worker_accepted_at: acceptance.acceptedAt,
+  });
+
+  await client.query(
+    `INSERT INTO sst.epp_receipts (
+       tenant_id, delivery_id, verification_id, receipt_number,
+       receipt_hash, signature_algorithm, signature_value,
+       receipt_json, receipt_html
+     ) VALUES ($1, $2, $3, $4, $5, 'SHA-256', $5, $6::jsonb, $7)`,
+    [
+      actor.tenantId,
+      deliveryId,
+      acceptance.biometricVerificationId,
+      receiptNumber,
+      receiptHash,
+      JSON.stringify(receiptJson),
+      html,
+    ],
+  );
+
+  return {
+    delivery_id: deliveryId,
+    status: 'completada',
+    receipt_number: receiptNumber,
+    receipt_hash: receiptHash,
+    receipt_json: receiptJson,
+    receipt_html: html,
+    worker_accepted_at: acceptance.acceptedAt,
+    worker_acceptance_method: acceptance.method,
+  };
 }
 
 export async function createEppDelivery(
@@ -1594,58 +1846,80 @@ export async function createEppDelivery(
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
 
-      const existing = await client.query<{ id: string }>(
-        `SELECT id FROM sst.epp_deliveries
+      const existing = await client.query<{ id: string; status: string }>(
+        `SELECT id, status::text AS status FROM sst.epp_deliveries
           WHERE tenant_id = $1 AND idempotency_key = $2`,
         [actor.tenantId, input.idempotency_key],
       );
       if (existing.rows[0]) {
+        if (existing.rows[0].status === 'pendiente_aceptacion') {
+          return {
+            delivery_id: existing.rows[0].id,
+            status: 'pendiente_aceptacion',
+            receipt_number: null,
+            receipt_hash: null,
+            receipt_json: null,
+            receipt_html: null,
+            worker_accepted_at: null,
+            worker_acceptance_method: null,
+          };
+        }
         return getEppReceiptForDelivery(client, actor.tenantId, existing.rows[0].id);
       }
 
       const employee = await assertEmployee(client, actor.tenantId, input.employee_id);
       await assertSite(client, actor.tenantId, input.site_id);
+      const remoteAcceptance = input.acceptance_mode === 'remote';
+      if (remoteAcceptance && !employee.user_id) {
+        throw new AppError(
+          'conflict',
+          'El colaborador no tiene usuario para aceptar desde Mi perfil. Crea su acceso o usa la aceptación inmediata en el terminal.',
+          409,
+        );
+      }
 
       let biometricVerificationId = input.biometric_verification_id ?? null;
       let workerAcceptedBy: string | null = null;
-      let acceptanceMethod: 'password' | 'biometric' = 'biometric';
+      let acceptanceMethod: 'password' | 'biometric' | null = null;
       let acceptanceReference: string | null = null;
 
-      if (input.worker_acceptance?.method === 'password') {
-        const identity = await getWorkerAcceptanceIdentity(
-          client,
-          actor.tenantId,
-          employee.id,
-        );
-        await verifyWorkerPassword(
-          identity,
-          input.worker_acceptance.identifier ?? '',
-          input.worker_acceptance.password ?? '',
-        );
-        workerAcceptedBy = identity.user_id;
-        acceptanceMethod = 'password';
-        acceptanceReference = `password:${identity.user_id ?? identity.id}`;
-      } else {
-        const verificationId =
-          input.worker_acceptance?.method === 'biometric'
-            ? (input.worker_acceptance.biometric_verification_id ??
-              biometricVerificationId)
-            : biometricVerificationId;
-        await assertBiometricVerification(
-          client,
-          actor.tenantId,
-          employee.id,
-          verificationId,
-        );
-        biometricVerificationId = verificationId;
-        acceptanceMethod = 'biometric';
-        acceptanceReference = verificationId;
-        const identity = await client.query<{ user_id: string | null }>(
-          `SELECT user_id FROM hr.employees
-            WHERE id = $1 AND tenant_id = $2`,
-          [employee.id, actor.tenantId],
-        );
-        workerAcceptedBy = identity.rows[0]?.user_id ?? null;
+      if (!remoteAcceptance) {
+        if (input.worker_acceptance?.method === 'password') {
+          const identity = await getWorkerAcceptanceIdentity(
+            client,
+            actor.tenantId,
+            employee.id,
+          );
+          await verifyWorkerPassword(
+            identity,
+            input.worker_acceptance.identifier ?? '',
+            input.worker_acceptance.password ?? '',
+          );
+          workerAcceptedBy = identity.user_id;
+          acceptanceMethod = 'password';
+          acceptanceReference = `password:${identity.user_id ?? identity.id}`;
+        } else {
+          const verificationId =
+            input.worker_acceptance?.method === 'biometric'
+              ? (input.worker_acceptance.biometric_verification_id ??
+                biometricVerificationId)
+              : biometricVerificationId;
+          await assertBiometricVerification(
+            client,
+            actor.tenantId,
+            employee.id,
+            verificationId,
+          );
+          biometricVerificationId = verificationId;
+          acceptanceMethod = 'biometric';
+          acceptanceReference = verificationId;
+          const identity = await client.query<{ user_id: string | null }>(
+            `SELECT user_id FROM hr.employees
+              WHERE id = $1 AND tenant_id = $2`,
+            [employee.id, actor.tenantId],
+          );
+          workerAcceptedBy = identity.rows[0]?.user_id ?? null;
+        }
       }
 
       const exam = await latestExam(client, actor.tenantId, employee.id);
@@ -1675,16 +1949,21 @@ export async function createEppDelivery(
         );
       }
 
-      const workerAcceptedAt = new Date().toISOString();
+      const workerAcceptedAt = remoteAcceptance
+        ? null
+        : new Date().toISOString();
+      const deliveryStatus = remoteAcceptance
+        ? 'pendiente_aceptacion'
+        : 'completada';
       const delivery = await client.query<{ id: string }>(
         `INSERT INTO sst.epp_deliveries (
            tenant_id, employee_id, site_id, area_id, position_id, delivered_by,
            biometric_verification_id, status, idempotency_key, checklist_completed,
-           device_id, app_version, emo_acknowledged, notes,
+           device_id, app_version, emo_acknowledged, notes, delivery_reason,
            worker_accepted_at, worker_accepted_by, worker_acceptance_method,
            worker_acceptance_reference
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'completada', $8, true,
-                   $9, $10, $11, $12, $13, $14, $15, $16)
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::sst.delivery_status, $9, true,
+                   $10, $11, $12, $13, $14, $15, $16, $17, $18)
          RETURNING id`,
         [
           actor.tenantId,
@@ -1694,11 +1973,13 @@ export async function createEppDelivery(
           input.position_id ?? employee.position_id,
           actor.userId,
           biometricVerificationId,
+          deliveryStatus,
           input.idempotency_key,
           input.device_id ?? null,
           input.app_version ?? null,
           input.emo_acknowledged,
           input.notes ?? null,
+          input.delivery_reason,
           workerAcceptedAt,
           workerAcceptedBy,
           acceptanceMethod,
@@ -1910,6 +2191,20 @@ export async function createEppDelivery(
         );
       }
 
+      if (remoteAcceptance) {
+        return {
+          delivery_id: deliveryId,
+          status: 'pendiente_aceptacion',
+          receipt_number: null,
+          receipt_hash: null,
+          receipt_json: null,
+          receipt_html: null,
+          worker_accepted_at: null,
+          worker_acceptance_method: null,
+        };
+      }
+
+      await lockEppReceiptSequence(client, actor.tenantId);
       const receiptCount = await client.query<{ count: number }>(
         `SELECT count(*)::int AS count
            FROM sst.epp_receipts
@@ -1930,6 +2225,7 @@ export async function createEppDelivery(
         position_id: input.position_id ?? employee.position_id,
         area_name: employee.area_name,
         position_name: employee.position_name,
+        delivery_reason: input.delivery_reason,
         items: receiptItems,
         checklist: checklist.map((item) => ({
           item_code: item.item_code,
@@ -1955,6 +2251,7 @@ export async function createEppDelivery(
         document_number: employee.document_number,
         position_name: employee.position_name,
         area_name: employee.area_name,
+        delivery_reason: input.delivery_reason,
         items: receiptItems,
         checklist: checklist.map((item) => ({
           item_code: item.item_code,
@@ -2043,17 +2340,36 @@ export async function listEppDeliveries(
         where.push(`d.site_id = $${params.length}`);
       }
       const result = await client.query(
-        `SELECT d.id, d.employee_id, d.site_id, d.position_id, d.delivered_at,
+        `SELECT d.id, d.employee_id, d.site_id,
+                coalesce(d.position_id, e.position_id) AS position_id,
+                e.area_id,
+                d.delivered_at,
                 d.status::text, d.device_id, d.emo_acknowledged,
+                d.delivery_reason,
                 d.worker_accepted_at, d.worker_acceptance_method,
                 trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
                 e.document_number,
                 s.name AS site_name,
+                a.name AS area_name,
+                p.name AS position_name,
                 r.receipt_number, r.receipt_hash,
+                (
+                  SELECT json_agg(json_build_object(
+                    'epp_id', c.id,
+                    'epp_name', c.name,
+                    'quantity', i.quantity,
+                    'serial_number', i.serial_number
+                  ) ORDER BY c.name)
+                    FROM sst.epp_delivery_items i
+                    JOIN sst.epp_catalog c ON c.id = i.epp_id
+                   WHERE i.tenant_id = d.tenant_id AND i.delivery_id = d.id
+                ) AS items,
                 (SELECT count(*)::int FROM sst.epp_delivery_items i WHERE i.delivery_id = d.id) AS item_count
            FROM sst.epp_deliveries d
            JOIN hr.employees e ON e.id = d.employee_id
            JOIN core.sites s ON s.id = d.site_id
+           LEFT JOIN core.areas a ON a.id = e.area_id
+           LEFT JOIN core.positions p ON p.id = coalesce(d.position_id, e.position_id)
            LEFT JOIN sst.epp_receipts r ON r.delivery_id = d.id
           WHERE ${where.join(' AND ')}
           ORDER BY d.delivered_at DESC
@@ -2076,6 +2392,134 @@ export async function getEppReceipt(
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
       return getEppReceiptForDelivery(client, actor.tenantId, deliveryId);
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+interface EppMyDeliveryRow {
+  id: string;
+  employee_id: string;
+  site_id: string;
+  delivered_at: Date;
+  status: string;
+  delivery_reason: string | null;
+  worker_accepted_at: Date | null;
+  worker_acceptance_method: string | null;
+  site_name: string;
+  receipt_number: string | null;
+  receipt_hash: string | null;
+  items: Array<{
+    epp_name: string;
+    quantity: number;
+    serial_number: string | null;
+  }> | null;
+}
+
+export async function listMyEppDeliveries(
+  pool: Pool,
+  actor: EppActor,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      if (!actor.employeeId) {
+        return { items: [] as EppMyDeliveryRow[] };
+      }
+      const result = await client.query<EppMyDeliveryRow>(
+        `SELECT d.id, d.employee_id, d.site_id, d.delivered_at,
+                d.status::text AS status, d.delivery_reason,
+                d.worker_accepted_at, d.worker_acceptance_method,
+                s.name AS site_name,
+                r.receipt_number, r.receipt_hash,
+                (
+                  SELECT json_agg(json_build_object(
+                    'epp_name', c.name,
+                    'quantity', i.quantity,
+                    'serial_number', i.serial_number
+                  ) ORDER BY c.name)
+                    FROM sst.epp_delivery_items i
+                    JOIN sst.epp_catalog c ON c.id = i.epp_id
+                   WHERE i.tenant_id = d.tenant_id AND i.delivery_id = d.id
+                ) AS items
+           FROM sst.epp_deliveries d
+           JOIN core.sites s ON s.id = d.site_id
+           LEFT JOIN sst.epp_receipts r
+             ON r.delivery_id = d.id AND r.tenant_id = d.tenant_id
+          WHERE d.tenant_id = $1
+            AND d.employee_id = $2
+            AND d.status IN ('pendiente_aceptacion', 'completada')
+          ORDER BY d.delivered_at DESC
+          LIMIT 100`,
+        [actor.tenantId, actor.employeeId],
+      );
+      return { items: result.rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function acceptEppDelivery(
+  pool: Pool,
+  actor: EppActor,
+  deliveryId: string,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      if (!actor.employeeId) {
+        throw new AppError(
+          'forbidden',
+          'Solo el trabajador puede aceptar su propia entrega de EPP',
+          403,
+        );
+      }
+      const found = await client.query<{ id: string; status: string }>(
+        `SELECT id, status::text AS status
+           FROM sst.epp_deliveries
+          WHERE id = $1 AND tenant_id = $2 AND employee_id = $3
+          FOR UPDATE`,
+        [deliveryId, actor.tenantId, actor.employeeId],
+      );
+      const delivery = found.rows[0];
+      if (!delivery) {
+        throw new AppError(
+          'not_found',
+          'Entrega de EPP no encontrada para este trabajador',
+          404,
+        );
+      }
+      if (delivery.status === 'completada') {
+        return getEppReceiptForDelivery(client, actor.tenantId, deliveryId);
+      }
+      if (delivery.status !== 'pendiente_aceptacion') {
+        throw new AppError(
+          'conflict',
+          'Esta entrega no está pendiente de aceptación',
+          409,
+        );
+      }
+      const acceptedAt = new Date().toISOString();
+      const reference = `profile:${actor.userId}`;
+      await client.query(
+        `UPDATE sst.epp_deliveries
+            SET status = 'completada',
+                worker_accepted_at = $3,
+                worker_accepted_by = $4,
+                worker_acceptance_method = 'profile',
+                worker_acceptance_reference = $5
+          WHERE id = $1 AND tenant_id = $2`,
+        [deliveryId, actor.tenantId, acceptedAt, actor.userId, reference],
+      );
+      return buildReceiptForDelivery(client, actor, deliveryId, {
+        method: 'profile',
+        acceptedBy: actor.userId,
+        acceptedAt,
+        reference,
+        biometricVerificationId: null,
+      });
     });
   } catch (error) {
     throw mapPostgresError(error);

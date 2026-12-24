@@ -50,6 +50,12 @@ export function StandardOverridePanel({
       setError('Escribe una justificación de al menos 10 caracteres.');
       return;
     }
+    if (status === 'not_applicable' && reason.trim().length < 30) {
+      setError(
+        'Para marcar un estándar como No aplica escribe una justificación de al menos 30 caracteres que explique por qué no le corresponde.',
+      );
+      return;
+    }
     try {
       await override({
         code: workspace.standard.code,
@@ -82,7 +88,8 @@ export function StandardOverridePanel({
             Disponible en el modo de auditoría. Solo los perfiles con permiso
             de gestión SST pueden modificarlo; el auditor del Ministerio lo
             consulta. Úsalo solo para interpretaciones jurídicas documentadas;
-            no reemplaza la evidencia.
+            no reemplaza la evidencia. Marcar «No aplica» exige justificación
+            reforzada y no debe usarse para ocultar estándares exigibles.
           </p>
         </div>
         {canEdit && (

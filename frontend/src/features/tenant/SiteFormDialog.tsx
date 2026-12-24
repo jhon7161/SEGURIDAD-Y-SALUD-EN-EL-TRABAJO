@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import {
   queryErrorCode,
   queryErrorMessage,
@@ -114,7 +114,7 @@ export function SiteFormDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title={site ? 'Editar sede' : 'Nueva sede'}
       eyebrow={site ? 'Sede existente' : 'Alta de sede'}
@@ -276,6 +276,6 @@ export function SiteFormDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

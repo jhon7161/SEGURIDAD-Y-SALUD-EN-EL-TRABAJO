@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import {
   useCreateLegalContractTypeMutation,
@@ -77,7 +77,7 @@ export function LegalContractTypeDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Tipos de contrato"
       eyebrow="Jurídica · Configuración"
@@ -227,6 +227,6 @@ export function LegalContractTypeDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

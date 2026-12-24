@@ -38,7 +38,12 @@ export const SST_DOMAINS: SstDomain[] = [
     icon: 'direction',
     links: [
       {
-        to: '/app/sst/direccion/actividad-economica',
+        to: '/app/sst?seccion=estandares&estandar=2.6.1&tab=registro',
+        label: 'Rendición de cuentas',
+      },
+      { to: '/app/sst/comunicacion#casos', label: 'Casos por áreas' },
+      {
+        to: '/app/sst/direccion?seccion=actividad-economica',
         label: 'Actividad económica',
       },
     ],
@@ -63,8 +68,8 @@ export const SST_DOMAINS: SstDomain[] = [
     icon: 'risks',
     links: [
       { to: '/app/sst/riesgos', label: 'Matriz GTC 45' },
-      { to: '/app/sst/riesgos/matrices', label: 'Matrices flexibles' },
-      { to: '/app/sst/riesgos/higiene', label: 'Higiene ocupacional' },
+      { to: '/app/sst/riesgos?seccion=matrices', label: 'Matrices flexibles' },
+      { to: '/app/sst/riesgos?seccion=higiene', label: 'Higiene ocupacional' },
     ],
     standards: ['4.1.1', '4.1.2', '4.1.3', '4.1.4', '4.2.1', '4.2.2'],
   },
@@ -79,11 +84,12 @@ export const SST_DOMAINS: SstDomain[] = [
         to: '/app/sst/personas/induccion',
         label: 'Inducción y reinducción',
       },
-      { to: '/app/sst/personas/comites', label: 'Comités y elecciones' },
+      { to: '/app/comites', label: 'Comités y elecciones' },
       {
-        to: '/app/sst/cumplimiento/estandares/1.2.1?tab=registro',
+        to: '/app/sst?seccion=estandares&estandar=1.2.1&tab=registro',
         label: 'Programa de capacitación',
       },
+      { to: '/app/sst/comunicacion#casos', label: 'Casos por áreas' },
     ],
     standards: [
       '1.1.6',
@@ -103,17 +109,20 @@ export const SST_DOMAINS: SstDomain[] = [
     icon: 'health',
     links: [
       {
-        to: '/app/sst/salud/sociodemografico',
+        to: '/app/sst/salud?seccion=sociodemografico',
         label: 'Perfil sociodemográfico',
       },
-      { to: '/app/sst/salud/profesiograma', label: 'Profesiograma' },
-      { to: '/app/sst/salud/emo', label: 'Exámenes EMO' },
+      { to: '/app/sst/salud?seccion=profesiograma', label: 'Profesiograma' },
       {
-        to: '/app/sst/cumplimiento/mediciones',
-        label: 'Indicadores 3.3',
+        to: '/app/sst/salud?seccion=emo',
+        label: 'EMO y evaluaciones médicas',
       },
-      { to: '/app/sst/salud/sve', label: 'SVE · Vigilancia epidemiológica' },
-      { to: '/app/sst/salud/reubicaciones', label: 'Reubicación laboral' },
+      {
+        to: '/app/sst?seccion=mediciones',
+        label: 'Indicadores 3.3 (resultados)',
+      },
+      { to: '/app/sst/salud?seccion=sve', label: 'SVE · Vigilancia epidemiológica' },
+      { to: '/app/sst/salud?seccion=reubicaciones', label: 'Reubicación laboral' },
     ],
     standards: [
       '3.1.1',
@@ -143,8 +152,8 @@ export const SST_DOMAINS: SstDomain[] = [
       'EPP, inventario, entregas, inspecciones, mantenimiento y control operacional.',
     icon: 'operations',
     links: [
-      { to: '/app/sst/operacion/epp', label: 'EPP e inventario' },
-      { to: '/app/sst/operacion/entrega-epp', label: 'Entrega de EPP' },
+      { to: '/app/sst/operacion/epp', label: 'EPP' },
+      { to: '/app/sst/operacion/epp?tab=deliver', label: 'Entrega de EPP' },
     ],
     standards: ['2.9.1', '2.10.1', '4.2.3', '4.2.4', '4.2.5', '4.2.6'],
   },
@@ -157,7 +166,7 @@ export const SST_DOMAINS: SstDomain[] = [
     links: [
       { to: '/app/sst/emergencias', label: 'Plan de emergencias' },
       {
-        to: '/app/sst/cumplimiento/estandares/5.1.2?tab=registro',
+        to: '/app/sst?seccion=estandares&estandar=5.1.2&tab=registro',
         label: 'Brigada de emergencias',
       },
     ],
@@ -170,8 +179,8 @@ export const SST_DOMAINS: SstDomain[] = [
       'Matriz legal, archivo, autoevaluación, estándares 0312, evidencias y auditoría del Ministerio.',
     icon: 'compliance',
     links: [
-      { to: '/app/sst/cumplimiento/mapa', label: 'Mapa PHVA' },
-      { to: '/app/sst/cumplimiento/auditoria', label: 'Auditoría Ministerio' },
+      { to: '/app/sst?seccion=mapa', label: 'Mapa PHVA' },
+      { to: '/app/sst?seccion=auditoria', label: 'Auditoría Ministerio' },
     ],
     standards: ['2.3.1', '2.5.1', '2.7.1', '6.1.1', '6.1.2', '6.1.4'],
   },
@@ -184,11 +193,11 @@ export const SST_DOMAINS: SstDomain[] = [
     links: [
       { to: '/app/sst/mejora', label: 'Planes y mejora' },
       {
-        to: '/app/sst/cumplimiento/estandares/7.1.4?tab=registro',
+        to: '/app/sst?seccion=estandares&estandar=7.1.4&tab=registro',
         label: 'Plan de mejoramiento',
       },
       {
-        to: '/app/sst/cumplimiento/estandares/6.1.3?tab=registro',
+        to: '/app/sst?seccion=estandares&estandar=6.1.3&tab=registro',
         label: 'Revisión por la dirección',
       },
     ],

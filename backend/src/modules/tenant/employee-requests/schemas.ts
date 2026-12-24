@@ -5,6 +5,8 @@ export const employeeRequestTypeSchema = z.enum([
   'licencia',
   'permiso',
   'vacaciones',
+  'soat',
+  'calamidad',
   'otro',
 ]);
 
@@ -83,7 +85,7 @@ const requestTypesQuerySchema = z.preprocess(
       .filter(Boolean);
     return items.length > 0 ? items : undefined;
   },
-  z.array(employeeRequestTypeSchema).min(1).max(5).optional(),
+  z.array(employeeRequestTypeSchema).min(1).max(7).optional(),
 );
 
 export const listEmployeeRequestsQuerySchema = z.object({

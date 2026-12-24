@@ -14,6 +14,7 @@
     "test:e2e": "playwright test",
     "test:e2e:report": "playwright show-report",
     "test:standards": "node scripts/check-standard-components.mjs",
+    "export:app-machine": "node scripts/export-app-machine.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

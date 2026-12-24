@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
 import {
   useCreateRiskAssessmentMutation,
@@ -14,7 +14,9 @@ import {
   useGetRiskMatrixQuery,
   useGetTenantSitesQuery,
   useUpdateRiskAssessmentMutation,
+  useUpdateRiskControlMutation,
   type GtcControlType,
+  type SstRiskControl,
   type GtcRiskFactor,
   type GtcRiskLevel,
   type SstRiskAssessment,
@@ -45,6 +47,13 @@ const CONTROL_LABELS: Record<GtcControlType, string> = {
   ingenieria: 'Ingeniería',
   administrativo: 'Administrativo',
   epp: 'EPP',
+};
+
+const CONTROL_STATUS_LABELS: Record<string, string> = {
+  pendiente: 'Pendiente',
+  en_ejecucion: 'En ejecución',
+  verificado: 'Verificado',
+  cerrado: 'Cerrado',
 };
 
 const CONTROL_ORDER: GtcControlType[] = [
@@ -92,7 +101,11 @@ function controlsSummary(assessment: SstRiskAssessment): string {
   return `${assessment.control_count} control${assessment.control_count === 1 ? '' : 'es'}`;
 }
 
-export function TenantRisksPage() {
+export function TenantRisksPage({
+  embedded = false,
+}: {
+  embedded?: boolean;
+} = {}) {
   const context = useAppSelector((state) => state.auth.context);
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) && !context?.read_only;
@@ -124,6 +137,8 @@ export function TenantRisksPage() {
   const [deleteRisk, { isLoading: deleting }] = useDeleteRiskAssessmentMutation();
   const [createControl, { isLoading: creatingControl }] =
     useCreateRiskControlMutation();
+  const [updateControl, { isLoading: updatingControl }] =
+    useUpdateRiskControlMutation();
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState<SstRiskAssessmentInput>(emptyForm);
@@ -237,37 +252,97 @@ export function TenantRisksPage() {
     }
   }
 
+  async function changeControlStatus(
+    control: SstRiskControl,
+    status: string,
+  ) {
+    setActionError(null);
+    setSuccess(null);
+    try {
+      await updateControl({
+        id: control.id,
+        body: { status },
+      }).unwrap();
+      await controlsQuery.refetch();
+      setSuccess(
+        `Estado del control actualizado a ${status.replace('_', ' ')}.`,
+      );
+    } catch (err) {
+      setActionError(
+        queryErrorMessage(err, 'No se pudo actualizar el estado del control.'),
+      );
+    }
+  }
+
   const summary = data?.summary;
 
   return (
-    <section className="panel panel--module">
-      <div className="panel-header">
-        <div>
-          <span className="module-chip">SST · GTC 45</span>
-          <h2>Matriz de identificación de peligros y valoración de riesgos</h2>
-          <p>
-            Peligros por área y cargo, probabilidad, consecuencia, nivel de riesgo
-            y controles en la jerarquía de la GTC 45.
-          </p>
+    <section
+      className={embedded ? 'risk-matrix-live' : 'panel panel--module'}
+    >
+      {embedded ? (
+        <div className="risk-matrix-live__toolbar">
+          <div>
+            <strong>Matriz GTC 45 en vivo</strong>
+            <span className="table-secondary">
+              Los cambios se guardan en la misma matriz operativa de riesgos.
+            </span>
+          </div>
+          <div className="row-actions">
+            {canManage && (
+              <button
+                type="button"
+                className="button button--primary button--small"
+                onClick={openCreate}
+              >
+                Nuevo peligro
+              </button>
+            )}
+          </div>
         </div>
-        {canManage && (
+      ) : (
+        <div className="panel-header">
+          <div>
+            <span className="module-chip">SST · GTC 45</span>
+            <h2>Matriz de identificación de peligros y valoración de riesgos</h2>
+            <p>
+              Peligros por área y cargo, probabilidad, consecuencia, nivel de
+              riesgo y controles en la jerarquía de la GTC 45.
+            </p>
+          </div>
           <div className="row-actions">
             <Link
-              to="/app/sst/riesgos/matrices?source=risks"
+              to="/app/sst?seccion=ciclo"
               className="button button--ghost button--small"
             >
-              Crear matriz flexible
+              Volver al Ciclo SG-SST
             </Link>
-            <button
-              type="button"
-              className="button button--primary button--small"
-              onClick={openCreate}
+            <Link
+              to="/app/sst?seccion=estandares&estandar=4.1.2&tab=registro"
+              className="button button--ghost button--small"
             >
-              Nuevo peligro
-            </button>
+              Volver al estándar 4.1.2
+            </Link>
+            {canManage && (
+              <>
+                <Link
+                  to="/app/sst/riesgos?seccion=matrices&source=risks"
+                  className="button button--ghost button--small"
+                >
+                  Crear matriz flexible
+                </Link>
+                <button
+                  type="button"
+                  className="button button--primary button--small"
+                  onClick={openCreate}
+                >
+                  Nuevo peligro
+                </button>
+              </>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="form-section" style={{ padding: '16px 16px 0' }}>
         <div className="form-grid form-grid--three">
@@ -550,7 +625,7 @@ export function TenantRisksPage() {
         </table>
       </div>
 
-      <Modal
+      <FullScreenView
         open={createOpen}
         title={editingId ? 'Editar evaluación de riesgo' : 'Nuevo peligro GTC 45'}
         eyebrow="SST · Matriz de riesgos"
@@ -842,9 +917,9 @@ export function TenantRisksPage() {
             {creating ? 'Guardando…' : 'Guardar evaluación'}
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={Boolean(detail)}
         title={detail ? `${detail.hazard_name} · ${detail.task}` : ''}
         eyebrow={`GTC 45 · ${detail ? LEVEL_LABELS[detail.risk_level] : ''}`}
@@ -928,7 +1003,28 @@ export function TenantRisksPage() {
                         <td>{control.description}</td>
                         <td>{control.responsible ?? '—'}</td>
                         <td>{control.due_date ?? '—'}</td>
-                        <td>{control.status}</td>
+                        <td>
+                          <select
+                            className="input input--compact"
+                            value={control.status}
+                            disabled={!canManage || updatingControl}
+                            aria-label={`Estado del control ${control.description}`}
+                            onChange={(event) =>
+                              void changeControlStatus(
+                                control,
+                                event.target.value,
+                              )
+                            }
+                          >
+                            {Object.entries(CONTROL_STATUS_LABELS).map(
+                              ([value, label]) => (
+                                <option key={value} value={value}>
+                                  {label}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -955,9 +1051,9 @@ export function TenantRisksPage() {
             {actionError && <Alert tone="error">{actionError}</Alert>}
           </>
         )}
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={Boolean(deleteTarget)}
         title="Archivar evaluación de riesgo"
         eyebrow="Confirmación"
@@ -986,7 +1082,7 @@ export function TenantRisksPage() {
             {deleting ? 'Archivando…' : 'Archivar'}
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }

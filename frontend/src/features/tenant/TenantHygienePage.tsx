@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { useGetHygieneConfigQuery } from '../api/tenantApi';
 import { AreasPanel } from './hygiene/AreasPanel';
@@ -64,6 +65,14 @@ export function TenantHygienePage() {
             Evidencia de áreas, mediciones ambientales, dosimetría y alertas
             normativas, configuradas según los riesgos de la empresa.
           </p>
+        </div>
+        <div className="row-actions">
+          <Link
+            to="/app/sst?seccion=ciclo"
+            className="button button--ghost button--small"
+          >
+            Volver al Ciclo SG-SST
+          </Link>
         </div>
       </div>
 

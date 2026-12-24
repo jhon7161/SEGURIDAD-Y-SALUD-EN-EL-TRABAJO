@@ -1,11 +1,14 @@
+import { confirmAction } from '../../lib/confirm';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import {
   useCreateInductionCourseMutation,
   useCreateUploadUrlMutation,
   useDeleteInductionCourseMutation,
+  useGetInductionCertificatesQuery,
   useGetInductionCoursesQuery,
   useUpdateInductionCourseMutation,
   type InductionCourse,
@@ -40,6 +43,8 @@ const EMPTY_COURSE: CourseDraft = {
   isActive: true,
 };
 
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
+
 function emptyQuestion(): QuestionDraft {
   return {
     key: crypto.randomUUID(),
@@ -51,6 +56,11 @@ function emptyQuestion(): QuestionDraft {
 
 export function TenantInductionPage() {
   const { data, isError } = useGetInductionCoursesQuery();
+  const [kindFilter, setKindFilter] = useState<'' | InductionKind>('');
+  const [certificateQuery, setCertificateQuery] = useState('');
+  const certificatesQuery = useGetInductionCertificatesQuery(
+    kindFilter ? { kind: kindFilter } : undefined,
+  );
   const [createCourse, { isLoading: creating }] =
     useCreateInductionCourseMutation();
   const [updateCourse, { isLoading: updating }] =
@@ -68,6 +78,24 @@ export function TenantInductionPage() {
   const [error, setError] = useState<string | null>(null);
 
   const courses = data?.items ?? [];
+  const certificates = certificatesQuery.data?.items ?? [];
+  const normalizedQuery = certificateQuery.trim().toLowerCase();
+  const visibleCertificates = normalizedQuery
+    ? certificates.filter((certificate) =>
+        [
+          certificate.employee_name,
+          certificate.document_number,
+          certificate.course_title,
+          certificate.certificate_number,
+          certificate.position_name,
+          certificate.area_name,
+        ]
+          .filter(Boolean)
+          .some((value) =>
+            String(value).toLowerCase().includes(normalizedQuery),
+          ),
+      )
+    : certificates;
   const busy = creating || updating;
 
   function openCreate() {
@@ -211,7 +239,7 @@ export function TenantInductionPage() {
   }
 
   async function handleDelete(course: InductionCourse) {
-    if (!window.confirm(`¿Eliminar el curso "${course.title}"?`)) return;
+    if (!await confirmAction(`¿Eliminar el curso "${course.title}"?`)) return;
     setError(null);
     try {
       await deleteCourse(course.id).unwrap();
@@ -232,13 +260,21 @@ export function TenantInductionPage() {
             porcentaje obtenido.
           </p>
         </div>
-        <button
-          type="button"
-          className="button button--primary button--small"
-          onClick={openCreate}
-        >
-          Nuevo curso
-        </button>
+        <div className="row-actions">
+          <Link
+            to="/app/sst?seccion=ciclo"
+            className="button button--ghost button--small"
+          >
+            Volver al Ciclo SG-SST
+          </Link>
+          <button
+            type="button"
+            className="button button--primary button--small"
+            onClick={openCreate}
+          >
+            Nuevo curso
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -344,7 +380,155 @@ export function TenantInductionPage() {
         </table>
       </div>
 
-      <Modal
+      <div className="form-section">
+        <div className="form-section-heading">
+          <div>
+            <span className="eyebrow">Evidencia 1.2.1</span>
+            <h3>Personas con inducción o reinducción</h3>
+            <p>
+              Consulta quiénes presentaron la inducción o la reinducción, su
+              nota, la vigencia y el certificado emitido.
+            </p>
+          </div>
+          <span className="count-pill">
+            {visibleCertificates.length}{' '}
+            {visibleCertificates.length === 1
+              ? 'certificado'
+              : 'certificados'}
+          </span>
+        </div>
+
+        <div className="form-grid form-grid--two">
+          <label className="field">
+            <span>Buscar persona o certificado</span>
+            <input
+              className="input"
+              value={certificateQuery}
+              onChange={(event) => setCertificateQuery(event.target.value)}
+              placeholder="Nombre, documento, área o número de certificado"
+            />
+          </label>
+          <label className="field">
+            <span>Tipo</span>
+            <select
+              className="input"
+              value={kindFilter}
+              onChange={(event) =>
+                setKindFilter(event.target.value as '' | InductionKind)
+              }
+            >
+              <option value="">Inducción y reinducción</option>
+              <option value="induccion">Solo inducción</option>
+              <option value="reinduccion">Solo reinducción</option>
+            </select>
+          </label>
+        </div>
+
+        {certificatesQuery.isError && (
+          <Alert tone="error">
+            No se pudo cargar la lista de certificados de inducción.
+          </Alert>
+        )}
+
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Persona</th>
+                <th>Curso</th>
+                <th>Tipo</th>
+                <th className="table-number">Nota</th>
+                <th>Emisión</th>
+                <th>Vigencia</th>
+                <th>Certificado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleCertificates.map((certificate) => {
+                const expired =
+                  Boolean(certificate.expires_at) &&
+                  certificate.expires_at! < TODAY_ISO;
+                return (
+                  <tr key={certificate.id}>
+                    <td>
+                      <div className="table-primary">
+                        {certificate.employee_name}
+                      </div>
+                      <div className="table-secondary">
+                        {certificate.document_number ?? 'Sin documento'}
+                        {certificate.position_name
+                          ? ` · ${certificate.position_name}`
+                          : ''}
+                        {certificate.area_name
+                          ? ` · ${certificate.area_name}`
+                          : ''}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="table-primary">
+                        {certificate.course_title}
+                      </div>
+                      <div className="table-secondary">
+                        {certificate.certificate_number}
+                      </div>
+                    </td>
+                    <td>
+                      {certificate.kind === 'reinduccion'
+                        ? 'Reinducción'
+                        : 'Inducción'}
+                    </td>
+                    <td className="table-number">{certificate.score}%</td>
+                    <td>{certificate.issued_at.slice(0, 10)}</td>
+                    <td>
+                      {certificate.expires_at ? (
+                        <span
+                          className={
+                            expired
+                              ? 'badge badge--rejected'
+                              : 'badge badge--approved'
+                          }
+                        >
+                          {expired ? 'Vencido' : 'Vigente'} ·{' '}
+                          {certificate.expires_at.slice(0, 10)}
+                        </span>
+                      ) : (
+                        <span className="table-secondary">
+                          Sin vencimiento
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      {certificate.file_path ? (
+                        <OpenFileButton
+                          bucket="employee-documents"
+                          path={certificate.file_path}
+                          label="Ver certificado"
+                          onError={setError}
+                        />
+                      ) : (
+                        <span className="table-secondary">Registrado</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {visibleCertificates.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="table-empty">
+                    {certificatesQuery.isLoading
+                      ? 'Cargando certificados…'
+                      : certificateQuery || kindFilter
+                        ? 'No hay certificados que coincidan con el filtro.'
+                        : 'Aún no hay personas con inducción o reinducción certificada.'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <FullScreenView
         open={open}
         title={editing ? 'Editar curso' : 'Nuevo curso'}
         eyebrow="SST · Inducción y reinducción"
@@ -544,7 +728,7 @@ export function TenantInductionPage() {
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }

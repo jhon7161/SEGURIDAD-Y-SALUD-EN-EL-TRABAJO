@@ -88,6 +88,42 @@ export function tenantDbGuard(permission: string) {
 }
 
 /**
+ * Exige que la empresa tenga habilitada la bandera funcional indicada
+ * (por ejemplo `pesv`). Debe ejecutarse después de autenticar y validar
+ * el permiso correspondiente.
+ */
+export function tenantFeatureGuard(feature: string) {
+  return {
+    preHandler: async (request: FastifyRequest): Promise<void> => {
+      const tenantId = requireTenant(request);
+      if (!request.auth) {
+        throw new AppError('unauthorized', 'No autenticado', 401);
+      }
+      const enabled = await withTransaction(request.server.db, async (client) => {
+        await setTenantContext(
+          client,
+          tenantId,
+          request.auth!.userId,
+          request.id,
+        );
+        const result = await client.query<{ enabled: boolean }>(
+          'SELECT app.tenant_feature_enabled($1) AS enabled',
+          [feature],
+        );
+        return Boolean(result.rows[0]?.enabled);
+      });
+      if (!enabled) {
+        throw new AppError(
+          'module_disabled',
+          `El módulo ${feature.toUpperCase()} no está habilitado para esta empresa.`,
+          403,
+        );
+      }
+    },
+  };
+}
+
+/**
  * Igual que tenantDbGuard, pero permite el acceso si el rol tiene al menos
  * uno de los permisos indicados. Se usa en módulos compartidos entre talento
  * humano y SST, por ejemplo tallas o estabilidad laboral.

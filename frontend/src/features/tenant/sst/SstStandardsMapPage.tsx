@@ -1,19 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { useAppSelector } from '../../../app/hooks';
 import { queryErrorMessage } from '../../../lib/api';
 import {
   useFinalizeSstSelfAssessmentMutation,
   useGetSstEconomicActivityQuery,
+  useGetSstManagementRecordsQuery,
   useGetSstSelfAssessmentQuery,
-  useRecalculateSstSelfAssessmentMutation,
   type SstSelfAssessmentCycle,
   type SstSelfAssessmentItem,
   type SstSelfAssessmentItemStatus,
+  type SstTenantActivitySite,
 } from '../../api/tenantApi';
 import { SelfAssessmentOfficialForm } from './SelfAssessmentOfficialForm';
+import { SstPinButton } from './SstPinnedStandards';
+import { SstPlanningChain } from './SstPlanningChain';
+import { SstSiteDashboardView } from './SstSiteDashboardView';
+import { getSstComponent } from './sstComponentProgress';
+import {
+  clearSstMapState,
+  readSstMapState,
+  writeSstMapState,
+  type SstMapViewState,
+} from './sstStandardsMapState';
+import { useSstPlanningContext } from './useSstPlanningContext';
 
 const CYCLE_ORDER: SstSelfAssessmentCycle[] = [
   'planear',
@@ -31,7 +43,7 @@ const CYCLE_LABELS: Record<SstSelfAssessmentCycle, string> = {
 
 const CYCLE_DESCRIPTIONS: Record<SstSelfAssessmentCycle, string> = {
   planear:
-    'Recursos, capacitación y gestión integral para establecer el SG-SST.',
+    'Política, objetivos, evaluación inicial y Plan Anual de Trabajo, además de recursos y capacitación para establecer el SG-SST.',
   hacer:
     'Gestión de la salud, peligros, riesgos y amenazas para ejecutar los controles.',
   verificar:
@@ -69,7 +81,7 @@ const PLAN_LABELS: Record<string, string> = {
 };
 
 const CURRENT_YEAR = new Date().getFullYear();
-const MAP_STATE_KEY = 'sst-phva-map-return';
+const NOW = new Date();
 
 interface CycleGroup {
   key: string;
@@ -125,6 +137,16 @@ function addMonths(date: Date, months: number): Date {
 
 function formatPct(value: number): string {
   return `${Number(value).toFixed(1)}%`;
+}
+
+function shortDate(value: string | null | undefined): string {
+  if (!value) return 'Sin fecha';
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('es-CO', {
+    day: '2-digit',
+    month: 'short',
+  }).format(date);
 }
 
 function planExplanation(set: string, risk: string, workers: number): string {
@@ -212,24 +234,54 @@ function buildCycles(items: SstSelfAssessmentItem[]): CycleView[] {
       label: CYCLE_LABELS[cycle],
       description: CYCLE_DESCRIPTIONS[cycle],
       items: cycleItems,
-      groups: [...groupMap.values()].sort(
-        (a, b) => a.sortOrder - b.sortOrder,
-      ),
+      groups: [...groupMap.values()].sort((a, b) => a.sortOrder - b.sortOrder),
       weight: cycleItems.reduce((sum, item) => sum + item.weight, 0),
     };
   }).filter((cycle) => cycle.items.length > 0);
 }
 
-export function SstStandardsMapPage() {
-  const [year, setYear] = useState(CURRENT_YEAR);
+interface SstStandardsMapPageProps {
+  componentId?: string | null;
+  criticalComponent?: { id: string; shortName: string; pct: number } | null;
+  onSelectComponent?: (id: string) => void;
+  onOpenDocuments?: () => void;
+  onOpenGlossary?: () => void;
+  onStateChange?: (state: Omit<SstMapViewState, 'scrollY'>) => void;
+}
+
+export function SstStandardsMapPage({
+  componentId = null,
+  criticalComponent = null,
+  onSelectComponent,
+  onOpenDocuments,
+  onOpenGlossary,
+  onStateChange,
+}: SstStandardsMapPageProps = {}) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [year, setYear] = useState(
+    () => Number(searchParams.get('year')) || CURRENT_YEAR,
+  );
+  const component = useMemo(
+    () => getSstComponent(componentId),
+    [componentId],
+  );
+  const componentCodes = useMemo(
+    () => (component ? new Set(component.standards) : null),
+    [component],
+  );
   const location = useLocation();
   const context = useAppSelector((state) => state.auth.context);
-  const { data, isLoading, isError } = useGetSstSelfAssessmentQuery({
-    year,
-  });
+  const { data, isLoading, isError } = useGetSstSelfAssessmentQuery(
+    { year },
+    {
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+      pollingInterval: 5 * 60 * 1000,
+    },
+  );
   const { data: activityData } = useGetSstEconomicActivityQuery();
-  const [recalculate, { isLoading: recalculating }] =
-    useRecalculateSstSelfAssessmentMutation();
+  const { data: managementData } = useGetSstManagementRecordsQuery();
+  const planning = useSstPlanningContext(year);
   const [finalize, { isLoading: finalizing }] =
     useFinalizeSstSelfAssessmentMutation();
 
@@ -237,9 +289,9 @@ export function SstStandardsMapPage() {
   const [statusFilter, setStatusFilter] = useState<
     'all' | SstSelfAssessmentItemStatus
   >('all');
-  const [cycleFilter, setCycleFilter] = useState<'all' | SstSelfAssessmentCycle>(
-    'all',
-  );
+  const [cycleFilter, setCycleFilter] = useState<
+    'all' | SstSelfAssessmentCycle
+  >('all');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'auto' | 'manual'>(
     'all',
   );
@@ -248,6 +300,8 @@ export function SstStandardsMapPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingScroll, setPendingScroll] = useState<number | null>(null);
+  const [selectedSite, setSelectedSite] =
+    useState<SstTenantActivitySite | null>(null);
   const restoredMapState = useRef(false);
 
   const canManage =
@@ -276,7 +330,7 @@ export function SstStandardsMapPage() {
     : null;
   const baseDate = assessment?.finalized_at
     ? new Date(assessment.finalized_at)
-    : new Date();
+    : NOW;
   const articleDeadline =
     article.months != null ? addMonths(baseDate, article.months) : null;
   const articleDeadlineLabel = articleDeadline
@@ -288,6 +342,7 @@ export function SstStandardsMapPage() {
   const filteredItems = useMemo(() => {
     const term = search.trim().toLowerCase();
     return allItems.filter((item) => {
+      if (componentCodes && !componentCodes.has(item.code)) return false;
       if (statusFilter !== 'all' && item.status !== statusFilter) return false;
       if (cycleFilter !== 'all' && item.cycle !== cycleFilter) return false;
       if (sourceFilter !== 'all' && item.source !== sourceFilter) return false;
@@ -299,16 +354,19 @@ export function SstStandardsMapPage() {
         (item.module_hint ?? '').toLowerCase().includes(term)
       );
     });
-  }, [allItems, search, statusFilter, cycleFilter, sourceFilter]);
+  }, [
+    allItems,
+    componentCodes,
+    search,
+    statusFilter,
+    cycleFilter,
+    sourceFilter,
+  ]);
 
   const cycles = useMemo(() => buildCycles(filteredItems), [filteredItems]);
   const allCycles = useMemo(() => buildCycles(allItems), [allItems]);
   const uniqueCodes = useMemo(
     () => new Set(allItems.map((item) => item.code)).size,
-    [allItems],
-  );
-  const totalWeight = useMemo(
-    () => allItems.reduce((sum, item) => sum + item.weight, 0),
     [allItems],
   );
   const cycleSummaryByCycle = useMemo(
@@ -322,29 +380,80 @@ export function SstStandardsMapPage() {
   const pendingCount = summary?.pending ?? 0;
   const partialCount = summary?.partial ?? 0;
 
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const in14DaysIso = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+  const attention = useMemo(() => {
+    const withDueDate = allItems.filter(
+      (item) =>
+        (item.status === 'pending' || item.status === 'partial') &&
+        Boolean(item.due_date),
+    );
+    const overdue = withDueDate
+      .filter((item) => (item.due_date ?? '') < todayIso)
+      .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? ''));
+    const upcoming = withDueDate
+      .filter(
+        (item) =>
+          (item.due_date ?? '') >= todayIso &&
+          (item.due_date ?? '') <= in14DaysIso,
+      )
+      .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? ''));
+    const openActions = (managementData?.items ?? [])
+      .filter(
+        (record) =>
+          (record.status === 'planned' || record.status === 'in_progress') &&
+          record.metadata?.kind !== 'arl_contract',
+      )
+      .sort((a, b) =>
+        (a.due_date ?? '9999-12-31').localeCompare(
+          b.due_date ?? '9999-12-31',
+        ),
+      );
+    return {
+      overdue,
+      upcoming,
+      openActions,
+      overdueActions: openActions.filter(
+        (record) => record.due_date && record.due_date < todayIso,
+      ),
+    };
+  }, [allItems, managementData?.items, todayIso, in14DaysIso]);
+
+  useEffect(() => {
+    const fromUrl = Number(searchParams.get('year')) || CURRENT_YEAR;
+    if (fromUrl !== year) setYear(fromUrl);
+  }, [searchParams, year]);
+
+  useEffect(() => {
+    onStateChange?.({ year, search, statusFilter, cycleFilter, sourceFilter });
+  }, [onStateChange, year, search, statusFilter, cycleFilter, sourceFilter]);
+
   useEffect(() => {
     if (!location.hash) return;
     const element = document.getElementById(location.hash.slice(1));
     if (element) {
       element.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  }, [location.hash, allItems.length]);
+  }, [location.hash, allItems.length, componentId]);
 
   useEffect(() => {
     if (restoredMapState.current) return;
     restoredMapState.current = true;
+    const state = readSstMapState();
+    if (!state) return;
     try {
-      const raw = sessionStorage.getItem(MAP_STATE_KEY);
-      if (!raw) return;
-      const state = JSON.parse(raw) as {
-        year?: number;
-        search?: string;
-        statusFilter?: 'all' | SstSelfAssessmentItemStatus;
-        cycleFilter?: 'all' | SstSelfAssessmentCycle;
-        sourceFilter?: 'all' | 'auto' | 'manual';
-        scrollY?: number;
-      };
-      if (state.year) setYear(state.year);
+      if (state.year) {
+        setYear(state.year);
+        const current = new URLSearchParams(window.location.search);
+        const seccion = current.get('seccion');
+        current.delete('estandar');
+        current.delete('tab');
+        if (seccion) current.set('seccion', seccion);
+        current.set('year', String(state.year));
+        setSearchParams(current, { replace: true });
+      }
       if (typeof state.search === 'string') setSearch(state.search);
       if (state.statusFilter) setStatusFilter(state.statusFilter);
       if (state.cycleFilter) setCycleFilter(state.cycleFilter);
@@ -352,11 +461,11 @@ export function SstStandardsMapPage() {
       if (typeof state.scrollY === 'number' && state.scrollY > 0) {
         setPendingScroll(state.scrollY);
       }
-      sessionStorage.removeItem(MAP_STATE_KEY);
+      clearSstMapState();
     } catch {
-      sessionStorage.removeItem(MAP_STATE_KEY);
+      clearSstMapState();
     }
-  }, []);
+  }, [setSearchParams]);
 
   useEffect(() => {
     if (pendingScroll == null || isLoading || cycles.length === 0) return;
@@ -368,34 +477,14 @@ export function SstStandardsMapPage() {
   }, [cycles.length, isLoading, pendingScroll]);
 
   function rememberMapState() {
-    try {
-      sessionStorage.setItem(
-        MAP_STATE_KEY,
-        JSON.stringify({
-          year,
-          search,
-          statusFilter,
-          cycleFilter,
-          sourceFilter,
-          scrollY: window.scrollY,
-        }),
-      );
-    } catch {
-      // Si el navegador bloquea el almacenamiento, el mapa sigue funcionando.
-    }
-  }
-
-  async function handleRecalculate() {
-    setActionError(null);
-    setNotice(null);
-    try {
-      await recalculate({ year }).unwrap();
-      setNotice('Evidencias automáticas recalculadas.');
-    } catch (error) {
-      setActionError(
-        queryErrorMessage(error, 'No se pudo recalcular la autoevaluación.'),
-      );
-    }
+    writeSstMapState({
+      year,
+      search,
+      statusFilter,
+      cycleFilter,
+      sourceFilter,
+      scrollY: window.scrollY,
+    });
   }
 
   async function handleFinalize() {
@@ -438,33 +527,62 @@ export function SstStandardsMapPage() {
     <section className="panel panel--module sst-phva-map">
       <div className="panel-header">
         <div>
-          <span className="module-chip">SST · Mapa PHVA</span>
+          <span className="module-chip">
+            {component
+              ? `SST · Componente ${component.id}`
+              : 'SST · Mapa PHVA'}
+          </span>
           <h2>
-            {isFullSet
-              ? 'Los 60 estándares por ciclo PHVA'
-              : 'Estándares aplicables por ciclo PHVA'}
+            {component
+              ? `Componente ${component.id} · ${component.shortName}`
+              : isFullSet
+                ? 'Los 60 estándares por ciclo PHVA'
+                : 'Estándares aplicables por ciclo PHVA'}
           </h2>
           <p>
-            Planear, Hacer, Verificar y Actuar según la Tabla de Valores. Cada
-            estándar aparece una sola vez, abre su componente y permite
-            completar la autoevaluación.
+            {component
+              ? `${component.description} Elige un estándar para abrirlo aquí mismo; la botonera superior permanece.`
+              : 'Abre los estándares por ciclo o fija los que usas más para tenerlos a un clic.'}
           </p>
         </div>
         <div className="row-actions">
-          <select
-            className="input input--compact"
-            value={year}
-            onChange={(event) => setYear(Number(event.target.value))}
-            aria-label="Año de autoevaluación"
-          >
-            {Array.from({ length: 6 }, (_, index) => CURRENT_YEAR - index).map(
-              (value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ),
-            )}
-          </select>
+          {!component && criticalComponent && onSelectComponent && (
+            <button
+              type="button"
+              className="button button--ghost button--small sst-map-focus"
+              onClick={() => onSelectComponent(criticalComponent.id)}
+              title={`Ver el componente ${criticalComponent.id} · ${criticalComponent.shortName}`}
+            >
+              Foco sugerido: {criticalComponent.id} ·{' '}
+              {formatPct(criticalComponent.pct)}
+            </button>
+          )}
+          {onOpenGlossary && (
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={onOpenGlossary}
+              title="Glosario oficial del SG-SST"
+            >
+              Glosario SST
+            </button>
+          )}
+          {onOpenDocuments && (
+            <button
+              type="button"
+              className="button button--primary button--small"
+              onClick={onOpenDocuments}
+              title="Documentos exigidos por el artículo 2.2.4.6.12"
+            >
+              Documentos del SG-SST
+            </button>
+          )}
+        </div>
+      </div>
+
+      <details className="sst-phva-evaluation">
+        <summary>Autoevaluación 0312 y reportes</summary>
+        <div className="row-actions sst-phva-evaluation__actions">
           <button
             type="button"
             className="button button--ghost button--small"
@@ -480,21 +598,19 @@ export function SstStandardsMapPage() {
             Formato oficial 0312
           </button>
           <Link
-            to={`/app/sst/cumplimiento/estandares/2.6.1?year=${year}&tab=registro`}
+            to="/app/sst?seccion=auditoria"
+            className="button button--ghost button--small"
+          >
+            Panel de auditoría
+          </Link>
+          <Link
+            to={`/app/sst?seccion=estandares&estandar=2.6.1&year=${year}&tab=registro`}
             className="button button--ghost button--small"
           >
             Rendición de cuentas
           </Link>
           {canManage && !isFinalized && (
             <>
-              <button
-                type="button"
-                className="button button--ghost button--small"
-                onClick={() => void handleRecalculate()}
-                disabled={recalculating}
-              >
-                {recalculating ? 'Recalculando…' : 'Recalcular automáticos'}
-              </button>
               <button
                 type="button"
                 className="button button--primary button--small"
@@ -517,182 +633,332 @@ export function SstStandardsMapPage() {
             <span className="badge badge--self-finalized">Finalizada</span>
           )}
         </div>
-      </div>
 
-      <div className="self-assessment-planbar" style={{ margin: '0 16px 14px' }}>
-        {planLabel && <span className="badge badge--sst">{planLabel}</span>}
-        <span className="badge badge--none">
-          Riesgo {assessment.risk_level}
-        </span>
-        <span className="badge badge--none">
-          {assessment.worker_count}{' '}
-          {assessment.worker_count === 1 ? 'trabajador' : 'trabajadores'}
-        </span>
-        <span className="badge badge--none">
-          {summary.total} estándares aplicables
-        </span>
-        {activityData?.main_activity && (
-          <span className="badge badge--sst">
-            CIIU {activityData.main_activity.code} ·{' '}
-            {activityData.main_activity.class_name}
-          </span>
-        )}
-        {activityData?.profile && (
-          <span className="badge badge--custom">
-            Perfil {activityData.profile.name}
-          </span>
-        )}
-        <Link
-          to="/app/sst/direccion/actividad-economica"
-          className="button button--ghost button--small"
+        <div
+          className="self-assessment-planbar"
+          style={{ margin: '0 16px 14px' }}
         >
-          Actividad económica
-        </Link>
-        {isFinalized ? (
-          <span className="badge badge--self-finalized">
-            Finalizada {finalizedDate ?? ''}
+          {planLabel && <span className="badge badge--sst">{planLabel}</span>}
+          <span className="badge badge--none">
+            Riesgo {assessment.risk_level}
           </span>
-        ) : (
-          <span className="badge badge--pending">Borrador</span>
-        )}
-        {autoRefreshedDate && (
-          <span className="self-assessment-auto-date">
-            Automáticos actualizados: {autoRefreshedDate}
+          <span className="badge badge--none">
+            {assessment.worker_count}{' '}
+            {assessment.worker_count === 1 ? 'trabajador' : 'trabajadores'}
           </span>
-        )}
-      </div>
-      <p className="self-assessment-plan-note" style={{ margin: '0 16px 14px' }}>
-        {planExplanation(
-          assessment.standard_set,
-          assessment.risk_level,
-          assessment.worker_count,
-        )}{' '}
-        El porcentaje se calcula sobre esos estándares aplicables.
-      </p>
-
-      <div className="stats-grid" style={{ padding: '0 16px 14px' }}>
-        <article className="stat-card stat-card--accent">
-          <span className="stat-label">Cumplimiento del plan</span>
-          <strong className="stat-value">{formatPct(assessment.compliance_pct)}</strong>
-          <span className="stat-hint">
-            {RATING_LABELS[rating] ?? rating} · {summary.compliant} de{' '}
-            {summary.total} estándares cumplen
+          <span className="badge badge--none">
+            {summary.total} estándares aplicables
           </span>
-          <div className="progress-track self-assessment-progress">
-            <span
-              className={`progress-fill progress-fill--${
-                rating === 'critico'
-                  ? 'critical'
-                  : rating === 'moderadamente_aceptable'
-                    ? 'moderate'
-                    : 'acceptable'
-              }`}
-              style={{ width: `${Math.min(100, assessment.compliance_pct)}%` }}
-            />
-          </div>
-        </article>
-        <article className="stat-card">
-          <span className="stat-label">Evaluados</span>
-          <strong className="stat-value">
-            {summary.evaluated}
-            <small>/{summary.total}</small>
-          </strong>
-          <span className="stat-hint">{pendingCount} pendientes</span>
-        </article>
-        <article className="stat-card">
-          <span className="stat-label">Cumplen</span>
-          <strong className="stat-value">{summary.compliant}</strong>
-          <span className="stat-hint">
-            {partialCount} parciales · {summary.non_compliant} no cumplen
-          </span>
-        </article>
-        <article className="stat-card">
-          <span className="stat-label">Evidencia automática</span>
-          <strong className="stat-value">{summary.auto}</strong>
-          <span className="stat-hint">
-            {summary.manual} manuales · {summary.not_applicable} no aplican
-          </span>
-        </article>
-      </div>
-
-      {notice && (
-        <div style={{ padding: '0 16px 12px' }}>
-          <Alert tone="success" onClose={() => setNotice(null)}>
-            {notice}
-          </Alert>
-        </div>
-      )}
-      {actionError && (
-        <div style={{ padding: '0 16px 12px' }}>
-          <Alert tone="error" onClose={() => setActionError(null)}>
-            {actionError}
-          </Alert>
-        </div>
-      )}
-      {isFinalized && (
-        <div style={{ padding: '0 16px 12px' }}>
-          <Alert tone="info" title="Autoevaluación cerrada">
-            Esta evaluación quedó finalizada y es de solo lectura. Para un nuevo
-            periodo, selecciona otro año en el selector superior.
-          </Alert>
-        </div>
-      )}
-      {!canManage && !isFinalized && (
-        <div style={{ padding: '0 16px 12px' }}>
-          <Alert tone="info">
-            Tienes acceso de consulta. Para evaluar estándares o finalizar la
-            autoevaluación necesitas el permiso <code>sst.manage</code>.
-          </Alert>
-        </div>
-      )}
-
-      <div
-        className={`self-assessment-article28 self-assessment-article28--${
-          rating === 'critico'
-            ? 'critical'
-            : rating === 'moderadamente_aceptable'
-              ? 'moderate'
-              : 'acceptable'
-        }`}
-        style={{ margin: '0 16px 14px' }}
-      >
-        <div>
-          <span className="eyebrow">Artículo 28 · Planes de mejoramiento</span>
-          <h3>{article.label}</h3>
-          <p>{article.action}</p>
-          {articleDeadlineLabel && (
-            <p>
-              <strong>Fecha límite del reporte de avances a la ARL:</strong>{' '}
-              {articleDeadlineLabel}
-            </p>
+          {activityData?.main_activity && (
+            <span className="badge badge--sst">
+              CIIU {activityData.main_activity.code} ·{' '}
+              {activityData.main_activity.class_name}
+            </span>
           )}
-        </div>
-        <div className="row-actions">
-          <button
-            type="button"
+          {activityData?.profile && (
+            <span className="badge badge--custom">
+              Perfil {activityData.profile.name}
+            </span>
+          )}
+          <Link
+            to="/app/sst/direccion?seccion=actividad-economica"
             className="button button--ghost button--small"
-            onClick={() => setOfficialOpen(true)}
           >
-            Ver formato oficial 0312
-          </button>
-          {rating !== 'aceptable' && (
-            <Link
-              to={`/app/sst/mejora?type=mejora&standard=7.1.4&new=1&title=${encodeURIComponent(
-                `Plan de mejoramiento ${assessment.year} · Artículo 28`,
-              )}&description=${encodeURIComponent(
-                `Resultado de autoevaluación: ${formatPct(
-                  assessment.compliance_pct,
-                )} · ${article.label}. ${article.action}${
-                  articleDeadlineLabel
-                    ? ` Fecha límite del reporte de avances a la ARL: ${articleDeadlineLabel}.`
-                    : ''
-                }`,
-              )}`}
-              className="button button--primary button--small"
-            >
-              Crear plan de mejoramiento
-            </Link>
+            Actividad económica
+          </Link>
+          {isFinalized ? (
+            <span className="badge badge--self-finalized">
+              Finalizada {finalizedDate ?? ''}
+            </span>
+          ) : (
+            <span className="badge badge--pending">Borrador</span>
           )}
+          {autoRefreshedDate && (
+            <span className="self-assessment-auto-date">
+              Automáticos actualizados: {autoRefreshedDate}
+            </span>
+          )}
+        </div>
+        <p
+          className="self-assessment-plan-note"
+          style={{ margin: '0 16px 14px' }}
+        >
+          {planExplanation(
+            assessment.standard_set,
+            assessment.risk_level,
+            assessment.worker_count,
+          )}{' '}
+          El porcentaje se calcula sobre esos estándares aplicables.
+        </p>
+
+        <div className="stats-grid" style={{ padding: '0 16px 14px' }}>
+          <article className="stat-card stat-card--accent">
+            <span className="stat-label">Cumplimiento del plan</span>
+            <strong className="stat-value">
+              {formatPct(assessment.compliance_pct)}
+            </strong>
+            <span className="stat-hint">
+              {RATING_LABELS[rating] ?? rating} · {summary.compliant} de{' '}
+              {summary.total} estándares cumplen
+            </span>
+            <div className="progress-track self-assessment-progress">
+              <span
+                className={`progress-fill progress-fill--${
+                  rating === 'critico'
+                    ? 'critical'
+                    : rating === 'moderadamente_aceptable'
+                      ? 'moderate'
+                      : 'acceptable'
+                }`}
+                style={{
+                  width: `${Math.min(100, assessment.compliance_pct)}%`,
+                }}
+              />
+            </div>
+          </article>
+          <article className="stat-card">
+            <span className="stat-label">Evaluados</span>
+            <strong className="stat-value">
+              {summary.evaluated}
+              <small>/{summary.total}</small>
+            </strong>
+            <span className="stat-hint">{pendingCount} pendientes</span>
+          </article>
+          <article className="stat-card">
+            <span className="stat-label">Cumplen</span>
+            <strong className="stat-value">{summary.compliant}</strong>
+            <span className="stat-hint">
+              {partialCount} parciales · {summary.non_compliant} no cumplen
+            </span>
+          </article>
+          <article className="stat-card">
+            <span className="stat-label">Evidencia automática</span>
+            <strong className="stat-value">{summary.auto}</strong>
+            <span className="stat-hint">
+              {summary.manual} manuales · {summary.not_applicable} no aplican
+            </span>
+          </article>
+        </div>
+
+        {notice && (
+          <div style={{ padding: '0 16px 12px' }}>
+            <Alert tone="success" onClose={() => setNotice(null)}>
+              {notice}
+            </Alert>
+          </div>
+        )}
+        {actionError && (
+          <div style={{ padding: '0 16px 12px' }}>
+            <Alert tone="error" onClose={() => setActionError(null)}>
+              {actionError}
+            </Alert>
+          </div>
+        )}
+        {isFinalized && (
+          <div style={{ padding: '0 16px 12px' }}>
+            <Alert tone="info" title="Autoevaluación cerrada">
+              Esta evaluación quedó finalizada y es de solo lectura. Para un
+              nuevo periodo, selecciona otro año en el selector superior.
+            </Alert>
+          </div>
+        )}
+        {!canManage && !isFinalized && (
+          <div style={{ padding: '0 16px 12px' }}>
+            <Alert tone="info">
+              Tienes acceso de consulta. Para evaluar estándares o finalizar la
+              autoevaluación necesitas el permiso <code>sst.manage</code>.
+            </Alert>
+          </div>
+        )}
+
+        <div
+          className={`self-assessment-article28 self-assessment-article28--${
+            rating === 'critico'
+              ? 'critical'
+              : rating === 'moderadamente_aceptable'
+                ? 'moderate'
+                : 'acceptable'
+          }`}
+          style={{ margin: '0 16px 14px' }}
+        >
+          <div>
+            <span className="eyebrow">
+              Artículo 28 · Planes de mejoramiento
+            </span>
+            <h3>{article.label}</h3>
+            <p>{article.action}</p>
+            {articleDeadlineLabel && (
+              <p>
+                <strong>Fecha límite del reporte de avances a la ARL:</strong>{' '}
+                {articleDeadlineLabel}
+              </p>
+            )}
+          </div>
+          <div className="row-actions">
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() => setOfficialOpen(true)}
+            >
+              Ver formato oficial 0312
+            </button>
+            {rating !== 'aceptable' && (
+              <Link
+                to={`/app/sst/mejora?type=mejora&standard=7.1.4&new=1&title=${encodeURIComponent(
+                  `Plan de mejoramiento ${assessment.year} · Artículo 28`,
+                )}&description=${encodeURIComponent(
+                  `Resultado de autoevaluación: ${formatPct(
+                    assessment.compliance_pct,
+                  )} · ${article.label}. ${article.action}${
+                    articleDeadlineLabel
+                      ? ` Fecha límite del reporte de avances a la ARL: ${articleDeadlineLabel}.`
+                      : ''
+                  }`,
+                )}`}
+                className="button button--primary button--small"
+              >
+                Crear plan de mejoramiento
+              </Link>
+            )}
+          </div>
+        </div>
+      </details>
+
+      {activityData && activityData.sites.length > 0 && (
+        <div className="sst-sites-strip">
+          <div className="sst-sites-strip__head">
+            <div>
+              <span className="eyebrow">Sedes de la empresa</span>
+              <strong>
+                {activityData.sites.length} sede(s), cada una con su propio
+                riesgo y operación
+              </strong>
+            </div>
+            <Link
+              to="/app/sst/direccion?seccion=actividad-economica"
+              className="button button--ghost button--small"
+            >
+              Configurar sedes
+            </Link>
+          </div>
+          <div className="sst-sites-strip__grid">
+            {activityData.sites.map((site) => (
+              <button
+                key={site.id}
+                type="button"
+                className="sst-site-card"
+                onClick={() => setSelectedSite(site)}
+                aria-label={`Abrir SG-SST de ${site.name}`}
+              >
+                <div className="sst-site-card__head">
+                  <span
+                    className={`badge ${site.is_main ? 'badge--sst' : 'badge--none'}`}
+                  >
+                    {site.is_main ? 'Principal' : 'Sede'}
+                  </span>
+                  <span className="badge badge--none">
+                    Riesgo {site.effective_risk ?? '—'}
+                  </span>
+                </div>
+                <strong>{site.name}</strong>
+                <span className="table-secondary">
+                  {site.activity_description ??
+                    (activityData.main_activity
+                      ? `Actividad de la empresa: ${activityData.main_activity.class_name}`
+                      : 'Sin actividad específica')}
+                </span>
+                <span className="table-secondary">
+                  {site.worker_count}{' '}
+                  {site.worker_count === 1 ? 'trabajador' : 'trabajadores'}
+                </span>
+                <span className="sst-site-card__hint">
+                  Abrir SG-SST de la sede →
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="table-secondary sst-sites-strip__note">
+            El cumplimiento legal se consolida por empresa; cada sede conserva
+            su actividad, riesgo y operación. Las actividades críticas del
+            perfil se pueden cargar por sede desde Actividad económica.
+          </p>
+        </div>
+      )}
+
+      <div className="sst-my-day">
+        <div className="sst-my-day__head">
+          <div>
+            <span className="eyebrow">Mi día SST</span>
+            <strong>Qué requiere atención hoy</strong>
+          </div>
+          <Link
+            to="/app/sst/mejora"
+            className="button button--ghost button--small"
+          >
+            Abrir plan de mejora
+          </Link>
+        </div>
+        <div className="sst-my-day__grid">
+          <article
+            className={`sst-my-day__card${attention.overdue.length > 0 ? ' sst-my-day__card--danger' : ''}`}
+          >
+            <span className="stat-label">Estándares vencidos</span>
+            <strong>{attention.overdue.length}</strong>
+            <span className="table-secondary">
+              Fecha compromiso anterior a hoy
+            </span>
+            <ul>
+              {attention.overdue.slice(0, 3).map((item) => (
+                <li key={item.id}>
+                  <span>
+                    {item.code} · {item.title}
+                  </span>
+                  <span>{shortDate(item.due_date)}</span>
+                </li>
+              ))}
+              {attention.overdue.length === 0 && (
+                <li className="table-secondary">Nada vencido.</li>
+              )}
+            </ul>
+          </article>
+          <article className="sst-my-day__card">
+            <span className="stat-label">Próximos 14 días</span>
+            <strong>{attention.upcoming.length}</strong>
+            <span className="table-secondary">Estándares por vencer</span>
+            <ul>
+              {attention.upcoming.slice(0, 3).map((item) => (
+                <li key={item.id}>
+                  <span>
+                    {item.code} · {item.title}
+                  </span>
+                  <span>{shortDate(item.due_date)}</span>
+                </li>
+              ))}
+              {attention.upcoming.length === 0 && (
+                <li className="table-secondary">Sin vencimientos próximos.</li>
+              )}
+            </ul>
+          </article>
+          <article
+            className={`sst-my-day__card${attention.overdueActions.length > 0 ? ' sst-my-day__card--danger' : ''}`}
+          >
+            <span className="stat-label">Acciones abiertas</span>
+            <strong>{attention.openActions.length}</strong>
+            <span className="table-secondary">
+              {attention.overdueActions.length} vencida(s)
+            </span>
+            <ul>
+              {attention.openActions.slice(0, 3).map((record) => (
+                <li key={record.id}>
+                  <span>{record.title}</span>
+                  <span>{shortDate(record.due_date)}</span>
+                </li>
+              ))}
+              {attention.openActions.length === 0 && (
+                <li className="table-secondary">Sin acciones abiertas.</li>
+              )}
+            </ul>
+          </article>
         </div>
       </div>
 
@@ -718,32 +984,22 @@ export function SstStandardsMapPage() {
             </a>
           );
         })}
-        <div className="sst-phva-summary__item sst-phva-summary__item--total">
-          <span>Total</span>
-          <strong>{allItems.length}</strong>
-          <small>
-            {totalWeight.toFixed(2)}% · {uniqueCodes} códigos únicos
-          </small>
-        </div>
       </div>
 
-      {complete ? (
-        <div style={{ padding: '0 16px 12px' }}>
-          <Alert tone="success">
-            Validación: {isFullSet ? 'los 60 estándares' : `los ${expectedCount} estándares aplicables`} están presentes una sola vez, sin duplicados ni faltantes.
-          </Alert>
-        </div>
-      ) : (
+      {!complete && (
         <div style={{ padding: '0 16px 12px' }}>
           <Alert tone="warning">
             El mapa tiene {allItems.length} estándares y {uniqueCodes} códigos
-            únicos. Se esperaban {expectedCount}. Revisa la configuración del año
-            antes de usarlo como índice oficial.
+            únicos. Se esperaban {expectedCount}. Revisa la configuración del
+            año antes de usarlo como índice oficial.
           </Alert>
         </div>
       )}
 
-      <div className="self-assessment-filters" style={{ padding: '0 16px 12px' }}>
+      <div
+        className="self-assessment-filters"
+        style={{ padding: '0 16px 12px' }}
+      >
         <input
           className="input"
           type="search"
@@ -830,6 +1086,20 @@ export function SstStandardsMapPage() {
               </span>
             </div>
 
+            {cycle.cycle === 'planear' && (
+              <div className="sst-phva-planning-route">
+                <SstPlanningChain
+                  steps={planning.steps}
+                  warning={planning.warning}
+                  loading={planning.isLoading}
+                  compact
+                  linkSteps={false}
+                  title="Ruta de planeación dentro de Planear"
+                  description="La política define los objetivos; la evaluación inicial prioriza las brechas; el plan anual las convierte en actividades."
+                />
+              </div>
+            )}
+
             {cycle.groups.map((group) => (
               <div className="sst-phva-group" key={group.key}>
                 <div className="sst-phva-group__head">
@@ -847,21 +1117,25 @@ export function SstStandardsMapPage() {
                         <th className="table-number">Valor</th>
                         <th>Estado</th>
                         <th className="table-number">Puntaje</th>
-                        <th>Componente</th>
+                        <th>Acceso</th>
                       </tr>
                     </thead>
                     <tbody>
                       {group.items.map((item) => (
                         <tr key={item.code}>
-                          <td className="table-primary">{item.code}</td>
-                          <td>
+                          <td className="table-primary" data-label="Código">
+                            {item.code}
+                          </td>
+                          <td data-label="Estándar">
                             <div className="table-primary">{item.title}</div>
                             <div className="table-secondary">
-                              {item.module_hint ?? 'Componente dedicado'}
+                              {item.module_hint ?? 'Estándar del SG-SST'}
                             </div>
                           </td>
-                          <td className="table-number">{item.weight}</td>
-                          <td>
+                          <td className="table-number" data-label="Valor">
+                            {item.weight}
+                          </td>
+                          <td data-label="Estado">
                             <span className={STATUS_CLASSES[item.status]}>
                               {STATUS_LABELS[item.status]}
                             </span>
@@ -872,15 +1146,20 @@ export function SstStandardsMapPage() {
                               {item.manual_override ? ' · ajustado' : ''}
                             </div>
                           </td>
-                          <td className="table-number">{item.score}</td>
-                          <td className="table-actions">
+                          <td className="table-number" data-label="Puntaje">
+                            {item.score}
+                          </td>
+                          <td className="table-actions" data-label="Acceso">
                             <Link
-                              to={`/app/sst/cumplimiento/estandares/${item.code}?year=${year}`}
+                              to={`/app/sst?seccion=estandares&estandar=${item.code}&year=${year}${
+                                component ? `&componente=${component.id}` : ''
+                              }`}
                               className="button button--primary button--small"
                               onClick={rememberMapState}
                             >
-                              Abrir componente
+                              Abrir estándar
                             </Link>
+                            <SstPinButton code={item.code} />
                           </td>
                         </tr>
                       ))}
@@ -899,7 +1178,14 @@ export function SstStandardsMapPage() {
         data={data}
       />
 
-      <Modal
+      {selectedSite && (
+        <SstSiteDashboardView
+          site={selectedSite}
+          onClose={() => setSelectedSite(null)}
+        />
+      )}
+
+      <FullScreenView
         open={finalizeOpen}
         title="Finalizar autoevaluación"
         eyebrow={`Año ${year}`}
@@ -908,7 +1194,8 @@ export function SstStandardsMapPage() {
         <p>
           Vas a cerrar la autoevaluación de <strong>{year}</strong> con{' '}
           <strong>{formatPct(assessment.compliance_pct)}</strong> de
-          cumplimiento y concepto <strong>{RATING_LABELS[rating] ?? rating}</strong>.
+          cumplimiento y concepto{' '}
+          <strong>{RATING_LABELS[rating] ?? rating}</strong>.
         </p>
         <p>
           Después de finalizar, los estándares y sus evidencias quedarán en solo
@@ -917,7 +1204,8 @@ export function SstStandardsMapPage() {
         </p>
         {pendingCount > 0 ? (
           <Alert tone="warning" title="Aún hay estándares pendientes">
-            Completa los {pendingCount} estándares pendientes antes de finalizar.
+            Completa los {pendingCount} estándares pendientes antes de
+            finalizar.
           </Alert>
         ) : (
           <Alert tone="info">
@@ -954,7 +1242,7 @@ export function SstStandardsMapPage() {
             {finalizing ? 'Finalizando…' : 'Confirmar y finalizar'}
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }

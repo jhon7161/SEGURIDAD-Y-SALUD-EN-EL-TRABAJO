@@ -23,7 +23,7 @@ const specialCases = [
 test('abre en registro y evidencias y deja la guía como opción', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/1.1.7');
+  await page.goto('/app/sst?seccion=estandares&estandar=1.1.7');
   await expect(
     page.getByRole('heading', { name: 'Capacitación COPASST' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -57,7 +57,7 @@ test('abre en registro y evidencias y deja la guía como opción', async ({
 
 for (const special of specialCases) {
   test(`renderiza el componente especial ${special.code}`, async ({ page }) => {
-    await page.goto(`/app/sst/cumplimiento/estandares/${special.code}?tab=registro`);
+    await page.goto(`/app/sst?seccion=estandares&estandar=${special.code}&tab=registro`);
     await expect(
       page.getByRole('heading', { name: special.heading }).first(),
     ).toBeVisible({ timeout: 20_000 });
@@ -84,10 +84,10 @@ for (const special of specialCases) {
   });
 }
 
-test('4.1.2 toma los participantes de los comités y los peligros de GTC 45', async ({
+test('4.1.2 usa la misma matriz GTC 45 sin copia ni recarga', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/4.1.2?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=4.1.2&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -95,31 +95,31 @@ test('4.1.2 toma los participantes de los comités y los peligros de GTC 45', as
       })
       .first(),
   ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Una sola matriz GTC 45')).toBeVisible();
   await expect(
-    page.getByText(/Matriz alimentada por la aplicación/),
+    page.getByRole('link', { name: 'Abrir matriz GTC 45' }),
   ).toBeVisible();
-  const participants = page
-    .locator('textarea[aria-label="Participantes"]')
-    .first();
-  await expect(participants).not.toHaveValue('');
-  await expect(participants).toHaveValue(
-    /COPASST|Comité de Convivencia|Felipe|Laura/,
+  await expect(
+    page.getByRole('button', { name: /Cargar desde la matriz GTC 45/ }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('columnheader', { name: 'Peligro', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.standard-risk-live__participants')).toContainText(
+    /Participación detectada/i,
   );
+  await page.getByRole('button', { name: 'Nuevo peligro' }).click();
   await expect(
-    page.locator('input[aria-label="Peligro"]').first(),
-  ).not.toHaveValue('');
-  await expect(
-    page.getByRole('button', {
-      name: /Cargar desde la matriz GTC 45 y los comités/,
-    }),
+    page.getByRole('heading', { name: 'Nuevo peligro GTC 45' }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
 test('1.1.5 agrega automáticamente trabajadores de alto riesgo por actividad y riesgo', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/1.1.5?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=1.1.5&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -127,23 +127,41 @@ test('1.1.5 agrega automáticamente trabajadores de alto riesgo por actividad y 
       })
       .first(),
   ).toBeVisible({ timeout: 20_000 });
+  await page
+    .getByRole('button', { name: 'Seleccionar trabajadores de alto riesgo' })
+    .click();
   await expect(
-    page.getByText(/Se agregaron automáticamente \d+ trabajador\(es\) de alto riesgo/),
+    page.getByRole('heading', { name: 'Seleccionar trabajadores de alto riesgo' }),
   ).toBeVisible();
+
+  const candidate = page.locator('.standard-risk5-item input[type="checkbox"]').first();
+  if ((await candidate.count()) > 0) {
+    await candidate.check();
+    await page.getByRole('button', { name: /Agregar \d+ trabajador\(es\)/ }).click();
+    await expect(
+      page.getByText(/Se agregaron \d+ trabajador\(es\) de alto riesgo/),
+    ).toBeVisible();
+  } else {
+    await expect(
+      page.getByText('No hay trabajadores de alto riesgo nuevos para agregar.'),
+    ).toBeVisible();
+  }
+
   await expect(page.locator('.standard-risk-card').first()).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Agregar automáticamente desde riesgos' }),
-  ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
 test('1.1.1 busca el responsable por cédula o nombre', async ({ page }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/1.1.1?tab=registro');
+  await page.route('**/v1/tenant/sst/responsibilities**', async (route) => {
+    if (route.request().method() !== 'GET') throw new Error('Esta prueba no debe modificar designaciones');
+    await route.fulfill({ json: { items: [] } });
+  });
+  await page.goto('/app/sst?seccion=estandares&estandar=1.1.1&tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Responsable vigente del SG-SST' }),
   ).toBeVisible({ timeout: 20_000 });
 
-  await page.getByRole('button', { name: 'Cambiar' }).click();
+  await page.getByRole('button', { name: 'Designar nuevo responsable' }).click();
   const search = page.getByLabel(
     'Buscar colaborador designado por nombre o cédula',
   );
@@ -160,18 +178,18 @@ test('1.1.1 busca el responsable por cédula o nombre', async ({ page }) => {
 test('el mapa PHVA filtra estándares y abre el componente', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/mapa');
+  await page.goto('/app/sst?seccion=mapa');
   await expect(
     page.getByRole('heading', { name: 'Los 60 estándares por ciclo PHVA' }),
   ).toBeVisible({ timeout: 20_000 });
   const search = page.getByLabel('Buscar estándar en el mapa PHVA');
   await search.fill('1.1.1');
   await expect(
-    page.getByRole('link', { name: 'Abrir componente' }),
+    page.getByRole('link', { name: 'Abrir estándar' }),
   ).toHaveCount(1);
-  await page.getByRole('link', { name: 'Abrir componente' }).click();
+  await page.getByRole('link', { name: 'Abrir estándar' }).click();
   await expect(page).toHaveURL(
-    /\/app\/sst\/cumplimiento\/estandares\/1\.1\.1/,
+    /\/app\/sst\?seccion=estandares&estandar=1\.1\.1/,
   );
   await expect(
     page.getByRole('heading', { name: 'Responsable del SG-SST' }),
@@ -186,34 +204,38 @@ test('1.1.2 asigna responsabilidades desde la matriz y las retira', async ({
   page,
 }) => {
   const responsibility = `E2E responsabilidad ${Date.now()}`;
-  await page.goto('/app/sst/cumplimiento/estandares/1.1.2?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=1.1.2&tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Matriz de responsabilidades SST' }),
   ).toBeVisible({ timeout: 20_000 });
+  // La evidencia específica vive tras un solo botón superior.
   await expect(
-    page.getByRole('heading', {
-      name: 'Evidencias específicas del estándar 1.1.2',
-    }),
+    page.getByRole('region', { name: 'Evidencias específicas del estándar 1.1.2' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Cargar evidencia específica del estándar' }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', {
-      name: 'Sincronizar comités y licencia SST',
+      name: /Sincronizar comités|Reemplazar .*genérica/,
     }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(
     page.getByText(/persona\(s\) detectada\(s\) en comités y licencia/),
   ).toBeVisible();
-  await expect(
-    page.getByText('Acto de designación, aprobación o asignación firmado'),
-  ).toBeVisible();
 
+  // La asignación a personas o comités vive en el desplegable de la matriz.
+  await page.locator('details.responsibility-people > summary').click();
   await page.getByLabel('Responsabilidad *').fill(responsibility);
-  await page.getByRole('button', { name: 'Asignar responsabilidad' }).click();
+  await page.getByRole('button', { name: 'Asignar a persona o comité' }).click();
   await expect(page.getByText(responsibility)).toBeVisible();
 
-  page.once('dialog', (dialog) => void dialog.accept());
   const row = page.getByRole('row', { name: new RegExp(responsibility) });
   await row.getByRole('button', { name: 'Retirar' }).click();
+  await page
+    .locator('.full-screen-view')
+    .getByRole('button', { name: 'Confirmar' })
+    .click();
   await expect(page.getByText(responsibility)).toHaveCount(0);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
@@ -221,7 +243,7 @@ test('1.1.2 asigna responsabilidades desde la matriz y las retira', async ({
 test('1.1.4 toma la ARL y los contratos de las afiliaciones existentes', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/1.1.4?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=1.1.4&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -234,43 +256,81 @@ test('1.1.4 toma la ARL y los contratos de las afiliaciones existentes', async (
       name: 'Afiliaciones ARL de los trabajadores',
     }),
   ).toBeVisible();
-  await expect(page.getByLabel('ARL (tomada del sistema)')).toHaveValue(
-    /ARL/,
-  );
+  await expect(
+    page.getByRole('heading', { name: 'ARL de la empresa' }),
+  ).toBeVisible();
   await expect(page.getByText('ARL Sura').first()).toBeVisible();
   await expect(page.getByText('CT-DEMO-004').first()).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('los estándares de matriz usan la hoja flexible con ejemplo', async ({
+test('la matriz legal agrega normas desde el catálogo y conserva la hoja flexible', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/2.7.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=2.7.1&tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Matriz legal SST' }),
   ).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
-  const exampleRows = page.locator('.flex-matrix__row--example');
   await expect(
-    exampleRows.locator('input[aria-label="Norma"]').first(),
-  ).toHaveValue('Decreto 1072 de 2015');
+    page.getByRole('heading', { name: 'Agrega normas a la matriz legal' }),
+  ).toBeVisible();
   await expect(
-    exampleRows.locator('input[aria-label="Norma"]').nth(1),
-  ).toHaveValue('Resolución 0312 de 2019');
+    page.getByText(
+      'Nuevo Comité de Convivencia Laboral: Resolución 3461 de 2025',
+    ),
+  ).toBeVisible();
   await expect(
-    exampleRows.locator('input[aria-label="Norma"]'),
-  ).toHaveCount(9);
+    page.getByText('RETIE vigente: Resolución 40284 de 2026'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Actividades peligrosas y sectores',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Fuente oficial' }).first(),
+  ).toBeVisible();
+
+  await page.locator('.legal-catalog__map > summary').click();
+  await expect(page.locator('.legal-catalog__map')).toContainText(
+    'Artículo 2.2.4.6.1',
+  );
+  await expect(page.locator('.legal-catalog__map')).toContainText(
+    'Artículo 2.2.4.6.4',
+  );
+  await page.locator('.legal-catalog__glossary > summary').click();
+  const glossarySearch = page.getByLabel('Buscar definición');
+  await expect(glossarySearch).toBeVisible();
+  await glossarySearch.fill('Acción correctiva');
+  await expect(
+    page
+      .locator('.legal-catalog__glossary-item')
+      .filter({ hasText: 'Acción correctiva' })
+      .first(),
+  ).toBeVisible();
+  await glossarySearch.fill('matriz legal');
+  await expect(
+    page
+      .locator('.legal-catalog__glossary-item')
+      .filter({ hasText: 'Matriz legal' })
+      .first(),
+  ).toBeVisible();
+  await page.getByRole('button', { name: /Agregar normas base/ }).click();
+  const normInputs = page.locator('input[aria-label="Norma"]');
+  await expect(normInputs.first()).toHaveValue('Decreto 1072 de 2015');
+  expect(await normInputs.count()).toBeGreaterThanOrEqual(17);
   await expect(
     page.getByRole('columnheader', { name: /Requisito aplicable/ }),
   ).toBeVisible();
   await expect(page.getByLabel('Cumplimiento').first()).toBeVisible();
+  await expect(page.getByText('En la matriz').first()).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
 test('los comités usan integrantes del módulo y una matriz de actas', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/1.1.6?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=1.1.6&tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Actas y participación del COPASST' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -288,18 +348,94 @@ test('los comités usan integrantes del módulo y una matriz de actas', async ({
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Representantes del empleador' }),
+    page.getByRole('columnheader', { name: 'Parte' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Representantes de los trabajadores' }),
+    page.getByRole('columnheader', { name: 'Integrante' }),
   ).toBeVisible();
+  await expect(page.getByText('Felipe Torres').first()).toBeVisible();
+  await expect(page.getByText('Empleador').first()).toBeVisible();
+  await expect(page.getByText('Trabajadores').first()).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Rol' })).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+
+  await page.goto('/app/sst?seccion=estandares&estandar=1.1.8&tab=registro');
+  await expect(
+    page.getByRole('heading', { name: /Comité de Convivencia/ }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole('columnheader', { name: 'Parte' }),
+  ).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Tipo' })).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('los comités explican su conformación, las actas y la próxima elección', async ({
+  page,
+}) => {
+  await page.goto('/app/sst?seccion=estandares&estandar=1.1.6&tab=registro');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Cómo se conformó y cuándo se elige de nuevo',
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Próxima elección').first()).toBeVisible();
+  await expect(
+    page.getByText(/La próxima elección debe realizarse antes del/),
+  ).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Origen' })).toBeVisible();
+  await expect(
+    page.getByText('Designado por el empleador').first(),
+  ).toBeVisible();
+  await expect(page.getByText(/Elegido · 1 voto/).first()).toBeVisible();
+  await expect(page.getByText('Si cambia el responsable SST')).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+
+  await page.goto('/app/sst?seccion=estandares&estandar=1.1.8&tab=registro');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Cómo se conformó y cuándo se elige de nuevo',
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText(/La plataforma no registra una votación digital/).first(),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText(/10 de 21 trabajadores votaron/).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/ACTA-CONV-2026-VOTACION/).first(),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+
+  await page.goto(
+    '/app/sst?seccion=estandares&estandar=1.1.6&year=2027&tab=registro',
+  );
+  await expect(
+    page.getByRole('heading', {
+      name: 'Cómo se conformó y cuándo se elige de nuevo',
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Próxima elección').first()).toBeVisible();
+
+  await page
+    .getByRole('link', { name: 'Gestionar comité', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/app\/comites\?year=2027/);
+  await expect(page.getByLabel('Año del comité')).toHaveValue('2027');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Cómo se conformó y cuándo se elige de nuevo',
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Periodo vigente').first()).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
 test('1.2.2 integra cursos, cuestionarios y certificados de inducción', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/1.2.2?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=1.2.2&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -323,7 +459,7 @@ test('1.2.2 integra cursos, cuestionarios y certificados de inducción', async (
 });
 
 test('2.8.1 configura canales y recibe reportes internos', async ({ page }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/2.8.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=2.8.1&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -336,9 +472,9 @@ test('2.8.1 configura canales y recibe reportes internos', async ({ page }) => {
     page.getByText('Canal SST · Reporta y protege').first(),
   ).toBeVisible();
   await expect(
-    page.getByRole('tab', { name: /Reportes internos/ }),
+    page.getByRole('tab', { name: /Reportes SST/ }),
   ).toBeVisible();
-  await page.getByRole('tab', { name: /Reportes internos/ }).click();
+  await page.getByRole('tab', { name: /Reportes SST/ }).click();
   await expect(page.locator('.communication-reports')).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
@@ -346,7 +482,7 @@ test('2.8.1 configura canales y recibe reportes internos', async ({ page }) => {
 test('3.1.1 muestra datos agregados y no la lista de trabajadores', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/3.1.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=3.1.1&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -372,7 +508,7 @@ test('3.1.1 muestra datos agregados y no la lista de trabajadores', async ({
 test('3.1.4 y 3.1.6 muestran exámenes y restricciones desde EMO', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/3.1.4?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=3.1.4&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -389,7 +525,7 @@ test('3.1.4 y 3.1.6 muestran exámenes y restricciones desde EMO', async ({
     page.getByRole('link', { name: 'Ver restricciones' }),
   ).toHaveCount(0);
 
-  await page.goto('/app/sst/cumplimiento/estandares/3.1.6?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=3.1.6&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -410,7 +546,7 @@ test('3.1.4 y 3.1.6 muestran exámenes y restricciones desde EMO', async ({
 test('EMO muestra el informe IPS y el PDF de recomendaciones por trabajador', async ({
   page,
 }) => {
-  await page.goto('/app/sst/salud/emo');
+  await page.goto('/app/sst/salud?seccion=emo');
   await expect(
     page.getByRole('heading', { name: 'Exámenes Médicos Ocupacionales' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -433,7 +569,7 @@ test('EMO muestra el informe IPS y el PDF de recomendaciones por trabajador', as
 test('permite ocultar el menú lateral y el componente ya no repite la lista de estándares', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/1.1.5?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=1.1.5&tab=registro');
   await expect(
     page.getByRole('heading', {
       name: 'Trabajadores de alto riesgo y pensión especial',
@@ -471,7 +607,7 @@ test('la matriz EPP se puede editar y el EPP especial tiene documentos', async (
 test('2.1.1 publica la política y la divulga dentro de la app', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/2.1.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=2.1.1&tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Política del SG-SST' }).first(),
   ).toBeVisible({ timeout: 20_000 });
@@ -484,12 +620,15 @@ test('2.1.1 publica la política y la divulga dentro de la app', async ({
     page.getByRole('link', { name: 'Abrir vista del trabajador' }),
   ).toBeVisible();
   await page.getByRole('link', { name: 'Abrir vista del trabajador' }).click();
-  await expect(page).toHaveURL(/\/app\/sst\/direccion\/politica$/);
+  await expect(page).toHaveURL(/\/app\/sst\/direccion\?seccion=politica$/);
   await expect(
     page.getByRole('heading', { name: 'Política del SG-SST' }).first(),
   ).toBeVisible();
   await expect(
-    page.getByText(/Clínica Demo Integral se compromete/),
+    page
+      .locator('p')
+      .filter({ hasText: /Clínica Demo Integral se compromete/ })
+      .first(),
   ).toBeVisible();
   await expect(
     page.getByText(/Ya registraste tu acuse|He leído y acepto la política/),
@@ -497,7 +636,7 @@ test('2.1.1 publica la política y la divulga dentro de la app', async ({
   await page
     .getByRole('link', { name: 'Volver a la vista del administrador' })
     .click();
-  await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/estandares\/2\.1\.1/);
+  await expect(page).toHaveURL(/\/app\/sst\?seccion=estandares&estandar=2\.1\.1/);
   await expect(
     page.getByRole('tab', { name: 'Registro y evidencias' }),
   ).toHaveAttribute('aria-selected', 'true');
@@ -507,7 +646,7 @@ test('2.1.1 publica la política y la divulga dentro de la app', async ({
 test('3.2.1 registra eventos y filtra soportes FURAT y FUREL', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/3.2.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=3.2.1&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -534,7 +673,7 @@ test('3.2.1 registra eventos y filtra soportes FURAT y FUREL', async ({
 test('3.2.1 y 3.2.2 muestran las investigaciones AT/EL cargadas por el usuario', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/3.2.2?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=3.2.2&tab=registro');
   await expect(
     page.getByRole('heading', {
       name: 'Investigación de incidentes, accidentes y enfermedades laborales',
@@ -574,7 +713,7 @@ test('3.2.1 y 3.2.2 muestran las investigaciones AT/EL cargadas por el usuario',
   await page.getByRole('button', { name: 'Ver PDF' }).first().click();
   expect((await download).status()).toBe(200);
 
-  await page.goto('/app/sst/cumplimiento/estandares/3.2.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=3.2.1&tab=registro');
   await expect(
     page.getByRole('heading', {
       name: 'Investigaciones cargadas por el usuario',
@@ -612,7 +751,7 @@ test('3.2.1 y 3.2.2 muestran las investigaciones AT/EL cargadas por el usuario',
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 
-  await page.goto('/app/sst/cumplimiento/estandares/7.1.3?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=7.1.3&tab=registro');
   await expect(
     page.getByRole('heading', {
       name: 'Acciones preventivas y correctivas',
@@ -634,7 +773,7 @@ test('3.2.1 y 3.2.2 muestran las investigaciones AT/EL cargadas por el usuario',
 test('4.1.1 trae el resumen de la matriz GTC 45 y siembra la metodología', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/4.1.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=4.1.1&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -645,14 +784,17 @@ test('4.1.1 trae el resumen de la matriz GTC 45 y siembra la metodología', asyn
   await expect(
     page.getByText('Metodología alimentada por la matriz GTC 45'),
   ).toBeVisible();
+  await expect(
+    page.getByText('Actualización, cancerígenos y participación (art. 2.2.4.6.15)'),
+  ).toBeVisible();
   await expect(page.locator('.gtc45-summary .stat-card')).toHaveCount(4);
   await expect(page.locator('.gtc45-table tbody tr').first()).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Abrir la matriz GTC 45' }),
   ).toHaveCount(1);
-  await page
-    .getByRole('button', { name: 'Cargar desde la matriz GTC 45' })
-    .click();
+  await expect(
+    page.getByRole('button', { name: /Cargar desde la matriz GTC 45/ }),
+  ).toHaveCount(0);
   await expect(
     page.locator('input[aria-label="Paso"]').first(),
   ).toHaveValue('1. Identificar peligros');
@@ -662,7 +804,7 @@ test('4.1.1 trae el resumen de la matriz GTC 45 y siembra la metodología', asyn
 test('5.1.1 y 5.1.2 muestran el plan y las brigadas de Emergencias', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/5.1.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=5.1.1&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -673,8 +815,11 @@ test('5.1.1 y 5.1.2 muestran el plan y las brigadas de Emergencias', async ({
   await expect(page.getByText(/Plan y simulacros desde Emergencias/)).toBeVisible();
   await expect(page.getByText('Plan vigente')).toBeVisible();
   await expect(page.locator('.emergency-standard-kpis')).toBeVisible();
+  await expect(
+    page.getByText('Contenido mínimo del plan de emergencias'),
+  ).toBeVisible();
 
-  await page.goto('/app/sst/cumplimiento/estandares/5.1.2?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=5.1.2&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -688,14 +833,17 @@ test('5.1.1 y 5.1.2 muestran el plan y las brigadas de Emergencias', async ({
     page.getByRole('button', {
       name: /Cargar desde las brigadas y sus integrantes/,
     }),
-  ).toBeVisible();
+  ).toHaveCount(0);
+  await expect(
+    page.locator('input[aria-label="Integrante"]').first(),
+  ).not.toHaveValue('');
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
 test('el tablero de EMO organiza exámenes, alto riesgo, recomendaciones y custodia', async ({
   page,
 }) => {
-  await page.goto('/app/sst/salud/emo');
+  await page.goto('/app/sst/salud?seccion=emo');
   await expect(
     page.getByRole('heading', { name: 'Exámenes Médicos Ocupacionales' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -734,10 +882,10 @@ test('el tablero de EMO organiza exámenes, alto riesgo, recomendaciones y custo
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('1.2.1 muestra el tablero de capacitación con estados y PDF por fila', async ({
+test('1.2.1 usa la matriz de capacitación como registro principal', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/1.2.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=1.2.1&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -747,40 +895,92 @@ test('1.2.1 muestra el tablero de capacitación con estados y PDF por fila', asy
   ).toBeVisible({ timeout: 20_000 });
   await expect(
     page.getByText('Tablero del programa de capacitación'),
+  ).toHaveCount(0);
+  await expect(
+    page.locator('thead').getByText('Actividad', { exact: true }).first(),
   ).toBeVisible();
-  const cardsBefore = await page.locator('.training-card').count();
+  await expect(
+    page.locator('thead').getByText('Población', { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator('thead')
+      .getByText('Peligro / riesgo priorizado (GTC 45)', { exact: true })
+      .first(),
+  ).toBeVisible();
+  await expect(
+    page.locator('thead').getByText('Control esperado', { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page.locator('thead').getByText('PDF actividad', { exact: true }).first(),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
-  await expect(page.locator('.training-board__column')).toHaveCount(4);
-  await expect(page.locator('.training-card')).toHaveCount(cardsBefore + 8);
-  await expect(page.locator('.training-card').first()).toBeVisible();
+  await expect(page.locator('.flex-matrix__row--example').first()).toBeVisible();
+  await expect(page.locator('.training-card')).toHaveCount(0);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('6.1.1 precarga los indicadores de la norma y permite agregar otro', async ({
-  page,
-}) => {
-  await page.goto('/app/sst/cumplimiento/estandares/6.1.1?tab=registro');
+test('6.1.1 sincroniza los indicadores base y permite agregar otro', async ({ page }) => {
+  await page.goto('/app/sst?seccion=estandares&estandar=6.1.1&tab=registro', {
+    waitUntil: 'networkidle',
+  });
   await expect(
-    page
-      .getByRole('heading', { name: 'Definición de indicadores del SG-SST' })
-      .first(),
+    page.getByRole('heading', { name: 'Definición de indicadores del SG-SST' }).first(),
   ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Indicadores sincronizados')).toBeVisible();
+  await expect(page.locator('thead').getByText('Definición', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Agregar ejemplo' })).toHaveCount(0);
   await expect(
-    page.getByText(/Indicadores de la norma precargados/),
-  ).toBeVisible();
-  await page
-    .getByRole('button', {
-      name: 'Cargar desde los indicadores de la norma',
-    })
-    .click();
+    page.getByRole('button', {
+      name: /Cargar desde|Usar este mes|Cargar meses|Cargar resultado/,
+    }),
+  ).toHaveCount(0);
   const indicators = page.locator('input[aria-label="Indicador"]');
-  await expect(indicators).toHaveCount(16);
-  await expect(indicators.first()).toHaveValue('Frecuencia de accidentalidad');
-  await expect(
-    page.locator('input[aria-label="Fórmula"]').first(),
-  ).toHaveValue('(N.º de AT / N.º de trabajadores) × 100');
+  await expect(indicators).toHaveCount(44);
+  await expect(indicators.first()).toHaveValue('Política de SST comunicada');
+  await expect(page.locator('select[aria-label="Tipo"]').first()).toHaveValue('Estructura');
+  await expect(page.locator('input[aria-label="Fórmula"]').first()).not.toHaveValue('');
+  await expect(page.locator('.matrix-editor__dirty')).toHaveCount(0);
   await page.getByRole('button', { name: '+ Fila', exact: true }).click();
-  await expect(indicators).toHaveCount(17);
+  await expect(indicators).toHaveCount(45);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('6.1.1 compara los indicadores con el año anterior', async ({ page }) => {
+  await page.goto('/app/sst?seccion=estandares&estandar=6.1.1&year=2026&tab=registro', {
+    waitUntil: 'domcontentloaded',
+  });
+  await expect(
+    page.getByRole('heading', { name: 'Definición de indicadores del SG-SST' }).first(),
+  ).toBeVisible({ timeout: 30_000 });
+  const section = page.locator('.sst-indicator-comparison--matrix');
+  await expect(section).toBeVisible();
+  await section.getByRole('button', { name: 'Comparar con 2025' }).click();
+  const fullScreen = page.locator('.full-screen-view');
+  await expect(fullScreen).toBeVisible();
+  await expect(
+    fullScreen.getByRole('heading', {
+      name: 'Comparación de indicadores · 2025 vs 2026',
+    }),
+  ).toBeVisible();
+  await expect(
+    fullScreen.getByRole('link', { name: 'Volver a Mediciones' }),
+  ).toHaveAttribute('href', '/app/sst?seccion=mediciones&year=2026');
+  const comparison = fullScreen.locator('.sst-indicator-comparison__table');
+  await expect(comparison.locator('tbody tr')).toHaveCount(15);
+  await expect(comparison).toContainText('Frecuencia de accidentalidad');
+  const tabs = fullScreen.getByRole('tablist', {
+    name: 'Familia de indicadores para comparar',
+  });
+  await tabs.getByRole('tab', { name: /Proceso/ }).click();
+  await expect(comparison.locator('tbody tr')).toHaveCount(18);
+  await expect(comparison).toContainText(
+    'Cumplimiento del Plan Anual de Trabajo',
+  );
+  await tabs.getByRole('tab', { name: /Estructura/ }).click();
+  await expect(comparison.locator('tbody tr')).toHaveCount(11);
+  await fullScreen.getByRole('button', { name: 'Volver', exact: true }).click();
+  await expect(page.locator('.full-screen-view')).toHaveCount(0);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -793,11 +993,11 @@ test('los estándares convertidos a matriz renderizan sin errores', async ({
     ['2.4.1', 'Plan Anual de Trabajo'],
     ['2.5.1', 'Archivo y retención documental'],
     ['3.1.3', 'Información al médico de los perfiles de cargo'],
-    ['3.1.9', 'Eliminación de residuos y sistema globalmente armonizado'],
+    ['3.1.9', 'Eliminación de residuos sólidos, líquidos o gaseosos'],
     ['3.3.1', 'Medición de la frecuencia de accidentalidad'],
   ] as const;
   for (const [code, title] of standards) {
-    await page.goto(`/app/sst/cumplimiento/estandares/${code}?tab=registro`);
+    await page.goto(`/app/sst?seccion=estandares&estandar=${code}&tab=registro`);
     await expect(
       page.getByRole('heading', { name: title }).first(),
     ).toBeVisible({ timeout: 20_000 });
@@ -808,7 +1008,7 @@ test('los estándares convertidos a matriz renderizan sin errores', async ({
 test('las matrices se alimentan de perfiles, peligros y mediciones existentes', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/3.1.3?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=3.1.3&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -820,10 +1020,12 @@ test('las matrices se alimentan de perfiles, peligros y mediciones existentes', 
     page.getByRole('button', {
       name: /Cargar desde los perfiles de cargo y el profesiograma/,
     }),
+  ).toHaveCount(0);
+  await expect(
+    page.locator('.profile-info-table tbody tr').first(),
   ).toBeVisible();
-  await expect(page.getByText(/Se cargaron automáticamente/)).toBeVisible();
 
-  await page.goto('/app/sst/cumplimiento/estandares/4.1.2?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=4.1.2&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -831,14 +1033,12 @@ test('las matrices se alimentan de perfiles, peligros y mediciones existentes', 
       })
       .first(),
   ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText(/Matriz alimentada por la aplicación/)).toBeVisible();
+  await expect(page.getByText('Una sola matriz GTC 45')).toBeVisible();
   await expect(
-    page.getByRole('button', {
-      name: /Cargar desde la matriz GTC 45 y los comités/,
-    }),
-  ).toBeVisible();
+    page.getByRole('button', { name: /Cargar desde la matriz GTC 45/ }),
+  ).toHaveCount(0);
 
-  await page.goto('/app/sst/cumplimiento/estandares/4.1.4?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=4.1.4&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -853,18 +1053,24 @@ test('las matrices se alimentan de perfiles, peligros y mediciones existentes', 
     page.getByRole('button', {
       name: /Cargar desde las mediciones de Higiene ocupacional/,
     }),
+  ).toHaveCount(0);
+  await expect(
+    page.locator('select[aria-label="Tipo de medición"]').first(),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
 test('2.6.1 genera el informe de rendición desde el PHVA', async ({ page }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/2.6.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=2.6.1&tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Rendición de cuentas' }).first(),
   ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText(/Informe de rendición de cuentas/)).toBeVisible();
+  await expect(page.getByText('Acta de rendición de cuentas')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /Rendición de cuentas consolidada/ }),
+  ).toBeVisible();
   await expect(page.locator('.flex-matrix__table textarea').first()).toHaveValue(
-    /Cumplimiento del plan:/,
+    /Cumplimiento del PHVA:/,
   );
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
@@ -872,24 +1078,24 @@ test('2.6.1 genera el informe de rendición desde el PHVA', async ({ page }) => 
 test('el estándar permite navegar al anterior y al siguiente', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/1.1.2?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=1.1.2&tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Responsabilidades en el SG-SST' }).first(),
   ).toBeVisible({ timeout: 20_000 });
   await page.getByRole('link', { name: '← 1.1.1' }).click();
-  await expect(page).toHaveURL(/estandares\/1\.1\.1/);
+  await expect(page).toHaveURL(/estandar=1\.1\.1/);
   await expect(
     page.getByRole('tab', { name: 'Registro y evidencias' }),
   ).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('link', { name: '1.1.2 →' }).click();
-  await expect(page).toHaveURL(/estandares\/1\.1\.2/);
+  await expect(page).toHaveURL(/estandar=1\.1\.2/);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
 test('una fila de matriz permite subir y conservar el PDF de la actividad', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/2.2.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=2.2.1&tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Objetivos del SG-SST' }).first(),
   ).toBeVisible({ timeout: 20_000 });
@@ -913,58 +1119,60 @@ test('una fila de matriz permite subir y conservar el PDF de la actividad', asyn
     page.getByRole('button', { name: 'Ver PDF' }).first(),
   ).toBeVisible({ timeout: 20_000 });
 
-  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByLabel('Quitar PDF de la fila 1').click();
+  await page
+    .locator('.full-screen-view')
+    .getByRole('button', { name: 'Confirmar' })
+    .click();
   await page.getByRole('button', { name: 'Guardar avance' }).click();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Ver PDF' })).toHaveCount(0);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('3.3.1 toma los trabajadores del cuadro de turnos para el indicador', async ({
-  page,
-}) => {
-  await page.goto('/app/sst/cumplimiento/estandares/3.3.1?tab=registro');
+test('3.3.1 sincroniza trabajadores y accidentes sin botones de precarga', async ({ page }) => {
+  await page.goto('/app/sst?seccion=estandares&estandar=3.3.1&tab=registro', {
+    waitUntil: 'networkidle',
+  });
   await expect(
-    page
-      .getByRole('heading', {
-        name: 'Medición de la frecuencia de accidentalidad',
-      })
-      .first(),
+    page.getByRole('heading', { name: 'Medición de la frecuencia de accidentalidad' }).first(),
   ).toBeVisible({ timeout: 20_000 });
   await expect(
-    page.getByRole('heading', {
-      name: 'Trabajadores y accidentes reportados',
-    }),
+    page.getByRole('heading', { name: 'Trabajadores y accidentes reportados' }),
   ).toBeVisible();
   await expect(
     page.getByText('IF = (número de AT / número de trabajadores) × 100').first(),
   ).toBeVisible();
-  await page
-    .getByRole('button', { name: 'Usar este mes en la matriz' })
-    .click();
+  for (const name of [
+    'Usar este mes en la matriz',
+    'Cargar meses del año',
+    'Cargar resultado anual',
+    'Agregar ejemplo',
+    'Quitar ejemplos',
+  ]) {
+    await expect(page.getByRole('button', { name })).toHaveCount(0);
+  }
+  await expect(page.locator('input[aria-label="Periodo"]').first()).toHaveValue(/2026/);
   await expect(
     page.locator('input[aria-label="Número de trabajadores"]').first(),
   ).not.toHaveValue('');
-  await expect(
-    page.getByRole('button', { name: 'Cargar meses del año' }),
-  ).toBeVisible();
-  await page
-    .getByRole('button', { name: 'Cargar resultado anual' })
-    .click();
-  await expect(
-    page.locator('input[aria-label="Periodo"]').last(),
-  ).toHaveValue('Año 2026');
+  await expect(page.locator('.flex-matrix__table tbody tr').first()).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
 test('los ejemplos se agregan y se quitan sin tocar datos existentes', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/2.4.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=2.5.1&tab=registro');
   await expect(
-    page.getByRole('heading', { name: 'Plan Anual de Trabajo' }).first(),
+    page.getByRole('heading', { name: 'Archivo y retención documental' }).first(),
   ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText('Documentos mínimos del SG-SST'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Conservación mínima de 20 años'),
+  ).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Ejemplos de la matriz' }),
   ).toBeVisible();
@@ -982,8 +1190,11 @@ test('los ejemplos se agregan y se quitan sin tocar datos existentes', async ({
     page.getByText(/Las filas y datos existentes no se modificaron/),
   ).toBeVisible();
 
-  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Quitar ejemplos' }).click();
+  await page
+    .locator('.full-screen-view')
+    .getByRole('button', { name: 'Confirmar' })
+    .click();
   await expect(page.locator('.flex-matrix__row--example')).toHaveCount(0);
   await expect(
     page.getByText(/Se quitaron 16 fila\(s\) de ejemplo/),
@@ -994,12 +1205,14 @@ test('los ejemplos se agregan y se quitan sin tocar datos existentes', async ({
 test('3.1.7 registra tamizajes y muestra los gráficos de IMC, tensión y glucometría', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/3.1.7?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=3.1.7&tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Tamizajes de salud' }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(
-    page.getByText('Tensión arterial', { exact: true }).first(),
+    page
+      .locator('.screening-chart')
+      .getByText('Tensión arterial', { exact: true }),
   ).toBeVisible();
   await expect(page.locator('.screening-chart')).toHaveCount(3);
 
@@ -1025,8 +1238,20 @@ test('3.1.7 registra tamizajes y muestra los gráficos de IMC, tensión y glucom
   await expect(screeningRow).toHaveCount(1);
   await expect(page.locator('.screening-chart svg')).toHaveCount(3);
 
-  page.once('dialog', (dialog) => void dialog.accept());
+  const filters = page.locator('.screening-filters');
+  await filters.getByLabel('Variable').selectOption('pressure');
+  await filters.getByLabel('Riesgo').selectOption('warning');
+  await expect(screeningRow).toHaveCount(1);
+  await filters.getByLabel('Riesgo').selectOption('critical');
+  await expect(screeningRow).toHaveCount(0);
+  await filters.getByRole('button', { name: 'Limpiar filtros' }).click();
+  await expect(screeningRow).toHaveCount(1);
+
   await screeningRow.getByRole('button', { name: 'Eliminar' }).click();
+  await page
+    .locator('.full-screen-view')
+    .getByRole('button', { name: 'Confirmar' })
+    .click();
   await expect(page.getByText(/Tamizaje eliminado/)).toBeVisible({
     timeout: 20_000,
   });
@@ -1036,47 +1261,364 @@ test('3.1.7 registra tamizajes y muestra los gráficos de IMC, tensión y glucom
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('2.9.1 permite adjuntar contratos y facturas con su PDF', async ({
+test('2.11.1 clasifica el cambio con listas y 3.1.2 carga actividades básicas editables', async ({
+  page,
+}) => {
+  await page.goto('/app/sst?seccion=estandares&estandar=2.11.1&tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Gestión del cambio' }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
+  const changeRows = page.locator('.flex-matrix__row--example');
+  await expect(changeRows).toHaveCount(5);
+  await expect(changeRows.first().getByLabel('Tipo de cambio')).toHaveValue(
+    'Equipo',
+  );
+  await expect(
+    changeRows.first().getByLabel('Estado de aprobación'),
+  ).toHaveValue('Aprobado');
+  await expect(changeRows.first().getByLabel('Nivel de impacto')).toHaveValue(
+    'Medio',
+  );
+  await expect(page.locator('.standard-2111-summary')).toContainText(
+    'Cambios registrados',
+  );
+
+  await page.goto('/app/sst?seccion=estandares&estandar=3.1.2&tab=registro');
+  await expect(
+    page.getByText('Actividades básicas de ley', { exact: false }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText(/Se cargaron automáticamente 15 fila/),
+  ).toBeVisible();
+  const activityRows = page.locator('.flex-matrix tbody tr');
+  await expect(activityRows).toHaveCount(15);
+  await expect(
+    activityRows.first().getByLabel('Tipo de actividad'),
+  ).toHaveValue('Medicina del trabajo');
+  await expect(activityRows.first().getByLabel('Estado')).toHaveValue(
+    'Programada',
+  );
+  await expect(page.locator('.standard-312-summary')).toContainText(
+    'Actividades registradas',
+  );
+  await expect(
+    page.getByRole('button', {
+      name: /Cargar desde las actividades básicas exigidas por ley/,
+    }),
+  ).toHaveCount(0);
+  await activityRows
+    .first()
+    .getByRole('button', { name: 'Eliminar fila 1' })
+    .click();
+  await page
+    .locator('.full-screen-view')
+    .getByRole('button', { name: 'Confirmar' })
+    .click();
+  await expect(activityRows).toHaveCount(14);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('3.1.9 registra residuos con color, tipo y empresas recolectoras', async ({
+  page,
+}) => {
+  await page.goto('/app/sst?seccion=estandares&estandar=3.1.9&tab=registro');
+  await expect(
+    page
+      .getByRole('heading', { name: /Eliminación de residuos/ })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: /Ver todas/ }).click();
+  await expect(
+    page.getByText(/Se cargaron automáticamente 15 fila/),
+  ).toBeVisible();
+  const rows = page.locator('.flex-matrix tbody tr');
+  await expect(rows).toHaveCount(15);
+  await expect(
+    rows.first().getByLabel('Color de caneca o bolsa'),
+  ).toHaveValue('Verde');
+  await expect(rows.nth(1).getByLabel('Color de caneca o bolsa')).toHaveValue(
+    'Azul',
+  );
+  await expect(rows.nth(4).getByLabel('Color de caneca o bolsa')).toHaveValue(
+    'Roja',
+  );
+  await expect(rows.nth(8).getByLabel('Clase de residuo')).toHaveValue(
+    'Electrónico (RAEE)',
+  );
+  await expect(page.locator('.waste-companies tbody tr')).toHaveCount(6);
+  await expect(page.locator('.waste-summary__grid')).toContainText(
+    'Residuos registrados',
+  );
+  await expect(page.locator('.waste-color-chip').first()).toContainText('Roja');
+
+  await page.getByRole('button', { name: 'Agregar empresa' }).click();
+  await page
+    .getByLabel('Nombre de la empresa *')
+    .fill('Gestor E2E de residuos');
+  await page
+    .getByLabel('Tipo de gestor')
+    .selectOption('Gestor de residuos peligrosos');
+  await page.getByRole('checkbox', { name: 'Peligroso' }).check();
+  await page
+    .getByLabel('Residuos que recoge')
+    .fill('Biosanitarios, cortopunzantes y anatomopatológicos');
+  await page
+    .getByRole('button', { name: 'Guardar empresa', exact: true })
+    .click();
+  await expect(page.locator('.waste-companies tbody tr')).toHaveCount(7);
+  const newCompanyRow = page
+    .locator('.waste-companies tbody tr')
+    .filter({ hasText: 'Gestor E2E de residuos' });
+  await expect(newCompanyRow).toHaveCount(1);
+
+  await newCompanyRow.getByRole('button', { name: 'Editar' }).click();
+  await page
+    .getByLabel('Nombre de la empresa *')
+    .fill('Gestor E2E actualizado');
+  await page
+    .getByRole('button', { name: 'Guardar empresa', exact: true })
+    .click();
+  await expect(
+    page
+      .locator('.waste-companies tbody tr')
+      .filter({ hasText: 'Gestor E2E actualizado' }),
+  ).toHaveCount(1);
+
+  await page.getByRole('button', { name: '+ Fila', exact: true }).click();
+  await expect(rows).toHaveCount(16);
+  const lastRow = rows.last();
+  await lastRow.getByLabel('Grupo').selectOption('Peligroso');
+  await lastRow.getByLabel('Clase de residuo').selectOption('Infeccioso');
+  await lastRow.getByLabel('Estado físico').selectOption('Sólido');
+  await lastRow
+    .getByLabel('Color de caneca o bolsa')
+    .selectOption('Roja');
+  await lastRow
+    .getByLabel('Empresa recolectora')
+    .selectOption('Gestor E2E actualizado');
+  await expect(lastRow.getByLabel('Color de caneca o bolsa')).toHaveValue(
+    'Roja',
+  );
+  await expect(lastRow.getByLabel('Empresa recolectora')).toHaveValue(
+    'Gestor E2E actualizado',
+  );
+
+  await page
+    .locator('.waste-companies tbody tr')
+    .filter({ hasText: 'Gestor E2E actualizado' })
+    .getByRole('button', { name: 'Eliminar' })
+    .click();
+  await page
+    .locator('.full-screen-view')
+    .getByRole('button', { name: 'Confirmar' })
+    .click();
+  await expect(page.locator('.waste-companies tbody tr')).toHaveCount(6);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('3.2.1 mantiene el registro AT/EL limpio y el análisis vive en Mediciones', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto('/app/sst?seccion=estandares&estandar=3.2.1&tab=registro');
+  await expect(
+    page.getByRole('link', { name: /Cargar o editar investigación/ }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.atel-statistics')).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', {
+      name: 'Análisis estadístico de AT/EL',
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  const analysisLink = page.getByRole('link', {
+    name: 'Indicadores · Análisis estadístico de AT/EL',
+  });
+  await expect(analysisLink).toHaveAttribute(
+    'href',
+    '/app/sst?seccion=mediciones&year=2026#analisis-atel',
+  );
+
+  await page
+    .getByRole('link', { name: /Cargar o editar investigación/ })
+    .click();
+  await expect(
+    page.getByPlaceholder('Buscar por nombre o cédula…'),
+  ).toBeVisible();
+  await expect(page.getByText('Estándares vinculados')).toBeVisible();
+  await expect(page.getByText('Estándares que justifica')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+
+  await page.goto('/app/sst?seccion=estandares&estandar=3.2.3&tab=registro');
+  await expect(page.locator('.atel-statistics')).toHaveCount(0);
+  await expect(
+    page.getByRole('link', {
+      name: 'Indicadores · Análisis estadístico de AT/EL',
+    }),
+  ).toHaveAttribute(
+    'href',
+    '/app/sst?seccion=mediciones&year=2026#analisis-atel',
+  );
+
+  await page.goto('/app/sst?seccion=mediciones&year=2026#analisis-atel', {
+    waitUntil: 'domcontentloaded',
+  });
+  const analysis = page.locator('#analisis-atel .atel-statistics');
+  await expect(analysis).toBeVisible({ timeout: 30_000 });
+  await expect(
+    analysis.getByRole('heading', {
+      name: 'Análisis estadístico de AT/EL',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(analysis.locator('.atel-stats-grid article')).toHaveCount(7);
+  await expect(analysis.locator('.atel-charts .screening-chart')).toHaveCount(2);
+  await expect(analysis.locator('.atel-period-table tbody tr')).toHaveCount(12);
+  await expect(analysis.getByLabel('Año de análisis')).toHaveValue('2026');
+  await expect(analysis.getByLabel('Comparar con')).toHaveValue('2025');
+
+  await page.goto('/app/sst?seccion=estandares&estandar=4.1.2&tab=registro');
+  await page.getByRole('link', { name: /Abrir matriz GTC 45/ }).click();
+  await expect(
+    page.getByRole('link', { name: 'Volver al estándar 4.1.2' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Controles' }).first().click();
+  await expect(page.getByText('Controles por jerarquía')).toBeVisible();
+  await expect(
+    page.locator('select[aria-label^="Estado del control"]').first(),
+  ).toBeVisible();
+  await page
+    .locator('.full-screen-view')
+    .getByRole('button', { name: 'Volver' })
+    .click();
+  await page.getByRole('link', { name: 'Volver al estándar 4.1.2' }).click();
+  await page.waitForURL(/estandar=4\.1\.2/);
+
+  await page.goto('/app/sst?seccion=estandares&estandar=4.2.1&tab=registro');
+  await expect(
+    page.getByText('Controles de la GTC 45', { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.flex-matrix tbody tr').first()).toBeVisible();
+  await page.goto('/app/sst?seccion=estandares&estandar=4.2.2&tab=registro');
+  await expect(
+    page.getByText('Verificación de los controles de la GTC 45', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator('.flex-matrix tbody tr').first()).toBeVisible();
+
+  await page.goto('/app/sst?seccion=estandares&estandar=4.2.3&tab=registro');
+  await page.getByRole('button', { name: 'Nuevo PON' }).click();
+  await expect(page.getByLabel('Tipo de documento')).toBeVisible();
+  await expect(
+    page.locator('select[aria-label^="Fase del paso"]'),
+  ).toHaveCount(3);
+  await expect(
+    page.getByRole('button', { name: /Cargar plantilla sugerida/ }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+
+  await page.goto('/app/sst?seccion=estandares&estandar=4.2.4&tab=registro');
+  await expect(
+    page.getByRole('link', {
+      name: /abrir programa de seguridad industrial/,
+    }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('2.9.1 evalúa la compra con criterios SST y no gestiona proveedores', async ({
+  page,
+}) => {
+  await page.goto('/app/sst?seccion=estandares&estandar=2.9.1&tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Valoración de la adquisición' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText('Criterios mínimos de SST para compras'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Contratos, facturas y verificación del proveedor',
+    }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText('Proveedor o contratista', { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('2.10.1 permite adjuntar contratos y facturas con su PDF', async ({
   page,
 }) => {
   const documentNumber = `CT-E2E-${Date.now()}`;
-  await page.goto('/app/sst/cumplimiento/estandares/2.9.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=2.10.1&tab=registro');
   await expect(
-    page.getByRole('heading', { name: 'Contratos y facturas' }),
+    page.getByRole('heading', {
+      name: 'Contratos, facturas y verificación del proveedor',
+    }),
   ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByLabel('Tipo de documento')).toBeVisible();
+  const documentsPanel = page.locator('.procurement-documents');
+  await expect(documentsPanel.getByLabel('Tipo de documento')).toBeVisible();
   await expect(
-    page.getByLabel('PDF de Cámara de Comercio del proveedor'),
+    documentsPanel.getByLabel('PDF de Cámara de Comercio del proveedor'),
   ).toBeVisible();
-  await expect(page.getByLabel('PDF de RUT del proveedor')).toBeVisible();
   await expect(
-    page.getByLabel('PDF de Certificado SG-SST del proveedor'),
+    documentsPanel.getByLabel('PDF de RUT del proveedor'),
   ).toBeVisible();
-  await page.getByLabel('Número o referencia').fill(documentNumber);
-  await page.getByLabel('Proveedor o contratista').fill('Proveedor E2E');
-  await page.getByLabel('Razón social').fill('Proveedor E2E S.A.S.');
-  await page.getByLabel('NIT').fill('900123456-7');
-  await page.getByLabel('Fecha del documento').fill('2026-11-14');
-  await page.getByLabel('Valor (COP, opcional)').fill('1500000');
-  await page.getByLabel('PDF del contrato o factura').setInputFiles({
+  await expect(
+    documentsPanel.getByLabel('PDF de Certificado SG-SST del proveedor'),
+  ).toBeVisible();
+  await documentsPanel.getByLabel('Número o referencia').fill(documentNumber);
+  await documentsPanel
+    .getByLabel('Proveedor o contratista')
+    .fill('Proveedor E2E');
+  await documentsPanel.getByLabel('Tipo de tercero').selectOption('Contratista');
+  await documentsPanel.getByLabel('Razón social').fill('Proveedor E2E S.A.S.');
+  await documentsPanel.getByLabel('NIT').fill('900123456-7');
+  await documentsPanel.getByLabel('Fecha del documento').fill('2026-11-14');
+  await documentsPanel.getByLabel('Valor (COP, opcional)').fill('1500000');
+  await documentsPanel.getByLabel('PDF del contrato o factura').setInputFiles({
     name: 'contrato-e2e.pdf',
     mimeType: 'application/pdf',
     buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF'),
   });
+  await documentsPanel
+    .getByLabel('Plan de trabajo del contratista')
+    .setInputFiles({
+      name: 'plan-trabajo-e2e.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF'),
+    });
+  await documentsPanel
+    .getByLabel('Afiliaciones de seguridad social')
+    .setInputFiles({
+      name: 'afiliaciones-e2e.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF'),
+    });
   for (const [label, name] of [
     ['PDF de Cámara de Comercio del proveedor', 'camara-comercio-e2e.pdf'],
     ['PDF de RUT del proveedor', 'rut-e2e.pdf'],
     ['PDF de Certificado SG-SST del proveedor', 'sgsst-e2e.pdf'],
+    ['PDF de Certificado ARL del proveedor', 'arl-e2e.pdf'],
   ] as const) {
-    await page.getByLabel(label).setInputFiles({
+    await documentsPanel.getByLabel(label).setInputFiles({
       name,
       mimeType: 'application/pdf',
       buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF'),
     });
   }
-  await page.getByLabel('Estado de verificación').selectOption('Verificado');
-  await page.getByLabel('Fecha de verificación').fill('2026-11-14');
-  await page.getByRole('button', { name: 'Guardar documento' }).click();
+  await documentsPanel
+    .getByLabel('Estado de verificación')
+    .selectOption('Verificado');
+  await documentsPanel
+    .getByLabel('Fecha de verificación')
+    .fill('2026-11-14');
+  await documentsPanel
+    .getByRole('button', { name: 'Guardar documento' })
+    .click();
   await expect(
     page.getByText(/Contrato o factura guardado con su verificación legal/),
   ).toBeVisible({ timeout: 20_000 });
@@ -1085,15 +1627,20 @@ test('2.9.1 permite adjuntar contratos y facturas con su PDF', async ({
     .filter({ hasText: documentNumber });
   await expect(documentRow).toHaveCount(1);
   await expect(documentRow).toContainText('Verificado');
+  await expect(documentRow).toContainText('Plan de trabajo');
+  await expect(documentRow).toContainText('Requisitos completos');
   await expect(
-    documentRow.getByText(/Ver documentos \(3\)/),
+    documentRow.getByText(/Ver documentos \(4\)/),
   ).toBeVisible();
   await expect(
     documentRow.getByRole('button', { name: 'Ver PDF' }),
   ).toBeVisible();
 
-  page.once('dialog', (dialog) => void dialog.accept());
   await documentRow.getByRole('button', { name: 'Eliminar' }).click();
+  await page
+    .locator('.full-screen-view')
+    .getByRole('button', { name: 'Confirmar' })
+    .click();
   await expect(page.getByText(/Documento eliminado/)).toBeVisible({
     timeout: 20_000,
   });
@@ -1108,7 +1655,7 @@ test('2.9.1 permite adjuntar contratos y facturas con su PDF', async ({
 test('2.3.1 evalúa el SG-SST por ciclos PHVA con rol de evaluador', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/2.3.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=2.3.1&tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Evaluación inicial del SG-SST', level: 3 }),
   ).toBeVisible({ timeout: 20_000 });
@@ -1131,10 +1678,81 @@ test('2.3.1 evalúa el SG-SST por ciclos PHVA con rol de evaluador', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('2.3.1 compara indicadores de los dos últimos años sin tablero AT/EL', async ({
+  page,
+}) => {
+  await page.goto('/app/sst?seccion=estandares&estandar=2.3.1&year=2026&tab=registro', {
+    waitUntil: 'domcontentloaded',
+  });
+  await expect(
+    page.getByRole('heading', { name: 'Evaluación inicial del SG-SST', level: 3 }),
+  ).toBeVisible({ timeout: 30_000 });
+  const section = page.locator('.initial-evaluation__two-year');
+  await expect(section).toBeVisible();
+  await expect(
+    section.getByRole('heading', {
+      name: /Resultados de indicadores de los dos últimos años/,
+    }),
+  ).toBeVisible();
+  await expect(section.locator('.atel-statistics')).toHaveCount(0);
+  await expect(
+    section.getByRole('heading', {
+      name: 'Análisis estadístico de AT/EL',
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    section.getByRole('link', {
+      name: 'Indicadores · Análisis estadístico de AT/EL',
+    }),
+  ).toHaveAttribute(
+    'href',
+    '/app/sst?seccion=mediciones&year=2026#analisis-atel',
+  );
+
+  const openComparison = section.getByRole('button', {
+    name: 'Comparar los 2 últimos años',
+  });
+  await expect(openComparison).toBeVisible();
+  await openComparison.click();
+  const fullScreen = page.locator('.full-screen-view');
+  await expect(fullScreen).toBeVisible();
+  await expect(
+    fullScreen.getByRole('heading', {
+      name: 'Comparación de indicadores · 2025 vs 2026',
+    }),
+  ).toBeVisible();
+  const comparison = fullScreen.locator('.sst-indicator-comparison__table');
+  await expect(comparison.locator('tbody tr')).toHaveCount(15);
+  await expect(comparison).toContainText('Frecuencia de accidentalidad');
+  const tabs = fullScreen.getByRole('tablist', {
+    name: 'Familia de indicadores para comparar',
+  });
+  await tabs.getByRole('tab', { name: /Proceso/ }).click();
+  await expect(comparison.locator('tbody tr')).toHaveCount(18);
+  await expect(comparison).toContainText(
+    'Cumplimiento del Plan Anual de Trabajo',
+  );
+  await expect(
+    fullScreen.getByRole('link', { name: 'Volver a Mediciones' }),
+  ).toHaveAttribute('href', '/app/sst?seccion=mediciones&year=2026');
+  await fullScreen.getByRole('button', { name: 'Volver', exact: true }).click();
+  await expect(page.locator('.full-screen-view')).toHaveCount(0);
+  await openComparison.click();
+  await page.locator('.full-screen-view').getByRole('link', {
+    name: 'Volver a Mediciones',
+  }).click();
+  await expect(page).toHaveURL(/\/app\/sst\?seccion=mediciones&year=2026$/);
+  await expect(
+    page.getByRole('heading', { name: 'Indicadores 3.3: accidentalidad y ausentismo' }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('4.2.4 crea equipos, inspecciones y acciones que alimentan la matriz y 7.1.1', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/4.2.4?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=4.2.4&tab=registro');
   await expect(
     page.getByRole('heading', {
       name: 'Equipos, inspecciones y mantenimiento',
@@ -1155,11 +1773,11 @@ test('4.2.4 crea equipos, inspecciones y acciones que alimentan la matriz y 7.1.
   ).toBeVisible();
   await expect(page.getByLabel('Ficha técnica del equipo')).toBeVisible();
   await page
-    .locator('.modal')
-    .getByRole('button', { name: 'Cerrar', exact: true })
+    .locator('.full-screen-view')
+    .getByRole('button', { name: 'Volver', exact: true })
     .click();
 
-  await page.goto('/app/sst/cumplimiento/estandares/7.1.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=7.1.1&tab=registro');
   await expect(
     page.getByRole('heading', {
       name: 'Acciones preventivas y correctivas',
@@ -1179,12 +1797,12 @@ test('4.2.4 crea equipos, inspecciones y acciones que alimentan la matriz y 7.1.
 test('el plan de mejoramiento es único y filtra por estándar', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/7.1.1?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=7.1.1&tab=registro');
   await expect(
     page.getByLabel('Filtrar por estándar'),
   ).toHaveValue('7.1.1');
   await page.getByRole('button', { name: /Nueva acción/ }).click();
-  const actionDialog = page.locator('.modal');
+  const actionDialog = page.locator('.full-screen-view');
   await actionDialog
     .getByLabel('Acción de mejora', { exact: true })
     .fill('Acción E2E del plan unificado');
@@ -1193,8 +1811,11 @@ test('el plan de mejoramiento es único y filtra por estándar', async ({
     .getByLabel('Responsable', { exact: true })
     .fill('SST E2E');
   await actionDialog
+    .getByLabel('Recursos administrativos y financieros')
+    .fill('Presupuesto E2E y talento humano');
+  await actionDialog
     .getByLabel('Fecha de compromiso', { exact: true })
-    .fill('2026-12-15');
+    .fill('2026-12-31');
   await page.getByRole('button', { name: 'Guardar acción' }).click();
   await expect(page.getByText(/Acción creada y agregada al plan/)).toBeVisible({
     timeout: 20_000,
@@ -1203,21 +1824,40 @@ test('el plan de mejoramiento es único y filtra por estándar', async ({
     .locator('.improvement-plan__table tbody tr')
     .filter({ hasText: 'Acción E2E del plan unificado' });
   await expect(actionRow).toHaveCount(1);
+  await expect(actionRow).toContainText(
+    'Recursos: Presupuesto E2E y talento humano',
+  );
 
-  await page.goto('/app/sst/cumplimiento/estandares/7.1.2?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=7.1.2&tab=registro');
   await expect(page.getByLabel('Filtrar por estándar')).toHaveValue('7.1.2');
   await expect(
     page.getByText('Acción E2E del plan unificado'),
   ).toHaveCount(0);
 
-  await page.goto('/app/sst/cumplimiento/estandares/7.1.4?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=7.1.4&tab=registro');
   await expect(page.getByLabel('Filtrar por estándar')).toHaveValue('7.1.4');
+  await expect(
+    page.getByRole('heading', { name: 'Reportes a la ARL e informe de julio' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Registrar envío' }).first().click();
+  await expect(
+    page
+      .locator('.full-screen-view')
+      .getByRole('heading', { name: 'Registrar reporte a la ARL' }),
+  ).toBeVisible();
+  await page
+    .locator('.full-screen-view')
+    .getByRole('button', { name: 'Cancelar' })
+    .click();
   const planRow = page
     .locator('.improvement-plan__table tbody tr')
     .filter({ hasText: 'Acción E2E del plan unificado' });
   await expect(planRow).toHaveCount(1);
-  page.once('dialog', (dialog) => void dialog.accept());
   await planRow.getByRole('button', { name: 'Eliminar' }).click();
+  await page
+    .locator('.full-screen-view')
+    .getByRole('button', { name: 'Confirmar' })
+    .click();
   await expect(page.getByText(/Acción eliminada del plan/)).toBeVisible({
     timeout: 20_000,
   });
@@ -1227,14 +1867,12 @@ test('el plan de mejoramiento es único y filtra por estándar', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('la entrega de EPP se acepta con usuario y contraseña en el teléfono de SST', async ({
+test('la entrega de EPP se firma con usuario y contraseña en el teléfono de SST', async ({
   page,
 }) => {
-  await page.goto('/app/sst/operacion/entrega-epp');
+  await page.goto('/app/sst/operacion/epp?tab=deliver');
   await expect(
-    page.getByRole('heading', {
-      name: 'Entrega de EPP con identificación biométrica',
-    }),
+    page.getByRole('heading', { name: 'Entrega de EPP', exact: true }),
   ).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('Buscar trabajador').fill('Paola');
   await page
@@ -1242,62 +1880,58 @@ test('la entrega de EPP se acepta con usuario y contraseña en el teléfono de S
     .filter({ hasText: 'Paola' })
     .first()
     .click();
-  await page
-    .getByRole('button', { name: 'Capturar huella y verificar' })
-    .click();
-  await expect(page.getByText(/Identidad verificada: Paola/)).toBeVisible({
+  await expect(page.locator('.delivery-worker-strip')).toBeVisible({
     timeout: 20_000,
   });
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByLabel('Motivo de la entrega *').selectOption('dotacion');
+  await page
+    .getByRole('checkbox', { name: /Guantes de protección/ })
+    .check();
+  await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Aceptación del trabajador en el teléfono' }),
-  ).toBeVisible({ timeout: 20_000 });
+    page.getByRole('heading', { name: 'Confirma la entrega' }),
+  ).toBeVisible();
   await page
     .getByLabel('Correo o documento del trabajador')
     .fill('empleado@demo-integral.com');
   await page
     .getByLabel('Contraseña del trabajador')
     .fill('DemoVamostio2026!');
-  await page
-    .getByRole('button', { name: 'Aceptar con usuario y contraseña' })
-    .click();
-  await expect(
-    page.getByText(/Aceptación registrada por Paola Martínez/),
-  ).toBeVisible({ timeout: 20_000 });
-  await page
-    .getByRole('button', { name: 'Confirmar entrega y generar comprobante' })
-    .click();
+  await page.getByRole('button', { name: 'Registrar entrega' }).click();
   await expect(
     page.getByText(/Entrega registrada y sellada con hash SHA-256/),
   ).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('las matrices permiten filtrar cualquier columna como una hoja de cálculo', async ({
-  page,
-}) => {
-  await page.goto('/app/sst/cumplimiento/estandares/3.3.1?tab=registro');
+test('las matrices permiten filtrar cualquier columna como una hoja de cálculo', async ({ page }) => {
+  await page.goto('/app/sst?seccion=estandares&estandar=3.3.1&tab=registro', {
+    waitUntil: 'networkidle',
+  });
   await expect(
-    page
-      .getByRole('heading', {
-        name: 'Medición de la frecuencia de accidentalidad',
-      })
-      .first(),
+    page.getByRole('heading', { name: 'Medición de la frecuencia de accidentalidad' }).first(),
   ).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Agregar ejemplo' }).click();
-  await expect(page.locator('.flex-matrix__row--example')).toHaveCount(12);
+  await expect(page.getByRole('button', { name: 'Agregar ejemplo' })).toHaveCount(0);
+  await expect(page.locator('input[aria-label="Periodo"]').first()).toHaveValue(/2026/);
+  await page
+    .locator('.flex-matrix')
+    .getByRole('button', { name: 'Filtrar', exact: true })
+    .click();
   const totalRows = await page
     .locator('.flex-matrix__table tbody tr')
     .count();
+  expect(totalRows).toBeGreaterThan(1);
 
   const periodFilter = page.getByLabel('Filtrar Periodo');
   await expect(periodFilter).toBeVisible();
-  await periodFilter.fill('Noviembre');
+  await periodFilter.fill('noviembre');
   await expect(page.locator('.flex-matrix__toolbar')).toContainText(
     `1 de ${totalRows} filas`,
   );
   await expect(page.locator('.flex-matrix__table tbody tr')).toHaveCount(1);
 
-  await periodFilter.fill('Diciembre');
+  await periodFilter.fill('octubre');
   await expect(page.locator('.flex-matrix__toolbar')).toContainText(
     `1 de ${totalRows} filas`,
   );
@@ -1307,6 +1941,13 @@ test('las matrices permiten filtrar cualquier columna como una hoja de cálculo'
   await expect(page.locator('.flex-matrix__toolbar')).toContainText(
     `${totalRows} filas`,
   );
+  await expect(page.locator('.flex-matrix__table tbody tr')).toHaveCount(
+    totalRows,
+  );
+
+  await page.getByLabel('Buscar en la matriz').fill('noviembre');
+  await expect(page.locator('.flex-matrix__table tbody tr')).toHaveCount(1);
+  await page.getByLabel('Buscar en la matriz').fill('');
   await expect(page.locator('.flex-matrix__table tbody tr')).toHaveCount(
     totalRows,
   );
@@ -1320,7 +1961,7 @@ test('3.3.2 a 3.3.5 calculan los indicadores con AT/EL existentes', async ({
     {
       code: '3.3.2',
       heading: 'Medición de la severidad de accidentalidad',
-      result: '36.36 %',
+      result: '45.45 %',
       event: 'AT-2026-0201',
     },
     {
@@ -1332,20 +1973,20 @@ test('3.3.2 a 3.3.5 calculan los indicadores con AT/EL existentes', async ({
     {
       code: '3.3.4',
       heading: 'Medición de la prevalencia de enfermedad laboral',
-      result: '9.09 %',
+      result: '28.571,43 por cada 100.000',
       event: 'EL-2025-0004',
     },
     {
       code: '3.3.5',
       heading: 'Medición de la incidencia de enfermedad laboral',
-      result: '4.55 %',
+      result: '14.285,71 por cada 100.000',
       event: 'EL-2026-0087',
     },
   ];
 
   for (const item of cases) {
     await page.goto(
-      `/app/sst/cumplimiento/estandares/${item.code}?tab=registro`,
+      `/app/sst?seccion=estandares&estandar=${item.code}&tab=registro`,
     );
     await expect(
       page.getByRole('heading', { name: item.heading }).first(),
@@ -1369,10 +2010,10 @@ test('3.3.2 a 3.3.5 calculan los indicadores con AT/EL existentes', async ({
   }
 });
 
-test('3.3.6 toma las incapacidades de origen común del cuadro de turnos', async ({
+test('3.3.6 suma las incapacidades de origen laboral y común del cuadro de turnos', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/3.3.6?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=3.3.6&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -1385,6 +2026,9 @@ test('3.3.6 toma las incapacidades de origen común del cuadro de turnos', async
   ).toBeVisible();
   await expect(
     page.getByText('Incapacidad común (EPS)').first(),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Incapacidad laboral (ARL)').first(),
   ).toBeVisible();
   await expect(page.locator('.sst-indicator-process')).toBeVisible();
   await expect(
@@ -1401,7 +2045,9 @@ test('3.3.6 toma las incapacidades de origen común del cuadro de turnos', async
 test('la página de mediciones muestra las fuentes y el cuadro de turnos', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/mediciones');
+  await page.goto('/app/sst?seccion=mediciones&year=2026&mes=todo', {
+    waitUntil: 'networkidle',
+  });
   await expect(
     page.getByRole('heading', {
       name: 'Indicadores 3.3: accidentalidad y ausentismo',
@@ -1411,27 +2057,83 @@ test('la página de mediciones muestra las fuentes y el cuadro de turnos', async
     page.getByText('Frecuencia de accidentalidad').first(),
   ).toBeVisible();
   await expect(
-    page.getByText('Ausentismo por causa médica', { exact: true }),
+    page.getByText('Ausentismo por causa médica', { exact: true }).first(),
   ).toBeVisible();
   await expect(
-    page.getByText('Cuadro de turnos · incapacidad común'),
+    page.getByText('Cuadro de turnos · incapacidad ARL y común'),
   ).toBeVisible();
   await expect(
     page.getByText('Trabajadores (denominador)'),
   ).toBeVisible();
-  await expect(page.getByText('9.09 %').first()).toBeVisible();
-  await expect(page.getByText('36.36 %').first()).toBeVisible();
-  await expect(page.getByText('4.55 %').first()).toBeVisible();
+  await expect(page.getByText('13.64 %').first()).toBeVisible();
+  await expect(page.getByText('45.45 %').first()).toBeVisible();
+  await expect(page.getByText('14.285,71 por cada 100.000').first()).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Abrir cuadro de turnos' }),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('mediciones selecciona el año y compara con el año anterior', async ({
+  page,
+}) => {
+  await page.goto('/app/sst?seccion=mediciones&year=2026', {
+    waitUntil: 'domcontentloaded',
+  });
+  await page.waitForSelector('#proceso tbody tr');
+  await expect(page.getByLabel('Año de los indicadores')).toHaveValue('2026');
+  await page.getByRole('button', { name: 'Comparar con 2025' }).click();
+  const fullScreen = page.locator('.full-screen-view');
+  await expect(fullScreen).toBeVisible();
+  await expect(
+    fullScreen.getByRole('heading', {
+      name: 'Comparación de indicadores · 2025 vs 2026',
+    }),
+  ).toBeVisible();
+  await expect(
+    fullScreen.getByRole('link', { name: 'Volver a Mediciones' }),
+  ).toHaveAttribute('href', '/app/sst?seccion=mediciones&year=2026');
+  const comparison = fullScreen.locator('.sst-indicator-comparison__table');
+  await expect(comparison.locator('tbody tr')).toHaveCount(15);
+  const tabs = fullScreen.getByRole('tablist', {
+    name: 'Familia de indicadores para comparar',
+  });
+  await tabs.getByRole('tab', { name: /Proceso/ }).click();
+  await expect(comparison.locator('tbody tr')).toHaveCount(18);
+  const firstProcessRow = comparison.locator('tbody tr').first();
+  await expect(firstProcessRow).not.toContainText('Cargando');
+  await expect(firstProcessRow).toContainText('16.67 %');
+  await fullScreen.getByRole('button', { name: 'Volver', exact: true }).click();
+  await expect(page.locator('.full-screen-view')).toHaveCount(0);
+
+  await page.getByLabel('Año de los indicadores').selectOption('2025');
+  await expect(page).toHaveURL(/year=2025/);
+  await expect(page.getByLabel('Año de los indicadores')).toHaveValue('2025');
+  await expect(page.getByRole('button', { name: 'Comparar con 2024' })).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('el formulario AT/EL registra la fecha de reporte del evento', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/mejora?type=atel&standard=3.2.1&new=1');
+  await expect(
+    page.getByRole('heading', { name: 'Nuevo registro de gestión' }),
+  ).toBeVisible({ timeout: 20_000 });
+  const reportDate = page.getByLabel('Fecha de reporte del evento');
+  await expect(reportDate).toBeVisible();
+  await expect(reportDate).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(
+    page.getByLabel('Fecha de la investigación'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).last().click();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('4.2.5 muestra el componente de mantenimiento industrial', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/4.2.5?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=4.2.5&tab=registro');
   await expect(
     page
       .getByRole('heading', {
@@ -1450,7 +2152,7 @@ test('4.2.5 muestra el componente de mantenimiento industrial', async ({
 });
 
 test('4.2.3 permite crear y editar PON flexibles', async ({ page }) => {
-  await page.goto('/app/sst/cumplimiento/estandares/4.2.3?tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=4.2.3&tab=registro');
   await expect(
     page.getByRole('heading', {
       name: 'Procedimientos operativos normalizados (PON)',
@@ -1458,13 +2160,18 @@ test('4.2.3 permite crear y editar PON flexibles', async ({ page }) => {
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.pon-card').first()).toBeVisible();
   await page.getByRole('button', { name: 'Nuevo PON' }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.locator('.full-screen-view');
   await expect(dialog.getByRole('heading', { name: 'Nuevo PON' })).toBeVisible();
   await expect(dialog.getByLabel('Código del PON *')).toBeVisible();
   await expect(dialog.getByLabel('Desarrollo del procedimiento')).toBeVisible();
-  await expect(dialog.locator('.pon-step-row')).toHaveCount(1);
+  await expect(dialog.locator('.pon-step-row')).toHaveCount(3);
+  await expect(
+    dialog.getByRole('button', {
+      name: /Cargar plantilla sugerida de procedimiento/,
+    }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Cancelar' }).last().click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.full-screen-view')).toHaveCount(0);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -1503,7 +2210,7 @@ test('el colaborador ve sus responsabilidades SST en Mi perfil', async ({
 test('los 60 estándares abren su componente sin errores', async ({ page }) => {
   test.setTimeout(600_000);
   for (const standard of STANDARD_DEFINITIONS) {
-    await page.goto(`/app/sst/cumplimiento/estandares/${standard.code}?tab=registro`);
+    await page.goto(`/app/sst?seccion=estandares&estandar=${standard.code}&tab=registro`);
     await expect(
       page.getByRole('heading', { name: standard.title }).first(),
     ).toBeVisible({ timeout: 20_000 });
@@ -1514,7 +2221,8 @@ test('los 60 estándares abren su componente sin errores', async ({ page }) => {
 test('la autoevaluación muestra el formato oficial 0312 y el artículo 28', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/mapa');
+  await page.goto('/app/sst?seccion=mapa');
+  await page.getByText('Autoevaluación 0312 y reportes', { exact: true }).click();
   await expect(
     page.getByText('Artículo 28 · Planes de mejoramiento', { exact: true }),
   ).toBeVisible({ timeout: 20_000 });
@@ -1523,6 +2231,7 @@ test('la autoevaluación muestra el formato oficial 0312 y el artículo 28', asy
     page.getByText('Estándares mínimos del SG-SST', { exact: true }),
   ).toBeVisible();
   await expect(page.getByText('TOTALES', { exact: true })).toBeVisible();
+  await expect(page.locator('.official-form__table tbody tr')).toHaveCount(61);
   await expect(
     page.getByText('Firma del empleador o contratante', { exact: true }),
   ).toBeVisible();
@@ -1537,15 +2246,15 @@ test('la autoevaluación muestra el formato oficial 0312 y el artículo 28', asy
 test('el mapa PHVA agrupa los 60 estándares sin duplicados', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/mapa');
+  await page.goto('/app/sst?seccion=mapa');
   await expect(
     page.getByRole('heading', {
       name: 'Los 60 estándares por ciclo PHVA',
     }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.getByLabel('Año de autoevaluación')).toBeVisible();
-  await expect(page.locator('.self-assessment-planbar')).toBeVisible();
-  await expect(page.locator('.sst-phva-summary__item')).toHaveCount(5);
+  await expect(page.locator('.self-assessment-planbar')).not.toBeVisible();
+  await expect(page.locator('.sst-phva-summary__item')).toHaveCount(4);
   for (const cycle of [
     'I. Planear',
     'II. Hacer',
@@ -1555,408 +2264,63 @@ test('el mapa PHVA agrupa los 60 estándares sin duplicados', async ({
     await expect(page.getByRole('heading', { name: cycle })).toBeVisible();
   }
   await expect(
-    page.getByRole('link', { name: 'Abrir componente' }),
+    page.getByRole('link', { name: 'Abrir estándar' }),
   ).toHaveCount(60);
-  await expect(
-    page.getByText(/Validación: los 60 estándares están presentes/),
-  ).toBeVisible();
+  const codes = await page.locator('.sst-phva-table tbody tr td:first-child').allTextContents();
+  expect(new Set(codes).size).toBe(60);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('el tablero SST organiza el sistema en una sola ruta por dominios', async ({
-  page,
-}) => {
-  await page.goto('/app/sst');
+test('SST mantiene una sola entrada al mapa PHVA con estándares fijados', async ({ page }) => {
+  await page.goto('/app/sst?seccion=mapa');
+  await expect(page).toHaveURL(/\/app\/sst\?seccion=mapa$/);
+  await expect(page.getByRole('heading', { name: 'Los 60 estándares por ciclo PHVA' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Mis estándares fijados' })).toBeVisible();
+  await expect(page.locator('.sst-overview, .sst-domain-card, .sst-domain-tabs, .sst-subnav')).toHaveCount(0);
+  const sstLinks = page.locator('.workspace-group--sst .workspace-link');
+  await expect(sstLinks).toHaveCount(1);
+  await expect(sstLinks.filter({ hasText: 'Ciclo SG-SST' })).toHaveCount(1);
+  await expect(sstLinks.filter({ hasText: 'Consolidado SG-SST' })).toHaveCount(0);
   await expect(
-    page.getByRole('heading', { name: 'Tablero del SG-SST' }),
-  ).toBeVisible({ timeout: 20_000 });
-  await expect(
-    page.getByRole('heading', { name: 'Dirección y gobierno' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Riesgos y controles' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Salud ocupacional' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Cumplimiento y auditoría' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'SST · SG-SST' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'SST · Dirección' }),
+    sstLinks.filter({
+      hasText: /Ruta SST|Inspecciones|Comunicación|Entorno saludable|Rendición de cuentas|Casos por áreas/,
+    }),
   ).toHaveCount(0);
-  await expect(
-    page.getByRole('link', { name: 'Abrir mapa PHVA' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: 'Panel de auditoría' }),
-  ).toBeVisible();
-  await expect(
-    page
-      .locator('.sst-overview__responsible')
-      .getByText('Responsable del SG-SST', { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: 'Ver responsable e historial' }),
-  ).toBeVisible();
-  await expect(page.locator('.sst-domain-card')).toHaveCount(8);
-  await expect(page.locator('.sst-domain-card__standards-link')).toHaveCount(8);
-  await expect(
-    page
-      .locator('.sst-domain-card')
-      .filter({ hasText: 'Salud ocupacional' })
-      .locator('.sst-domain-card__standards-link'),
-  ).toContainText('18');
-
-  await expect(page.locator('.sst-subnav')).toHaveCount(0);
-  await expect(
-    page
-      .locator('.sst-domain-card')
-      .filter({ hasText: 'Dirección y gobierno' })
-      .getByRole('link', { name: 'Actividad económica' }),
-  ).toBeVisible();
-  const domains = page.getByRole('navigation', {
-    name: 'Dominios del SG-SST',
-  });
-  await expect(domains.getByRole('link', { name: 'Dirección' })).toBeVisible();
-  await expect(
-    domains.getByRole('link', { name: 'Riesgos y controles' }),
-  ).toBeVisible();
-  await domains.getByRole('link', { name: 'Cumplimiento' }).click();
-  await expect(page).toHaveURL(/\/app\/sst\/dominios\/compliance/);
-  const complianceSubnav = page.getByRole('navigation', {
-    name: 'Secciones de Cumplimiento',
-  });
-  await expect(
-    complianceSubnav.getByRole('link', { name: 'Estándares del dominio' }),
-  ).toBeVisible();
-  await expect(
-    complianceSubnav.getByRole('link', { name: 'Herramientas del dominio' }),
-  ).toBeVisible();
-  await expect(
-    complianceSubnav.getByRole('link', { name: 'Mapa PHVA' }),
-  ).toHaveCount(0);
-  await expect(
-    complianceSubnav.getByRole('link', { name: 'Tablero SST' }),
-  ).toHaveCount(0);
-  const complianceTools = page.locator('.sst-domain-tools');
-  await complianceTools
-    .getByRole('button', { name: /Herramientas del dominio/ })
-    .click();
-  await expect(
-    complianceTools.getByRole('link', { name: 'Mapa PHVA' }),
-  ).toBeVisible();
-  await expect(
-    complianceTools.getByRole('link', { name: 'Auditoría Ministerio' }),
-  ).toBeVisible();
+  await expect(page.locator('.sst-phva-table tbody tr')).toHaveCount(60);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('el dominio Salud ocupacional abre en pantalla completa con sus 18 estándares', async ({
-  page,
-}) => {
-  await page.goto('/app/sst');
-  const healthCard = page
-    .locator('.sst-domain-card')
-    .filter({ hasText: 'Salud ocupacional' });
-  await expect(healthCard).toBeVisible({ timeout: 20_000 });
-  await healthCard.locator('.sst-domain-card__standards-link').click();
-  await expect(page).toHaveURL(/\/app\/sst\/dominios\/health/);
-  await expect(
-    page.getByRole('heading', { name: 'Salud ocupacional', level: 1 }),
-  ).toBeVisible();
-  const subnav = page.getByRole('navigation', {
-    name: 'Secciones de Salud ocupacional',
-  });
-  await expect(
-    subnav.getByRole('link', { name: 'Estándares del dominio' }),
-  ).toBeVisible();
-  await expect(
-    subnav.getByRole('link', { name: 'Herramientas del dominio' }),
-  ).toBeVisible();
-  const sectionLinks = page.locator('.sst-domain-hero__quick-links a');
-  await expect(sectionLinks).toHaveCount(3);
-  await expect(sectionLinks.nth(0)).toContainText(
-    'Medicina del trabajo y promoción',
-  );
-  await expect(sectionLinks.nth(1)).toContainText(
-    'Reporte e investigación AT/EL',
-  );
-  await expect(sectionLinks.nth(2)).toContainText('Indicadores y medición');
-  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(0);
-  await expect(
-    page.getByText(
-      'Elige un grupo para ver sus estándares y abrir el componente.',
-    ),
-  ).toBeVisible();
-
-  const tools = page.locator('.sst-domain-tools');
-  await expect(
-    tools.getByRole('button', { name: /Herramientas del dominio/ }),
-  ).toBeVisible();
-  await tools.getByRole('button', { name: /Herramientas del dominio/ }).click();
-  await expect(
-    tools.getByRole('link', { name: 'Exámenes EMO' }),
-  ).toBeVisible();
-
-  const search = page.getByLabel('Buscar estándar');
-  await search.fill('3.3.2');
-  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Limpiar filtros' }).click();
-  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(0);
-
-  await sectionLinks.nth(2).click();
-  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(6);
-  await expect(
-    page.getByText('Medición de la severidad de accidentalidad'),
-  ).toBeVisible();
-
-  await page
-    .locator('.sst-domain-standard-card')
-    .filter({ hasText: '3.3.2' })
-    .click();
-  await expect(page).toHaveURL(/\/app\/sst\/dominios\/health/);
-  await expect(page.locator('#sst-domain-workspace')).toBeVisible();
-  await expect(
-    page
-      .getByRole('heading', {
-        name: 'Medición de la severidad de accidentalidad',
-      })
-      .first(),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('tab', { name: 'Registro y evidencias' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: '← Volver a estándares' }),
-  ).toBeVisible();
-  await expect(page.locator('.standard-workspace-breadcrumb')).toHaveCount(0);
-  await page.getByRole('button', { name: '← Volver a estándares' }).click();
-  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(6);
+test('las rutas de dominios redirigen al espacio de estándares', async ({ page }) => {
+  for (const domain of ['health', 'direction', 'people', 'risks']) {
+    await page.goto(`/app/sst/dominios/${domain}`, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/app\/sst\?seccion=mapa/);
+    await expect(page.locator('.sst-nav')).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.locator('.sst-domain-tabs, .sst-domain-hero, .sst-domain-tools'),
+    ).toHaveCount(0);
+  }
+  await expect(page.locator('.sst-phva-table tbody tr')).toHaveCount(60);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('el dominio Dirección separa sus estándares de las herramientas', async ({
-  page,
-}) => {
-  await page.goto('/app/sst/dominios/direction');
-  await expect(
-    page.getByRole('heading', { name: 'Dirección y gobierno', level: 1 }),
-  ).toBeVisible({ timeout: 20_000 });
-
-  const sectionLinks = page.locator('.sst-domain-hero__quick-links a');
-  await expect(sectionLinks).toHaveCount(6);
-  await expect(sectionLinks.nth(0)).toContainText(
-    'Recursos y responsabilidades',
-  );
-  await expect(sectionLinks.nth(1)).toContainText('Política');
-  await expect(sectionLinks.nth(2)).toContainText('Objetivos');
-  await expect(sectionLinks.nth(3)).toContainText('Plan anual');
-  await expect(sectionLinks.nth(4)).toContainText('Rendición de cuentas');
-  await expect(sectionLinks.nth(5)).toContainText('Gestión del cambio');
-  await expect(
-    page.locator('.sst-domain-hero__quick-links').getByText('Actividad económica'),
-  ).toHaveCount(0);
-
-  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(0);
-  const tools = page.locator('.sst-domain-tools');
-  await tools.getByRole('button', { name: /Herramientas del dominio/ }).click();
-  await expect(
-    tools.getByRole('link', { name: 'Actividad económica' }),
-  ).toBeVisible();
-  await expect(
-    tools.getByRole('link', { name: 'Política SST' }),
-  ).toHaveCount(0);
-  await expect(
-    tools.getByRole('link', { name: 'Responsable SST e historial' }),
-  ).toHaveCount(0);
-  await expect(
-    tools.getByRole('link', { name: 'Responsabilidades SST' }),
-  ).toHaveCount(0);
-
-  const subnav = page.getByRole('navigation', {
-    name: 'Secciones de Dirección',
-  });
-  await expect(
-    subnav.getByRole('link', { name: 'Tablero SST' }),
-  ).toHaveCount(0);
-  await expect(
-    subnav.getByRole('link', { name: 'Herramientas del dominio' }),
-  ).toBeVisible();
-
-  await sectionLinks.nth(4).click();
-  await expect(page).toHaveURL(/\/app\/sst\/dominios\/direction/);
-  await expect(page.locator('#sst-domain-workspace')).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Rendición de cuentas' }).first(),
-  ).toBeVisible();
-  await page.getByRole('button', { name: '← Volver a estándares' }).click();
-  await expect(sectionLinks).toHaveCount(6);
-  await expect(page.locator('.alert--error')).toHaveCount(0);
-});
-
-test('el dominio Personas abre los comités dentro del mismo espacio', async ({
-  page,
-}) => {
-  await page.goto('/app/sst/dominios/people');
-  await expect(
-    page.getByRole('heading', { name: 'Personas y cultura', level: 1 }),
-  ).toBeVisible({ timeout: 20_000 });
-  const tools = page.locator('.sst-domain-tools');
-  await tools.getByRole('button', { name: /Herramientas del dominio/ }).click();
-  await tools
-    .getByRole('button', { name: 'Comités y elecciones', exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/app\/sst\/dominios\/people/);
+test('las herramientas que vivían en dominios siguen disponibles en sus módulos', async ({ page }) => {
+  await page.goto('/app/comites');
   await expect(
     page.getByRole('heading', { name: 'Comités y elecciones' }).first(),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: '← Volver a estándares' }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: '← Volver a estándares' }).click();
-  await expect(page.locator('.sst-domain-toolbar')).toBeVisible();
-  await expect(page.locator('.alert--error')).toHaveCount(0);
-});
+  ).toBeVisible({ timeout: 30_000 });
 
-test('el dominio Riesgos abre higiene y mediciones ambientales dentro del mismo espacio', async ({
-  page,
-}) => {
-  await page.goto('/app/sst/dominios/risks');
+  await page.goto('/app/sst/riesgos?seccion=higiene');
   await expect(
-    page.getByRole('heading', { name: 'Riesgos y controles', level: 1 }),
-  ).toBeVisible({ timeout: 20_000 });
-  const tools = page.locator('.sst-domain-tools');
-  await tools.getByRole('button', { name: /Herramientas del dominio/ }).click();
-  await tools
-    .getByRole('button', { name: 'Higiene ocupacional', exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/app\/sst\/dominios\/risks/);
-  await expect(
-    page.getByRole('heading', {
-      name: 'Higiene ocupacional y caracterización de áreas',
-    }),
-  ).toBeVisible();
+    page.getByRole('heading', { name: /Higiene ocupacional/ }).first(),
+  ).toBeVisible({ timeout: 30_000 });
   await expect(
     page.getByRole('button', { name: 'Mediciones ambientales' }),
   ).toBeVisible();
+
+  await page.goto('/app/sst/salud?seccion=emo');
   await expect(
-    page.getByRole('button', { name: '← Volver a estándares' }),
-  ).toBeVisible();
-  await expect(page.locator('.alert--error')).toHaveCount(0);
-});
-
-test('los espacios embebidos del dominio no desbordan en móvil', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-
-  const expectNoOverflow = async () => {
-    const metrics = await page.evaluate(() => ({
-      viewport: window.innerWidth,
-      scrollWidth: document.documentElement.scrollWidth,
-    }));
-    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.viewport + 2);
-  };
-
-  await page.goto('/app/sst/dominios/people');
-  await page
-    .getByRole('button', { name: /Herramientas del dominio/ })
-    .click();
-  await page
-    .getByRole('button', { name: 'Comités y elecciones', exact: true })
-    .click();
-  await expect(
-    page.getByRole('heading', { name: 'Comités y elecciones' }).first(),
-  ).toBeVisible({ timeout: 20_000 });
-  await expectNoOverflow();
-
-  await page.goto('/app/sst/dominios/risks');
-  await page
-    .getByRole('button', { name: /Herramientas del dominio/ })
-    .click();
-  await page
-    .getByRole('button', { name: 'Higiene ocupacional', exact: true })
-    .click();
-  await expect(
-    page.getByRole('heading', {
-      name: 'Higiene ocupacional y caracterización de áreas',
-    }),
-  ).toBeVisible({ timeout: 20_000 });
-  await expectNoOverflow();
-
-  await page.goto('/app/sst/dominios/health');
-  await page
-    .locator('.sst-domain-hero__quick-links a')
-    .filter({ hasText: 'Indicadores y medición' })
-    .click();
-  await page
-    .locator('#grupo-3-3 .sst-domain-standard-card')
-    .filter({ hasText: '3.3.2' })
-    .click();
-  await expect(page.locator('#sst-domain-workspace')).toBeVisible({
-    timeout: 20_000,
-  });
-  await expectNoOverflow();
-  await expect(page.locator('.alert--error')).toHaveCount(0);
-});
-
-test('el dominio conserva las herramientas abiertas al volver', async ({
-  page,
-}) => {
-  await page.goto('/app/sst/dominios/direction');
-  const tools = page.locator('.sst-domain-tools');
-  const toolsToggle = tools.getByRole('button', {
-    name: /Herramientas del dominio/,
-  });
-  await expect(toolsToggle).toBeVisible({ timeout: 20_000 });
-  await toolsToggle.click();
-  await expect(
-    tools.getByRole('link', { name: 'Actividad económica' }),
-  ).toBeVisible();
-
-  await tools.getByRole('link', { name: 'Actividad económica' }).click();
-  await expect(page).toHaveURL(/\/app\/sst\/direccion\/actividad-economica/);
-  await page
-    .getByRole('navigation', { name: 'Secciones de Dirección' })
-    .getByRole('link', { name: 'Herramientas del dominio' })
-    .click();
-
-  await expect(page).toHaveURL(
-    /\/app\/sst\/dominios\/direction#herramientas/,
-  );
-  await expect(
-    tools.getByRole('link', { name: 'Actividad económica' }),
-  ).toBeVisible();
-  await expect(page.locator('.alert--error')).toHaveCount(0);
-});
-
-test('el botón superior Salud ocupacional abre el dominio completo', async ({
-  page,
-}) => {
-  await page.goto('/app/sst');
-  const domainNav = page.getByRole('navigation', {
-    name: 'Dominios del SG-SST',
-  });
-  await domainNav
-    .getByRole('link', { name: 'Salud ocupacional' })
-    .click();
-  await expect(page).toHaveURL(/\/app\/sst\/dominios\/health/);
-  await expect(
-    page.getByRole('heading', { name: 'Salud ocupacional', level: 1 }),
-  ).toBeVisible();
-  await expect(page.locator('.sst-domain-standard-card')).toHaveCount(0);
-  await expect(
-    page.getByRole('link', { name: 'Estándares del dominio' }),
-  ).toBeVisible();
-  const tools = page.locator('.sst-domain-tools');
-  await tools.getByRole('button', { name: /Herramientas del dominio/ }).click();
-  await expect(
-    tools.getByRole('link', { name: 'Exámenes EMO' }),
-  ).toBeVisible();
+    page.getByRole('heading', { name: /EMO|exámenes/i }).first(),
+  ).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -1964,31 +2328,31 @@ test('las rutas antiguas redirigen a la ruta única del SG-SST', async ({
   page,
 }) => {
   await page.goto('/app/politica-sst');
-  await expect(page).toHaveURL(/\/app\/sst\/direccion\/politica$/);
+  await expect(page).toHaveURL(/\/app\/sst\/direccion\?seccion=politica$/);
   await page.goto('/app/sst/estandares/1.1.2?tab=guia');
   await expect(page).toHaveURL(
-    /\/app\/sst\/cumplimiento\/estandares\/1\.1\.2\?tab=guia$/,
+    /\/app\/sst\?seccion=estandares&estandar=1\.1\.2&tab=guia$/,
   );
   await page.goto('/app/sst/matrices');
-  await expect(page).toHaveURL(/\/app\/sst\/riesgos\/matrices$/);
-  await page.goto('/app/sst/cumplimiento/autoevaluacion');
-  await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/mapa$/);
+  await expect(page).toHaveURL(/\/app\/sst\/riesgos\?seccion=matrices$/);
+  await page.goto('/app/sst?seccion=mapa');
+  await expect(page).toHaveURL(/\/app\/sst\?seccion=mapa$/);
   await page.goto('/app/sst/cumplimiento/estandares');
-  await expect(page).toHaveURL(/\/app\/sst\/cumplimiento\/mapa$/);
+  await expect(page).toHaveURL(/\/app\/sst\?seccion=mapa$/);
 });
 
 
 test('la empresa consulta la auditoría en modo solo lectura', async ({
   page,
 }) => {
-  await page.goto('/app/sst/cumplimiento/auditoria');
+  await page.goto('/app/sst?seccion=auditoria');
   await expect(
     page.getByRole('heading', { name: 'Panel de auditoría del SG-SST' }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Estándares evaluados')).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 
-  await page.goto('/app/sst/cumplimiento/estandares/1.1.2?tab=auditoria');
+  await page.goto('/app/sst?seccion=estandares&estandar=1.1.2&tab=auditoria');
   await expect(
     page.getByRole('heading', {
       name: 'Evaluación del auditor del Ministerio',
@@ -2006,7 +2370,7 @@ test('la empresa consulta la auditoría en modo solo lectura', async ({
 
 for (const code of ['1.1.2', '1.1.3', '1.1.5']) {
   test(`accesibilidad WCAG AA del componente ${code}`, async ({ page }) => {
-    await page.goto(`/app/sst/cumplimiento/estandares/${code}?tab=guia`);
+    await page.goto(`/app/sst?seccion=estandares&estandar=${code}&tab=guia`);
     await page.waitForLoadState('networkidle');
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa'])

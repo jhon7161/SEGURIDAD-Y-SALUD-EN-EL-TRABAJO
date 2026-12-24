@@ -313,7 +313,7 @@ function slugify(text: string): string {
     .slice(0, 63) || 'vacante';
 }
 
-export async function approveRequisition(pool: Pool, actor: RecruitmentActor, id: string, approve: boolean, reason?: string | null) {
+export async function approveRequisition(pool: Pool, actor: RecruitmentActor, id: string, approve: boolean, _reason?: string | null) {
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
@@ -1099,6 +1099,13 @@ export async function hire(
             SET employee_id = $1, updated_at = now()
           WHERE tenant_id = $2 AND application_id = $3`,
         [employeeId, actor.tenantId, applicationId],
+      );
+      // Conserva el EMO de ingreso que se programó durante la selección y lo
+      // vincula a la ficha del colaborador recién creada. El candidate_id se
+      // mantiene para trazabilidad del proceso.
+      await client.query(
+        `SELECT app.link_candidate_exams_to_employee($1, $2, $3)`,
+        [actor.tenantId, app.rows[0]!.candidate_id, employeeId],
       );
       await client.query(
         `INSERT INTO hr.selection_decisions (tenant_id, application_id, decision, reason, decided_by)

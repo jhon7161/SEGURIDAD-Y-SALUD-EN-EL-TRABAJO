@@ -22,7 +22,7 @@ const tenantUserRoutes: FastifyPluginAsync = async (app) => {
     return reply.send(result);
   });
 
-  app.post('/users', tenantCompanyAdminGuard('membership.invite'), async (request, reply) => {
+  app.post('/users', tenantCompanyAdminGuard('membership.create'), async (request, reply) => {
     const input = createTenantUserSchema.parse(request.body);
     const context = tenantContext(request);
     const result = await createTenantUser(

@@ -84,6 +84,25 @@ const fakeHandler: FakeQueryHandler = (sql, params) => {
   if (sql.includes('FROM sst.risk_matrix_levels')) return ok(levelRows);
   if (sql.includes('FROM sst.hazard_catalog')) return ok(hazardRows);
   if (sql.includes('FROM sst.risk_assessments r')) return ok(assessmentRows);
+  if (sql.includes('AS risk_count')) {
+    return ok([
+      {
+        risk_count: 1,
+        control_count: 1,
+        participant_names: ['Ana Pérez'],
+      },
+    ]);
+  }
+  if (
+    sql.includes('SELECT id, status, payload') &&
+    sql.includes('FROM sst.standard_records')
+  ) {
+    return ok([]);
+  }
+  if (sql.includes('INSERT INTO sst.standard_records')) {
+    return ok([{ id: '44444444-4444-4444-8444-444444444444' }]);
+  }
+  if (sql.includes('INSERT INTO sst.standard_record_history')) return ok();
   throw new Error(`SQL inesperado en la prueba: ${sql}`);
 };
 

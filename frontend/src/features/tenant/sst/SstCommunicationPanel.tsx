@@ -1,3 +1,4 @@
+import { confirmAction } from '../../../lib/confirm';
 import { useState } from 'react';
 import { Alert } from '../../../components/Alert';
 import { formatDateTime } from '../../../lib/format';
@@ -162,7 +163,7 @@ export function SstCommunicationPanel({
 
   async function removeChannel(channel: SstCommunicationChannel) {
     if (channel.is_default) return;
-    if (!window.confirm(`¿Eliminar el canal "${channel.label}"?`)) return;
+    if (!await confirmAction(`¿Eliminar el canal "${channel.label}"?`)) return;
     setError(null);
     try {
       await deleteChannel(channel.id).unwrap();
@@ -225,7 +226,7 @@ export function SstCommunicationPanel({
             className={`tab${tab === 'reports' ? ' tab--active' : ''}`}
             onClick={() => setTab('reports')}
           >
-            Reportes internos
+            Reportes SST
             {activeReports > 0 && (
               <span className="tab-count">{activeReports}</span>
             )}
@@ -410,6 +411,11 @@ export function SstCommunicationPanel({
 
       {tab === 'reports' && canManage && (
         <div className="communication-reports">
+          <p className="table-secondary">
+            Estos reportes son de SST. Si la situación debe pasar a TIC,
+            Mantenimiento, Activos fijos o Compras, usa el canal de casos por
+            áreas.
+          </p>
           <div className="row-actions">
             <label className="field field--compact">
               <span>Estado</span>

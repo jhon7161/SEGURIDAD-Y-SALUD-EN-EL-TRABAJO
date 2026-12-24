@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { queryErrorMessage } from '../../../lib/api';
-import { Modal } from '../../../components/Modal';
+import { FullScreenView } from '../../../components/FullScreenView';
 import { Alert } from '../../../components/Alert';
 import {
   useAcknowledgeHygieneAlertMutation,
@@ -10,7 +10,11 @@ import {
   useGetHygieneDashboardQuery,
   type HygieneAlert,
 } from '../../api/tenantApi';
-import { HygieneLineChart } from './HygieneChart';
+import {
+  HygieneLineChart,
+  type ChartLimit,
+  type ChartSeries,
+} from './HygieneChart';
 import {
   ALERT_STATUS_LABELS,
   FACTOR_LABELS,
@@ -33,12 +37,43 @@ function alertStatusClass(status: string): string {
   return 'badge--active';
 }
 
+interface HygieneChartConfig {
+  key: string;
+  title: string;
+  subtitle: string;
+  labels: string[];
+  series: ChartSeries[];
+  unit: string;
+  limits?: ChartLimit[];
+}
+
+function chartProps({ key: _key, ...props }: HygieneChartConfig) {
+  return props;
+}
+
+function chartSummary(series: ChartSeries[]): string[] {
+  const values = series.flatMap((item) =>
+    item.values.filter((value): value is number => value !== null),
+  );
+  if (values.length === 0) return ['Sin datos en el periodo'];
+  const average =
+    values.reduce((total, value) => total + value, 0) / values.length;
+  const maximum = Math.max(...values);
+  return [
+    `Promedio: ${formatNumber(Number(average.toFixed(2)))}`,
+    `Máximo: ${formatNumber(maximum)}`,
+  ];
+}
+
+const CURRENT_YEAR = new Date().getFullYear();
+const EMPTY_LIST: never[] = [];
+
 export function DashboardPanel({
   canManage,
   enabledFactors,
   radiationEnabled,
 }: DashboardPanelProps) {
-  const currentYear = new Date().getFullYear();
+  const currentYear = CURRENT_YEAR;
   const [areaFilter, setAreaFilter] = useState('');
   const [yearFilter, setYearFilter] = useState(String(currentYear));
   const [alertStatus, setAlertStatus] = useState('open');
@@ -48,6 +83,8 @@ export function DashboardPanel({
   } | null>(null);
   const [notes, setNotes] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
+  const [expandedChart, setExpandedChart] =
+    useState<HygieneChartConfig | null>(null);
 
   const dashboardArgs = useMemo(
     () => ({
@@ -75,9 +112,9 @@ export function DashboardPanel({
   const areas = areasData?.items ?? [];
   const alerts = alertsData?.items ?? [];
   const monthly = dashboard?.monthly ?? [];
-  const annual = dashboard?.annual ?? [];
+  const annual = dashboard?.annual ?? EMPTY_LIST;
   const dosimetryMonthly = dashboard?.dosimetry_monthly ?? [];
-  const dosimetryAnnual = dashboard?.dosimetry_annual ?? [];
+  const dosimetryAnnual = dashboard?.dosimetry_annual ?? EMPTY_LIST;
 
   const monthlyValues = (
     factor: string,
@@ -129,6 +166,186 @@ export function DashboardPanel({
     monthly.some((item) => item.factor === factor);
   const showFactor = (factor: string) =>
     enabledFactors.includes(factor) || hasFactorData(factor);
+
+  const charts: HygieneChartConfig[] = [];
+  if (showFactor('noise')) {
+    charts.push({
+      key: 'noise',
+      title: 'Ruido',
+      subtitle: `Promedio y máximo mensual · ${yearFilter}`,
+      labels: MONTHS,
+      series: [
+        {
+          label: 'Promedio',
+          color: '#2563eb',
+          values: monthlyValues('noise', 'avg_value'),
+        },
+        {
+          label: 'Máximo',
+          color: '#e11d48',
+          values: monthlyValues('noise', 'max_value'),
+        },
+      ],
+      unit: 'dB(A)',
+      limits: [
+        { value: 85, label: 'Límite 85' },
+        { value: 80, label: 'Preventivo 80', color: '#b45309' },
+      ],
+    });
+  }
+  if (showFactor('illumination')) {
+    charts.push({
+      key: 'illumination',
+      title: 'Iluminación',
+      subtitle: `Promedio y mínimo mensual · ${yearFilter}`,
+      labels: MONTHS,
+      series: [
+        {
+          label: 'Promedio',
+          color: '#b45309',
+          values: monthlyValues('illumination', 'avg_value'),
+        },
+        {
+          label: 'Mínimo',
+          color: '#e11d48',
+          values: monthlyValues('illumination', 'min_value'),
+        },
+      ],
+      unit: 'lux',
+      limits: [
+        { value: 300, label: 'Mínimo 300' },
+        { value: 500, label: 'Preventivo 500', color: '#15803d' },
+      ],
+    });
+  }
+  if (showFactor('temperature')) {
+    charts.push({
+      key: 'temperature',
+      title: 'Confort térmico',
+      subtitle: `Promedio mensual · ${yearFilter}`,
+      labels: MONTHS,
+      series: [
+        {
+          label: 'Promedio',
+          color: '#6d28d9',
+          values: monthlyValues('temperature', 'avg_value'),
+        },
+      ],
+      unit: '°C',
+      limits: [
+        { value: 26, label: 'Máx. 26' },
+        { value: 18, label: 'Mín. 18' },
+      ],
+    });
+  }
+  if (showFactor('vibration')) {
+    charts.push({
+      key: 'vibration',
+      title: 'Vibración',
+      subtitle: `Promedio y máximo mensual · ${yearFilter}`,
+      labels: MONTHS,
+      series: [
+        {
+          label: 'Promedio',
+          color: '#c2410c',
+          values: monthlyValues('vibration', 'avg_value'),
+        },
+        {
+          label: 'Máximo',
+          color: '#e11d48',
+          values: monthlyValues('vibration', 'max_value'),
+        },
+      ],
+      unit: 'm/s²',
+      limits: [
+        { value: 5, label: 'Límite 5' },
+        { value: 2.5, label: 'Preventivo 2.5', color: '#b45309' },
+      ],
+    });
+  }
+  for (const factor of [
+    'chemical',
+    'ergonomic',
+    'biological',
+    'psychosocial',
+    'non_ionizing',
+    'thermal_stress',
+  ]) {
+    if (!showFactor(factor)) continue;
+    charts.push({
+      key: factor,
+      title: FACTOR_LABELS[factor] ?? factor,
+      subtitle: `Promedio y máximo mensual · ${yearFilter}`,
+      labels: MONTHS,
+      series: [
+        {
+          label: 'Promedio',
+          color: '#0e7490',
+          values: monthlyValues(factor, 'avg_value'),
+        },
+        {
+          label: 'Máximo',
+          color: '#e11d48',
+          values: monthlyValues(factor, 'max_value'),
+        },
+      ],
+      unit: FACTOR_UNITS[factor] ?? '',
+    });
+  }
+  if (radiationEnabled) {
+    charts.push({
+      key: 'dosimetry',
+      title: 'Dosimetría mensual',
+      subtitle: `Dosis máxima por trabajador · ${yearFilter}`,
+      labels: MONTHS,
+      series: [
+        {
+          label: 'Dosis máxima',
+          color: '#15803d',
+          values: doseMonthlyValues('max_msv'),
+        },
+      ],
+      unit: 'mSv',
+      limits: [
+        { value: 1.67, label: 'Límite 1.67' },
+        { value: 1, label: 'Preventivo 1.0', color: '#b45309' },
+      ],
+    });
+  }
+  if (showFactor('noise') && yearLabels.length > 0) {
+    charts.push({
+      key: 'noise-annual',
+      title: 'Tendencia anual de ruido',
+      subtitle: 'Promedio por año',
+      labels: yearLabels.map(String),
+      series: [
+        {
+          label: 'Promedio anual',
+          color: '#2563eb',
+          values: annualFactorValues('noise'),
+        },
+      ],
+      unit: 'dB(A)',
+      limits: [{ value: 85, label: 'Límite 85' }],
+    });
+  }
+  if (radiationEnabled && yearLabels.length > 0) {
+    charts.push({
+      key: 'dosimetry-annual',
+      title: 'Dosis anual acumulada',
+      subtitle: 'Máximo acumulado por trabajador',
+      labels: yearLabels.map(String),
+      series: [
+        {
+          label: 'Máximo anual',
+          color: '#15803d',
+          values: annualDoseValues(),
+        },
+      ],
+      unit: 'mSv',
+      limits: [{ value: 20, label: 'Límite 20' }],
+    });
+  }
 
   function openAction(type: 'acknowledge' | 'close', alert: HygieneAlert) {
     setAction({ type, alert });
@@ -247,186 +464,30 @@ export function DashboardPanel({
         </div>
       )}
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-          gap: 16,
-          padding: '0 16px 16px',
-        }}
-      >
-        {showFactor('noise') && (
-          <HygieneLineChart
-            title="Ruido"
-            subtitle={`Promedio y máximo mensual · ${yearFilter}`}
-            labels={MONTHS}
-            series={[
-              {
-                label: 'Promedio',
-                color: '#60a5fa',
-                values: monthlyValues('noise', 'avg_value'),
-              },
-              {
-                label: 'Máximo',
-                color: '#fb7185',
-                values: monthlyValues('noise', 'max_value'),
-              },
-            ]}
-            unit="dB(A)"
-            limits={[
-              { value: 85, label: 'Límite 85' },
-              { value: 80, label: 'Preventivo 80', color: '#fbbf24' },
-            ]}
-          />
-        )}
-        {showFactor('illumination') && (
-          <HygieneLineChart
-            title="Iluminación"
-            subtitle={`Promedio y mínimo mensual · ${yearFilter}`}
-            labels={MONTHS}
-            series={[
-              {
-                label: 'Promedio',
-                color: '#fbbf24',
-                values: monthlyValues('illumination', 'avg_value'),
-              },
-              {
-                label: 'Mínimo',
-                color: '#fb7185',
-                values: monthlyValues('illumination', 'min_value'),
-              },
-            ]}
-            unit="lux"
-            limits={[
-              { value: 300, label: 'Mínimo 300' },
-              { value: 500, label: 'Preventivo 500', color: '#34d399' },
-            ]}
-          />
-        )}
-        {showFactor('temperature') && (
-          <HygieneLineChart
-            title="Confort térmico"
-            subtitle={`Promedio mensual · ${yearFilter}`}
-            labels={MONTHS}
-            series={[
-              {
-                label: 'Promedio',
-                color: '#c084fc',
-                values: monthlyValues('temperature', 'avg_value'),
-              },
-            ]}
-            unit="°C"
-            limits={[
-              { value: 26, label: 'Máx. 26' },
-              { value: 18, label: 'Mín. 18' },
-            ]}
-          />
-        )}
-        {showFactor('vibration') && (
-          <HygieneLineChart
-            title="Vibración"
-            subtitle={`Promedio y máximo mensual · ${yearFilter}`}
-            labels={MONTHS}
-            series={[
-              {
-                label: 'Promedio',
-                color: '#fb923c',
-                values: monthlyValues('vibration', 'avg_value'),
-              },
-              {
-                label: 'Máximo',
-                color: '#fb7185',
-                values: monthlyValues('vibration', 'max_value'),
-              },
-            ]}
-            unit="m/s²"
-            limits={[
-              { value: 5, label: 'Límite 5' },
-              { value: 2.5, label: 'Preventivo 2.5', color: '#fbbf24' },
-            ]}
-          />
-        )}
-        {[
-          'chemical',
-          'ergonomic',
-          'biological',
-          'psychosocial',
-          'non_ionizing',
-          'thermal_stress',
-        ]
-          .filter((factor) => showFactor(factor))
-          .map((factor) => (
+      <div className="hygiene-chart-grid">
+        {charts.map((chart) => (
+          <article
+            key={chart.key}
+            className="hygiene-chart-card"
+            role="button"
+            tabIndex={0}
+            aria-label={`Abrir ${chart.title} en pantalla completa`}
+            onClick={() => setExpandedChart(chart)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              event.preventDefault();
+              setExpandedChart(chart);
+            }}
+          >
             <HygieneLineChart
-              key={factor}
-              title={FACTOR_LABELS[factor] ?? factor}
-              subtitle={`Promedio y máximo mensual · ${yearFilter}`}
-              labels={MONTHS}
-              series={[
-                {
-                  label: 'Promedio',
-                  color: '#38bdf8',
-                  values: monthlyValues(factor, 'avg_value'),
-                },
-                {
-                  label: 'Máximo',
-                  color: '#fb7185',
-                  values: monthlyValues(factor, 'max_value'),
-                },
-              ]}
-              unit={FACTOR_UNITS[factor] ?? ''}
+              {...chartProps(chart)}
+              onOpen={() => setExpandedChart(chart)}
+              summary={chartSummary(chart.series).map((text) => (
+                <span key={text}>{text}</span>
+              ))}
             />
-          ))}
-        {radiationEnabled && (
-          <HygieneLineChart
-            title="Dosimetría mensual"
-            subtitle={`Dosis máxima por trabajador · ${yearFilter}`}
-            labels={MONTHS}
-            series={[
-              {
-                label: 'Dosis máxima',
-                color: '#34d399',
-                values: doseMonthlyValues('max_msv'),
-              },
-            ]}
-            unit="mSv"
-            limits={[
-              { value: 1.67, label: 'Límite 1.67' },
-              { value: 1, label: 'Preventivo 1.0', color: '#fbbf24' },
-            ]}
-          />
-        )}
-        {showFactor('noise') && (
-          <HygieneLineChart
-            title="Tendencia anual de ruido"
-            subtitle="Promedio por año"
-            labels={yearLabels.map(String)}
-            series={[
-              {
-                label: 'Promedio anual',
-                color: '#60a5fa',
-                values: annualFactorValues('noise'),
-              },
-            ]}
-            unit="dB(A)"
-            limits={[{ value: 85, label: 'Límite 85' }]}
-          />
-        )}
-        {radiationEnabled && (
-          <HygieneLineChart
-            title="Dosis anual acumulada"
-            subtitle="Máximo acumulado por trabajador"
-            labels={yearLabels.map(String)}
-            series={[
-              {
-                label: 'Máximo anual',
-                color: '#34d399',
-                values: annualDoseValues(),
-              },
-            ]}
-            unit="mSv"
-            limits={[{ value: 20, label: 'Límite 20' }]}
-          />
-        )}
+          </article>
+        ))}
       </div>
 
       <div className="panel-header" style={{ marginTop: 8 }}>
@@ -530,7 +591,56 @@ export function DashboardPanel({
         </table>
       </div>
 
-      <Modal
+      <FullScreenView
+        open={Boolean(expandedChart)}
+        title={expandedChart?.title ?? 'Detalle de la medición'}
+        eyebrow={expandedChart?.subtitle}
+        wide
+        onClose={() => setExpandedChart(null)}
+      >
+        {expandedChart && (
+          <div className="hygiene-chart-detail">
+            <div className="hygiene-chart-detail__summary">
+              <span>Unidad: {expandedChart.unit}</span>
+              {(expandedChart.limits ?? []).map((limit) => (
+                <span key={limit.label}>{limit.label}</span>
+              ))}
+              {chartSummary(expandedChart.series).map((text) => (
+                <span key={text}>{text}</span>
+              ))}
+            </div>
+            <HygieneLineChart {...chartProps(expandedChart)} height={430} />
+            <div className="table-wrap" tabIndex={0}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Periodo</th>
+                    {expandedChart.series.map((item) => (
+                      <th key={item.label} className="table-number">
+                        {item.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {expandedChart.labels.map((label, index) => (
+                    <tr key={`${label}-${index}`}>
+                      <td>{label}</td>
+                      {expandedChart.series.map((item) => (
+                        <td key={item.label} className="table-number">
+                          {formatNumber(item.values[index])}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </FullScreenView>
+
+      <FullScreenView
         open={Boolean(action)}
         title={
           action?.type === 'acknowledge'
@@ -605,7 +715,7 @@ export function DashboardPanel({
             </div>
           </div>
         )}
-      </Modal>
+      </FullScreenView>
     </div>
   );
 }

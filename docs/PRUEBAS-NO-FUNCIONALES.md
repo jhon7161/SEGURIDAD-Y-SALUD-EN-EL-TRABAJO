@@ -1,5 +1,10 @@
 # Pruebas no funcionales y de calidad
 
+> **Nota (29 de noviembre de 2026):** el catálogo **SG-SST integral** fue
+> reemplazado por el **Consolidado SG-SST** (`/app/sst/consolidado`). Las
+> referencias a “SG-SST integral” en este documento son históricas; la
+> especificación vigente está en `docs/SST-CONSOLIDADO.md`.
+
 Este documento describe las suites que complementan las pruebas unitarias e
 integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 **14 de noviembre de 2026**.
@@ -20,7 +25,7 @@ integración de OPTIMUS, cómo ejecutarlas y los resultados obtenidos el
 | Monitoreo sintético | PowerShell | `tests/monitoring/synthetic-check.ps1` | **6/6 comprobaciones** |
 
 La suite funcional completa del backend pasa a **124/124** y las unitarias a
-**127/127**. La suite E2E completa pasa a **94/94**, incluidos los escenarios de
+**191/191**. La suite E2E completa pasa a **94/94**, incluidos los escenarios de
 componentes dedicados, Mapa PHVA, dominios SST con estándares y herramientas
 integradas, filtros de EMO, matrices alimentadas por datos
 existentes, indicadores del artículo 30 (frecuencia, severidad, mortalidad,
@@ -100,6 +105,20 @@ propia suite `e2e/sst-sve.spec.ts` (**1/1**). El paquete Ministerio y los flujos
 de los tres componentes especiales se documentan en
 `docs/SST-COMPONENTES-ESTANDARES.md`.
 
+### Privacidad del expediente médico ocupacional
+
+La segmentación del EMO por permisos tiene pruebas propias:
+
+- `backend/test/emo.test.ts` (**6/6**): nivel full, self y status, redacción de
+  columnas clínicas y bloqueo de filtros por concepto en status.
+- `frontend/e2e/emo-privacy.spec.ts` (**2/2**): el jefe de talento humano solo
+  ve estado; el trabajador ve su expediente y su PDF.
+- Verificación de API: un PDF de EMO responde 403 para `sst.medical.status` y
+  200 para `sst.medical.self` del propio trabajador.
+- La bitácora `sst.medical_access_log` registra lista, detalle y descarga.
+
+La especificación está en `docs/SST-PRIVACIDAD-EXPEDIENTE-MEDICO.md`.
+
 ### Matrices flexibles SST
 
 La hoja de cálculo propia y la importación de datos existentes tienen pruebas
@@ -152,7 +171,11 @@ La suite cubre:
 - 4.1.1: resumen de la matriz GTC 45 y siembra de la metodología desde los
   peligros, niveles y controles reales.
 - 7.1.3: acciones de mejora tomadas de las investigaciones AT/EL.
-- 1.2.1, 2.4.1, 2.5.1, 2.7.1, 3.1.3, 3.1.9: matriz flexible con ejemplo.
+- 1.2.1, 2.4.1, 2.5.1, 3.1.3, 3.1.9: matriz flexible con ejemplo.
+- 2.7.1: matriz legal con catálogo normativo, normas base y alertas de novedad.
+- Cargas automáticas: las matrices alimentadas por otros módulos completan sus
+  filas faltantes sin botones “Cargar desde…”. 3.1.3 importa los perfiles del
+  profesiograma y 4.1.2 reutiliza la matriz GTC 45 en vivo.
 - PDF por fila: carga real a `sst-evidence`, apertura y persistencia tras
   recargar.
 - Tablero SST: navegación por dominios (Dirección, Riesgos, Personas, Salud,
@@ -197,7 +220,7 @@ npx playwright show-report
 - Panel principal de la empresa.
 - Cuadro de turnos, programación mensual y liquidación.
 - Módulo jurídico y contratos.
-- Actualización manual de notificaciones.
+- Actualización automática de notificaciones al abrir el panel.
 - Plan de emergencias, brigadas y simulacros.
 - Contrato HTTP de `/health`, settings, turnos, contratos y emergencias.
 - Formulario público de postulación con referencias laborales.
@@ -463,6 +486,16 @@ En la revisión final de la entrega se corrigieron los siguientes puntos:
   otro.
 - **Resultado anual de 3.3.1:** al recargarlo se conservan la meta y el PDF de la
   fila existente; antes se reemplazaba la fila completa.
+- **Periodo mensual en Indicadores 3.3:** el tablero permite elegir un mes y
+  recalcula frecuencia, severidad, mortalidad, prevalencia, incidencia y
+  ausentismo; la tabla mensual y las tarjetas de SOAT, licencias y calamidad
+  responden al mismo periodo. La prueba está en
+  `e2e/sst-workspaces-ux.spec.ts -g "indicadores 3.3 filtran por mes"`.
+- **Novedades SOAT y calamidad:** se agregaron como tipos de novedad. Afectan
+  el cuadro de turnos como ausencias y alimentan el indicador mensual; el pago
+  queda sin regla automática para que nómina lo defina. Prueba de API manual:
+  aprobación con `payment_rule` nulo y conteo en
+  `/v1/tenant/sst/indicators/monthly-hours`.
 - **Límite de peticiones:** se elevó el valor por defecto de 100 a 600
   peticiones por minuto por IP. La SPA dispara varias solicitudes por página y
   varias personas pueden compartir una misma NAT; con 100 era fácil recibir 429
@@ -483,6 +516,12 @@ En la revisión final de la entrega se corrigieron los siguientes puntos:
   La página se organiza como un tablero único con pestañas **Exámenes**,
   **Alto riesgo**, **Recomendaciones** y **Custodia**; las listas de alto riesgo
   y recomendaciones ya no ocupan bloques fijos dentro del listado.
+- **EMO para candidatos:** el formulario **Nuevo EMO** ya no descarga la planta
+  completa. Busca por nombre o documento (desde 2 caracteres, máximo 50
+  resultados) e incluye colaboradores con o sin cuenta activa y candidatos con
+  postulación vigente. Al contratar, el EMO de ingreso se vincula a la ficha del
+  colaborador. Pruebas: `backend/test/integration/api-emo-people.test.ts` y
+  `frontend/e2e/sgsst.spec.ts -g "candidato en selección"`.
 - **Navegación de dominios SST:** el hero de cada dominio enlaza a los grupos de
   estándares que se muestran abajo (por ejemplo, 1.1 Recursos y
   responsabilidades, 2.1 Política, 2.6 Rendición de cuentas). Los grupos de
@@ -529,9 +568,26 @@ En la revisión final de la entrega se corrigieron los siguientes puntos:
 - **Evaluación inicial 2.3.1:** evaluación guiada por los ciclos PHVA, con rol
   del evaluador (SST, gerencia, ARL o consultor externo), resultado por estándar,
   observaciones y formato oficial 0312, en lugar de una matriz plana.
-- **Aceptación de EPP en el teléfono de SST:** el trabajador confirma la entrega
-  con su usuario y contraseña o con huella, sin iniciar sesión. El comprobante
-  queda firmado con hash SHA-256 y registra el método de aceptación.
+- **Ruta de planeación anual:** la política 2.1.1, los objetivos 2.2.1, la
+  evaluación inicial 2.3.1 y el Plan Anual 2.4.1 comparten una cadena visible en
+  el Mapa PHVA, en cada estándar y en el consolidado. La evaluación puede
+  convertir sus brechas en actividades del plan, con objetivo y estándar de
+  origen; la política no se publica sin los tres objetivos mínimos y el plan no
+  se cierra completo sin objetivo vinculado y aprobador del empleador.
+- **Aceptación de EPP en el teléfono de SST:** el terminal usa una sola ruta,
+  `/app/sst/operacion/entrega-epp`, con un flujo de tres pasos y un layout
+  enfocado. El trabajador confirma la entrega con su usuario y contraseña, sin
+  iniciar sesión. El comprobante queda firmado con hash SHA-256 y registra el
+  método de aceptación. La entrega exige motivo, selección expresa de cada EPP y
+  cantidad; los EPP con serial exigen serial y se entregan de a una unidad. El
+  historial reciente queda plegado y cada EPP de la matriz muestra su última
+  entrega. En el mismo paso se prueba la **aceptación posterior**: SST registra
+  la entrega, queda `pendiente_aceptacion` y el trabajador la acepta desde **Mi
+  perfil**, donde se genera el comprobante con método `profile`. También se
+  prueba la instalación como app (manifest y service worker), el regreso directo
+  al terminal después del login, la devolución de uniformes y la emisión del paz
+  y salvo SST desde **EPP → Devoluciones y paz y salvo**. Ver
+  `e2e/sst-epp-acceptance.spec.ts`.
 - **Comunicación y auto reporte 2.8.1:** SST o administración configura correo,
   WhatsApp, teléfono y otros canales; el colaborador los ve en Mi perfil y en Mi
   inducción. El canal interno **Canal SST · Reporta y protege** se crea por

@@ -6,7 +6,10 @@ import { assertTenantStoragePath } from '../../../lib/storage-path.js';
 import type {
   CreateEquipmentEventInput,
   CreateEquipmentInput,
+  CreateEquipmentItemInput,
+  EquipmentExpirationsFilters,
   UpdateEquipmentInput,
+  UpdateEquipmentItemInput,
 } from './equipment-schemas.js';
 
 export interface EquipmentActor {
@@ -136,6 +139,7 @@ export async function listEquipment(
                 e.technical_sheet_path, e.technical_sheet_name,
                 e.notes, e.site_id, s.name AS site_name,
                 e.area_id, a.name AS area_name,
+                e.details,
                 e.retired_at::text, e.retirement_reason,
                 e.created_at, e.updated_at,
                 (SELECT count(*)::int FROM sst.equipment_events ev
@@ -169,7 +173,16 @@ export async function listEquipment(
                     AND ev.equipment_id = e.id
                     AND ev.kind = 'maintenance'
                     AND ev.next_date IS NOT NULL
-                    AND ev.deleted_at IS NULL) AS next_maintenance_at
+                    AND ev.deleted_at IS NULL) AS next_maintenance_at,
+                (SELECT count(*)::int FROM sst.equipment_items ei
+                  WHERE ei.tenant_id = e.tenant_id
+                    AND ei.equipment_id = e.id
+                    AND ei.deleted_at IS NULL) AS item_count,
+                (SELECT min(ei.expires_on)::text FROM sst.equipment_items ei
+                  WHERE ei.tenant_id = e.tenant_id
+                    AND ei.equipment_id = e.id
+                    AND ei.expires_on IS NOT NULL
+                    AND ei.deleted_at IS NULL) AS next_item_expiry
            FROM sst.equipment e
            LEFT JOIN core.sites s ON s.id = e.site_id
            LEFT JOIN core.areas a ON a.id = e.area_id
@@ -181,6 +194,205 @@ export async function listEquipment(
               ELSE 3
             END,
             e.name`,
+        params,
+      );
+      return { items: result.rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+async function assertEquipment(
+  client: PoolClient,
+  tenantId: string,
+  equipmentId: string,
+): Promise<void> {
+  const result = await client.query(
+    `SELECT 1 FROM sst.equipment
+      WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+    [equipmentId, tenantId],
+  );
+  if (result.rowCount === 0) {
+    throw new AppError('not_found', 'Equipo no encontrado', 404);
+  }
+}
+
+export async function listEquipmentItems(
+  pool: Pool,
+  actor: EquipmentActor,
+  equipmentId: string,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      await assertEquipment(client, actor.tenantId, equipmentId);
+      const result = await client.query(
+        `SELECT id, equipment_id, name, quantity::float8, unit,
+                expires_on::text, notes, created_at, updated_at
+           FROM sst.equipment_items
+          WHERE tenant_id = $1
+            AND equipment_id = $2
+            AND deleted_at IS NULL
+          ORDER BY expires_on ASC NULLS LAST, name`,
+        [actor.tenantId, equipmentId],
+      );
+      return { items: result.rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function createEquipmentItem(
+  pool: Pool,
+  actor: EquipmentActor,
+  equipmentId: string,
+  input: CreateEquipmentItemInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      await assertEquipment(client, actor.tenantId, equipmentId);
+      const result = await client.query<{ id: string }>(
+        `INSERT INTO sst.equipment_items (
+           tenant_id, equipment_id, name, quantity, unit, expires_on, notes,
+           created_by, updated_by
+         ) VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $8)
+         RETURNING id`,
+        [
+          actor.tenantId,
+          equipmentId,
+          input.name,
+          input.quantity,
+          input.unit,
+          input.expires_on ?? null,
+          input.notes ?? null,
+          actor.userId,
+        ],
+      );
+      return { id: result.rows[0]!.id };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function updateEquipmentItem(
+  pool: Pool,
+  actor: EquipmentActor,
+  equipmentId: string,
+  itemId: string,
+  input: UpdateEquipmentItemInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      await assertEquipment(client, actor.tenantId, equipmentId);
+      const fields: string[] = [];
+      const params: unknown[] = [itemId, equipmentId, actor.tenantId];
+      const push = (column: string, value: unknown, cast = '') => {
+        params.push(value);
+        fields.push(`${column} = $${params.length}${cast}`);
+      };
+      if (input.name !== undefined) push('name', input.name);
+      if (input.quantity !== undefined) push('quantity', input.quantity);
+      if (input.unit !== undefined) push('unit', input.unit);
+      if (input.expires_on !== undefined) {
+        push('expires_on', input.expires_on, '::date');
+      }
+      if (input.notes !== undefined) push('notes', input.notes);
+      params.push(actor.userId);
+      fields.push(`updated_by = $${params.length}`);
+      const result = await client.query(
+        `UPDATE sst.equipment_items
+            SET ${fields.join(', ')}, updated_at = now()
+          WHERE id = $1
+            AND equipment_id = $2
+            AND tenant_id = $3
+            AND deleted_at IS NULL`,
+        params,
+      );
+      if (result.rowCount === 0) {
+        throw new AppError('not_found', 'El elemento no existe', 404);
+      }
+      return { id: itemId };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function deleteEquipmentItem(
+  pool: Pool,
+  actor: EquipmentActor,
+  equipmentId: string,
+  itemId: string,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      await assertEquipment(client, actor.tenantId, equipmentId);
+      const result = await client.query(
+        `UPDATE sst.equipment_items
+            SET deleted_at = now(), updated_by = $4, updated_at = now()
+          WHERE id = $1
+            AND equipment_id = $2
+            AND tenant_id = $3
+            AND deleted_at IS NULL`,
+        [itemId, equipmentId, actor.tenantId, actor.userId],
+      );
+      if (result.rowCount === 0) {
+        throw new AppError('not_found', 'El elemento no existe', 404);
+      }
+      return { ok: true };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function listEquipmentExpirations(
+  pool: Pool,
+  actor: EquipmentActor,
+  filters: EquipmentExpirationsFilters = {},
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await ctx(client, actor);
+      const params: unknown[] = [actor.tenantId];
+      const where = [
+        'ei.tenant_id = $1',
+        'ei.deleted_at IS NULL',
+        'e.deleted_at IS NULL',
+        'ei.expires_on IS NOT NULL',
+      ];
+      if (!filters.include_expired) {
+        where.push('ei.expires_on >= current_date');
+      }
+      if (filters.category) {
+        params.push(`%${filters.category}%`);
+        where.push(`coalesce(e.category, '') ILIKE $${params.length}`);
+      }
+      if (filters.within_days !== undefined) {
+        params.push(filters.within_days);
+        where.push(
+          `ei.expires_on <= current_date + $${params.length}::int`,
+        );
+      }
+      const result = await client.query(
+        `SELECT ei.id, ei.equipment_id, e.name AS equipment_name,
+                e.category, e.site_id, s.name AS site_name,
+                e.area_id, a.name AS area_name, e.location_detail,
+                ei.name, ei.quantity::float8, ei.unit,
+                ei.expires_on::text, ei.notes,
+                (ei.expires_on - current_date)::int AS days_to_expire
+           FROM sst.equipment_items ei
+           JOIN sst.equipment e ON e.id = ei.equipment_id
+           LEFT JOIN core.sites s ON s.id = e.site_id
+           LEFT JOIN core.areas a ON a.id = e.area_id
+          WHERE ${where.join(' AND ')}
+          ORDER BY ei.expires_on ASC, e.name, ei.name`,
         params,
       );
       return { items: result.rows };
@@ -206,10 +418,12 @@ export async function createEquipment(
            tenant_id, site_id, area_id, name, code, category, brand, model,
            serial_number, location_detail, acquisition_date, useful_life_years,
            status, risk_level, risk_factors, other_risks,
-           technical_sheet_path, technical_sheet_name, notes, created_by, updated_by
+           technical_sheet_path, technical_sheet_name, notes, details,
+           created_by, updated_by
          ) VALUES (
            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::date, $12,
-           COALESCE($13, 'active'), $14, $15::jsonb, $16, $17, $18, $19, $20, $20
+           COALESCE($13, 'active'), $14, $15::jsonb, $16, $17, $18, $19,
+           $20::jsonb, $21, $21
          ) RETURNING id`,
         [
           actor.tenantId,
@@ -231,6 +445,7 @@ export async function createEquipment(
           input.technical_sheet_path ?? null,
           input.technical_sheet_name ?? null,
           input.notes ?? null,
+          JSON.stringify(input.details ?? {}),
           actor.userId,
         ],
       );
@@ -335,6 +550,9 @@ export async function updateEquipment(
         push('technical_sheet_name', input.technical_sheet_name);
       }
       if (input.notes !== undefined) push('notes', input.notes);
+      if (input.details !== undefined) {
+        push('details', JSON.stringify(input.details), '::jsonb');
+      }
       if (input.status !== undefined || input.retired_at !== undefined) {
         push('retired_at', retiredAt, '::date');
       }

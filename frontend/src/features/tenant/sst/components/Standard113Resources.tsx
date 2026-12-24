@@ -1,93 +1,76 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '../../../../components/Alert';
 import { queryErrorMessage } from '../../../../lib/api';
-import {
-  useGetEmployeesQuery,
-  useGetEppOverviewQuery,
+import type {
+  SstResourceBudget,
+  SstResourceExpense,
 } from '../../../api/tenantApi';
+import { OpenFileButton } from '../../OpenFileButton';
 import { StandardSupportPanels } from '../StandardSupportPanels';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import {
-  arrayValue,
   formatCurrency,
+  formatDate,
   numberValue,
   textValue,
   todayIso,
 } from '../standardUi';
+import { useStandardEvidenceUpload } from '../useStandardEvidenceUpload';
 import { useStandardRecordForm } from '../useStandardRecordForm';
 
-interface ResourceRow {
-  id: string;
-  category: string;
-  name: string;
-  approved: number;
-  executed: number;
-  committed: number;
-  responsible: string;
-  start_date: string;
-  end_date: string;
-  evidence_path: string;
-  notes: string;
-}
-
-interface ProjectionItem {
-  code: string;
-  name: string;
-  quantity: number;
-  unit_cost: number;
-  total: number;
-}
-
-interface Projection {
-  year: number;
-  inflation_pct: number;
-  items: ProjectionItem[];
-  total: number;
-}
-
 const CATEGORIES = [
-  'Talento humano',
-  'Capacitación',
   'EPP',
-  'Mediciones ambientales',
+  'Dotación y uniformes',
+  'Extintores',
+  'Botiquines',
+  'Capacitación',
   'Exámenes médicos',
+  'Mediciones ambientales',
   'Emergencias',
   'Infraestructura',
   'Otros',
 ];
 
-function newRow(): ResourceRow {
+function newExpense(): SstResourceExpense {
   return {
-    id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-    category: 'Talento humano',
-    name: '',
-    approved: 0,
-    executed: 0,
-    committed: 0,
-    responsible: '',
-    start_date: todayIso(),
-    end_date: '',
-    evidence_path: '',
+    id: crypto.randomUUID(),
+    date: todayIso(),
+    category: 'EPP',
+    description: '',
+    amount: 0,
+    provider: '',
+    support_path: '',
+    invoice_path: '',
+    invoice_name: '',
+    contract_path: '',
+    contract_name: '',
     notes: '',
   };
 }
 
-function readRows(payload: Record<string, unknown>): ResourceRow[] {
-  return arrayValue<Record<string, unknown>>(payload.resources).map(
-    (row, index) => ({
-      id: textValue(row.id) || `legacy-${index}`,
-      category: textValue(row.category) || 'Otros',
-      name: textValue(row.name),
-      approved: numberValue(row.approved),
-      executed: numberValue(row.executed),
-      committed: numberValue(row.committed),
-      responsible: textValue(row.responsible),
-      start_date: textValue(row.start_date),
-      end_date: textValue(row.end_date),
-      evidence_path: textValue(row.evidence_path),
-      notes: textValue(row.notes),
-    }),
-  );
+function expensesFromView(
+  view: SstResourceBudget | null | undefined,
+): SstResourceExpense[] {
+  if (view?.mode === 'simple') return view.expenses ?? [];
+  if (view?.mode === 'legacy') {
+    return (view.rows ?? [])
+      .filter((row) => row.executed > 0)
+      .map((row) => ({
+        id: row.id,
+        date: row.start_date || todayIso(),
+        category: row.category || 'Otros',
+        description: row.name || 'Gasto registrado',
+        amount: row.executed,
+        provider: '',
+        support_path: row.evidence_path ?? '',
+        invoice_path: '',
+        invoice_name: '',
+        contract_path: '',
+        contract_name: '',
+        notes: row.notes ?? '',
+      }));
+  }
+  return [];
 }
 
 export function Standard113Resources({
@@ -96,443 +79,375 @@ export function Standard113Resources({
   onChanged,
 }: StandardComponentProps) {
   const payload = workspace.record?.payload ?? {};
+  const view = workspace.resource_budget;
   const formHook = useStandardRecordForm(workspace, onChanged);
-  const { data: eppData } = useGetEppOverviewQuery();
-  const { data: employeesData } = useGetEmployeesQuery({});
-  const [rows, setRows] = useState<ResourceRow[]>(() => readRows(payload));
-  const [responsibleName, setResponsibleName] = useState(() =>
-    textValue(payload.responsible_name),
+  const [approvedTotal, setApprovedTotal] = useState(() =>
+    numberValue(view?.budget?.approved_total ?? view?.approved_total),
   );
-  const [inflation, setInflation] = useState(() =>
-    numberValue(
-      (payload.epp_projection as Record<string, unknown> | undefined)
-        ?.inflation_pct,
+  const [approvedDate, setApprovedDate] = useState(() =>
+    textValue(view?.budget?.approved_date ?? view?.approval?.approved_date),
+  );
+  const [responsibleName, setResponsibleName] = useState(() =>
+    textValue(
+      view?.budget?.responsible_name ??
+        view?.approval?.plan.responsible_name ??
+        payload.responsible_name,
     ),
   );
-  const [draft, setDraft] = useState<ResourceRow>(newRow);
+  const [evidencePath, setEvidencePath] = useState(() =>
+    textValue(view?.budget?.evidence_path),
+  );
+  const [budgetNotes, setBudgetNotes] = useState(() =>
+    textValue(view?.budget?.notes),
+  );
+  const [expenses, setExpenses] = useState<SstResourceExpense[]>(() =>
+    expensesFromView(view),
+  );
+  const [nextYearBase, setNextYearBase] = useState<
+    'approved' | 'executed' | 'epp'
+  >(() => view?.next_year?.base ?? 'approved');
+  const [adjustmentPct, setAdjustmentPct] = useState(() =>
+    numberValue(view?.next_year?.adjustment_pct ?? 5),
+  );
+  const [draft, setDraft] = useState<SstResourceExpense>(newExpense);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
+  const [contractFile, setContractFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const canEdit = canManage && workspace.can_edit;
-  const matrix = eppData?.matrix ?? [];
-  const catalog = eppData?.catalog ?? [];
-  const employees = employeesData?.items ?? [];
-  const activeEmployees = employees.filter(
-    (employee) => employee.employment_status === 'active',
-  );
+  const invoiceInput = useRef<HTMLInputElement>(null);
+  const contractInput = useRef<HTMLInputElement>(null);
+  const { uploadPdf } = useStandardEvidenceUpload();
 
+  const canEdit =
+    canManage && workspace.can_edit && !formHook.saving && !uploading;
+  const approved = numberValue(approvedTotal);
+  const executedTotal = useMemo(
+    () =>
+      expenses.reduce(
+        (sum, item) => sum + numberValue(item.amount),
+        0,
+      ),
+    [expenses],
+  );
+  const remaining = approved - executedTotal;
+  const executionPct =
+    approved > 0 ? Math.min(100, (executedTotal / approved) * 100) : 0;
+  const eppProjection = view?.projection;
+  const baseAmount =
+    nextYearBase === 'executed'
+      ? executedTotal
+      : nextYearBase === 'epp'
+        ? numberValue(eppProjection?.total)
+        : approved;
+  const projectedNextYear =
+    baseAmount * (1 + numberValue(adjustmentPct) / 100);
+
+  // El registro recargado es la fuente de verdad después de guardar.
   useEffect(() => {
-    setRows(readRows(payload));
-    setResponsibleName(textValue(payload.responsible_name));
-    setInflation(
-      numberValue(
-        (payload.epp_projection as Record<string, unknown> | undefined)
-          ?.inflation_pct,
+    setApprovedTotal(
+      numberValue(view?.budget?.approved_total ?? view?.approved_total),
+    );
+    setApprovedDate(
+      textValue(view?.budget?.approved_date ?? view?.approval?.approved_date),
+    );
+    setResponsibleName(
+      textValue(
+        view?.budget?.responsible_name ??
+          view?.approval?.plan.responsible_name ??
+          payload.responsible_name,
       ),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspace.record?.updated_at]);
-
-  const projection: Projection = (() => {
-    const aggregate = new Map<string, ProjectionItem>();
-    for (const item of matrix) {
-      const workers = activeEmployees.filter(
-        (employee) =>
-          employee.position_id === item.position_id &&
-          (!item.area_id || employee.area_id === item.area_id),
-      ).length;
-      if (workers === 0) continue;
-      const replacements = item.replacement_frequency_days
-        ? Math.max(1, Math.ceil(365 / item.replacement_frequency_days))
-        : 1;
-      const quantity = workers * item.quantity * replacements;
-      const catalogItem = catalog.find((entry) => entry.id === item.epp_id);
-      const unitCost = Number(catalogItem?.reference_unit_cost ?? 0);
-      const key = item.epp_code;
-      const current = aggregate.get(key) ?? {
-        code: item.epp_code,
-        name: item.epp_name,
-        quantity: 0,
-        unit_cost: unitCost,
-        total: 0,
-      };
-      current.quantity += quantity;
-      current.unit_cost = unitCost;
-      current.total = current.quantity * unitCost;
-      aggregate.set(key, current);
-    }
-    const items = Array.from(aggregate.values()).sort((a, b) =>
-      a.name.localeCompare(b.name),
-    );
-    const total = items.reduce((sum, item) => sum + item.total, 0);
-    return {
-      year: workspace.year + 1,
-      inflation_pct: inflation,
-      items,
-      total,
-    };
-  })();
-
-  const totals = rows.reduce(
-    (acc, row) => ({
-      approved: acc.approved + row.approved,
-      executed: acc.executed + row.executed,
-      committed: acc.committed + row.committed,
-    }),
-    { approved: 0, executed: 0, committed: 0 },
-  );
-  const available = totals.approved - totals.executed - totals.committed;
-  const projectedWithInflation =
-    projection.total * (1 + projection.inflation_pct / 100);
-  const complete = rows.length > 0 && totals.approved > 0;
-
-  function updateRow(id: string, patch: Partial<ResourceRow>) {
-    setRows((current) =>
-      current.map((row) => (row.id === id ? { ...row, ...patch } : row)),
-    );
-  }
-
-  function addRow() {
-    if (!draft.name.trim()) {
-      setError('Escribe el nombre del rubro presupuestal.');
-      return;
-    }
-    if (draft.approved < 0 || draft.executed < 0 || draft.committed < 0) {
-      setError('Los valores del presupuesto no pueden ser negativos.');
-      return;
-    }
-    setRows((current) => [...current, { ...draft, id: newRow().id }]);
-    setDraft(newRow());
+    setEvidencePath(textValue(view?.budget?.evidence_path));
+    setBudgetNotes(textValue(view?.budget?.notes));
+    setExpenses(expensesFromView(view));
+    setNextYearBase(view?.next_year?.base ?? 'approved');
+    setAdjustmentPct(numberValue(view?.next_year?.adjustment_pct ?? 5));
     setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspace.record?.updated_at, workspace.year]);
+
+  function updateExpense(patch: Partial<SstResourceExpense>) {
+    setDraft((current) => ({ ...current, ...patch }));
   }
 
-  function addEppBudgetRow() {
-    const budget = eppData?.budget;
-    if (!budget) {
-      setError(
-        'El módulo EPP no tiene presupuesto anual. Regístralo en SST · EPP.',
-      );
-      return;
-    }
-    setRows((current) => {
-      const existing = current.find((row) => row.category === 'EPP');
-      if (existing) {
-        return current.map((row) =>
-          row.id === existing.id
-            ? {
-                ...row,
-                name: 'Presupuesto EPP del módulo',
-                approved: Number(budget.projected_amount),
-                executed: Number(budget.executed_amount),
-                notes: budget.notes ?? '',
-              }
-            : row,
-        );
-      }
-      return [
-        ...current,
-        {
-          ...newRow(),
-          id: newRow().id,
-          category: 'EPP',
-          name: 'Presupuesto EPP del módulo',
-          approved: Number(budget.projected_amount),
-          executed: Number(budget.executed_amount),
-          notes: budget.notes ?? '',
-        },
-      ];
-    });
-    setNotice('Presupuesto EPP vinculado como rubro de la asignación.');
+  function clearFiles() {
+    setInvoiceFile(null);
+    setContractFile(null);
+    if (invoiceInput.current) invoiceInput.current.value = '';
+    if (contractInput.current) contractInput.current.value = '';
   }
 
-  async function save(status: 'in_progress' | 'complete') {
+  async function commitExpense() {
     setError(null);
     setNotice(null);
-    if (status === 'complete' && !complete) {
-      setError('Registra al menos un rubro con presupuesto aprobado mayor a cero.');
+    if (!draft.description.trim()) {
+      setError('Describe el gasto realizado.');
       return;
     }
-    setSaving(true);
+    if (!Number.isFinite(draft.amount) || draft.amount <= 0) {
+      setError('El valor del gasto debe ser mayor a cero.');
+      return;
+    }
+    setUploading(true);
+    try {
+      let invoicePath = draft.invoice_path;
+      let invoiceName = draft.invoice_name;
+      let contractPath = draft.contract_path;
+      let contractName = draft.contract_name;
+      if (invoiceFile) {
+        invoicePath = await uploadPdf(invoiceFile);
+        invoiceName = invoiceFile.name;
+      }
+      if (contractFile) {
+        contractPath = await uploadPdf(contractFile);
+        contractName = contractFile.name;
+      }
+      const normalized = {
+        ...draft,
+        description: draft.description.trim(),
+        category: draft.category || 'Otros',
+        amount: Number(draft.amount),
+        invoice_path: invoicePath,
+        invoice_name: invoiceName,
+        contract_path: contractPath,
+        contract_name: contractName,
+      };
+      setExpenses((current) =>
+        editingId
+          ? current.map((item) => (item.id === editingId ? normalized : item))
+          : [...current, normalized],
+      );
+      setDraft(newExpense());
+      setEditingId(null);
+      clearFiles();
+    } catch (err) {
+      setError(
+        queryErrorMessage(err, 'No se pudo subir el PDF del gasto.'),
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function editExpense(item: SstResourceExpense) {
+    setDraft(item);
+    setEditingId(item.id);
+    clearFiles();
+    setError(null);
+  }
+
+  function removeExpense(id: string) {
+    setExpenses((current) => current.filter((item) => item.id !== id));
+    if (editingId === id) {
+      setDraft(newExpense());
+      setEditingId(null);
+      clearFiles();
+    }
+  }
+
+  async function save() {
+    if (!canEdit) return;
+    setError(null);
+    setNotice(null);
+    if (!Number.isFinite(approved) || approved < 0) {
+      setError('El presupuesto aprobado debe ser un valor mayor o igual a cero.');
+      return;
+    }
+    if (
+      expenses.some(
+        (item) =>
+          !item.description.trim() ||
+          !Number.isFinite(item.amount) ||
+          item.amount <= 0,
+      )
+    ) {
+      setError('Revisa los gastos: todos deben tener descripción y valor mayor a cero.');
+      return;
+    }
+    if (
+      !Number.isFinite(adjustmentPct) ||
+      adjustmentPct < 0 ||
+      adjustmentPct > 100
+    ) {
+      setError('El ajuste para el próximo año debe estar entre 0 y 100 %.');
+      return;
+    }
     try {
       await formHook.saveRecord({
         payload: {
           ...payload,
-          responsible_name: responsibleName.trim(),
-          resources: rows,
-          epp_projection: projection,
-          epp_budget_reference: eppData?.budget ?? null,
+          budget: {
+            approved_total: approved,
+            approved_date: approvedDate,
+            responsible_name: responsibleName.trim(),
+            evidence_path: evidencePath.trim(),
+            notes: budgetNotes.trim(),
+          },
+          expenses,
+          next_year: {
+            base: nextYearBase,
+            adjustment_pct: adjustmentPct,
+          },
         },
-        status,
-        summary: `Presupuesto SST ${workspace.year}: aprobado ${formatCurrency(
-          totals.approved,
-        )}; ejecutado ${formatCurrency(totals.executed)}.`,
+        status: approved > 0 ? 'complete' : 'in_progress',
+        summary: `Presupuesto SST ${workspace.year}: aprobado ${formatCurrency(approved)}; ejecutado ${formatCurrency(executedTotal)}; saldo ${formatCurrency(remaining)}.`,
       });
-      setNotice(
-        status === 'complete'
-          ? 'Asignación de recursos guardada como completa.'
-          : 'Avance de recursos guardado.',
-      );
+      setNotice('Presupuesto y gastos guardados. La autoevaluación se actualizó.');
+      onChanged();
     } catch (err) {
-      setError(queryErrorMessage(err, 'No se pudo guardar la asignación.'));
-    } finally {
-      setSaving(false);
+      setError(
+        queryErrorMessage(err, 'No se pudo guardar el presupuesto y los gastos.'),
+      );
     }
   }
 
   return (
-    <>
-      <section className="form-section standard-panel" aria-labelledby="standard-113-title">
+    <div className="standard-resources">
+      {error && (
+        <Alert tone="error" onClose={() => setError(null)}>
+          {error}
+        </Alert>
+      )}
+      {notice && (
+        <Alert tone="success" onClose={() => setNotice(null)}>
+          {notice}
+        </Alert>
+      )}
+      {!canEdit && (
+        <Alert tone="info">
+          {workspace.assessment_finalized
+            ? 'La autoevaluación está finalizada; el presupuesto quedó en solo lectura.'
+            : 'Necesitas el permiso sst.manage para modificar el presupuesto.'}
+        </Alert>
+      )}
+
+      <div className="standard-risk-summary">
+        <div>
+          <span className="stat-label">Presupuesto aprobado</span>
+          <strong>{formatCurrency(approved)}</strong>
+        </div>
+        <div>
+          <span className="stat-label">Ejecutado</span>
+          <strong>{formatCurrency(executedTotal)}</strong>
+        </div>
+        <div>
+          <span className="stat-label">Saldo disponible</span>
+          <strong>{formatCurrency(remaining)}</strong>
+        </div>
+        <div>
+          <span className="stat-label">Proyección {workspace.year + 1}</span>
+          <strong>{formatCurrency(projectedNextYear)}</strong>
+        </div>
+      </div>
+
+      <div className="standard-resource-progress">
+        <div
+          className="standard-resource-progress__bar"
+          style={{ width: `${executionPct.toFixed(1)}%` }}
+        />
+        <span>{executionPct.toFixed(1)} % ejecutado</span>
+      </div>
+
+      <section className="form-section">
         <div className="form-section-heading">
-          <h3 id="standard-113-title">Asignación de recursos para el SG-SST</h3>
+          <h3>Presupuesto aprobado para {workspace.year}</h3>
           <p>
-            Registra el presupuesto aprobado, lo ejecutado y lo comprometido por
-            rubro. La proyección de EPP se calcula con la matriz por cargo y los
-            trabajadores activos.
+            Registra el monto total aprobado por la dirección. Los gastos se
+            descuentan de este valor.
+          </p>
+        </div>
+        <div className="form-grid form-grid--two">
+          <label className="field">
+            <span>Presupuesto aprobado *</span>
+            <input
+              className="input"
+              type="number"
+              min={0}
+              step="0.01"
+              value={approvedTotal}
+              disabled={!canEdit}
+              onChange={(event) => setApprovedTotal(Number(event.target.value))}
+            />
+          </label>
+          <label className="field">
+            <span>Fecha de aprobación</span>
+            <input
+              className="input"
+              type="date"
+              value={approvedDate}
+              disabled={!canEdit}
+              onChange={(event) => setApprovedDate(event.target.value)}
+            />
+          </label>
+        </div>
+        <details className="standard-budget-optional">
+          <summary>Responsable, soporte y notas (opcional)</summary>
+          <div className="form-grid form-grid--two">
+            <label className="field">
+              <span>Responsable del presupuesto</span>
+              <input
+                className="input"
+                value={responsibleName}
+                disabled={!canEdit}
+                onChange={(event) => setResponsibleName(event.target.value)}
+                placeholder="Persona o cargo que administra el presupuesto"
+              />
+            </label>
+            <label className="field">
+              <span>Ruta o referencia del soporte</span>
+              <input
+                className="input"
+                value={evidencePath}
+                disabled={!canEdit}
+                onChange={(event) => setEvidencePath(event.target.value)}
+                placeholder="Acta, correo o documento de aprobación"
+              />
+            </label>
+          </div>
+          <label className="field">
+            <span>Notas del presupuesto</span>
+            <textarea
+              className="input"
+              rows={2}
+              value={budgetNotes}
+              disabled={!canEdit}
+              onChange={(event) => setBudgetNotes(event.target.value)}
+              placeholder="Observaciones de la aprobación"
+            />
+          </label>
+        </details>
+      </section>
+
+      <section className="form-section">
+        <div className="form-section-heading">
+          <h3>Gastos ejecutados</h3>
+          <p>
+            Registra compras y pagos: EPP, dotación, extintores, botiquines y
+            demás gastos del SG-SST.
           </p>
         </div>
 
-        {notice && (
-          <Alert tone="success" onClose={() => setNotice(null)}>
-            {notice}
-          </Alert>
-        )}
-        {(error || formHook.error) && (
-          <Alert
-            tone="error"
-            onClose={() => {
-              setError(null);
-              formHook.setError(null);
-            }}
-          >
-            {error ?? formHook.error}
-          </Alert>
-        )}
-        {!canEdit && (
-          <Alert tone="info">
-            {workspace.assessment_finalized
-              ? 'La autoevaluación está finalizada; el presupuesto quedó en solo lectura.'
-              : 'Necesitas el permiso sst.manage para modificar los recursos.'}
-          </Alert>
-        )}
-
-        <label className="field">
-          <span>Responsable de la asignación</span>
-          <input
-            className="input"
-            value={responsibleName}
-            disabled={!canEdit}
-            onChange={(event) => setResponsibleName(event.target.value)}
-            placeholder="Nombre o cargo que administra el presupuesto SST"
-          />
-        </label>
-
-        <div className="standard-resource-stats">
-          <div>
-            <span className="stat-label">Aprobado</span>
-            <strong>{formatCurrency(totals.approved)}</strong>
-          </div>
-          <div>
-            <span className="stat-label">Ejecutado</span>
-            <strong>{formatCurrency(totals.executed)}</strong>
-          </div>
-          <div>
-            <span className="stat-label">Comprometido</span>
-            <strong>{formatCurrency(totals.committed)}</strong>
-          </div>
-          <div>
-            <span className="stat-label">Disponible</span>
-            <strong>{formatCurrency(available)}</strong>
-          </div>
-        </div>
-
-        <div className="table-wrap" tabIndex={0}>
-          <table className="data-table data-table--wide">
-            <thead>
-              <tr>
-                <th>Categoría</th>
-                <th>Rubro</th>
-                <th>Aprobado</th>
-                <th>Ejecutado</th>
-                <th>Comprometido</th>
-                <th>Responsable / fechas</th>
-                <th>Evidencia</th>
-                {canEdit && <th>Acciones</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={canEdit ? 8 : 7} className="table-empty">
-                    Aún no hay rubros. Agrega el primero o vincula el presupuesto
-                    de EPP.
-                  </td>
-                </tr>
-              )}
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <select
-                      className="input input--compact"
-                      value={row.category}
-                      disabled={!canEdit}
-                      aria-label={`Categoría del rubro ${row.name || row.category}`}
-                      onChange={(event) =>
-                        updateRow(row.id, { category: event.target.value })
-                      }
-                    >
-                      {CATEGORIES.map((category) => (
-                        <option key={category} value={category}>
-                          {category}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <input
-                      className="input"
-                      value={row.name}
-                      disabled={!canEdit}
-                      aria-label="Nombre del rubro"
-                      onChange={(event) =>
-                        updateRow(row.id, { name: event.target.value })
-                      }
-                    />
-                    <input
-                      className="input"
-                      value={row.notes}
-                      disabled={!canEdit}
-                      placeholder="Notas"
-                      aria-label="Notas del rubro"
-                      onChange={(event) =>
-                        updateRow(row.id, { notes: event.target.value })
-                      }
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className="input input--compact"
-                      type="number"
-                      min={0}
-                      value={row.approved}
-                      disabled={!canEdit}
-                      aria-label="Valor aprobado"
-                      onChange={(event) =>
-                        updateRow(row.id, {
-                          approved: numberValue(event.target.value),
-                        })
-                      }
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className="input input--compact"
-                      type="number"
-                      min={0}
-                      value={row.executed}
-                      disabled={!canEdit}
-                      aria-label="Valor ejecutado"
-                      onChange={(event) =>
-                        updateRow(row.id, {
-                          executed: numberValue(event.target.value),
-                        })
-                      }
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className="input input--compact"
-                      type="number"
-                      min={0}
-                      value={row.committed}
-                      disabled={!canEdit}
-                      aria-label="Valor comprometido"
-                      onChange={(event) =>
-                        updateRow(row.id, {
-                          committed: numberValue(event.target.value),
-                        })
-                      }
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className="input"
-                      value={row.responsible}
-                      disabled={!canEdit}
-                      placeholder="Responsable"
-                      aria-label="Responsable del rubro"
-                      onChange={(event) =>
-                        updateRow(row.id, { responsible: event.target.value })
-                      }
-                    />
-                    <div className="standard-inline-dates">
-                      <input
-                        className="input input--compact"
-                        type="date"
-                        value={row.start_date}
-                        disabled={!canEdit}
-                        aria-label="Fecha de inicio"
-                        onChange={(event) =>
-                          updateRow(row.id, { start_date: event.target.value })
-                        }
-                      />
-                      <input
-                        className="input input--compact"
-                        type="date"
-                        value={row.end_date}
-                        disabled={!canEdit}
-                        aria-label="Fecha de fin"
-                        onChange={(event) =>
-                          updateRow(row.id, { end_date: event.target.value })
-                        }
-                      />
-                    </div>
-                  </td>
-                  <td>
-                    <input
-                      className="input"
-                      value={row.evidence_path}
-                      disabled={!canEdit}
-                      placeholder="Ruta o referencia"
-                      aria-label="Evidencia del rubro"
-                      onChange={(event) =>
-                        updateRow(row.id, { evidence_path: event.target.value })
-                      }
-                    />
-                  </td>
-                  {canEdit && (
-                    <td>
-                      <button
-                        type="button"
-                        className="button button--ghost button--small"
-                        onClick={() =>
-                          setRows((current) =>
-                            current.filter((item) => item.id !== row.id),
-                          )
-                        }
-                      >
-                        Quitar
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
         {canEdit && (
-          <div className="standard-add-row">
+          <div className="standard-expense-form">
             <div className="form-grid form-grid--three">
+              <label className="field">
+                <span>Fecha</span>
+                <input
+                  className="input"
+                  type="date"
+                  value={draft.date}
+                  onChange={(event) => updateExpense({ date: event.target.value })}
+                />
+              </label>
               <label className="field">
                 <span>Categoría</span>
                 <select
-                  className="input"
+                  className="input select"
                   value={draft.category}
                   onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      category: event.target.value,
-                    }))
+                    updateExpense({ category: event.target.value })
                   }
                 >
                   {CATEGORIES.map((category) => (
@@ -543,114 +458,281 @@ export function Standard113Resources({
                 </select>
               </label>
               <label className="field">
-                <span>Nombre del rubro *</span>
-                <input
-                  className="input"
-                  value={draft.name}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      name: event.target.value,
-                    }))
-                  }
-                  placeholder="Ej.: EPP anual, mediciones, capacitación"
-                />
-              </label>
-              <label className="field">
-                <span>Aprobado</span>
+                <span>Valor *</span>
                 <input
                   className="input"
                   type="number"
                   min={0}
-                  value={draft.approved}
+                  step="0.01"
+                  value={draft.amount}
                   onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      approved: numberValue(event.target.value),
-                    }))
+                    updateExpense({ amount: Number(event.target.value) })
                   }
                 />
+              </label>
+            </div>
+            <label className="field">
+              <span>Descripción *</span>
+              <input
+                className="input"
+                value={draft.description}
+                onChange={(event) =>
+                  updateExpense({ description: event.target.value })
+                }
+                placeholder="Ej.: botas mensajero, recarga de extintores"
+              />
+            </label>
+            <div className="form-grid form-grid--two">
+              <label className="field">
+                <span>Factura (PDF)</span>
+                <input
+                  ref={invoiceInput}
+                  className="input"
+                  type="file"
+                  accept="application/pdf"
+                  disabled={!canEdit}
+                  onChange={(event) =>
+                    setInvoiceFile(event.target.files?.[0] ?? null)
+                  }
+                />
+                {(draft.invoice_name || invoiceFile) && (
+                  <small className="table-secondary">
+                    {invoiceFile?.name ?? draft.invoice_name}
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => {
+                        if (invoiceInput.current) invoiceInput.current.value = '';
+                        setInvoiceFile(null);
+                        updateExpense({ invoice_path: '', invoice_name: '' });
+                      }}
+                    >
+                      Quitar
+                    </button>
+                  </small>
+                )}
+              </label>
+              <label className="field">
+                <span>Contrato (PDF, para compras grandes)</span>
+                <input
+                  ref={contractInput}
+                  className="input"
+                  type="file"
+                  accept="application/pdf"
+                  disabled={!canEdit}
+                  onChange={(event) =>
+                    setContractFile(event.target.files?.[0] ?? null)
+                  }
+                />
+                {(draft.contract_name || contractFile) && (
+                  <small className="table-secondary">
+                    {contractFile?.name ?? draft.contract_name}
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => {
+                        if (contractInput.current) contractInput.current.value = '';
+                        setContractFile(null);
+                        updateExpense({ contract_path: '', contract_name: '' });
+                      }}
+                    >
+                      Quitar
+                    </button>
+                  </small>
+                )}
               </label>
             </div>
             <div className="row-actions">
               <button
                 type="button"
-                className="button button--ghost button--small"
-                onClick={addEppBudgetRow}
-              >
-                Vincular presupuesto EPP
-              </button>
-              <button
-                type="button"
                 className="button button--primary button--small"
-                onClick={addRow}
+                onClick={commitExpense}
               >
-                Agregar rubro
+                {editingId ? 'Actualizar gasto' : 'Agregar gasto'}
               </button>
+              {editingId && (
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  onClick={() => {
+                    setDraft(newExpense());
+                    setEditingId(null);
+                    clearFiles();
+                  }}
+                >
+                  Cancelar edición
+                </button>
+              )}
             </div>
           </div>
         )}
 
-        <div className="standard-projection">
-          <div className="form-section-heading">
-            <h3>Proyección de EPP {projection.year}</h3>
-            <p>
-              Calculada desde la matriz de EPP por cargo, la cantidad de
-              trabajadores activos y la frecuencia de reposición. Ajusta la
-              inflación para el presupuesto del siguiente año.
-            </p>
-          </div>
-          <div className="form-grid form-grid--two">
-            <label className="field">
-              <span>Inflación estimada (%)</span>
-              <input
-                className="input"
-                type="number"
-                step="0.1"
-                min={0}
-                value={inflation}
-                disabled={!canEdit}
-                onChange={(event) =>
-                  setInflation(numberValue(event.target.value))
-                }
-              />
-            </label>
-            <div className="standard-projection__total">
-              <span className="stat-label">Total con inflación</span>
-              <strong>{formatCurrency(projectedWithInflation)}</strong>
-              <span className="table-secondary">
-                Base {formatCurrency(projection.total)} · {projection.items.length}{' '}
-                ítems
-              </span>
-            </div>
-          </div>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Categoría</th>
+                <th>Descripción</th>
+                <th>Valor</th>
+                <th>Factura</th>
+                <th>Contrato</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {expenses.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="table-empty">
+                    Aún no hay gastos registrados.
+                  </td>
+                </tr>
+              )}
+              {expenses.map((item) => (
+                <tr key={item.id}>
+                  <td>{item.date ? formatDate(item.date) : '—'}</td>
+                  <td>{item.category}</td>
+                  <td>{item.description}</td>
+                  <td>{formatCurrency(item.amount)}</td>
+                  <td>
+                    {item.invoice_path ? (
+                      <OpenFileButton
+                        bucket="sst-evidence"
+                        path={item.invoice_path}
+                        label="Factura"
+                      />
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td>
+                    {item.contract_path ? (
+                      <OpenFileButton
+                        bucket="sst-evidence"
+                        path={item.contract_path}
+                        label="Contrato"
+                      />
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td>
+                    {canEdit && (
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          onClick={() => editExpense(item)}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          onClick={() => removeExpense(item.id)}
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={3}><strong>Total ejecutado</strong></td>
+                <td><strong>{formatCurrency(executedTotal)}</strong></td>
+                <td colSpan={3} />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
 
-          <div className="table-wrap" tabIndex={0}>
+      <section className="form-section">
+        <div className="form-section-heading">
+          <h3>Presupuesto del próximo año</h3>
+          <p>
+            Calcula el presupuesto de {workspace.year + 1} con base en lo
+            aprobado, lo ejecutado o la proyección de EPP.
+          </p>
+        </div>
+        <div className="form-grid form-grid--two">
+          <label className="field">
+            <span>Base de cálculo</span>
+            <select
+              className="input select"
+              value={nextYearBase}
+              disabled={!canEdit}
+              onChange={(event) =>
+                setNextYearBase(
+                  event.target.value as 'approved' | 'executed' | 'epp',
+                )
+              }
+            >
+              <option value="approved">Presupuesto aprobado</option>
+              <option value="executed">Gastos ejecutados</option>
+              <option value="epp">Proyección de EPP</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Ajuste / inflación (%)</span>
+            <input
+              className="input"
+              type="number"
+              min={0}
+              max={100}
+              step="0.1"
+              value={adjustmentPct}
+              disabled={!canEdit}
+              onChange={(event) => setAdjustmentPct(Number(event.target.value))}
+            />
+          </label>
+        </div>
+        <div className="standard-next-year-result">
+          <div>
+            <span className="stat-label">Base seleccionada</span>
+            <strong>{formatCurrency(baseAmount)}</strong>
+          </div>
+          <div>
+            <span className="stat-label">Ajuste aplicado</span>
+            <strong>{numberValue(adjustmentPct).toFixed(1)} %</strong>
+          </div>
+          <div>
+            <span className="stat-label">Presupuesto sugerido {workspace.year + 1}</span>
+            <strong>{formatCurrency(projectedNextYear)}</strong>
+          </div>
+        </div>
+      </section>
+
+      {eppProjection && eppProjection.items.length > 0 && (
+        <details className="form-section">
+          <summary>
+            Proyección de EPP desde la matriz: {formatCurrency(eppProjection.total)}
+          </summary>
+          <p className="table-secondary">
+            Referencia calculada con la matriz de EPP por cargo y los
+            trabajadores activos. No se descuenta del presupuesto hasta que
+            registres el gasto.
+          </p>
+          <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>EPP</th>
+                  <th>Elemento</th>
                   <th>Cantidad</th>
+                  <th>Trabajadores</th>
                   <th>Costo unitario</th>
                   <th>Total</th>
                 </tr>
               </thead>
               <tbody>
-                {projection.items.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="table-empty">
-                      No hay matriz de EPP por cargo o trabajadores activos para
-                      proyectar.
-                    </td>
-                  </tr>
-                )}
-                {projection.items.map((item) => (
+                {eppProjection.items.map((item) => (
                   <tr key={item.code}>
-                    <td>
-                      <div className="table-primary">{item.name}</div>
-                      <div className="table-secondary">{item.code}</div>
-                    </td>
-                    <td>{Math.ceil(item.quantity)}</td>
+                    <td>{item.name}</td>
+                    <td>{item.quantity}</td>
+                    <td>{item.workers}</td>
                     <td>{formatCurrency(item.unit_cost)}</td>
                     <td>{formatCurrency(item.total)}</td>
                   </tr>
@@ -658,42 +740,26 @@ export function Standard113Resources({
               </tbody>
             </table>
           </div>
-        </div>
+        </details>
+      )}
 
-        <div className="standard-form-footer">
-          <span className="table-secondary">
-            {complete
-              ? 'Presupuesto aprobado registrado. Adjunta el acto o certificado en evidencias.'
-              : 'Registra al menos un rubro con presupuesto aprobado.'}
-          </span>
-          {canEdit && (
-            <div className="row-actions">
-              <button
-                type="button"
-                className="button button--ghost"
-                disabled={saving || formHook.saving}
-                onClick={() => void save('in_progress')}
-              >
-                {saving ? 'Guardando…' : 'Guardar avance'}
-              </button>
-              <button
-                type="button"
-                className="button button--primary"
-                disabled={saving || formHook.saving}
-                onClick={() => void save('complete')}
-              >
-                {saving ? 'Guardando…' : 'Guardar como completo'}
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
+      <div className="row-actions standard-resource-save">
+        <button
+          type="button"
+          className="button button--primary"
+          disabled={!canEdit}
+          data-standard-save="primary"
+          onClick={() => void save()}
+        >
+          {formHook.saving ? 'Guardando…' : 'Guardar presupuesto y gastos'}
+        </button>
+      </div>
 
       <StandardSupportPanels
         workspace={workspace}
-        canManage={canManage}
+        canManage={canEdit}
         onChanged={onChanged}
       />
-    </>
+    </div>
   );
 }

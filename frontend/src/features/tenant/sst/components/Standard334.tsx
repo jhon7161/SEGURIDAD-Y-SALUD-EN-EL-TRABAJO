@@ -4,10 +4,13 @@ import { Alert } from '../../../../components/Alert';
 import type { SstMatrixRow } from '../../../api/tenantApi';
 import { StandardMatrixRecord } from '../StandardMatrixRecord';
 import { getStandardMatrixTemplate } from '../standardMatrixTemplates';
-import { newMatrixRowId } from '../matrices/matrixUtils';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { useSstIndicatorData } from '../useSstIndicatorData';
-import { formatIndicator, percentage } from '../indicatorData';
+import {
+  mergeLiveMatrixRows,
+  savedRowsFromWorkspace,
+} from '../indicatorSync';
+import { formatRatePer100k, ratePer100k } from '../indicatorData';
 import {
   IndicatorEventTable,
   IndicatorMeasurementPanel,
@@ -18,27 +21,36 @@ const template = getStandardMatrixTemplate('3.3.4');
 export function Standard334(props: StandardComponentProps) {
   const data = useSstIndicatorData(props.workspace.year);
 
-  const seedRows = useMemo<SstMatrixRow[]>(() => {
-    if (data.workers <= 0) return [];
+  const derivedRows = useMemo<SstMatrixRow[]>(() => {
+    if (data.averageWorkers <= 0) return [];
     return [
       {
-        id: newMatrixRowId(),
+        id: `live-el:${data.year}`,
         source_ref: `el:${data.year}`,
         cells: {
           period: `Año ${data.year}`,
           cases: data.prevalentElEvents.length,
-          workers: data.workers,
-          goal: 2,
-          analysis: `${data.prevalentElEvents.length} caso(s) existente(s) de enfermedad laboral; prevalencia ${formatIndicator(data.prevalence)} con ${data.workers} trabajadores. Incluye casos diagnosticados en años anteriores que siguen activos.`,
+          workers: data.averageWorkers,
+          goal: 2000,
+          analysis: `${data.prevalentElEvents.length} caso(s) existente(s) de enfermedad laboral; prevalencia ${formatRatePer100k(data.prevalence)} trabajadores con promedio de ${data.averageWorkers} trabajadores. Incluye casos diagnosticados en años anteriores que siguen activos.`,
         },
       },
     ];
   }, [
+    data.averageWorkers,
     data.prevalentElEvents.length,
     data.prevalence,
-    data.workers,
     data.year,
   ]);
+
+  const liveRows = useMemo(
+    () =>
+      mergeLiveMatrixRows(savedRowsFromWorkspace(props.workspace), derivedRows, {
+        prefixes: ['el:'],
+        lockedKeys: ['period', 'cases', 'workers', 'result'],
+      }),
+    [derivedRows, props.workspace],
+  );
 
   const breakdown = useMemo(() => {
     const byYear = new Map<string, number>();
@@ -56,15 +68,15 @@ export function Standard334(props: StandardComponentProps) {
           key: year,
           label: `Año ${year}`,
           numerator: cases,
-          denominator: data.workers,
-          result: percentage(cases, data.workers),
+          denominator: data.averageWorkers,
+          result: ratePer100k(cases, data.averageWorkers),
           detail:
             cases === 1
               ? 'Un caso de enfermedad laboral activo.'
               : `${cases} casos de enfermedad laboral activos.`,
         })),
     };
-  }, [data.prevalentElEvents, data.workers]);
+  }, [data.averageWorkers, data.prevalentElEvents]);
 
   if (!template) return null;
 
@@ -72,8 +84,8 @@ export function Standard334(props: StandardComponentProps) {
     <IndicatorMeasurementPanel
       code="3.3.4"
       periodLabel={`del año ${data.year}`}
-      formula="PE = (número de casos existentes de EL / número de trabajadores) × 100"
-      legalBasis="Artículo 30 de la Resolución 0312 de 2019. La prevalencia cuenta todos los casos de enfermedad laboral que existen durante el periodo, incluidos los diagnosticados en años anteriores que continúan activos. Los casos se toman de las investigaciones EL de 3.2.2 y del seguimiento con la ARL."
+      formula="PE = (casos existentes de EL / promedio de trabajadores del periodo) × 100.000"
+      legalBasis="Artículo 30 de la Resolución 0312 de 2019. La prevalencia se expresa por cada 100.000 trabajadores y cuenta todos los casos de enfermedad laboral que existen durante el periodo, incluidos los diagnosticados en años anteriores que continúan activos. El denominador es el promedio de trabajadores del periodo; si no hay cuadro de turnos se usa el dato de la autoevaluación. Los casos se toman de las investigaciones EL de 3.2.2 y del seguimiento con la ARL."
       numeratorLabel="Casos existentes de EL"
       numeratorValue={data.prevalentElEvents.length}
       numeratorDetail={
@@ -81,26 +93,27 @@ export function Standard334(props: StandardComponentProps) {
           ? 'No hay casos de enfermedad laboral activos en el periodo.'
           : 'Casos diagnosticados en el periodo o en años anteriores que siguen activos.'
       }
-      denominatorLabel="Número de trabajadores"
-      denominatorValue={data.workers}
-      denominatorDetail={data.workerSourceLabel}
+      denominatorLabel="Promedio de trabajadores del periodo"
+      denominatorValue={data.averageWorkers}
+      denominatorDetail={data.averageWorkersSourceLabel}
       resultLabel="Prevalencia de enfermedad laboral"
       result={data.prevalence}
-      goal={2}
+      goal={2000}
+      isLoading={data.isLoading}
       sourceNote={
         <>
           Datos tomados de las investigaciones EL de{' '}
-          <Link to="/app/sst/cumplimiento/estandares/3.2.2?tab=registro">
+          <Link to="/app/sst?seccion=estandares&estandar=3.2.2&tab=registro">
             3.2.2
           </Link>{' '}
           y del seguimiento con la ARL. Si falta el número de trabajadores, se
           completa en la{' '}
-          <Link to="/app/sst/cumplimiento/autoevaluacion">autoevaluación</Link>.
+          <Link to="/app/sst?seccion=mapa">autoevaluación</Link>.
         </>
       }
       warnings={
         <>
-          {!data.isLoading && data.workers <= 0 && (
+          {!data.isLoading && data.averageWorkers <= 0 && (
             <Alert tone="warning">
               No hay número de trabajadores registrado. Completa la
               autoevaluación o carga el cuadro de turnos para calcular la
@@ -115,12 +128,12 @@ export function Standard334(props: StandardComponentProps) {
           {!data.isLoading && data.prevalentElEvents.length === 0 && (
             <Alert tone="info">
               No hay casos existentes de enfermedad laboral registrados. La
-              prevalencia es 0,00 %.
+              prevalencia es 0,00 por cada 100.000 trabajadores.
             </Alert>
           )}
         </>
       }
-      breakdown={data.workers > 0 ? breakdown : undefined}
+      breakdown={data.isLoading || data.averageWorkers <= 0 ? undefined : breakdown}
     >
       <IndicatorEventTable
         events={data.prevalentElEvents}
@@ -135,8 +148,8 @@ export function Standard334(props: StandardComponentProps) {
       {...props}
       template={template}
       headerContent={headerContent}
-      seedRows={seedRows}
-      seedLabel="los casos existentes de enfermedad laboral"
+      liveRows={liveRows}
+      showExamples={false}
     />
   );
 }

@@ -36,6 +36,11 @@ interface AutoStatsRow {
   evidence_1_1_2: number;
   evidence_2_1_1: number;
   evidence_3_1_5: number;
+  high_risk_active: number;
+  high_risk_with_measurements: number;
+  high_risk_with_pension: number;
+  high_risk_radiation: number;
+  high_risk_with_dosimetry: number;
 }
 
 function pct(covered: number, total: number): number {
@@ -286,8 +291,18 @@ export async function loadAutoEvidence(
              AND r.audience = 'standard'
         )::int AS responsibility_standard,
         (
-          SELECT count(*) FROM sst.standard_evidence e
-           WHERE e.tenant_id = $1 AND e.standard_code = '1.1.1' AND e.deleted_at IS NULL
+          SELECT count(*)
+            FROM sst.responsibility_assignments r
+            JOIN sst.sst_responsibles sr
+              ON sr.id = r.id AND sr.tenant_id = r.tenant_id
+           WHERE r.tenant_id = $1 AND r.audience = 'sst_responsible'
+             AND r.status = 'active' AND r.deleted_at IS NULL
+             AND r.evidence_path IS NOT NULL AND r.evidence_path <> ''
+             AND sr.license_number IS NOT NULL AND sr.license_number <> ''
+             AND sr.license_file_path IS NOT NULL AND sr.license_file_path <> ''
+             AND sr.license_expires_at >= current_date
+             AND sr.course_file_path IS NOT NULL AND sr.course_file_path <> ''
+             AND sr.course_expires_at >= current_date
         )::int AS evidence_1_1_1,
         (
           SELECT count(*) FROM sst.standard_evidence e
@@ -300,7 +315,44 @@ export async function loadAutoEvidence(
         (
           SELECT count(*) FROM sst.standard_evidence e
            WHERE e.tenant_id = $1 AND e.standard_code = '3.1.5' AND e.deleted_at IS NULL
-        )::int AS evidence_3_1_5`,
+        )::int AS evidence_3_1_5,
+        (
+          SELECT count(*) FROM sst.high_risk_workers w
+           WHERE w.tenant_id = $1 AND w.deleted_at IS NULL
+             AND w.status = 'active' AND w.end_date IS NULL
+        )::int AS high_risk_active,
+        (
+          SELECT count(*) FROM sst.high_risk_workers w
+           WHERE w.tenant_id = $1 AND w.deleted_at IS NULL
+             AND w.status = 'active' AND w.end_date IS NULL
+             AND EXISTS (
+               SELECT 1 FROM sst.special_measurements m
+                WHERE m.worker_id = w.id AND m.deleted_at IS NULL
+             )
+        )::int AS high_risk_with_measurements,
+        (
+          SELECT count(*) FROM sst.high_risk_workers w
+           WHERE w.tenant_id = $1 AND w.deleted_at IS NULL
+             AND w.status = 'active' AND w.end_date IS NULL
+             AND w.pension_scheme IN ('Pensión especial', 'Régimen general')
+        )::int AS high_risk_with_pension,
+        (
+          SELECT count(*) FROM sst.high_risk_workers w
+           WHERE w.tenant_id = $1 AND w.deleted_at IS NULL
+             AND w.status = 'active' AND w.end_date IS NULL
+             AND w.critical_activity_code = 'IONIZING_RADIATION'
+        )::int AS high_risk_radiation,
+        (
+          SELECT count(*) FROM sst.high_risk_workers w
+           WHERE w.tenant_id = $1 AND w.deleted_at IS NULL
+             AND w.status = 'active' AND w.end_date IS NULL
+             AND w.critical_activity_code = 'IONIZING_RADIATION'
+             AND EXISTS (
+               SELECT 1 FROM sst.dosimetry_records d
+                WHERE d.tenant_id = $1 AND d.employee_id = w.employee_id
+                  AND d.year = $2 AND d.deleted_at IS NULL
+             )
+        )::int AS high_risk_with_dosimetry`,
     [tenantId, year],
   );
 
@@ -328,6 +380,11 @@ export async function loadAutoEvidence(
     evidence_1_1_2: 0,
     evidence_2_1_1: 0,
     evidence_3_1_5: 0,
+    high_risk_active: 0,
+    high_risk_with_measurements: 0,
+    high_risk_with_pension: 0,
+    high_risk_radiation: 0,
+    high_risk_with_dosimetry: 0,
   };
 
   const results = new Map<string, AutoResult>();
@@ -678,8 +735,8 @@ export async function loadAutoEvidence(
       row.responsibility_sst === 0
         ? 'No hay un responsable SST asignado. Regístralo en SST → Estándares y responsables.'
         : row.evidence_1_1_1 > 0
-          ? 'Responsable SST asignado y acto de designación firmado cargado.'
-          : 'Responsable SST asignado. Falta cargar el acto de designación firmado.',
+          ? 'Responsable SST asignado con acto de designación, licencia y curso de 50 horas vigentes.'
+          : 'Responsable SST asignado. Faltan soportes vigentes del acto, la licencia o el curso de 50 horas.',
     metrics: {
       assignments: row.responsibility_sst,
       signed_evidence: row.evidence_1_1_1,
@@ -712,6 +769,34 @@ export async function loadAutoEvidence(
       all_workers: row.responsibility_all_workers,
       standards: row.responsibility_standard,
       signed_evidence: row.evidence_1_1_2,
+    },
+  });
+
+  const highRiskActive = row.high_risk_active ?? 0;
+  const highRiskComplete =
+    highRiskActive > 0 &&
+    row.high_risk_with_measurements >= highRiskActive &&
+    row.high_risk_with_pension > 0 &&
+    row.high_risk_with_dosimetry >= row.high_risk_radiation;
+  results.set('high_risk_workers', {
+    status:
+      highRiskActive === 0
+        ? 'non_compliant'
+        : highRiskComplete
+          ? 'compliant'
+          : 'partial',
+    summary:
+      highRiskActive === 0
+        ? 'No hay trabajadores de alto riesgo registrados en el estándar 1.1.5.'
+        : highRiskComplete
+          ? `${highRiskActive} trabajador(es) de alto riesgo con mediciones, pensión y dosimetría vigente.`
+          : `${highRiskActive} trabajador(es) de alto riesgo; ${row.high_risk_with_measurements} con mediciones, ${row.high_risk_with_pension} con pensión y ${row.high_risk_with_dosimetry}/${row.high_risk_radiation} con dosimetría del año.`,
+    metrics: {
+      active: highRiskActive,
+      with_measurements: row.high_risk_with_measurements,
+      with_pension: row.high_risk_with_pension,
+      radiation: row.high_risk_radiation,
+      with_dosimetry: row.high_risk_with_dosimetry,
     },
   });
 

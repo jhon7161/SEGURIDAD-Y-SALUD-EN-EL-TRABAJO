@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { SociodemographicForm } from './SociodemographicForm';
 import { SociodemographicFieldsDialog } from './SociodemographicFieldsDialog';
 import {
@@ -159,17 +159,17 @@ export function TenantSociodemographicPage() {
           <span className="module-chip">Talento humano · Caracterización</span>
           <h2>Perfil sociodemográfico y tallas</h2>
           <p>
-            Caracteriza a los colaboradores, consulta indicadores y obtén la
-            lista de dotación con colaborador, talla, cargo y sexo. Los campos
-            son configurables para cada empresa.
+            Caracteriza a los colaboradores y consulta los indicadores del
+            perfil. Las tallas se diligencian aquí; la lista operativa de
+            dotación está en EPP. Los campos son configurables para cada empresa.
           </p>
         </div>
         <div className="row-actions">
           <Link
-            to="/app/tallas"
+            to="/app/sst?seccion=ciclo"
             className="button button--ghost button--small"
           >
-            Lista de tallas
+            Volver al Ciclo SG-SST
           </Link>
           <button
             type="button"
@@ -442,7 +442,7 @@ export function TenantSociodemographicPage() {
                         {canEdit ? 'Editar perfil' : 'Ver perfil'}
                       </button>
                       <Link
-                        to={`/app/estabilidad-laboral?employee_id=${item.employee_id}`}
+                        to={`/app/colaboradores?seccion=estabilidad&employee_id=${item.employee_id}`}
                         className="button button--ghost button--small"
                       >
                         Estabilidad
@@ -456,7 +456,7 @@ export function TenantSociodemographicPage() {
         </div>
       </div>
 
-      <Modal
+      <FullScreenView
         open={Boolean(editing)}
         title="Perfil sociodemográfico"
         eyebrow={editing?.employee_name}
@@ -476,7 +476,7 @@ export function TenantSociodemographicPage() {
             onError={setError}
           />
         )}
-      </Modal>
+      </FullScreenView>
 
       <SociodemographicFieldsDialog
         open={fieldsOpen}

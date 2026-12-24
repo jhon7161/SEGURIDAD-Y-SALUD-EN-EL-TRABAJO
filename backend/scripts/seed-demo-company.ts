@@ -67,13 +67,6 @@ function dateOffset(days) {
   return d.toISOString().slice(0, 10);
 }
 
-function isoDateYearsAgo(years, monthOffset = 0) {
-  const d = new Date();
-  d.setUTCFullYear(d.getUTCFullYear() - years);
-  d.setUTCMonth(d.getUTCMonth() + monthOffset);
-  return d.toISOString().slice(0, 10);
-}
-
 async function uploadPlaceholder(bucket, filePath, contentType = 'application/pdf') {
   const content =
     contentType === 'image/png'
@@ -225,7 +218,7 @@ async function main() {
   const { createJobProfile } = await import('../src/modules/tenant/job-profiles/service.js');
   const { createArea, createPosition, upsertPlantNeed } = await import('../src/modules/th/organization/service.js');
   const { createEmployee, terminateEmployee, createEmployeeAccount, registerEmployeeDocument } = await import('../src/modules/tenant/employees/service.js');
-  const { createTenantUser, listTenantUsers } = await import('../src/modules/tenant/users/service.js');
+  const { createTenantUser } = await import('../src/modules/tenant/users/service.js');
   const { listRoles, createRole } = await import('../src/modules/tenant/roles/service.js');
   const { createExam, createRecommendation } = await import('../src/modules/tenant/emo/service.js');
   const { updateHygieneConfig, getHygieneConfig, upsertCharacterization, createAreaEvidence, createMeasurement, createDosimetry, listAlerts, acknowledgeAlert, closeAlert } = await import('../src/modules/tenant/hygiene/service.js');
@@ -599,7 +592,7 @@ async function main() {
   ];
   for (const [index, employee] of employees.entries()) {
     if (employee.status === 'inactive') continue;
-    for (const [docIndex, [type, title, file]] of mandatoryDocs.entries()) {
+    for (const [type, title, file] of mandatoryDocs) {
       let expiresAt = dateOffset(365 + index * 3);
       if (index === 18 && type === 'eps') expiresAt = dateOffset(-3);
       if (index === 11 && type === 'arl') expiresAt = dateOffset(12);
@@ -1109,7 +1102,6 @@ async function main() {
   }
 
   log('EPP', 'Creando catálogo, inventario, matriz, seriales y compras');
-  let eppOverview = await listEppOverview(pool, eppActor);
   const extraEpp = [
     {
       code: 'EPP-CARETA',
@@ -1175,7 +1167,7 @@ async function main() {
   for (const item of extraEpp) {
     await safe(`catálogo ${item.code}`, () => createEppCatalogItem(pool, eppActor, item));
   }
-  eppOverview = await listEppOverview(pool, eppActor);
+  const eppOverview = await listEppOverview(pool, eppActor);
   const eppByCode = new Map(eppOverview.catalog.map((item) => [item.code, item]));
   const inventoryPlan = [
     ['EPP-CASCO', 15, 8, 0, 25],
@@ -1250,7 +1242,7 @@ async function main() {
     ['EPP-DIELECTRICO', 2, 'DIEL-DEMO-002', dateOffset(300), dateOffset(20), 'operativo'],
   ];
   const specialItems = [];
-  for (const [code, siteIndex, serial, expiration, inspection, state] of specialPlans) {
+  for (const [code, siteIndex, serial, expiration, _inspection, state] of specialPlans) {
     const epp = eppByCode.get(code);
     if (!epp) continue;
     const item = await safe(`serial ${serial}`, () =>
@@ -1367,6 +1359,7 @@ async function main() {
     await safe(`entrega ${employee.email}`, () =>
       createEppDelivery(pool, eppActor, {
         idempotency_key: `demo-${employee.id}-${Date.now()}`,
+        delivery_reason: 'dotacion',
         employee_id: employee.id,
         site_id: sites[employee.siteIndex].id,
         area_id: areas[employee.areaIndex].id,
@@ -1936,6 +1929,26 @@ main()
     const demo = globalThis.__demo;
     if (demo?.superuser) await demo.superuser.end();
     if (demo?.pool) await demo.pool.end();
+    if (!process.env.SKIP_DEMO_INDICATORS) {
+      const { spawnSync } = await import('node:child_process');
+      const indicators = spawnSync(
+        process.execPath,
+        [
+          path.join(backendRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs'),
+          path.join(backendRoot, 'scripts', 'apply-demo-indicators.ts'),
+        ],
+        {
+          cwd: backendRoot,
+          stdio: 'inherit',
+          env: process.env,
+        },
+      );
+      if (indicators.status !== 0) {
+        console.warn(
+          '  ! No se pudieron aplicar los datos demo de indicadores. Ejecuta: npx tsx scripts/apply-demo-indicators.ts',
+        );
+      }
+    }
     console.log('\nListo. Empresa demo creada.');
     console.log(`  Portal:  http://localhost:5173/empresa/${DEMO.slug}/login`);
     console.log(`  Admin:   ${DEMO.email}`);

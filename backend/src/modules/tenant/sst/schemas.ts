@@ -36,3 +36,21 @@ export const updateSelfAssessmentItemSchema = z.object({
 export type UpdateSelfAssessmentItemInput = z.infer<
   typeof updateSelfAssessmentItemSchema
 >;
+
+const populationCountSchema = z.coerce
+  .number()
+  .int()
+  .min(0)
+  .max(1000000);
+
+export const updateSelfAssessmentPopulationSchema = z.object({
+  independent_worker_count: populationCountSchema,
+  cooperative_worker_count: populationCountSchema,
+  student_worker_count: populationCountSchema,
+  mission_worker_count: populationCountSchema,
+  contractor_worker_count: populationCountSchema,
+});
+
+export type UpdateSelfAssessmentPopulationInput = z.infer<
+  typeof updateSelfAssessmentPopulationSchema
+>;

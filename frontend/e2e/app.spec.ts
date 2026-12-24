@@ -31,7 +31,7 @@ test('muestra el cuadro de turnos y la programación mensual', async ({
     page.getByRole('heading', { name: 'Secuencias de rotación' }),
   ).toBeVisible();
   await page
-    .locator('.modal')
+    .locator('.full-screen-view')
     .last()
     .getByRole('button', { name: 'Cancelar' })
     .click();
@@ -41,13 +41,13 @@ test('muestra el cuadro de turnos y la programación mensual', async ({
   });
   await expect(
     page
-      .locator('.modal')
+      .locator('.full-screen-view')
       .last()
       .getByRole('columnheader', { name: 'Horario' }),
   ).toBeVisible();
   await expect(
     page
-      .locator('.modal')
+      .locator('.full-screen-view')
       .last()
       .getByRole('columnheader', { name: '% recargo' }),
   ).toBeVisible();
@@ -55,16 +55,16 @@ test('muestra el cuadro de turnos y la programación mensual', async ({
     page.getByRole('button', { name: /Aceptar liquidación del mes/ }),
   ).toBeVisible();
   await page
-    .locator('.modal')
+    .locator('.full-screen-view')
     .last()
-    .getByRole('button', { name: 'Cerrar', exact: true })
+    .getByRole('button', { name: 'Volver', exact: true })
     .last()
     .click();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
 test('muestra el historial mensual del equipo', async ({ page }) => {
-  await page.goto('/app/equipo/historial');
+  await page.goto('/app/colaboradores?seccion=historial');
   await expect(
     page.getByRole('heading', { name: 'Historial del equipo' }),
   ).toBeVisible({ timeout: 15_000 });
@@ -83,7 +83,7 @@ test('filtra incapacidades y licencias por mes en novedades', async ({
   await page.goto('/app/novedades');
   await expect(
     page.getByRole('heading', {
-      name: 'Incapacidades, licencias y permisos',
+      name: 'Incapacidades, licencias, casos SOAT y calamidad',
     }),
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel('Filtrar por mes')).not.toHaveValue('');
@@ -98,7 +98,7 @@ test('el perfil del colaborador muestra contrato y salario', async ({
   page,
 }) => {
   await page.goto('/app/colaboradores');
-  await page.getByRole('button', { name: 'Perfil' }).first().click();
+  await page.locator('.data-table--employees').getByRole('button', { name: 'Perfil', exact: true }).first().click();
   await expect(
     page.getByRole('heading', { name: 'Contratos y salario' }),
   ).toBeVisible({ timeout: 15_000 });
@@ -115,7 +115,7 @@ test('muestra la nómina mensual y el detalle del periodo', async ({ page }) => 
   await expect(
     page.getByRole('heading', { name: 'Periodos de nómina' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Abrir' }).first().click();
+  await page.getByRole('button', { name: 'Abrir', exact: true }).first().click();
   await expect(
     page.getByRole('button', { name: 'Ver líneas' }).first(),
   ).toBeVisible({ timeout: 15_000 });
@@ -127,7 +127,7 @@ test('muestra la nómina mensual y el detalle del periodo', async ({ page }) => 
 });
 
 test('muestra la actividad económica y el perfil SST', async ({ page }) => {
-  await page.goto('/app/sst/direccion/actividad-economica');
+  await page.goto('/app/sst/direccion?seccion=actividad-economica');
   await expect(
     page.getByRole('heading', {
       name: 'Actividad económica y adaptación SST',
@@ -138,10 +138,12 @@ test('muestra la actividad económica y el perfil SST', async ({ page }) => {
   await expect(page.locator('.alert--error')).toHaveCount(0);
   await page.getByRole('button', { name: 'Configurar' }).first().click();
   await expect(
-    page.getByRole('dialog').getByRole('heading', { name: 'Configurar sede' }),
+    page
+      .locator('.full-screen-view')
+      .getByRole('heading', { name: 'Configurar sede' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await expect(page.locator('.full-screen-view')).toHaveCount(0);
   await page
     .getByPlaceholder('Ej.: 8610, hospital, construcción')
     .fill('8610');
@@ -153,7 +155,7 @@ test('muestra la actividad económica y el perfil SST', async ({ page }) => {
 test('guarda la actividad principal desde el buscador CIIU', async ({
   page,
 }) => {
-  await page.goto('/app/sst/direccion/actividad-economica');
+  await page.goto('/app/sst/direccion?seccion=actividad-economica');
   await expect(
     page.getByRole('heading', {
       name: 'Actividad económica y adaptación SST',
@@ -172,6 +174,116 @@ test('guarda la actividad principal desde el buscador CIIU', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('carga las actividades críticas del perfil sin ampliar el set legal', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/direccion?seccion=actividad-economica');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Actividad económica y adaptación SST',
+    }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/Set legal aplicable:/)).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Cargar el plan sugerido del perfil',
+    }),
+  ).toBeVisible();
+  const applyButton = page.getByRole('button', {
+    name: 'Cargar actividades críticas',
+  });
+  await expect(applyButton).toBeVisible();
+  await applyButton.click();
+  await expect(page.locator('.alert--success').first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+  await expect(
+    page.getByText(/No se cargan automáticamente para no convertir/),
+  ).toHaveCount(0);
+});
+
+test('lleva al contrato ARL de la empresa en 1.1.4', async ({ page }) => {
+  await page.goto('/app/sst/direccion?seccion=actividad-economica');
+  await expect(
+    page.getByRole('heading', { name: 'Contrato ARL de la empresa' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('link', { name: 'Gestionar contrato ARL' }).click();
+  await expect(page).toHaveURL(/estandar=1\.1\.4/);
+  await expect(
+    page.getByRole('heading', { name: 'ARL de la empresa' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('muestra las sedes de la empresa en el mapa PHVA', async ({ page }) => {
+  await page.goto('/app/sst?seccion=mapa');
+  await expect(
+    page.getByRole('heading', {
+      name: /Los 60 estándares por ciclo PHVA|Estándares aplicables por ciclo PHVA/,
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.sst-sites-strip')).toBeVisible();
+  await expect(page.locator('.sst-site-card').first()).toBeVisible();
+  await expect(
+    page.getByText(/El cumplimiento legal se consolida por empresa/),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('muestra Mi día SST con pendientes y acciones abiertas', async ({
+  page,
+}) => {
+  await page.goto('/app/sst?seccion=mapa');
+  await expect(page.getByText('Mi día SST')).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.locator('.sst-my-day__card')).toHaveCount(3);
+  await expect(page.getByText('Estándares vencidos')).toBeVisible();
+  await expect(page.getByText('Acciones abiertas')).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('abre el SG-SST operativo de una sede', async ({ page }) => {
+  await page.goto('/app/sst?seccion=mapa');
+  await page
+    .locator('.sst-site-card')
+    .filter({ hasText: 'Sede Administrativa' })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: /SG-SST de Sede Administrativa/ }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Actividades críticas').first()).toBeVisible();
+  await expect(page.getByText('Acciones abiertas').first()).toBeVisible();
+  await expect(page.getByText('Casos por áreas').first()).toBeVisible();
+  await expect(page.getByText('Equipos e inspecciones').first()).toBeVisible();
+  await expect(page.getByText('EMO de la sede').first()).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Ver casos' }).first().click();
+  await expect(page).toHaveURL(/\/app\/sst\/comunicacion\?site=/);
+  await expect(
+    page.getByRole('heading', { name: 'Casos por áreas' }).first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.locator('.sst-cases-toolbar').getByLabel('Sede'),
+  ).not.toHaveValue('');
+});
+
+test('el dashboard de sede abre EMO filtrado por sede', async ({ page }) => {
+  await page.goto('/app/sst?seccion=mapa');
+  await page
+    .locator('.sst-site-card')
+    .filter({ hasText: 'Sede Administrativa' })
+    .click();
+  await page.getByRole('link', { name: 'Abrir EMO' }).click();
+  await expect(page).toHaveURL(/\/app\/sst\/salud\?seccion=emo&site=/);
+  await expect(
+    page.getByRole('heading', { name: 'Exámenes Médicos Ocupacionales' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('muestra el módulo jurídico y los contratos', async ({ page }) => {
   await page.goto('/app/juridica');
   await expect(
@@ -181,19 +293,20 @@ test('muestra el módulo jurídico y los contratos', async ({ page }) => {
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('actualiza las notificaciones manualmente', async ({ page }) => {
+test('actualiza las notificaciones automáticamente al abrir el panel', async ({
+  page,
+}) => {
   await page.goto('/app');
-  await page.getByRole('button', { name: 'Notificaciones' }).click();
-  const refresh = page.getByRole('button', {
-    name: 'Actualizar',
-    exact: true,
-  });
-  await expect(refresh).toBeVisible();
   const response = page.waitForResponse(
     (res) =>
       res.url().includes('/v1/tenant/notifications') && res.status() === 200,
   );
-  await refresh.click();
+  await page.getByRole('button', { name: 'Notificaciones' }).click();
+  const panel = page.locator('#notifications-list');
+  await expect(panel).toBeVisible();
+  await expect(
+    panel.getByRole('button', { name: 'Actualizar', exact: true }),
+  ).toHaveCount(0);
   await response;
 });
 
@@ -276,7 +389,7 @@ test('el contrato indefinido no solicita fecha de terminación', async ({
 }) => {
   await page.goto('/app/juridica');
   await page.getByRole('button', { name: 'Nuevo contrato' }).click();
-  const modal = page.locator('.modal').last();
+  const modal = page.locator('.full-screen-view').last();
   await expect(
     modal.getByRole('heading', { name: 'Nuevo contrato' }),
   ).toBeVisible({ timeout: 15_000 });
@@ -291,7 +404,7 @@ test('el contrato indefinido no solicita fecha de terminación', async ({
 });
 
 test('muestra los indicadores mensuales de TH', async ({ page }) => {
-  await page.goto('/app/reclutamiento/metricas');
+  await page.goto('/app/reclutamiento?seccion=metricas');
   await expect(
     page.getByRole('heading', { name: 'Indicadores del mes' }),
   ).toBeVisible({ timeout: 15_000 });
@@ -310,7 +423,7 @@ test('vencimientos permite delegar el documento por área', async ({
     page.getByRole('heading', { name: 'Documentos y cronómetros' }),
   ).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Subir documento' }).first().click();
-  const modal = page.locator('.modal').last();
+  const modal = page.locator('.full-screen-view').last();
   await expect(
     modal.getByRole('heading', { name: 'Actualizar documento' }),
   ).toBeVisible();
@@ -364,11 +477,11 @@ const accessiblePages = [
   { path: '/app/turnos', name: 'turnos' },
   { path: '/app/juridica', name: 'jurídica' },
   { path: '/app/sst/emergencias', name: 'emergencias' },
-  { path: '/app/sst/direccion/actividad-economica', name: 'actividad económica' },
+  { path: '/app/sst/direccion?seccion=actividad-economica', name: 'actividad económica' },
 ];
 
 test('los filtros de EMO cambian la lista de exámenes', async ({ page }) => {
-  await page.goto('/app/sst/salud/emo');
+  await page.goto('/app/sst/salud?seccion=emo');
   await expect(
     page.getByRole('heading', { name: 'Exámenes Médicos Ocupacionales' }),
   ).toBeVisible({ timeout: 20_000 });

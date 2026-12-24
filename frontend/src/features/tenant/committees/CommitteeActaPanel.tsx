@@ -59,7 +59,11 @@ export function CommitteeActaPanel({
       await uploadFileToSignedUrl(upload, file);
       await uploadAct({
         id: committee.id,
-        body: { file_path: upload.path, file_name: file.name },
+        body: {
+          file_path: upload.path,
+          file_name: file.name,
+          act_id: act.id,
+        },
       }).unwrap();
     } catch (err) {
       setError(queryErrorMessage(err));
@@ -70,13 +74,18 @@ export function CommitteeActaPanel({
   }
 
   const isVotingAct = act.act_type === 'votacion';
+  const isMeetingAct = act.act_type === 'reunion';
 
   return (
-    <section className="committee-acta">
+    <section className="committee-acta" id={`committee-act-${act.id}`}>
       <div className="committee-section-heading">
         <div>
           <span className="eyebrow">
-            {isVotingAct ? 'Acta de escrutinio' : 'Acta de conformación'}
+            {isVotingAct
+              ? 'Acta de escrutinio'
+              : isMeetingAct
+                ? 'Acta de reunión'
+                : 'Acta de conformación'}
           </span>
           <h3>{act.act_number}</h3>
           <p>
@@ -125,9 +134,9 @@ export function CommitteeActaPanel({
               disabled={uploading}
             />
             <small className="committee-help">
-              El acta y el escrutinio ya quedaron generados y guardados
-              automáticamente. La carga del PDF firmado es opcional y no reemplaza
-              el conteo digital.
+              {isMeetingAct
+                ? 'El acta de la reunión ya quedó generada y guardada automáticamente. La carga del PDF firmado es opcional.'
+                : 'El acta y el escrutinio ya quedaron generados y guardados automáticamente. La carga del PDF firmado es opcional y no reemplaza el conteo digital.'}
             </small>
           </label>
           {uploading && <span className="committee-help">Cargando acta…</span>}

@@ -55,7 +55,7 @@ export function Standard414(props: StandardComponentProps) {
           },
         };
       });
-  }, [limits?.labels, loadingLimits, measurements?.items]);
+  }, [limits?.labels, loadingLimits, measurements]);
 
   if (!template) return null;
 
@@ -65,7 +65,7 @@ export function Standard414(props: StandardComponentProps) {
         Las mediciones ambientales, químicas, físicas y biológicas se toman de
         los registros de Higiene ocupacional. Revisa, completa el proveedor y
         guarda; no necesitas crear la matriz desde cero.{' '}
-        <Link to="/app/sst/riesgos/higiene">Abrir Higiene ocupacional</Link>.
+        <Link to="/app/sst/riesgos?seccion=higiene">Abrir Higiene ocupacional</Link>.
       </Alert>
       <p className="table-secondary">
         {measurements?.items.length ?? 0} medición(es) registrada(s) en el año

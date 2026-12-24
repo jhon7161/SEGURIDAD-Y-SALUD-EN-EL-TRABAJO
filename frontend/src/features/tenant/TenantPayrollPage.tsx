@@ -54,14 +54,18 @@ function monthLabel(year: number, month: number): string {
   }).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
+const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_MONTH = new Date().getMonth() + 1;
+const EMPTY_LIST: never[] = [];
+
 export function TenantPayrollPage() {
   const context = useAppSelector((state) => state.auth.context);
   const permissions = context?.permissions ?? [];
   const canManage = permissions.includes('nm.payroll.manage');
   const canApprove = permissions.includes('nm.payroll.approve');
   const canClose = permissions.includes('nm.payroll.close');
-  const currentYear = new Date().getFullYear();
-  const currentMonth = new Date().getMonth() + 1;
+  const currentYear = CURRENT_YEAR;
+  const currentMonth = CURRENT_MONTH;
 
   const [year, setYear] = useState(currentYear);
   const [newMonth, setNewMonth] = useState(currentMonth);
@@ -77,12 +81,24 @@ export function TenantPayrollPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const periodsQuery = useGetPayrollPeriodsQuery({ year });
-  const settingsQuery = useGetPayrollSettingsQuery({ year });
+  const periodsQuery = useGetPayrollPeriodsQuery(
+    { year },
+    {
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+      pollingInterval: 5 * 60 * 1000,
+    },
+  );
+  const settingsQuery = useGetPayrollSettingsQuery(
+    { year },
+    { refetchOnFocus: true, refetchOnReconnect: true },
+  );
   const conceptsQuery = useGetPayrollConceptsQuery({});
   const employeesQuery = useGetEmployeesQuery({});
   const periodQuery = useGetPayrollPeriodQuery(selectedPeriodId, {
     skip: !selectedPeriodId,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
   });
   const itemQuery = useGetPayrollItemQuery(selectedItemId, {
     skip: !selectedItemId,
@@ -100,7 +116,7 @@ export function TenantPayrollPage() {
   const [addAdjustment, { isLoading: addingAdjustment }] =
     useAddPayrollAdjustmentMutation();
 
-  const periods = periodsQuery.data?.items ?? [];
+  const periods = periodsQuery.data?.items ?? EMPTY_LIST;
   const detail = periodQuery.data;
   const settings = settingsQuery.data?.settings;
   const concepts = conceptsQuery.data?.items ?? [];
@@ -220,11 +236,6 @@ export function TenantPayrollPage() {
     }
   }
 
-  async function refresh() {
-    await periodsQuery.refetch();
-    if (selectedPeriodId) await periodQuery.refetch();
-  }
-
   return (
     <>
       <div className="page-heading">
@@ -275,13 +286,6 @@ export function TenantPayrollPage() {
                 aria-label="Año de nómina"
               />
             </label>
-            <button
-              type="button"
-              className="button button--ghost button--small"
-              onClick={() => void refresh()}
-            >
-              Actualizar
-            </button>
           </div>
         </div>
 

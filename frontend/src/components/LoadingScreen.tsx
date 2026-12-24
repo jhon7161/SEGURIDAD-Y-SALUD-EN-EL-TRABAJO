@@ -9,3 +9,12 @@ export function LoadingScreen() {
     </div>
   );
 }
+
+export function PageLoading() {
+  return (
+    <div className="page-loading" role="status" aria-live="polite">
+      <span className="spinner" aria-hidden="true" />
+      <p>Cargando página…</p>
+    </div>
+  );
+}

@@ -126,7 +126,7 @@ export const FACTOR_LIMITS: Record<HygieneFactor, FactorLimit> = {
     manual: true,
     requires_agent: true,
     reference:
-      'Resolución 2346 de 2007 / GTC 45 / método aplicable: OCRA, REBA, RULA o NIOSH',
+      'Resolución 1843 de 2025 / GTC 45 / método aplicable: OCRA, REBA, RULA o NIOSH',
     protocol_warning:
       'Implementar pausas activas, revisar el diseño del puesto y programar evaluación ergonómica.',
     protocol_critical:
@@ -141,7 +141,7 @@ export const FACTOR_LIMITS: Record<HygieneFactor, FactorLimit> = {
     manual: true,
     requires_agent: true,
     reference:
-      'Resolución 2346 de 2007 / manual de bioseguridad / límite específico del agente',
+      'Resolución 1843 de 2025 / manual de bioseguridad / límite específico del agente',
     protocol_warning:
       'Revisar bioseguridad, ventilación y elementos de protección biológica.',
     protocol_critical:

@@ -14,30 +14,6 @@ export function mapPostgresError(error: unknown): AppError {
   const pgError = error as PgErrorLike;
   const message = pgError.message ?? '';
 
-  if (message.includes('invitation_expired')) {
-    return new AppError('invitation_expired', 'La invitación expiró', 410);
-  }
-
-  if (message.includes('invitation_email_mismatch')) {
-    return new AppError(
-      'invitation_invalid',
-      'La invitación pertenece a otro correo. Cierra sesión e ingresa con la cuenta invitada.',
-      400,
-    );
-  }
-
-  if (
-    message.includes('invalid_invitation') ||
-    message.includes('invitation_revoked') ||
-    message.includes('invalid_invitation_role')
-  ) {
-    return new AppError(
-      'invitation_invalid',
-      'La invitación no es válida para este usuario',
-      400,
-    );
-  }
-
   if (message.includes('email_already_member')) {
     return new AppError(
       'conflict',
@@ -70,12 +46,6 @@ export function mapPostgresError(error: unknown): AppError {
         return new AppError(
           'conflict',
           'La empresa ya tiene una sede principal',
-          409,
-        );
-      case 'uq_invitations_pending':
-        return new AppError(
-          'conflict',
-          'Ya existe una invitación pendiente para ese correo',
           409,
         );
       case 'subscriptions_tenant_id_key':

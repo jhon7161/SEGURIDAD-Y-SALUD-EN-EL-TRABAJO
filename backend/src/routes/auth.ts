@@ -54,6 +54,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
         tenant_wide: fresh?.tenant_wide ?? claims.tenant_wide ?? false,
         employee_id: fresh?.employee_id ?? claims.employee_id ?? null,
         can_review_requests: fresh?.can_review_requests ?? false,
+        enabled_features: fresh?.enabled_features ?? [],
         billing_status: claims.billing_status ?? null,
         read_only: claims.read_only ?? false,
         platform_admin: dbPlatformAdmin,

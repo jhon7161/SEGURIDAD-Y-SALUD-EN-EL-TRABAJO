@@ -61,6 +61,7 @@ const tenantListRow = {
   billing_status: 'trialing',
   contracted_users: 5,
   site_count: 1,
+  pesv_enabled: false,
 };
 
 const tenantDetailRow = {
@@ -126,7 +127,7 @@ const updatedSubscriptionRow = {
 let duplicateTenant = false;
 let activeEmployees = 1;
 
-const fakeHandler: FakeQueryHandler = (sql) => {
+const fakeHandler: FakeQueryHandler = (sql, params) => {
   if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
     return ok();
   }
@@ -241,6 +242,28 @@ const fakeHandler: FakeQueryHandler = (sql) => {
 
   if (sql.includes('FROM app.license_usage')) {
     return ok([{ ...licenseUsageRow, active_employees: activeEmployees }]);
+  }
+
+  if (sql.includes('SELECT 1 FROM core.tenants')) {
+    return ok([{ '?column?': 1 }]);
+  }
+
+  if (sql.includes('INSERT INTO core.tenant_features')) {
+    if (sql.includes('RETURNING feature_code')) {
+      const enabled = Boolean(params?.[2]);
+      return ok([
+        {
+          feature_code: String(params?.[1] ?? 'pesv'),
+          enabled,
+          enabled_at: enabled ? new Date('2026-12-23T12:00:00.000Z') : null,
+        },
+      ]);
+    }
+    return ok();
+  }
+
+  if (sql.includes('FROM core.tenant_features')) {
+    return ok([]);
   }
 
   throw new Error(`SQL inesperado en la prueba: ${sql}`);
@@ -416,12 +439,50 @@ describe('platform tenants', () => {
           plan_code: 'basic',
           billing_status: 'trialing',
           site_count: 1,
+          pesv_enabled: false,
         },
       ],
       total: 1,
       page: 1,
       page_size: 10,
     });
+  });
+
+  it('expone y actualiza el feature PESV por empresa', async () => {
+    const token = await signToken({
+      sub: PLATFORM_ID,
+      platform_admin: true,
+    });
+
+    const listResponse = await app.inject({
+      method: 'GET',
+      url: `/v1/platform/tenants/${TENANT_ID}/features`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(listResponse.statusCode).toBe(200);
+    expect(listResponse.json()).toMatchObject({
+      items: [{ feature_code: 'pesv', enabled: false, enabled_at: null }],
+    });
+
+    const updateResponse = await app.inject({
+      method: 'PUT',
+      url: `/v1/platform/tenants/${TENANT_ID}/features/pesv`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { enabled: true },
+    });
+    expect(updateResponse.statusCode).toBe(200);
+    expect(updateResponse.json()).toMatchObject({
+      feature_code: 'pesv',
+      enabled: true,
+    });
+
+    const badResponse = await app.inject({
+      method: 'PUT',
+      url: `/v1/platform/tenants/${TENANT_ID}/features/otro`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { enabled: true },
+    });
+    expect(badResponse.statusCode).toBe(400);
   });
 
   it('devuelve el detalle de una empresa con sedes y uso de licencias', async () => {

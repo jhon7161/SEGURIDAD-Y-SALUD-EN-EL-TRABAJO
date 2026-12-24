@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { queryErrorMessage } from '../../lib/api';
 import {
   useCreateUploadUrlMutation,
@@ -175,7 +175,7 @@ export function HireCandidateDialog({
   const busy = hiring || uploading;
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Contratar candidato seleccionado"
       eyebrow="Jurídica · Contratación"
@@ -351,6 +351,6 @@ export function HireCandidateDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </FullScreenView>
   );
 }

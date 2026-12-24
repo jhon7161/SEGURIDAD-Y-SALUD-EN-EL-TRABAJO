@@ -325,6 +325,33 @@ describeDb('integración HTTP: actividad económica SST', () => {
         (hazard: { code: string }) => hazard.code === 'PSI-01',
       ),
     ).toBe(true);
+
+    const critical = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/sst/critical-activities',
+      201,
+      {
+        token: otherToken,
+        body: { activity_code: 'ERGONOMIC' },
+      },
+    );
+    expect(critical.body.set_preserved).toBe(true);
+    const afterCritical = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/sst/economic-activity',
+      200,
+      { token: otherToken },
+    );
+    expect(afterCritical.body.standard_set.count).toBe(7);
+    await expectStatus(
+      h,
+      'DELETE',
+      `/v1/tenant/sst/critical-activities/${critical.body.id}`,
+      200,
+      { token: otherToken },
+    );
   });
 });
 

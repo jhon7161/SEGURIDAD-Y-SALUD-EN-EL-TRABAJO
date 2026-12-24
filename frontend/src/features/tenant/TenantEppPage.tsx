@@ -1,9 +1,13 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
+import { EppReturnsPanel } from './EppReturnsPanel';
+import { TenantEppDeliveryPage } from './TenantEppDeliveryPage';
+import { EmployeeSizesList } from './EmployeeSizesList';
+import { eppDeliveryReasonLabel } from './eppDeliveryReasons';
 import { OpenFileButton } from './OpenFileButton';
 import {
   useAdjustEppInventoryMutation,
@@ -12,17 +16,20 @@ import {
   useCreateEppSpecialItemMutation,
   useCreatePurchaseRequestMutation,
   useCreateUploadUrlMutation,
+  useGetEppDeliveriesQuery,
   useGetEppOverviewQuery,
   useGetEppSpecialHistoryQuery,
   useGetAreasQuery,
   useGetPositionsQuery,
   useGetRiskMatrixQuery,
   useGetTenantSitesQuery,
+  useSetEppCatalogReturnableMutation,
   useUpdateEppSpecialItemMutation,
   useUpdatePurchaseStatusMutation,
   useUpsertEppBudgetMutation,
   useUpsertEppMatrixMutation,
   type EppCategory,
+  type EppDelivery,
   type EppInventoryItem,
   type EppMatrixItem,
   type EppPurchase,
@@ -92,13 +99,27 @@ const INVENTORY_CLASSES: Record<string, string> = {
   critico: 'badge--self-non-compliant',
 };
 
+const DELIVERY_STATUS_LABELS: Record<string, string> = {
+  borrador: 'Borrador',
+  pendiente_aceptacion: 'Pendiente de aceptación',
+  completada: 'Completada',
+  anulada: 'Anulada',
+};
+
 const INVENTORY_LABELS: Record<string, string> = {
   ok: 'Stock OK',
   reorden: 'Punto de reorden',
   critico: 'Stock crítico',
 };
 
-type TabId = 'inventory' | 'matrix' | 'special' | 'purchases';
+type TabId =
+  | 'inventory'
+  | 'matrix'
+  | 'special'
+  | 'deliveries'
+  | 'returns'
+  | 'sizes'
+  | 'purchases';
 
 function todayLocal(): string {
   const now = new Date();
@@ -128,13 +149,48 @@ const emptySpecialForm = {
   certificate_file: null as File | null,
 };
 
+const CURRENT_YEAR = new Date().getFullYear();
+const EMPTY_LIST: never[] = [];
+
 export function TenantEppPage() {
   const context = useAppSelector((state) => state.auth.context);
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) && !context?.read_only;
+  const canSeeEmployeeProfile =
+    context?.permissions.includes('employee.read') ?? false;
 
-  const [tab, setTab] = useState<TabId>('inventory');
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const [tab, setTab] = useState<TabId>(() =>
+    requestedTab === 'special' ||
+    requestedTab === 'deliveries' ||
+    requestedTab === 'returns' ||
+    requestedTab === 'matrix' ||
+    requestedTab === 'sizes' ||
+    requestedTab === 'purchases'
+      ? requestedTab
+      : 'inventory',
+  );
+  useEffect(() => {
+    if (
+      requestedTab === 'special' ||
+      requestedTab === 'deliveries' ||
+      requestedTab === 'returns' ||
+      requestedTab === 'matrix' ||
+      requestedTab === 'sizes' ||
+      requestedTab === 'purchases' ||
+      requestedTab === 'inventory'
+    ) {
+      setTab(requestedTab);
+    }
+  }, [requestedTab]);
   const [siteFilter, setSiteFilter] = useState('');
+  const [deliveryMonth, setDeliveryMonth] = useState('');
+  const [deliveryYear, setDeliveryYear] = useState(String(CURRENT_YEAR));
+  const [deliveryArea, setDeliveryArea] = useState('');
+  const [deliveryPosition, setDeliveryPosition] = useState('');
+  const [deliverySearch, setDeliverySearch] = useState('');
+  const [deliveryShowAll, setDeliveryShowAll] = useState(false);
   const queryArgs = useMemo(
     () => ({ site_id: siteFilter || undefined }),
     [siteFilter],
@@ -148,15 +204,58 @@ export function TenantEppPage() {
   const sites = sitesData?.items ?? [];
   const areas = areasData?.items ?? [];
   const positions = positionsData?.items ?? [];
-  const catalog = data?.catalog ?? [];
-  const inventory = data?.inventory ?? [];
-  const matrix = data?.matrix ?? [];
-  const specialItems = data?.special_items ?? [];
-  const purchases = data?.purchases ?? [];
+  const catalog = data?.catalog ?? EMPTY_LIST;
+  const inventory = data?.inventory ?? EMPTY_LIST;
+  const matrix = data?.matrix ?? EMPTY_LIST;
+  const specialItems = data?.special_items ?? EMPTY_LIST;
+  const purchases = data?.purchases ?? EMPTY_LIST;
   const budget = data?.budget;
+  const { data: deliveriesData, isLoading: deliveriesLoading } =
+    useGetEppDeliveriesQuery(
+      { site_id: siteFilter || undefined },
+      { skip: tab !== 'deliveries' },
+    );
+  const deliveries = deliveriesData?.items ?? (EMPTY_LIST as EppDelivery[]);
+  const filteredDeliveries = useMemo(() => {
+    const term = deliverySearch.trim().toLowerCase();
+    return deliveries.filter((delivery) => {
+      if (siteFilter && delivery.site_id !== siteFilter) return false;
+      if (deliveryYear && delivery.delivered_at.slice(0, 4) !== deliveryYear) {
+        return false;
+      }
+      if (
+        deliveryMonth &&
+        delivery.delivered_at.slice(5, 7) !== deliveryMonth
+      ) {
+        return false;
+      }
+      if (deliveryArea && delivery.area_id !== deliveryArea) return false;
+      if (deliveryPosition && delivery.position_id !== deliveryPosition) {
+        return false;
+      }
+      if (!term) return true;
+      return (
+        delivery.employee_name.toLowerCase().includes(term) ||
+        delivery.document_number.toLowerCase().includes(term) ||
+        (delivery.receipt_number ?? '').toLowerCase().includes(term)
+      );
+    });
+  }, [
+    deliveries,
+    deliveryArea,
+    deliveryMonth,
+    deliveryPosition,
+    deliverySearch,
+    deliveryYear,
+    siteFilter,
+  ]);
+  const visibleDeliveries = deliveryShowAll
+    ? filteredDeliveries
+    : filteredDeliveries.slice(0, 20);
 
   const [createCatalog, { isLoading: savingCatalog }] =
     useCreateEppCatalogItemMutation();
+  const [setCatalogReturnable] = useSetEppCatalogReturnableMutation();
   const [adjustInventory, { isLoading: savingAdjust }] =
     useAdjustEppInventoryMutation();
   const [upsertMatrix, { isLoading: savingMatrix }] =
@@ -195,6 +294,7 @@ export function TenantEppPage() {
     category: 'cabeza' as EppCategory,
     unit: 'unidad',
     is_special: false,
+    is_returnable: false,
     requires_serial: false,
     requires_inspection: false,
     inspection_frequency_days: '',
@@ -254,7 +354,7 @@ export function TenantEppPage() {
     items: [{ epp_id: '', quantity: '1', unit_cost: '0' }],
   });
   const [budgetForm, setBudgetForm] = useState({
-    year: String(new Date().getFullYear()),
+    year: String(CURRENT_YEAR),
     projected_amount: budget?.projected_amount ?? '0',
     notes: budget?.notes ?? '',
   });
@@ -284,10 +384,24 @@ export function TenantEppPage() {
     return signed.path;
   }
 
-  const { data: specialHistory } = useGetEppSpecialHistoryQuery(
-    inspectionOpen?.id ?? '',
-    { skip: !inspectionOpen },
+  const {
+    data: specialHistory,
+    isLoading: specialHistoryLoading,
+    isFetching: specialHistoryFetching,
+    isError: specialHistoryError,
+  } = useGetEppSpecialHistoryQuery(inspectionOpen?.id ?? '', {
+    skip: !inspectionOpen,
+  });
+  const historyMatchesItem = Boolean(
+    specialHistory &&
+      inspectionOpen &&
+      specialHistory.item.id === inspectionOpen.id,
   );
+  const historyLoading =
+    Boolean(inspectionOpen) &&
+    !historyMatchesItem &&
+    !specialHistoryError &&
+    (specialHistoryLoading || specialHistoryFetching);
 
   const risks = risksData?.assessments ?? [];
 
@@ -320,6 +434,7 @@ export function TenantEppPage() {
       category: 'cabeza',
       unit: 'unidad',
       is_special: false,
+      is_returnable: false,
       requires_serial: false,
       requires_inspection: false,
       inspection_frequency_days: '',
@@ -346,6 +461,7 @@ export function TenantEppPage() {
         category: catalogForm.category,
         unit: catalogForm.unit.trim() || 'unidad',
         is_special: catalogForm.is_special,
+        is_returnable: catalogForm.is_returnable,
         requires_serial: catalogForm.requires_serial,
         requires_inspection: catalogForm.requires_inspection,
         inspection_frequency_days: catalogForm.inspection_frequency_days
@@ -490,10 +606,27 @@ export function TenantEppPage() {
       }).unwrap();
       setInspectionOpen(null);
       setInspectionEvidenceFile(null);
-      setSuccess('Inspección y evidencia registradas en la hoja de vida del EPP.');
+      setSuccess(
+        'Inspección y evidencia registradas en el historial del EPP.',
+      );
     } catch (err) {
       setFormError(queryErrorMessage(err, 'No se pudo registrar la inspección.'));
     }
+  }
+
+  function openInspection(item: EppSpecialItem) {
+    setInspectionForm({
+      inspection_type: 'visual',
+      inspected_at: todayLocal(),
+      inspector_name: '',
+      result: 'aprobado',
+      findings: '',
+      next_inspection_at: '',
+      certificate_number: '',
+    });
+    setFormError(null);
+    setInspectionEvidenceFile(null);
+    setInspectionOpen(item);
   }
 
   async function saveSpecialDocuments() {
@@ -615,52 +748,77 @@ export function TenantEppPage() {
     }
   }
 
+  if (requestedTab === 'deliver') {
+    return <TenantEppDeliveryPage />;
+  }
+
   return (
     <section className="panel panel--module">
       <div className="panel-header">
         <div>
           <span className="module-chip">SST · EPP</span>
-          <h2>Elementos de protección personal e inventario</h2>
+          <h2>EPP</h2>
           <p>
             Matriz por cargo, stock y punto de reorden, EPP especiales con serial
-            e inspección, compras y presupuesto ejecutado.
+            e inspección, entregas con filtros por mes, año, área y cargo,
+            compras y presupuesto ejecutado.
           </p>
         </div>
-        {canManage && (
-          <div className="row-actions">
-            <button
-              type="button"
-              className="button button--ghost button--small"
-              onClick={resetCatalogs}
-            >
-              Nuevo EPP
-            </button>
-            <button
-              type="button"
-              className="button button--primary button--small"
-              onClick={() => {
-                setAdjustForm((prev) => ({
-                  ...prev,
-                  site_id: prev.site_id || siteFilter || sites[0]?.id || '',
-                }));
-                setFormError(null);
-                setAdjustOpen(true);
-              }}
-            >
-              Movimiento de inventario
-            </button>
-          </div>
-        )}
+        <div
+          className="row-actions"
+          style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}
+        >
+          <Link
+            to="/app/sst?seccion=ciclo"
+            className="button button--ghost button--small"
+          >
+            Volver al Ciclo SG-SST
+          </Link>
+          <Link
+            to="/app/sst/operacion/epp?tab=deliver"
+            className="button button--primary button--small"
+          >
+            Entregar EPP
+          </Link>
+          {canManage && (tab === 'inventory' || tab === 'matrix') && (
+            <>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={resetCatalogs}
+              >
+                Nuevo EPP
+              </button>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => {
+                  setAdjustForm((prev) => ({
+                    ...prev,
+                    site_id: prev.site_id || siteFilter || sites[0]?.id || '',
+                  }));
+                  setFormError(null);
+                  setAdjustOpen(true);
+                }}
+              >
+                Movimiento de inventario
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="form-section" style={{ padding: '16px 16px 0' }}>
         <div className="row-actions" style={{ justifyContent: 'space-between' }}>
-          <div className="row-actions">
+          <div className="row-actions epp-tabs">
             {(
               [
                 ['inventory', 'Inventario'],
                 ['matrix', 'Matriz por cargo'],
                 ['special', 'EPP especiales'],
+                ['deliveries', 'Entregas'],
+                ['returns', 'Devoluciones y paz y salvo'],
+                ['sizes', 'Lista de tallas y dotación'],
                 ['purchases', 'Compras y presupuesto'],
               ] as Array<[TabId, string]>
             ).map(([id, label]) => (
@@ -692,32 +850,37 @@ export function TenantEppPage() {
         </div>
       </div>
 
-      <div className="stats-grid" style={{ padding: '16px' }}>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Unidades en inventario</span>
-          <strong className="stat-value">{totals.stockUnits}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Valor del inventario</span>
-          <strong className="stat-value stat-value--text">
-            {currency(totals.inventoryValue)}
-          </strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Alertas de stock</span>
-          <strong className="stat-value">{totals.critical}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Inspecciones por vencer</span>
-          <strong className="stat-value">{totals.specialAlerts}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Presupuesto ejecutado</span>
-          <strong className="stat-value stat-value--text">
-            {currency(totals.executed)} / {currency(totals.projected)}
-          </strong>
-        </article>
-      </div>
+      {(tab === 'inventory' ||
+        tab === 'matrix' ||
+        tab === 'special' ||
+        tab === 'purchases') && (
+        <div className="stats-grid" style={{ padding: '16px' }}>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Unidades en inventario</span>
+            <strong className="stat-value">{totals.stockUnits}</strong>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Valor del inventario</span>
+            <strong className="stat-value stat-value--text">
+              {currency(totals.inventoryValue)}
+            </strong>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Alertas de stock</span>
+            <strong className="stat-value">{totals.critical}</strong>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Inspecciones por vencer</span>
+            <strong className="stat-value">{totals.specialAlerts}</strong>
+          </article>
+          <article className="stat-card stat-card--module">
+            <span className="stat-label">Presupuesto ejecutado</span>
+            <strong className="stat-value stat-value--text">
+              {currency(totals.executed)} / {currency(totals.projected)}
+            </strong>
+          </article>
+        </div>
+      )}
 
       {success && (
         <div style={{ padding: '0 16px 12px' }}>
@@ -739,6 +902,8 @@ export function TenantEppPage() {
         </div>
       )}
 
+      {tab === 'returns' && <EppReturnsPanel />}
+
       {tab === 'inventory' && (
         <div className="table-wrap">
           <table className="data-table data-table--wide">
@@ -750,19 +915,20 @@ export function TenantEppPage() {
                 <th>Mínimo / reorden</th>
                 <th>Costo unitario</th>
                 <th>Alerta</th>
+                <th>Uniforme retornable</th>
               </tr>
             </thead>
             <tbody>
               {isLoading && (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={7}>
                     <span className="table-secondary">Cargando inventario…</span>
                   </td>
                 </tr>
               )}
               {!isLoading && inventory.length === 0 && (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={7}>
                     <span className="table-secondary">
                       Sin inventario. Registra una entrada o recibe una compra.
                     </span>
@@ -793,11 +959,266 @@ export function TenantEppPage() {
                       {INVENTORY_LABELS[item.alert_level] ?? item.alert_level}
                     </span>
                   </td>
+                  <td>
+                    <label className="checkbox-field">
+                      <input
+                        type="checkbox"
+                        checked={item.is_returnable}
+                        disabled={!canManage}
+                        onChange={(event) => {
+                          setFormError(null);
+                          void setCatalogReturnable({
+                            eppId: item.epp_id,
+                            is_returnable: event.target.checked,
+                          })
+                            .unwrap()
+                            .then(() => {
+                              setSuccess(
+                                event.target.checked
+                                  ? `${item.epp_name} marcado como uniforme retornable.`
+                                  : `${item.epp_name} ya no se controla como uniforme retornable.`,
+                              );
+                            })
+                            .catch((err) => {
+                              setFormError(
+                                queryErrorMessage(
+                                  err,
+                                  'No se pudo actualizar el catálogo de EPP.',
+                                ),
+                              );
+                            });
+                        }}
+                      />
+                      <span>Devolver al egreso</span>
+                    </label>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+
+      {tab === 'deliveries' && (
+        <>
+          <div className="form-section" style={{ padding: '0 16px 8px' }}>
+            <div className="form-grid form-grid--three epp-delivery-filters">
+              <label className="field">
+                <span>Buscar trabajador o comprobante</span>
+                <input
+                  className="input"
+                  type="search"
+                  value={deliverySearch}
+                  onChange={(event) => setDeliverySearch(event.target.value)}
+                  placeholder="Nombre, documento o comprobante"
+                />
+              </label>
+              <label className="field">
+                <span>Mes</span>
+                <select
+                  className="input"
+                  value={deliveryMonth}
+                  onChange={(event) => setDeliveryMonth(event.target.value)}
+                >
+                  <option value="">Todos</option>
+                  {[
+                    '01',
+                    '02',
+                    '03',
+                    '04',
+                    '05',
+                    '06',
+                    '07',
+                    '08',
+                    '09',
+                    '10',
+                    '11',
+                    '12',
+                  ].map((month) => (
+                    <option key={month} value={month}>
+                      {new Date(2026, Number(month) - 1, 1).toLocaleDateString(
+                        'es-CO',
+                        { month: 'long' },
+                      )}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Año</span>
+                <select
+                  className="input"
+                  value={deliveryYear}
+                  onChange={(event) => setDeliveryYear(event.target.value)}
+                >
+                  {[CURRENT_YEAR, CURRENT_YEAR - 1, CURRENT_YEAR - 2].map(
+                    (year) => (
+                      <option key={year} value={year}>
+                        {year}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </label>
+              <label className="field">
+                <span>Área</span>
+                <select
+                  className="input"
+                  value={deliveryArea}
+                  onChange={(event) => setDeliveryArea(event.target.value)}
+                >
+                  <option value="">Todas</option>
+                  {areas.map((area) => (
+                    <option key={area.id} value={area.id}>
+                      {area.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Cargo</span>
+                <select
+                  className="input"
+                  value={deliveryPosition}
+                  onChange={(event) => setDeliveryPosition(event.target.value)}
+                >
+                  <option value="">Todos</option>
+                  {positions.map((position) => (
+                    <option key={position.id} value={position.id}>
+                      {position.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="row-actions" style={{ marginTop: 8 }}>
+              <span className="table-secondary">
+                {filteredDeliveries.length} entrega
+                {filteredDeliveries.length === 1 ? '' : 's'}
+                {!deliveryShowAll && filteredDeliveries.length > 20
+                  ? ' · mostrando 20'
+                  : ''}
+              </span>
+              {filteredDeliveries.length > 20 && (
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  onClick={() => setDeliveryShowAll((current) => !current)}
+                >
+                  {deliveryShowAll
+                    ? 'Mostrar solo 20'
+                    : `Ver todas (${filteredDeliveries.length})`}
+                </button>
+              )}
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => {
+                  setDeliveryMonth('');
+                  setDeliveryYear(String(CURRENT_YEAR));
+                  setDeliveryArea('');
+                  setDeliveryPosition('');
+                  setDeliverySearch('');
+                  setDeliveryShowAll(false);
+                  setSiteFilter('');
+                }}
+              >
+                Limpiar filtros
+              </button>
+            </div>
+          </div>
+          <div className="table-wrap">
+            <table className="data-table data-table--wide">
+              <thead>
+                <tr>
+                  <th>Comprobante</th>
+                  <th>Trabajador</th>
+                  <th>Área / cargo</th>
+                  <th>Fecha</th>
+                  <th>Ítems</th>
+                  <th>Aceptación</th>
+                  <th>Dispositivo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {deliveriesLoading && (
+                  <tr>
+                    <td colSpan={7}>
+                      <span className="table-secondary">
+                        Cargando entregas…
+                      </span>
+                    </td>
+                  </tr>
+                )}
+                {!deliveriesLoading && visibleDeliveries.length === 0 && (
+                  <tr>
+                    <td colSpan={7}>
+                      <span className="table-secondary">
+                        No hay entregas con los filtros seleccionados.
+                      </span>
+                    </td>
+                  </tr>
+                )}
+                {visibleDeliveries.map((delivery) => (
+                  <tr key={delivery.id}>
+                    <td>{delivery.receipt_number ?? '—'}</td>
+                    <td>
+                      {canSeeEmployeeProfile ? (
+                        <Link
+                          to={`/app/colaboradores?colaborador=${delivery.employee_id}#epp-history`}
+                          className="table-primary table-link"
+                          title="Abrir perfil con historial de EPP"
+                        >
+                          {delivery.employee_name}
+                        </Link>
+                      ) : (
+                        <div className="table-primary">
+                          {delivery.employee_name}
+                        </div>
+                      )}
+                      <div className="table-secondary">
+                        {delivery.document_number} · {delivery.site_name}
+                      </div>
+                    </td>
+                    <td>
+                      <div>{delivery.area_name ?? 'Sin área'}</div>
+                      <div className="table-secondary">
+                        {delivery.position_name ?? 'Sin cargo'}
+                      </div>
+                    </td>
+                    <td>
+                      <div>
+                        {delivery.delivered_at.slice(0, 16).replace('T', ' ')}
+                      </div>
+                      <div className="table-secondary">
+                        {eppDeliveryReasonLabel(delivery.delivery_reason)}
+                      </div>
+                    </td>
+                    <td>{delivery.item_count}</td>
+                    <td>
+                      {delivery.status === 'pendiente_aceptacion' ? (
+                        <span className="badge badge--pending">
+                          Pendiente de aceptación
+                        </span>
+                      ) : delivery.worker_acceptance_method === 'password' ? (
+                        'Contraseña'
+                      ) : delivery.worker_acceptance_method === 'biometric' ? (
+                        'Huella'
+                      ) : delivery.worker_acceptance_method === 'profile' ? (
+                        'Aceptada en perfil'
+                      ) : delivery.worker_acceptance_method === 'assisted' ? (
+                        'Asistida por SST'
+                      ) : (
+                        'Sin registrar'
+                      )}
+                    </td>
+                    <td>{delivery.device_id ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {tab === 'matrix' && (
@@ -950,9 +1371,29 @@ export function TenantEppPage() {
                   </tr>
                 )}
                 {specialItems.map((item) => (
-                  <tr key={item.id}>
+                  <tr
+                    key={item.id}
+                    className="epp-special-row"
+                    onClick={(event) => {
+                      if (
+                        (event.target as HTMLElement).closest(
+                          'button, a, input, select, textarea',
+                        )
+                      ) {
+                        return;
+                      }
+                      openInspection(item);
+                    }}
+                  >
                     <td>
-                      <div className="table-primary">{item.epp_name}</div>
+                      <button
+                        type="button"
+                        className="table-primary table-link"
+                        onClick={() => openInspection(item)}
+                        title="Ver inspecciones de este EPP"
+                      >
+                        {item.epp_name}
+                      </button>
                       <div className="table-secondary">
                         {item.serial_number}
                         {item.asset_tag ? ` · ${item.asset_tag}` : ''}
@@ -1016,22 +1457,9 @@ export function TenantEppPage() {
                         <button
                           type="button"
                           className="button button--ghost button--small"
-                          onClick={() => {
-                            setInspectionForm({
-                              inspection_type: 'visual',
-                              inspected_at: todayLocal(),
-                              inspector_name: '',
-                              result: 'aprobado',
-                              findings: '',
-                              next_inspection_at: '',
-                              certificate_number: '',
-                            });
-                            setFormError(null);
-                            setInspectionEvidenceFile(null);
-                            setInspectionOpen(item);
-                          }}
+                          onClick={() => openInspection(item)}
                         >
-                          Hoja de vida
+                          Inspección a EPP
                         </button>
                       )}
                     </td>
@@ -1041,6 +1469,20 @@ export function TenantEppPage() {
             </table>
           </div>
         </>
+      )}
+
+      {tab === 'sizes' && (
+        <div style={{ padding: '0 16px 16px' }}>
+          <div className="form-section-heading">
+            <h3>Lista de tallas y dotación</h3>
+            <p>
+              Consulta las tallas registradas en el perfil sociodemográfico y
+              expórtalas para solicitudes de dotación, compras de EPP o
+              uniformes.
+            </p>
+          </div>
+          <EmployeeSizesList />
+        </div>
       )}
 
       {tab === 'purchases' && (
@@ -1058,18 +1500,12 @@ export function TenantEppPage() {
                 >
                   Nueva solicitud de compra
                 </button>
-                <Link
-                  to="/app/tallas"
-                  className="button button--ghost button--small"
-                >
-                  Lista de tallas
-                </Link>
                 <button
                   type="button"
                   className="button button--ghost button--small"
                   onClick={() => {
                     setBudgetForm({
-                      year: String(new Date().getFullYear()),
+                      year: String(CURRENT_YEAR),
                       projected_amount: budget?.projected_amount ?? '0',
                       notes: budget?.notes ?? '',
                     });
@@ -1085,7 +1521,7 @@ export function TenantEppPage() {
 
           <div className="form-section">
             <div className="form-section-heading">
-              <h3>Presupuesto {budget?.year ?? new Date().getFullYear()}</h3>
+              <h3>Presupuesto {budget?.year ?? CURRENT_YEAR}</h3>
             </div>
             <div className="budget-grid">
               <div>
@@ -1214,7 +1650,7 @@ export function TenantEppPage() {
         </>
       )}
 
-      <Modal
+      <FullScreenView
         open={catalogOpen}
         title="Nuevo elemento de EPP"
         eyebrow="SST · Catálogo"
@@ -1367,6 +1803,19 @@ export function TenantEppPage() {
           <label className="checkbox-field">
             <input
               type="checkbox"
+              checked={catalogForm.is_returnable}
+              onChange={(event) =>
+                setCatalogForm((prev) => ({
+                  ...prev,
+                  is_returnable: event.target.checked,
+                }))
+              }
+            />
+            <span>Uniforme o dotación retornable</span>
+          </label>
+          <label className="checkbox-field">
+            <input
+              type="checkbox"
               checked={catalogForm.requires_serial}
               onChange={(event) =>
                 setCatalogForm((prev) => ({
@@ -1419,9 +1868,9 @@ export function TenantEppPage() {
             {savingCatalog ? 'Guardando…' : 'Crear EPP'}
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={adjustOpen}
         title="Movimiento de inventario"
         eyebrow="SST · Stock"
@@ -1549,9 +1998,9 @@ export function TenantEppPage() {
             {savingAdjust ? 'Aplicando…' : 'Aplicar movimiento'}
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={matrixOpen}
         title={matrixEditing ? 'Editar EPP del cargo' : 'Asignar EPP a cargo'}
         eyebrow="SST · Matriz EPP"
@@ -1721,9 +2170,9 @@ export function TenantEppPage() {
                 : 'Guardar en matriz'}
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={specialOpen}
         title="Registrar EPP especial"
         eyebrow="SST · Serial e inspección"
@@ -1917,9 +2366,9 @@ export function TenantEppPage() {
             {savingSpecial ? 'Registrando…' : 'Registrar EPP'}
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={Boolean(specialDocumentsItem)}
         title="Documentos y control del EPP"
         eyebrow={specialDocumentsItem?.epp_name}
@@ -1934,7 +2383,7 @@ export function TenantEppPage() {
           <p className="form-note">
             Carga la foto del EPP, su ficha o certificado y programa la fecha
             del próximo control. Los PDF de mantenimiento o revisión se cargan
-            desde la hoja de vida, en cada inspección.
+            desde Inspección a EPP, en cada inspección.
           </p>
           {specialDocumentsError && (
             <Alert tone="error">{specialDocumentsError}</Alert>
@@ -2023,23 +2472,37 @@ export function TenantEppPage() {
             </button>
           </div>
         </div>
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={Boolean(inspectionOpen)}
         title={
           inspectionOpen
-            ? `Inspeccionar ${inspectionOpen.epp_name} · ${inspectionOpen.serial_number}`
+            ? `Inspecciones de ${inspectionOpen.epp_name}`
             : ''
         }
-        eyebrow="SST · Hoja de vida"
+        eyebrow="SST · Inspección a EPP"
         onClose={() => {
           setInspectionOpen(null);
           setInspectionEvidenceFile(null);
         }}
       >
-        {specialHistory &&
-          specialHistory.item.id === inspectionOpen?.id && (
+        {historyLoading && (
+          <div className="form-section">
+            <p className="table-secondary">
+              Cargando historial de inspecciones de este EPP…
+            </p>
+          </div>
+        )}
+        {inspectionOpen && specialHistoryError && (
+          <div className="form-section">
+            <Alert tone="error">
+              No se pudo cargar el historial de inspecciones de este EPP.
+              Intenta de nuevo.
+            </Alert>
+          </div>
+        )}
+        {historyMatchesItem && specialHistory && (
           <div className="form-section">
             <div className="form-section-heading">
               <h3>Datos del elemento</h3>
@@ -2078,7 +2541,12 @@ export function TenantEppPage() {
             </div>
 
             <div className="form-section-heading" style={{ marginTop: 14 }}>
-              <h3>Inspecciones</h3>
+              <h3>Historial de inspecciones</h3>
+              <p>
+                Solo se muestran las inspecciones de{' '}
+                {specialHistory.item.epp_name} ·{' '}
+                {specialHistory.item.serial_number}.
+              </p>
             </div>
             <div className="table-wrap">
               <table className="data-table">
@@ -2162,7 +2630,10 @@ export function TenantEppPage() {
                         {delivery.employee_name} · {delivery.document_number}
                       </td>
                       <td>{delivery.receipt_number ?? '—'}</td>
-                      <td>{delivery.status}</td>
+                      <td>
+                        {DELIVERY_STATUS_LABELS[delivery.status] ??
+                          delivery.status}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -2171,6 +2642,7 @@ export function TenantEppPage() {
           </div>
         )}
 
+        {canManage && (
         <div className="form-section">
           <div className="form-section-heading">
             <h3>Nueva inspección</h3>
@@ -2316,9 +2788,10 @@ export function TenantEppPage() {
           </button>
         </div>
         </div>
-      </Modal>
+        )}
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={purchaseOpen}
         title="Nueva solicitud de compra"
         eyebrow="SST · Compras"
@@ -2529,9 +3002,9 @@ export function TenantEppPage() {
             {savingPurchase ? 'Creando…' : 'Crear solicitud'}
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={budgetOpen}
         title="Presupuesto anual de EPP"
         eyebrow="SST · Presupuesto"
@@ -2595,7 +3068,7 @@ export function TenantEppPage() {
             {savingBudget ? 'Guardando…' : 'Guardar presupuesto'}
           </button>
         </div>
-      </Modal>
+      </FullScreenView>
 
       <div className="epp-alerts">
         {(data?.alerts.stock ?? []).length > 0 && (

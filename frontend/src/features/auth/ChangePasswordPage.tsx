@@ -18,9 +18,7 @@ export function ChangePasswordPage() {
     state.from !== currentPath
       ? state.from
       : null;
-  const returnLabel = returnTo?.startsWith('/invitacion/')
-    ? 'Volver a la invitación'
-    : 'Volver';
+  const returnLabel = 'Volver';
 
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');

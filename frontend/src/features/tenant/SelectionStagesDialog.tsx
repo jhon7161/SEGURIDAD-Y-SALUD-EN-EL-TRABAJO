@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { OpenFileButton } from './OpenFileButton';
 import { DiscAssessmentDialog } from './DiscAssessmentDialog';
 import {
@@ -105,6 +105,8 @@ function formatDate(value: string | null): string {
   }).format(date);
 }
 
+const EMPTY_LIST: never[] = [];
+
 export function SelectionStagesDialog({
   open,
   application,
@@ -126,7 +128,7 @@ export function SelectionStagesDialog({
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const stages = data?.items ?? [];
+  const stages = data?.items ?? EMPTY_LIST;
   const saving = creating || updating;
 
   useEffect(() => {
@@ -157,6 +159,8 @@ export function SelectionStagesDialog({
     if (pending) {
       startEdit(pending);
     }
+    // startEdit solo actualiza estado y autoSelected evita bucles de sincronización.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, stages, initialType, editing, autoSelected]);
 
   function startEdit(stage: SelectionStage) {
@@ -273,7 +277,7 @@ export function SelectionStagesDialog({
   }
 
   return (
-    <Modal
+    <FullScreenView
       open={open}
       title="Etapas del proceso de selección"
       eyebrow={
@@ -707,6 +711,6 @@ export function SelectionStagesDialog({
         onClose={() => setDiscOpen(false)}
         onSaved={() => setNotice('Prueba DISC actualizada.')}
       />
-    </Modal>
+    </FullScreenView>
   );
 }

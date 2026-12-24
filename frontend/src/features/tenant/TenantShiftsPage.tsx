@@ -1,7 +1,8 @@
+import { confirmAction } from '../../lib/confirm';
 import { useEffect, useState } from 'react';
 import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { EmployeeSettlementDialog } from './EmployeeSettlementDialog';
 import {
   useAssignShiftGroupMutation,
@@ -69,7 +70,9 @@ const STATUS_LABELS: Record<string, string> = {
   scheduled: 'Programado',
   worked: 'Trabajado',
   incapacidad: 'Incapacidad',
+  soat: 'Caso SOAT',
   licencia: 'Licencia',
+  calamidad: 'Calamidad',
   vacaciones: 'Vacaciones',
   permiso: 'Permiso',
   canceled: 'Cancelado',
@@ -79,7 +82,9 @@ const STATUS_CLASSES: Record<string, string> = {
   scheduled: 'badge badge--self-compliant',
   worked: 'badge badge--self-compliant',
   incapacidad: 'badge badge--self-partial',
+  soat: 'badge badge--self-partial',
   licencia: 'badge badge--self-partial',
+  calamidad: 'badge badge--self-partial',
   vacaciones: 'badge badge--self-na',
   permiso: 'badge badge--self-na',
   canceled: 'badge badge--self-non-compliant',
@@ -123,8 +128,10 @@ function formatTime(value: string) {
   return value.slice(0, 5);
 }
 
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
+
 export function TenantShiftsPage() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = TODAY_ISO;
   const [date, setDate] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [areaId, setAreaId] = useState('');
@@ -350,7 +357,7 @@ export function TenantShiftsPage() {
       return;
     }
     if (
-      !window.confirm(
+      !await confirmAction(
         'Se reprogramará la malla del área para el mes seleccionado. Se reemplazarán los turnos generados automáticamente y se conservarán los turnos manuales y las novedades. ¿Continuar?',
       )
     ) {
@@ -620,7 +627,7 @@ export function TenantShiftsPage() {
           <span className="stat-label">Ausencias aprobadas</span>
           <strong className="stat-value">{summary?.absences ?? 0}</strong>
           <span className="stat-hint">
-            Incapacidades, licencias, permisos o vacaciones
+            Incapacidades, licencias, casos SOAT, calamidad, permisos o vacaciones
           </span>
         </article>
       </div>
@@ -1697,7 +1704,7 @@ export function TenantShiftsPage() {
         </div>
       </form>
 
-      <Modal
+      <FullScreenView
         open={sequenceOpen}
         title="Secuencias de rotación"
         eyebrow="Turnos · Grupos A / B / C / D"
@@ -1800,7 +1807,7 @@ export function TenantShiftsPage() {
             </button>
           </div>
         </div>
-      </Modal>
+      </FullScreenView>
 
       <EmployeeSettlementDialog
         open={Boolean(settlementEmployee)}

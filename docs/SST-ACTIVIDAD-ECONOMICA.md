@@ -79,7 +79,7 @@ La regla base se conserva:
 | > 50 | cualquiera | 60 |
 | cualquiera | IV–V | 60 |
 
-Además, si la empresa tiene una actividad crítica activa y `force_full_set_on_critical` está activo, usa 60 y explica el motivo. Si una sede tiene riesgo IV–V, también usa 60. La regla es configurable y el motivo se guarda en `sst.tenant_profiles.rationale`.
+Además, si la empresa tiene una actividad crítica activa y `force_full_set_on_critical` está activo, usa 60 y explica el motivo. **Por defecto está desactivado**: una empresa de 7 o 21 estándares no se amplía automáticamente por cargar actividades críticas; el responsable SST puede activarlo manualmente si la norma, la ARL o el cliente lo exigen. Si una sede tiene riesgo IV–V, también usa 60. La regla es configurable y el motivo se guarda en `sst.tenant_profiles.rationale`.
 
 ## Perfiles sembrados
 
@@ -107,6 +107,7 @@ Los perfiles incluyen peligros, EPP, EMO, actividades críticas y estándares pr
 - `GET /v1/tenant/sst/economic-activity/preview/:code`
 - `GET /v1/tenant/sst/critical-activities`
 - `POST /v1/tenant/sst/critical-activities`
+- `POST /v1/tenant/sst/economic-activity/apply-profile`
 - `DELETE /v1/tenant/sst/critical-activities/:id`
 
 Permisos: `sst.read` para consultar, `sst.manage` para modificar. El catálogo global es de solo lectura para las empresas.
@@ -121,9 +122,49 @@ Permisos: `sst.read` para consultar, `sst.manage` para modificar. El catálogo g
 - Ajustar el riesgo con motivo.
 - Configurar la actividad y el riesgo de cada sede.
 - Registrar o retirar actividades críticas.
+- **Cargar las actividades críticas del perfil** en toda la empresa o en una sede. La carga es idempotente: no duplica las que ya existen. Si la empresa tiene set de 7 o 21, la carga **no lo amplía a 60**: conserva el set legal y avisa que la ampliación es una decisión manual.
 - Ir a riesgos, EPP, EMO e higiene con el contexto del perfil.
 
-La autoevaluación muestra la actividad, el perfil y el set aplicable, con enlace a la configuración.
+### Carga del plan sugerido
+
+`POST /v1/tenant/sst/economic-activity/apply-profile` recibe `{ site_id?: string | null }` y:
+
+1. Toma el perfil sectorial de `sst.tenant_profiles.activity_profile_id`.
+2. Inserta en `sst.tenant_critical_activities` las actividades críticas del perfil, con `source = 'profile'`, para la empresa o para la sede indicada.
+3. No amplía el set legal. Si el perfil sugiere estándares que no están en `sst.tenant_standards`, los devuelve en `outside_set` y la UI advierte que no se cargan.
+4. Devuelve `missing_epp` con los códigos de EPP del perfil que aún no están en el catálogo de la empresa.
+5. Solo modifica datos con `sst.manage`; el resto de roles puede consultar el perfil.
+
+La respuesta incluye `inserted`, `skipped`, `total`, `site_id`, `standard_set`, `applicable_standard_count`, `outside_set` y `missing_epp`.
+
+La autoevaluación muestra la actividad, el perfil y el set aplicable, con enlace a la configuración. El **Mapa PHVA** muestra una franja de **Sedes de la empresa** con actividad, riesgo y trabajadores por sede, y aclara que el cumplimiento legal se consolida por empresa mientras cada sede conserva su operación.
+
+### Mi día SST
+
+El Mapa PHVA incluye el bloque **Mi día SST** con tres tarjetas de solo lectura:
+
+- **Estándares vencidos:** ítems pendientes o parciales con fecha compromiso anterior a hoy.
+- **Próximos 14 días:** ítems pendientes o parciales que vencen en los próximos 14 días.
+- **Acciones abiertas:** registros de gestión en estado planificado o en ejecución, con su fecha compromiso y cuántas están vencidas.
+
+Cada ítem enlaza al estándar o al plan de mejora. No crea ni modifica datos; es una vista de priorización diaria para el encargado SST.
+
+### Dashboard operativo por sede
+
+Al hacer clic en una tarjeta de sede del Mapa PHVA se abre el **SG-SST operativo de la sede** con:
+
+- Actividad, riesgo efectivo y trabajadores.
+- Actividades críticas activas de la sede.
+- Acciones abiertas y vencidas.
+- Casos por áreas de la sede.
+- Equipos, próximo mantenimiento e inspecciones.
+- EMO de los trabajadores de la sede.
+
+Los estándares, la autoevaluación 0312 y el paquete Ministerio se consolidan a nivel empresa. El dashboard de sede es de solo lectura y reutiliza los módulos existentes, sin duplicar registros. El enlace **Ver casos** abre la bandeja de casos filtrada por esa sede, y el filtro **Sede** queda disponible en la barra de la bandeja. El enlace **Abrir EMO** abre los exámenes médicos con el filtro de sede aplicado (`?site=`).
+
+### Contrato ARL de la empresa
+
+La gestión de la ARL está en el estándar **1.1.4**, en la sección **Gestión de ARL a nivel empresa**: registra la ARL, el número de contrato, la vigencia, el cambio y el PDF del contrato. Actividad económica incluye un acceso directo a esa sección para no duplicar la fuente de verdad. No se integra PILA ni la API de la ARL; la evidencia es el PDF cargado y el registro manual.
 
 ## Datos demo
 
@@ -145,12 +186,13 @@ npx vitest run test/economic-activity.test.ts
 $env:RUN_DB_INTEGRATION='1'; npx vitest run --config vitest.integration.config.ts test/integration/api-economic-activity.test.ts
 
 cd ..\frontend
-npx playwright test --reporter=list -g "actividad económica|guarda la actividad principal"
+npx playwright test --reporter=list -g "actividad económica|CIIU|actividades críticas del perfil"
 ```
 
 ## Limitaciones de esta fase
 
 - Los perfiles sectoriales son una configuración inicial; deben validarse con el responsable SST y la ARL.
+- La carga del perfil siembra **actividades críticas**; los peligros, EPP y EMO siguen siendo sugerencias que el responsable SST debe confirmar y configurar en sus módulos. No se crean entregas de EPP, exámenes ni evidencias automáticamente.
 - No se implementa todavía la edición de perfiles desde una pantalla de plataforma; se administran con permisos de plataforma.
 - No se reemplaza la evaluación de riesgos GTC-45 ni la clasificación de la ARL.
 - Las actividades críticas alimentan el set y el perfil, pero el módulo completo de trabajadores de alto riesgo y mediciones periódicas se implementa en el cambio `add-specific-sst-standard-modules`.

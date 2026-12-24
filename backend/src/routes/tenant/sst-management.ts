@@ -11,12 +11,12 @@ import {
   managementRecordQuerySchema,
   updateManagementRecordSchema,
 } from '../../modules/tenant/sst/management-schemas.js';
-import { tenantContext, tenantDbGuard } from './guards.js';
+import { tenantContext, tenantDbAnyGuard } from './guards.js';
 
 const sstManagementRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     '/sst/management-records',
-    tenantDbGuard('sst.read'),
+    tenantDbAnyGuard(['sst.read', 'pesv.manage']),
     async (request, reply) => {
       const query = managementRecordQuerySchema.parse(request.query);
       const ctx = tenantContext(request);
@@ -37,7 +37,7 @@ const sstManagementRoutes: FastifyPluginAsync = async (app) => {
 
   app.post(
     '/sst/management-records',
-    tenantDbGuard('sst.manage'),
+    tenantDbAnyGuard(['sst.manage', 'pesv.manage']),
     async (request, reply) => {
       const input = createManagementRecordSchema.parse(request.body);
       const ctx = tenantContext(request);
@@ -52,7 +52,7 @@ const sstManagementRoutes: FastifyPluginAsync = async (app) => {
 
   app.patch(
     '/sst/management-records/:id',
-    tenantDbGuard('sst.manage'),
+    tenantDbAnyGuard(['sst.manage', 'pesv.manage']),
     async (request, reply) => {
       const params = managementRecordParamsSchema.parse(request.params);
       const input = updateManagementRecordSchema.parse(request.body);
@@ -69,7 +69,7 @@ const sstManagementRoutes: FastifyPluginAsync = async (app) => {
 
   app.delete(
     '/sst/management-records/:id',
-    tenantDbGuard('sst.manage'),
+    tenantDbAnyGuard(['sst.manage', 'pesv.manage']),
     async (request, reply) => {
       const params = managementRecordParamsSchema.parse(request.params);
       const ctx = tenantContext(request);

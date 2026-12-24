@@ -50,6 +50,8 @@ export const employeeRequestTypeLabels: Record<string, string> = {
   licencia: 'Licencia',
   permiso: 'Permiso',
   vacaciones: 'Vacaciones',
+  soat: 'Caso SOAT',
+  calamidad: 'Calamidad',
   otro: 'Otra novedad',
 };
 

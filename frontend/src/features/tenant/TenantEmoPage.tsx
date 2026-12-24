@@ -1,26 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { formatDateOnly } from '../../lib/format';
-import { Modal } from '../../components/Modal';
+import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
 import {
   useCreateEmoExamMutation,
+  useNotifyUpcomingEmoExamsMutation,
   useCreateEmoRecommendationMutation,
   useCreateSstStandardEvidenceMutation,
   useCreateUploadUrlMutation,
   useGetEmoExamsQuery,
+  useGetEmoPeopleQuery,
   useGetEmoRecommendationsQuery,
-  useGetEmployeesQuery,
   useGetSstHighRiskCandidatesQuery,
   useGetSstStandardEvidenceQuery,
   useGetTenantSitesQuery,
   useUpdateEmoExamMutation,
   type EmoExam,
+  type EmoPerson,
   type SstHighRiskCandidate,
 } from '../api/tenantApi';
 import { OpenFileButton } from './OpenFileButton';
+import { MedicalAccessLogPanel } from './MedicalAccessLogPanel';
 
 const EXAM_TYPES: Record<string, string> = {
   ingreso: 'Ingreso',
@@ -106,6 +109,7 @@ function addMonthsIso(value: string, months = 6): string {
 
 const emptyExam = {
   employee_id: '',
+  candidate_id: '',
   exam_type: 'ingreso',
   status: 'scheduled',
   scheduled_date: '',
@@ -117,8 +121,23 @@ const emptyExam = {
   notes: '',
 };
 
+const EMPTY_LIST: never[] = [];
+
 export function TenantEmoPage() {
   const context = useAppSelector((state) => state.auth.context);
+  const canManage =
+    (context?.permissions.includes('sst.manage') ?? false) && !context?.read_only;
+  const canReadMedical =
+    context?.permissions.includes('sst.medical.read') ?? false;
+  const isSelfOnly =
+    !canReadMedical &&
+    (context?.permissions.includes('sst.medical.self') ?? false);
+  const canViewClinical = canReadMedical || isSelfOnly;
+  const canSeeMedicalStatus =
+    canViewClinical ||
+    (context?.permissions.includes('sst.medical.status') ?? false);
+  const canManageClinical = canManage && canReadMedical;
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchInput, setSearchInput] = useState('');
   const [filters, setFilters] = useState({
     search: '',
@@ -126,14 +145,37 @@ export function TenantEmoPage() {
     outcome: '',
     pending: false,
     withRestrictions: false,
+    withRecommendations: false,
   });
   const [recommendationStatus, setRecommendationStatus] = useState('active');
   const [recommendationKind, setRecommendationKind] = useState('');
-  const [siteFilter, setSiteFilter] = useState('');
+  const [recommendationSearch, setRecommendationSearch] = useState('');
+  const [areaFilter, setAreaFilter] = useState('');
+  const [positionFilter, setPositionFilter] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [diagnosisFilter, setDiagnosisFilter] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [activeTab, setActiveTab] = useState<
     'exams' | 'highRisk' | 'recommendations' | 'custody'
-  >('exams');
+  >(() => {
+    const requested = searchParams.get('tab');
+    return requested === 'highRisk' ||
+      requested === 'recommendations' ||
+      requested === 'custody'
+      ? requested
+      : 'exams';
+  });
+
+  function changeTab(
+    tab: 'exams' | 'highRisk' | 'recommendations' | 'custody',
+  ) {
+    setActiveTab(tab);
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'exams') next.delete('tab');
+    else next.set('tab', tab);
+    setSearchParams(next, { replace: true });
+  }
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setFilters((prev) =>
@@ -142,6 +184,13 @@ export function TenantEmoPage() {
     }, 350);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
+  const siteFilter = searchParams.get('site') ?? '';
+  function updateSiteFilter(value: string) {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set('site', value);
+    else next.delete('site');
+    setSearchParams(next, { replace: true });
+  }
   const examArgs = useMemo(
     () => {
       const [outcomeKind, outcomeValue] = filters.outcome
@@ -154,22 +203,38 @@ export function TenantEmoPage() {
         status: outcomeKind === 'status' ? outcomeValue : undefined,
         pending:
           filters.pending || outcomeKind === 'pending' ? 'true' : undefined,
-        with_restrictions: filters.withRestrictions ? 'true' : undefined,
+        with_restrictions:
+          filters.withRestrictions && canViewClinical ? 'true' : undefined,
+        with_recommendations:
+          filters.withRecommendations && canViewClinical ? 'true' : undefined,
+        track_access: canViewClinical ? 'true' : undefined,
       };
     },
-    [filters],
+    [filters, canViewClinical],
   );
-  const { data: examsData, isError } = useGetEmoExamsQuery(examArgs);
-  const { data: allExamsData, refetch: refetchAllExams } =
-    useGetEmoExamsQuery({});
-  const { data: highRiskData } = useGetSstHighRiskCandidatesQuery();
-  const { data: sitesData } = useGetTenantSitesQuery();
-  const { data: recommendationsData } = useGetEmoRecommendationsQuery({
-    status: recommendationStatus || undefined,
-    kind: recommendationKind || undefined,
+  const { data: examsData, isError } = useGetEmoExamsQuery(examArgs, {
+    skip: !canSeeMedicalStatus,
   });
-  const { data: employeesData } = useGetEmployeesQuery({});
+  const { data: allExamsData, refetch: refetchAllExams } = useGetEmoExamsQuery(
+    {},
+    { skip: !canSeeMedicalStatus },
+  );
+  const { data: highRiskData } = useGetSstHighRiskCandidatesQuery(undefined, {
+    skip: !canViewClinical,
+  });
+  const { data: sitesData } = useGetTenantSitesQuery();
+  const { data: recommendationsData } = useGetEmoRecommendationsQuery(
+    {
+      status: recommendationStatus || undefined,
+      kind: recommendationKind || undefined,
+      track_access: canViewClinical ? 'true' : undefined,
+    },
+    { skip: !canViewClinical },
+  );
   const [createExam, { isLoading: creatingExam }] = useCreateEmoExamMutation();
+  const [notifyUpcoming, notifyUpcomingState] =
+    useNotifyUpcomingEmoExamsMutation();
+  const [reminderNotice, setReminderNotice] = useState<string | null>(null);
   const [updateExam] = useUpdateEmoExamMutation();
   const [createRecommendation, { isLoading: creatingRecommendation }] =
     useCreateEmoRecommendationMutation();
@@ -177,7 +242,21 @@ export function TenantEmoPage() {
 
   const [examOpen, setExamOpen] = useState(false);
   const [examForm, setExamForm] = useState(emptyExam);
+  const [personQuery, setPersonQuery] = useState('');
+  const [personSearch, setPersonSearch] = useState('');
+  const [selectedPerson, setSelectedPerson] = useState<EmoPerson | null>(null);
   const [examFile, setExamFile] = useState<File | null>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setPersonSearch(personQuery.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [personQuery]);
+  const { data: peopleData, isFetching: searchingPeople } = useGetEmoPeopleQuery(
+    { search: personSearch },
+    { skip: !examOpen || !canManage || personSearch.length < 2 },
+  );
+  const people = peopleData?.items ?? [];
   const [recommendationFile, setRecommendationFile] = useState<File | null>(
     null,
   );
@@ -207,31 +286,130 @@ export function TenantEmoPage() {
     file: null as File | null,
   });
   const [custodyError, setCustodyError] = useState<string | null>(null);
-  const { data: custodyData } = useGetSstStandardEvidenceQuery({
-    standard_code: '3.1.5',
-  });
+  const { data: custodyData } = useGetSstStandardEvidenceQuery(
+    { standard_code: '3.1.5' },
+    { skip: !canViewClinical },
+  );
   const [createCustody, { isLoading: savingCustody }] =
     useCreateSstStandardEvidenceMutation();
   const custodyEvidence = custodyData?.items ?? [];
 
-  const canManage =
-    (context?.permissions.includes('sst.manage') ?? false) && !context?.read_only;
-  const employees = employeesData?.items ?? [];
-  const exams = examsData?.items ?? [];
-  const recommendations = recommendationsData?.items ?? [];
+  const exams = examsData?.items ?? EMPTY_LIST;
+  const recommendations = recommendationsData?.items ?? EMPTY_LIST;
   const sites = sitesData?.items ?? [];
-  const filteredExams = siteFilter
-    ? exams.filter((exam) => exam.site_id === siteFilter)
-    : exams;
+  const areaOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const exam of exams) {
+      if (exam.area_id) {
+        map.set(exam.area_id, exam.area_name ?? 'Sin área');
+      }
+    }
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], 'es'));
+  }, [exams]);
+  const positionOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const exam of exams) {
+      if (exam.position_id) {
+        map.set(exam.position_id, exam.position_name ?? 'Sin cargo');
+      }
+    }
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], 'es'));
+  }, [exams]);
+  const comparisonExams = useMemo(
+    () =>
+      exams.filter((exam) => {
+        if (siteFilter && exam.site_id !== siteFilter) return false;
+        if (areaFilter && exam.area_id !== areaFilter) return false;
+        if (positionFilter && exam.position_id !== positionFilter) {
+          return false;
+        }
+        const date = exam.performed_date ?? exam.scheduled_date;
+        if (dateFrom && (!date || date < dateFrom)) return false;
+        if (dateTo && (!date || date > dateTo)) return false;
+        return true;
+      }),
+    [areaFilter, dateFrom, dateTo, exams, positionFilter, siteFilter],
+  );
+  const filteredExams = useMemo(
+    () =>
+      comparisonExams.filter((exam) => {
+        if (!diagnosisFilter.trim()) return true;
+        const term = diagnosisFilter.trim().toLowerCase();
+        const haystack = [
+          exam.result_summary ?? '',
+          exam.notes ?? '',
+          exam.concept ?? '',
+        ]
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(term);
+      }),
+    [comparisonExams, diagnosisFilter],
+  );
   const visibleExams = showAll ? filteredExams : filteredExams.slice(0, 10);
+  const visibleRecommendations = useMemo(() => {
+    const term = recommendationSearch.trim().toLowerCase();
+    if (!term) return recommendations;
+    return recommendations.filter(
+      (rec) =>
+        rec.employee_name.toLowerCase().includes(term) ||
+        rec.description.toLowerCase().includes(term),
+    );
+  }, [recommendationSearch, recommendations]);
+  const hasRecommendationFilters = Boolean(
+    recommendationSearch.trim() ||
+      recommendationKind ||
+      recommendationStatus !== 'active',
+  );
   const hasActiveFilters = Boolean(
     filters.search.trim() ||
       filters.examType ||
       filters.outcome ||
       filters.pending ||
       filters.withRestrictions ||
-      siteFilter,
+      filters.withRecommendations ||
+      siteFilter ||
+      areaFilter ||
+      positionFilter ||
+      dateFrom ||
+      dateTo ||
+      diagnosisFilter.trim(),
   );
+  const diagnosisSummary = useMemo(() => {
+    const groups = new Map<
+      string,
+      {
+        label: string;
+        count: number;
+        apto: number;
+        restrictions: number;
+        noApto: number;
+        lastDate: string | null;
+      }
+    >();
+    for (const exam of comparisonExams) {
+      const label =
+        (exam.result_summary ?? '').trim() || 'Sin hallazgo registrado';
+      const entry = groups.get(label) ?? {
+        label,
+        count: 0,
+        apto: 0,
+        restrictions: 0,
+        noApto: 0,
+        lastDate: null,
+      };
+      entry.count += 1;
+      if (exam.concept === 'apto') entry.apto += 1;
+      if (exam.concept === 'apto_con_restricciones') entry.restrictions += 1;
+      if (exam.concept === 'no_apto') entry.noApto += 1;
+      const date = exam.performed_date ?? exam.scheduled_date;
+      if (date && (!entry.lastDate || date > entry.lastDate)) {
+        entry.lastDate = date;
+      }
+      groups.set(label, entry);
+    }
+    return [...groups.values()].sort((a, b) => b.count - a.count).slice(0, 12);
+  }, [comparisonExams]);
 
   const summary = useMemo(
     () => ({
@@ -259,9 +437,21 @@ export function TenantEmoPage() {
       outcome: '',
       pending: false,
       withRestrictions: false,
+      withRecommendations: false,
     });
-    setSiteFilter('');
+    updateSiteFilter('');
+    setAreaFilter('');
+    setPositionFilter('');
+    setDateFrom('');
+    setDateTo('');
+    setDiagnosisFilter('');
     setShowAll(false);
+  }
+
+  function clearRecommendationFilters() {
+    setRecommendationSearch('');
+    setRecommendationKind('');
+    setRecommendationStatus('active');
   }
 
   const highRiskRows = useMemo(() => {
@@ -317,14 +507,27 @@ export function TenantEmoPage() {
 
   const pendingHighRisk = highRiskRows.filter((row) => !row.covered);
 
-  async function uploadPdf(employeeId: string, file: File): Promise<string> {
-    const signed = await createUploadUrl({
-      purpose: 'compliance',
-      employee_id: employeeId,
-      file_name: file.name,
-      mime_type: 'application/pdf',
-      size_bytes: file.size,
-    }).unwrap();
+  async function uploadPdf(
+    person: { employee_id?: string | null; candidate_id?: string | null },
+    file: File,
+  ): Promise<string> {
+    const signed = await createUploadUrl(
+      person.candidate_id
+        ? {
+            purpose: 'emo_candidate',
+            candidate_id: person.candidate_id,
+            file_name: file.name,
+            mime_type: 'application/pdf',
+            size_bytes: file.size,
+          }
+        : {
+            purpose: 'compliance',
+            employee_id: person.employee_id ?? '',
+            file_name: file.name,
+            mime_type: 'application/pdf',
+            size_bytes: file.size,
+          },
+    ).unwrap();
     const response = await fetch(signed.signed_url, {
       method: 'PUT',
       body: file,
@@ -373,7 +576,7 @@ export function TenantEmoPage() {
   }
 
   async function programHighRisk(rows: typeof highRiskRows) {
-    if (!canManage || rows.length === 0) return;
+    if (!canManageClinical || rows.length === 0) return;
     setProgrammingHighRisk(true);
     setError(null);
     setHighRiskNotice(null);
@@ -403,21 +606,62 @@ export function TenantEmoPage() {
     }
   }
 
+  async function sendUpcomingReminders() {
+    setError(null);
+    setReminderNotice(null);
+    try {
+      const result = await notifyUpcoming({ days: 30 }).unwrap();
+      setReminderNotice(
+        result.notified > 0
+          ? `Se enviaron ${result.notified} aviso(s) a los colaboradores con EMO programado en los próximos 30 días.`
+          : 'No hay exámenes programados en los próximos 30 días o los avisos ya fueron enviados en las últimas 24 horas.',
+      );
+    } catch {
+      setError('No se pudieron enviar los avisos de próximos exámenes.');
+    }
+  }
+
+  function selectExamPerson(person: EmoPerson) {
+    setSelectedPerson(person);
+    setExamForm((prev) => ({
+      ...prev,
+      employee_id: person.kind === 'employee' ? person.id : '',
+      candidate_id: person.kind === 'candidate' ? person.id : '',
+    }));
+    setPersonQuery('');
+    setPersonSearch('');
+  }
+
+  function clearExamPerson() {
+    setSelectedPerson(null);
+    setExamForm((prev) => ({ ...prev, employee_id: '', candidate_id: '' }));
+    setPersonQuery('');
+    setPersonSearch('');
+  }
+
   async function handleCreateExam(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    if (!examForm.employee_id && !examForm.candidate_id) {
+      setError(
+        'Selecciona un colaborador o un candidato en proceso de selección.',
+      );
+      return;
+    }
+    const person = {
+      employee_id: examForm.employee_id || null,
+      candidate_id: examForm.candidate_id || null,
+    };
     try {
       let path: string | null = null;
-      if (examFile) path = await uploadPdf(examForm.employee_id, examFile);
+      if (examFile) path = await uploadPdf(person, examFile);
       let recommendationsPath: string | null = null;
       if (recommendationFile) {
-        recommendationsPath = await uploadPdf(
-          examForm.employee_id,
-          recommendationFile,
-        );
+        recommendationsPath = await uploadPdf(person, recommendationFile);
       }
       await createExam({
-        employee_id: examForm.employee_id,
+        employee_id: person.employee_id,
+        candidate_id: person.candidate_id,
         exam_type: examForm.exam_type,
         status: examForm.status,
         scheduled_date: examForm.scheduled_date || null,
@@ -433,8 +677,11 @@ export function TenantEmoPage() {
       setExamForm(emptyExam);
       setExamFile(null);
       setRecommendationFile(null);
+      setSelectedPerson(null);
+      setPersonQuery('');
+      setPersonSearch('');
       setExamOpen(false);
-      setActiveTab('exams');
+      changeTab('exams');
     } catch (err) {
       setError(queryErrorMessage(err, 'No se pudo crear el examen.'));
     }
@@ -460,7 +707,7 @@ export function TenantEmoPage() {
       if (recommendationFile) {
         try {
           const path = await uploadPdf(
-            recommendationExam.employee_id,
+            { employee_id: recommendationExam.employee_id },
             recommendationFile,
           );
           await updateExam({
@@ -501,19 +748,19 @@ export function TenantEmoPage() {
     setError(null);
     setDocumentsError(null);
     setSavingDocuments(true);
+    const person = documentsExam.employee_id
+      ? { employee_id: documentsExam.employee_id }
+      : { candidate_id: documentsExam.candidate_id };
     try {
       const body: { id: string } & Record<string, unknown> = {
         id: documentsExam.id,
       };
       if (ipsFile) {
-        body.document_path = await uploadPdf(
-          documentsExam.employee_id,
-          ipsFile,
-        );
+        body.document_path = await uploadPdf(person, ipsFile);
       }
       if (recommendationsPdfFile) {
         body.recommendations_document_path = await uploadPdf(
-          documentsExam.employee_id,
+          person,
           recommendationsPdfFile,
         );
       }
@@ -555,22 +802,26 @@ export function TenantEmoPage() {
           'Documento',
           'Sede',
           'Área',
+          'Cargo',
           'Tipo',
           'Estado',
           'Concepto',
+          'Diagnóstico / hallazgo',
           'Programado',
           'Realizado',
           'Próximo examen',
           'Restricciones activas',
         ],
-        ...exams.map((exam) => [
+        ...filteredExams.map((exam) => [
           exam.employee_name,
           exam.document_number ?? '',
           exam.site_name ?? '',
           exam.area_name ?? '',
+          exam.position_name ?? '',
           EXAM_TYPES[exam.exam_type] ?? exam.exam_type,
           STATUS_LABELS[exam.status] ?? exam.status,
           exam.concept ? CONCEPT_LABELS[exam.concept] ?? exam.concept : '',
+          exam.result_summary ?? '',
           exam.scheduled_date ?? '',
           exam.performed_date ?? '',
           exam.next_exam_date ?? '',
@@ -593,7 +844,7 @@ export function TenantEmoPage() {
           'Fin',
           'Estado',
         ],
-        ...recommendations.map((rec) => [
+        ...visibleRecommendations.map((rec) => [
           rec.employee_name,
           rec.kind === 'restriction' ? 'Restricción' : 'Recomendación',
           rec.description,
@@ -603,7 +854,7 @@ export function TenantEmoPage() {
           RECOMMENDATION_STATUS[rec.status] ?? rec.status,
         ]),
       ],
-      `restricciones-${new Date().toISOString().slice(0, 10)}.csv`,
+      `salidas-emo-${new Date().toISOString().slice(0, 10)}.csv`,
     );
   }
 
@@ -616,24 +867,148 @@ export function TenantEmoPage() {
     }
   }
 
+  if (!canSeeMedicalStatus) {
+    return (
+      <section className="panel panel--module">
+        <div className="panel-header">
+          <div>
+            <span className="module-chip">SST · EMO</span>
+            <h2>Exámenes Médicos Ocupacionales</h2>
+          </div>
+        </div>
+        <div style={{ padding: 16 }}>
+          <Alert tone="error">
+            Tu rol no tiene permiso para consultar exámenes médicos. Pide
+            acceso al administrador de la empresa.
+          </Alert>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section className="panel panel--module">
+    <section className="panel panel--module emo-page">
       <div className="panel-header">
         <div>
           <span className="module-chip">SST · EMO</span>
           <h2>Exámenes Médicos Ocupacionales</h2>
           <p>
-            Un solo tablero para consultar exámenes, alto riesgo,
-            recomendaciones y custodia. Realiza las acciones sin salir del
-            módulo.
+            {canReadMedical
+              ? 'Exámenes, restricciones y custodia en un solo tablero.'
+              : isSelfOnly
+                ? 'Aquí puedes consultar únicamente tu propio expediente médico y descargar los PDF que la empresa tenga cargados.'
+                : 'Aquí puedes consultar el estado y las fechas de los exámenes. El concepto médico, las restricciones y los documentos solo los ve el responsable de SST o el propio trabajador.'}
           </p>
         </div>
-        {canManage && (
+      </div>
+
+      <nav
+        className="emo-module-nav emo-action-bar"
+        aria-label="Acciones de salud ocupacional"
+      >
+        <Link
+          to="/app/sst?seccion=ciclo"
+          className="button button--ghost button--small"
+        >
+          Volver al Ciclo SG-SST
+        </Link>
+        {canReadMedical && (
+          <Link
+            to="/app/sst/salud?seccion=reubicaciones"
+            className="button button--ghost button--small"
+          >
+            Reubicaciones
+          </Link>
+        )}
+        <Link
+          to="/app/sst/salud?seccion=profesiograma"
+          className="button button--ghost button--small"
+        >
+          Profesiograma
+        </Link>
+        <button
+          type="button"
+          className={`button button--small ${filters.pending ? 'button--primary' : 'button--ghost'}`}
+          aria-pressed={filters.pending}
+          onClick={() =>
+            setFilters((prev) => ({
+              ...prev,
+              outcome: '',
+              pending: !prev.pending,
+            }))
+          }
+        >
+          Pendientes de examen
+        </button>
+        {canViewClinical && (
+          <button
+            type="button"
+            className={`button button--small ${filters.withRestrictions ? 'button--primary' : 'button--ghost'}`}
+            aria-pressed={filters.withRestrictions}
+            onClick={() =>
+              setFilters((prev) => ({
+                ...prev,
+                withRestrictions: !prev.withRestrictions,
+              }))
+            }
+          >
+            Con restricciones
+          </button>
+        )}
+        {canViewClinical && (
+          <button
+            type="button"
+            className={`button button--small ${filters.withRecommendations ? 'button--primary' : 'button--ghost'}`}
+            aria-pressed={filters.withRecommendations}
+            onClick={() =>
+              setFilters((prev) => ({
+                ...prev,
+                withRecommendations: !prev.withRecommendations,
+              }))
+            }
+          >
+            Con recomendaciones
+          </button>
+        )}
+        {canReadMedical && (
+          <details className="emo-evidence-menu">
+            <summary className="button button--ghost button--small">
+              Evidencias
+            </summary>
+            <div className="emo-evidence-menu__panel">
+              <Link to="/app/sst?seccion=estandares&estandar=3.1.4&tab=registro">
+                Evidencia 3.1.4
+              </Link>
+              <Link to="/app/sst?seccion=estandares&estandar=3.1.6&tab=registro">
+                Evidencia 3.1.6
+              </Link>
+              <Link to="/app/sst?seccion=mediciones#resultado">
+                Indicadores 3.3
+              </Link>
+            </div>
+          </details>
+        )}
+        {canManageClinical && (
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            onClick={() => void sendUpcomingReminders()}
+            disabled={notifyUpcomingState.isLoading}
+          >
+            {notifyUpcomingState.isLoading
+              ? 'Enviando avisos…'
+              : 'Avisar próximos exámenes'}
+          </button>
+        )}
+        {canManageClinical && (
           <button
             type="button"
             className="button button--primary button--small"
             onClick={() => {
-              setExamForm({ ...emptyExam, employee_id: employees[0]?.id ?? '' });
+              setExamForm({ ...emptyExam });
+              setSelectedPerson(null);
+              setPersonQuery('');
+              setPersonSearch('');
               setExamFile(null);
               setRecommendationFile(null);
               setExamOpen(true);
@@ -642,9 +1017,24 @@ export function TenantEmoPage() {
             Nuevo EMO
           </button>
         )}
-      </div>
+      </nav>
 
-      <div className="stats-grid" style={{ padding: '16px' }}>
+      {!canReadMedical && (
+        <div className="emo-privacy-banner" role="status">
+          <strong>
+            {isSelfOnly
+              ? 'Expediente propio'
+              : 'Acceso limitado al estado del examen'}
+          </strong>
+          <span>
+            {isSelfOnly
+              ? 'Solo puedes ver tus exámenes y tus PDF. El resto de la empresa no ve tu detalle clínico.'
+              : 'Tu rol puede ver trabajador, sede, fechas y estado. No puede ver el concepto médico, las restricciones ni los PDF.'}
+          </span>
+        </div>
+      )}
+
+      <div className="stats-grid emo-kpis">
         <article className="stat-card stat-card--module">
           <span className="stat-label">Exámenes</span>
           <strong className="stat-value">{summary.total}</strong>
@@ -653,22 +1043,34 @@ export function TenantEmoPage() {
           <span className="stat-label">Pendientes / programados</span>
           <strong className="stat-value">{summary.pending}</strong>
         </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Aptos</span>
-          <strong className="stat-value">{summary.apto}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Aptos con restricciones</span>
-          <strong className="stat-value">{summary.restrictions}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">No aptos</span>
-          <strong className="stat-value">{summary.noApto}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Recomendaciones activas</span>
-          <strong className="stat-value">{summary.activeRecommendations}</strong>
-        </article>
+        {canViewClinical ? (
+          <>
+            <article className="stat-card stat-card--module">
+              <span className="stat-label">Aptos</span>
+              <strong className="stat-value">{summary.apto}</strong>
+            </article>
+            <article className="stat-card stat-card--module">
+              <span className="stat-label">Aptos con restricciones</span>
+              <strong className="stat-value">{summary.restrictions}</strong>
+            </article>
+            <article className="stat-card stat-card--module">
+              <span className="stat-label">No aptos</span>
+              <strong className="stat-value">{summary.noApto}</strong>
+            </article>
+            <article className="stat-card stat-card--module">
+              <span className="stat-label">Recomendaciones activas</span>
+              <strong className="stat-value">{summary.activeRecommendations}</strong>
+            </article>
+          </>
+        ) : (
+          <article className="stat-card stat-card--module stat-card--muted">
+            <span className="stat-label">Detalle clínico</span>
+            <strong className="stat-value">Restringido</strong>
+            <span className="table-secondary">
+              Solo el responsable de SST y el trabajador.
+            </span>
+          </article>
+        )}
       </div>
 
       {error && (
@@ -681,49 +1083,60 @@ export function TenantEmoPage() {
           <Alert tone="error">No se pudieron cargar los exámenes.</Alert>
         </div>
       )}
+      {reminderNotice && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="success" onClose={() => setReminderNotice(null)}>
+            {reminderNotice}
+          </Alert>
+        </div>
+      )}
 
-      <div className="emo-dashboard-tabs" style={{ padding: '16px 16px 0' }}>
+      <div className="emo-dashboard-tabs">
         <div className="tab-row" role="tablist" aria-label="Tablero de EMO">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'exams'}
             className={`tab${activeTab === 'exams' ? ' tab--active' : ''}`}
-            onClick={() => setActiveTab('exams')}
+            onClick={() => changeTab('exams')}
           >
             Exámenes
             <span className="tab-count">{summary.total}</span>
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'highRisk'}
-            className={`tab${activeTab === 'highRisk' ? ' tab--active' : ''}`}
-            onClick={() => setActiveTab('highRisk')}
-          >
-            Alto riesgo
-            <span className="tab-count">{highRiskRows.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'recommendations'}
-            className={`tab${activeTab === 'recommendations' ? ' tab--active' : ''}`}
-            onClick={() => setActiveTab('recommendations')}
-          >
-            Recomendaciones
-            <span className="tab-count">{recommendations.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'custody'}
-            className={`tab${activeTab === 'custody' ? ' tab--active' : ''}`}
-            onClick={() => setActiveTab('custody')}
-          >
-            Custodia
-            <span className="tab-count">{custodyEvidence.length}</span>
-          </button>
+          {canViewClinical && (
+            <>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'highRisk'}
+                className={`tab${activeTab === 'highRisk' ? ' tab--active' : ''}`}
+                onClick={() => changeTab('highRisk')}
+              >
+                Alto riesgo
+                <span className="tab-count">{highRiskRows.length}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'recommendations'}
+                className={`tab${activeTab === 'recommendations' ? ' tab--active' : ''}`}
+                onClick={() => changeTab('recommendations')}
+              >
+                Recomendaciones y restricciones
+                <span className="tab-count">{recommendations.length}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'custody'}
+                className={`tab${activeTab === 'custody' ? ' tab--active' : ''}`}
+                onClick={() => changeTab('custody')}
+              >
+                Custodia
+                <span className="tab-count">{custodyEvidence.length}</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -741,12 +1154,12 @@ export function TenantEmoPage() {
             </div>
             <div className="row-actions">
               <Link
-                to="/app/sst/cumplimiento/estandares/1.1.5?tab=registro"
+                to="/app/sst?seccion=estandares&estandar=1.1.5&tab=registro"
                 className="button button--ghost button--small"
               >
                 Abrir 1.1.5
               </Link>
-              {canManage && pendingHighRisk.length > 0 && (
+              {canManageClinical && pendingHighRisk.length > 0 && (
                 <button
                   type="button"
                   className="button button--primary button--small"
@@ -821,7 +1234,7 @@ export function TenantEmoPage() {
                         </span>
                       </td>
                       <td>
-                        {canManage && !row.covered ? (
+                        {canManageClinical && !row.covered ? (
                           <button
                             type="button"
                             className="button button--primary button--small"
@@ -862,7 +1275,7 @@ export function TenantEmoPage() {
           </p>
         </div>
         <div className="row-actions" style={{ marginBottom: 8 }}>
-          {canManage && (
+          {canManageClinical && (
             <button
               type="button"
               className="button button--primary button--small"
@@ -922,18 +1335,8 @@ export function TenantEmoPage() {
 
       {activeTab === 'exams' && (
         <>
-      <div className="form-section-heading" style={{ padding: '0 16px' }}>
-        <div>
-          <h3>Listado de exámenes</h3>
-          <p>
-            Filtra por trabajador, tipo, estado o resultado y sede. La lista se
-            actualiza automáticamente con cada filtro.
-          </p>
-        </div>
-      </div>
-
-      <div className="form-section" style={{ padding: '16px 16px 0' }}>
-        <div className="form-grid form-grid--three">
+      <div className="form-section emo-filters">
+        <div className="form-grid emo-filters__grid">
           <label className="field">
             <span>Buscar trabajador</span>
             <input
@@ -973,7 +1376,9 @@ export function TenantEmoPage() {
               }
             >
               <option value="">Todos</option>
-              {OUTCOME_GROUPS.map((group) => (
+              {OUTCOME_GROUPS.filter(
+                (group) => canViewClinical || group.label !== 'Concepto del examen',
+              ).map((group) => (
                 <optgroup key={group.label} label={group.label}>
                   {group.options.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -983,16 +1388,13 @@ export function TenantEmoPage() {
                 </optgroup>
               ))}
             </select>
-            <span className="field-hint">
-              Elige un estado o un concepto. No se combinan entre sí.
-            </span>
           </label>
           <label className="field">
             <span>Sede</span>
             <select
               className="input"
               value={siteFilter}
-              onChange={(e) => setSiteFilter(e.target.value)}
+              onChange={(e) => updateSiteFilter(e.target.value)}
             >
               <option value="">Todas</option>
               {sites.map((site) => (
@@ -1000,33 +1402,94 @@ export function TenantEmoPage() {
               ))}
             </select>
           </label>
+          <label className="field">
+            <span>Área</span>
+            <select
+              className="input"
+              value={areaFilter}
+              onChange={(e) => setAreaFilter(e.target.value)}
+            >
+              <option value="">Todas</option>
+              {areaOptions.map(([id, name]) => (
+                <option key={id} value={id}>{name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Cargo</span>
+            <select
+              className="input"
+              value={positionFilter}
+              onChange={(e) => setPositionFilter(e.target.value)}
+            >
+              <option value="">Todos</option>
+              {positionOptions.map(([id, name]) => (
+                <option key={id} value={id}>{name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Desde</span>
+            <input
+              className="input"
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Hasta</span>
+            <input
+              className="input"
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+            />
+          </label>
+          {canViewClinical && (
+            <label className="field">
+              <span>Diagnóstico o hallazgo</span>
+              <input
+                className="input"
+                type="search"
+                value={diagnosisFilter}
+                onChange={(e) => setDiagnosisFilter(e.target.value)}
+                placeholder="Busca en el resultado del EMO"
+              />
+            </label>
+          )}
         </div>
-        <div className="row-actions" style={{ marginTop: 8 }}>
-          <button
-            type="button"
-            className={`button button--small ${filters.pending ? 'button--primary' : 'button--ghost'}`}
-            onClick={() =>
-              setFilters((prev) => ({
-                ...prev,
-                outcome: '',
-                pending: !prev.pending,
-              }))
-            }
-          >
-            Pendientes de examen
-          </button>
-          <button
-            type="button"
-            className={`button button--small ${filters.withRestrictions ? 'button--primary' : 'button--ghost'}`}
-            onClick={() =>
-              setFilters((prev) => ({
-                ...prev,
-                withRestrictions: !prev.withRestrictions,
-              }))
-            }
-          >
-            Con restricciones
-          </button>
+        <div className="row-actions emo-filter-actions">
+          {canViewClinical && (
+            <button
+              type="button"
+              className={`button button--small ${filters.withRestrictions ? 'button--primary' : 'button--ghost'}`}
+              aria-pressed={filters.withRestrictions}
+              onClick={() =>
+                setFilters((prev) => ({
+                  ...prev,
+                  withRestrictions: !prev.withRestrictions,
+                }))
+              }
+            >
+              Con restricciones
+            </button>
+          )}
+          {canViewClinical && (
+            <button
+              type="button"
+              className={`button button--small ${filters.withRecommendations ? 'button--primary' : 'button--ghost'}`}
+              aria-pressed={filters.withRecommendations}
+              onClick={() =>
+                setFilters((prev) => ({
+                  ...prev,
+                  withRecommendations: !prev.withRecommendations,
+                }))
+              }
+            >
+              Con recomendaciones
+            </button>
+          )}
           <button
             type="button"
             className="button button--ghost button--small"
@@ -1034,13 +1497,15 @@ export function TenantEmoPage() {
           >
             Limpiar filtros
           </button>
-          <button
-            type="button"
-            className="button button--ghost button--small"
-            onClick={exportCsv}
-          >
-            Exportar lista CSV
-          </button>
+          {canViewClinical && (
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={exportCsv}
+            >
+              Exportar lista CSV
+            </button>
+          )}
           <span className="table-secondary emo-results-count">
             {filteredExams.length} resultado{filteredExams.length === 1 ? '' : 's'}
             {!showAll && filteredExams.length > 10 ? ' · mostrando 10' : ''}
@@ -1066,18 +1531,33 @@ export function TenantEmoPage() {
               <th>Colaborador</th>
               <th>Sede / Área</th>
               <th>Fechas</th>
-              <th>Concepto</th>
-              <th>Restricciones</th>
-              <th>Documentos</th>
-              <th>Acciones</th>
+              <th>{canViewClinical ? 'Concepto' : 'Estado'}</th>
+              {canViewClinical && <th>Restricciones</th>}
+              {canViewClinical && <th>Documentos</th>}
+              {canManageClinical && <th>Acciones</th>}
             </tr>
           </thead>
           <tbody>
             {visibleExams.map((exam) => (
               <tr key={exam.id}>
                 <td>
-                  <div className="table-primary">{exam.employee_name}</div>
-                  <div className="table-secondary">{exam.document_number ?? '—'}</div>
+                  <div className="table-primary">
+                    {exam.employee_name}
+                    {exam.person_kind === 'candidate' && (
+                      <span
+                        className="badge badge--pending"
+                        style={{ marginLeft: 6 }}
+                      >
+                        En selección
+                      </span>
+                    )}
+                  </div>
+                  <div className="table-secondary">
+                    {exam.document_number ?? '—'}
+                    {exam.person_kind === 'candidate' && exam.vacancy_title
+                      ? ` · ${exam.vacancy_title}`
+                      : ''}
+                  </div>
                 </td>
                 <td>
                   <div className="table-primary">{exam.site_name ?? '—'}</div>
@@ -1106,91 +1586,100 @@ export function TenantEmoPage() {
                     {exam.next_exam_date ?? '—'}
                   </div>
                 </td>
-                <td>
-                  {exam.active_restrictions > 0 ? (
-                    <span className="badge emo--restricciones">
-                      {exam.active_restrictions} activa
-                      {exam.active_restrictions === 1 ? '' : 's'}
-                    </span>
-                  ) : (
-                    <span className="table-secondary">—</span>
-                  )}
-                </td>
-                <td>
-                  <div className="documents-cell">
-                    {exam.document_path ? (
-                      <OpenFileButton
-                        bucket="employee-documents"
-                        path={exam.document_path}
-                        label="Informe IPS"
-                      />
+                {canViewClinical && (
+                  <td>
+                    {exam.active_restrictions > 0 ? (
+                      <span className="badge emo--restricciones">
+                        {exam.active_restrictions} activa
+                        {exam.active_restrictions === 1 ? '' : 's'}
+                      </span>
                     ) : (
-                      <span className="table-secondary">Sin informe IPS</span>
+                      <span className="table-secondary">—</span>
                     )}
-                    {exam.recommendations_document_path ? (
-                      <OpenFileButton
-                        bucket="employee-documents"
-                        path={exam.recommendations_document_path}
-                        label="PDF SST"
-                      />
-                    ) : (
-                      <span className="table-secondary">Sin PDF SST</span>
-                    )}
-                    {canManage && (
-                      <button
-                        type="button"
-                        className="button button--ghost button--small"
-                        aria-label="Gestionar documentos del examen"
-                        onClick={() => {
-                          setDocumentsExam(exam);
-                          setIpsFile(null);
-                          setRecommendationsPdfFile(null);
-                          setDocumentsError(null);
-                        }}
-                      >
-                        Gestionar
-                      </button>
-                    )}
-                  </div>
-                </td>
-                <td className="table-actions">
-                  <div className="row-actions">
-                    {canManage && exam.status !== 'finished' && (
-                      <button
-                        type="button"
-                        className="button button--ghost button--small"
-                        onClick={() => void markExamFinished(exam)}
-                      >
-                        Finalizar
-                      </button>
-                    )}
-                    {canManage && (
-                      <button
-                        type="button"
-                        className="button button--ghost button--small"
-                        onClick={() => {
-                          setRecommendationExam(exam);
-                          setRecommendationFile(null);
-                          setRecommendationForm({
-                            kind: 'recommendation',
-                            description: '',
-                            is_permanent: false,
-                            start_date: '',
-                            end_date: '',
-                            max_risk_level: '',
-                          });
-                        }}
-                      >
-                        Recomendación
-                      </button>
-                    )}
-                  </div>
-                </td>
+                  </td>
+                )}
+                {canViewClinical && (
+                  <td>
+                    <div className="documents-cell">
+                      {exam.document_path ? (
+                        <OpenFileButton
+                          bucket="employee-documents"
+                          path={exam.document_path}
+                          label="Informe IPS"
+                        />
+                      ) : (
+                        <span className="table-secondary">Sin informe IPS</span>
+                      )}
+                      {exam.recommendations_document_path ? (
+                        <OpenFileButton
+                          bucket="employee-documents"
+                          path={exam.recommendations_document_path}
+                          label="PDF SST"
+                        />
+                      ) : (
+                        <span className="table-secondary">Sin PDF SST</span>
+                      )}
+                      {canManageClinical && (
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          aria-label="Gestionar documentos del examen"
+                          onClick={() => {
+                            setDocumentsExam(exam);
+                            setIpsFile(null);
+                            setRecommendationsPdfFile(null);
+                            setDocumentsError(null);
+                          }}
+                        >
+                          Gestionar
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                )}
+                {canManageClinical && (
+                  <td className="table-actions">
+                    <div className="row-actions">
+                      {exam.status !== 'finished' && (
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          onClick={() => void markExamFinished(exam)}
+                        >
+                          Finalizar
+                        </button>
+                      )}
+                      {exam.person_kind !== 'candidate' && (
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          onClick={() => {
+                            setRecommendationExam(exam);
+                            setRecommendationFile(null);
+                            setRecommendationForm({
+                              kind: 'recommendation',
+                              description: '',
+                              is_permanent: false,
+                              start_date: '',
+                              end_date: '',
+                              max_risk_level: '',
+                            });
+                          }}
+                        >
+                          Recomendación
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
             {visibleExams.length === 0 && (
               <tr>
-                <td colSpan={7} className="table-empty">
+                <td
+                  colSpan={canViewClinical ? (canManageClinical ? 7 : 6) : 4}
+                  className="table-empty"
+                >
                   <div className="table-empty__content">
                     <span>
                       {hasActiveFilters
@@ -1213,6 +1702,59 @@ export function TenantEmoPage() {
           </tbody>
         </table>
       </div>
+
+      {canViewClinical && diagnosisSummary.length > 0 && (
+        <div className="form-section emo-diagnosis">
+          <div className="form-section-heading">
+            <div>
+              <h3>Comparación por diagnóstico o hallazgo</h3>
+              <p>
+                Agrupa los EMO filtrados por el resultado registrado. Puedes
+                usar una fila para volver a filtrar la lista y comparar
+                conceptos, restricciones y fechas.
+              </p>
+            </div>
+          </div>
+          <div className="table-wrap" tabIndex={0}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Diagnóstico / hallazgo</th>
+                  <th className="table-number">Casos</th>
+                  <th className="table-number">Apto</th>
+                  <th className="table-number">Con restricciones</th>
+                  <th className="table-number">No apto</th>
+                  <th>Última fecha</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {diagnosisSummary.map((row) => (
+                  <tr key={row.label}>
+                    <td>{row.label}</td>
+                    <td className="table-number">{row.count}</td>
+                    <td className="table-number">{row.apto}</td>
+                    <td className="table-number">{row.restrictions}</td>
+                    <td className="table-number">{row.noApto}</td>
+                    <td>{row.lastDate ?? '—'}</td>
+                    <td>
+                      {row.label !== 'Sin hallazgo registrado' && (
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          onClick={() => setDiagnosisFilter(row.label)}
+                        >
+                          Filtrar
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
         </>
       )}
 
@@ -1225,7 +1767,17 @@ export function TenantEmoPage() {
         </div>
         <div className="row-actions">
           <label className="field">
-            <span>Tipo</span>
+            <span>Buscar colaborador</span>
+            <input
+              className="input"
+              type="search"
+              placeholder="Nombre o descripción"
+              value={recommendationSearch}
+              onChange={(e) => setRecommendationSearch(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Tipo de salida</span>
             <select
               className="input"
               value={recommendationKind}
@@ -1249,6 +1801,15 @@ export function TenantEmoPage() {
               <option value="">Todas</option>
             </select>
           </label>
+          {hasRecommendationFilters && (
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={clearRecommendationFilters}
+            >
+              Limpiar filtros
+            </button>
+          )}
           <button
             type="button"
             className="button button--ghost button--small"
@@ -1271,7 +1832,7 @@ export function TenantEmoPage() {
             </tr>
           </thead>
           <tbody>
-            {recommendations.map((rec) => (
+            {visibleRecommendations.map((rec) => (
               <tr key={rec.id}>
                 <td>{rec.employee_name}</td>
                 <td>
@@ -1314,10 +1875,12 @@ export function TenantEmoPage() {
                 </td>
               </tr>
             ))}
-            {recommendations.length === 0 && (
+            {visibleRecommendations.length === 0 && (
               <tr>
                 <td colSpan={6} className="table-empty">
-                  Sin recomendaciones o restricciones.
+                  {hasRecommendationFilters
+                    ? 'No hay restricciones o recomendaciones que coincidan con los filtros.'
+                    : 'Sin recomendaciones o restricciones.'}
                 </td>
               </tr>
             )}
@@ -1327,7 +1890,13 @@ export function TenantEmoPage() {
         </>
       )}
 
-      <Modal
+      {canReadMedical && (
+        <div className="emo-audit-footer">
+          <MedicalAccessLogPanel />
+        </div>
+      )}
+
+      <FullScreenView
         open={custodyOpen}
         title="Documento de custodia de historias clínicas"
         eyebrow="SST · Estándar 3.1.5"
@@ -1412,19 +1981,111 @@ export function TenantEmoPage() {
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
 
-      <Modal open={examOpen} title="Nuevo examen médico ocupacional" eyebrow="SST · EMO" onClose={() => { setExamOpen(false); setExamFile(null); setRecommendationFile(null); }} wide>
+      <FullScreenView open={examOpen} title="Nuevo examen médico ocupacional" eyebrow="SST · EMO" onClose={() => { setExamOpen(false); setExamFile(null); setRecommendationFile(null); setSelectedPerson(null); setPersonQuery(''); setPersonSearch(''); }} wide>
         <form className="form-section" onSubmit={handleCreateExam}>
           <div className="form-grid form-grid--two">
-            <label className="field"><span>Colaborador *</span>
-              <select className="input" value={examForm.employee_id} onChange={(e) => setExamForm({ ...examForm, employee_id: e.target.value })} required>
-                <option value="">Selecciona…</option>
-                {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>{emp.first_name} {emp.last_name ?? ''}</option>
-                ))}
-              </select>
-            </label>
+            <div className="field field--span-2 emo-person-picker">
+              <span>Colaborador o candidato *</span>
+              {selectedPerson ? (
+                <div className="emo-person-selected">
+                  <div>
+                    <strong>{selectedPerson.name}</strong>
+                    <span className="table-secondary">
+                      {selectedPerson.document_type ?? 'DOC'}{' '}
+                      {selectedPerson.document_number ?? 'sin documento'}
+                      {selectedPerson.kind === 'candidate'
+                        ? ` · Candidato en selección${selectedPerson.vacancy_title ? ` · ${selectedPerson.vacancy_title}` : ''}`
+                        : ` · ${selectedPerson.position_name ?? 'Sin cargo'} · ${selectedPerson.site_name ?? 'Sin sede'}`}
+                    </span>
+                    {selectedPerson.kind === 'candidate' && (
+                      <span className="badge badge--pending">
+                        No recibe aviso: aún no tiene cuenta
+                      </span>
+                    )}
+                    {selectedPerson.kind === 'employee' &&
+                      !selectedPerson.has_active_user && (
+                        <span className="badge badge--inactive">
+                          Colaborador sin cuenta activa
+                        </span>
+                      )}
+                  </div>
+                  <button
+                    type="button"
+                    className="button button--ghost button--small"
+                    onClick={clearExamPerson}
+                  >
+                    Cambiar
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <input
+                    className="input"
+                    type="search"
+                    placeholder="Escribe nombre o documento (mínimo 2 caracteres)"
+                    value={personQuery}
+                    onChange={(event) => setPersonQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        if (people[0]) selectExamPerson(people[0]);
+                      }
+                    }}
+                    autoFocus
+                  />
+                  <span className="field-hint">
+                    Busca por nombre o documento. No se carga la lista completa
+                    de colaboradores; también puedes elegir un candidato con
+                    proceso de selección activo.
+                  </span>
+                  {personSearch.length >= 2 && (
+                    <div className="emo-person-results" role="listbox">
+                      {searchingPeople && (
+                        <span className="table-secondary">Buscando…</span>
+                      )}
+                      {!searchingPeople && people.length === 0 && (
+                        <span className="table-secondary">
+                          Sin resultados. Verifica el nombre o documento, o
+                          revisa que el candidato tenga una postulación activa.
+                        </span>
+                      )}
+                      {people.map((person) => (
+                        <button
+                          key={`${person.kind}-${person.id}`}
+                          type="button"
+                          className="emo-person-result"
+                          role="option"
+                          aria-selected="false"
+                          onClick={() => selectExamPerson(person)}
+                        >
+                          <span className="emo-person-result__name">
+                            {person.name}
+                          </span>
+                          <span className="emo-person-result__meta">
+                            {person.document_type ?? 'DOC'}{' '}
+                            {person.document_number ?? 'sin documento'}
+                            {person.kind === 'candidate'
+                              ? ` · Candidato${person.vacancy_title ? ` · ${person.vacancy_title}` : ''}`
+                              : `${person.position_name ? ` · ${person.position_name}` : ''}${person.site_name ? ` · ${person.site_name}` : ''}`}
+                          </span>
+                          <span
+                            className={`badge ${person.kind === 'candidate' ? 'badge--pending' : person.has_active_user ? 'badge--active' : 'badge--inactive'}`}
+                          >
+                            {person.kind === 'candidate'
+                              ? 'En selección'
+                              : person.has_active_user
+                                ? 'Colaborador'
+                                : 'Sin cuenta'}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
             <label className="field"><span>Tipo de evaluación</span>
               <select className="input" value={examForm.exam_type} onChange={(e) => setExamForm({ ...examForm, exam_type: e.target.value })}>
                 {Object.entries(EXAM_TYPES).map(([value, label]) => (
@@ -1470,15 +2131,15 @@ export function TenantEmoPage() {
             </label>
           </div>
           <div className="form-actions">
-            <button type="button" className="button button--ghost" onClick={() => { setExamOpen(false); setExamFile(null); setRecommendationFile(null); }}>Cancelar</button>
+            <button type="button" className="button button--ghost" onClick={() => { setExamOpen(false); setExamFile(null); setRecommendationFile(null); setSelectedPerson(null); setPersonQuery(''); setPersonSearch(''); }}>Cancelar</button>
             <button type="submit" className="button button--primary" disabled={creatingExam}>
               {creatingExam ? 'Guardando…' : 'Crear examen'}
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
 
-      <Modal open={Boolean(recommendationExam)} title="Recomendación o restricción" eyebrow={recommendationExam?.employee_name} onClose={() => { setRecommendationExam(null); setRecommendationFile(null); }}>
+      <FullScreenView open={Boolean(recommendationExam)} title="Recomendación o restricción" eyebrow={recommendationExam?.employee_name} onClose={() => { setRecommendationExam(null); setRecommendationFile(null); }}>
         <form className="form-section" onSubmit={handleCreateRecommendation}>
           <div className="form-grid form-grid--two">
             <label className="field"><span>Tipo</span>
@@ -1526,9 +2187,9 @@ export function TenantEmoPage() {
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
 
-      <Modal
+      <FullScreenView
         open={Boolean(documentsExam)}
         title="Documentos del examen ocupacional"
         eyebrow={documentsExam?.employee_name}
@@ -1605,7 +2266,7 @@ export function TenantEmoPage() {
             </button>
           </div>
         </form>
-      </Modal>
+      </FullScreenView>
     </section>
   );
 }
