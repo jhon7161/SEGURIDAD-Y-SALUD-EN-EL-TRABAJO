@@ -3,7 +3,7 @@
   "schemaVersion": "1.0.0",
   "title": "VAMOSTIO · inventario completo de la aplicación legible por máquina",
   "language": "es-CO",
-  "generatedAt": "2026-12-24T20:40:12.913Z",
+  "generatedAt": "2026-12-24T20:49:01.332Z",
   "generator": "frontend/scripts/export-app-machine.mjs",
   "generatorDataScript": "frontend/scripts/export-app-machine.data.ts",
   "notice": "Archivo generado automáticamente desde el código y las migraciones. No contiene secretos ni datos reales de empresas. No editar a mano: ejecutar `npm run export:app-machine` en frontend.",
@@ -59,8 +59,8 @@
     "assistantFaqs": 30,
     "requiredDocuments": 16,
     "docs": 52,
-    "frontendE2ESpecs": 30,
-    "frontendE2ETests": 239,
+    "frontendE2ESpecs": 31,
+    "frontendE2ETests": 240,
     "backendUnitTestFiles": 24,
     "backendUnitTests": 178,
     "backendIntegrationTestFiles": 22,
@@ -58201,7 +58201,7 @@
         "title": "Componentes dedicados de los 60 estándares SST",
         "summary": "Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con",
         "lines": 357,
-        "bytes": 19787,
+        "bytes": 20111,
         "archived": false
       },
       {
@@ -58265,7 +58265,7 @@
         "title": "Experiencia de los componentes SST",
         "summary": "Este documento resume el rediseño de los componentes de los 60 estándares para",
         "lines": 637,
-        "bytes": 44537,
+        "bytes": 44674,
         "archived": false
       },
       {
@@ -58312,8 +58312,8 @@
         "path": "docs/SST-NORMA-COLOMBIANA.md",
         "title": "SG-SST y norma colombiana",
         "summary": "Este documento resume cómo la aplicación traduce los requisitos colombianos de",
-        "lines": 411,
-        "bytes": 25336,
+        "lines": 413,
+        "bytes": 25511,
         "archived": false
       },
       {
@@ -58392,9 +58392,15 @@
   "tests": {
     "frontendE2E": {
       "directory": "frontend/e2e",
-      "specs": 30,
-      "tests": 239,
+      "specs": 31,
+      "tests": 240,
       "files": [
+        {
+          "file": "frontend/e2e/_tmp-118.spec.ts",
+          "tests": [
+            "captura 1.1.8 actual"
+          ]
+        },
         {
           "file": "frontend/e2e/affiliations.spec.ts",
           "tests": [

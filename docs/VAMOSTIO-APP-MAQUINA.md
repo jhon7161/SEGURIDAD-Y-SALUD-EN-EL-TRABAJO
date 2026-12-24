@@ -1,6 +1,6 @@
 # VAMOSTIO · inventario completo de la aplicación
 
-> Archivo generado automáticamente el 2026-12-24T20:40:12.913Z por `frontend/scripts/export-app-machine.mjs`.  
+> Archivo generado automáticamente el 2026-12-24T20:49:01.332Z por `frontend/scripts/export-app-machine.mjs`.  
 > No editar a mano: ejecuta `npm run export:app-machine` en `frontend` para regenerarlo.  
 > Inventario completo legible por máquina: [`VAMOSTIO-APP-MAQUINA.json`](VAMOSTIO-APP-MAQUINA.json).
 
@@ -36,7 +36,7 @@ Archivo generado automáticamente desde el código y las migraciones. No contien
 | Preguntas frecuentes | 30 |
 | Documentos exigidos del SG-SST | 16 |
 | Documentos en docs/ | 52 |
-| Especificaciones E2E / pruebas E2E | 30 / 239 |
+| Especificaciones E2E / pruebas E2E | 31 / 240 |
 | Pruebas backend unitarias / integración | 178 / 142 |
 
 ## 1. Aplicación y arquitectura
@@ -633,7 +633,7 @@ Temas de la base de conocimiento: **14**.
 | docs/SST-INDICADORES-ESTRUCTURA.md | Indicadores de estructura (Decreto 1072, artículo 2.2.4.6.20) | La sección `#estructura` de `/app/sst/cumplimiento/mediciones` y la pestaña | 63 |
 | docs/SST-INDICADORES.md | Indicadores del SG-SST | El catálogo de indicadores se alinea con el **Decreto 1072 de 2015** y la | 368 |
 | docs/SST-MATRICES-FLEXIBLES.md | Matrices SST flexibles | La empresa puede construir sus propias matrices de SST con una hoja de cálculo | 162 |
-| docs/SST-NORMA-COLOMBIANA.md | SG-SST y norma colombiana | Este documento resume cómo la aplicación traduce los requisitos colombianos de | 411 |
+| docs/SST-NORMA-COLOMBIANA.md | SG-SST y norma colombiana | Este documento resume cómo la aplicación traduce los requisitos colombianos de | 413 |
 | docs/SST-OPERACION-EQUIPOS-COMITES.md | SST · Operación de equipos de emergencia y comités | Actualizado: 2026-12-07. | 69 |
 | docs/SST-PRIVACIDAD-EXPEDIENTE-MEDICO.md | Privacidad del expediente médico ocupacional | El EMO tiene tres niveles de acceso. El nivel se resuelve en el backend, no en | 151 |
 | docs/SST-RESPONSABLE-ESTANDAR.md | Responsable por estándar | Cada estándar conserva un responsable porque el auditor, el Ministerio o el | 64 |
@@ -645,7 +645,7 @@ Temas de la base de conocimiento: **14**.
 
 ## 10. Pruebas
 
-- **E2E frontend:** 30 especificaciones, 239 pruebas.
+- **E2E frontend:** 31 especificaciones, 240 pruebas.
 - **Backend unitarias:** 24 archivos, 178 pruebas.
 - **Backend integración:** 22 archivos, 142 pruebas.
 
@@ -653,6 +653,7 @@ Temas de la base de conocimiento: **14**.
 
 | Archivo | Pruebas |
 | --- | --- |
+| frontend/e2e/_tmp-118.spec.ts | 1 |
 | frontend/e2e/affiliations.spec.ts | 1 |
 | frontend/e2e/annual-plan.spec.ts | 2 |
 | frontend/e2e/app.spec.ts | 26 |

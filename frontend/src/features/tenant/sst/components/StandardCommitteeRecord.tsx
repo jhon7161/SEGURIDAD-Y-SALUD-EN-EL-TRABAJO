@@ -8,6 +8,7 @@ import {
   type SstMatrixRow,
 } from '../../../api/tenantApi';
 import { CommitteeProcessPanel } from '../../committees/CommitteeProcessPanel';
+import { CommitteeActivitiesPanel } from '../../committees/CommitteeActivitiesPanel';
 import {
   committeeMemberOrigin,
   committeeStatusLabel,
@@ -250,9 +251,22 @@ export function StandardCommitteeRecord({
       />
     );
   } else {
+    const showOperations =
+      committeeType === 'convivencia' &&
+      (committee.status === 'conformed' ||
+        committee.meetings.length > 0 ||
+        committee.trainings.length > 0 ||
+        committee.inspections.length > 0);
     headerContent = (
       <>
         <CommitteeSummary committee={committee} year={workspace.year} />
+        {showOperations && (
+          <CommitteeActivitiesPanel
+            committee={committee}
+            canManage={canManage && workspace.can_edit}
+            title="Capacitación, funcionamiento y evaluación del Comité de Convivencia Laboral"
+          />
+        )}
         <CommitteeProcessPanel
           committee={committee}
           type={committeeType}

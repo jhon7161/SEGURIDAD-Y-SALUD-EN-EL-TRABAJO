@@ -280,7 +280,7 @@ Cambios principales:
   concreta: sin bloque de responsable del estándar (se hereda del encargado del
   SG-SST), sin fecha compromiso (vive en el Plan de mejora), evidencia tras un
   botón superior y resumen plegado.
-- 1.1.6/1.1.8: integrantes desde comités, conformación en tabla tipo GTC 45, ficha de elecciones con próxima renovación y matriz de actas mensuales. La ficha y sus reglas están en `docs/SST-COMITES-ELECCIONES.md`.
+- 1.1.6/1.1.8: integrantes desde comités, conformación en tabla tipo GTC 45, ficha de elecciones con próxima renovación y matriz de actas mensuales. En **1.1.8** se muestra además el **funcionamiento, la capacitación y la evaluación** del Comité de Convivencia Laboral desde el módulo de comités: reuniones y actas, registro de capacitaciones con soporte PDF, inspecciones y cumplimiento de requisitos (reuniones, actas, capacitación, inspecciones y conformación). La ficha y sus reglas están en `docs/SST-COMITES-ELECCIONES.md`.
 - 1.2.3: una sola matriz con el diseño de revisión de certificados y la
   aprobación SST integrada (estado, revisado por, fecha y nota de revisión,
   acciones Aprobar/Rechazar); sin segunda matriz editable. La evidencia del

@@ -167,7 +167,9 @@ En **1.1.2** las responsabilidades de presidente, secretario, principales y
 suplentes del Comité de Convivencia se generan con estos textos. Las filas
 antiguas que citan la Resolución 652 de 2012 se detectan como desactualizadas y
 se reemplazan automáticamente al abrir la matriz, sin botón manual. En **1.1.8** la base normativa
-del comité apunta a la Resolución 3461 de 2025.
+del comité apunta a la Resolución 3461 de 2025 y se muestran la capacitación de
+los integrantes, el funcionamiento (reuniones y actas) y la evaluación del
+funcionamiento con el cumplimiento de los requisitos del comité.
 
 ### 2.2 Trabajadores de alto riesgo y EMO (1.1.5)
 

@@ -392,6 +392,40 @@ test('los comités usan integrantes del módulo y una matriz de actas', async ({
     page.getByRole('columnheader', { name: 'Parte' }),
   ).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Tipo' })).toBeVisible();
+
+  // Funcionamiento, capacitación y evaluación del Comité de Convivencia.
+  await expect(
+    page.getByRole('heading', {
+      name: 'Capacitación, funcionamiento y evaluación del Comité de Convivencia Laboral',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Evaluación del funcionamiento del comité',
+    }),
+  ).toBeVisible();
+  await expect(page.getByText('Cumplimiento de reuniones')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Registrar reunión' }),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: /Capacitación/ }).click();
+  await expect(
+    page
+      .locator('.committee-activity')
+      .getByRole('columnheader', { name: 'Tema', exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Registrar capacitación' })
+    .click();
+  const fullScreen = page.locator('.full-screen-view');
+  await expect(
+    fullScreen.getByRole('heading', {
+      level: 2,
+      name: 'Registrar capacitación',
+    }),
+  ).toBeVisible();
+  await fullScreen.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(fullScreen).toHaveCount(0);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

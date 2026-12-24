@@ -126,12 +126,14 @@ interface CommitteeActivitiesPanelProps {
   committee: Committee;
   canManage: boolean;
   hideMeetings?: boolean;
+  title?: string;
 }
 
 export function CommitteeActivitiesPanel({
   committee,
   canManage,
   hideMeetings = false,
+  title = 'Reuniones, actas, capacitación e inspecciones',
 }: CommitteeActivitiesPanelProps) {
   const memberIds = committee.members.map((member) => member.employee_id);
   const [tab, setTab] = useState<ActivityTab>(
@@ -398,7 +400,7 @@ export function CommitteeActivitiesPanel({
       <div className="committee-section-heading">
         <div>
           <span className="eyebrow">Operación del comité</span>
-          <h3>Reuniones, actas, capacitación e inspecciones</h3>
+          <h3>{title}</h3>
           <p>
             {compliance.meeting_requirement} La frecuencia configurada es{' '}
             <strong>{compliance.meeting_frequency_label}</strong>.
@@ -473,6 +475,10 @@ export function CommitteeActivitiesPanel({
       </div>
 
       <div className="committee-compliance">
+        <div className="committee-compliance__head">
+          <span className="eyebrow">Evaluación</span>
+          <h4>Evaluación del funcionamiento del comité</h4>
+        </div>
         <div className="committee-compliance-meter">
           <div className="committee-compliance-meter__head">
             <strong>Cumplimiento de reuniones</strong>

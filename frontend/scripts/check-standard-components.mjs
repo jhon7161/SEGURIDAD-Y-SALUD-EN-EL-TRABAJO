@@ -339,6 +339,25 @@ for (const token of [
     throw new Error(`2.5.1 no muestra los documentos mínimos con ${token}.`);
   }
 }
+const committeeRecordSource = readFileSync(
+  join(sstDir, 'components/StandardCommitteeRecord.tsx'),
+  'utf8',
+);
+for (const token of [
+  'CommitteeActivitiesPanel',
+  'Capacitación, funcionamiento y evaluación',
+]) {
+  if (!committeeRecordSource.includes(token)) {
+    throw new Error(`1.1.8 no muestra la operación del comité con ${token}.`);
+  }
+}
+const activitiesPanelSource = readFileSync(
+  join(sstDir, '../committees/CommitteeActivitiesPanel.tsx'),
+  'utf8',
+);
+if (!activitiesPanelSource.includes('Evaluación del funcionamiento del comité')) {
+  throw new Error('La operación del comité no muestra la evaluación del funcionamiento.');
+}
 const legal271Source = readFileSync(
   join(sstDir, 'components/Standard271.tsx'),
   'utf8',
