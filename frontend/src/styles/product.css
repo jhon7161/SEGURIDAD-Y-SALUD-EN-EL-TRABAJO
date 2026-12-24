@@ -54,7 +54,12 @@ body .auth-shell {
   justify-content: flex-start;
   gap: clamp(42px, 9vh, 110px);
   padding: clamp(32px, 5vw, 90px) 5vw max(32vh, 225px);
-  background: linear-gradient(160deg, #0b203a 4%, #104765 58%, #239e98);
+  background: linear-gradient(
+    160deg,
+    #0b203a 4%,
+    #104765 58%,
+    #239e98
+  ) !important;
   color: white;
   border: 0;
   border-radius: 0;
@@ -75,23 +80,37 @@ body .auth-shell {
   position: relative;
   z-index: 1;
 }
+.auth-shell .auth-hero .brand-word {
+  color: white !important;
+}
+.auth-shell .auth-hero .brand-tagline {
+  color: #dceef8 !important;
+}
+.auth-shell .auth-hero .prime-claim {
+  background: #17495b !important;
+  border-color: #34757d !important;
+}
+.auth-shell .auth-hero .brand-mark {
+  background: var(--mint) !important;
+  color: var(--night) !important;
+}
 .auth-shell .auth-hero h1 {
   font-size: clamp(40px, 4.45vw, 84px);
   line-height: 1.05;
   letter-spacing: -0.05em;
-  color: #fff;
+  color: #fff !important;
   margin: 16px 0;
 }
 .auth-shell .auth-hero h1 em,
 .auth-shell .auth-hero .eyebrow,
 .auth-shell .auth-hero .prime-claim-text {
-  color: var(--mint);
+  color: var(--mint) !important;
   font-style: normal;
 }
 .auth-shell .auth-hero-copy p {
   font-size: clamp(16px, 1.24vw, 21px);
   line-height: 1.6;
-  color: #dceef8;
+  color: #dceef8 !important;
   max-width: 42ch;
 }
 .auth-shell .auth-panel {
@@ -368,8 +387,22 @@ body .flex-matrix[data-density] .flex-matrix__label {
   tr:is(:hover, :focus-within) {
   background: #e1f6f1;
 }
+.flex-matrix[data-density]
+  .flex-matrix__table
+  tbody
+  tr:nth-child(even)
+  > td:not([style]) {
+  background-color: #f5f9fc;
+}
+.flex-matrix[data-density]
+  .flex-matrix__table
+  tbody
+  tr:is(:hover, :focus-within)
+  > td:not([style]) {
+  background-color: #e1f6f1;
+}
 body .flex-matrix[data-density] .flex-matrix__table tbody td {
-  padding: 7px 6px;
+  padding: 7px 6px !important;
   border-color: var(--line);
 }
 body .flex-matrix[data-density="compact"] .flex-matrix__table tbody td {

@@ -714,7 +714,6 @@ interface NavGroup {
                       <Link
                         key={item.to}
                         to={item.to}
-                        end={item.end}
                         onClick={() => {
                           setMobileMenuOpen(false);
                           setNavSearch('');
