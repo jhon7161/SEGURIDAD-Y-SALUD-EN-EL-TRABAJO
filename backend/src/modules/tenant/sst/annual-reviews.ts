@@ -1,0 +1,251 @@
+import { randomUUID } from 'node:crypto';
+import type { Pool, PoolClient } from 'pg';
+import { z } from 'zod';
+import { withTransaction, setTenantContext } from '../../../lib/db.js';
+import { AppError } from '../../../lib/errors.js';
+import { mapPostgresError } from '../../../lib/pg-errors.js';
+import { riskFactorSchema } from '../risks/schemas.js';
+
+type Actor = { tenantId: string; userId: string; requestId: string };
+const text = z.string().trim().min(2).max(500);
+const scale = z.number().int().min(1).max(5);
+const common = {
+  title: text,
+  responsible: text,
+  action: text,
+  due: z.iso.date(),
+  evidence: z.string().trim().max(500).default(''),
+  verified: z.boolean(),
+  reason: text,
+};
+export const reviewSchema = z
+  .object({
+    year: z.number().int().min(2020).max(2100),
+    id: z.uuid().optional(),
+    revision: z.number().int().nonnegative(),
+    data: z.discriminatedUnion('kind', [
+      z.object({
+        ...common,
+        kind: z.literal('legal'),
+        source: z.url().refine((s) => s.startsWith('https://')),
+        article: text,
+        starts: z.iso.date(),
+        ends: z.union([z.iso.date(), z.literal('')]),
+        standard: z.string().trim().max(100),
+        scope: z.enum(['pending', 'applies', 'excluded']),
+        change: z.enum(['new', 'amended', 'repealed']),
+        impact: text,
+      }),
+      z.object({
+        ...common,
+        kind: z.literal('threat'),
+        site: z.uuid(),
+        origin: z.enum(['natural', 'technical', 'social', 'health', 'other']),
+        people: text,
+        resources: text,
+        processes: text,
+        response: text,
+        probability: scale,
+        consequence: scale,
+      }),
+      z.object({
+        ...common,
+        kind: z.literal('residual'),
+        assessment: z.uuid(),
+        control: z.uuid(),
+        probability: scale,
+        consequence: scale,
+      }),
+    ]),
+  })
+  .superRefine(({ id, revision, year, data: d }, ctx) => {
+    const fail = (message: string) => ctx.addIssue({ code: 'custom', message });
+    if (Boolean(id) !== revision > 0)
+      fail('Identificador y revisión incompatibles.');
+    if (d.verified && !d.evidence) fail('Se requiere soporte para verificar.');
+    if (d.kind === 'legal') {
+      if (d.change === 'repealed' && !d.ends)
+        fail('Indica el último día vigente de la obligación derogada.');
+      if (d.ends && d.ends < d.starts) fail('El fin es anterior al inicio.');
+      if (d.starts > year + '-12-31' || (d.ends && d.ends < year + '-01-01'))
+        fail('La norma no coincide con la vigencia seleccionada.');
+      if (d.verified && d.scope === 'pending')
+        fail('Decide la aplicabilidad antes de verificar.');
+    }
+  });
+export const hazardSchema = z.object({
+  name: text.max(150),
+  factor: riskFactorSchema,
+  description: text,
+});
+
+async function run<T>(
+  pool: Pool,
+  a: Actor,
+  fn: (client: PoolClient) => Promise<T>,
+) {
+  try {
+    return await withTransaction(pool, async (c) => {
+      await setTenantContext(c, a.tenantId, a.userId, a.requestId);
+      return fn(c);
+    });
+  } catch (e) {
+    if ((e as { code?: string }).code === '23505')
+      throw new AppError(
+        'conflict',
+        'Registro duplicado o versión anterior. Actualiza la vista.',
+        409,
+      );
+    throw mapPostgresError(e);
+  }
+}
+export function createHazard(
+  pool: Pool,
+  a: Actor,
+  input: z.infer<typeof hazardSchema>,
+) {
+  return run(pool, a, async (c) => {
+    const id = randomUUID();
+    await c.query(
+      `INSERT INTO sst.hazard_catalog(id,owner_tenant_id,code,name,factor,description)
+      VALUES($1,$2,$3,$4,$5,$6)`,
+      [
+        id,
+        a.tenantId,
+        'LOCAL-' + id,
+        input.name,
+        input.factor,
+        input.description,
+      ],
+    );
+    return { id };
+  });
+}
+export const historySchema = z.object({ entry: z.uuid().optional() });
+export function readReviews(
+  pool: Pool,
+  a: Actor,
+  year: number,
+  entry?: string,
+) {
+  return run(pool, a, async (c) => {
+    const args = [a.tenantId, year];
+    const cycle = (
+      await c.query(
+        'SELECT status,worker_count,risk_level,standard_set FROM sst.cycles WHERE tenant_id=$1 AND year=$2',
+        args,
+      )
+    ).rows[0];
+    const columns =
+      'entry_id AS id,revision,recorded_at,author_id,payload AS data';
+    const history = entry
+      ? (
+          await c.query(
+            `SELECT ${columns} FROM sst.annual_reviews WHERE tenant_id=$1 AND year=$2 AND entry_id=$3 ORDER BY revision DESC`,
+            [...args, entry],
+          )
+        ).rows
+      : (
+          await c.query(
+            `SELECT * FROM (SELECT DISTINCT ON (entry_id) ${columns}
+          FROM sst.annual_reviews WHERE tenant_id=$1 AND year=$2 ORDER BY entry_id,revision DESC) latest
+          ORDER BY recorded_at DESC`,
+            args,
+          )
+        ).rows;
+    return { cycle: cycle ?? null, history };
+  });
+}
+export function writeReview(
+  pool: Pool,
+  a: Actor,
+  input: z.infer<typeof reviewSchema>,
+) {
+  return run(pool, a, async (c) => {
+    const { year, revision, data: d } = input;
+    const id = input.id ?? randomUUID();
+    const args = [a.tenantId, year, id];
+    const cycle = (
+      await c.query(
+        'SELECT status FROM sst.cycles WHERE tenant_id=$1 AND year=$2 FOR UPDATE',
+        [a.tenantId, year],
+      )
+    ).rows[0];
+    if (!cycle || !['active', 'draft'].includes(cycle.status))
+      throw new AppError(
+        'conflict',
+        'Guarda el diseño de una vigencia abierta.',
+        409,
+      );
+    const last = (
+      await c.query(
+        `SELECT revision,kind,payload FROM sst.annual_reviews
+      WHERE tenant_id=$1 AND year=$2 AND entry_id=$3 ORDER BY revision DESC LIMIT 1`,
+        args,
+      )
+    ).rows[0];
+    if ((last?.revision ?? 0) !== revision || (last && last.kind !== d.kind))
+      throw new AppError(
+        'conflict',
+        'La información cambió. Actualiza antes de guardar.',
+        409,
+      );
+    let facts: Record<string, unknown> = {};
+    if (d.kind === 'threat') {
+      const site = (
+        await c.query(
+          'SELECT name FROM core.sites WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL',
+          [a.tenantId, d.site],
+        )
+      ).rows[0];
+      if (!site) throw new AppError('bad_request', 'Sede inválida.', 400);
+      facts = { siteName: site.name, score: d.probability * d.consequence };
+    }
+    if (d.kind === 'residual') {
+      const risk = (
+        await c.query(
+          `SELECT r.risk_score,r.task,r.evaluation_date::text,h.name,c.description,c.status
+        FROM sst.risk_assessments r JOIN sst.risk_controls c ON c.risk_assessment_id=r.id
+        JOIN sst.hazard_catalog h ON h.id=r.hazard_id
+        WHERE r.tenant_id=$1 AND r.id=$2 AND c.id=$3 AND c.tenant_id=r.tenant_id AND r.deleted_at IS NULL
+        AND r.evaluation_date < make_date($4::int+1,1,1) FOR SHARE OF r,c`,
+          [a.tenantId, d.assessment, d.control, year],
+        )
+      ).rows[0];
+      if (!risk)
+        throw new AppError(
+          'bad_request',
+          'Valoración o control inválido para este año.',
+          400,
+        );
+      if (d.verified && !['verificado', 'cerrado'].includes(risk.status))
+        throw new AppError(
+          'conflict',
+          'Verifica el control en la matriz antes de confirmar el riesgo residual.',
+          409,
+        );
+      const score = d.probability * d.consequence;
+      const level = (
+        await c.query(
+          'SELECT level FROM sst.risk_matrix_levels WHERE tenant_id=$1 AND $2 BETWEEN min_score AND max_score',
+          [a.tenantId, score],
+        )
+      ).rows[0];
+      facts = {
+        baseline: risk.risk_score,
+        score,
+        level: level?.level ?? null,
+        controlName: risk.description,
+        hazard: risk.name,
+        task: risk.task,
+      };
+    }
+    const payload = { ...d, ...facts, fromYear: last?.payload?.fromYear };
+    await c.query(
+      `INSERT INTO sst.annual_reviews(tenant_id,year,entry_id,revision,kind,payload,author_id)
+      VALUES($1,$2,$3,$4,$5,$6::jsonb,$7)`,
+      [...args, revision + 1, d.kind, JSON.stringify(payload), a.userId],
+    );
+    return { id, revision: revision + 1 };
+  });
+}

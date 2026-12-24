@@ -1,3 +1,4 @@
+import { AnnualReviews } from './AnnualReviews';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import {
@@ -15,6 +16,7 @@ import { TenantSstMeasurementsPage } from './TenantSstMeasurementsPage';
 
 type SstHubTab =
   | 'ciclo'
+  | 'revision'
   | 'diseno'
   | 'mapa'
   | 'mediciones'
@@ -27,6 +29,11 @@ type SstHubNavTab = Exclude<SstHubTab, 'estandares'>;
 const BASE_TABS: Array<ModuleTabItem<SstHubNavTab>> = [
   { id: 'ciclo', label: 'Ciclo anual', hint: 'Diseño, avance y cierre' },
   { id: 'diseno', label: 'Diseño SG-SST', hint: 'Asistente del año' },
+  {
+    id: 'revision',
+    label: 'Normas y prevención',
+    hint: 'Cambios, amenazas y eficacia',
+  },
   { id: 'mapa', label: 'Mapa PHVA', hint: 'Estándares y componentes' },
   { id: 'mediciones', label: 'Mediciones', hint: 'Indicadores 3.3' },
   { id: 'auditoria', label: 'Auditoría', hint: 'Panel Ministerio' },
@@ -37,7 +44,10 @@ const BASE_TABS: Array<ModuleTabItem<SstHubNavTab>> = [
   },
 ];
 
-const VALID_TABS = new Set<string>([...BASE_TABS.map((tab) => tab.id), 'estandares']);
+const VALID_TABS = new Set<string>([
+  ...BASE_TABS.map((tab) => tab.id),
+  'estandares',
+]);
 
 /**
  * Módulo único del SG-SST:
@@ -76,15 +86,10 @@ export function SstHubPage() {
     }
     if (context?.employee_id) {
       return (
-        <Navigate
-          to="/app/comites?seccion=convivencia&vista=gestion"
-          replace
-        />
+        <Navigate to="/app/comites?seccion=convivencia&vista=gestion" replace />
       );
     }
-    return (
-      <Navigate to="/app/sst/direccion?seccion=politica" replace />
-    );
+    return <Navigate to="/app/sst/direccion?seccion=politica" replace />;
   }
 
   if (raw === 'dashboard') {
@@ -105,6 +110,7 @@ export function SstHubPage() {
         active={navTab}
         onChange={setTab}
       />
+      {tab === 'revision' && <AnnualReviews />}
       {tab === 'ciclo' && <SstCyclePage />}
       {tab === 'diseno' && <SstDesignPage />}
       {(tab === 'mapa' || tab === 'estandares') && (
