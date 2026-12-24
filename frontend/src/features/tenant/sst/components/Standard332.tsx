@@ -96,6 +96,7 @@ export function Standard332(props: StandardComponentProps) {
     <>
       <IndicatorMeasurementPanel
         code="3.3.2"
+        year={data.year}
         periodLabel={`del año ${data.year}`}
         formula="IS = ((días de incapacidad por AT + días cargados) / número de trabajadores) × 100"
         legalBasis="Artículo 30 de la Resolución 0312 de 2019. Los días de incapacidad y los días cargados (muerte, invalidez o incapacidad permanente parcial) se toman de las investigaciones AT cargadas en 3.2.1 y 3.2.2; los trabajadores, de la autoevaluación vigente o, si falta el dato, del cuadro de turnos."

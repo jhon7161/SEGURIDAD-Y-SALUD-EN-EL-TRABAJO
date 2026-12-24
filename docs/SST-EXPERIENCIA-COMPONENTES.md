@@ -171,7 +171,7 @@ La revisión normativa por estándar y la tabla completa de referencias están e
 | 3.1.3 | Perfiles enviados en texto | Tabla profesional por cargo con tareas, medio, riesgos y EPP en chips de color, restricciones, médico/IPS, fecha de envío y evidencia PDF; estadísticas, búsqueda, filtros por EPP y envío, edición en pantalla completa, carga desde el profesiograma y columnas adicionales configurables por empresa |
 | 3.1.4 | Año y conceptos en texto | Exámenes agrupados por mes, IPS, concepto, próximo examen, restricciones y PDF |
 | 3.1.5 | Matriz genérica de documentos | Panel **IPS encargada, contrato y custodia** con IPS de exámenes ocupacionales, contrato o acuerdo de servicios y custodia (custodio, fecha, ubicación, retención de 20 años y política de acceso), enlace a EMO → Custodia y matriz de detalle documental |
-| 3.1.6 | Acciones y conteos en texto | Lista de trabajadores con restricciones y recomendaciones activas desde EMO |
+| 3.1.6 | Acciones y conteos en texto | Lista de trabajadores con restricciones y recomendaciones activas desde EMO, con la restricción que ocasiona reubicación y el próximo examen con fecha y tiempo restante (días o meses) |
 | 3.1.9 | Tipos de residuos en texto | Matriz de residuos con clasificación SGA, peligro, gestor, manifiesto y disposición |
 | 3.2.1 | Datos del evento en texto | Matriz de eventos AT/EL/incidente + panel de investigaciones + filtro de PDF FURAT/FUREL por trabajador |
 | 3.2.2 | Causas y acciones en texto | Matriz de investigaciones AT/EL alimentada desde Planes y mejora, con causas, acciones y COPASST |
@@ -180,7 +180,7 @@ La revisión normativa por estándar y la tabla completa de referencias están e
 | 3.3.3 | Proporción digitada | Panel de mortalidad con AT mortales sobre el total de AT del periodo |
 | 3.3.4 | Casos existentes digitados | Panel de prevalencia por cada 100.000 trabajadores con casos EL activos, incluidos los de años anteriores, y promedio de trabajadores |
 | 3.3.5 | Casos nuevos digitados | Panel de incidencia con los casos EL diagnosticados en el periodo |
-| 4.1.1 | Campos de metodología vacíos | Resumen de la matriz GTC 45, niveles, controles, exposiciones de trabajadores y pasos sembrados desde los peligros reales |
+| 4.1.1 | Campos de metodología vacíos | Metodología, alcance, fecha de aprobación y responsable en el mismo estándar; la **matriz GTC 45 se muestra directamente integrada**, sin navegar a otra pantalla y sin una segunda matriz |
 | 3.3.6 | Fórmula y días digitados | Ausentismo por causa médica alimentado con las incapacidades de origen laboral (ARL) y común (EPS) y los días programados del cuadro de turnos |
 | 4.2.3 | Matriz fija de documentos | Componente flexible de PON: código, versión, proceso, objetivo, alcance, responsabilidades, pasos, registros, aprobación, PDF e impresión |
 | 4.2.5 | Matriz de mantenimiento sin fuente | Componente de seguridad industrial con tablero de mantenimientos, tipos preventivo/correctivo/predictivo, vencimientos y registros desde Planes y mejora |
@@ -259,10 +259,12 @@ la aplicación, sin crear listas nuevas:
 - Los cinco componentes muestran el numerador, el denominador, la fuente del
   número de trabajadores, el detalle de eventos y siembran la fila del año en la
   matriz cuando no hay filas guardadas.
-- Los seis componentes de 3.3.1 a 3.3.6 separan la pantalla en un bloque
-  **Proceso** (fuente de datos, responsable, frecuencia, periodo, pasos y
-  evidencia mínima) y un bloque **Resultado** (fórmula, numerador, denominador,
-  resultado, desglose y eventos).
+- Los seis componentes de 3.3.1 a 3.3.6 muestran una **matriz consolidada por
+  mes** con trabajadores, AT, EL, incapacidades común (EPS) y laboral (ARL),
+  días programados, frecuencia, severidad y ausentismo. El bloque **Proceso**
+  (fuente, pasos, responsable y evidencia) y el desglose/eventos quedan
+  plegables para reducir el ruido visual; el resultado principal permanece
+  visible.
 - **3.3.6** toma del cuadro de turnos los días de incapacidad de origen común
   (EPS) y laboral (ARL), y los días programados; ambos orígenes suman en el
   ausentismo. Los meses sin turnos se registran manualmente por el SST.
@@ -274,13 +276,15 @@ la aplicación, sin crear listas nuevas:
   mejora.
 - **4.2.3** permite crear PON propios con versión, objetivo, alcance,
   responsabilidades, pasos, registros, aprobación, PDF e impresión.
-- **4.1.1** muestra el resumen real de la matriz GTC 45 (peligros, niveles,
-  controles y exposiciones de trabajadores) y siembra los pasos de la metodología
-  con esos datos.
-- **4.1.2** ya no guarda una copia: muestra la misma matriz GTC 45 de
-  `/app/sst/riesgos`, con la participación de los comités y del responsable SST.
-  El registro del estándar se sincroniza solo. Ver
-  `docs/SST-412-MATRIZ-UNICA.md`.
+- **4.1.1** integra directamente la matriz GTC 45 en modo embebido y registra
+  metodología, alcance, fecha de aprobación y responsable; es una sola matriz,
+  sin pasos duplicados ni navegación a otra pantalla.
+- **4.1.2** no repite la matriz GTC 45: muestra los participantes detectados de
+  comités y responsable SST, áreas cubiertas, fechas y hallazgos, con enlace a
+  la vista completa de la matriz. El registro del estándar se sincroniza solo.
+  Ver `docs/SST-412-MATRIZ-UNICA.md`.
+- **4.1.3** incluye una matriz demo en `demo-integral` con cuatro sustancias
+  carcinógenas o de toxicidad aguda para visualizar y completar el inventario.
 
 Las matrices que se alimentan de otros módulos ya no tienen botón
 **Cargar desde…**. Al abrir el estándar, las filas faltantes se agregan
@@ -462,10 +466,12 @@ el estado de cada control desde la tabla de controles por jerarquía: pendiente,
 en ejecución, verificado o cerrado. El cambio se guarda en la base
 de datos y actualiza la fecha de verificación cuando corresponde.
 
-El estándar **4.1.2** muestra esta misma GTC 45 en modo embebido. No hay una
-segunda matriz ni un botón de recarga: los cambios de cualquiera de las dos
-pantallas se guardan en la misma tabla y el registro del estándar se sincroniza
-solo.
+El estándar **4.1.1** muestra la GTC 45 directamente en modo embebido, con un
+formulario de metodología, alcance, fecha de aprobación y responsable. Es una
+sola matriz operativa, sin copias ni botones de recarga. El estándar **4.1.2**
+no repite la matriz: presenta la participación de comités y responsable SST,
+las áreas cubiertas, las fechas de evaluación/revisión y los hallazgos, y
+mantiene el registro sincronizado desde el backend.
 
 **4.2.1 Implementación de medidas de prevención y control** y **4.2.2
 Verificación de medidas por parte de los trabajadores** toman automáticamente

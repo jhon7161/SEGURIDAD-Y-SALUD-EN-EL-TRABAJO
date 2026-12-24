@@ -3,7 +3,7 @@
   "schemaVersion": "1.0.0",
   "title": "VAMOSTIO · inventario completo de la aplicación legible por máquina",
   "language": "es-CO",
-  "generatedAt": "2026-12-24T22:48:42.013Z",
+  "generatedAt": "2026-12-24T23:21:14.511Z",
   "generator": "frontend/scripts/export-app-machine.mjs",
   "generatorDataScript": "frontend/scripts/export-app-machine.data.ts",
   "notice": "Archivo generado automáticamente desde el código y las migraciones. No contiene secretos ni datos reales de empresas. No editar a mano: ejecutar `npm run export:app-machine` en frontend.",
@@ -40,7 +40,7 @@
     },
     "databaseTables": 213,
     "databaseSchemas": 8,
-    "migrations": 200,
+    "migrations": 201,
     "storageBuckets": 6,
     "roles": 14,
     "permissions": 86,
@@ -60,7 +60,7 @@
     "requiredDocuments": 16,
     "docs": 52,
     "frontendE2ESpecs": 30,
-    "frontendE2ETests": 242,
+    "frontendE2ETests": 244,
     "backendUnitTestFiles": 25,
     "backendUnitTests": 184,
     "backendIntegrationTestFiles": 22,
@@ -153,7 +153,7 @@
       }
     },
     "repository": {
-      "frontendSourceFiles": 403,
+      "frontendSourceFiles": 404,
       "backendSourceFiles": 190,
       "frontendFeatures": [
         "api",
@@ -163,10 +163,10 @@
         "tenant",
         "th"
       ],
-      "frontendSstFiles": 218,
-      "frontendTenantFiles": 344,
+      "frontendSstFiles": 219,
+      "frontendTenantFiles": 345,
       "docs": 52,
-      "migrations": 200
+      "migrations": 201
     },
     "scripts": {
       "exportAppMachine": "node frontend/scripts/export-app-machine.mjs",
@@ -16332,9 +16332,9 @@
   },
   "database": {
     "source": "supabase/migrations/*.sql",
-    "migrationFiles": 200,
+    "migrationFiles": 201,
     "firstMigration": "20261024000000_init.sql",
-    "lastMigration": "20261224214719_sst_integridad_controles_anuales.sql",
+    "lastMigration": "20261224230000_sst_demo_413_matrix.sql",
     "declaredSchemas": [
       "app",
       "audit",
@@ -58138,10 +58138,10 @@
       },
       {
         "path": "docs/SST-412-MATRIZ-UNICA.md",
-        "title": "4.1.2 · Una sola matriz GTC 45",
-        "summary": "El estándar **4.1.2** ya no guarda una copia de la matriz de riesgos. Usa la",
-        "lines": 110,
-        "bytes": 4750,
+        "title": "4.1.2 · Participación sin repetir la matriz GTC 45",
+        "summary": "El estándar **4.1.2** no guarda ni muestra una copia de la matriz de riesgos.",
+        "lines": 84,
+        "bytes": 3710,
         "archived": false
       },
       {
@@ -58196,8 +58196,8 @@
         "path": "docs/SST-COMPONENTES-ESTANDARES.md",
         "title": "Componentes dedicados de los 60 estándares SST",
         "summary": "Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con",
-        "lines": 372,
-        "bytes": 21239,
+        "lines": 385,
+        "bytes": 22114,
         "archived": false
       },
       {
@@ -58260,8 +58260,8 @@
         "path": "docs/SST-EXPERIENCIA-COMPONENTES.md",
         "title": "Experiencia de los componentes SST",
         "summary": "Este documento resume el rediseño de los componentes de los 60 estándares para",
-        "lines": 643,
-        "bytes": 45881,
+        "lines": 649,
+        "bytes": 46630,
         "archived": false
       },
       {
@@ -58389,7 +58389,7 @@
     "frontendE2E": {
       "directory": "frontend/e2e",
       "specs": 30,
-      "tests": 242,
+      "tests": 244,
       "files": [
         {
           "file": "frontend/e2e/affiliations.spec.ts",
@@ -58717,7 +58717,7 @@
           "tests": [
             "abre en registro y evidencias y deja la guía como opción",
             "renderiza el componente especial ${special.code}",
-            "4.1.2 usa la misma matriz GTC 45 sin copia ni recarga",
+            "4.1.2 muestra la participación sin repetir la matriz GTC 45",
             "1.1.5 agrega automáticamente trabajadores de alto riesgo por actividad y riesgo",
             "1.1.1 busca el responsable por cédula o nombre",
             "el mapa PHVA filtra estándares y abre el componente",
@@ -58736,7 +58736,8 @@
             "2.1.1 publica la política y la divulga dentro de la app",
             "3.2.1 registra eventos y filtra soportes FURAT y FUREL",
             "3.2.1 y 3.2.2 muestran las investigaciones AT/EL cargadas por el usuario",
-            "4.1.1 trae el resumen de la matriz GTC 45 y siembra la metodología",
+            "4.1.1 muestra la matriz GTC 45 integrada y una sola matriz",
+            "4.1.3 muestra la matriz demo de sustancias carcinógenas",
             "5.1.1 y 5.1.2 muestran el plan y las brigadas de Emergencias",
             "el tablero de EMO organiza exámenes, alto riesgo, recomendaciones y custodia",
             "1.2.1 usa la matriz de capacitación como registro principal",
@@ -58762,6 +58763,7 @@
             "el plan de mejoramiento es único y filtra por estándar",
             "la entrega de EPP se firma con usuario y contraseña en el teléfono de SST",
             "las matrices permiten filtrar cualquier columna como una hoja de cálculo",
+            "3.3.1 a 3.3.6 muestran la matriz consolidada por mes con AT y EL",
             "3.3.2 a 3.3.5 calculan los indicadores con AT/EL existentes",
             "3.3.6 suma las incapacidades de origen laboral y común del cuadro de turnos",
             "la página de mediciones muestra las fuentes y el cuadro de turnos",

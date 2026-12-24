@@ -123,6 +123,7 @@ export function Standard336(props: StandardComponentProps) {
   const headerContent = (
     <IndicatorMeasurementPanel
       code="3.3.6"
+      year={props.workspace.year}
       periodLabel={`del año ${props.workspace.year}`}
       formula="A = (días de ausencia por incapacidad laboral o común / días programados) × 100"
       legalBasis="Artículo 30 de la Resolución 0312 de 2019. El ausentismo por causa médica suma los días de ausencia por incapacidad de origen laboral (ARL) y común (EPS) del cuadro de turnos y los divide entre los días programados del mes o del periodo."
@@ -164,83 +165,7 @@ export function Standard336(props: StandardComponentProps) {
           )}
         </>
       }
-    >
-      <div className="stats-grid">
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Días programados</span>
-          <strong className="stat-value">{totals.scheduledDays}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Incapacidad común (EPS)</span>
-          <strong className="stat-value">{totals.commonIncapacity}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Incapacidad laboral (ARL)</span>
-          <strong className="stat-value">{totals.workIncapacity}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Total días de incapacidad</span>
-          <strong className="stat-value">{totals.totalIncapacity}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Ausentismo por causa médica (ARL + EPS)</span>
-          <strong className="stat-value">{absenceRate.toFixed(2)} %</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Casos SOAT</span>
-          <strong className="stat-value">{totals.soatCases}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Licencias</span>
-          <strong className="stat-value">{totals.licenseCases}</strong>
-        </article>
-        <article className="stat-card stat-card--module">
-          <span className="stat-label">Calamidad</span>
-          <strong className="stat-value">{totals.calamityCases}</strong>
-        </article>
-      </div>
-
-      {months.length > 0 && (
-        <div className="table-wrap" tabIndex={0}>
-          <table className="data-table data-table--wide">
-            <thead>
-              <tr>
-                <th>Mes</th>
-                <th>Trabajadores</th>
-                <th>Días programados</th>
-                <th>Incapacidad común</th>
-                <th>Incapacidad laboral</th>
-                <th>Casos SOAT</th>
-                <th>Licencias</th>
-                <th>Calamidad</th>
-                <th>Ausentismo (ARL + común)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {months.map((item) => (
-                <tr key={item.month}>
-                  <td>{monthLabel(item.month)}</td>
-                  <td>{item.workers}</td>
-                  <td>{item.scheduled_days}</td>
-                  <td>{item.common_incapacity_days}</td>
-                  <td>{item.work_incapacity_days}</td>
-                  <td>{item.soat_cases}</td>
-                  <td>{item.license_cases}</td>
-                  <td>{item.calamity_cases}</td>
-                  <td>
-                    {percent(
-                      item.common_incapacity_days + item.work_incapacity_days,
-                      item.scheduled_days,
-                    ).toFixed(2)}{' '}
-                    %
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </IndicatorMeasurementPanel>
+    />
   );
 
   return (

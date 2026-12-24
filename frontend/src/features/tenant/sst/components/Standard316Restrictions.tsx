@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Alert } from '../../../../components/Alert';
-import { formatDate } from '../../../../lib/format';
+import { formatDateOnly } from '../../../../lib/format';
 import {
+  useGetEmoExamsQuery,
   useGetEmoRecommendationsQuery,
+  type EmoExam,
   type EmoRecommendation,
 } from '../../../api/tenantApi';
 import { StandardRecordMeta } from '../StandardRecordMeta';
@@ -15,23 +17,158 @@ const KIND_LABELS: Record<string, string> = {
   seguimiento: 'Seguimiento',
 };
 
+const EXAM_TYPE_LABELS: Record<string, string> = {
+  ingreso: 'Ingreso',
+  periodica: 'Periódico',
+  post_incapacidad: 'Post-incapacidad',
+  egreso: 'Egreso',
+  reubicacion: 'Reubicación',
+};
+
 function kindLabel(kind: string): string {
   return KIND_LABELS[kind] ?? kind;
 }
 
-function groupByEmployee(items: EmoRecommendation[]) {
-  const map = new Map<string, { employee_name: string; items: EmoRecommendation[] }>();
+function examTypeLabel(type: string | null | undefined): string {
+  return type ? (EXAM_TYPE_LABELS[type] ?? type) : 'Sin tipo';
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function todayIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+}
+
+interface IsoParts {
+  year: number;
+  month: number;
+  day: number;
+}
+
+function parseIsoDate(value: string): IsoParts | null {
+  const parts = value.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) {
+    return null;
+  }
+  const [year, month, day] = parts as [number, number, number];
+  return { year, month, day };
+}
+
+function addMonthsClamped(value: IsoParts, months: number): IsoParts {
+  const targetIndex = value.month - 1 + months;
+  const year = value.year + Math.floor(targetIndex / 12);
+  const month = ((targetIndex % 12) + 12) % 12 + 1;
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return { year, month, day: Math.min(value.day, lastDay) };
+}
+
+function utcMillis(parts: IsoParts): number {
+  return Date.UTC(parts.year, parts.month - 1, parts.day);
+}
+
+function daysBetween(from: IsoParts, to: IsoParts): number {
+  return Math.round((utcMillis(to) - utcMillis(from)) / 86_400_000);
+}
+
+function relativeExamLabel(dateIso: string | null): {
+  text: string;
+  tone: string;
+} {
+  if (!dateIso) {
+    return { text: 'Sin programar', tone: 'badge--self-pending' };
+  }
+  const target = parseIsoDate(dateIso);
+  const today = parseIsoDate(todayIso());
+  if (!target || !today) {
+    return { text: 'Sin programar', tone: 'badge--self-pending' };
+  }
+  const days = daysBetween(today, target);
+  if (days < 0) {
+    const elapsed = Math.abs(days);
+    return {
+      text: `Vencido hace ${elapsed} día${elapsed === 1 ? '' : 's'}`,
+      tone: 'badge--self-non-compliant',
+    };
+  }
+  if (days === 0) {
+    return { text: 'Hoy', tone: 'badge--self-partial' };
+  }
+  if (days <= 30) {
+    return {
+      text: `En ${days} día${days === 1 ? '' : 's'}`,
+      tone: 'badge--self-partial',
+    };
+  }
+  let months = (target.year - today.year) * 12 + (target.month - today.month);
+  if (target.day < today.day) months -= 1;
+  months = Math.max(0, months);
+  const anchor = addMonthsClamped(today, months);
+  const remainingDays = daysBetween(anchor, target);
+  if (months === 0) {
+    return {
+      text: `En ${days} día${days === 1 ? '' : 's'}`,
+      tone: 'badge--self-compliant',
+    };
+  }
+  return {
+    text: `En ${months} mes${months === 1 ? '' : 'es'}${
+      remainingDays > 0
+        ? ` y ${remainingDays} día${remainingDays === 1 ? '' : 's'}`
+        : ''
+    }`,
+    tone: 'badge--self-compliant',
+  };
+}
+
+function pickNextExam(exams: EmoExam[]): EmoExam | null {
+  const withDate = exams
+    .filter(
+      (exam): exam is EmoExam & { next_exam_date: string } =>
+        Boolean(exam.next_exam_date),
+    )
+    .sort((a, b) => a.next_exam_date.localeCompare(b.next_exam_date));
+  if (withDate.length === 0) return null;
+  const today = todayIso();
+  return (
+    withDate.find((exam) => exam.next_exam_date >= today) ??
+    withDate[withDate.length - 1]
+  );
+}
+
+interface WorkerGroup {
+  employee_id: string;
+  employee_name: string;
+  items: EmoRecommendation[];
+  restrictions: EmoRecommendation[];
+  nextExam: EmoExam | null;
+}
+
+function groupByEmployee(
+  items: EmoRecommendation[],
+  examsByEmployee: Map<string, EmoExam[]>,
+): WorkerGroup[] {
+  const map = new Map<string, WorkerGroup>();
   for (const item of items) {
     const current = map.get(item.employee_id) ?? {
+      employee_id: item.employee_id,
       employee_name: item.employee_name,
       items: [],
+      restrictions: [],
+      nextExam: null,
     };
     current.items.push(item);
+    if (item.kind === 'restriction') current.restrictions.push(item);
     map.set(item.employee_id, current);
   }
-  return [...map.values()].sort((a, b) =>
-    a.employee_name.localeCompare(b.employee_name),
-  );
+  return [...map.values()]
+    .map((group) => ({
+      ...group,
+      nextExam: pickNextExam(examsByEmployee.get(group.employee_id) ?? []),
+    }))
+    .sort((a, b) => a.employee_name.localeCompare(b.employee_name, 'es'));
 }
 
 export function Standard316Restrictions({
@@ -43,10 +180,22 @@ export function Standard316Restrictions({
   const { data, isLoading, isError } = useGetEmoRecommendationsQuery({
     status: 'active',
   });
+  const { data: examsData } = useGetEmoExamsQuery();
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const canEdit = canManage && workspace.can_edit;
+
+  const examsByEmployee = useMemo(() => {
+    const map = new Map<string, EmoExam[]>();
+    for (const exam of examsData?.items ?? []) {
+      if (!exam.employee_id) continue;
+      const current = map.get(exam.employee_id) ?? [];
+      current.push(exam);
+      map.set(exam.employee_id, current);
+    }
+    return map;
+  }, [examsData?.items]);
 
   const items = data?.items ?? [];
   const filtered = items.filter((item) => {
@@ -54,14 +203,25 @@ export function Standard316Restrictions({
     if (!term) return true;
     return (
       item.employee_name.toLowerCase().includes(term) ||
-      item.description.toLowerCase().includes(term)
+      item.description.toLowerCase().includes(term) ||
+      kindLabel(item.kind).toLowerCase().includes(term)
     );
   });
-  const grouped = useMemo(() => groupByEmployee(filtered), [filtered]);
+  const grouped = useMemo(
+    () => groupByEmployee(filtered, examsByEmployee),
+    [examsByEmployee, filtered],
+  );
   const permanent = filtered.filter((item) => item.is_permanent).length;
   const withRiskLimit = filtered.filter((item) => item.max_risk_level).length;
+  const relocationRestrictions = filtered.filter(
+    (item) => item.kind === 'restriction',
+  ).length;
+  const workersWithRelocation = grouped.filter(
+    (group) => group.restrictions.length > 0,
+  ).length;
   const summary = [
     `${filtered.length} recomendación(es) o restricción(es) activas en ${grouped.length} trabajador(es).`,
+    `${relocationRestrictions} restricción(es) que ocasionan reubicación en ${workersWithRelocation} trabajador(es).`,
     `${permanent} son permanentes.`,
     `${withRiskLimit} tienen límite de nivel de riesgo.`,
   ].join(' ');
@@ -100,10 +260,7 @@ export function Standard316Restrictions({
 
   return (
     <>
-      <StandardRecordMeta
-        form={form}
-        canEdit={canEdit}
-      />
+      <StandardRecordMeta form={form} canEdit={canEdit} />
 
       <section
         className="form-section standard-panel"
@@ -115,8 +272,9 @@ export function Standard316Restrictions({
           </h3>
           <p>
             Lista de trabajadores con recomendaciones o restricciones activas,
-            emitidas en las evaluaciones médicas ocupacionales. Se alimenta del
-            módulo EMO.
+            emitidas en las evaluaciones médicas ocupacionales. Muestra la
+            restricción que ocasiona la reubicación y el tiempo restante para
+            el próximo examen. Se alimenta del módulo EMO.
           </p>
         </div>
 
@@ -151,6 +309,12 @@ export function Standard316Restrictions({
             <strong>{grouped.length}</strong>
           </div>
           <div>
+            <span className="stat-label">
+              Restricciones que ocasionan reubicación
+            </span>
+            <strong>{relocationRestrictions}</strong>
+          </div>
+          <div>
             <span className="stat-label">Permanentes</span>
             <strong>{permanent}</strong>
           </div>
@@ -162,7 +326,7 @@ export function Standard316Restrictions({
 
         <div className="form-grid form-grid--two">
           <label className="field">
-            <span>Buscar trabajador o recomendación</span>
+            <span>Buscar trabajador, restricción o recomendación</span>
             <input
               className="input"
               type="search"
@@ -181,40 +345,89 @@ export function Standard316Restrictions({
         )}
 
         <div className="emo-worker-list">
-          {grouped.map((group) => (
-            <article key={group.employee_name} className="emo-worker">
-              <h4>{group.employee_name}</h4>
-              <div className="table-wrap" tabIndex={0}>
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Tipo</th>
-                      <th>Descripción</th>
-                      <th>Permanente</th>
-                      <th>Vigencia</th>
-                      <th>Nivel de riesgo</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.items.map((item) => (
-                      <tr key={item.id}>
-                        <td>{kindLabel(item.kind)}</td>
-                        <td>{item.description}</td>
-                        <td>{item.is_permanent ? 'Sí' : 'No'}</td>
-                        <td>
-                          {formatDate(item.start_date)} —{' '}
-                          {item.end_date
-                            ? formatDate(item.end_date)
-                            : 'sin vencimiento'}
-                        </td>
-                        <td>{item.max_risk_level ?? 'Sin límite'}</td>
+          {grouped.map((group) => {
+            const nextDate = group.nextExam?.next_exam_date ?? null;
+            const relative = relativeExamLabel(nextDate);
+            return (
+              <article key={group.employee_id} className="emo-worker">
+                <div className="standard-316-worker-head">
+                  <div>
+                    <h4>{group.employee_name}</h4>
+                    <p className="table-secondary">
+                      {group.items.length} novedad
+                      {group.items.length === 1 ? '' : 'es'} activa
+                      {group.items.length === 1 ? '' : 's'}
+                      {group.restrictions.length > 0
+                        ? ` · ${group.restrictions.length} restricción${
+                            group.restrictions.length === 1 ? '' : 'es'
+                          } que ocasiona${group.restrictions.length === 1 ? '' : 'n'} reubicación`
+                        : ''}
+                    </p>
+                  </div>
+                  <div className="standard-316-next-exam">
+                    <span className="stat-label">Próximo examen</span>
+                    {nextDate ? (
+                      <>
+                        <strong>{formatDateOnly(nextDate)}</strong>
+                        <span className={`badge ${relative.tone}`}>
+                          {relative.text}
+                        </span>
+                        <span className="table-secondary">
+                          {examTypeLabel(group.nextExam?.exam_type)}
+                          {group.nextExam?.provider_name
+                            ? ` · ${group.nextExam.provider_name}`
+                            : ''}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="table-secondary">
+                        Sin próximo examen programado
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="table-wrap" tabIndex={0}>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Tipo</th>
+                        <th>Restricción o recomendación</th>
+                        <th>Ocasiona reubicación</th>
+                        <th>Permanente</th>
+                        <th>Vigencia</th>
+                        <th>Nivel de riesgo</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </article>
-          ))}
+                    </thead>
+                    <tbody>
+                      {group.items.map((item) => (
+                        <tr key={item.id}>
+                          <td>{kindLabel(item.kind)}</td>
+                          <td>{item.description}</td>
+                          <td>
+                            {item.kind === 'restriction' ? (
+                              <span className="badge badge--self-partial">
+                                Sí
+                              </span>
+                            ) : (
+                              <span className="table-secondary">No</span>
+                            )}
+                          </td>
+                          <td>{item.is_permanent ? 'Sí' : 'No'}</td>
+                          <td>
+                            {formatDateOnly(item.start_date)} –{' '}
+                            {item.end_date
+                              ? formatDateOnly(item.end_date)
+                              : 'sin vencimiento'}
+                          </td>
+                          <td>{item.max_risk_level ?? 'Sin límite'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+            );
+          })}
         </div>
 
         <div className="standard-form-footer">

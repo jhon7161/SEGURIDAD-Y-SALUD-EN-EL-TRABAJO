@@ -424,6 +424,63 @@ for (const token of [
     throw new Error(`3.1.5 no registra IPS, contrato y custodia con ${token}.`);
   }
 }
+const restrictions316Source = readFileSync(
+  join(sstDir, 'components/Standard316Restrictions.tsx'),
+  'utf8',
+);
+for (const token of [
+  'Próximo examen',
+  'Ocasiona reubicación',
+  'relativeExamLabel',
+  'useGetEmoExamsQuery',
+]) {
+  if (!restrictions316Source.includes(token)) {
+    throw new Error(`3.1.6 no muestra restricciones y próximo examen con ${token}.`);
+  }
+}
+const methodology411Source = readFileSync(
+  join(sstDir, 'components/Standard411.tsx'),
+  'utf8',
+);
+for (const token of [
+  'TenantRisksPage embedded',
+  'Metodología de identificación de peligros',
+  'delete basePayload.matrix_rows',
+]) {
+  if (!methodology411Source.includes(token)) {
+    throw new Error(`4.1.1 no integra la matriz GTC 45 con ${token}.`);
+  }
+}
+const participation412Source = readFileSync(
+  join(sstDir, 'components/Standard412.tsx'),
+  'utf8',
+);
+for (const token of [
+  'Participantes en la identificación de peligros',
+  'Abrir matriz GTC 45',
+  'estándar 4.1.1',
+]) {
+  if (!participation412Source.includes(token)) {
+    throw new Error(`4.1.2 no muestra la participación con ${token}.`);
+  }
+}
+if (participation412Source.includes('TenantRisksPage')) {
+  throw new Error('4.1.2 no debe repetir la matriz GTC 45.');
+}
+const consolidatedIndicatorsSource = readFileSync(
+  join(sstDir, 'IndicatorConsolidatedMatrix.tsx'),
+  'utf8',
+);
+for (const token of [
+  'Matriz consolidada por mes',
+  'Incapacidad común (EPS)',
+  'Incapacidad laboral (ARL)',
+  'Total',
+]) {
+  if (!consolidatedIndicatorsSource.includes(token)) {
+    throw new Error(`La matriz consolidada de indicadores no usa ${token}.`);
+  }
+}
 if (!workspacePageSource.includes('SstLegalReferencePanels')) {
   throw new Error(
     'La pestaña Guía debe mostrar el mapa de obligaciones y las definiciones de 2.7.1.',

@@ -57,6 +57,7 @@ export function Standard335(props: StandardComponentProps) {
   const headerContent = (
     <IndicatorMeasurementPanel
       code="3.3.5"
+      year={data.year}
       periodLabel={`del año ${data.year}`}
       formula="IE = (casos nuevos de EL / promedio de trabajadores del periodo) × 100.000"
       legalBasis="Artículo 30 de la Resolución 0312 de 2019. La incidencia se expresa por cada 100.000 trabajadores, cuenta solo los casos nuevos de enfermedad laboral diagnosticados en el periodo y usa como denominador el promedio de trabajadores del periodo; si no hay cuadro de turnos se usa el dato de la autoevaluación. Los casos de años anteriores no se suman aquí; se reflejan en la prevalencia de 3.3.4."

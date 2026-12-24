@@ -85,6 +85,7 @@ export function Standard333(props: StandardComponentProps) {
   const headerContent = (
     <IndicatorMeasurementPanel
       code="3.3.3"
+      year={data.year}
       periodLabel={`del año ${data.year}`}
       formula="PM = (número de AT mortales / total de AT) × 100"
       legalBasis="Artículo 30 de la Resolución 0312 de 2019. Un AT se considera mortal cuando la investigación de 3.2.1 registra esa condición. La proporción siempre se calcula sobre el total de accidentes de trabajo del periodo, no sobre los trabajadores."

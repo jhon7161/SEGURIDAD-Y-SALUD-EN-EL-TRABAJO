@@ -83,6 +83,7 @@ export function Standard334(props: StandardComponentProps) {
   const headerContent = (
     <IndicatorMeasurementPanel
       code="3.3.4"
+      year={data.year}
       periodLabel={`del año ${data.year}`}
       formula="PE = (casos existentes de EL / promedio de trabajadores del periodo) × 100.000"
       legalBasis="Artículo 30 de la Resolución 0312 de 2019. La prevalencia se expresa por cada 100.000 trabajadores y cuenta todos los casos de enfermedad laboral que existen durante el periodo, incluidos los diagnosticados en años anteriores que continúan activos. El denominador es el promedio de trabajadores del periodo; si no hay cuadro de turnos se usa el dato de la autoevaluación. Los casos se toman de las investigaciones EL de 3.2.2 y del seguimiento con la ARL."

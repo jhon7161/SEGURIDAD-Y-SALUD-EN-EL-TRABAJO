@@ -1,15 +1,18 @@
-# 4.1.2 · Una sola matriz GTC 45
+# 4.1.2 · Participación sin repetir la matriz GTC 45
 
-> Vigente desde el **29 de noviembre de 2026**.
+> Actualizado el **24 de diciembre de 2026**.
 
 ## Decisión
 
-El estándar **4.1.2** ya no guarda una copia de la matriz de riesgos. Usa la
-misma matriz operativa de `/app/sst/riesgos` y se actualiza sola.
+El estándar **4.1.2** no guarda ni muestra una copia de la matriz de riesgos.
+La matriz GTC 45 es única y se consulta directamente en **4.1.1** (integrada
+en el estándar) o en `/app/sst/riesgos`. **4.1.2** se concentra en la
+participación de todos los niveles y en la evidencia de que la identificación
+de peligros se construyó con comités y responsable SST.
 
 ```text
-/app/sst/riesgos                        4.1.2
-Matriz GTC 45 operativa         <-->     Misma matriz, embebida
+4.1.1 / /app/sst/riesgos                4.1.2
+Matriz GTC 45 única             <--      Participación, áreas, fechas y hallazgos
 sst.risk_assessments                    sst.standard_records
 sst.risk_controls                       (solo metadatos y participantes)
 ```
@@ -18,37 +21,38 @@ sst.risk_controls                       (solo metadatos y participantes)
 
 | Elemento | Función |
 |---|---|
+| `4.1.1` | Metodología, alcance, fecha de aprobación y responsable + matriz GTC 45 embebida directamente. |
 | `/app/sst/riesgos` | Matriz GTC 45 completa: peligros, probabilidad, consecuencia, nivel y controles. |
-| `4.1.2` | La misma matriz, dentro del estándar, con el resumen de participación. |
-| `sst.standard_records` 4.1.2 | Registro liviano del estándar: conteos, participantes y fecha de sincronización. **No guarda filas de matriz.** |
+| `4.1.2` | Participantes detectados de comités y responsable SST, áreas cubiertas, última evaluación, próxima revisión y hallazgos. **No muestra filas de la matriz.** |
+| `sst.standard_records` 4.1.2 | Registro liviano del estándar: conteos, participantes y fechas de sincronización. **No guarda filas de matriz.** |
 | `sst.risk_assessments` / `sst.risk_controls` | Única fuente de verdad de los peligros y controles. |
 
 ## Cómo se actualiza
 
-- Al abrir `/app/sst/riesgos` o `4.1.2`, la matriz se lee de las mismas tablas.
-- Al crear, editar o archivar un peligro desde cualquiera de las dos pantallas,
-  se actualiza el mismo registro y ambas vistas se refrescan.
-- Al crear o cambiar un control, también se actualiza el conteo del estándar.
-- El registro de 4.1.2 se sincroniza en el backend:
+- Al abrir `/app/sst/riesgos` o `4.1.1`, la matriz se lee de las mismas tablas.
+- Al crear, editar o archivar un peligro desde `4.1.1` o Riesgos, se actualiza
+  el mismo registro y el backend sincroniza `4.1.2`.
+- El registro de `4.1.2` se sincroniza con:
   - `risk_count`: peligros activos.
   - `control_count`: controles de esos peligros.
   - `participants`: integrantes activos de comités y responsable SST vigente.
-  - `matrix_date`, `update_date`, `areas_covered` y `findings`: se completan
-    con la fecha de evaluación, la última actualización, las áreas cubiertas y
-    el resumen de la matriz.
+  - `matrix_date`, `update_date`, `areas_covered` y `findings`: fecha de
+    evaluación, última actualización, áreas cubiertas y resumen.
   - `auto_synced_at`: última sincronización.
-- No hay botón **Cargar desde la matriz GTC 45**. Ya no existe la copia que
-  había que recargar.
+- No hay botón **Cargar desde la matriz GTC 45** ni copia que recargar.
 
 ## Participación
 
 La participación se detecta automáticamente desde:
 
-- Integrantes activos de los comités (`sst.committee_members`).
+- Integrantes activos de los comités (`sst.committee_members`): COPASST y
+  Comité de Convivencia.
 - Responsable SST vigente (`sst.sst_responsibles`).
 
-Si falta una persona, se agrega en **Comités** o en **Rendición de cuentas**.
-El estándar 4.1.2 toma el cambio en la siguiente sincronización.
+La vista **Participantes en la identificación de peligros** muestra nombre,
+fuente y rol o cargo. Si falta una persona, se agrega en **Comités** o en la
+designación del responsable SST en **1.1.1** y el estándar lo refleja en la
+siguiente sincronización.
 
 ## Estado del estándar
 
@@ -62,48 +66,18 @@ El estándar 4.1.2 toma el cambio en la siguiente sincronización.
 El estado se actualiza solo. La empresa puede usar el ajuste manual del
 estándar si necesita otra lectura.
 
-## Evidencia
+## Evidencia y enlaces
 
-La matriz GTC 45 es la evidencia principal. El panel **Evidencias** del
-estándar sigue disponible para adjuntar actas, listas de asistencia o PDF
-firmados. Esos archivos se guardan como evidencia del estándar, no como una
-matriz paralela.
+- El enlace **Abrir matriz GTC 45** lleva a la vista completa de Riesgos.
+- En `4.1.2` no se incrusta nuevamente la tabla de peligros para evitar
+  duplicidad y sobrecarga visual.
+- El panel **Evidencias** del estándar sigue disponible para actas, listas de
+  asistencia o PDF firmados.
 
-## Migración y compatibilidad
+## Compatibilidad
 
-- Migración: `supabase/migrations/20261129000200_sst_412_live_matrix.sql`.
-- Limpia `matrix_rows` y `matrix_columns` del registro 4.1.2 existente.
-- Crea el registro en empresas que ya tienen peligros y aún no tenían 4.1.2.
-- El componente `Standard412.tsx` renderiza `TenantRisksPage` en modo
-  embebido.
+- Migración base: `supabase/migrations/20261129000200_sst_412_live_matrix.sql`.
+- La sincronización del backend (`syncStandard412`) se conserva sin cambios.
+- El componente `Standard412.tsx` reemplaza la matriz embebida por el panel de
+  participación y resumen; ya no importa `TenantRisksPage`.
 - El botón **Volver al estándar 4.1.2** del módulo de riesgos se conserva.
-- El enlace **Abrir matriz GTC 45** del estándar lleva a la pantalla completa.
-
-## Otros estándares con matrices
-
-La misma lógica se aplicó a las matrices que se alimentan de otros módulos:
-
-- Ya no existe el botón **Cargar desde…** en ningún estándar.
-- Al abrir el estándar, las filas faltantes se agregan automáticamente por su
-  `source_ref` o por la clave de coincidencia definida.
-- Las filas existentes y los ajustes manuales se conservan.
-- Si el usuario elimina una fila, no se vuelve a agregar en esa sesión.
-  Para excluirla de forma permanente, desactívala en el módulo de origen
-  (profesiograma, comité, brigada, medición o investigación).
-- **3.1.3** importa automáticamente los perfiles del profesiograma, sin el botón
-  **Importar perfiles**.
-- **3.1.2** carga las actividades básicas de ley de forma automática.
-- **2.6.1, 3.2.1, 3.2.2, 3.3.2 a 3.3.6, 4.1.1, 4.1.4, 5.1.1, 5.1.2 y 6.1.1**
-  también completan sus filas solas.
-- **4.2.1, 4.2.2, 4.2.4 y 4.2.5** ya lo hacían con sincronización automática y
-  ahora comparten el mismo mecanismo.
-
-## Pruebas
-
-- `frontend/e2e/standard-workspaces.spec.ts`: **68/68**, incluida la prueba
-  de 4.1.2 sin botón de recarga, el enlace a la matriz GTC 45 y el formulario
-  **Nuevo peligro**.
-- `backend`: **195/195** pruebas y typecheck.
-- `frontend`: typecheck, build, cobertura de 60 estándares y lint sin errores.
-- Verificación manual: crear un peligro en 4.1.2 y confirmar que aparece en
-  `/app/sst/riesgos`, y viceversa.

@@ -134,6 +134,7 @@ export function Standard331Frequency({
   const annualPanel = (
     <IndicatorMeasurementPanel
       code="3.3.1"
+      year={workspace.year}
       periodLabel={`del año ${workspace.year}`}
       formula="IF = (número de AT / número de trabajadores) × 100"
       legalBasis="Artículo 30 de la Resolución 0312 de 2019. Los AT se toman de las investigaciones de 3.2.1 y 3.2.2; el número de trabajadores, de la autoevaluación vigente. Si la autoevaluación no tiene el dato, se usa el máximo de trabajadores del cuadro de turnos."

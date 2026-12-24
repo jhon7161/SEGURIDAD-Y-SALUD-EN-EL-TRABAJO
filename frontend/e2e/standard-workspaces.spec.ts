@@ -84,7 +84,7 @@ for (const special of specialCases) {
   });
 }
 
-test('4.1.2 usa la misma matriz GTC 45 sin copia ni recarga', async ({
+test('4.1.2 muestra la participación sin repetir la matriz GTC 45', async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=4.1.2&tab=registro');
@@ -95,7 +95,9 @@ test('4.1.2 usa la misma matriz GTC 45 sin copia ni recarga', async ({
       })
       .first(),
   ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Una sola matriz GTC 45')).toBeVisible();
+  await expect(page.locator('.standard-412-participation')).toContainText(
+    'Participación de todos los niveles',
+  );
   await expect(
     page.getByRole('link', { name: 'Abrir matriz GTC 45' }),
   ).toBeVisible();
@@ -104,15 +106,18 @@ test('4.1.2 usa la misma matriz GTC 45 sin copia ni recarga', async ({
   ).toHaveCount(0);
   await expect(
     page.getByRole('columnheader', { name: 'Peligro', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', {
+      name: 'Participantes en la identificación de peligros',
+    }),
   ).toBeVisible();
   await expect(page.locator('.standard-risk-live__participants')).toContainText(
     /Participación detectada/i,
   );
-  await page.getByRole('button', { name: 'Nuevo peligro' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Nuevo peligro GTC 45' }),
+    page.locator('.standard-412-participants tbody tr').first(),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Cancelar' }).click();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -649,6 +654,16 @@ test('3.1.4 y 3.1.6 muestran exámenes y restricciones desde EMO', async ({
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Recomendaciones activas')).toBeVisible();
   await expect(
+    page.getByText('Restricciones que ocasionan reubicación').first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('columnheader', { name: 'Ocasiona reubicación' }).first(),
+  ).toBeVisible();
+  await expect(page.locator('.standard-316-next-exam').first()).toBeVisible();
+  await expect(
+    page.getByText(/En \d+ (mes|meses|día|días)/).first(),
+  ).toBeVisible();
+  await expect(
     page.getByRole('link', { name: 'Abrir módulo EMO' }),
   ).toHaveCount(0);
   await expect(
@@ -884,7 +899,7 @@ test('3.2.1 y 3.2.2 muestran las investigaciones AT/EL cargadas por el usuario',
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('4.1.1 trae el resumen de la matriz GTC 45 y siembra la metodología', async ({
+test('4.1.1 muestra la matriz GTC 45 integrada y una sola matriz', async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=4.1.1&tab=registro');
@@ -895,23 +910,44 @@ test('4.1.1 trae el resumen de la matriz GTC 45 y siembra la metodología', asyn
       })
       .first(),
   ).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.risk-matrix-live')).toBeVisible();
   await expect(
-    page.getByText('Metodología alimentada por la matriz GTC 45'),
+    page.getByRole('columnheader', { name: 'Peligro', exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText('Actualización, cancerígenos y participación (art. 2.2.4.6.15)'),
+    page.getByRole('button', { name: 'Nuevo peligro' }),
   ).toBeVisible();
-  await expect(page.locator('.gtc45-summary .stat-card')).toHaveCount(4);
-  await expect(page.locator('.gtc45-table tbody tr').first()).toBeVisible();
+  await expect(page.getByRole('textbox', { name: /^Metodología/ })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: /^Alcance/ })).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Abrir la matriz GTC 45' }),
-  ).toHaveCount(1);
-  await expect(
-    page.getByRole('button', { name: /Cargar desde la matriz GTC 45/ }),
   ).toHaveCount(0);
+  await expect(page.locator('.gtc45-table')).toHaveCount(0);
   await expect(
-    page.locator('input[aria-label="Paso"]').first(),
-  ).toHaveValue('1. Identificar peligros');
+    page.locator('.risk-matrix-live table.data-table'),
+  ).toHaveCount(1);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('4.1.3 muestra la matriz demo de sustancias carcinógenas', async ({
+  page,
+}) => {
+  await page.goto('/app/sst?seccion=estandares&estandar=4.1.3&tab=registro');
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Identificación de sustancias carcinógenas o de toxicidad aguda',
+      })
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+  const matrix = page.locator('.flex-matrix__table');
+  await expect(matrix.locator('tbody tr')).toHaveCount(4);
+  const substances = page.locator('input[aria-label="Sustancia"]');
+  await expect(substances).toHaveCount(4);
+  await expect(substances.nth(0)).toHaveValue('Formaldehído');
+  await expect(substances.nth(1)).toHaveValue('Benceno');
+  await expect(substances.nth(3)).toHaveValue('Medicamentos citostáticos');
+  await expect(matrix).toContainText('Carcinógeno y toxicidad aguda');
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -1147,7 +1183,12 @@ test('las matrices se alimentan de perfiles, peligros y mediciones existentes', 
       })
       .first(),
   ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Una sola matriz GTC 45')).toBeVisible();
+  await expect(page.locator('.standard-412-participation')).toContainText(
+    'Participación de todos los niveles',
+  );
+  await expect(
+    page.getByRole('columnheader', { name: 'Peligro', exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: /Cargar desde la matriz GTC 45/ }),
   ).toHaveCount(0);
@@ -2130,6 +2171,40 @@ test('las matrices permiten filtrar cualquier columna como una hoja de cálculo'
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('3.3.1 a 3.3.6 muestran la matriz consolidada por mes con AT y EL', async ({
+  page,
+}) => {
+  await page.goto('/app/sst?seccion=estandares&estandar=3.3.1&tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Matriz consolidada por mes' }),
+  ).toBeVisible({ timeout: 20_000 });
+  const matrix = page.locator('.indicator-consolidated__table');
+  await expect(
+    matrix.getByRole('columnheader', { name: 'AT', exact: true }),
+  ).toBeVisible();
+  await expect(
+    matrix.getByRole('columnheader', { name: 'EL', exact: true }),
+  ).toBeVisible();
+  await expect(
+    matrix.getByRole('columnheader', { name: 'Incapacidad común (EPS)' }),
+  ).toBeVisible();
+  await expect(
+    matrix.getByRole('columnheader', { name: 'Incapacidad laboral (ARL)' }),
+  ).toBeVisible();
+  await expect(matrix.locator('tbody tr')).toHaveCount(12);
+  await expect(matrix).toContainText('Enero');
+  await expect(matrix).toContainText('Total 2026');
+
+  await page.goto('/app/sst?seccion=estandares&estandar=3.3.6&tab=registro');
+  await expect(
+    page.getByRole('heading', { name: 'Matriz consolidada por mes' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.locator('.indicator-consolidated__table'),
+  ).toContainText('Incapacidad común (EPS)');
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('3.3.2 a 3.3.5 calculan los indicadores con AT/EL existentes', async ({
   page,
 }) => {
@@ -2181,7 +2256,9 @@ test('3.3.2 a 3.3.5 calculan los indicadores con AT/EL existentes', async ({
     await expect(page.locator('.sst-indicator-events')).toContainText(
       item.event,
     );
-    await expect(page.getByText('Fórmula del artículo 30').first()).toBeVisible();
+    await expect(
+      page.locator('.indicator-formula').getByText('Fórmula del artículo 30'),
+    ).toBeVisible();
     await expect(page.locator('.alert--error')).toHaveCount(0);
   }
 });

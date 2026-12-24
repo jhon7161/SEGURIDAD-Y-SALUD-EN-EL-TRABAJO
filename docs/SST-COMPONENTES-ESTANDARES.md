@@ -130,15 +130,19 @@ Frontend:
   redirigen al Mapa PHVA.
 
 Las matrices de 1.1.2, 2.6.1, 3.1.3, 3.2.1, 3.2.2, 3.3.1, 3.3.2, 3.3.3, 3.3.4,
-3.3.5, 4.1.1 y 4.1.4 se alimentan de datos existentes (comités, licencia,
+3.3.5, 4.1.4 y 4.2.1 a 4.2.6 se alimentan de datos existentes (comités, licencia,
 profesiograma, EPP, FURAT/FUREL, investigaciones AT/EL, cuadro de turnos, matriz
 GTC 45 y mediciones de Higiene ocupacional). Las filas faltantes se agregan
 automáticamente al abrir el estándar; **no hay botones “Cargar desde…”**. El
 usuario revisa, ajusta y guarda; no necesita crear la matriz desde cero.
 
-**4.1.2 va más allá:** no guarda filas. Renderiza la misma matriz GTC 45 de
-`/app/sst/riesgos` y el registro del estándar se sincroniza solo con conteos y
-participantes. Ver `docs/SST-412-MATRIZ-UNICA.md`.
+**4.1.1** integra directamente la matriz GTC 45 en modo embebido: no hay que
+navegar a otra pantalla ni existe una segunda matriz; el formulario de
+metodología, alcance, fecha de aprobación y responsable se guarda en el mismo
+estándar. **4.1.2 va más allá:** no repite la matriz; muestra la participación
+de comités y responsable SST, las áreas cubiertas, las fechas y los hallazgos,
+mientras el registro se sincroniza solo con conteos y participantes. Ver
+`docs/SST-412-MATRIZ-UNICA.md`.
 
 Los indicadores 3.3.1 a 3.3.5 aplican las
 fórmulas del artículo 30 de la Resolución 0312 de 2019 y usan el `worker_count`
@@ -309,19 +313,28 @@ Cambios principales:
   descargan con `sst.medical.read`; el resto de roles ve el estado del estándar.
 - 3.2.1/3.2.2: investigaciones AT/EL cargadas por el colaborador, con panel,
   causas, acciones, COPASST y PDF descargable.
+- 3.1.6: lista de trabajadores con restricciones y recomendaciones activas,
+  restricción que ocasiona reubicación y próximo examen con fecha y tiempo
+  restante (días o meses), alimentada desde EMO.
 - 3.3.1 a 3.3.5: panel de resultado con fórmula del artículo 30, numerador,
-  denominador, fuente del número de trabajadores, detalle de eventos y matriz
-  editable. Calculan frecuencia, severidad (días de incapacidad + días
-  cargados), mortalidad, prevalencia e incidencia; estas dos últimas se expresan
-  por cada 100.000 trabajadores con el promedio de trabajadores del periodo.
+  denominador, fuente del número de trabajadores, **matriz consolidada por mes**
+  con AT, EL, incapacidades común/laboral, frecuencia, severidad y ausentismo, y
+  detalle de eventos y desglose plegables. Calculan frecuencia, severidad (días
+  de incapacidad + días cargados), mortalidad, prevalencia e incidencia; estas
+  dos últimas se expresan por cada 100.000 trabajadores con el promedio de
+  trabajadores del periodo.
 - 3.3.6: ausentismo por causa médica alimentado con las incapacidades de origen
-  laboral (ARL) y común (EPS) y los días programados del cuadro de turnos.
+  laboral (ARL) y común (EPS) y los días programados del cuadro de turnos, con la
+  misma matriz consolidada por mes.
 - 4.2.3: componente flexible de PON con versión, pasos, responsables, registros,
   aprobación, PDF e impresión.
 - 4.2.5: componente de seguridad industrial con tablero de mantenimiento,
   vencimientos y registros de Planes y mejora.
-- 4.1.1: metodología alimentada por la matriz GTC 45 real, con resumen de
-  peligros, niveles, controles y exposiciones de trabajadores.
+- 4.1.1: integra la **matriz GTC 45 directamente** en el estándar (sin navegar a
+  otra pantalla y sin matrices paralelas) y registra metodología, alcance, fecha
+  de aprobación y responsable.
+- 4.1.3: matriz de sustancias carcinógenas o de toxicidad aguda con datos demo
+  precargados en `demo-integral` para visualizar y completar el inventario.
 - 7.1.3: acciones de mejora tomadas de las investigaciones AT/EL.
 - 2.3.1: evaluación inicial PHVA con puente al plan. Resume la línea base,
   cuenta las brechas parciales/no conformes y permite convertirlas en

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { formatDateOnly } from '../../../lib/format';
+import { IndicatorConsolidatedMatrix } from './IndicatorConsolidatedMatrix';
 import {
   eventConditionLabel,
   eventStatusLabel,
@@ -19,6 +20,7 @@ export interface IndicatorBreakdownRow {
 
 interface IndicatorMeasurementPanelProps {
   code: string;
+  year?: number;
   periodLabel: string;
   formula: string;
   legalBasis: string;
@@ -55,6 +57,7 @@ function resultTone(
 
 export function IndicatorMeasurementPanel({
   code,
+  year,
   periodLabel,
   formula,
   legalBasis,
@@ -108,41 +111,44 @@ export function IndicatorMeasurementPanel({
           <p>{sourceNote}</p>
         </div>
 
-        <div className="sst-indicator-process__grid">
-          <div>
-            <span className="stat-label">Responsable</span>
-            <strong>
-              {guidance?.responsible ?? 'Responsable del SG-SST'}
-            </strong>
+        <details className="sst-indicator-process__more">
+          <summary>Ver pasos, responsable y evidencia del cálculo</summary>
+          <div className="sst-indicator-process__grid">
+            <div>
+              <span className="stat-label">Responsable</span>
+              <strong>
+                {guidance?.responsible ?? 'Responsable del SG-SST'}
+              </strong>
+            </div>
+            <div>
+              <span className="stat-label">Frecuencia</span>
+              <strong>
+                {guidance?.frequency ?? 'Según el periodo del estándar'}
+              </strong>
+            </div>
+            <div>
+              <span className="stat-label">Periodo</span>
+              <strong>{periodCard}</strong>
+            </div>
           </div>
-          <div>
-            <span className="stat-label">Frecuencia</span>
-            <strong>
-              {guidance?.frequency ?? 'Según el periodo del estándar'}
-            </strong>
-          </div>
-          <div>
-            <span className="stat-label">Periodo</span>
-            <strong>{periodCard}</strong>
-          </div>
-        </div>
 
-        <ol className="sst-indicator-process__steps">
-          {processSteps.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
+          <ol className="sst-indicator-process__steps">
+            {processSteps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
 
-        {guidance && guidance.evidence.length > 0 && (
-          <details className="sst-indicator-process__evidence">
-            <summary>Evidencia mínima del proceso</summary>
-            <ul>
-              {guidance.evidence.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </details>
-        )}
+          {guidance && guidance.evidence.length > 0 && (
+            <details className="sst-indicator-process__evidence">
+              <summary>Evidencia mínima del proceso</summary>
+              <ul>
+                {guidance.evidence.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </details>
       </section>
 
       <section
@@ -204,11 +210,11 @@ export function IndicatorMeasurementPanel({
           </div>
         </div>
 
+        {year && <IndicatorConsolidatedMatrix year={year} />}
+
         {breakdown && breakdown.rows.length > 0 && (
-          <div className="sst-indicator-breakdown">
-            <div className="form-section-heading">
-              <h5>{breakdown.title}</h5>
-            </div>
+          <details className="sst-indicator-breakdown">
+            <summary>{breakdown.title}</summary>
             <div className="table-wrap" tabIndex={0}>
               <table className="data-table data-table--wide">
                 <thead>
@@ -233,7 +239,7 @@ export function IndicatorMeasurementPanel({
                 </tbody>
               </table>
             </div>
-          </div>
+          </details>
         )}
 
         {children}
@@ -258,7 +264,11 @@ export function IndicatorEventTable({
   showChargedDays = false,
 }: IndicatorEventTableProps) {
   return (
-    <div className="sst-indicator-events">
+    <details className="sst-indicator-events">
+      <summary>
+        {title}{' '}
+        <span className="table-secondary">({events.length})</span>
+      </summary>
       <div className="form-section-heading">
         <h5>{title}</h5>
         <p>
@@ -315,6 +325,6 @@ export function IndicatorEventTable({
           </table>
         </div>
       )}
-    </div>
+    </details>
   );
 }
