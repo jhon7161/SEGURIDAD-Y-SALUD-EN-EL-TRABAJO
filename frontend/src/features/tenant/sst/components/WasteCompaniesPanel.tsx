@@ -303,13 +303,9 @@ export function WasteCompaniesPanel({
     if (companiesInitialized(form.payload)) return;
     const stored = readCollectionCompanies(form.payload);
     if (stored.length > 0) return;
+    // Solo se muestra la empresa de ejemplo; no se escribe en el formulario
+    // para no activar el aviso de cambios sin guardar.
     onCompaniesChange(DEFAULT_COLLECTION_COMPANIES);
-    form.setField(
-      'collection_companies',
-      DEFAULT_COLLECTION_COMPANIES,
-    );
-    form.setField('collection_companies_initialized', true);
-    setDirty(true);
     setNotice(
       'Se cargaron empresas de ejemplo. Edítalas, elimínalas o agrega las empresas reales de tu operación.',
     );

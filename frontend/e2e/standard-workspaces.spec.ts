@@ -1453,6 +1453,48 @@ test('2.11.1 clasifica el cambio con listas y 3.1.2 carga actividades básicas e
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('la precarga automática de matrices y empresas no pide confirmación al cambiar de estándar', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+
+  await page.goto('/app/sst?seccion=estandares&estandar=3.1.2&tab=registro');
+  await expect(page.getByText(/Se cargaron automáticamente 15 fila/)).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.locator('.matrix-editor__dirty')).toHaveCount(0);
+  await page
+    .getByRole('group', { name: 'Componentes de gestión' })
+    .getByRole('button', { name: /03/ })
+    .click();
+  await expect(page).toHaveURL(/seccion=mapa&year=.*componente=03/, {
+    timeout: 10_000,
+  });
+  await expect(page.locator('.full-screen-view')).toHaveCount(0);
+
+  await page.goto('/app/sst?seccion=estandares&estandar=3.1.3&tab=registro');
+  await expect(
+    page.getByText(/Se cargaron automáticamente \d+ perfil\(es\)/),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Hay cambios sin guardar/)).toHaveCount(0);
+  await page.getByRole('button', { name: '← Mapa PHVA' }).click();
+  await expect(page).toHaveURL(/seccion=mapa/, { timeout: 10_000 });
+  await expect(page.locator('.full-screen-view')).toHaveCount(0);
+
+  await page.goto('/app/sst?seccion=estandares&estandar=3.1.9&tab=registro');
+  await expect(
+    page.getByText(/Se cargaron automáticamente \d+ fila/),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText(/Se cargaron empresas de ejemplo/),
+  ).toBeVisible();
+  await expect(page.locator('.matrix-editor__dirty')).toHaveCount(0);
+  await page.getByRole('button', { name: '← Mapa PHVA' }).click();
+  await expect(page).toHaveURL(/seccion=mapa/, { timeout: 10_000 });
+  await expect(page.locator('.full-screen-view')).toHaveCount(0);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('3.1.9 registra residuos con color, tipo y empresas recolectoras', async ({
   page,
 }) => {

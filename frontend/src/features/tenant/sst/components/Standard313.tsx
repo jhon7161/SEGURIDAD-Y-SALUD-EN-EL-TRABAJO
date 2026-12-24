@@ -113,6 +113,8 @@ export function Standard313({
   const [customColumns, setCustomColumns] = useState<ProfileCustomColumn[]>(
     () => loadProfileInfo(form.payload).customColumns,
   );
+  // Solo las ediciones del usuario marcan dirty: la precarga desde el
+  // profesiograma no debe pedir confirmación al salir.
   const [dirty, setDirty] = useState(false);
   useReportStandardDirty('profiles:3.1.3', dirty);
   const [notice, setNotice] = useState<string | null>(null);
@@ -214,7 +216,6 @@ export function Standard313({
       dismissedProfileRefs.current.size === 0
     ) {
       setRows(seedRows);
-      setDirty(true);
       setNotice(
         `Se cargaron automáticamente ${seedRows.length} perfil(es) desde los perfiles de cargo y el profesiograma. Revisa y guarda el avance.`,
       );
@@ -239,7 +240,6 @@ export function Standard313({
     });
     if (missing.length === 0) return;
     setRows((current) => [...current, ...missing]);
-    setDirty(true);
     setNotice(
       `Se agregaron automáticamente ${missing.length} perfil(es) desde el profesiograma. Revisa y guarda el avance.`,
     );

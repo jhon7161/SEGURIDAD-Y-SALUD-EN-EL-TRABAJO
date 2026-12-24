@@ -145,6 +145,8 @@ export function StandardMatrixRecord({
   const [rows, setRows] = useState<SstMatrixRow[]>(
     () => liveRows ?? matrixFromPayload(form.payload, template).rows,
   );
+  // Solo las ediciones del usuario marcan dirty: las precargas y
+  // actualizaciones automáticas no deben pedir confirmación al salir.
   const [dirty, setDirty] = useState(false);
   useReportStandardDirty('matrix', dirty);
   const [error, setError] = useState<string | null>(null);
@@ -242,7 +244,6 @@ export function StandardMatrixRecord({
       dismissedSyncRefs.current.size === 0
     ) {
       setRows(seedRows);
-      setDirty(true);
       setNotice(
         `Se cargaron automáticamente ${seedRows.length} fila(s) desde ${seedSourceLabel}. Revisa y guarda el avance.`,
       );
@@ -279,7 +280,6 @@ export function StandardMatrixRecord({
         ...current.slice(firstManual),
       ];
     });
-    setDirty(true);
     setNotice(
       `Se agregaron ${missing.length} registro(s) nuevo(s) desde ${seedSourceLabel}. Revisa y guarda el avance.`,
     );
@@ -333,7 +333,6 @@ export function StandardMatrixRecord({
     });
     if (!changed) return;
     setRows(nextRows);
-    setDirty(true);
     setNotice(
       `Se actualizaron los datos automáticos desde ${seedSourceLabel}. Revisa y guarda el avance.`,
     );
