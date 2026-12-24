@@ -44,6 +44,7 @@ import { workspaceStatusClass } from './useStandardRecordForm';
 import { StandardDirtyContext } from './StandardDirtyContext';
 import { StandardLegalCard, StandardRecordStatus } from './StandardRecordStatus';
 import { Standard112LegalSections } from './Standard112LegalSections';
+import { SstLegalReferencePanels } from './components/SstLegalReferencePanels';
 import { PLANNING_CODES } from './planning';
 
 const PLANNING_CODE_SET = new Set<string>(PLANNING_CODES);
@@ -220,6 +221,8 @@ function OverviewTab({
   return (
     <div className="standard-workspace-body">
       <StandardGuidancePanel code={standard.code} />
+
+      {standard.code === '2.7.1' && <SstLegalReferencePanels />}
 
       <div className="stats-grid standard-workspace-stats">
         <div className="stat-card stat-card--accent">

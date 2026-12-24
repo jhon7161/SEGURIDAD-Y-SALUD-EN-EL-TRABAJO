@@ -69,6 +69,8 @@ interface StandardMatrixRecordProps extends StandardComponentProps {
   /** Solo permite abrir el PDF automático, sin subir ni quitar. */
   attachmentReadOnly?: boolean;
   getColumnOptions?: (column: SstMatrixColumn) => string[] | undefined;
+  /** Coloca headerContent en una columna lateral junto a la matriz. */
+  splitHeader?: boolean;
 }
 
 function matrixFromPayload(
@@ -133,6 +135,7 @@ export function StandardMatrixRecord({
   attachmentLabel,
   attachmentReadOnly = false,
   getColumnOptions,
+  splitHeader = false,
 }: StandardMatrixRecordProps) {
   const form = useStandardRecordForm(workspace, onChanged);
   const { uploadPdf } = useStandardEvidenceUpload();
@@ -437,6 +440,99 @@ export function StandardMatrixRecord({
     }
   }
 
+  const headerNode =
+    typeof headerContent === 'function'
+      ? headerContent({ columns, rows, canEdit, appendRows })
+      : headerContent;
+
+  const matrixToolbar = (
+    <div className="standard-matrix-toolbar">
+      <div className="row-actions">
+        <button
+          type="button"
+          className="button button--ghost button--small"
+          onClick={() => downloadMatrixCsv(template.title, columns, rows)}
+        >
+          Exportar CSV
+        </button>
+        <span className="table-secondary standard-matrix-toolbar__meta">
+          {rows.length} fila{rows.length === 1 ? '' : 's'} ·{' '}
+          {columns.length} columna{columns.length === 1 ? '' : 's'}
+        </span>
+      </div>
+      <div className="row-actions">
+        {dirty && <span className="matrix-editor__dirty">Sin guardar</span>}
+        {canEdit && (
+          <>
+            <button
+              type="button"
+              className="button button--ghost"
+              disabled={form.saving}
+              data-standard-save="primary"
+              onClick={() => void saveMatrix(false)}
+            >
+              Guardar avance
+            </button>
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={form.saving}
+              data-standard-save="complete"
+              onClick={() => void saveMatrix(true)}
+            >
+              Guardar como completo
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+  const matrixContent = (
+    <>
+      {showExamples && !liveRows && (
+        <StandardExampleManager
+          options={exampleOptions}
+          rows={rows}
+          canEdit={canEdit}
+          onChange={applyExampleRows}
+        />
+      )}
+
+      <FlexibleMatrixGrid
+        columns={columns}
+        rows={rows}
+        onChange={handleGridChange}
+        onAddColumn={() => {
+          setEditingColumn(null);
+          setColumnDialogOpen(true);
+        }}
+        onEditColumn={(column) => {
+          setEditingColumn(column);
+          setColumnDialogOpen(true);
+        }}
+        readOnly={!canEdit}
+        renderRowActions={renderRowActions}
+        onUploadAttachment={canEdit ? uploadAttachment : undefined}
+        attachmentLabel={attachmentLabel}
+        attachmentReadOnly={attachmentReadOnly}
+        getColumnOptions={getColumnOptions}
+        compactColumns
+      />
+
+      {renderExtraContent?.({
+        columns,
+        rows,
+        canEdit,
+        form,
+        appendRows,
+        saveMatrix,
+      })}
+
+      {footerContent}
+    </>
+  );
+
   return (
     <>
       <section
@@ -476,93 +572,26 @@ export function StandardMatrixRecord({
           </Alert>
         )}
 
-        {typeof headerContent === 'function'
-          ? headerContent({ columns, rows, canEdit, appendRows })
-          : headerContent}
-
-        <div className="standard-matrix-toolbar">
-          <div className="row-actions">
-            <button
-              type="button"
-              className="button button--ghost button--small"
-              onClick={() =>
-                downloadMatrixCsv(template.title, columns, rows)
-              }
+        {splitHeader ? (
+          <div className="standard-matrix-split">
+            <aside
+              className="standard-matrix-split__side"
+              aria-label="Catálogo normativo"
             >
-              Exportar CSV
-            </button>
-            <span className="table-secondary standard-matrix-toolbar__meta">
-              {rows.length} fila{rows.length === 1 ? '' : 's'} ·{' '}
-              {columns.length} columna{columns.length === 1 ? '' : 's'}
-            </span>
+              {headerNode}
+            </aside>
+            <div className="standard-matrix-split__main">
+              {matrixToolbar}
+              {matrixContent}
+            </div>
           </div>
-          <div className="row-actions">
-            {dirty && <span className="matrix-editor__dirty">Sin guardar</span>}
-            {canEdit && (
-              <>
-                <button
-                  type="button"
-                  className="button button--ghost"
-                  disabled={form.saving}
-                  data-standard-save="primary"
-                  onClick={() => void saveMatrix(false)}
-                >
-                  Guardar avance
-                </button>
-                <button
-                  type="button"
-                  className="button button--primary"
-                  disabled={form.saving}
-                  data-standard-save="complete"
-                  onClick={() => void saveMatrix(true)}
-                >
-                  Guardar como completo
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {showExamples && !liveRows && (
-          <StandardExampleManager
-            options={exampleOptions}
-            rows={rows}
-            canEdit={canEdit}
-            onChange={applyExampleRows}
-          />
+        ) : (
+          <>
+            {headerNode}
+            {matrixToolbar}
+            {matrixContent}
+          </>
         )}
-
-        <FlexibleMatrixGrid
-          columns={columns}
-          rows={rows}
-          onChange={handleGridChange}
-          onAddColumn={() => {
-            setEditingColumn(null);
-            setColumnDialogOpen(true);
-          }}
-          onEditColumn={(column) => {
-            setEditingColumn(column);
-            setColumnDialogOpen(true);
-          }}
-          readOnly={!canEdit}
-          renderRowActions={renderRowActions}
-          onUploadAttachment={canEdit ? uploadAttachment : undefined}
-          attachmentLabel={attachmentLabel}
-          attachmentReadOnly={attachmentReadOnly}
-          getColumnOptions={getColumnOptions}
-          compactColumns
-        />
-
-        {renderExtraContent?.({
-          columns,
-          rows,
-          canEdit,
-          form,
-          appendRows,
-          saveMatrix,
-        })}
-
-        {footerContent}
       </section>
 
       <MatrixColumnDialog

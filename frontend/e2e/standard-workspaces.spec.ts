@@ -263,9 +263,10 @@ test('1.1.4 toma la ARL y los contratos de las afiliaciones existentes', async (
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('la matriz legal agrega normas desde el catálogo y conserva la hoja flexible', async ({
+test('la matriz legal organiza el normograma al lado y agrega normas base', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/app/sst?seccion=estandares&estandar=2.7.1&tab=registro');
   await expect(
     page.getByRole('heading', { name: 'Matriz legal SST' }),
@@ -273,6 +274,16 @@ test('la matriz legal agrega normas desde el catálogo y conserva la hoja flexib
   await expect(
     page.getByRole('heading', { name: 'Agrega normas a la matriz legal' }),
   ).toBeVisible();
+
+  // Normograma a la izquierda y matriz legal a la derecha.
+  const catalogBox = await page
+    .locator('.standard-matrix-split__side .legal-catalog')
+    .boundingBox();
+  const matrixBox = await page
+    .locator('.standard-matrix-split__main .flex-matrix')
+    .boundingBox();
+  expect(catalogBox!.x).toBeLessThan(matrixBox!.x);
+
   await expect(
     page.getByText(
       'Nuevo Comité de Convivencia Laboral: Resolución 3461 de 2025',
@@ -290,6 +301,20 @@ test('la matriz legal agrega normas desde el catálogo y conserva la hoja flexib
     page.getByRole('link', { name: 'Fuente oficial' }).first(),
   ).toBeVisible();
 
+  await page.getByRole('button', { name: /Agregar normas base/ }).click();
+  const normInputs = page.locator('input[aria-label="Norma"]');
+  await expect(normInputs.first()).toHaveValue('Decreto 1072 de 2015');
+  expect(await normInputs.count()).toBeGreaterThanOrEqual(17);
+  await expect(
+    page.getByRole('columnheader', { name: /Requisito aplicable/ }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Cumplimiento').first()).toBeVisible();
+  await expect(page.getByText('En la matriz').first()).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+
+  // El mapa de obligaciones y las definiciones viven en la pestaña Guía.
+  await page.getByRole('tab', { name: 'Guía' }).click();
+  await expect(page.locator('.legal-reference-panels')).toBeVisible();
   await page.locator('.legal-catalog__map > summary').click();
   await expect(page.locator('.legal-catalog__map')).toContainText(
     'Artículo 2.2.4.6.1',
@@ -314,16 +339,6 @@ test('la matriz legal agrega normas desde el catálogo y conserva la hoja flexib
       .filter({ hasText: 'Matriz legal' })
       .first(),
   ).toBeVisible();
-  await page.getByRole('button', { name: /Agregar normas base/ }).click();
-  const normInputs = page.locator('input[aria-label="Norma"]');
-  await expect(normInputs.first()).toHaveValue('Decreto 1072 de 2015');
-  expect(await normInputs.count()).toBeGreaterThanOrEqual(17);
-  await expect(
-    page.getByRole('columnheader', { name: /Requisito aplicable/ }),
-  ).toBeVisible();
-  await expect(page.getByLabel('Cumplimiento').first()).toBeVisible();
-  await expect(page.getByText('En la matriz').first()).toBeVisible();
-  await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
 test('los comités usan integrantes del módulo y una matriz de actas', async ({

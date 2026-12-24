@@ -1,6 +1,6 @@
 # VAMOSTIO · inventario completo de la aplicación
 
-> Archivo generado automáticamente el 2026-12-24T20:02:33.570Z por `frontend/scripts/export-app-machine.mjs`.  
+> Archivo generado automáticamente el 2026-12-24T20:28:22.564Z por `frontend/scripts/export-app-machine.mjs`.  
 > No editar a mano: ejecuta `npm run export:app-machine` en `frontend` para regenerarlo.  
 > Inventario completo legible por máquina: [`VAMOSTIO-APP-MAQUINA.json`](VAMOSTIO-APP-MAQUINA.json).
 
@@ -45,7 +45,7 @@ Archivo generado automáticamente desde el código y las migraciones. No contien
 - **Descripción:** Plataforma multiempresa de gestión de Talento Humano, Seguridad y Salud en el Trabajo (SG-SST), nómina/turnos y cumplimiento jurídico para empresas colombianas.
 - **Frontend:** React + TypeScript + Vite + Redux Toolkit + RTK Query + React Router + Supabase Auth.
 - **Backend:** Fastify + TypeScript + Zod + PostgreSQL (Supabase) + RLS + Supabase Storage.
-- **Fuente frontend:** 401 archivos TS/TSX/CSS; api, auth, compliance, platform, tenant, th.
+- **Fuente frontend:** 402 archivos TS/TSX/CSS; api, auth, compliance, platform, tenant, th.
 - **Fuente backend:** 189 archivos TS.
 
 ### Reglas de arquitectura y acceso
@@ -619,7 +619,7 @@ Temas de la base de conocimiento: **14**.
 | docs/SST-AUDITORIA-MINISTERIO.md | Auditoría del Ministerio del Trabajo | Este documento describe el perfil de auditor del Ministerio del Trabajo, sus | 144 |
 | docs/SST-CAMPANA-MISIONES.md | Misiones SST y progreso de la Ruta SST | Las misiones de la campaña siguen siendo el motor de la fase **Hacer** de la | 145 |
 | docs/SST-COMITES-ELECCIONES.md | Comités: conformación, elecciones y próxima renovación | Este documento explica cómo la plataforma presenta el proceso de conformación | 171 |
-| docs/SST-COMPONENTES-ESTANDARES.md | Componentes dedicados de los 60 estándares SST | Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con | 353 |
+| docs/SST-COMPONENTES-ESTANDARES.md | Componentes dedicados de los 60 estándares SST | Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con | 356 |
 | docs/SST-CONDICIONALES.md | Requisitos condicionales y cierre de brechas | Este documento describe los apoyos añadidos para obligaciones de la Resolución | 70 |
 | docs/SST-CONSOLIDADO-DIARIO.md | Consolidado SG-SST · Dashboard | El Consolidado es un **Dashboard SG-SST** para gestionar los 60 estándares | 173 |
 | docs/SST-CONSOLIDADO.md | Consolidado SG-SST | El **Consolidado SG-SST** es un **Dashboard SG-SST** que permite gestionar los | 427 |
@@ -633,7 +633,7 @@ Temas de la base de conocimiento: **14**.
 | docs/SST-INDICADORES-ESTRUCTURA.md | Indicadores de estructura (Decreto 1072, artículo 2.2.4.6.20) | La sección `#estructura` de `/app/sst/cumplimiento/mediciones` y la pestaña | 63 |
 | docs/SST-INDICADORES.md | Indicadores del SG-SST | El catálogo de indicadores se alinea con el **Decreto 1072 de 2015** y la | 368 |
 | docs/SST-MATRICES-FLEXIBLES.md | Matrices SST flexibles | La empresa puede construir sus propias matrices de SST con una hoja de cálculo | 162 |
-| docs/SST-NORMA-COLOMBIANA.md | SG-SST y norma colombiana | Este documento resume cómo la aplicación traduce los requisitos colombianos de | 406 |
+| docs/SST-NORMA-COLOMBIANA.md | SG-SST y norma colombiana | Este documento resume cómo la aplicación traduce los requisitos colombianos de | 407 |
 | docs/SST-OPERACION-EQUIPOS-COMITES.md | SST · Operación de equipos de emergencia y comités | Actualizado: 2026-12-07. | 69 |
 | docs/SST-PRIVACIDAD-EXPEDIENTE-MEDICO.md | Privacidad del expediente médico ocupacional | El EMO tiene tres niveles de acceso. El nivel se resuelve en el backend, no en | 151 |
 | docs/SST-RESPONSABLE-ESTANDAR.md | Responsable por estándar | Cada estándar conserva un responsable porque el auditor, el Ministerio o el | 64 |

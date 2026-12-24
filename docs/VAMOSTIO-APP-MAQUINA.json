@@ -3,7 +3,7 @@
   "schemaVersion": "1.0.0",
   "title": "VAMOSTIO · inventario completo de la aplicación legible por máquina",
   "language": "es-CO",
-  "generatedAt": "2026-12-24T20:02:33.570Z",
+  "generatedAt": "2026-12-24T20:28:22.564Z",
   "generator": "frontend/scripts/export-app-machine.mjs",
   "generatorDataScript": "frontend/scripts/export-app-machine.data.ts",
   "notice": "Archivo generado automáticamente desde el código y las migraciones. No contiene secretos ni datos reales de empresas. No editar a mano: ejecutar `npm run export:app-machine` en frontend.",
@@ -153,7 +153,7 @@
       }
     },
     "repository": {
-      "frontendSourceFiles": 401,
+      "frontendSourceFiles": 402,
       "backendSourceFiles": 189,
       "frontendFeatures": [
         "api",
@@ -163,8 +163,8 @@
         "tenant",
         "th"
       ],
-      "frontendSstFiles": 217,
-      "frontendTenantFiles": 342,
+      "frontendSstFiles": 218,
+      "frontendTenantFiles": 343,
       "docs": 52,
       "migrations": 198
     },
@@ -58420,8 +58420,8 @@
         "path": "docs/SST-COMPONENTES-ESTANDARES.md",
         "title": "Componentes dedicados de los 60 estándares SST",
         "summary": "Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con",
-        "lines": 353,
-        "bytes": 19519,
+        "lines": 356,
+        "bytes": 19757,
         "archived": false
       },
       {
@@ -58485,7 +58485,7 @@
         "title": "Experiencia de los componentes SST",
         "summary": "Este documento resume el rediseño de los componentes de los 60 estándares para",
         "lines": 637,
-        "bytes": 44223,
+        "bytes": 44446,
         "archived": false
       },
       {
@@ -58532,8 +58532,8 @@
         "path": "docs/SST-NORMA-COLOMBIANA.md",
         "title": "SG-SST y norma colombiana",
         "summary": "Este documento resume cómo la aplicación traduce los requisitos colombianos de",
-        "lines": 406,
-        "bytes": 24954,
+        "lines": 407,
+        "bytes": 25029,
         "archived": false
       },
       {
@@ -58947,7 +58947,7 @@
             "el mapa PHVA filtra estándares y abre el componente",
             "1.1.2 asigna y retira un proceso propio desde la matriz única",
             "1.1.4 toma la ARL y los contratos de las afiliaciones existentes",
-            "la matriz legal agrega normas desde el catálogo y conserva la hoja flexible",
+            "la matriz legal organiza el normograma al lado y agrega normas base",
             "los comités usan integrantes del módulo y una matriz de actas",
             "los comités explican su conformación, las actas y la próxima elección",
             "1.2.2 integra cursos, cuestionarios y certificados de inducción",

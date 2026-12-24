@@ -272,11 +272,12 @@ estándar y el estado de la autoevaluación.
   de verificación del catálogo es **19/12/2026**; si pasan más de 180 días, el
   panel avisa que requiere revisión.
 
-- **Definiciones del Decreto 1072:** bloque desplegable con búsqueda de los
-  términos del artículo 2.2.4.6.2 y la definición de SG-SST del artículo
-  2.2.4.6.4, con estándares relacionados.
-- **Mapa de obligaciones del Capítulo 6:** relación de artículos con estándares,
-  estado de la autoevaluación y acceso directo al estándar.
+- **Definiciones del Decreto 1072:** bloque desplegable de la pestaña **Guía**
+  con búsqueda de los términos del artículo 2.2.4.6.2 y la definición de
+  SG-SST del artículo 2.2.4.6.4, con estándares relacionados.
+- **Mapa de obligaciones del Capítulo 6:** bloque desplegable de la pestaña
+  **Guía** con la relación de artículos, estándares, estado de la
+  autoevaluación y acceso directo al estándar.
 - **Cierre de brechas en estándares existentes:** 2.1.1 amplía el alcance de la
   política; 1.1.2 las obligaciones del empleador y de los trabajadores; 1.1.4 el
   soporte de la ARL; 1.2.1 la población objetivo y revisión anual; 1.2.2 la

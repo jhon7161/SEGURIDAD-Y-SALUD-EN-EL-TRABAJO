@@ -12,6 +12,7 @@ export function Standard271(props: StandardComponentProps) {
       {...props}
       template={template}
       showExamples={false}
+      splitHeader
       headerContent={({ rows, canEdit, appendRows }) => (
         <SstLegalCatalogPanel
           rows={rows}

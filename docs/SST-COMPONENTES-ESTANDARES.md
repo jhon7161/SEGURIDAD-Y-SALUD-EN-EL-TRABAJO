@@ -341,9 +341,12 @@ Cambios principales:
 - 1.2.1, 2.5.1 y 3.1.9: matrices con ejemplo editable. En 3.3.1 a 3.3.6 la
   matriz se sincroniza automáticamente con las fuentes, sin botones de
   precarga.
-- 2.7.1: la matriz legal usa un catálogo normativo con búsqueda, normas base,
-  enlaces oficiales y alertas de novedad; reemplaza el botón de ejemplos
-  genéricos. Ver `docs/SST-NORMA-COLOMBIANA.md`, sección 2.7.
+- 2.7.1: la **matriz legal** y el **normograma** van lado a lado: el catálogo
+  de normas (búsqueda, normas base, enlaces oficiales y alertas compactas)
+  queda a la izquierda y la matriz editable a la derecha. El **Mapa de
+  obligaciones del Capítulo 6** y las **Definiciones del Decreto 1072** pasan a
+  la pestaña **Guía** como material de referencia. Reemplaza el botón de
+  ejemplos genéricos. Ver `docs/SST-NORMA-COLOMBIANA.md`, sección 2.7.
 - Los demás estándares de seguimiento también tienen plantilla de matriz con
   ejemplo (`standardMatrixTemplatesExtra.ts`); en total son 49 plantillas.
 

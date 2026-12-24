@@ -339,6 +339,20 @@ for (const token of [
     throw new Error(`2.5.1 no muestra los documentos mínimos con ${token}.`);
   }
 }
+const legal271Source = readFileSync(
+  join(sstDir, 'components/Standard271.tsx'),
+  'utf8',
+);
+for (const token of ['splitHeader', 'SstLegalCatalogPanel']) {
+  if (!legal271Source.includes(token)) {
+    throw new Error(`2.7.1 no organiza el normograma con ${token}.`);
+  }
+}
+if (!workspacePageSource.includes('SstLegalReferencePanels')) {
+  throw new Error(
+    'La pestaña Guía debe mostrar el mapa de obligaciones y las definiciones de 2.7.1.',
+  );
+}
 const gridSource = readFileSync(
   join(sstDir, 'matrices/FlexibleMatrixGrid.tsx'),
   'utf8',

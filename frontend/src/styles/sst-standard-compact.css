@@ -1107,3 +1107,205 @@
     justify-self: start;
   }
 }
+
+/* ==========================================================================
+   2.7.1: normograma y matriz legal lado a lado; referencias en Guía
+   ========================================================================== */
+
+.standard-matrix-split {
+  display: grid;
+  grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.standard-matrix-split__side {
+  min-width: 0;
+}
+
+.standard-matrix-split__main {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.standard-matrix-split__side .legal-catalog {
+  margin: 0;
+  padding: 10px;
+  gap: 8px;
+  border-radius: 12px;
+}
+
+.standard-matrix-split__side .legal-catalog__head {
+  gap: 6px;
+}
+
+.standard-matrix-split__side .legal-catalog__copy h4 {
+  font-size: 14px;
+}
+
+.standard-matrix-split__side .legal-catalog__copy p {
+  font-size: 10.8px;
+  line-height: 1.4;
+}
+
+.standard-matrix-split__side .legal-catalog__meta {
+  gap: 4px;
+  justify-content: flex-start;
+}
+
+.standard-matrix-split__side .legal-catalog__alerts {
+  gap: 6px;
+  padding: 8px;
+}
+
+.standard-matrix-split__side .legal-catalog__alerts-head strong {
+  font-size: 11.5px;
+}
+
+.standard-matrix-split__side .legal-catalog__alerts-head p {
+  font-size: 10.5px;
+}
+
+.standard-matrix-split__side .legal-catalog__alert-list {
+  max-height: none;
+  overflow: visible;
+}
+
+.standard-matrix-split__side .legal-catalog__alert {
+  gap: 2px;
+  padding: 6px 7px;
+}
+
+.standard-matrix-split__side .legal-catalog__alert-title {
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.standard-matrix-split__side .legal-catalog__alert-title strong {
+  overflow: hidden;
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.standard-matrix-split__side .legal-catalog__alert-title .table-secondary {
+  display: none;
+}
+
+.standard-matrix-split__side .legal-catalog__alert p {
+  display: none;
+}
+
+.standard-matrix-split__side .legal-catalog__alert-foot {
+  display: none;
+}
+
+.standard-matrix-split__side .legal-catalog__toolbar {
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 0.75fr);
+  gap: 6px 8px;
+  padding-top: 8px;
+}
+
+.standard-matrix-split__side .legal-catalog__check {
+  grid-column: 1 / -1;
+  min-height: 0;
+}
+
+.standard-matrix-split__side .legal-catalog__field input,
+.standard-matrix-split__side .legal-catalog__field select {
+  min-height: 30px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+
+.standard-matrix-split__side .legal-catalog__actions {
+  gap: 5px;
+}
+
+.standard-matrix-split__side .legal-catalog__actions .table-secondary {
+  flex-basis: 100%;
+  margin-left: 0;
+  font-size: 10.5px;
+}
+
+.standard-matrix-split__side .legal-catalog__list {
+  gap: 8px;
+  max-height: 360px;
+}
+
+.standard-matrix-split__side .legal-catalog__sources {
+  gap: 3px;
+  padding-top: 6px;
+}
+
+.standard-matrix-split__side .legal-catalog__source-links {
+  gap: 4px 8px;
+  font-size: 10px;
+}
+
+.standard-matrix-split__side .legal-catalog__sources p {
+  font-size: 9.8px;
+}
+
+.standard-matrix-split__side .legal-catalog__item {
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 6px;
+  padding: 8px;
+}
+
+.standard-matrix-split__side .legal-catalog__item-title strong {
+  font-size: 11.5px;
+}
+
+.standard-matrix-split__side .legal-catalog__item-body > p {
+  font-size: 10.8px;
+}
+
+.standard-matrix-split__side .legal-catalog__item-facts {
+  gap: 3px 8px;
+  font-size: 10px;
+}
+
+.standard-matrix-split__side .legal-catalog__item-links {
+  gap: 4px 8px;
+  font-size: 10px;
+}
+
+.standard-matrix-split__side .legal-catalog__add {
+  grid-column: 2;
+  justify-self: start;
+}
+
+.standard-matrix-split__main .standard-matrix-toolbar {
+  margin-bottom: 0;
+}
+
+.standard-matrix-split__main .flex-matrix {
+  margin-top: 0;
+}
+
+.standard-matrix-split__main .flex-matrix__scroll {
+  max-height: 66vh;
+}
+
+.legal-reference-panels {
+  display: grid;
+  gap: 10px;
+}
+
+.legal-reference-panels .legal-catalog__map,
+.legal-reference-panels .legal-catalog__glossary {
+  margin: 0;
+}
+
+@media (max-width: 1080px) {
+  .standard-matrix-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .standard-matrix-split__side .legal-catalog__list {
+    max-height: 520px;
+  }
+}
