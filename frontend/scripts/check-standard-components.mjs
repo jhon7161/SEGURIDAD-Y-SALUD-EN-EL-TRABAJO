@@ -407,6 +407,23 @@ for (const token of ['splitHeader', 'SstLegalCatalogPanel']) {
     throw new Error(`2.7.1 no organiza el normograma con ${token}.`);
   }
 }
+const custody315Source = readFileSync(
+  join(sstDir, 'components/Standard315.tsx'),
+  'utf8',
+);
+for (const token of [
+  'standard-315-registration',
+  'IPS encargada, contrato y custodia',
+  'ips_name',
+  'contract_number',
+  'custodian',
+  'Custodia en EMO',
+  'renderTopContent',
+]) {
+  if (!custody315Source.includes(token)) {
+    throw new Error(`3.1.5 no registra IPS, contrato y custodia con ${token}.`);
+  }
+}
 if (!workspacePageSource.includes('SstLegalReferencePanels')) {
   throw new Error(
     'La pestaña Guía debe mostrar el mapa de obligaciones y las definiciones de 2.7.1.',

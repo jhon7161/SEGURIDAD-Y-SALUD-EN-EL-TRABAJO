@@ -66,7 +66,7 @@ Fecha de corte: 21 de diciembre de 2026.
 | 3.1.2 | Actividades de medicina del trabajo y promoción de la salud | Matriz | Sí | — | Columnas, opciones y norma específica |
 | 3.1.3 | Información al médico de los perfiles de cargo | Formulario | Sí | Resolución 1843 de 2025 (profesiograma y evaluaciones médicas ocupacionales) | Revisión normativa específica |
 | 3.1.4 | Evaluaciones médicas ocupacionales | Especial | Sí | Resolución 1843 de 2025 (evaluaciones médicas ocupacionales, historia clínica y custodia); deroga las Resoluciones 2346 de 2007 y 1918 de 2009 | Revisión normativa específica |
-| 3.1.5 | Custodia de historias clínicas | Matriz | Sí | Resolución 1843 de 2025 (custodia de la historia clínica ocupacional por 20 años); Ley 1581 de 2012 (protección de datos personales) | Columnas, opciones y norma específica |
+| 3.1.5 | Custodia de historias clínicas | Formulario y matriz | Sí | Resolución 1843 de 2025 (custodia de la historia clínica ocupacional por 20 años); Ley 1581 de 2012 (protección de datos personales) | Panel de IPS, contrato y custodia + matriz de detalle |
 | 3.1.6 | Restricciones y recomendaciones médico-laborales | Especial | Sí | Resolución 1843 de 2025 (recomendaciones y restricciones médico-laborales) | Revisión normativa específica |
 | 3.1.7 | Estilos de vida y entornos saludables | Matriz | Sí | — | Columnas, opciones y norma específica |
 | 3.1.8 | Agua potable, servicios sanitarios y disposición de basuras | Matriz | Sí | Ley 9 de 1979 (saneamiento); Resolución 2115 de 2007 (calidad del agua para consumo humano) | Columnas, opciones y norma específica |

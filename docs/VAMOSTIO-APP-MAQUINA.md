@@ -1,6 +1,6 @@
 # VAMOSTIO · inventario completo de la aplicación
 
-> Archivo generado automáticamente el 2026-12-24T21:27:27.238Z por `frontend/scripts/export-app-machine.mjs`.  
+> Archivo generado automáticamente el 2026-12-24T22:48:42.013Z por `frontend/scripts/export-app-machine.mjs`.  
 > No editar a mano: ejecuta `npm run export:app-machine` en `frontend` para regenerarlo.  
 > Inventario completo legible por máquina: [`VAMOSTIO-APP-MAQUINA.json`](VAMOSTIO-APP-MAQUINA.json).
 
@@ -19,7 +19,7 @@ Archivo generado automáticamente desde el código y las migraciones. No contien
 | Endpoints backend (Fastify) | 457 |
 | Tablas de base de datos | 213 |
 | Esquemas de base de datos | 8 |
-| Migraciones SQL | 199 |
+| Migraciones SQL | 200 |
 | Buckets de Storage | 6 |
 | Roles del sistema/demo | 14 |
 | Permisos identificados | 86 |
@@ -36,8 +36,8 @@ Archivo generado automáticamente desde el código y las migraciones. No contien
 | Preguntas frecuentes | 30 |
 | Documentos exigidos del SG-SST | 16 |
 | Documentos en docs/ | 52 |
-| Especificaciones E2E / pruebas E2E | 30 / 240 |
-| Pruebas backend unitarias / integración | 178 / 142 |
+| Especificaciones E2E / pruebas E2E | 30 / 242 |
+| Pruebas backend unitarias / integración | 184 / 142 |
 
 ## 1. Aplicación y arquitectura
 
@@ -46,7 +46,7 @@ Archivo generado automáticamente desde el código y las migraciones. No contien
 - **Frontend:** React + TypeScript + Vite + Redux Toolkit + RTK Query + React Router + Supabase Auth.
 - **Backend:** Fastify + TypeScript + Zod + PostgreSQL (Supabase) + RLS + Supabase Storage.
 - **Fuente frontend:** 403 archivos TS/TSX/CSS; api, auth, compliance, platform, tenant, th.
-- **Fuente backend:** 189 archivos TS.
+- **Fuente backend:** 190 archivos TS.
 
 ### Reglas de arquitectura y acceso
 
@@ -335,7 +335,7 @@ Total: **457** endpoints registrados. Por alcance: auth (2), other (2), platform
 
 ## 5. Base de datos
 
-Migraciones: **199** (`20261024000000_init.sql` a `20261224180000_hr_sociodemographic_norm_questionnaire.sql`). Tablas: **213** en **8** esquemas con tablas. Esquemas declarados: app, audit, billing, compliance, core, hr, nm, ops, pesv, sst.
+Migraciones: **200** (`20261024000000_init.sql` a `20261224214719_sst_integridad_controles_anuales.sql`). Tablas: **213** en **8** esquemas con tablas. Esquemas declarados: app, audit, billing, compliance, core, hr, nm, ops, pesv, sst.
 
 | Esquema | Tablas | Con RLS explícito |
 | --- | --- | --- |
@@ -619,7 +619,7 @@ Temas de la base de conocimiento: **14**.
 | docs/SST-AUDITORIA-MINISTERIO.md | Auditoría del Ministerio del Trabajo | Este documento describe el perfil de auditor del Ministerio del Trabajo, sus | 144 |
 | docs/SST-CAMPANA-MISIONES.md | Misiones SST y progreso de la Ruta SST | Las misiones de la campaña siguen siendo el motor de la fase **Hacer** de la | 145 |
 | docs/SST-COMITES-ELECCIONES.md | Comités: conformación, elecciones y próxima renovación | Este documento explica cómo la plataforma presenta el proceso de conformación | 171 |
-| docs/SST-COMPONENTES-ESTANDARES.md | Componentes dedicados de los 60 estándares SST | Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con | 367 |
+| docs/SST-COMPONENTES-ESTANDARES.md | Componentes dedicados de los 60 estándares SST | Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con | 372 |
 | docs/SST-CONDICIONALES.md | Requisitos condicionales y cierre de brechas | Este documento describe los apoyos añadidos para obligaciones de la Resolución | 70 |
 | docs/SST-CONSOLIDADO-DIARIO.md | Consolidado SG-SST · Dashboard | El Consolidado es un **Dashboard SG-SST** para gestionar los 60 estándares | 173 |
 | docs/SST-CONSOLIDADO.md | Consolidado SG-SST | El **Consolidado SG-SST** es un **Dashboard SG-SST** que permite gestionar los | 427 |
@@ -627,17 +627,17 @@ Temas de la base de conocimiento: **14**.
 | docs/SST-ECOSISTEMA-CICLO-ANUAL.md | Ecosistema SG-SST: ciclo anual, diseño guiado y estándares conectados | La ruta canónica del SG-SST sigue siendo **`/app/sst`**, ahora con el **Ciclo | 363 |
 | docs/SST-EMO-COMPARACION.md | EMO y profesiograma: navegación, filtros y exportación | El módulo EMO es la pantalla operativa de exámenes, restricciones y | 149 |
 | docs/SST-EPP-MOVIL.md | EPP desde el celular: app instalable y entregas | El terminal de entrega vive en: | 203 |
-| docs/SST-EXPERIENCIA-COMPONENTES.md | Experiencia de los componentes SST | Este documento resume el rediseño de los componentes de los 60 estándares para | 642 |
+| docs/SST-EXPERIENCIA-COMPONENTES.md | Experiencia de los componentes SST | Este documento resume el rediseño de los componentes de los 60 estándares para | 643 |
 | docs/SST-HIGIENE-TABLERO.md | Tablero de higiene ocupacional | La pantalla `/app/sst/riesgos/higiene` conserva las mediciones, la dosimetría y | 55 |
 | docs/SST-INDICADORES-ARTICULO-30.md | Indicadores SST del artículo 30 | Este documento describe los componentes de medición de los estándares **3.3.1 a | 141 |
 | docs/SST-INDICADORES-ESTRUCTURA.md | Indicadores de estructura (Decreto 1072, artículo 2.2.4.6.20) | La sección `#estructura` de `/app/sst/cumplimiento/mediciones` y la pestaña | 63 |
 | docs/SST-INDICADORES.md | Indicadores del SG-SST | El catálogo de indicadores se alinea con el **Decreto 1072 de 2015** y la | 368 |
 | docs/SST-MATRICES-FLEXIBLES.md | Matrices SST flexibles | La empresa puede construir sus propias matrices de SST con una hoja de cálculo | 162 |
-| docs/SST-NORMA-COLOMBIANA.md | SG-SST y norma colombiana | Este documento resume cómo la aplicación traduce los requisitos colombianos de | 420 |
+| docs/SST-NORMA-COLOMBIANA.md | SG-SST y norma colombiana | Este documento resume cómo la aplicación traduce los requisitos colombianos de | 427 |
 | docs/SST-OPERACION-EQUIPOS-COMITES.md | SST · Operación de equipos de emergencia y comités | Actualizado: 2026-12-07. | 69 |
 | docs/SST-PRIVACIDAD-EXPEDIENTE-MEDICO.md | Privacidad del expediente médico ocupacional | El EMO tiene tres niveles de acceso. El nivel se resuelve en el backend, no en | 151 |
 | docs/SST-RESPONSABLE-ESTANDAR.md | Responsable por estándar | Cada estándar conserva un responsable porque el auditor, el Ministerio o el | 64 |
-| docs/SST-REVISION-ANUAL.md | Normas y prevención por vigencia | Abrir SG-SST → Normas y prevención en `/app/sst?seccion=revision&year=2027`. Guardar primero el diseño anual. El permiso sst.read permite consultar. Las altas requieren sst.manage y empresa habilitada para escritura. | 22 |
+| docs/SST-REVISION-ANUAL.md | Normas y prevención por vigencia | Abrir SG-SST → Normas y prevención en `/app/sst?seccion=revision&year=2027`. Guardar primero el diseño anual. El permiso sst.read permite consultar. Las altas requieren sst.manage y empresa habilitada para escritura. | 49 |
 | docs/SST-REVISION-ESTANDARES.md | Revisión de estándares SG-SST: experiencia de registro y base normativa | Fecha de corte: 21 de diciembre de 2026. | 105 |
 | docs/SST-RUTA-INICIO.md | Ruta SST (documento histórico) | La **Ruta SST** fue la guía del SG-SST por fases del Decreto 1072 de 2015 y | 225 |
 | docs/SST-SVE.md | Vigilancia epidemiológica · SVE | La página `/app/sst/salud/sve` es el **gran componente de vigilancia | 171 |
@@ -645,8 +645,8 @@ Temas de la base de conocimiento: **14**.
 
 ## 10. Pruebas
 
-- **E2E frontend:** 30 especificaciones, 240 pruebas.
-- **Backend unitarias:** 24 archivos, 178 pruebas.
+- **E2E frontend:** 30 especificaciones, 242 pruebas.
+- **Backend unitarias:** 25 archivos, 184 pruebas.
 - **Backend integración:** 22 archivos, 142 pruebas.
 
 ### Especificaciones E2E
@@ -682,7 +682,7 @@ Temas de la base de conocimiento: **14**.
 | frontend/e2e/sst-standards-workspace.spec.ts | 11 |
 | frontend/e2e/sst-sve.spec.ts | 2 |
 | frontend/e2e/sst-workspaces-ux.spec.ts | 20 |
-| frontend/e2e/standard-workspaces.spec.ts | 64 |
+| frontend/e2e/standard-workspaces.spec.ts | 66 |
 
 ## 11. Límites y mantenimiento
 

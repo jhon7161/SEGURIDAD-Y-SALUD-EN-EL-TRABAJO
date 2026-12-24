@@ -51,8 +51,22 @@ interface StandardMatrixRecordProps extends StandardComponentProps {
     | ((state: StandardMatrixHeaderState) => ReactNode);
   footerContent?: ReactNode;
   showExamples?: boolean;
+  renderTopContent?: (context: StandardMatrixExtraContext) => ReactNode;
   renderExtraContent?: (context: StandardMatrixExtraContext) => ReactNode;
   renderRowActions?: (row: SstMatrixRow, rowIndex: number) => ReactNode;
+  /** Permite completar el estándar cuando el panel superior ya aporta los datos. */
+  allowCompleteWithoutRows?: boolean;
+  /** Valida el payload antes de guardar como completo. */
+  validateComplete?: (payload: Record<string, unknown>) => string | null;
+  /** Aporta valores por defecto o resumen calculado al payload guardado. */
+  getSaveExtraPayload?: (
+    payload: Record<string, unknown>,
+  ) => Record<string, unknown>;
+  /** Mensajes de éxito propios cuando el componente no es solo una matriz. */
+  saveSuccessMessages?: {
+    complete: string;
+    inProgress: string;
+  };
   /** Filas calculadas en vivo desde una fuente sincronizada (sin precarga manual). */
   liveRows?: SstMatrixRow[];
   seedRows?: SstMatrixRow[];
@@ -122,8 +136,13 @@ export function StandardMatrixRecord({
   headerContent,
   footerContent,
   showExamples = true,
+  renderTopContent,
   renderExtraContent,
   renderRowActions,
+  allowCompleteWithoutRows = false,
+  validateComplete,
+  getSaveExtraPayload,
+  saveSuccessMessages,
   liveRows,
   seedRows,
   seedLabel,
@@ -408,15 +427,26 @@ export function StandardMatrixRecord({
         (value) => value !== null && value !== undefined && value !== '',
       ),
     );
-    if (complete && rowsWithData.length === 0) {
+    if (complete && !allowCompleteWithoutRows && rowsWithData.length === 0) {
       setError('Agrega al menos una fila con datos antes de marcar completo.');
       return false;
+    }
+    const computedPayload = {
+      ...form.payload,
+      ...(getSaveExtraPayload?.(form.payload) ?? {}),
+      ...extraPayload,
+    };
+    if (complete) {
+      const validationError = validateComplete?.(computedPayload);
+      if (validationError) {
+        setError(validationError);
+        return false;
+      }
     }
     try {
       await form.saveRecord({
         payload: {
-          ...form.payload,
-          ...extraPayload,
+          ...computedPayload,
           matrix_columns: columns,
           matrix_rows: rows,
           matrix_summary: `${rowsWithData.length} fila(s) en la matriz de ${template.title}.`,
@@ -428,8 +458,10 @@ export function StandardMatrixRecord({
         setNotice(
           successMessage ??
             (complete
-              ? 'Matriz guardada como completa.'
-              : 'Avance de la matriz guardado.'),
+              ? (saveSuccessMessages?.complete ??
+                'Matriz guardada como completa.')
+              : (saveSuccessMessages?.inProgress ??
+                'Avance de la matriz guardado.')),
         );
       }
       return true;
@@ -570,6 +602,15 @@ export function StandardMatrixRecord({
               : 'Necesitas el permiso sst.manage para editar la matriz.'}
           </Alert>
         )}
+
+        {renderTopContent?.({
+          columns,
+          rows,
+          canEdit,
+          form,
+          appendRows,
+          saveMatrix,
+        })}
 
         {splitHeader ? (
           <div className="standard-matrix-split">

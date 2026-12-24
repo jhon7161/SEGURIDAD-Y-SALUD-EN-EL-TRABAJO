@@ -68,6 +68,29 @@ const COMMON_LABELS: Record<string, string> = {  full_name: 'Responsable',
   responsible: 'Responsable',
   status: 'Estado',
   evidence: 'Evidencia',
+  ips_name: 'IPS encargada de exámenes',
+  ips_nit: 'NIT de la IPS',
+  ips_phone: 'Teléfono de la IPS',
+  ips_contact: 'Contacto de la IPS',
+  ips_email: 'Correo de la IPS',
+  ips_address: 'Dirección de la IPS',
+  ips_notes: 'Observaciones de la IPS',
+  contract_number: 'Número de contrato u orden',
+  contract_modality: 'Modalidad del contrato',
+  contract_start_date: 'Inicio del contrato',
+  contract_end_date: 'Terminación o vigencia del contrato',
+  contract_status: 'Estado del contrato',
+  contract_object: 'Objeto o alcance del contrato',
+  contract_notes: 'Observaciones del contrato',
+  custodian: 'Custodio o entidad responsable',
+  custody_type: 'Tipo de custodia',
+  agreement_date: 'Fecha del acuerdo de custodia',
+  storage_location: 'Ubicación de custodia',
+  access_policy: 'Política de acceso y confidencialidad',
+  retention: 'Retención documental',
+  custody_notes: 'Observaciones de custodia',
+  ips_contract_summary: 'Resumen de IPS, contrato y custodia',
+  matrix_summary: 'Resumen de la matriz',
 };
 
 const RESPONSIBLE_ORDER = [
@@ -200,6 +223,8 @@ export function buildPayloadFields(
       (schema?.type === 'textarea' ||
         key === 'findings' ||
         key === 'notes' ||
+        key.endsWith('_notes') ||
+        key === 'contract_object' ||
         key === 'change_notes' ||
         rawText.length > 120);
     const kind: PayloadFieldKind = file

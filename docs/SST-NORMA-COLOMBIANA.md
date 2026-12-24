@@ -380,6 +380,13 @@ actualizar su reporte si no existe; al reportar una de estas condiciones el
 sistema lo ubica en el grupo correspondiente y sincroniza el caso de
 estabilidad laboral reforzada.
 
+El estándar 3.1.5 permite registrar la IPS encargada de los exámenes médicos
+ocupacionales, el contrato o acuerdo de servicios y los datos del acuerdo de
+custodia de historias clínicas (custodio, ubicación, política de acceso y
+retención mínima de 20 años), además de la matriz de detalle documental. Los
+PDF del contrato y de la certificación de custodia se cargan en las evidencias
+del estándar o en el módulo EMO, pestaña Custodia.
+
 - **Norma base:** Resolución 2764 de 2022, que deroga la Resolución 2404 de
   2019; se complementa con la Resolución 2646 de 2008.
 - **Candidatos:** trabajadores con riesgo psicosocial en el profesiograma o con

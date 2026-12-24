@@ -2440,6 +2440,77 @@ test('el colaborador completa su cuestionario sociodemográfico y ve sus grupos 
   }
 });
 
+test('3.1.5 registra IPS encargada, contrato y custodia de historias clínicas', async ({
+  page,
+}) => {
+  await page.goto(
+    '/app/sst?seccion=estandares&year=2026&estandar=3.1.5&componente=05&tab=registro',
+  );
+  await expect(
+    page.getByRole('heading', { name: 'IPS encargada, contrato y custodia' }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(
+    page.getByRole('link', { name: 'Custodia en EMO' }),
+  ).toHaveAttribute('href', '/app/sst/salud?seccion=emo&tab=custody');
+  const registration = page.locator('.standard-315-registration');
+  await expect(
+    registration.getByLabel(/Nombre o razón social de la IPS/),
+  ).toBeVisible();
+  await expect(
+    registration.getByLabel(/Número de contrato u orden/),
+  ).toBeVisible();
+  await expect(
+    registration.getByLabel(/Custodio o entidad responsable/),
+  ).toBeVisible();
+  await expect(registration.getByLabel(/Fecha del acuerdo/)).toBeVisible();
+  await expect(
+    registration.getByLabel(/Ubicación física o digital/),
+  ).toBeVisible();
+  await expect(
+    registration.getByLabel(/Política de acceso y confidencialidad/),
+  ).toBeVisible();
+
+  await registration
+    .getByLabel(/Nombre o razón social de la IPS/)
+    .fill('IPS Salud Ocupacional E2E');
+  await registration.getByLabel(/^NIT$/).fill('900123456-7');
+  await registration
+    .getByLabel(/Número de contrato u orden/)
+    .fill('CT-E2E-2026');
+  await registration.getByLabel(/Inicio del contrato/).fill('2026-02-01');
+  await registration
+    .getByLabel(/Terminación o vigencia/)
+    .fill('2025-12-31');
+  await registration
+    .getByLabel('Estado del contrato')
+    .selectOption('Vigente');
+  await registration
+    .getByLabel(/Custodio o entidad responsable/)
+    .fill('IPS Salud Ocupacional E2E');
+  await registration
+    .getByLabel('Tipo de custodia')
+    .selectOption('IPS de salud ocupacional');
+  await registration.getByLabel(/Fecha del acuerdo/).fill('2026-01-30');
+  await registration
+    .getByLabel(/Ubicación física o digital/)
+    .fill('Archivo clínico confidencial de la IPS');
+  await registration
+    .getByLabel(/Política de acceso y confidencialidad/)
+    .fill('Acceso restringido al médico ocupacional y personal autorizado.');
+
+  const summary = registration.locator('.standard-315-registration__summary');
+  await expect(summary.getByText('IPS: registrada')).toBeVisible();
+  await expect(summary.getByText('Contrato: registrado')).toBeVisible();
+  await expect(summary.getByText('Custodia: registrada')).toBeVisible();
+
+  // Con fechas incoherentes se bloquea el guardado completo sin enviar el registro.
+  await page.getByRole('button', { name: 'Guardar como completo' }).click();
+  await expect(page.locator('.alert--error')).toContainText(
+    'La fecha de terminación del contrato no puede ser anterior a la fecha de inicio.',
+  );
+  await expect(page.locator('.alert--error')).toHaveCount(1);
+});
+
 test('los 60 estándares abren su componente sin errores', async ({ page }) => {
   test.setTimeout(600_000);
   for (const standard of STANDARD_DEFINITIONS) {

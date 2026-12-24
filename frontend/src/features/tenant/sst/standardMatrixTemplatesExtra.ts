@@ -200,7 +200,7 @@ export const EXTRA_MATRIX_TEMPLATES: StandardMatrixTemplate[] = [
   {
     code: "3.1.5",
     title: "Custodia de historias clínicas",
-    description: "Matriz de documentos clínicos, custodio, ubicación, acceso y retención.",
+    description: "Registra la IPS encargada de los exámenes, el contrato o acuerdo de servicios y la custodia de las historias clínicas. La matriz detalla documentos, custodios, ubicación, acceso, retención y evidencias.",
     columns: [
       {"key":"document","label":"Documento","type":"text","width":180},
       {"key":"custodian","label":"Custodio","type":"text","width":180},

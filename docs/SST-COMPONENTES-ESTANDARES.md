@@ -300,6 +300,11 @@ Cambios principales:
   respuestas lo ubican en el grupo correspondiente (sincronizado con
   estabilidad laboral reforzada).
 - 3.1.4/3.1.6: exámenes por mes con IPS y restricciones desde EMO.
+- 3.1.5: panel **IPS encargada, contrato y custodia** para registrar la IPS de
+  exámenes ocupacionales, el contrato o acuerdo de servicios y la custodia de
+  historias clínicas (custodio, fecha del acuerdo, ubicación, retención de 20
+  años y política de acceso), con enlace a EMO → Custodia; conserva la matriz
+  de detalle documental y permite marcar completo con los datos del panel.
 - Las evidencias de 3.1.1, 3.1.4, 3.1.5, 3.1.6 y 3.1.7 solo se listan y
   descargan con `sst.medical.read`; el resto de roles ve el estado del estándar.
 - 3.2.1/3.2.2: investigaciones AT/EL cargadas por el colaborador, con panel,
