@@ -150,9 +150,9 @@ for (const standard of STANDARD_DEFINITIONS) {
     await page.goto(url);
     await expect(page.getByRole('heading', { name: standard.title, level: 2 })).toBeVisible();
     const evidence = page.getByRole('region', { name: `Evidencias específicas del estándar ${standard.code}` });
-    const isResponsible = standard.code === '1.1.1' || standard.code === '1.1.2';
+    const isResponsible = standard.code === '1.1.1' || standard.code === '1.1.2' || standard.code === '1.1.3';
     if (isResponsible) {
-      // En 1.1.1 y 1.1.2 la evidencia específica se abre desde un solo botón arriba.
+      // En 1.1.1, 1.1.2 y 1.1.3 la evidencia específica se abre desde un solo botón arriba.
       await expect(evidence).toHaveCount(0);
       await page
         .getByRole('button', { name: 'Cargar evidencia específica del estándar' })

@@ -43,9 +43,10 @@ y usuario del sistema son excluyentes.
   muestran en las cabeceras de rol. La evidencia específica se abre desde un
   solo botón superior y las obligaciones y funciones legales viven en la pestaña
   Guía.
-- **1.1.3 Asignación de recursos** (`resources`): rubros aprobados, ejecutados y
-  comprometidos, proyección de EPP desde la matriz por cargo y trabajadores
-  activos.
+- **1.1.3 Asignación de recursos** (`resources`): presupuesto aprobado, gastos
+  ejecutados con **Agregar gasto** arriba de la matriz, proyección del próximo
+  año y proyección de EPP desde la matriz por cargo y trabajadores activos; la
+  evidencia se carga desde un botón superior y sin campos opcionales duplicados.
 - **1.1.5 Trabajadores de alto riesgo** (`high_risk`): búsqueda de trabajadores
   activos para marcarlos como alto riesgo, registrar pensión especial y cargar
   mediciones periódicas con alertas de vencimiento.

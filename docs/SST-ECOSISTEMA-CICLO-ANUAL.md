@@ -116,6 +116,13 @@ El código de la botonera y del espacio está en `SstStandardsNavBar.tsx`,
   responsabilidades de los trabajadores y las funciones de los comités están en
   la pestaña **Guía**. La evidencia específica del estándar se abre desde un
   solo botón superior, sin bloque inline.
+- **1.1.3 concreto:** el botón **Agregar gasto** vive al inicio de la matriz de
+  gastos y el formulario se abre solo al pulsarlo (o al elegir **Editar** en una
+  fila); al guardar o cancelar se vuelve a cerrar. Se retiraron los campos
+  opcionales **Responsable del presupuesto**, **Ruta o referencia del soporte** y
+  **Notas del presupuesto** porque duplicaban metadatos/evidencia y no eran
+  necesarios para el presupuesto simple. La evidencia específica se abre desde
+  un solo botón superior.
 - **Móvil:** botonera, pestañas y barra de guardado se apilan sin taparse (el
   offset de la botonera se mide con `ResizeObserver`); la barra de guardado
   conserva solo **Guardar avance** y **Guardar como completo**, y los chips de
@@ -123,8 +130,9 @@ El código de la botonera y del espacio está en `SstStandardsNavBar.tsx`,
 - Archivos: `StandardConcreteSummary.tsx`, `StandardRecordMeta.tsx`,
   `StandardExampleManager.tsx`, `StandardEvidencePanel.tsx`,
   `Standard111Responsible.tsx`, `Standard112Responsibilities.tsx`,
-  `matrices/FlexibleMatrixGrid.tsx`, `styles/sst-standard-compact.css` y
-  `ecosystemCatalog.generated.ts` (RACI base del libro).
+  `Standard113Resources.tsx`, `matrices/FlexibleMatrixGrid.tsx`,
+  `styles/sst-standard-compact.css` y `ecosystemCatalog.generated.ts` (RACI base
+  del libro).
 
 ### 1.1 Ciclo anual (`?seccion=ciclo`)
 

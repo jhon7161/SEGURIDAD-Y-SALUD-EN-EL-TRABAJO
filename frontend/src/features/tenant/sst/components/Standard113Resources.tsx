@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '../../../../components/Alert';
+import { FullScreenView } from '../../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../../lib/api';
 import type {
   SstResourceBudget,
   SstResourceExpense,
 } from '../../../api/tenantApi';
 import { OpenFileButton } from '../../OpenFileButton';
-import { StandardSupportPanels } from '../StandardSupportPanels';
+import { StandardEvidencePanel } from '../StandardEvidencePanel';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import {
   formatCurrency,
@@ -87,19 +88,6 @@ export function Standard113Resources({
   const [approvedDate, setApprovedDate] = useState(() =>
     textValue(view?.budget?.approved_date ?? view?.approval?.approved_date),
   );
-  const [responsibleName, setResponsibleName] = useState(() =>
-    textValue(
-      view?.budget?.responsible_name ??
-        view?.approval?.plan.responsible_name ??
-        payload.responsible_name,
-    ),
-  );
-  const [evidencePath, setEvidencePath] = useState(() =>
-    textValue(view?.budget?.evidence_path),
-  );
-  const [budgetNotes, setBudgetNotes] = useState(() =>
-    textValue(view?.budget?.notes),
-  );
   const [expenses, setExpenses] = useState<SstResourceExpense[]>(() =>
     expensesFromView(view),
   );
@@ -111,6 +99,8 @@ export function Standard113Resources({
   );
   const [draft, setDraft] = useState<SstResourceExpense>(newExpense);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [expenseFormOpen, setExpenseFormOpen] = useState(false);
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
   const [contractFile, setContractFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -122,6 +112,7 @@ export function Standard113Resources({
 
   const canEdit =
     canManage && workspace.can_edit && !formHook.saving && !uploading;
+  const canEditEvidence = canManage && workspace.can_edit;
   const approved = numberValue(approvedTotal);
   const executedTotal = useMemo(
     () =>
@@ -152,15 +143,6 @@ export function Standard113Resources({
     setApprovedDate(
       textValue(view?.budget?.approved_date ?? view?.approval?.approved_date),
     );
-    setResponsibleName(
-      textValue(
-        view?.budget?.responsible_name ??
-          view?.approval?.plan.responsible_name ??
-          payload.responsible_name,
-      ),
-    );
-    setEvidencePath(textValue(view?.budget?.evidence_path));
-    setBudgetNotes(textValue(view?.budget?.notes));
     setExpenses(expensesFromView(view));
     setNextYearBase(view?.next_year?.base ?? 'approved');
     setAdjustmentPct(numberValue(view?.next_year?.adjustment_pct ?? 5));
@@ -221,6 +203,7 @@ export function Standard113Resources({
       );
       setDraft(newExpense());
       setEditingId(null);
+      setExpenseFormOpen(false);
       clearFiles();
     } catch (err) {
       setError(
@@ -231,11 +214,28 @@ export function Standard113Resources({
     }
   }
 
+  function startExpenseForm() {
+    setDraft(newExpense());
+    setEditingId(null);
+    clearFiles();
+    setError(null);
+    setExpenseFormOpen(true);
+  }
+
+  function cancelExpenseForm() {
+    setDraft(newExpense());
+    setEditingId(null);
+    clearFiles();
+    setError(null);
+    setExpenseFormOpen(false);
+  }
+
   function editExpense(item: SstResourceExpense) {
     setDraft(item);
     setEditingId(item.id);
     clearFiles();
     setError(null);
+    setExpenseFormOpen(true);
   }
 
   function removeExpense(id: string) {
@@ -244,6 +244,7 @@ export function Standard113Resources({
       setDraft(newExpense());
       setEditingId(null);
       clearFiles();
+      setExpenseFormOpen(false);
     }
   }
 
@@ -281,9 +282,6 @@ export function Standard113Resources({
           budget: {
             approved_total: approved,
             approved_date: approvedDate,
-            responsible_name: responsibleName.trim(),
-            evidence_path: evidencePath.trim(),
-            notes: budgetNotes.trim(),
           },
           expenses,
           next_year: {
@@ -295,6 +293,7 @@ export function Standard113Resources({
         summary: `Presupuesto SST ${workspace.year}: aprobado ${formatCurrency(approved)}; ejecutado ${formatCurrency(executedTotal)}; saldo ${formatCurrency(remaining)}.`,
       });
       setNotice('Presupuesto y gastos guardados. La autoevaluación se actualizó.');
+      setExpenseFormOpen(false);
       onChanged();
     } catch (err) {
       setError(
@@ -305,6 +304,26 @@ export function Standard113Resources({
 
   return (
     <div className="standard-resources">
+      <div className="form-section-heading standard-responsible-heading">
+        <div>
+          <h3 id="standard-113-title">Presupuesto y gastos del SG-SST</h3>
+          <p>
+            Presupuesto aprobado, gastos ejecutados y proyección del próximo
+            año.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="button button--ghost button--small standard-responsible-evidence-button"
+          onClick={() => setEvidenceOpen(true)}
+          title="Abre el formulario para cargar un PDF firmado como evidencia específica del estándar 1.1.3"
+        >
+          {canEditEvidence
+            ? 'Cargar evidencia específica del estándar'
+            : 'Ver evidencias específicas del estándar'}
+        </button>
+      </div>
+
       {error && (
         <Alert tone="error" onClose={() => setError(null)}>
           {error}
@@ -354,7 +373,7 @@ export function Standard113Resources({
         <div className="form-section-heading">
           <h3>Presupuesto aprobado para {workspace.year}</h3>
           <p>
-            Registra el monto total aprobado por la dirección. Los gastos se
+            Monto total aprobado por la dirección; los gastos ejecutados se
             descuentan de este valor.
           </p>
         </div>
@@ -382,55 +401,39 @@ export function Standard113Resources({
             />
           </label>
         </div>
-        <details className="standard-budget-optional">
-          <summary>Responsable, soporte y notas (opcional)</summary>
-          <div className="form-grid form-grid--two">
-            <label className="field">
-              <span>Responsable del presupuesto</span>
-              <input
-                className="input"
-                value={responsibleName}
-                disabled={!canEdit}
-                onChange={(event) => setResponsibleName(event.target.value)}
-                placeholder="Persona o cargo que administra el presupuesto"
-              />
-            </label>
-            <label className="field">
-              <span>Ruta o referencia del soporte</span>
-              <input
-                className="input"
-                value={evidencePath}
-                disabled={!canEdit}
-                onChange={(event) => setEvidencePath(event.target.value)}
-                placeholder="Acta, correo o documento de aprobación"
-              />
-            </label>
-          </div>
-          <label className="field">
-            <span>Notas del presupuesto</span>
-            <textarea
-              className="input"
-              rows={2}
-              value={budgetNotes}
-              disabled={!canEdit}
-              onChange={(event) => setBudgetNotes(event.target.value)}
-              placeholder="Observaciones de la aprobación"
-            />
-          </label>
-        </details>
       </section>
 
-      <section className="form-section">
+      <section className="form-section standard-expense-matrix">
         <div className="form-section-heading">
           <h3>Gastos ejecutados</h3>
           <p>
-            Registra compras y pagos: EPP, dotación, extintores, botiquines y
-            demás gastos del SG-SST.
+            Compras y pagos del SG-SST descontados del presupuesto aprobado.
           </p>
         </div>
 
-        {canEdit && (
-          <div className="standard-expense-form">
+        <div className="standard-expense-toolbar">
+          <div className="row-actions">
+            {canEdit && (
+              <button
+                type="button"
+                className="button button--primary button--small"
+                aria-expanded={expenseFormOpen && !editingId}
+                aria-controls="expense-quick-form"
+                onClick={startExpenseForm}
+              >
+                <span aria-hidden="true">＋ </span>
+                Agregar gasto
+              </button>
+            )}
+            <span className="table-secondary standard-expense-toolbar__meta">
+              {expenses.length} gasto{expenses.length === 1 ? '' : 's'} · Total{' '}
+              {formatCurrency(executedTotal)}
+            </span>
+          </div>
+        </div>
+
+        {canEdit && expenseFormOpen && (
+          <div id="expense-quick-form" className="standard-expense-form">
             <div className="form-grid form-grid--three">
               <label className="field">
                 <span>Fecha</span>
@@ -546,23 +549,22 @@ export function Standard113Resources({
               <button
                 type="button"
                 className="button button--primary button--small"
-                onClick={commitExpense}
+                disabled={uploading}
+                onClick={() => void commitExpense()}
               >
-                {editingId ? 'Actualizar gasto' : 'Agregar gasto'}
+                {uploading
+                  ? 'Guardando…'
+                  : editingId
+                    ? 'Actualizar gasto'
+                    : 'Guardar gasto'}
               </button>
-              {editingId && (
-                <button
-                  type="button"
-                  className="button button--ghost button--small"
-                  onClick={() => {
-                    setDraft(newExpense());
-                    setEditingId(null);
-                    clearFiles();
-                  }}
-                >
-                  Cancelar edición
-                </button>
-              )}
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={cancelExpenseForm}
+              >
+                Cancelar
+              </button>
             </div>
           </div>
         )}
@@ -755,11 +757,19 @@ export function Standard113Resources({
         </button>
       </div>
 
-      <StandardSupportPanels
-        workspace={workspace}
-        canManage={canEdit}
-        onChanged={onChanged}
-      />
+      <FullScreenView
+        open={evidenceOpen}
+        title="Cargar evidencia específica del estándar"
+        eyebrow="1.1.3 · Asignación de recursos para el SG-SST"
+        onClose={() => setEvidenceOpen(false)}
+      >
+        <StandardEvidencePanel
+          workspace={workspace}
+          canManage={canManage}
+          onChanged={onChanged}
+          embedded
+        />
+      </FullScreenView>
     </div>
   );
 }

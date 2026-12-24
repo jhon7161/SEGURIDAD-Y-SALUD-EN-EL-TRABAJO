@@ -604,3 +604,32 @@
     font-size: 11px;
   }
 }
+
+/* ==========================================================================
+   1.1.3: matriz de gastos con acción al inicio y sin datos opcionales duplicados
+   ========================================================================== */
+
+.standard-expense-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line, #e2e8f0);
+}
+
+.standard-expense-toolbar .row-actions {
+  gap: 8px;
+  align-items: center;
+}
+
+.standard-expense-toolbar__meta {
+  font-size: 11.5px;
+}
+
+.standard-expense-matrix .standard-expense-form {
+  margin-top: 0;
+  margin-bottom: 12px;
+}

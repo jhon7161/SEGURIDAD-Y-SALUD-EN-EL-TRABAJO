@@ -600,3 +600,80 @@ test('en 1.1.1 la evidencia específica se abre desde un solo botón arriba', as
   await expect(page.locator('.full-screen-view')).toHaveCount(0);
   await expect(openButton).toBeVisible();
 });
+
+test('en 1.1.3 el gasto se agrega desde arriba de la matriz y sin campos opcionales', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const description = `E2E gasto ${Date.now()}`;
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(
+    '/app/sst?seccion=estandares&estandar=1.1.3&year=2026&tab=registro',
+  );
+  await expect(
+    page.getByRole('heading', {
+      name: 'Presupuesto y gastos del SG-SST',
+      exact: true,
+    }),
+  ).toBeVisible({ timeout: 30_000 });
+
+  // Evidencia específica tras un solo botón superior y sin campos duplicados.
+  await expect(
+    page.getByRole('region', { name: 'Evidencias específicas del estándar 1.1.3' }),
+  ).toHaveCount(0);
+  const evidenceButton = page.getByRole('button', {
+    name: 'Cargar evidencia específica del estándar',
+  });
+  await expect(evidenceButton).toBeVisible();
+  await expect(
+    page.getByText('Responsable, soporte y notas (opcional)'),
+  ).toHaveCount(0);
+  await expect(page.getByLabel('Responsable del presupuesto')).toHaveCount(0);
+  await expect(page.getByLabel('Ruta o referencia del soporte')).toHaveCount(0);
+  await expect(page.getByLabel('Notas del presupuesto')).toHaveCount(0);
+
+  // Botón Agregar gasto arriba de la matriz y formulario plegado.
+  const addExpense = page
+    .locator('.standard-expense-toolbar')
+    .getByRole('button', { name: 'Agregar gasto' });
+  await expect(addExpense).toBeVisible();
+  await expect(page.locator('#expense-quick-form')).toHaveCount(0);
+  const table = page.locator('.standard-expense-matrix table');
+  await expect(table).toBeVisible();
+  const addBox = await addExpense.boundingBox();
+  const tableBox = await table.boundingBox();
+  expect(addBox!.y).toBeLessThan(tableBox!.y);
+
+  // Agregar gasto desde el botón superior, editarlo y quitarlo.
+  await addExpense.click();
+  await expect(page.locator('#expense-quick-form')).toBeVisible();
+  await page.getByLabel('Valor *').fill('12345');
+  await page.getByLabel('Descripción *').fill(description);
+  await page.getByRole('button', { name: 'Guardar gasto' }).click();
+  await expect(page.locator('#expense-quick-form')).toHaveCount(0);
+  const row = table.locator('tbody tr').filter({ hasText: description });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText('12.345');
+  await row.getByRole('button', { name: 'Editar' }).click();
+  await expect(page.locator('#expense-quick-form')).toBeVisible();
+  await expect(page.getByLabel('Descripción *')).toHaveValue(description);
+  await page.getByLabel('Valor *').fill('23456');
+  await page.getByRole('button', { name: 'Actualizar gasto' }).click();
+  await expect(page.locator('#expense-quick-form')).toHaveCount(0);
+  await expect(row).toContainText('23.456');
+  await row.getByRole('button', { name: 'Quitar' }).click();
+  await expect(
+    table.locator('tbody tr').filter({ hasText: description }),
+  ).toHaveCount(0);
+
+  // La evidencia se abre a pantalla completa desde el botón superior.
+  await evidenceButton.click();
+  const fullScreen = page.locator('.full-screen-view');
+  await expect(
+    fullScreen.getByRole('region', {
+      name: 'Evidencias específicas del estándar 1.1.3',
+    }),
+  ).toBeVisible();
+  await fullScreen.getByRole('button', { name: 'Volver' }).click();
+  await expect(page.locator('.full-screen-view')).toHaveCount(0);
+});

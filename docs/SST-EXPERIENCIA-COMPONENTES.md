@@ -547,10 +547,15 @@ Las plantillas incluyen, entre otras:
   ventanas emergentes, para que la información completa se vea incluso en
   pantallas pequeñas.
 - **1.1.3** registra el presupuesto total aprobado y una lista simple de gastos
-  ejecutados (EPP, dotación, extintores, botiquines y otros). El sistema suma lo
-  gastado, muestra el saldo y calcula el presupuesto sugerido del próximo año
-  con base en lo aprobado, lo ejecutado o la proyección de EPP. La proyección de
-  EPP desde la matriz se mantiene como referencia.
+  ejecutados (EPP, dotación, extintores, botiquines y otros). El botón
+  **Agregar gasto** está al inicio de la matriz de gastos y el formulario se
+  abre solo al pulsarlo o al elegir **Editar** en una fila. Se retiraron los
+  campos opcionales de responsable, soporte y notas del presupuesto porque no
+  eran necesarios para el cálculo ni para la evidencia (que se carga desde el
+  botón superior). El sistema suma lo gastado, muestra el saldo y calcula el
+  presupuesto sugerido del próximo año con base en lo aprobado, lo ejecutado o
+  la proyección de EPP. La proyección de EPP desde la matriz se mantiene como
+  referencia.
 - **1.1.5** incorpora automáticamente los trabajadores de alto riesgo que
   resultan de la actividad económica, el nivel de riesgo y la matriz GTC 45. El
   botón **Agregar automáticamente desde riesgos** sigue disponible para

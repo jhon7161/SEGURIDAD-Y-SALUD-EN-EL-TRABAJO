@@ -219,6 +219,29 @@ const workspacePageSource = readFileSync(
 if (!workspacePageSource.includes('Standard112LegalSections')) {
   throw new Error('La pestaña Guía no muestra las obligaciones legales de 1.1.2.');
 }
+const resources113Source = readFileSync(
+  join(sstDir, 'components/Standard113Resources.tsx'),
+  'utf8',
+);
+for (const token of [
+  'StandardEvidencePanel',
+  'standard-expense-toolbar',
+  'expense-quick-form',
+  'Agregar gasto',
+]) {
+  if (!resources113Source.includes(token)) {
+    throw new Error(`1.1.3 no usa ${token} en su matriz de gastos.`);
+  }
+}
+for (const forbidden of [
+  'Responsable, soporte y notas',
+  'Responsable del presupuesto',
+  'Notas del presupuesto',
+]) {
+  if (resources113Source.includes(forbidden)) {
+    throw new Error(`1.1.3 debe omitir el campo opcional duplicado (${forbidden}).`);
+  }
+}
 const gridSource = readFileSync(
   join(sstDir, 'matrices/FlexibleMatrixGrid.tsx'),
   'utf8',
