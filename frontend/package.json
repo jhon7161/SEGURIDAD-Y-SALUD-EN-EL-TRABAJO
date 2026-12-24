@@ -17,7 +17,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.9.2",
+    "@hookform/resolvers": "^7.0.24",
     "@reduxjs/toolkit": "^2.13.0",
     "@supabase/supabase-js": "^2.118.0",
     "react": "^19.3.1",
