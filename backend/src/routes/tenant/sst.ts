@@ -1,3 +1,12 @@
+import {
+  createHazard,
+  hazardSchema,
+  historySchema,
+  readReviews,
+  reviewSchema,
+  writeReview,
+} from '../../modules/tenant/sst/annual-reviews.js';
+import { ecosystemYearSchema } from '../../modules/tenant/sst/ecosystem-schemas.js';
 import type { FastifyPluginAsync } from 'fastify';
 import {
   finalizeSelfAssessment,
@@ -17,6 +26,53 @@ import {
 import { tenantContext, tenantDbGuard } from './guards.js';
 
 const sstRoutes: FastifyPluginAsync = async (app) => {
+  app.get(
+    '/sst/annual-reviews',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const { year } = ecosystemYearSchema.parse(request.query);
+      return reply
+        .header('Cache-Control', 'no-store')
+        .send(
+          await readReviews(
+            app.db,
+            tenantContext(request),
+            year,
+            historySchema.parse(request.query).entry,
+          ),
+        );
+    },
+  );
+  app.post(
+    '/sst/annual-reviews',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      return reply
+        .code(201)
+        .send(
+          await writeReview(
+            app.db,
+            tenantContext(request),
+            reviewSchema.parse(request.body),
+          ),
+        );
+    },
+  );
+  app.post(
+    '/sst/local-hazards',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      return reply
+        .code(201)
+        .send(
+          await createHazard(
+            app.db,
+            tenantContext(request),
+            hazardSchema.parse(request.body),
+          ),
+        );
+    },
+  );
   app.get(
     '/sst/self-assessment',
     tenantDbGuard('sst.read'),

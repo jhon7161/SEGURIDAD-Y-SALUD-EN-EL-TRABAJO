@@ -1064,7 +1064,11 @@ async function buildSnapshot(
       ),
     ]);
   const canReadMedical = Boolean(medicalPermission.rows[0]?.allowed);
-  const items = rows.map((row) =>
+  // A closed year retains its original criteria even after a catalog change.
+  const frozen = cycle?.status === 'closed' && cycle.closure.version === 1
+    && Array.isArray(cycle.closure.standards)
+    ? cycle.closure.standards as EcosystemItem[] : null;
+  const items = frozen ?? rows.map((row) =>
     computeItem(
       row,
       evidenceMap.get(row.code),
@@ -1437,9 +1441,11 @@ async function buildSnapshot(
     canReadMedical,
     items,
     actions,
-    summary,
+    summary: cycle?.status==='closed' && cycle.closure.summary
+      ? cycle.closure.summary as Record<string,unknown> : summary,
     designProgress,
-    phases,
+    phases: cycle?.status==='closed' && Array.isArray(cycle.closure.phases)
+      ? cycle.closure.phases : phases,
     attention,
     alerts,
     nextSteps,
@@ -1671,6 +1677,20 @@ export async function getEcosystemStandard(
   }
 }
 
+// Serialize design, publication and rollover even when the destination row is absent.
+async function lockCycle(client: PoolClient, tenant: string, year: number) {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1),$2::integer)', [tenant, year]);
+  await client.query('SELECT id FROM sst.cycles WHERE tenant_id=$1 AND year=$2 FOR UPDATE', [tenant, year]);
+}
+
+export function mergeCarryover(current: EcosystemPlanItem[], incoming: EcosystemPlanItem[]) {
+  const ids = new Set(current.map(row => row.id));
+  const plan = [...current, ...incoming.filter(row => !ids.has(row.id))];
+  if (plan.length > 150) throw new AppError('conflict',
+    'El plan siguiente superaría 150 actividades. Consolida las actividades antes de cerrar.',409);
+  return plan;
+}
+
 export async function saveEcosystemDesign(
   pool: Pool,
   actor: EcosystemActor,
@@ -1685,6 +1705,7 @@ export async function saveEcosystemDesign(
         actor.userId,
         actor.requestId,
       );
+      await lockCycle(client, actor.tenantId, year);
       const { profile } = await loadProfileAndAssessment(
         client,
         actor.tenantId,
@@ -1753,6 +1774,7 @@ export async function publishEcosystemCycle(
         actor.userId,
         actor.requestId,
       );
+      await lockCycle(client, actor.tenantId, year);
       const snapshot = await buildSnapshot(client, actor.tenantId, year);
       if (!snapshot.cycle) {
         throw new AppError(
@@ -1806,6 +1828,7 @@ export async function closeEcosystemCycle(
         actor.userId,
         actor.requestId,
       );
+      await lockCycle(client, actor.tenantId, year);
       const snapshot = await buildSnapshot(client, actor.tenantId, year);
       if (!snapshot.cycle) {
         throw new AppError(
@@ -1824,7 +1847,19 @@ export async function closeEcosystemCycle(
       if (snapshot.cycle.status === 'closed') {
         throw new AppError('conflict', 'El ciclo ya está cerrado.', 409);
       }
+      if (year >= 2100) throw new AppError('conflict','No se admite una vigencia posterior a 2100.',409);
+      await lockCycle(client, actor.tenantId, year + 1);
       const closure = {
+        version: 1,
+        // Do not copy clinical details or automated metrics to the public cycle summary.
+        standards: snapshot.items.map(item => ({
+          ...item,
+          autoEvidence: null,
+          ...(CLINICAL_STANDARD_CODES.has(item.code) ? {
+            evidenceTotal: 0, evidenceExpired: 0, evidenceExpiring: 0,
+            evidenceValid: 0, hasValidEvidence: false, hasAutoEvidence: false,
+          } : {}),
+        })),
         closedAt: new Date().toISOString(),
         summary: snapshot.summary,
         phases: snapshot.phases,
@@ -1852,13 +1887,15 @@ export async function closeEcosystemCycle(
       );
       const nextYear = year + 1;
       const existingNext = await loadCycle(client, actor.tenantId, nextYear);
-      if (!existingNext) {
+      if (existingNext && !['draft','active'].includes(existingNext.status)) {
+        throw new AppError('conflict','El ciclo siguiente ya está en cierre o cerrado.',409);
+      }
+      {
         const design = snapshot.design;
         const carryoverPlan: EcosystemPlanItem[] = snapshot.attention
-          .slice(0, 60)
-          .map((item, index) => ({
-            id: `carry-${year}-${index + 1}`,
-            activity: `Cerrar brecha del estándar ${item.code}: ${item.title}`,
+          .map((item) => ({
+            id: `carry-${year}-${item.code}`,
+            activity: `Cerrar brecha del estándar ${item.code}: ${item.title}`.slice(0,260),
             standards: [item.code],
             responsible:
               design.direction.responsible_name ||
@@ -1870,28 +1907,50 @@ export async function closeEcosystemCycle(
             status: 'planned',
             progress: 0,
           }));
-        const nextDesign: EcosystemDesignShape = {
-          ...design,
-          plan: carryoverPlan,
-          training: [],
-        };
-        await client.query(
-          `INSERT INTO sst.cycles (
-             tenant_id, year, status, standard_set, risk_level, worker_count,
-             design, created_by, updated_by
-           ) VALUES ($1, $2, 'draft', $3, $4, $5, $6::jsonb, $7, $7)
-           ON CONFLICT (tenant_id, year) DO NOTHING`,
-          [
-            actor.tenantId,
-            nextYear,
-            snapshot.cycle.standard_set,
-            snapshot.cycle.risk_level,
-            snapshot.cycle.worker_count,
-            JSON.stringify(nextDesign),
-            actor.userId,
-          ],
-        );
+        if (existingNext) {
+          const previous = existingNext.design.plan;
+          const merged = mergeCarryover(Array.isArray(previous) ? previous : [], carryoverPlan);
+          await client.query(
+            `UPDATE sst.cycles SET design=jsonb_set(design,'{plan}',$3::jsonb,true), updated_by=$4
+              WHERE tenant_id=$1 AND year=$2`,
+            [actor.tenantId,nextYear,JSON.stringify(merged),actor.userId],
+          );
+        } else {
+          const nextDesign: EcosystemDesignShape = {
+            ...design,
+            plan: carryoverPlan,
+            training: [],
+          };
+          await client.query(
+            `INSERT INTO sst.cycles (
+               tenant_id, year, status, standard_set, risk_level, worker_count,
+               design, created_by, updated_by
+             ) VALUES ($1, $2, 'draft', $3, $4, $5, $6::jsonb, $7, $7)
+             ON CONFLICT (tenant_id, year) DO NOTHING`,
+            [
+              actor.tenantId,
+              nextYear,
+              snapshot.cycle.standard_set,
+              snapshot.cycle.risk_level,
+              snapshot.cycle.worker_count,
+              JSON.stringify(nextDesign),
+              actor.userId,
+            ],
+          );
+        }
       }
+      // Keep the reference and proposed action, never reuse a verification or its evidence.
+      await client.query(
+        `INSERT INTO sst.annual_reviews(tenant_id,year,entry_id,revision,kind,payload,author_id)
+         SELECT tenant_id,year+1,entry_id,1,kind,
+           (payload - ARRAY['evidence','verified','reason','due','scope']) ||
+           jsonb_build_object('fromYear',year,'verified',false,'reason','Revisión anual pendiente',
+             'evidence','','due','','scope','pending'), $3
+         FROM (SELECT DISTINCT ON (entry_id) * FROM sst.annual_reviews
+           WHERE tenant_id=$1 AND year=$2 ORDER BY entry_id,revision DESC) latest
+         WHERE (kind='legal' AND COALESCE(payload->>'change','')<>'repealed' AND (COALESCE(payload->>'ends','')='' OR payload->>'ends'>=(year+1)::text||'-01-01'))
+           OR kind='threat' OR (kind='residual' AND payload->>'verified'='false')
+         ON CONFLICT DO NOTHING`,[actor.tenantId,year,actor.userId]);
       const closedSnapshot = await buildSnapshot(client, actor.tenantId, year);
       const nextSnapshot = await buildSnapshot(
         client,
