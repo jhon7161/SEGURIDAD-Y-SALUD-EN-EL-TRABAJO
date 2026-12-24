@@ -48,8 +48,12 @@ y usuario del sistema son excluyentes.
   año y proyección de EPP desde la matriz por cargo y trabajadores activos; la
   evidencia se carga desde un botón superior y sin campos opcionales duplicados.
 - **1.1.5 Trabajadores de alto riesgo** (`high_risk`): búsqueda de trabajadores
-  activos para marcarlos como alto riesgo, registrar pensión especial y cargar
-  mediciones periódicas con alertas de vencimiento.
+  activos para marcarlos como alto riesgo, **matriz de trabajadores de alto
+  riesgo** con una fila por trabajador (cargo, área, actividad crítica, riesgo,
+  exposición, pensión especial, mediciones, dosimetría y alertas de higiene),
+  registro de pensión especial y mediciones periódicas con alertas de
+  vencimiento; el detalle por trabajador con sus tablas y formularios se abre
+  desde **Ver detalle por trabajador**.
 
 La definición de los 60 componentes vive en
 `sst.standard_workspace_definitions`. El frontend la replica en

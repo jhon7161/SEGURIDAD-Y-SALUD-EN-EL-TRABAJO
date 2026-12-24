@@ -231,6 +231,7 @@ export function Standard115HighRisk({
     'active',
   );
   const [expandedWorkerId, setExpandedWorkerId] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [closing, setClosing] = useState<{
     workerId: string;
     reason: string;
@@ -578,6 +579,7 @@ export function Standard115HighRisk({
   }
 
   function focusWorker(workerId: string) {
+    setDetailsOpen(true);
     setMeasurementTarget(workerId);
     window.setTimeout(() => {
       document
@@ -981,75 +983,6 @@ export function Standard115HighRisk({
           </Alert>
         )}
 
-        {activeHygieneAlerts.length > 0 && (
-          <div className="standard-hygiene-alerts">
-            <h5>Alertas de higiene y registro mensual</h5>
-            <div className="table-wrap" tabIndex={0}>
-              <table className="data-table data-table--wide">
-                <thead>
-                  <tr>
-                    <th>Trabajador / área</th>
-                    <th>Factor</th>
-                    <th>Alerta</th>
-                    <th>Registro mensual</th>
-                    <th>Valor medido</th>
-                    <th>Severidad</th>
-                    <th>Estado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {activeHygieneAlerts.map((alert) => (
-                    <tr key={alert.id}>
-                      <td>
-                        <strong>
-                          {alert.employee_name ??
-                            alert.area_name ??
-                            'Sin asignar'}
-                        </strong>
-                        <div className="table-secondary">
-                          {alert.area_name ?? 'Sin área'}
-                          {alert.site_name ? ` · ${alert.site_name}` : ''}
-                        </div>
-                      </td>
-                      <td>{FACTOR_LABELS[alert.factor] ?? alert.factor}</td>
-                      <td>
-                        <strong>{alert.title}</strong>
-                        <div className="table-secondary">{alert.protocol}</div>
-                      </td>
-                      <td>{alertPeriodLabel(alert)}</td>
-                      <td>{alertValueLabel(alert)}</td>
-                      <td>
-                        <span
-                          className={
-                            alert.severity === 'critical'
-                              ? 'badge badge--self-non-compliant'
-                              : 'badge badge--self-partial'
-                          }
-                        >
-                          {SEVERITY_LABELS[alert.severity] ?? alert.severity}
-                        </span>
-                      </td>
-                      <td>
-                        <span
-                          className={
-                            alert.status === 'open'
-                              ? 'badge badge--self-non-compliant'
-                              : alert.status === 'acknowledged'
-                                ? 'badge badge--self-partial'
-                                : 'badge badge--self-compliant'
-                          }
-                        >
-                          {ALERT_STATUS_LABELS[alert.status] ?? alert.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
         {registered.length === 0 && (
           <Alert tone="info">
             No hay actividades críticas registradas para la empresa. Puedes
@@ -1139,71 +1072,6 @@ export function Standard115HighRisk({
           </div>
         )}
 
-        <div className="standard-worker-search">
-          <div className="form-section-heading">
-            <h4>Agregar trabajador de alto riesgo</h4>
-            <p>
-              Busca por nombre o cédula. Solo se muestran coincidencias, no todo
-              el directorio, para que funcione igual con 10 o con 500
-              trabajadores.
-            </p>
-          </div>
-          <label className="field">
-            <span>Buscar trabajador</span>
-            <input
-              className="input"
-              type="search"
-              value={workerSearch}
-              onChange={(event) => setWorkerSearch(event.target.value)}
-              placeholder="Ej.: 10101004 o Camila"
-              aria-label="Buscar trabajador por nombre o cédula"
-            />
-          </label>
-          {workerSearchTerm.length === 1 && (
-            <span className="table-secondary">
-              Escribe al menos 2 caracteres para buscar.
-            </span>
-          )}
-          {workerSearchTerm.length >= 2 && (
-            <div className="standard-worker-candidates" aria-live="polite">
-              {searchingEmployees && (
-                <p className="table-secondary">Buscando trabajadores…</p>
-              )}
-              {!searchingEmployees && candidateEmployees.length === 0 && (
-                <p className="table-secondary">
-                  No se encontraron trabajadores activos con ese nombre o
-                  cédula, o ya están marcados como alto riesgo.
-                </p>
-              )}
-              {candidateEmployees.map((employee) => {
-                const option = employeeOptionFromTenant(employee);
-                return (
-                  <article
-                    key={employee.id}
-                    className="standard-worker-candidate"
-                  >
-                    <div>
-                      <strong>{option.full_name}</strong>
-                      <span>
-                        {option.document_number} ·{' '}
-                        {option.position_name ?? 'Sin cargo'} ·{' '}
-                        {option.area_name ?? 'Sin área'}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className="button button--primary button--small"
-                      onClick={() => openWorkerConfig(option)}
-                    >
-                      Agregar
-                    </button>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
         {filteredWorkers.length === 0 ? (
           <div className="empty-state empty-state--compact">
             <h3>
@@ -1218,8 +1086,307 @@ export function Standard115HighRisk({
             </p>
           </div>
         ) : (
-          <div className="standard-risk-list">
-            {filteredWorkers.map((worker) => {
+          <>
+            <section
+              className="standard-risk-matrix-panel"
+              aria-labelledby="standard-risk-matrix-title"
+            >
+              <div className="standard-risk-matrix-head">
+                <div>
+                  <h4 id="standard-risk-matrix-title">
+                    Matriz de trabajadores de alto riesgo
+                  </h4>
+                  <p className="table-secondary">
+                    Una fila por trabajador con su actividad crítica, riesgo,
+                    pensión, mediciones, dosimetría y alertas de higiene.
+                  </p>
+                </div>
+                <span className="badge badge--none">
+                  {filteredWorkers.length} trabajador(es)
+                </span>
+              </div>
+              <div className="table-wrap" tabIndex={0}>
+                <table
+                  className="data-table data-table--wide standard-risk-matrix"
+                  aria-label="Matriz de trabajadores de alto riesgo"
+                >
+                  <colgroup>
+                    <col style={{ width: '14%' }} />
+                    <col style={{ width: '11%' }} />
+                    <col style={{ width: '16%' }} />
+                    <col style={{ width: '7%' }} />
+                    <col style={{ width: '12%' }} />
+                    <col style={{ width: '12%' }} />
+                    <col style={{ width: '11%' }} />
+                    <col style={{ width: '7%' }} />
+                    <col style={{ width: '10%' }} />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th>Trabajador</th>
+                      <th>Cargo / área</th>
+                      <th>Actividad crítica</th>
+                      <th>Riesgo</th>
+                      <th>Exposición</th>
+                      <th>Pensión especial</th>
+                      <th>Mediciones</th>
+                      <th>Alertas higiene</th>
+                      <th>Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredWorkers.map((worker) => {
+                      const expired = worker.measurements.some((measurement) =>
+                        isDateExpired(measurement.next_date),
+                      );
+                      const soon = worker.measurements.some(
+                        (measurement) =>
+                          !isDateExpired(measurement.next_date) &&
+                          isDateSoon(measurement.next_date),
+                      );
+                      const dosimetry = dosimetryByEmployee.get(
+                        worker.employee_id,
+                      );
+                      const workerAlerts = workerHygieneAlerts(worker);
+                      const nextMeasurement = [...worker.measurements]
+                        .filter((measurement) => measurement.next_date)
+                        .sort((a, b) =>
+                          a.next_date.localeCompare(b.next_date),
+                        )[0];
+                      const isRadiation =
+                        worker.critical_activity_code ===
+                        'IONIZING_RADIATION';
+                      return (
+                        <tr
+                          key={worker.id}
+                          className={
+                            worker.end_date
+                              ? 'standard-risk-matrix__row--closed'
+                              : undefined
+                          }
+                        >
+                          <td>
+                            <div className="table-primary">
+                              {worker.employee_name}
+                            </div>
+                            <div className="table-secondary">
+                              {worker.document_number || 'Sin documento'}
+                            </div>
+                          </td>
+                          <td>
+                            <div>{worker.position_name || 'Sin cargo'}</div>
+                            <div className="table-secondary">
+                              {worker.area_name || 'Sin área'}
+                            </div>
+                          </td>
+                          <td>
+                            <div>{worker.critical_activity_name}</div>
+                            {worker.critical_activity_code && (
+                              <div className="table-secondary">
+                                {worker.critical_activity_code}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <span className="badge badge--sst">
+                              Riesgo {worker.risk_level}
+                            </span>
+                          </td>
+                          <td>
+                            <div>{formatDate(worker.start_date)}</div>
+                            {worker.end_date ? (
+                              <>
+                                <div className="table-secondary">
+                                  Cierre {formatDate(worker.end_date)}
+                                </div>
+                                <span className="badge badge--inactive">
+                                  Cerrada
+                                </span>
+                              </>
+                            ) : (
+                              <span className="badge badge--self-compliant">
+                                Activa
+                              </span>
+                            )}
+                            {worker.closure_reason && (
+                              <div className="table-secondary">
+                                {worker.closure_reason}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <div>
+                              {worker.pension_scheme || 'Sin registrar'}
+                            </div>
+                            {worker.pension_entity && (
+                              <div className="table-secondary">
+                                {worker.pension_entity}
+                              </div>
+                            )}
+                            {worker.pension_evidence_path && (
+                              <OpenFileButton
+                                bucket="sst-evidence"
+                                path={worker.pension_evidence_path}
+                                label="Ver soporte"
+                              />
+                            )}
+                          </td>
+                          <td>
+                            <div>
+                              {worker.measurements.length === 1
+                                ? '1 medición'
+                                : `${worker.measurements.length} mediciones`}
+                            </div>
+                            {expired ? (
+                              <span className="badge badge--self-non-compliant">
+                                Vencida
+                              </span>
+                            ) : soon ? (
+                              <span className="badge badge--self-partial">
+                                Próxima
+                              </span>
+                            ) : nextMeasurement ? (
+                              <div className="table-secondary">
+                                Próxima: {formatDate(nextMeasurement.next_date)}
+                              </div>
+                            ) : (
+                              <div className="table-secondary">
+                                Sin programar
+                              </div>
+                            )}
+                            {(dosimetry || isRadiation) && (
+                              <div className="table-secondary">
+                                {dosimetry
+                                  ? `Dosimetría: ${dosimetry.dose_msv} mSv · ${
+                                      DOSIMETRY_RESULT_LABELS[
+                                        dosimetry.result
+                                      ] ?? dosimetry.result
+                                    }`
+                                  : 'Sin dosimetría'}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            {workerAlerts.length > 0 ? (
+                              <>
+                                <div>{workerAlerts.length} alerta(s)</div>
+                                <span
+                                  className={
+                                    workerAlerts.some(
+                                      (alert) => alert.severity === 'critical',
+                                    )
+                                      ? 'badge badge--self-non-compliant'
+                                      : 'badge badge--self-partial'
+                                  }
+                                >
+                                  {workerAlerts.some(
+                                    (alert) =>
+                                      alert.severity === 'critical',
+                                  )
+                                    ? 'Crítica'
+                                    : 'Alerta'}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="table-secondary">
+                                Sin alertas
+                              </span>
+                            )}
+                          </td>
+                          <td className="table-actions">
+                            <div className="row-actions">
+                              <button
+                                type="button"
+                                className="button button--ghost button--small"
+                                onClick={() => {
+                                  setDetailsOpen(true);
+                                  window.setTimeout(() => {
+                                    document
+                                      .getElementById(
+                                        `risk-worker-${worker.id}`,
+                                      )
+                                      ?.scrollIntoView({
+                                        behavior: 'smooth',
+                                        block: 'center',
+                                      });
+                                  }, 60);
+                                }}
+                              >
+                                Detalle
+                              </button>
+                              {canEdit && !worker.end_date && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="button button--ghost button--small"
+                                    title="Registrar medición"
+                                    aria-label={`Registrar medición a ${worker.employee_name}`}
+                                    onClick={() => focusWorker(worker.id)}
+                                  >
+                                    Medición
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="button button--ghost button--small"
+                                    title="Editar trabajador"
+                                    aria-label={`Editar trabajador ${worker.employee_name}`}
+                                    onClick={() =>
+                                      openWorkerConfig(workerOption(worker))
+                                    }
+                                  >
+                                    Editar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="button button--ghost button--small"
+                                    title="Cerrar exposición"
+                                    aria-label={`Cerrar exposición de ${worker.employee_name}`}
+                                    onClick={() =>
+                                      openCloseExposure(worker.id)
+                                    }
+                                  >
+                                    Cerrar
+                                  </button>
+                                </>
+                              )}
+                              {canEdit && worker.end_date && (
+                                <button
+                                  type="button"
+                                  className="button button--ghost button--small"
+                                  title="Reabrir exposición"
+                                  aria-label={`Reabrir exposición de ${worker.employee_name}`}
+                                  onClick={() => reopenExposure(worker.id)}
+                                >
+                                  Reabrir
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <div className="row-actions standard-risk-matrix__actions">
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                aria-expanded={detailsOpen}
+                aria-controls="standard-risk-details"
+                onClick={() => setDetailsOpen((current) => !current)}
+              >
+                {detailsOpen
+                  ? 'Ocultar detalle por trabajador'
+                  : `Ver detalle por trabajador (${filteredWorkers.length})`}
+              </button>
+            </div>
+
+            {detailsOpen && (
+              <div id="standard-risk-details" className="standard-risk-list">
+                {filteredWorkers.map((worker) => {
               const expired = worker.measurements.some((measurement) =>
                 isDateExpired(measurement.next_date),
               );
@@ -1233,6 +1400,7 @@ export function Standard115HighRisk({
               return (
                 <article
                   key={worker.id}
+                  id={`risk-worker-${worker.id}`}
                   className={`standard-risk-card${worker.end_date ? ' standard-risk-card--closed' : ''}`}
                 >
                   <div className="standard-risk-card__top">
@@ -1715,6 +1883,144 @@ export function Standard115HighRisk({
                 </article>
               );
             })}
+              </div>
+            )}
+          </>
+        )}
+
+
+        <div className="standard-worker-search">
+          <div className="form-section-heading">
+            <h4>Agregar trabajador de alto riesgo</h4>
+            <p>
+              Busca por nombre o cédula. Solo se muestran coincidencias, no todo
+              el directorio, para que funcione igual con 10 o con 500
+              trabajadores.
+            </p>
+          </div>
+          <label className="field">
+            <span>Buscar trabajador</span>
+            <input
+              className="input"
+              type="search"
+              value={workerSearch}
+              onChange={(event) => setWorkerSearch(event.target.value)}
+              placeholder="Ej.: 10101004 o Camila"
+              aria-label="Buscar trabajador por nombre o cédula"
+            />
+          </label>
+          {workerSearchTerm.length === 1 && (
+            <span className="table-secondary">
+              Escribe al menos 2 caracteres para buscar.
+            </span>
+          )}
+          {workerSearchTerm.length >= 2 && (
+            <div className="standard-worker-candidates" aria-live="polite">
+              {searchingEmployees && (
+                <p className="table-secondary">Buscando trabajadores…</p>
+              )}
+              {!searchingEmployees && candidateEmployees.length === 0 && (
+                <p className="table-secondary">
+                  No se encontraron trabajadores activos con ese nombre o
+                  cédula, o ya están marcados como alto riesgo.
+                </p>
+              )}
+              {candidateEmployees.map((employee) => {
+                const option = employeeOptionFromTenant(employee);
+                return (
+                  <article
+                    key={employee.id}
+                    className="standard-worker-candidate"
+                  >
+                    <div>
+                      <strong>{option.full_name}</strong>
+                      <span>
+                        {option.document_number} ·{' '}
+                        {option.position_name ?? 'Sin cargo'} ·{' '}
+                        {option.area_name ?? 'Sin área'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="button button--primary button--small"
+                      onClick={() => openWorkerConfig(option)}
+                    >
+                      Agregar
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+
+        {activeHygieneAlerts.length > 0 && (
+          <div className="standard-hygiene-alerts">
+            <h5>Alertas de higiene y registro mensual</h5>
+            <div className="table-wrap" tabIndex={0}>
+              <table className="data-table data-table--wide">
+                <thead>
+                  <tr>
+                    <th>Trabajador / área</th>
+                    <th>Factor</th>
+                    <th>Alerta</th>
+                    <th>Registro mensual</th>
+                    <th>Valor medido</th>
+                    <th>Severidad</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeHygieneAlerts.map((alert) => (
+                    <tr key={alert.id}>
+                      <td>
+                        <strong>
+                          {alert.employee_name ??
+                            alert.area_name ??
+                            'Sin asignar'}
+                        </strong>
+                        <div className="table-secondary">
+                          {alert.area_name ?? 'Sin área'}
+                          {alert.site_name ? ` · ${alert.site_name}` : ''}
+                        </div>
+                      </td>
+                      <td>{FACTOR_LABELS[alert.factor] ?? alert.factor}</td>
+                      <td>
+                        <strong>{alert.title}</strong>
+                        <div className="table-secondary">{alert.protocol}</div>
+                      </td>
+                      <td>{alertPeriodLabel(alert)}</td>
+                      <td>{alertValueLabel(alert)}</td>
+                      <td>
+                        <span
+                          className={
+                            alert.severity === 'critical'
+                              ? 'badge badge--self-non-compliant'
+                              : 'badge badge--self-partial'
+                          }
+                        >
+                          {SEVERITY_LABELS[alert.severity] ?? alert.severity}
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={
+                            alert.status === 'open'
+                              ? 'badge badge--self-non-compliant'
+                              : alert.status === 'acknowledged'
+                                ? 'badge badge--self-partial'
+                                : 'badge badge--self-compliant'
+                          }
+                        >
+                          {ALERT_STATUS_LABELS[alert.status] ?? alert.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 

@@ -358,6 +358,19 @@ const activitiesPanelSource = readFileSync(
 if (!activitiesPanelSource.includes('Evaluación del funcionamiento del comité')) {
   throw new Error('La operación del comité no muestra la evaluación del funcionamiento.');
 }
+const highRisk115Source = readFileSync(
+  join(sstDir, 'components/Standard115HighRisk.tsx'),
+  'utf8',
+);
+for (const token of [
+  'standard-risk-matrix',
+  'Matriz de trabajadores de alto riesgo',
+  'Ver detalle por trabajador',
+]) {
+  if (!highRisk115Source.includes(token)) {
+    throw new Error(`1.1.5 no usa ${token} en la matriz de trabajadores.`);
+  }
+}
 const legal271Source = readFileSync(
   join(sstDir, 'components/Standard271.tsx'),
   'utf8',

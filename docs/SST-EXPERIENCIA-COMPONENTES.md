@@ -567,16 +567,21 @@ Las plantillas incluyen, entre otras:
   la proyección de EPP. La proyección de EPP desde la matriz se mantiene como
   referencia.
 - **1.1.5** incorpora automáticamente los trabajadores de alto riesgo que
-  resultan de la actividad económica, el nivel de riesgo y la matriz GTC 45. El
-  botón **Agregar automáticamente desde riesgos** sigue disponible para
-  sincronizar cambios. Si el registro aún no tiene trabajadores en su payload,
-  la vista carga la proyección de `sst.high_risk_workers` y sus mediciones
-  especiales. La dosimetría registrada en Higiene se muestra en la misma ficha
-  y cuenta para el estado del estándar: un trabajador expuesto a radiaciones sin
-  dosimetría del año impide guardar como completo. Al desvincular un colaborador
-  se cierra automáticamente su exposición (renuncia, cambio de área o
-  terminación) y el registro se conserva en el histórico de exposiciones
-  cerradas, con motivo, fecha, mediciones y soportes.
+  resultan de la actividad económica, el nivel de riesgo y la matriz GTC 45. Los
+  trabajadores se muestran en una **matriz de alto riesgo** con una fila por
+  persona (cargo, área, actividad crítica, riesgo, exposición, pensión especial,
+  mediciones, dosimetría y alertas de higiene) y acciones para registrar la
+  medición, editar, cerrar o reabrir la exposición. El detalle con las tablas de
+  mediciones, alertas y formularios por trabajador se abre desde **Ver detalle
+  por trabajador**. El botón **Agregar automáticamente desde riesgos** sigue
+  disponible para sincronizar cambios. Si el registro aún no tiene trabajadores
+  en su payload, la vista carga la proyección de `sst.high_risk_workers` y sus
+  mediciones especiales. La dosimetría registrada en Higiene se muestra en la
+  misma ficha y cuenta para el estado del estándar: un trabajador expuesto a
+  radiaciones sin dosimetría del año impide guardar como completo. Al
+  desvincular un colaborador se cierra automáticamente su exposición (renuncia,
+  cambio de área o terminación) y el registro se conserva en el histórico de
+  exposiciones cerradas, con motivo, fecha, mediciones y soportes.
 - **EMO** muestra el **Programa semestral de trabajadores de alto riesgo**. Cada
   trabajador aparece con su actividad crítica, riesgo, último EMO, próximo EMO y
   estado. El botón **Programar pendientes** crea el EMO periódico programado a 6

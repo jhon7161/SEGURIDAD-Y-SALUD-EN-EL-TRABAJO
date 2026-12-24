@@ -145,8 +145,37 @@ test('1.1.5 agrega automáticamente trabajadores de alto riesgo por actividad y 
     await expect(
       page.getByText('No hay trabajadores de alto riesgo nuevos para agregar.'),
     ).toBeVisible();
+    await page
+      .locator('.full-screen-view')
+      .getByRole('button', { name: 'Cancelar' })
+      .click();
+    await expect(page.locator('.full-screen-view')).toHaveCount(0);
   }
 
+  // La matriz superior lista a los trabajadores y el detalle se abre aparte.
+  const matrix = page.locator('.standard-risk-matrix');
+  await expect(matrix).toBeVisible();
+  for (const header of [
+    'Trabajador',
+    'Cargo / área',
+    'Actividad crítica',
+    'Riesgo',
+    'Exposición',
+    'Pensión especial',
+    'Mediciones',
+    'Alertas higiene',
+    'Acciones',
+  ]) {
+    await expect(
+      matrix.getByRole('columnheader', { name: header, exact: true }),
+    ).toBeVisible();
+  }
+  await expect(matrix.locator('tbody tr').first()).toBeVisible();
+  const detailToggle = page.getByRole('button', {
+    name: /Ver detalle por trabajador/,
+  });
+  await expect(detailToggle).toBeVisible();
+  await detailToggle.click();
   await expect(page.locator('.standard-risk-card').first()).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
