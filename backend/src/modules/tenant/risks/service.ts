@@ -475,8 +475,9 @@ export async function createRiskControl(
       const result = await client.query<{ id: string }>(
         `INSERT INTO sst.risk_controls (
            tenant_id, risk_assessment_id, control_type, description,
-           hierarchy_order, responsible, due_date, status, evidence_path
-         ) VALUES ($1, $2, $3::sst.control_type, $4, $5, $6, $7::date, COALESCE($8, 'pendiente'), $9)
+           hierarchy_order, responsible, due_date, status, evidence_path, verified_at
+         ) VALUES ($1, $2, $3::sst.control_type, $4, $5, $6, $7::date, COALESCE($8::text, 'pendiente'), $9,
+           CASE WHEN $8::text = 'verificado' THEN now() END)
          RETURNING id`,
         [
           actor.tenantId,
@@ -534,7 +535,11 @@ export async function updateRiskControl(
            control_type = $2::sst.control_type, description = $3,
            hierarchy_order = $4, responsible = $5, due_date = $6::date,
            status = $7, evidence_path = $8,
-           verified_at = CASE WHEN $7 = 'verificado' THEN now() ELSE verified_at END,
+           verified_at = CASE
+             WHEN $7::text = 'verificado' THEN
+               CASE WHEN status = 'verificado' THEN COALESCE(verified_at,now()) ELSE now() END
+             WHEN $7::text = 'cerrado' AND status IN ('verificado','cerrado') THEN verified_at
+             ELSE NULL END,
            updated_at = now()
          WHERE id = $1 AND tenant_id = $9`,
         [

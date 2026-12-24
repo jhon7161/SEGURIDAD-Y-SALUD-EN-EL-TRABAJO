@@ -113,3 +113,71 @@
 .ar [role='status'] {
   color: #006451;
 }
+
+.ar-filter,
+.ar-picker {
+  padding: 14px;
+  border: 1px solid #bdd4e8;
+  background: #f2f8ff;
+  border-radius: 12px;
+}
+.ar-picker {
+  grid-column: 1/-1;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.ar-picker legend {
+  font-weight: 700;
+}
+.ar-picker input[type='search'] {
+  flex: 1 1 240px;
+}
+.ar-picker nav button {
+  background: #dbedff;
+  border-color: #9dc1ea;
+  padding: 6px 10px;
+}
+.ar-options {
+  max-height: 14rem;
+  overflow-y: auto;
+  border: 1px solid #d1dfee;
+  border-radius: 9px;
+  background: white;
+}
+.ar-options label {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  font-weight: 400;
+  padding: 12px;
+  cursor: pointer;
+  gap: 10px;
+}
+.ar-options input {
+  accent-color: #05468a;
+  width: 1rem;
+  height: 1rem;
+}
+.ar-options label:hover,
+.ar-options label:focus-within,
+.ar-options label:has(:checked) {
+  background: #e4f2ff;
+}
+.ar-options p {
+  padding: 12px;
+}
+.ar-catalog {
+  max-height: min(24rem, 55vh);
+  overflow-y: auto;
+  margin-top: 12px;
+}
+.ar-catalog section {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid #d1dfee;
+  padding: 14px 0;
+}
+.ar form .ar-filter {
+  grid-column: 1/-1;
+}

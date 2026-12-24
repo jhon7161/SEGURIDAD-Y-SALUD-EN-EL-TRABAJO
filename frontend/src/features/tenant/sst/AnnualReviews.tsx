@@ -7,6 +7,13 @@ import {
   useGetTenantSitesQuery,
   useGetAllRiskControlsQuery,
 } from '../../api/tenantApi';
+import {
+  SST_LEGAL_CATALOG,
+  SST_LEGAL_CATALOG_REVIEWED_AT,
+  SST_LEGAL_CATALOG_NORMS,
+  legalNormUrl,
+  type SstLegalCatalogItem,
+} from './sstLegalCatalog';
 import './annual-reviews.css';
 
 const sections = {
@@ -27,8 +34,15 @@ type Review = {
     verified: boolean;
   };
 };
+type Standard = { code: string; title: string };
 type Response = {
-  cycle: null | { status: string; worker_count: number; risk_level: string };
+  standards?: Standard[];
+  cycle: null | {
+    status: string;
+    worker_count: number;
+    risk_level: string;
+    closed_on?: string | null;
+  };
   history: Review[];
 };
 const url = '/v1/tenant/sst/annual-reviews';
@@ -51,7 +65,7 @@ const api = tenantApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['RiskMatrix'],
+      invalidatesTags: ['RiskMatrix', 'SstEcosystem'],
     }),
   }),
 });
@@ -126,13 +140,187 @@ const values: Record<string, string> = {
   health: 'Sanitaria',
   other: 'Otra',
 };
+function codes(value: string) {
+  return [...new Set(value.match(/\b\d+\.\d+\.\d+\b/g) ?? [])];
+}
+function isPending(row: Review) {
+  return (
+    !row.data.verified ||
+    (row.data.kind === 'legal' && row.data.scope === 'pending')
+  );
+}
+function LegalStarter({
+  start,
+  history,
+  year,
+}: {
+  start: (item: SstLegalCatalogItem) => void;
+  history: Review[];
+  year: number;
+}) {
+  const [query, setQuery] = useState('');
+  const normalize = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+  const results = SST_LEGAL_CATALOG.filter((item) =>
+    normalize(
+      [item.norm, item.article, item.requirement, ...(item.tags ?? [])].join(
+        ' ',
+      ),
+    ).includes(normalize(query)),
+  );
+  return (
+    <details>
+      <summary>
+        Crear desde el catálogo · {SST_LEGAL_CATALOG_NORMS.length} normas y
+        guías
+      </summary>
+      <p>
+        Última revisión del catálogo · {SST_LEGAL_CATALOG_REVIEWED_AT}. Confirma
+        en la fuente las fechas, el alcance y los cambios para {year}.
+      </p>
+      <label>
+        Buscar en {SST_LEGAL_CATALOG.length} requisitos
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Número, tema o artículo"
+        />
+      </label>
+      <div className="ar-catalog">
+        {!results.length && (
+          <p>Sin coincidencias. Puedes crear un registro manual.</p>
+        )}
+        {results.map((item) => {
+          const existing = history.find(
+            (r) =>
+              r.data.kind === 'legal' &&
+              normalize(r.data.title) === normalize(item.norm) &&
+              normalize(String(r.data.article)) === normalize(item.article),
+          );
+          return (
+            <section key={item.id}>
+              <strong>
+                {item.norm} · {item.article}
+              </strong>
+              <p>{item.requirement}</p>
+              <nav>
+                <a href={legalNormUrl(item)} target="_blank" rel="noreferrer">
+                  Consultar fuente ↗
+                </a>
+                {existing ? (
+                  <span>Ya registrado en {year} · Revisa su historial</span>
+                ) : (
+                  <button type="button" onClick={() => start(item)}>
+                    Usar requisito
+                  </button>
+                )}
+              </nav>
+            </section>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
+function StandardPicker({
+  options,
+  initial,
+}: {
+  options: Standard[];
+  initial: string;
+}) {
+  const [selected, setSelected] = useState(() => codes(initial));
+  const [query, search] = useState('');
+  const visible = options.filter((s) =>
+    (s.code + ' ' + s.title).toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const legacy =
+    initial &&
+    (codes(initial).some((c) => !options.some((s) => s.code === c)) ||
+      initial.split(/[,;\s]+/).some((part) => !/^\d+\.\d+\.\d+$/.test(part)));
+  const toggle = (code: string) =>
+    setSelected((current) =>
+      current.includes(code)
+        ? current.filter((c) => c !== code)
+        : [...current, code],
+    );
+  return (
+    <fieldset className="ar-picker">
+      <legend>Estándares relacionados · Opcional</legend>
+      <p>
+        Selecciona los estándares afectados. El vínculo sirve para seguimiento y
+        no otorga puntos.
+      </p>
+      {legacy && (
+        <p role="alert">
+          Vínculo anterior «{initial}». Revisa los códigos del perfil actual
+          antes de guardar. El historial conserva la versión previa.
+        </p>
+      )}
+      <input name="standard" type="hidden" value={selected.join(', ')} />
+      <header>
+        <input
+          type="search"
+          aria-label="Buscar estándar por código o nombre"
+          placeholder="Buscar por código o nombre"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+        <strong aria-live="polite">
+          {selected.length} seleccionados · {options.length} en el perfil
+        </strong>
+      </header>
+      {selected.length > 0 && (
+        <nav aria-label="Estándares seleccionados">
+          {selected.map((code) => (
+            <button
+              type="button"
+              key={code}
+              onClick={() => toggle(code)}
+              aria-label={'Quitar ' + code}
+            >
+              {code} ×
+            </button>
+          ))}
+        </nav>
+      )}
+      <div className="ar-options">
+        {visible.map((s) => (
+          <label key={s.code}>
+            <input
+              type="checkbox"
+              checked={selected.includes(s.code)}
+              onChange={() => toggle(s.code)}
+            />
+            <span>
+              <strong>{s.code}</strong> {s.title}
+            </span>
+          </label>
+        ))}
+        {!visible.length && (
+          <p>
+            {options.length ? 'Sin coincidencias.' : 'Catálogo no disponible.'}
+          </p>
+        )}
+      </div>
+    </fieldset>
+  );
+}
 export function AnnualReviews() {
   const [params, setParams] = useSearchParams();
-  const current = Number(
-    new Date().toLocaleDateString('es-CO', {
-      timeZone: 'America/Bogota',
-      year: 'numeric',
-    }),
+  const [current] = useState(() =>
+    Number(
+      new Date().toLocaleDateString('es-CO', {
+        timeZone: 'America/Bogota',
+        year: 'numeric',
+      }),
+    ),
   );
   const value = Number(params.get('year'));
   const year =
@@ -163,7 +351,13 @@ export function AnnualReviews() {
         </label>
       </header>
       <Register
-        key={tenant + year}
+        key={[
+          tenant,
+          year,
+          params.get('tipo'),
+          params.get('codigo'),
+          params.get('pendientes'),
+        ].join('|')}
         tenant={tenant}
         year={year}
         manage={manage}
@@ -180,13 +374,31 @@ function Register({
   year: number;
   manage: boolean;
 }) {
-  const [kind, choose] = useState<Section>('legal');
+  const [params, setParams] = useSearchParams();
+  const type = params.get('tipo') ?? '';
+  const kind = Object.hasOwn(sections, type) ? (type as Section) : 'legal';
+  const code = params.get('codigo') ?? '';
+  const byCode = kind === 'legal' && /^\d+\.\d+\.\d+$/.test(code) ? code : '';
+  const pending = kind !== 'hazard' && params.get('pendientes') === '1';
+  const choose = (section: Section) => {
+    const next = new URLSearchParams(params);
+    next.set('tipo', section);
+    next.delete('codigo');
+    next.delete('pendientes');
+    setParams(next);
+  };
+  const [localDay] = useState(() =>
+    new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(
+      new Date(),
+    ),
+  );
   const [expanded, expand] = useState('');
   const detail = api.useAnnualReviewsQuery(
     { year, tenant, entry: expanded },
     { skip: !expanded },
   );
   const [search, filter] = useState('');
+  const [template, setTemplate] = useState<SstLegalCatalogItem>();
   const [editing, edit] = useState<Review | null | undefined>(undefined);
   const [message, notify] = useState('');
   const [error, fail] = useState('');
@@ -214,18 +426,32 @@ function Register({
     );
   if (!result) return <p role="status">Consultando la vigencia…</p>;
   const { history, cycle } = result;
-  const entries = history.filter((r) => r.data.kind === kind);
+  const entries = history.filter(
+    (r) =>
+      r.data.kind === kind &&
+      (!byCode || codes(String(r.data.standard)).includes(byCode)) &&
+      (!pending || isPending(r)),
+  );
   const open =
     manage &&
     (kind === 'hazard' ||
       cycle?.status === 'draft' ||
       cycle?.status === 'active');
-  const data = editing?.data;
-  const today = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'America/Bogota',
-  }).format(new Date());
+  const data: Record<string, string | number | boolean> | undefined =
+    editing?.data ??
+    (editing === null && kind === 'legal' && template
+      ? {
+          title: template.norm,
+          article: template.article,
+          source: template.officialUrl?.startsWith('https://')
+            ? template.officialUrl
+            : '',
+          responsible: template.responsible,
+        }
+      : undefined);
+  const today = cycle?.closed_on || localDay;
   const overdue = entries.filter(
-    (r) => !r.data.verified && r.data.due && String(r.data.due) < today,
+    (r) => isPending(r) && r.data.due && String(r.data.due) < today,
   ).length;
   const matched = entries.filter(({ data: d }) =>
     [d.title, d.responsible, d.standard, d.article, d.siteName, d.action]
@@ -246,7 +472,7 @@ function Register({
         required={required}
         type={type}
         minLength={required ? 2 : undefined}
-        maxLength={name === 'name' ? 150 : name === 'standard' ? 100 : 500}
+        maxLength={name === 'name' ? 150 : 500}
         min={type === 'number' ? 1 : undefined}
         max={type === 'number' ? 5 : undefined}
         defaultValue={String(name === 'reason' ? '' : (data?.[name] ?? ''))}
@@ -358,6 +584,25 @@ function Register({
           </button>
         ))}
       </nav>
+      {(byCode || pending) && (
+        <header className="ar-filter">
+          <strong>
+            {[byCode && 'Estándar ' + byCode, pending && 'Por verificar', year]
+              .filter(Boolean)
+              .join(' · ')}
+          </strong>
+          {byCode && (
+            <Link
+              to={`/app/sst?seccion=estandares&estandar=${byCode}&year=${year}&tab=conexiones`}
+            >
+              Volver al estándar
+            </Link>
+          )}
+          <button type="button" disabled={saving} onClick={() => choose(kind)}>
+            Quitar filtros
+          </button>
+        </header>
+      )}
       {kind === 'legal' && (
         <details>
           <summary>Fuentes de consulta · Colombia</summary>
@@ -382,9 +627,8 @@ function Register({
       ) : (
         <header>
           <strong>
-            {entries.length} registros ·{' '}
-            {entries.filter((r) => !r.data.verified).length} por verificar ·{' '}
-            {overdue} vencidos
+            {entries.length} registros · {entries.filter(isPending).length} por
+            verificar · {overdue} vencidos
           </strong>
           <input
             aria-label="Buscar registros"
@@ -396,10 +640,22 @@ function Register({
         </header>
       )}
       {message && <p role="status">{message}</p>}
+      {kind === 'legal' && open && editing === undefined && (
+        <LegalStarter
+          history={history}
+          year={year}
+          start={(item) => {
+            setTemplate(item);
+            edit(null);
+            notify('');
+          }}
+        />
+      )}
       {open && editing === undefined && (
         <button
           className="ar-add"
           onClick={() => {
+            setTemplate(undefined);
             edit(null);
             notify('');
           }}
@@ -412,6 +668,14 @@ function Register({
           <h3>
             {editing ? 'Nueva revisión' : 'Nuevo registro'} · {sections[kind]}
           </h3>
+          {kind === 'legal' && !editing && template && (
+            <p className="ar-filter">
+              {template.requirement} ·{' '}
+              <a href={legalNormUrl(template)} target="_blank" rel="noreferrer">
+                Verificar fuente ↗
+              </a>
+            </p>
+          )}
           {kind === 'hazard' ? (
             <>
               {field('name', 'Peligro')}
@@ -444,12 +708,15 @@ function Register({
                     'date',
                     false,
                   )}
-                  {field(
-                    'standard',
-                    'Estándares relacionados (opcional)',
-                    'text',
-                    false,
-                  )}
+                  <StandardPicker
+                    options={result.standards ?? []}
+                    initial={String(
+                      data?.standard ??
+                        (result.standards?.some((s) => s.code === byCode)
+                          ? byCode
+                          : ''),
+                    )}
+                  />
                   {select('scope', 'Aplicabilidad', {
                     pending: 'Por revisar',
                     applies: 'Aplica',
@@ -567,7 +834,7 @@ function Register({
           <header>
             <strong>{row.data.title}</strong>
             <span>
-              {row.data.verified ? 'Verificado' : 'Por verificar'} · v
+              {isPending(row) ? 'Por verificar' : 'Verificado'} · v
               {row.revision}
             </span>
           </header>
@@ -606,18 +873,18 @@ function Register({
               >
                 Consultar fuente ↗
               </a>
-              {Array.from(
-                new Set(
-                  String(row.data.standard).match(/\b\d+\.\d+\.\d+\b/g) ?? [],
+              {codes(String(row.data.standard)).map((code) =>
+                !result.standards?.some((s) => s.code === code) ? (
+                  <span key={code}>{code} · Fuera del perfil</span>
+                ) : (
+                  <Link
+                    key={code}
+                    to={`/app/sst?seccion=estandares&estandar=${code}&year=${year}&tab=conexiones`}
+                  >
+                    {code} →
+                  </Link>
                 ),
-              ).map((code) => (
-                <Link
-                  key={code}
-                  to={`/app/sst?seccion=mapa&estandar=${code}&year=${year}`}
-                >
-                  {code} →
-                </Link>
-              ))}
+              )}
             </nav>
           )}
           <details

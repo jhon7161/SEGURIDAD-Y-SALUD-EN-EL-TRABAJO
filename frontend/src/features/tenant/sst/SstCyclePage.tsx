@@ -208,7 +208,7 @@ export function SstCyclePage() {
     Number.isInteger(requestedYear) && requestedYear >= 2020 && requestedYear <= 2100
       ? requestedYear
       : defaultCycleYear();
-  const { data, isLoading, isError, error, refetch } =
+  const { currentData: data, isFetching, isError, error, refetch } =
     useGetSstEcosystemOverviewQuery({ year });
   const [closeCycle, closeState] = useCloseSstEcosystemCycleMutation();
   const [closeNotice, setCloseNotice] = useState<{
@@ -221,7 +221,7 @@ export function SstCyclePage() {
     (context?.permissions.includes('sst.manage') ?? false) &&
     !context?.read_only;
 
-  if (isLoading) {
+  if (isFetching && !data) {
     return (
       <section className="panel panel--module eco-page">
         <div className="table-loading" role="status">

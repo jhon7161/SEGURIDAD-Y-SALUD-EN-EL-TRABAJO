@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { withTransaction, setTenantContext } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
+import { codePattern, linkedCodes } from './standard-trace.js';
 import { riskFactorSchema } from '../risks/schemas.js';
 
 type Actor = { tenantId: string; userId: string; requestId: string };
@@ -31,7 +32,15 @@ export const reviewSchema = z
         article: text,
         starts: z.iso.date(),
         ends: z.union([z.iso.date(), z.literal('')]),
-        standard: z.string().trim().max(100),
+        standard: z
+          .string()
+          .trim()
+          .max(1200)
+          .refine(
+            (s) => !s || s.split(/[,;\s]+/).every((c) => codePattern.test(c)),
+            'Selecciona códigos de estándar válidos.',
+          )
+          .transform((s) => linkedCodes(s).join(', ')),
         scope: z.enum(['pending', 'applies', 'excluded']),
         change: z.enum(['new', 'amended', 'repealed']),
         impact: text,
@@ -122,6 +131,19 @@ export function createHazard(
   });
 }
 export const historySchema = z.object({ entry: z.uuid().optional() });
+async function reviewStandards(c: PoolClient, standardSet: string) {
+  return (
+    await c.query<{ code: string; title: string }>(
+      `SELECT code, title FROM sst.standards_catalog
+      WHERE deleted_at IS NULL AND CASE $1::text
+        WHEN 'small_7' THEN std_set_small
+        WHEN 'medium_21' THEN std_set_medium
+        ELSE std_set_large END
+      ORDER BY sort_order`,
+      [standardSet],
+    )
+  ).rows;
+}
 export function readReviews(
   pool: Pool,
   a: Actor,
@@ -132,7 +154,9 @@ export function readReviews(
     const args = [a.tenantId, year];
     const cycle = (
       await c.query(
-        'SELECT status,worker_count,risk_level,standard_set FROM sst.cycles WHERE tenant_id=$1 AND year=$2',
+        `SELECT status,worker_count,risk_level,standard_set,
+           (closed_at AT TIME ZONE 'America/Bogota')::date::text AS closed_on
+         FROM sst.cycles WHERE tenant_id=$1 AND year=$2`,
         args,
       )
     ).rows[0];
@@ -153,7 +177,9 @@ export function readReviews(
             args,
           )
         ).rows;
-    return { cycle: cycle ?? null, history };
+    const standards =
+      entry || !cycle ? [] : await reviewStandards(c, cycle.standard_set);
+    return { cycle: cycle ?? null, history, standards };
   });
 }
 export function writeReview(
@@ -167,7 +193,7 @@ export function writeReview(
     const args = [a.tenantId, year, id];
     const cycle = (
       await c.query(
-        'SELECT status FROM sst.cycles WHERE tenant_id=$1 AND year=$2 FOR UPDATE',
+        'SELECT status, standard_set FROM sst.cycles WHERE tenant_id=$1 AND year=$2 FOR UPDATE',
         [a.tenantId, year],
       )
     ).rows[0];
@@ -190,6 +216,17 @@ export function writeReview(
         'La información cambió. Actualiza antes de guardar.',
         409,
       );
+    if (d.kind === 'legal' && d.standard) {
+      const allowed = new Set(
+        (await reviewStandards(c, cycle.standard_set)).map((s) => s.code),
+      );
+      if (linkedCodes(d.standard).some((code) => !allowed.has(code)))
+        throw new AppError(
+          'bad_request',
+          'Selecciona estándares del perfil de esta vigencia.',
+          400,
+        );
+    }
     let facts: Record<string, unknown> = {};
     if (d.kind === 'threat') {
       const site = (
@@ -204,11 +241,14 @@ export function writeReview(
     if (d.kind === 'residual') {
       const risk = (
         await c.query(
-          `SELECT r.risk_score,r.task,r.evaluation_date::text,h.name,c.description,c.status
+          `SELECT r.risk_score,r.task,r.evaluation_date::text,h.name,c.description,c.status,
+          (c.verified_at AT TIME ZONE 'America/Bogota')::date::text AS verified_on
         FROM sst.risk_assessments r JOIN sst.risk_controls c ON c.risk_assessment_id=r.id
         JOIN sst.hazard_catalog h ON h.id=r.hazard_id
         WHERE r.tenant_id=$1 AND r.id=$2 AND c.id=$3 AND c.tenant_id=r.tenant_id AND r.deleted_at IS NULL
-        AND r.evaluation_date < make_date($4::int+1,1,1) FOR SHARE OF r,c`,
+        AND r.evaluation_date < make_date($4::int+1,1,1)
+        AND c.created_at < (make_date($4::int+1,1,1)::timestamp AT TIME ZONE 'America/Bogota')
+        FOR SHARE OF r,c`,
           [a.tenantId, d.assessment, d.control, year],
         )
       ).rows[0];
@@ -218,7 +258,12 @@ export function writeReview(
           'Valoración o control inválido para este año.',
           400,
         );
-      if (d.verified && !['verificado', 'cerrado'].includes(risk.status))
+      if (
+        d.verified &&
+        (!['verificado', 'cerrado'].includes(risk.status) ||
+          !risk.verified_on ||
+          risk.verified_on > year + '-12-31')
+      )
         throw new AppError(
           'conflict',
           'Verifica el control en la matriz antes de confirmar el riesgo residual.',

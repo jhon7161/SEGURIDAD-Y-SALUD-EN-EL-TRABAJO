@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
 import { queryErrorMessage } from '../../../lib/api';
 import {
@@ -82,10 +83,11 @@ export function EstandarConexionesPanel({
   code: string;
   year: number;
 }) {
-  const { data, isLoading, isError, error, refetch } =
+  const permissions = useAppSelector((s) => s.auth.context?.permissions);
+  const { currentData: data, isFetching, isError, error, refetch } =
     useGetSstEcosystemStandardQuery({ code, year });
 
-  if (isLoading) {
+  if (isFetching && !data) {
     return (
       <section className="eco-section" aria-label="Conexiones del estándar">
         <div className="table-loading" role="status">
@@ -118,10 +120,9 @@ export function EstandarConexionesPanel({
   const { item, connections, evidence, actions, designMentions, sectorPackages, nextStep } =
     data;
   const registerLink = `${item.standardLink}&tab=registro`;
-  const moduleLink =
-    item.actionPath && item.actionPath.startsWith('/app')
-      ? item.actionPath
-      : null;
+  const operation = data.operation;
+  const moduleLink = operation && !operation.href.includes('tab=registro') && (!operation.permission || permissions?.includes(operation.permission))
+    ? operation.href : null;
 
   return (
     <div className="eco-detail">
@@ -159,8 +160,8 @@ export function EstandarConexionesPanel({
             <div>
               <dt>Origen automático</dt>
               <dd>
-                {item.autoEvidence
-                  ? `${item.autoEvidence.status === 'compliant' ? 'Cumple' : item.autoEvidence.status === 'partial' ? 'Parcial' : 'No cumple'} · ${item.autoEvidence.summary}`
+                {data.evidenceRestricted ? 'Consulta restringida a personal autorizado' : item.autoEvidence
+                  ? `${item.autoEvidence.status === 'compliant' ? 'Cumple' : item.autoEvidence.status === 'partial' ? 'Parcial' : item.autoEvidence.status === 'not_applicable' ? 'No aplica' : 'No cumple'} · ${item.autoEvidence.summary}`
                   : 'Sin registro automático conectado'}
               </dd>
             </div>
@@ -173,11 +174,11 @@ export function EstandarConexionesPanel({
           </dl>
           <div className="row-actions">
             <Link to={registerLink} className="button button--primary button--small">
-              {nextStep.actionLabel}
+              {operation?.href.includes('tab=registro') ? operation.label : 'Abrir registro'}
             </Link>
             {moduleLink && (
               <Link to={moduleLink} className="button button--ghost button--small">
-                {item.actionLabel || 'Ir al módulo conectado'}
+                {operation?.label} →
               </Link>
             )}
           </div>
@@ -225,6 +226,43 @@ export function EstandarConexionesPanel({
           </div>
         </article>
       </div>
+
+      {Boolean(data.reviews?.length) && (
+        <section className="form-section eco-section" aria-labelledby="eco-review-title">
+          <div className="form-section-heading">
+            <div>
+              <h2 id="eco-review-title">Normas y prevención · {year}</h2>
+              <p>
+                {code === '2.7.1' ? 'Todas las obligaciones de la vigencia.' : 'Obligaciones vinculadas a este estándar.'}
+                {' '}Cada registro cuenta una vez y el vínculo no otorga puntos.
+              </p>
+            </div>
+          </div>
+          <ul className="eco-link-list">
+            {data.reviews?.map((review) => (
+              <li key={review.kind}>
+                <div className="eco-link-list__copy">
+                  <strong>{review.label}</strong>
+                  <div className="table-secondary">
+                    {review.total ? `${review.total} registros · ${review.total - review.pending} verificados` : 'Sin registros vinculados'}
+                  </div>
+                </div>
+                <div className="row-actions">
+                  {review.overdue > 0 && <span className="badge eco-badge eco-badge--error">{review.overdue} vencidos</span>}
+                  {review.pending > 0 && (
+                    <Link to={review.link + '&pendientes=1'} className="button button--ghost button--small">
+                      {review.pending} por verificar
+                    </Link>
+                  )}
+                  <Link className="button button--ghost button--small" to={review.link}>
+                    Abrir {review.label.toLowerCase()} →
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section
         className="form-section eco-section"

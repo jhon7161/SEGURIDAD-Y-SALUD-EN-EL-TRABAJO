@@ -1,3 +1,4 @@
+import { loadReviewTrace, reviewTrace, operationalDestination } from './standard-trace.js';
 import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
@@ -214,7 +215,7 @@ export function resolveVerifiedStandard(
     ? 0
     : Math.max(0, input.expiringCount);
   const hasValidEvidence = validCount + expiringCount > 0;
-  const hasAutoEvidence = input.autoStatus === 'compliant';
+  const hasAutoEvidence = !input.evidenceRestricted && input.autoStatus === 'compliant';
   const evidenceOk = hasValidEvidence || hasAutoEvidence;
   const declaredStatus = input.declaredStatus || 'pending';
   const weight = input.weight;
@@ -379,7 +380,7 @@ const CLINICAL_STANDARD_CODES = new Set([
 ]);
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
 }
 
 function round2(value: number): number {
@@ -711,7 +712,7 @@ async function loadStandardRows(
   client: PoolClient,
   tenantId: string,
   assessment: AssessmentRow | null,
-  profile: ProfileRow | null,
+  profile: Pick<ProfileRow, "standard_set"> | null,
 ): Promise<StandardRow[]> {
   if (assessment) {
     const result = await client.query<StandardRow>(
@@ -773,8 +774,8 @@ async function loadEvidenceAggregates(
          SELECT e.standard_code,
                 CASE
                   WHEN e.expires_at IS NULL THEN 'valid'
-                  WHEN e.expires_at < CURRENT_DATE THEN 'expired'
-                  WHEN e.expires_at <= CURRENT_DATE + 30 THEN 'expiring'
+                  WHEN e.expires_at < (now() AT TIME ZONE 'America/Bogota')::date THEN 'expired'
+                  WHEN e.expires_at <= (now() AT TIME ZONE 'America/Bogota')::date + 30 THEN 'expiring'
                   ELSE 'valid'
                 END AS validity
            FROM sst.standard_evidence e
@@ -782,7 +783,7 @@ async function loadEvidenceAggregates(
             AND e.deleted_at IS NULL
             AND COALESCE(
                   e.year,
-                  EXTRACT(YEAR FROM COALESCE(e.signed_date, e.created_at::date))::int
+                  EXTRACT(YEAR FROM COALESCE(e.signed_date, (e.created_at AT TIME ZONE 'America/Bogota')::date))::int
                 ) = $2
        ) evidence
       GROUP BY standard_code`,
@@ -810,7 +811,7 @@ async function loadYearActions(
                 WHEN (r.metadata->>'year') ~ '^[0-9]{4}$'
                   THEN (r.metadata->>'year')::int
               END,
-              EXTRACT(YEAR FROM COALESCE(r.due_date, r.start_date, r.created_at::date))::int
+              EXTRACT(YEAR FROM COALESCE(r.due_date, r.start_date, (r.created_at AT TIME ZONE 'America/Bogota')::date))::int
             ) = $2
       ORDER BY r.due_date NULLS LAST, r.created_at DESC`,
     [tenantId, year],
@@ -834,8 +835,8 @@ async function loadEvidenceRows(
             e.source_type, e.source_id, e.notes, e.created_at::text,
             CASE
               WHEN e.expires_at IS NULL THEN 'valid'
-              WHEN e.expires_at < CURRENT_DATE THEN 'expired'
-              WHEN e.expires_at <= CURRENT_DATE + 30 THEN 'expiring'
+              WHEN e.expires_at < (now() AT TIME ZONE 'America/Bogota')::date THEN 'expired'
+              WHEN e.expires_at <= (now() AT TIME ZONE 'America/Bogota')::date + 30 THEN 'expiring'
               ELSE 'valid'
             END AS validity
        FROM sst.standard_evidence e
@@ -843,7 +844,7 @@ async function loadEvidenceRows(
         AND e.deleted_at IS NULL
         AND COALESCE(
               e.year,
-              EXTRACT(YEAR FROM COALESCE(e.signed_date, e.created_at::date))::int
+              EXTRACT(YEAR FROM COALESCE(e.signed_date, (e.created_at AT TIME ZONE 'America/Bogota')::date))::int
             ) = $2
         ${codeFilter}
       ORDER BY e.created_at DESC`,
@@ -861,9 +862,9 @@ async function loadAvailableYears(
      UNION
      SELECT year FROM sst.self_assessments WHERE tenant_id = $1
      UNION
-     SELECT EXTRACT(YEAR FROM CURRENT_DATE)::int
+     SELECT EXTRACT(YEAR FROM (now() AT TIME ZONE 'America/Bogota')::date)::int
      UNION
-     SELECT EXTRACT(YEAR FROM CURRENT_DATE)::int + 1
+     SELECT EXTRACT(YEAR FROM (now() AT TIME ZONE 'America/Bogota')::date)::int + 1
      ORDER BY year DESC`,
     [tenantId],
   );
@@ -937,7 +938,7 @@ function computeItem(
     evidenceTotal: totalCount,
     hasValidEvidence,
     hasAutoEvidence,
-    autoEvidence: auto ?? null,
+    autoEvidence: evidenceRestricted ? null : (auto ?? null),
     openActions: openActions.length,
     overdueActions: overdueActions.length,
     dueDate: row.due_date,
@@ -977,8 +978,8 @@ function buildNextStep(item: EcosystemItem, year: number): {
         item.evidenceExpiring > 0
           ? `Tienes ${item.evidenceExpiring} evidencia(s) por vencer en los próximos 30 días.`
           : 'El estándar está verificado con evidencia vigente o registro automático de la operación.',
-      link: `${item.standardLink}&tab=conexiones`,
-      actionLabel: 'Ver conexiones y evidencias',
+      link: registerLink,
+      actionLabel: 'Revisar el registro',
     };
   }
   if (item.declaredStatus === 'compliant' && !item.hasValidEvidence && !item.hasAutoEvidence) {
@@ -1002,7 +1003,7 @@ function buildNextStep(item: EcosystemItem, year: number): {
     return {
       label: 'Cierra las acciones abiertas',
       detail: `Hay ${item.openActions} acción(es) abierta(s) asociadas al estándar.`,
-      link: `/app/sst?seccion=estandares&estandar=7.1.4&year=${year}&tab=registro`,
+      link: `/app/sst/mejora?standard=${item.code}&year=${year}`,
       actionLabel: 'Abrir matriz de acciones',
     };
   }
@@ -1040,6 +1041,7 @@ interface EcosystemSnapshot {
   nextSteps: Array<Record<string, unknown>>;
   availableYears: number[];
   closureInfo: Record<string, unknown>;
+  trace: ReturnType<typeof reviewTrace>;
 }
 
 async function buildSnapshot(
@@ -1054,7 +1056,7 @@ async function buildSnapshot(
   const design = normalizeDesign(cycle?.design, cycle, profile);
   const [rows, evidenceMap, actions, autoMap, availableYears, medicalPermission] =
     await Promise.all([
-      loadStandardRows(client, tenantId, assessment, profile),
+      loadStandardRows(client, tenantId, assessment, cycle ?? profile),
       loadEvidenceAggregates(client, tenantId, year),
       loadYearActions(client, tenantId, year),
       loadAutoEvidence(client, tenantId, year),
@@ -1116,7 +1118,14 @@ async function buildSnapshot(
     (action) => Boolean(action.due_date) && action.due_date! < todayIso(),
   );
   const today = todayIso();
-  const month = new Date().getMonth() + 1;
+  const trace = reviewTrace(
+    cycle ? await loadReviewTrace(client, tenantId, year) : [],
+    year,
+    cycle?.closed_at
+      ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date(cycle.closed_at))
+      : today,
+  );
+  const month = Number(today.slice(5, 7));
   const planProgressPct = (() => {
     const total = design.plan.reduce(
       (sum, item) => sum + Math.max(1, item.months.length),
@@ -1300,6 +1309,18 @@ async function buildSnapshot(
   const alerts: Array<Record<string, unknown>> = [];
   const nextSteps: Array<Record<string, unknown>> = [];
   const yearQuery = `year=${year}`;
+  if (cycle && cycle.status !== 'closed') {
+    for (const bucket of trace.pending) {
+      alerts.push({
+        id: 'review-' + bucket.kind,
+        tone: bucket.overdue ? 'error' : 'warning',
+        title: `${bucket.label} · ${bucket.pending} por verificar`,
+        detail: `${bucket.overdue} con plazo vencido de ${bucket.total} registros de ${year}. Cada ficha se cuenta una sola vez.`,
+        link: bucket.link + '&pendientes=1',
+        linkLabel: 'Revisar pendientes',
+      });
+    }
+  }
   if (!cycle) {
     alerts.push({
       id: 'cycle-missing',
@@ -1383,13 +1404,13 @@ async function buildSnapshot(
       tone: 'error',
       title: `${summary.overdueActions} acción(es) vencida(s)`,
       detail: 'Revisa responsables y fechas de la matriz única de acciones.',
-      link: `/app/sst?seccion=estandares&estandar=7.1.4&${yearQuery}&tab=registro`,
+      link: `/app/sst/mejora?${yearQuery}`,
       linkLabel: 'Abrir acciones',
     });
     nextSteps.push({
       title: 'Cierra las acciones vencidas',
       detail: `${summary.overdueActions} acción(es) superaron su fecha límite.`,
-      link: `/app/sst?seccion=estandares&estandar=7.1.4&${yearQuery}&tab=registro`,
+      link: `/app/sst/mejora?${yearQuery}`,
       linkLabel: 'Revisar acciones',
     });
   }
@@ -1401,12 +1422,45 @@ async function buildSnapshot(
       linkLabel: 'Abrir mapa PHVA',
     });
   }
-  if (cycle && cycle.status === 'active' && attention.length === 0 && summary.overdueActions === 0) {
+  if (cycle && cycle.status === 'active' && attention.length === 0 && !trace.pending.length && summary.overdueActions === 0) {
     nextSteps.push({
       title: 'Prepara el cierre del ciclo',
       detail: 'Revisa el resumen de cierre y traslada brechas al siguiente año.',
       link: `/app/sst?seccion=ciclo&${yearQuery}#cierre`,
       linkLabel: 'Ir al cierre',
+    });
+  }
+
+  if (cycle?.status === 'closed') {
+    // Las alertas de trabajo pertenecen al ciclo abierto. El resumen guardado se conserva.
+    alerts.length = 0;
+    nextSteps.length = 0;
+    if (!frozen) {
+      alerts.push({
+        id: 'historical-criteria',
+        tone: 'info',
+        title: 'Cierre histórico sin detalle por estándar',
+        detail: 'Este cierre es anterior a la captura de cada estándar. El desglose se reconstruye con los registros disponibles y puede diferir del resumen guardado.',
+      });
+    }
+    if (year < 2100) {
+      nextSteps.push({
+        title: 'Consultar el ciclo siguiente',
+        detail: 'Revisa allí la programación de las acciones pendientes.',
+        link: `/app/sst?seccion=ciclo&year=${year + 1}`,
+        linkLabel: `Abrir ${year + 1}`,
+      });
+    }
+  }
+  const undated = autoMap.get('risk_controls')?.metrics.undated_controls ?? 0;
+  if (undated > 0 && !frozen) {
+    alerts.push({
+      id: 'risk-control-date',
+      tone: 'warning',
+      title: `${undated} control(es) sin fecha de verificación`,
+      detail: 'Figuran como verificados o cerrados. Revisa los soportes antes de acreditar la cobertura. No se asignan fechas retroactivas.',
+      link: `/app/sst/riesgos?seccion=gtc45&year=${year}`,
+      linkLabel: 'Consultar controles',
     });
   }
 
@@ -1451,6 +1505,7 @@ async function buildSnapshot(
     nextSteps,
     availableYears,
     closureInfo,
+    trace,
   };
 }
 
@@ -1461,6 +1516,7 @@ function serializeOverview(snapshot: EcosystemSnapshot) {
     assessment,
     design,
     canReadMedical: _canReadMedical,
+    trace: _trace,
     items,
     actions,
     year,
@@ -1613,10 +1669,10 @@ export async function getEcosystemStandard(
         };
       };
       const receives = [...receiveSet]
-        .filter((linkedCode) => linkedCode !== code && /^\d+\.\d+\.\d+$/.test(linkedCode))
+        .filter((linkedCode) => linkedCode !== code && itemByCode.has(linkedCode) && /^\d+\.\d+\.\d+$/.test(linkedCode))
         .map((linkedCode) => linkOf(linkedCode, 'receives'));
       const feeds = [...feedSet]
-        .filter((linkedCode) => linkedCode !== code && /^\d+\.\d+\.\d+$/.test(linkedCode))
+        .filter((linkedCode) => linkedCode !== code && itemByCode.has(linkedCode) && /^\d+\.\d+\.\d+$/.test(linkedCode))
         .map((linkedCode) => linkOf(linkedCode, 'feeds'));
       const flows = SST_ECOSYSTEM_CONNECTION_FLOWS.filter((flow) =>
         flow.chain.includes(code),
@@ -1659,6 +1715,8 @@ export async function getEcosystemStandard(
         year,
         item,
         guide: guide ?? null,
+        operation: operationalDestination(code, year),
+        reviews: snapshot.trace.forCode(code),
         evidenceRestricted,
         evidence,
         actions,
