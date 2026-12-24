@@ -6,47 +6,27 @@ import {
   useGetCommitteesQuery,
   useGetSstStandardEvidenceQuery,
   type SstSelfAssessmentItem,
-  type SstSelfAssessmentItemStatus,
 } from '../../api/tenantApi';
 import { OpenFileButton } from '../OpenFileButton';
 import {
   CONSERVATION_LEGAL_NOTES,
-  REQUIRED_DOCUMENTS,
   REQUIRED_DOCUMENTS_PARAGRAPHS,
   RETENTION_20_YEARS,
 } from './documentaryRequirements';
-import { aggregateAssessmentStatus } from './indicatorSync';
-import { DOMAIN_STATUS_META } from './sstDomains';
+import {
+  SstDocumentaryDocumentGrid,
+  SstDocumentarySummary,
+} from './SstDocumentaryDocumentCards';
+import {
+  buildDocumentaryDocumentRows,
+  documentStandardHref,
+} from './documentaryDocumentRows';
 
 const ACT_TYPE_LABELS: Record<string, string> = {
   conformacion: 'Conformación',
   votacion: 'Escrutinio / votación',
   reunion: 'Reunión',
 };
-
-function documentStandardHref(
-  code: string,
-  year: number,
-  section: string,
-): string {
-  const params = new URLSearchParams({
-    year: String(year),
-    tab: 'registro',
-    section,
-  });
-  return `/app/sst?seccion=estandares&estandar=${code}&${params.toString()}`;
-}
-
-interface DocumentRow {
-  requirement: (typeof REQUIRED_DOCUMENTS)[number];
-  status: SstSelfAssessmentItemStatus;
-  sources: Array<{
-    code: string;
-    title: string;
-    support: string;
-  }>;
-  signedPdfCount: number;
-}
 
 export function SstDocumentaryRequirementsView({
   open,
@@ -74,40 +54,10 @@ export function SstDocumentaryRequirementsView({
       ),
     [evidenceQuery.data?.items],
   );
-  const rows = useMemo<DocumentRow[]>(() => {
-    const byCode = new Map(items.map((item) => [item.code, item]));
-    return REQUIRED_DOCUMENTS.map((requirement) => {
-      const sourceItems = requirement.standardCodes
-        .map((code) => byCode.get(code))
-        .filter((item): item is SstSelfAssessmentItem => Boolean(item));
-      const status =
-        sourceItems.length > 0
-          ? aggregateAssessmentStatus(
-              sourceItems.map((item) => item.status),
-            )
-          : 'pending';
-      return {
-        requirement,
-        status,
-        sources: requirement.standardCodes.map((code) => {
-          const item = byCode.get(code);
-          const support = item
-            ? item.evidence?.trim() ||
-              item.auto_detail?.summary?.trim() ||
-              ''
-            : '';
-          return {
-            code,
-            title: item?.title ?? code,
-            support,
-          };
-        }),
-        signedPdfCount: evidenceItems.filter((evidence) =>
-          requirement.standardCodes.includes(evidence.standard_code),
-        ).length,
-      };
-    });
-  }, [evidenceItems, items]);
+  const rows = useMemo(
+    () => buildDocumentaryDocumentRows(items, evidenceItems),
+    [evidenceItems, items],
+  );
 
   const committeeActs = useMemo(
     () =>
@@ -127,18 +77,6 @@ export function SstDocumentaryRequirementsView({
         }),
     [committeesQuery.data?.items],
   );
-
-  const counts = useMemo(() => {
-    const result: Record<SstSelfAssessmentItemStatus, number> = {
-      compliant: 0,
-      partial: 0,
-      non_compliant: 0,
-      pending: 0,
-      not_applicable: 0,
-    };
-    for (const row of rows) result[row.status] += 1;
-    return result;
-  }, [rows]);
 
   return (
     <FullScreenView
@@ -166,35 +104,7 @@ export function SstDocumentaryRequirementsView({
           </div>
         </div>
 
-        <div
-          className="sst-doc-summary"
-          aria-label="Resumen de disponibilidad de documentos"
-        >
-          <div className="sst-doc-summary__item">
-            <strong>{rows.length}</strong>
-            <span>Documentos exigidos</span>
-          </div>
-          <div className="sst-doc-summary__item sst-doc-summary__item--ok">
-            <strong>{counts.compliant}</strong>
-            <span>Cumplen</span>
-          </div>
-          <div className="sst-doc-summary__item sst-doc-summary__item--warn">
-            <strong>{counts.partial}</strong>
-            <span>Parciales</span>
-          </div>
-          <div className="sst-doc-summary__item">
-            <strong>{counts.pending}</strong>
-            <span>Pendientes</span>
-          </div>
-          <div className="sst-doc-summary__item sst-doc-summary__item--danger">
-            <strong>{counts.non_compliant}</strong>
-            <span>No cumplen</span>
-          </div>
-          <div className="sst-doc-summary__item">
-            <strong>{counts.not_applicable}</strong>
-            <span>No aplica</span>
-          </div>
-        </div>
+        <SstDocumentarySummary rows={rows} />
 
         <section
           className="sst-doc-list"
@@ -404,86 +314,7 @@ export function SstDocumentaryRequirementsView({
             </span>
           </div>
 
-          <div className="sst-doc-grid">
-            {rows.map(({ requirement, status, sources, signedPdfCount }) => {
-              const meta = DOMAIN_STATUS_META[status];
-              const supportSources = sources.filter(
-                (source) => source.support,
-              );
-              return (
-                <article
-                  key={requirement.id}
-                  id={requirement.id}
-                  className="sst-doc-card"
-                >
-                  <div className="sst-doc-card__head">
-                    <span className="sst-doc-number" aria-hidden="true">
-                      {requirement.number}
-                    </span>
-                    <div className="sst-doc-card__title">
-                      <h4>
-                        <span className="sst-doc-number-inline">
-                          {requirement.number}.
-                        </span>{' '}
-                        {requirement.title}
-                      </h4>
-                      <p>{requirement.legalText}</p>
-                    </div>
-                    <span className={`badge ${meta.className}`}>
-                      {meta.label}
-                    </span>
-                  </div>
-
-                  <div className="sst-doc-card__meta">
-                    <span className="sst-doc-meta-label">
-                      Estándares fuente
-                    </span>
-                    <div className="sst-doc-links">
-                      {sources.map((source) => (
-                        <Link
-                          key={source.code}
-                          to={documentStandardHref(
-                            source.code,
-                            year,
-                            requirement.id,
-                          )}
-                          className="sst-doc-standard-link"
-                          title={`Abrir estándar ${source.code}: ${source.title}`}
-                        >
-                          {source.code}
-                        </Link>
-                      ))}
-                    </div>
-                    <span className="sst-doc-pdf-count table-secondary">
-                      {signedPdfCount > 0
-                        ? `${signedPdfCount} PDF firmado(s) cargado(s)`
-                        : 'Sin PDF firmado cargado'}
-                    </span>
-                  </div>
-
-                  <div className="sst-doc-support">
-                    <span className="sst-doc-meta-label">
-                      Soporte en la autoevaluación {year}
-                    </span>
-                    {supportSources.length > 0 ? (
-                      <ul>
-                        {supportSources.map((source) => (
-                          <li key={source.code}>
-                            <strong>{source.code}:</strong> {source.support}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="table-secondary">
-                        Sin soporte descrito en la autoevaluación; revisa el
-                        estándar fuente para cargar o actualizar la evidencia.
-                      </p>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+          <SstDocumentaryDocumentGrid rows={rows} year={year} />
         </section>
 
         <section

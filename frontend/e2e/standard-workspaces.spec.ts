@@ -1169,6 +1169,26 @@ test('los ejemplos se agregan y se quitan sin tocar datos existentes', async ({
   await expect(
     page.getByText('Documentos mínimos del SG-SST'),
   ).toBeVisible();
+  const docsPanel = page.locator('.standard-251-documents');
+  await expect(docsPanel.locator('.sst-doc-card')).toHaveCount(16);
+  await expect(
+    docsPanel.locator('#standard-251-documento-1'),
+  ).toContainText('Política y objetivos de SST firmados por el empleador');
+  await expect(
+    docsPanel.locator('#standard-251-documento-1 .sst-doc-card__head .badge'),
+  ).toHaveText(/Cumple|Parcial|Pendiente/);
+  await expect(
+    docsPanel
+      .locator('#standard-251-documento-1')
+      .getByRole('button', { name: 'Abrir PDF' })
+      .first(),
+  ).toBeVisible();
+  await expect(
+    docsPanel.locator('#standard-251-documento-5').getByRole('link', {
+      name: '2.4.1',
+    }),
+  ).toBeVisible();
+  await expect(docsPanel.locator('.standard-doc-checklist')).toHaveCount(0);
   await expect(
     page.getByText('Conservación mínima de 20 años'),
   ).toBeVisible();

@@ -325,6 +325,20 @@ for (const token of [
     throw new Error(`2.4.1 no usa ${token} en la matriz superior del plan.`);
   }
 }
+const archive251Source = readFileSync(
+  join(sstDir, 'components/Standard251.tsx'),
+  'utf8',
+);
+for (const token of [
+  'standard-251-documents',
+  'SstDocumentaryDocumentGrid',
+  'SstDocumentarySummary',
+  'buildDocumentaryDocumentRows',
+]) {
+  if (!archive251Source.includes(token)) {
+    throw new Error(`2.5.1 no muestra los documentos mínimos con ${token}.`);
+  }
+}
 const gridSource = readFileSync(
   join(sstDir, 'matrices/FlexibleMatrixGrid.tsx'),
   'utf8',

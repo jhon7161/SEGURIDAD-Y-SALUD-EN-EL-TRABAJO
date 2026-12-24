@@ -323,6 +323,13 @@ Cambios principales:
   checklist legal. Exige al menos una actividad vinculada a un objetivo para
   cerrar el plan. Se guarda en el mismo registro del estándar y también se abre
   desde **Planes, programas y mejora**.
+- 2.5.1: **Documentos mínimos del SG-SST** con las 16 tarjetas del artículo
+  2.2.4.6.12 abiertas por defecto: estado en la autoevaluación, estándares
+  fuente enlazados, PDF firmados cargados con su botón **Abrir PDF** y soporte
+  descrito; resumen de cumplimiento y conservación de 20 años. Debajo, la
+  matriz de archivo y retención documental con ubicación, caja, responsable y
+  evidencia PDF. Se guarda en el mismo registro del estándar y también se abre
+  desde **Planes, programas y mejora**.
 - 3.1.3: tabla profesional de perfiles de cargo con tareas, medio, riesgos y
   EPP en chips de color, restricciones, médico/IPS, fecha de envío y evidencia
   PDF; estadísticas, búsqueda, filtros, edición en pantalla completa y columnas

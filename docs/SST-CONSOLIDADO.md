@@ -268,7 +268,9 @@ componentes.
     certificados aprobados vencidos o próximos a vencer; estándar **1.2.3**.
   - Documentos del artículo 2.2.4.6.12: conteo de documentos sin PDF firmado
     cargado en `standard-evidence`, con enlace al estándar **2.5.1** y a la
-    vista **Documentos del SG-SST**.
+    vista **Documentos del SG-SST**. El estándar **2.5.1** muestra los 16
+    documentos como tarjetas con estado, estándares fuente y PDF firmados
+    cargados.
 - **Seguimiento operativo** con contadores de Plan Anual (pendientes, vencidas,
   próximas), Acciones (abiertas, vencidas, cerradas), Auditoría
   (recomendaciones abiertas, no conformes, observaciones, estándares auditados)

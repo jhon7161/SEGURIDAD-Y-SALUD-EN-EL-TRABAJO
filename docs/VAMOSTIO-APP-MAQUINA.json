@@ -3,7 +3,7 @@
   "schemaVersion": "1.0.0",
   "title": "VAMOSTIO · inventario completo de la aplicación legible por máquina",
   "language": "es-CO",
-  "generatedAt": "2026-12-24T19:48:10.479Z",
+  "generatedAt": "2026-12-24T20:02:33.570Z",
   "generator": "frontend/scripts/export-app-machine.mjs",
   "generatorDataScript": "frontend/scripts/export-app-machine.data.ts",
   "notice": "Archivo generado automáticamente desde el código y las migraciones. No contiene secretos ni datos reales de empresas. No editar a mano: ejecutar `npm run export:app-machine` en frontend.",
@@ -153,7 +153,7 @@
       }
     },
     "repository": {
-      "frontendSourceFiles": 399,
+      "frontendSourceFiles": 401,
       "backendSourceFiles": 189,
       "frontendFeatures": [
         "api",
@@ -163,8 +163,8 @@
         "tenant",
         "th"
       ],
-      "frontendSstFiles": 215,
-      "frontendTenantFiles": 340,
+      "frontendSstFiles": 217,
+      "frontendTenantFiles": 342,
       "docs": 52,
       "migrations": 198
     },
@@ -58420,8 +58420,8 @@
         "path": "docs/SST-COMPONENTES-ESTANDARES.md",
         "title": "Componentes dedicados de los 60 estándares SST",
         "summary": "Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con",
-        "lines": 346,
-        "bytes": 19007,
+        "lines": 353,
+        "bytes": 19519,
         "archived": false
       },
       {
@@ -58444,8 +58444,8 @@
         "path": "docs/SST-CONSOLIDADO.md",
         "title": "Consolidado SG-SST",
         "summary": "El **Consolidado SG-SST** es un **Dashboard SG-SST** que permite gestionar los",
-        "lines": 425,
-        "bytes": 24442,
+        "lines": 427,
+        "bytes": 24569,
         "archived": false
       },
       {
@@ -58485,7 +58485,7 @@
         "title": "Experiencia de los componentes SST",
         "summary": "Este documento resume el rediseño de los componentes de los 60 estándares para",
         "lines": 637,
-        "bytes": 43914,
+        "bytes": 44223,
         "archived": false
       },
       {
