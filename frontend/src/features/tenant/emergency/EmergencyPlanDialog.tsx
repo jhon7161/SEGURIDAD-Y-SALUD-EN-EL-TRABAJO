@@ -1,3 +1,4 @@
+import { scenarios } from '../sst/prevention';
 import { useEffect, useState } from 'react';
 import { FullScreenView } from '../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../lib/api';
@@ -193,7 +194,19 @@ export function EmergencyPlanDialog({
           />
         </label>
         <label className="field">
-          <span>Notas</span>
+          <span>Amenazas de la sede · guía opcional</span>
+          <select className="input" value="" onChange={e=>{
+            const entry = scenarios.find(([name])=>name===e.target.value);
+            if(entry) setNotes(previous => [previous,entry.join(' — ')].filter(Boolean).join('\n'));
+          }}>
+            <option value="">Añadir una medida propuesta a las notas…</option>
+            {scenarios.map(([name,measure])=><option key={name} value={name}
+              disabled={notes.includes(name+' — ') || notes.length+name.length+measure.length+4>2000}>{name}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          <span>Notas · {notes.length}/2000</span>
+          <small>Incluye amenazas propias, vulnerabilidad, recursos y responsables. Las propuestas requieren validación.</small>
           <textarea
             className="input textarea"
             value={notes}

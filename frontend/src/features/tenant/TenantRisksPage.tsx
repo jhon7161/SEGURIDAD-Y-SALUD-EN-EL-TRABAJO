@@ -1,3 +1,4 @@
+import { suggestions, inPeriod, years, readYear, currentYear } from './sst/prevention';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -155,7 +156,9 @@ export function TenantRisksPage({
 
   const levels = data?.levels ?? [];
   const hazards = data?.hazards ?? [];
-  const assessments = data?.assessments ?? [];
+  const [needle,setNeedle] = useState('');
+  const [period,setPeriod] = useState(() => new URLSearchParams(window.location.search).has('year') ? String(readYear(window.location.search)) : '');
+  const assessments = (data?.assessments ?? []).filter(row => inPeriod(row,period));
   const areas = areasData?.items ?? [];
   const positions = positionsData?.items ?? [];
   const sites = sitesData?.items ?? [];
@@ -171,6 +174,7 @@ export function TenantRisksPage({
   );
 
   function openCreate() {
+    setNeedle('');
     setForm(emptyForm());
     setEditingId(null);
     setFormError(null);
@@ -178,6 +182,7 @@ export function TenantRisksPage({
   }
 
   function openEdit(assessment: SstRiskAssessment) {
+    setNeedle('');
     setForm({
       site_id: assessment.site_id ?? '',
       area_id: assessment.area_id ?? '',
@@ -232,6 +237,7 @@ export function TenantRisksPage({
         await createRisk(payload).unwrap();
         setSuccess('Peligro identificado y valorado según GTC 45.');
       }
+      if (period && payload.evaluation_date && !inPeriod({evaluation_date:payload.evaluation_date, status:payload.status ?? "activo"},period)) setPeriod("");
       setCreateOpen(false);
     } catch (err) {
       setFormError(
@@ -274,7 +280,7 @@ export function TenantRisksPage({
     }
   }
 
-  const summary = data?.summary;
+
 
   return (
     <section
@@ -346,6 +352,14 @@ export function TenantRisksPage({
 
       <div className="form-section" style={{ padding: '16px 16px 0' }}>
         <div className="form-grid form-grid--three">
+          <label className="field">
+            <span>Fecha de valoración</span>
+            <select className="input" value={period} onChange={e=>setPeriod(e.target.value)}>
+              <option value="">Todas las vigencias</option>
+              <option value="pending">Sin cerrar antes de {currentYear}</option>
+              {years.map(y=><option key={y}>{y}</option>)}
+            </select>
+          </label>
           <label className="field">
             <span>Buscar</span>
             <input
@@ -433,15 +447,16 @@ export function TenantRisksPage({
             <button
               type="button"
               className="button button--ghost button--small"
-              onClick={() =>
+              onClick={() => {
+                setPeriod('');
                 setFilters({
                   search: '',
                   factor: '',
                   level: '',
                   areaId: '',
                   positionId: '',
-                })
-              }
+                });
+              }}
             >
               Limpiar filtros
             </button>
@@ -452,7 +467,7 @@ export function TenantRisksPage({
       <div className="stats-grid" style={{ padding: '16px' }}>
         <article className="stat-card stat-card--module">
           <span className="stat-label">Peligros valorados</span>
-          <strong className="stat-value">{summary?.total ?? 0}</strong>
+          <strong className="stat-value">{assessments.length}</strong>
         </article>
         {levels.map((level) => (
           <article
@@ -462,8 +477,7 @@ export function TenantRisksPage({
           >
             <span className="stat-label">{LEVEL_LABELS[level.level]}</span>
             <strong className="stat-value" style={{ color: level.color }}>
-              {summary?.by_level.find((item) => item.level === level.level)
-                ?.count ?? 0}
+              {assessments.filter(row => row.risk_level === level.level).length}
             </strong>
             <span className="stat-hint">
               {level.min_score}–{level.max_score} puntos
@@ -639,6 +653,10 @@ export function TenantRisksPage({
           </div>
           <div className="form-grid form-grid--two">
             <label className="field">
+              <span>Buscar en el catálogo</span>
+              <input type="search" className="input" placeholder="Código, factor o nombre" value={needle} onChange={e=>setNeedle(e.target.value)} />
+            </label>
+            <label className="field">
               <span>Peligro GTC 45 *</span>
               <select
                 className="input"
@@ -648,7 +666,7 @@ export function TenantRisksPage({
                 }
               >
                 <option value="">Selecciona…</option>
-                {hazards.map((hazard) => (
+                {hazards.filter(h => h.id === form.hazard_id || [h.name, h.code, FACTOR_LABELS[h.factor]].join(' ').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'').includes(needle.trim().toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,''))).map((hazard) => (
                   <option key={hazard.id} value={hazard.id}>
                     {hazard.code} · {hazard.name} (
                     {FACTOR_LABELS[hazard.factor]})
@@ -1032,6 +1050,8 @@ export function TenantRisksPage({
               </div>
               {canManage && (
                 <ControlForm
+                  key={detail.id}
+                  hazardCode={detail.hazard_code}
                   assessmentId={detail.id}
                   creating={creatingControl}
                   onCreate={async (body) => {
@@ -1088,10 +1108,12 @@ export function TenantRisksPage({
 }
 
 function ControlForm({
+  hazardCode,
   assessmentId,
   creating,
   onCreate,
 }: {
+  hazardCode: string;
   assessmentId: string;
   creating: boolean;
   onCreate: (body: {
@@ -1108,6 +1130,7 @@ function ControlForm({
   const [responsible, setResponsible] = useState('');
   const [dueDate, setDueDate] = useState('');
 
+  const idea = suggestions[hazardCode];
   async function submit() {
     if (description.trim().length < 3) return;
     await onCreate({
@@ -1124,6 +1147,12 @@ function ControlForm({
 
   return (
     <div className="risk-control-form" data-assessment={assessmentId}>
+      {idea && <div className="form-section">
+        <strong>Medida para evaluar · {CONTROL_LABELS[idea[0]]}</strong>
+        <p>{idea[1]}. Valida su pertinencia para la tarea y prioriza la eliminación o sustitución.</p>
+        <button type="button" className="button button--ghost" disabled={!!description.trim()}
+          onClick={()=>{setControlType(idea[0]);setDescription(idea[1]);}}>Usar como borrador</button>
+      </div>}
       <div className="form-grid form-grid--three">
         <label className="field">
           <span>Tipo de control</span>

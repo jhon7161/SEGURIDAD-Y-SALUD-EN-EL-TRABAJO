@@ -1,0 +1,98 @@
+import type { GtcControlType } from '../../api/tenantApi';
+export const suggestions: Record<string, [GtcControlType, string]> = {
+  'BIO-01': ['ingenieria', 'Adecuar la ventilación para exposiciones por vía aérea'],
+  'BIO-02': ['ingenieria', 'Instalar barreras de contención según la vía de exposición'],
+  'BIO-03': ['ingenieria', 'Corregir filtraciones y controlar la humedad'],
+  'BIO-04': ['ingenieria', 'Proteger fuentes de agua frente a contaminación'],
+  'BIO-05': ['ingenieria', 'Instalar barreras contra salpicaduras'],
+  'FIS-01': ['ingenieria', 'Encapsular las fuentes de ruido'],
+  'FIS-02': ['ingenieria', 'Rediseñar iluminación y reducir deslumbramientos'],
+  'FIS-03': ['ingenieria', 'Aislar las fuentes de calor o frío'],
+  'FIS-04': ['ingenieria', 'Instalar sistemas de amortiguación'],
+  'FIS-05': ['ingenieria', 'Dimensionar blindajes con apoyo de protección radiológica'],
+  'FIS-06': ['ingenieria', 'Instalar pantallas adecuadas a la longitud de onda'],
+  'FIS-07': ['administrativo', 'Definir límites de exposición con personal competente'],
+  'QUI-01': ['ingenieria', 'Captar polvo en la fuente'],
+  'QUI-02': ['sustitucion', 'Sustituir solventes volátiles por alternativas de menor peligrosidad'],
+  'QUI-03': ['ingenieria', 'Instalar detección y ventilación apropiadas al gas'],
+  'QUI-04': ['ingenieria', 'Captar humos en el punto de emisión'],
+  'QUI-05': ['ingenieria', 'Encerrar el proceso de pulverización'],
+  'QUI-06': ['ingenieria', 'Instalar sistemas cerrados de dosificación'],
+  'QUI-07': ['eliminacion', 'Eliminar el uso del agente cuando sea técnicamente viable'],
+  'PSI-01': ['administrativo', 'Ajustar la carga a la capacidad del equipo'],
+  'PSI-02': ['administrativo', 'Definir canales confidenciales de reporte y seguimiento'],
+  'PSI-03': ['administrativo', 'Rediseñar turnos y tiempos de recuperación'],
+  'PSI-04': ['administrativo', 'Establecer espacios de resolución de conflictos'],
+  'BIO-M01': ['ingenieria', 'Ajustar alturas y alcances del puesto'],
+  'BIO-M02': ['ingenieria', 'Automatizar movimientos de alta repetición'],
+  'BIO-M03': ['ingenieria', 'Incorporar elevadores mecánicos'],
+  'BIO-M04': ['ingenieria', 'Reducir la fuerza mediante herramientas asistidas'],
+  'SEG-01': ['ingenieria', 'Instalar resguardos con enclavamiento'],
+  'SEG-02': ['ingenieria', 'Instalar protección contra contactos eléctricos según diseño técnico'],
+  'SEG-03': ['ingenieria', 'Corregir desniveles y superficies resbaladizas'],
+  'SEG-04': ['eliminacion', 'Eliminar la tarea en altura trasladándola al suelo'],
+  'SEG-05': ['eliminacion', 'Eliminar el ingreso mediante inspección remota'],
+  'SEG-06': ['administrativo', 'Planificar recorridos y controlar la fatiga'],
+  'SEG-07': ['ingenieria', 'Separar fuentes de ignición y materiales combustibles'],
+  'NAT-01': ['ingenieria', 'Anclar estanterías y equipos'],
+  'NAT-02': ['ingenieria', 'Elevar equipos críticos sobre la cota de inundación prevista'],
+  'NAT-03': ['ingenieria', 'Evaluar y estabilizar taludes con personal competente'],
+  'NAT-04': ['administrativo', 'Establecer suspensión de tareas exteriores según alertas'],
+  'BIO-06': ['ingenieria', 'Instalar barreras contra el ingreso de vectores'],
+  'BIO-07': ['sustitucion', 'Sustituir dispositivos convencionales por sistemas con protección integrada'],
+  'BIO-08': ['administrativo', 'Separar y contener residuos en el punto de generación'],
+  'FIS-08': ['ingenieria', 'Instalar cubiertas sobre puestos exteriores'],
+  'QUI-08': ['sustitucion', 'Sustituir materiales fibrosos peligrosos por alternativas evaluadas'],
+  'QUI-09': ['ingenieria', 'Usar sistemas cerrados de transferencia compatibles'],
+  'QUI-10': ['sustitucion', 'Sustituir el producto por una alternativa de menor peligrosidad evaluada'],
+  'PSI-05': ['administrativo', 'Establecer un protocolo de respuesta y apoyo ante agresiones'],
+  'PSI-06': ['administrativo', 'Programar relevos y acompañamiento para tareas de alta carga emocional'],
+  'PSI-07': ['administrativo', 'Definir responsabilidades y canales de decisión por turno'],
+  'PSI-08': ['administrativo', 'Habilitar rutas confidenciales de atención y medidas contra represalias'],
+  'BIO-M05': ['ingenieria', 'Disponer de ayudas mecánicas de transferencia adecuadas a la tarea'],
+  'BIO-M06': ['ingenieria', 'Instalar puestos regulables para alternar posturas'],
+  'SEG-08': ['ingenieria', 'Reducir la exposición mediante control de acceso y barreras físicas'],
+  'SEG-09': ['ingenieria', 'Delimitar físicamente la zona de caída de cargas'],
+  'SEG-10': ['ingenieria', 'Diseñar sostenimiento según las condiciones del terreno'],
+  'SEG-11': ['sustitucion', 'Sustituir el proceso térmico por corte en frío cuando sea viable'],
+  'SEG-12': ['ingenieria', 'Instalar contención secundaria compatible'],
+  'SEG-13': ['ingenieria', 'Instalar dispositivos de aislamiento bloqueables'],
+  'SEG-14': ['ingenieria', 'Instalar rodapiés y retención de herramientas'],
+  'SEG-15': ['ingenieria', 'Segregar físicamente rutas peatonales y vehiculares'],
+  'NAT-05': ['ingenieria', 'Reforzar fijaciones de cubiertas según evaluación estructural'],
+  'NAT-06': ['ingenieria', 'Adecuar drenajes y refugios protegidos'],
+  'NAT-07': ['administrativo', 'Definir rutas y criterios de evacuación con autoridades locales'],
+  'NAT-08': ['administrativo', 'Señalizar rutas a zonas seguras según mapas locales'],
+  'NAT-09': ['administrativo', 'Coordinar alertas y evacuación con organismos de respuesta'],
+};
+
+export const currentYear = Number(new Intl.DateTimeFormat('es-CO', {
+  year: 'numeric', timeZone: 'America/Bogota',
+}).format(new Date()));
+export const years = Array.from({ length: currentYear - 2018 }, (_, i) => currentYear + 1 - i);
+export function readYear(search: string) {
+  const n = Number(new URLSearchParams(search).get('year'));
+  return years.includes(n) ? n : currentYear;
+}
+export function inPeriod(row: {evaluation_date: string; status: string}, period: string) {
+  if (!period) return true;
+  if (period === 'pending') return row.status !== 'cerrado' && row.evaluation_date.slice(0,4) < String(currentYear);
+  return row.evaluation_date.startsWith(period + '-');
+}
+export const scenarios = [
+  ['Sismo','Revisar anclajes y practicar evacuación tras el movimiento'],
+  ['Inundación','Definir niveles de alerta y rutas hacia zonas altas'],
+  ['Deslizamiento','Identificar zonas inestables y rutas alternas'],
+  ['Tormenta eléctrica','Designar refugios y criterios de suspensión'],
+  ['Vendaval','Revisar cubiertas y definir refugios'],
+  ['Incendio','Verificar detección, alarma y rutas de salida'],
+  ['Explosión','Identificar fuentes y definir zonas de aislamiento'],
+  ['Derrame químico','Revisar fichas de seguridad y recursos de contención'],
+  ['Fuga de gas','Verificar detección y protocolo de evacuación'],
+  ['Falla eléctrica','Probar respaldo de cargas críticas'],
+  ['Interrupción de agua','Verificar reserva y continuidad de servicios'],
+  ['Brote infeccioso','Definir alertas, comunicación y continuidad operativa'],
+  ['Agresión o disturbios','Coordinar alertas y protección con autoridades'],
+  ['Accidente vial','Definir canales de aviso y puntos de acceso para ayuda'],
+  ['Colapso estructural','Identificar zonas de exclusión y rutas alternas'],
+] as const;
