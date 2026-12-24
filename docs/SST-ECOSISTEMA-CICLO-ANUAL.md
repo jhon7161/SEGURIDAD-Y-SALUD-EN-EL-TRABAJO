@@ -89,6 +89,13 @@ El código de la botonera y del espacio está en `SstStandardsNavBar.tsx`,
   SG-SST designado en 1.1.1 y se hereda automáticamente. Los componentes
   personalizados que muestran datos del estándar antes de su registro son 2.4.1,
   1.1.5, 2.1.1, 1.2.2, 3.1.4, 3.1.3, 3.1.1 y 3.1.6.
+- **2.4.1 con matriz superior:** el Plan Anual de Trabajo abre con la **matriz
+  del plan** arriba: botón **Agregar actividad** con formulario rápido plegable
+  (actividad, responsable, objetivo 2.2.1, presupuesto, estado y meses),
+  filtros, edición en línea de cada fila y clic en los meses para alternar
+  planificado, ejecutado y no ejecutado. Los datos del plan, el contexto, la
+  ruta de planeación, el cronograma mensual en tarjetas y la agenda quedan
+  debajo; **Editar** abre la ficha completa para fechas, objetivo y PDF.
 - **Matrices usables:** las matrices con 12 o más columnas muestran por defecto
   las **columnas esenciales** (primeras 6 + obligatorias + fórmula +
   responsable/estado/aprobación) y un botón **Ver todas (N)** / **Ver

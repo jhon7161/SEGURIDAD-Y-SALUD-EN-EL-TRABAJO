@@ -311,6 +311,20 @@ for (const token of ['standard-courses', 'Aprobación SST', 'Revisión SST']) {
 if (courses123Source.includes('StandardMatrixRecord')) {
   throw new Error('1.2.3 debe mostrar una sola matriz, sin StandardMatrixRecord.');
 }
+const annualPlanSource = readFileSync(
+  join(sstDir, 'components/Standard241.tsx'),
+  'utf8',
+);
+for (const token of [
+  'annual-plan-matrix',
+  'annual-plan-quick-form',
+  'Agregar a la matriz',
+  'Cronograma',
+]) {
+  if (!annualPlanSource.includes(token)) {
+    throw new Error(`2.4.1 no usa ${token} en la matriz superior del plan.`);
+  }
+}
 const gridSource = readFileSync(
   join(sstDir, 'matrices/FlexibleMatrixGrid.tsx'),
   'utf8',

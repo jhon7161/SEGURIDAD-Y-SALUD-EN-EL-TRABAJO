@@ -312,13 +312,17 @@ Cambios principales:
   cuenta las brechas parciales/no conformes y permite convertirlas en
   actividades de 2.4.1, vinculadas al objetivo del SG-SST y al estándar de
   origen.
-- 2.4.1: plan anual profesional con agenda de 12 meses, estados planificado,
-  ejecutado y no ejecutado, seguimiento realizado o no realizado, observaciones
-  y evidencia PDF por actividad. Cada actividad puede vincularse a un objetivo
-  de 2.2.1 y conservar su origen en la evaluación inicial. Registra quién
-  aprueba el plan como empleador y bloquea el cierre completo si no hay
-  objetivos vinculados. Se guarda en el mismo registro del estándar y también se
-  abre desde **Planes, programas y mejora**.
+- 2.4.1: **matriz superior editable** para manejar el Plan Anual de Trabajo
+  directamente: botón **Agregar actividad** con formulario rápido plegable,
+  edición en línea de actividad, objetivo, responsable, cronograma de 12 meses
+  (clic para alternar planificado, ejecutado y no ejecutado), seguimiento y
+  fecha, evidencia, presupuesto y estado; filtros, totales, guardado del plan y
+  ficha completa en pantalla con **Editar** para fechas, vínculo al objetivo
+  2.2.1 y PDF. Debajo quedan los datos del plan, el contexto de política,
+  objetivos y evaluación inicial, la ruta de planeación, la agenda mensual y el
+  checklist legal. Exige al menos una actividad vinculada a un objetivo para
+  cerrar el plan. Se guarda en el mismo registro del estándar y también se abre
+  desde **Planes, programas y mejora**.
 - 3.1.3: tabla profesional de perfiles de cargo con tareas, medio, riesgos y
   EPP en chips de color, restricciones, médico/IPS, fecha de envío y evidencia
   PDF; estadísticas, búsqueda, filtros, edición en pantalla completa y columnas

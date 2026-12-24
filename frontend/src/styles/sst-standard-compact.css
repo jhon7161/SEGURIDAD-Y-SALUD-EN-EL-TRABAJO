@@ -676,3 +676,328 @@
   min-width: 180px;
   font-size: 11.5px;
 }
+
+/* ==========================================================================
+   2.4.1: matriz superior para manejar el Plan Anual de Trabajo
+   ========================================================================== */
+
+.annual-plan-matrix {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.annual-plan-matrix__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.annual-plan-matrix__head > div:first-child {
+  min-width: 0;
+  flex: 1 1 420px;
+}
+
+.annual-plan-matrix__head h4 {
+  margin: 0 0 2px;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.annual-plan-matrix__head p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.annual-plan-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-end;
+}
+
+.annual-plan-summary span {
+  padding: 4px 8px;
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 999px;
+  background: #f8fafc;
+  color: var(--muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.annual-plan-summary strong {
+  color: var(--text);
+}
+
+.annual-plan-matrix__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line, #e2e8f0);
+  border-bottom: 1px solid var(--line, #e2e8f0);
+}
+
+.annual-plan-matrix__toolbar .row-actions {
+  gap: 6px;
+  align-items: center;
+}
+
+.annual-plan-matrix__dirty {
+  color: #b45309;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.annual-plan-matrix__count {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.annual-plan-matrix__filters {
+  gap: 8px 10px;
+}
+
+.annual-plan-quick-form {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px dashed #c7d2fe;
+  border-radius: 12px;
+  background: #f8faff;
+}
+
+.annual-plan-quick-form__row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+
+.annual-plan-quick-form__row--objective {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.annual-plan-quick-form .field > span:first-child,
+.annual-plan-quick-form__label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.annual-plan-quick-form__months {
+  display: grid;
+  gap: 4px;
+}
+
+.annual-plan-quick-form__month-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.annual-plan-quick-form__month {
+  display: grid;
+  gap: 1px;
+  padding: 5px 4px;
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.annual-plan-quick-form__month:hover {
+  border-color: var(--brand, #4f46e5);
+}
+
+.annual-plan-quick-form__month strong {
+  font-size: 10.5px;
+}
+
+.annual-plan-quick-form__month span {
+  overflow: hidden;
+  font-size: 8.5px;
+  line-height: 1.15;
+  opacity: 0.8;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.annual-plan-quick-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.annual-plan-matrix__table {
+  width: 100%;
+  min-width: 920px;
+  table-layout: fixed;
+}
+
+.annual-plan-matrix__table th {
+  padding: 6px 5px;
+  font-size: 9.5px;
+  vertical-align: bottom;
+  white-space: normal;
+}
+
+.annual-plan-matrix__table td {
+  padding: 4px 5px;
+  vertical-align: top;
+}
+
+.annual-plan-cell-stack {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.annual-plan-cell-input,
+.annual-plan-cell-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 3px 5px;
+  border: 1px solid #dbe3ee;
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.annual-plan-cell-input:focus,
+.annual-plan-cell-select:focus {
+  border-color: var(--brand, #4f46e5);
+  outline: 2px solid rgba(79, 70, 229, 0.16);
+  outline-offset: 0;
+}
+
+.annual-plan-cell-input:disabled,
+.annual-plan-cell-select:disabled {
+  background: #f8fafc;
+  color: #475569;
+  opacity: 1;
+}
+
+.annual-plan-cell-input--title {
+  font-weight: 600;
+}
+
+.annual-plan-cell-input--number {
+  text-align: right;
+}
+
+.annual-plan-matrix__table .annual-plan-months-mini {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 2px;
+  margin-bottom: 2px;
+}
+
+.annual-plan-matrix__table .annual-plan-month-cell {
+  width: 100%;
+  min-width: 0;
+  height: 16px;
+  padding: 0;
+  font-size: 8px;
+  cursor: pointer;
+}
+
+.annual-plan-matrix__table .annual-plan-month-cell:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.annual-plan-matrix__table .table-actions .row-actions {
+  display: grid;
+  gap: 3px;
+  justify-items: stretch;
+}
+
+.annual-plan-matrix__table .table-actions .button {
+  padding: 4px 5px;
+  font-size: 10px;
+}
+
+.annual-plan-matrix__table .table-secondary {
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.annual-plan-matrix__table .annual-plan-months-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.annual-plan-matrix__table .badge {
+  padding: 2px 5px;
+  font-size: 9px;
+}
+
+.annual-plan-matrix__table .annual-plan-origin {
+  flex-wrap: nowrap;
+  gap: 3px;
+  margin-top: 1px;
+  overflow: hidden;
+}
+
+.annual-plan-matrix__table .annual-plan-origin .badge {
+  flex: 0 0 auto;
+}
+
+.annual-plan-matrix__table .annual-plan-origin .table-secondary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.annual-plan-matrix__table tfoot td {
+  padding: 7px 5px;
+}
+
+@media (max-width: 900px) {
+  .annual-plan-quick-form__row,
+  .annual-plan-quick-form__row--objective {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .annual-plan-quick-form__month-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .annual-plan-matrix__toolbar {
+    align-items: stretch;
+  }
+
+  .annual-plan-matrix__toolbar > .row-actions {
+    width: 100%;
+  }
+
+  .annual-plan-quick-form__row,
+  .annual-plan-quick-form__row--objective {
+    grid-template-columns: 1fr;
+  }
+
+  .annual-plan-quick-form__month-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

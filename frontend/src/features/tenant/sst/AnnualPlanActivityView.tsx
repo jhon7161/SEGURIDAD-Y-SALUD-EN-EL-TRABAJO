@@ -9,9 +9,9 @@ import {
   ANNUAL_PLAN_MONTH_STATE_META,
   ANNUAL_PLAN_STATUS_OPTIONS,
   newAnnualPlanActivity,
+  nextAnnualPlanMonthState,
   type AnnualPlanActivity,
   type AnnualPlanFollowUp,
-  type AnnualPlanMonthState,
   type AnnualPlanStatus,
 } from './annualPlan';
 import type { PolicyObjective } from './planning';
@@ -26,13 +26,6 @@ interface AnnualPlanActivityViewProps {
     activity: AnnualPlanActivity,
     evidenceFile: File | null,
   ) => Promise<string | null>;
-}
-
-function nextMonthState(state: AnnualPlanMonthState): AnnualPlanMonthState {
-  if (!state) return 'planned';
-  if (state === 'planned') return 'done';
-  if (state === 'done') return 'missed';
-  return '';
 }
 
 export function AnnualPlanActivityView({
@@ -71,7 +64,7 @@ export function AnnualPlanActivityView({
       ...current,
       months: {
         ...current.months,
-        [monthKey]: nextMonthState(current.months[monthKey] ?? ''),
+        [monthKey]: nextAnnualPlanMonthState(current.months[monthKey] ?? ''),
       },
     }));
   }

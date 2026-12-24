@@ -119,6 +119,15 @@ export const ANNUAL_PLAN_MONTH_STATE_META: Record<
   },
 };
 
+export function nextAnnualPlanMonthState(
+  state: AnnualPlanMonthState,
+): AnnualPlanMonthState {
+  if (!state) return 'planned';
+  if (state === 'planned') return 'done';
+  if (state === 'done') return 'missed';
+  return '';
+}
+
 export const ANNUAL_PLAN_STATUS_CLASS: Record<AnnualPlanStatus, string> = {
   Pendiente: 'badge badge--self-pending',
   'En ejecución': 'badge badge--self-partial',
