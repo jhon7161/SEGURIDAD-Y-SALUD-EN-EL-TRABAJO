@@ -3,7 +3,7 @@
   "schemaVersion": "1.0.0",
   "title": "VAMOSTIO · inventario completo de la aplicación legible por máquina",
   "language": "es-CO",
-  "generatedAt": "2026-12-24T15:22:41.541Z",
+  "generatedAt": "2026-12-24T18:17:26.167Z",
   "generator": "frontend/scripts/export-app-machine.mjs",
   "generatorDataScript": "frontend/scripts/export-app-machine.data.ts",
   "notice": "Archivo generado automáticamente desde el código y las migraciones. No contiene secretos ni datos reales de empresas. No editar a mano: ejecutar `npm run export:app-machine` en frontend.",
@@ -40,7 +40,7 @@
     },
     "databaseTables": 212,
     "databaseSchemas": 8,
-    "migrations": 196,
+    "migrations": 197,
     "storageBuckets": 6,
     "roles": 14,
     "permissions": 86,
@@ -153,7 +153,7 @@
       }
     },
     "repository": {
-      "frontendSourceFiles": 395,
+      "frontendSourceFiles": 397,
       "backendSourceFiles": 188,
       "frontendFeatures": [
         "api",
@@ -163,10 +163,10 @@
         "tenant",
         "th"
       ],
-      "frontendSstFiles": 212,
-      "frontendTenantFiles": 337,
+      "frontendSstFiles": 214,
+      "frontendTenantFiles": 339,
       "docs": 51,
-      "migrations": 196
+      "migrations": 197
     },
     "scripts": {
       "exportAppMachine": "node frontend/scripts/export-app-machine.mjs",
@@ -16295,9 +16295,9 @@
   },
   "database": {
     "source": "supabase/migrations/*.sql",
-    "migrationFiles": 196,
+    "migrationFiles": 197,
     "firstMigration": "20261024000000_init.sql",
-    "lastMigration": "20261223000100_sst_ecosystem.sql",
+    "lastMigration": "20261224000100_sst_peligros.sql",
     "declaredSchemas": [
       "app",
       "audit",
@@ -58257,7 +58257,7 @@
         "title": "SDD — Bloque 1: Núcleo multi-tenant VAMOSTIO",
         "summary": "**Estado:** Aprobado — **2026-10-24**.",
         "lines": 572,
-        "bytes": 29538,
+        "bytes": 29537,
         "archived": false
       },
       {
@@ -58320,8 +58320,8 @@
         "path": "docs/SST-COMPONENTES-ESTANDARES.md",
         "title": "Componentes dedicados de los 60 estándares SST",
         "summary": "Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con",
-        "lines": 332,
-        "bytes": 17940,
+        "lines": 334,
+        "bytes": 18057,
         "archived": false
       },
       {
@@ -58360,8 +58360,8 @@
         "path": "docs/SST-ECOSISTEMA-CICLO-ANUAL.md",
         "title": "Ecosistema SG-SST: ciclo anual, diseño guiado y estándares conectados",
         "summary": "La ruta canónica del SG-SST sigue siendo **`/app/sst`**, ahora con el **Ciclo",
-        "lines": 326,
-        "bytes": 18534,
+        "lines": 329,
+        "bytes": 18755,
         "archived": false
       },
       {
@@ -58384,8 +58384,8 @@
         "path": "docs/SST-EXPERIENCIA-COMPONENTES.md",
         "title": "Experiencia de los componentes SST",
         "summary": "Este documento resume el rediseño de los componentes de los 60 estándares para",
-        "lines": 619,
-        "bytes": 41945,
+        "lines": 622,
+        "bytes": 42208,
         "archived": false
       },
       {
@@ -58498,7 +58498,7 @@
       "title": "OPTIMUS",
       "summary": "Plataforma multiempresa de talento humano, seguridad y salud en el trabajo (SG-SST) y nómina. Este repositorio contiene el núcleo multiempresa, superadministrador, empresas, sedes, roles, licencias, facturación, páginas públicas y aislamiento estricto entre em",
       "lines": 155,
-      "bytes": 21255
+      "bytes": 21373
     }
   },
   "tests": {
@@ -58740,7 +58740,7 @@
         {
           "file": "frontend/e2e/sst-responsibilities.spec.ts",
           "tests": [
-            "1.1.2 agrupa miembros de comité y separa presidente y secretario",
+            "1.1.2 maneja todo en una sola matriz y sincroniza los nombres de comités",
             "1.1.2 precarga la matriz RACI base y permite agregar procesos propios"
           ]
         },
@@ -58835,7 +58835,7 @@
             "1.1.5 agrega automáticamente trabajadores de alto riesgo por actividad y riesgo",
             "1.1.1 busca el responsable por cédula o nombre",
             "el mapa PHVA filtra estándares y abre el componente",
-            "1.1.2 asigna responsabilidades desde la matriz y las retira",
+            "1.1.2 asigna y retira un proceso propio desde la matriz única",
             "1.1.4 toma la ARL y los contratos de las afiliaciones existentes",
             "la matriz legal agrega normas desde el catálogo y conserva la hoja flexible",
             "los comités usan integrantes del módulo y una matriz de actas",

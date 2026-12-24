@@ -200,11 +200,24 @@ for (const token of [
   'SST_ECOSYSTEM_RACI_ROLES',
   'StandardEvidencePanel',
   'responsibility-raci-table',
+  'responsibility-raci-holder',
   'Asignar responsabilidad',
 ]) {
   if (!responsibilities112Source.includes(token)) {
     throw new Error(`1.1.2 no usa ${token} en la matriz RACI.`);
   }
+}
+for (const forbidden of ['responsibility-people', 'Obligaciones del empleador']) {
+  if (responsibilities112Source.includes(forbidden)) {
+    throw new Error(`1.1.2 debe concentrar todo en una sola matriz (sobra ${forbidden}).`);
+  }
+}
+const workspacePageSource = readFileSync(
+  join(sstDir, 'StandardWorkspacePage.tsx'),
+  'utf8',
+);
+if (!workspacePageSource.includes('Standard112LegalSections')) {
+  throw new Error('La pestaña Guía no muestra las obligaciones legales de 1.1.2.');
 }
 const gridSource = readFileSync(
   join(sstDir, 'matrices/FlexibleMatrixGrid.tsx'),

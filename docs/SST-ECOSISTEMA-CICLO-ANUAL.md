@@ -109,10 +109,13 @@ El código de la botonera y del espacio está en `SstStandardsNavBar.tsx`,
   con el botón **Asignar responsabilidad** al inicio de la matriz, y guarda con
   **Guardar avance** / **Guardar como completo** (barra fija bajo la botonera y
   las pestañas). Los procesos propios se marcan como «Propio» y se pueden
-  retirar; la base queda marcada como «Base». Las responsabilidades por persona
-  o comité (autosincronizadas desde comités y 1.1.1) quedan en el desplegable
-  **Responsabilidades por persona o comité**. La evidencia específica del
-  estándar se abre desde un solo botón superior, sin bloque inline.
+  retirar; la base queda marcada como «Base». La matriz es el único bloque de
+  responsabilidades del Registro: los nombres detectados en comités y en 1.1.1
+  se muestran en la cabecera de su rol (Alta dirección, Responsable SST, COPASST
+  y CCL) y se sincronizan automáticamente. Las obligaciones del empleador, las
+  responsabilidades de los trabajadores y las funciones de los comités están en
+  la pestaña **Guía**. La evidencia específica del estándar se abre desde un
+  solo botón superior, sin bloque inline.
 - **Móvil:** botonera, pestañas y barra de guardado se apilan sin taparse (el
   offset de la botonera se mide con `ResizeObserver`); la barra de guardado
   conserva solo **Guardar avance** y **Guardar como completo**, y los chips de

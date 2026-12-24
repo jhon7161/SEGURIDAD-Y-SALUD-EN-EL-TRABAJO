@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 
-test('1.1.2 agrupa miembros de comité y separa presidente y secretario', async ({
+test('1.1.2 maneja todo en una sola matriz y sincroniza los nombres de comités', async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=1.1.2&tab=registro');
@@ -8,34 +8,62 @@ test('1.1.2 agrupa miembros de comité y separa presidente y secretario', async 
     page.getByRole('heading', { name: 'Matriz de responsabilidades SST' }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(
+    page.getByRole('button', { name: /Sincronizar comités|Reemplazar .*genérica/ }),
+  ).toHaveCount(0);
+
+  // Una sola matriz: sin bloques repetidos de personas, comités u obligaciones.
+  await expect(page.locator('details.responsibility-people')).toHaveCount(0);
+  await expect(page.getByRole('table')).toHaveCount(1);
+  await expect(
+    page.getByText('Obligaciones del empleador y responsabilidades de los trabajadores'),
+  ).toHaveCount(0);
+  await expect(
     page.getByText(
       'Funciones específicas del presidente, el secretario y los miembros del comité',
     ),
-  ).toBeVisible();
-
-  await expect(
-    page.getByRole('button', { name: /Sincronizar comités|Reemplazar .*genérica/ }),
   ).toHaveCount(0);
-  await expect(
-    page.getByText(/La matriz se sincroniza automáticamente/),
-  ).toBeVisible();
 
-  // Las personas y comités autosincronizados viven en el desplegable.
-  const people = page.locator('details.responsibility-people');
-  await people.locator('summary').click();
+  const matrix = page.getByRole('region', {
+    name: 'Matriz RACI de responsabilidades del SG-SST',
+  });
+  await expect(matrix).toBeVisible();
+  const copasst = matrix.locator('thead th').filter({ hasText: 'COPASST' });
+  await expect(copasst.locator('.responsibility-raci-holder')).toContainText(
+    'Felipe Torres',
+    { timeout: 20_000 },
+  );
+  await expect(copasst.locator('.responsibility-raci-holder')).toHaveAttribute(
+    'title',
+    /Marta Gómez/,
+  );
+  const ccl = matrix.locator('thead th').filter({ hasText: 'CCL' });
+  await expect(ccl.locator('.responsibility-raci-holder')).toContainText(
+    'Claudia Rincón',
+    { timeout: 20_000 },
+  );
+  const sst = matrix
+    .locator('thead th')
+    .filter({ hasText: 'Responsable SST' });
+  await expect(sst.locator('.responsibility-raci-holder')).toContainText(
+    'Diego Quintero',
+    { timeout: 20_000 },
+  );
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+
+  // Las obligaciones y funciones legales viven en la pestaña Guía.
+  await page.getByRole('tab', { name: 'Guía' }).click();
   await expect(
-    people.getByText('Presidente del COPASST', { exact: false }).first(),
-  ).toBeVisible({ timeout: 20_000 });
-  await expect(
-    people.getByText('Secretario del COPASST', { exact: false }).first(),
+    page.getByText(
+      'Funciones específicas del presidente, el secretario y los miembros del comité',
+      { exact: true },
+    ),
   ).toBeVisible();
   await expect(
-    people.locator('td').filter({ hasText: 'Miembros principales del COPASST' }),
-  ).toHaveCount(1);
-  await expect(
-    people.locator('td').filter({ hasText: 'Miembros suplentes del COPASST' }),
-  ).toHaveCount(1);
-  await expect(page.locator('.alert--error')).toHaveCount(0);
+    page.getByText(
+      'Obligaciones del empleador y responsabilidades de los trabajadores',
+      { exact: true },
+    ),
+  ).toBeVisible();
 });
 
 test('1.1.2 precarga la matriz RACI base y permite agregar procesos propios', async ({

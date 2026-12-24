@@ -36,11 +36,13 @@ y usuario del sistema son excluyentes.
   historial de designaciones, acto firmado, licencia SST y curso de 50 horas. La
   evidencia específica adicional del estándar se abre desde un solo botón en la
   cabecera del responsable (formulario y tabla a pantalla completa).
-- **1.1.2 Responsabilidades en el SG-SST:** matriz RACI del libro base (15
-  procesos × 8 roles) precargada automáticamente; cada empresa ajusta las letras
-  R/A/C/I y agrega procesos propios con **Asignar responsabilidad** al inicio de
-  la matriz. La evidencia específica se abre desde un solo botón superior y las
-  asignaciones por persona o comité quedan en un desplegable.
+- **1.1.2 Responsabilidades en el SG-SST:** una sola matriz RACI del libro base
+  (15 procesos × 8 roles) precargada automáticamente; cada empresa ajusta las
+  letras R/A/C/I y agrega procesos propios con **Asignar responsabilidad** al
+  inicio de la matriz. Los nombres detectados de comités y responsable SST se
+  muestran en las cabeceras de rol. La evidencia específica se abre desde un
+  solo botón superior y las obligaciones y funciones legales viven en la pestaña
+  Guía.
 - **1.1.3 Asignación de recursos** (`resources`): rubros aprobados, ejecutados y
   comprometidos, proyección de EPP desde la matriz por cargo y trabajadores
   activos.
@@ -268,10 +270,10 @@ Ruta en el Consolidado. Ver `docs/SST-RUTA-INICIO.md`.
 Cambios principales:
 
 - 1.1.1: evidencias propias del responsable, sin ejemplo de política genérica.
-- 1.1.2: matriz RACI del libro base (15 procesos × 8 roles) precargada
-  automáticamente, con procesos propios por empresa y responsabilidades por
-  persona o comité en un desplegable; evidencia específica tras un botón
-  superior.
+- 1.1.2: una sola matriz RACI (15 procesos × 8 roles) precargada
+  automáticamente, con procesos propios por empresa, nombres detectados en las
+  cabeceras de rol y las obligaciones legales en Guía; evidencia específica
+  tras un botón superior.
 - 1.1.4: ARL de la empresa con contrato, PDF e historial, más las afiliaciones
   ARL y certificados de los trabajadores tomados de Afiliaciones.
 - 1.1.6/1.1.8: integrantes desde comités, conformación en tabla tipo GTC 45, ficha de elecciones con próxima renovación y matriz de actas mensuales. La ficha y sus reglas están en `docs/SST-COMITES-ELECCIONES.md`.

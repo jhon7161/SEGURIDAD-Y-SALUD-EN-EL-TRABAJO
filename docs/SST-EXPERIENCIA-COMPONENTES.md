@@ -145,7 +145,7 @@ La revisión normativa por estándar y la tabla completa de referencias están e
 | Estándar | Antes | Ahora |
 | --- | --- | --- |
 | 1.1.1 | Evidencia genérica con ejemplo de política | Evidencias propias del responsable: acto, licencia, curso e historial de designaciones con licencia, vigencia, curso y archivos |
-| 1.1.2 | Dos textareas para niveles y responsabilidades | Matriz RACI del libro base (15 procesos × 8 roles, precargada automáticamente) con procesos propios por empresa, botón **Asignar responsabilidad** al inicio, guardado fijo y responsabilidades por persona o comité (autosincronizadas) en un desplegable. El colaborador ve sus responsabilidades en Mi perfil |
+| 1.1.2 | Dos textareas para niveles y responsabilidades | Una sola matriz RACI: 15 procesos base del libro cargados automáticamente + procesos propios por empresa, botón **Asignar responsabilidad** al inicio, guardado fijo y nombres detectados de comités y responsable SST en las cabeceras de rol. Sin bloques repetidos: obligaciones y funciones legales en la pestaña Guía. El colaborador ve sus responsabilidades en Mi perfil |
 | 1.1.4 | Nombre de ARL digitado | ARL de la empresa con contrato, vigencia, PDF e historial, registrada desde Afiliaciones o desde el estándar; además, afiliaciones ARL de los trabajadores con contrato, estado y certificado |
 | 1.1.6 | Integrantes digitados y reuniones en texto | Conformación en tabla tipo GTC 45 (parte, integrante, documento, cargo, rol, tipo y origen) + ficha de conformación, elecciones y próxima renovación + matriz de actas mensuales, participación y capacitación |
 | 1.1.8 | Integrantes digitados y reuniones en texto | Conformación del Comité de Convivencia en tabla tipo GTC 45 + ficha de conformación, elecciones y próxima renovación + matriz de actas, casos, capacitación y compromisos |
@@ -209,14 +209,17 @@ o conservan el buscador de participantes: 1.1.1, 1.1.2, 1.1.3, 1.1.4, 1.1.5,
 Además del ejemplo, las matrices se alimentan de la información que ya existe en
 la aplicación, sin crear listas nuevas:
 
-- **1.1.2** sigue la hoja «Matriz Responsabilidades» del libro base: 15 procesos
-  universales precargados automáticamente (se pueden ajustar sus letras R/A/C/I)
-  y procesos propios por empresa con **Asignar responsabilidad** al inicio de la
-  matriz. Además incorpora automáticamente a los integrantes del COPASST y del
-  Comité de Convivencia, al gerente y al responsable SST con licencia y curso de
-  50 horas en el desplegable **Responsabilidades por persona o comité**. El
-  colaborador consulta sus responsabilidades personales y las generales de todos
-  los trabajadores en **Mi perfil**.
+- **1.1.2** sigue la hoja «Matriz Responsabilidades» del libro base y concentra
+  todo en **una sola matriz**: 15 procesos universales precargados
+  automáticamente (se pueden ajustar sus letras R/A/C/I) y procesos propios por
+  empresa con **Asignar responsabilidad** al inicio. Los integrantes del COPASST
+  y del Comité de Convivencia, el gerente y el responsable SST con licencia y
+  curso de 50 horas se sincronizan automáticamente y sus nombres aparecen en la
+  cabecera de su rol; ya no hay una tabla aparte de personas o comités. Las
+  obligaciones del empleador, las responsabilidades de los trabajadores y las
+  funciones de los comités se consultan en **Guía**. El colaborador consulta sus
+  responsabilidades personales y las generales de todos los trabajadores en
+  **Mi perfil**.
 - **2.6.1** consolida en un tablero la rendición de cuentas: cumplimiento
   PHVA, indicadores, AT/EL, incapacidades, ausentismo, capacitación, EPP,
   presupuesto, política y casos por áreas, con filtros por año y mes. La matriz

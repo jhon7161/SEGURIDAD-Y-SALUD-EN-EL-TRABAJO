@@ -381,10 +381,13 @@
 }
 
 .responsibility-raci-wrap {
-  max-height: 66vh;
-  overflow: auto;
+  overflow-x: auto;
   border: 1px solid var(--line, #e2e8f0);
   border-radius: 12px;
+}
+
+.standard-responsibilities-workspace .responsibility-raci-row {
+  scroll-margin-block: 150px;
 }
 
 .responsibility-raci-table {
@@ -568,13 +571,26 @@
     width: 100%;
   }
 
-  .responsibility-raci-wrap {
-    max-height: 62vh;
-  }
-
   .responsibility-raci-table {
     min-width: 820px;
   }
+}
+
+.responsibility-raci-role {
+  display: block;
+}
+
+.responsibility-raci-holder {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #4f46e5;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
 }
 
 @media (max-width: 640px) {

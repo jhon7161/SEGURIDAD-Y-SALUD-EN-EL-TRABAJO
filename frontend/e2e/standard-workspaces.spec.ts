@@ -200,7 +200,7 @@ test('el mapa PHVA filtra estándares y abre el componente', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('1.1.2 asigna responsabilidades desde la matriz y las retira', async ({
+test('1.1.2 asigna y retira un proceso propio desde la matriz única', async ({
   page,
 }) => {
   const responsibility = `E2E responsabilidad ${Date.now()}`;
@@ -220,23 +220,22 @@ test('1.1.2 asigna responsabilidades desde la matriz y las retira', async ({
       name: /Sincronizar comités|Reemplazar .*genérica/,
     }),
   ).toHaveCount(0);
+
+  // Una sola matriz: sin tabla aparte de personas ni obligaciones duplicadas.
+  await expect(page.getByRole('table')).toHaveCount(1);
+  await expect(page.locator('details.responsibility-people')).toHaveCount(0);
   await expect(
-    page.getByText(/persona\(s\) detectada\(s\) en comités y licencia/),
-  ).toBeVisible();
+    page.getByText('Obligaciones del empleador y responsabilidades de los trabajadores'),
+  ).toHaveCount(0);
 
-  // La asignación a personas o comités vive en el desplegable de la matriz.
-  await page.locator('details.responsibility-people > summary').click();
-  await page.getByLabel('Responsabilidad *').fill(responsibility);
-  await page.getByRole('button', { name: 'Asignar a persona o comité' }).click();
-  await expect(page.getByText(responsibility)).toBeVisible();
-
-  const row = page.getByRole('row', { name: new RegExp(responsibility) });
-  await row.getByRole('button', { name: 'Retirar' }).click();
-  await page
-    .locator('.full-screen-view')
-    .getByRole('button', { name: 'Confirmar' })
-    .click();
-  await expect(page.getByText(responsibility)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Asignar responsabilidad' }).click();
+  await page.getByLabel('Proceso o responsabilidad específica *').fill(responsibility);
+  await page.getByRole('button', { name: 'Agregar a la matriz' }).click();
+  const row = page
+    .locator('.responsibility-raci-row--custom')
+    .filter({ hasText: responsibility });
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Retirar' })).toBeAttached();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

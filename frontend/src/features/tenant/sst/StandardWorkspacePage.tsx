@@ -41,6 +41,7 @@ import {
 import { workspaceStatusClass } from './useStandardRecordForm';
 import { StandardDirtyContext } from './StandardDirtyContext';
 import { StandardLegalCard, StandardRecordStatus } from './StandardRecordStatus';
+import { Standard112LegalSections } from './Standard112LegalSections';
 import { PLANNING_CODES } from './planning';
 
 const PLANNING_CODE_SET = new Set<string>(PLANNING_CODES);
@@ -339,6 +340,7 @@ function OverviewTab({
           {formatDate(latestAudit.due_date)}.
         </Alert>
       )}
+      {standard.code === '1.1.2' && <Standard112LegalSections />}
       <StandardLegalCard workspace={workspace} />
     </div>
   );
