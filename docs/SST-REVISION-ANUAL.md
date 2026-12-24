@@ -12,7 +12,7 @@ Abrir SG-SST → Normas y prevención en `/app/sst?seccion=revision&year=2027`. 
 
 ## Despliegue
 
-Aplicar primero en una copia de pruebas las migraciones del repositorio, en orden, incluidas 20261223000100_sst_ecosystem.sql, 20261224000100_sst_peligros.sql y 20261224000200_sst_revision_anual.sql. Desplegar la API antes del frontend. La migración de revisión se aplica una sola vez. Antes de producción validar políticas RLS reales, accesos por sede, cierre simultáneo, conservación de registros y restauración desde copia de seguridad. No borrar la tabla de revisiones para revertir el frontend.
+Aplicar primero en una copia de pruebas las migraciones del repositorio, en orden, incluidas 20261223000100_sst_ecosystem.sql, 20261224000100_sst_peligros.sql y 20261224164301_sst_revision_anual.sql. Desplegar la API antes del frontend. Antes de aplicar la migración de revisión, comprobar si la versión `20261224164301` ya figura en el historial de Supabase. Si existe, omitirla. Antes de producción validar políticas RLS reales, accesos por sede, cierre simultáneo, conservación de registros y restauración desde copia de seguridad. No borrar la tabla de revisiones para revertir el frontend.
 
 ## Comprobaciones
 

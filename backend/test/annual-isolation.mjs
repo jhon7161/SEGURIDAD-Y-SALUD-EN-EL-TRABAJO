@@ -21,7 +21,7 @@ grant select,update,delete on sst.cycles to app_backend;
 grant select on sst.hazard_catalog to app_backend;`);
 await db.exec(
   readFileSync(
-    'supabase/migrations/20261224000200_sst_revision_anual.sql',
+    'supabase/migrations/20261224164301_sst_revision_anual.sql',
     'utf8',
   ),
 );
