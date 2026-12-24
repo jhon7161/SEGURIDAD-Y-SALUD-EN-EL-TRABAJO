@@ -5399,6 +5399,15 @@ export interface SstEcosystemFlow {
 }
 
 export interface SstEcosystemStandardDetail {
+  operation?: { label: string; href: string; permission?: string } | null;
+  reviews?: Array<{
+    kind: 'legal' | 'threat' | 'residual';
+    label: string;
+    total: number;
+    pending: number;
+    overdue: number;
+    link: string;
+  }>;
   year: number;
   item: SstEcosystemItem;
   guide: Record<string, unknown> | null;
@@ -6753,6 +6762,12 @@ export interface PesvOverviewResponse {
   upcoming_maintenance: PesvMaintenance[];
 }
 
+// Invalidar una fuente operativa también refresca sus cifras en el ciclo y en las fichas.
+const ecosystemSources = [
+  'SstEcosystem', 'SstSelfAssessment', 'StandardWorkspace',
+  'SstManagement', 'RiskMatrix', 'EppDeliveries',
+] as const;
+
 export const tenantApi = createApi({
   reducerPath: 'tenantApi',
   baseQuery: fetchBaseQuery({
@@ -7296,7 +7311,7 @@ export const tenantApi = createApi({
         url: '/v1/tenant/sst/ecosystem/overview',
         params: args ?? {},
       }),
-      providesTags: ['SstEcosystem'],
+      providesTags: ecosystemSources,
     }),
     listSstEcosystemStandards: builder.query<
       SstEcosystemStandardsResponse,
@@ -7306,7 +7321,7 @@ export const tenantApi = createApi({
         url: '/v1/tenant/sst/ecosystem/standards',
         params: args ?? {},
       }),
-      providesTags: ['SstEcosystem'],
+      providesTags: ecosystemSources,
     }),
     getSstEcosystemStandard: builder.query<
       SstEcosystemStandardDetail,
@@ -7316,7 +7331,7 @@ export const tenantApi = createApi({
         url: `/v1/tenant/sst/ecosystem/standards/${code}`,
         params: year ? { year } : undefined,
       }),
-      providesTags: ['SstEcosystem', 'StandardWorkspace'],
+      providesTags: ecosystemSources,
     }),
     saveSstEcosystemDesign: builder.mutation<
       SstEcosystemOverview,

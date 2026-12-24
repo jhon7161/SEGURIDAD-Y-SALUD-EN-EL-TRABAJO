@@ -307,14 +307,20 @@ export async function loadAutoEvidence(
         (
           SELECT count(*) FROM sst.standard_evidence e
            WHERE e.tenant_id = $1 AND e.standard_code = '1.1.2' AND e.deleted_at IS NULL
+             AND COALESCE(e.year, EXTRACT(YEAR FROM COALESCE(e.signed_date, (e.created_at AT TIME ZONE 'America/Bogota')::date))::int) = $2
+             AND (e.expires_at IS NULL OR e.expires_at >= (now() AT TIME ZONE 'America/Bogota')::date)
         )::int AS evidence_1_1_2,
         (
           SELECT count(*) FROM sst.standard_evidence e
            WHERE e.tenant_id = $1 AND e.standard_code = '2.1.1' AND e.deleted_at IS NULL
+             AND COALESCE(e.year, EXTRACT(YEAR FROM COALESCE(e.signed_date, (e.created_at AT TIME ZONE 'America/Bogota')::date))::int) = $2
+             AND (e.expires_at IS NULL OR e.expires_at >= (now() AT TIME ZONE 'America/Bogota')::date)
         )::int AS evidence_2_1_1,
         (
           SELECT count(*) FROM sst.standard_evidence e
            WHERE e.tenant_id = $1 AND e.standard_code = '3.1.5' AND e.deleted_at IS NULL
+             AND COALESCE(e.year, EXTRACT(YEAR FROM COALESCE(e.signed_date, (e.created_at AT TIME ZONE 'America/Bogota')::date))::int) = $2
+             AND (e.expires_at IS NULL OR e.expires_at >= (now() AT TIME ZONE 'America/Bogota')::date)
         )::int AS evidence_3_1_5,
         (
           SELECT count(*) FROM sst.high_risk_workers w
@@ -402,19 +408,23 @@ export async function loadAutoEvidence(
             )::int AS completed,
             count(r.id) FILTER (
               WHERE r.status IN ('completed', 'verified')
-                AND r.evidence_path IS NOT NULL
+                AND NULLIF(btrim(r.evidence_path), '') IS NOT NULL
             )::int AS evidenced
        FROM sst.standards_catalog sc
        LEFT JOIN sst.management_records r
          ON r.tenant_id = $1
         AND r.deleted_at IS NULL
         AND r.status <> 'cancelled'
+        AND COALESCE(
+              CASE WHEN (r.metadata->>'year') ~ '^[0-9]{4}$' THEN (r.metadata->>'year')::int END,
+              EXTRACT(YEAR FROM COALESCE(r.due_date, r.start_date, (r.created_at AT TIME ZONE 'America/Bogota')::date))::int
+            ) = $2
         AND sc.code = ANY(r.standard_codes)
       WHERE sc.deleted_at IS NULL
         AND sc.auto_rule LIKE 'management_record:%'
       GROUP BY sc.code
       ORDER BY sc.code`,
-    [tenantId],
+    [tenantId, year],
   );
 
   for (const item of management.rows) {
@@ -429,8 +439,8 @@ export async function loadAutoEvidence(
         item.total === 0
           ? 'Sin registros en Planes y mejora para este estándar. Crea el plan, programa o soporte correspondiente.'
           : item.evidenced > 0
-            ? `${item.completed} registro(s) completado(s) y ${item.evidenced} con evidencia firmada.`
-            : `${item.total} registro(s) en gestión, pero falta completarlos o cargar la evidencia firmada.`,
+            ? `${item.completed} registro(s) completado(s) en Planes y mejora y ${item.evidenced} con soporte registrado.`
+            : `${item.total} registro(s) en Planes y mejora. Falta completar el registro o adjuntar el soporte.`,
       metrics: {
         total: item.total,
         completed: item.completed,
@@ -445,32 +455,26 @@ export async function loadAutoEvidence(
     controls: number;
     covered_risks: number;
   }>(
-    `WITH active_risks AS (
-       SELECT id FROM sst.risk_assessments
-        WHERE tenant_id = $1
-          AND deleted_at IS NULL
-          AND status IN ('activo', 'revisado')
-     ),
-     covered AS (
-       SELECT DISTINCT c.risk_assessment_id
-         FROM sst.risk_controls c
-         JOIN active_risks r ON r.id = c.risk_assessment_id
-        WHERE c.tenant_id = $1
-          AND c.status IN ('en_ejecucion', 'verificado', 'cerrado')
+    `WITH yearly AS (
+       SELECT id, status FROM sst.risk_assessments
+        WHERE tenant_id = $1 AND deleted_at IS NULL
+          AND evaluation_date >= make_date($2,1,1) AND evaluation_date < make_date($2+1,1,1)
+     ), active_risks AS (
+       SELECT id FROM yearly WHERE status IN ('activo','revisado')
+     ), controls AS (
+       SELECT c.risk_assessment_id, c.status, c.verified_at
+         FROM sst.risk_controls c JOIN active_risks r ON r.id = c.risk_assessment_id
+        WHERE c.tenant_id = $1 AND c.status IN ('en_ejecucion','verificado','cerrado')
+          AND c.created_at < (make_date($2+1,1,1)::timestamp AT TIME ZONE 'America/Bogota')
      )
-     SELECT
-       (SELECT count(*) FROM active_risks)::int AS active_risks,
-       (
-         SELECT count(*) FROM sst.risk_assessments
-          WHERE tenant_id = $1 AND deleted_at IS NULL
-       )::int AS total_risks,
-       (
-         SELECT count(*) FROM sst.risk_controls
-          WHERE tenant_id = $1
-            AND status IN ('en_ejecucion', 'verificado', 'cerrado')
-       )::int AS controls,
-       (SELECT count(*) FROM covered)::int AS covered_risks`,
-    [tenantId],
+     SELECT (SELECT count(*) FROM active_risks)::int AS active_risks,
+            (SELECT count(*) FROM yearly)::int AS total_risks,
+            (SELECT count(*) FROM controls)::int AS controls,
+            (SELECT count(DISTINCT risk_assessment_id) FROM controls
+              WHERE status IN ('verificado','cerrado')
+                AND verified_at >= (make_date($2,1,1)::timestamp AT TIME ZONE 'America/Bogota')
+                AND verified_at < (make_date($2+1,1,1)::timestamp AT TIME ZONE 'America/Bogota'))::int AS covered_risks`,
+    [tenantId, year],
   );
   const riskRow = risk.rows[0] ?? {
     active_risks: 0,
@@ -488,7 +492,7 @@ export async function loadAutoEvidence(
           : 'non_compliant',
     summary:
       riskRow.active_risks > 0
-        ? `${riskRow.active_risks} peligro(s) valorados con la metodología GTC 45 y la matriz de riesgo activa.`
+        ? `${riskRow.active_risks} peligro(s) con valoración activa o revisada en ${year}.`
         : riskRow.total_risks > 0
           ? 'Hay borradores de valoración, pero ningún peligro activo o revisado.'
           : 'No hay peligros valorados. Crea la matriz GTC 45.',
@@ -509,8 +513,8 @@ export async function loadAutoEvidence(
       riskRow.active_risks === 0
         ? 'No hay peligros activos para implementar controles.'
         : riskRow.covered_risks >= riskRow.active_risks
-          ? `Los ${riskRow.active_risks} peligros activos tienen al menos un control en ejecución o verificado.`
-          : `${riskRow.covered_risks} de ${riskRow.active_risks} peligros activos tienen controles en ejecución o verificados.`,
+          ? `Los ${riskRow.active_risks} peligros activos tienen al menos un control con verificación fechada en ${year}.`
+          : `${riskRow.covered_risks} de ${riskRow.active_risks} peligros activos tienen controles verificados en ${year}.`,
     metrics: {
       active_risks: riskRow.active_risks,
       controls: riskRow.controls,
@@ -524,8 +528,10 @@ export async function loadAutoEvidence(
               WHERE status = 'completada' AND checklist_completed
             )::int AS completed
        FROM sst.epp_deliveries
-      WHERE tenant_id = $1`,
-    [tenantId],
+      WHERE tenant_id = $1
+        AND delivered_at >= (make_date($2,1,1)::timestamp AT TIME ZONE 'America/Bogota')
+        AND delivered_at < (make_date($2+1,1,1)::timestamp AT TIME ZONE 'America/Bogota')`,
+    [tenantId, year],
   );
   const eppRow = epp.rows[0] ?? { total: 0, completed: 0 };
   results.set('epp_delivery', {
@@ -537,7 +543,7 @@ export async function loadAutoEvidence(
           : 'non_compliant',
     summary:
       eppRow.completed > 0
-        ? `${eppRow.completed} entrega(s) de EPP completadas con checklist y verificación.`
+        ? `${eppRow.completed} entrega(s) de EPP completadas con lista de comprobación diligenciada.`
         : eppRow.total > 0
           ? 'Hay entregas de EPP sin completar el checklist o la verificación.'
           : 'No hay entregas de EPP registradas.',
