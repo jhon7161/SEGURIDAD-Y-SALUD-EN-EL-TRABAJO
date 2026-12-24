@@ -1300,6 +1300,31 @@
   margin: 0;
 }
 
+.legal-catalog__requirements {
+  font-size: 10.5px;
+}
+
+.legal-catalog__requirements > summary {
+  width: fit-content;
+  color: var(--brand-strong, #0047ab);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.legal-catalog__requirements ul {
+  display: grid;
+  gap: 3px;
+  margin: 4px 0 0;
+  padding-left: 16px;
+  color: var(--muted, #64748b);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.legal-catalog__requirements strong {
+  color: var(--text, #0f172a);
+}
+
 @media (max-width: 1080px) {
   .standard-matrix-split {
     grid-template-columns: minmax(0, 1fr);

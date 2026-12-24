@@ -301,10 +301,21 @@ test('la matriz legal organiza el normograma al lado y agrega normas base', asyn
     page.getByRole('link', { name: 'Fuente oficial' }).first(),
   ).toBeVisible();
 
+  // Cada norma aparece una sola vez en el normograma (sin repetir por artículo).
+  const normTitles = await page
+    .locator('.legal-catalog__item-title strong')
+    .allTextContents();
+  expect(normTitles).toContain('Decreto 1072 de 2015');
+  expect(new Set(normTitles).size).toBe(normTitles.length);
+
   await page.getByRole('button', { name: /Agregar normas base/ }).click();
   const normInputs = page.locator('input[aria-label="Norma"]');
   await expect(normInputs.first()).toHaveValue('Decreto 1072 de 2015');
   expect(await normInputs.count()).toBeGreaterThanOrEqual(17);
+  const matrixNorms = await normInputs.evaluateAll((fields) =>
+    fields.map((field) => (field as HTMLInputElement).value),
+  );
+  expect(new Set(matrixNorms).size).toBe(matrixNorms.length);
   await expect(
     page.getByRole('columnheader', { name: /Requisito aplicable/ }),
   ).toBeVisible();

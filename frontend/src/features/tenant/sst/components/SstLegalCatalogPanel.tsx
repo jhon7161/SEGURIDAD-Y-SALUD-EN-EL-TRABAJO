@@ -4,7 +4,7 @@ import { Alert } from '../../../../components/Alert';
 import { newMatrixRowId } from '../matrices/matrixUtils';
 import {
   SST_LEGAL_ALERTS,
-  SST_LEGAL_CATALOG,
+  SST_LEGAL_CATALOG_NORMS,
   SST_LEGAL_CATALOG_REVIEWED_AT,
   SST_LEGAL_CATEGORIES,
   SST_LEGAL_CATEGORY_LABELS,
@@ -15,6 +15,7 @@ import {
   sstLegalNewsUrl,
   type SstLegalAlertSeverity,
   type SstLegalCatalogItem,
+  type SstLegalCatalogNorm,
   type SstLegalCategory,
   type SstLegalStatus,
 } from '../sstLegalCatalog';
@@ -116,22 +117,25 @@ export function SstLegalCatalogPanel({
     [rows],
   );
 
-  function isAdded(item: SstLegalCatalogItem): boolean {
-    return (
-      existingIds.has(item.id) || existingKeys.has(catalogItemKey(item))
+  function isAdded(item: SstLegalCatalogNorm): boolean {
+    if (existingIds.has(item.id) || existingKeys.has(catalogItemKey(item))) {
+      return true;
+    }
+    return (item.requirements ?? []).some((requirement) =>
+      existingKeys.has(rowKey(item.norm, requirement.article)),
     );
   }
 
   const addedCount = useMemo(
-    () => SST_LEGAL_CATALOG.filter((item) => isAdded(item)).length,
-    // `isAdded` depends on the two memoized sets.
+    () => SST_LEGAL_CATALOG_NORMS.filter((item) => isAdded(item)).length,
+    // `isAdded` depende de los dos conjuntos memoizados.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [existingIds, existingKeys],
   );
 
   const filtered = useMemo(() => {
     const normalizedQuery = normalize(query);
-    return SST_LEGAL_CATALOG.filter((item) => {
+    return SST_LEGAL_CATALOG_NORMS.filter((item) => {
       if (category !== 'all' && item.category !== category) return false;
       if (onlyPending && isAdded(item)) return false;
       if (!normalizedQuery) return true;
@@ -144,6 +148,9 @@ export function SstLegalCatalogPanel({
           item.responsible,
           item.sourceLabel,
           item.tags?.join(' ') ?? '',
+          ...(item.requirements?.map(
+            (requirement) => `${requirement.article} ${requirement.requirement}`,
+          ) ?? []),
         ].join(' '),
       ).includes(normalizedQuery);
     });
@@ -161,13 +168,15 @@ export function SstLegalCatalogPanel({
   );
 
   const selectedItems = useMemo(
-    () => SST_LEGAL_CATALOG.filter((item) => selected.has(item.id)),
+    () => SST_LEGAL_CATALOG_NORMS.filter((item) => selected.has(item.id)),
     [selected],
   );
 
   const pendingBase = useMemo(
     () =>
-      SST_LEGAL_CATALOG.filter((item) => item.base && !isAdded(item)),
+      SST_LEGAL_CATALOG_NORMS.filter(
+        (item) => item.base && !isAdded(item),
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [existingIds, existingKeys],
   );
@@ -220,11 +229,17 @@ export function SstLegalCatalogPanel({
     let skipped = 0;
     for (const item of items) {
       const key = catalogItemKey(item);
-      if (
+      const requirements =
+        'requirements' in item
+          ? ((item as SstLegalCatalogNorm).requirements ?? [])
+          : [];
+      const alreadyInMatrix =
         existingIds.has(item.id) ||
         existingKeys.has(key) ||
-        batchKeys.has(key)
-      ) {
+        requirements.some((requirement) =>
+          existingKeys.has(rowKey(item.norm, requirement.article)),
+        );
+      if (alreadyInMatrix || batchKeys.has(key)) {
         skipped += 1;
         continue;
       }
@@ -257,7 +272,7 @@ export function SstLegalCatalogPanel({
   }
 
   function addBase() {
-    addRows(SST_LEGAL_CATALOG.filter((item) => item.base));
+    addRows(SST_LEGAL_CATALOG_NORMS.filter((item) => item.base));
   }
 
   return (
@@ -274,7 +289,7 @@ export function SstLegalCatalogPanel({
         </div>
         <div className="legal-catalog__meta">
           <span className="badge badge--active">
-            {SST_LEGAL_CATALOG.length} normas
+            {SST_LEGAL_CATALOG_NORMS.length} normas
           </span>
           <span className="badge">
             Verificado {formatSstLegalDate(SST_LEGAL_CATALOG_REVIEWED_AT)}
@@ -421,7 +436,7 @@ export function SstLegalCatalogPanel({
           </button>
         )}
         <span className="table-secondary">
-          {SST_LEGAL_CATALOG.length - addedCount} pendientes de agregar
+          {SST_LEGAL_CATALOG_NORMS.length - addedCount} pendientes de agregar
         </span>
       </div>
 
@@ -475,6 +490,11 @@ export function SstLegalCatalogPanel({
                       {item.base && (
                         <span className="badge badge--system">Base</span>
                       )}
+                      {item.requirementCount > 1 && (
+                        <span className="badge badge--none">
+                          {item.requirementCount} requisitos
+                        </span>
+                      )}
                       {added && (
                         <span className="badge badge--active">
                           En la matriz
@@ -482,6 +502,22 @@ export function SstLegalCatalogPanel({
                       )}
                     </div>
                     <p>{item.requirement}</p>
+                    {item.requirements && item.requirements.length > 1 && (
+                      <details className="legal-catalog__requirements">
+                        <summary>
+                          Ver {item.requirements.length} requisitos de esta
+                          norma
+                        </summary>
+                        <ul>
+                          {item.requirements.map((requirement) => (
+                            <li key={requirement.article}>
+                              <strong>{requirement.article}:</strong>{' '}
+                              {requirement.requirement}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
                     <div className="legal-catalog__item-facts">
                       <span>
                         <strong>Aplica a:</strong> {item.appliesTo}

@@ -41,6 +41,12 @@ export interface SstLegalCatalogItem {
   tags?: string[];
 }
 
+/** Una norma del catálogo con todos sus requisitos agrupados. */
+export interface SstLegalCatalogNorm extends SstLegalCatalogItem {
+  requirementCount: number;
+  requirements?: Array<{ article: string; requirement: string }>;
+}
+
 export type SstLegalAlertSeverity = 'critical' | 'warning' | 'info';
 
 export interface SstLegalAlert {
@@ -2602,3 +2608,45 @@ export const SST_LEGAL_ALERTS: SstLegalAlert[] = [
       'Revisa licencias, certificados RETIE, permisos de trabajo y mantenimiento eléctrico.',
   },
 ];
+
+/**
+ * Agrupa el catálogo por norma: una sola entrada por norma, con todos sus
+ * artículos/requisitos disponibles sin repetir la norma en la lista.
+ */
+export function groupSstLegalCatalogByNorm(
+  items: SstLegalCatalogItem[] = SST_LEGAL_CATALOG,
+): SstLegalCatalogNorm[] {
+  const groups = new Map<string, SstLegalCatalogItem[]>();
+  for (const item of items) {
+    const key = item.norm.trim().toLocaleLowerCase('es');
+    const current = groups.get(key);
+    if (current) current.push(item);
+    else groups.set(key, [item]);
+  }
+  return Array.from(groups.values()).map((group) => {
+    if (group.length === 1) {
+      return { ...group[0], requirementCount: 1 };
+    }
+    const primary = group.find((item) => item.base) ?? group[0];
+    const uniqueArticles = Array.from(
+      new Set(group.map((item) => item.article)),
+    );
+    return {
+      ...primary,
+      article:
+        uniqueArticles.length > 1
+          ? `${primary.article} · ${group.length} requisitos`
+          : primary.article,
+      base: group.some((item) => item.base),
+      tags: Array.from(new Set(group.flatMap((item) => item.tags ?? []))),
+      requirementCount: group.length,
+      requirements: group.map((item) => ({
+        article: item.article,
+        requirement: item.requirement,
+      })),
+    };
+  });
+}
+
+export const SST_LEGAL_CATALOG_NORMS: SstLegalCatalogNorm[] =
+  groupSstLegalCatalogByNorm();

@@ -24,7 +24,7 @@ import {
 import { SST_DOMAINS } from '../src/features/tenant/sst/sstDomains';
 import {
   SST_LEGAL_ALERTS,
-  SST_LEGAL_CATALOG,
+  SST_LEGAL_CATALOG_NORMS,
   SST_LEGAL_CATALOG_REVIEWED_AT,
   SST_LEGAL_CATEGORIES,
   SST_LEGAL_CATEGORY_LABELS,
@@ -121,7 +121,7 @@ const payload = {
       categoryLabels: SST_LEGAL_CATEGORY_LABELS,
       statusLabels: SST_LEGAL_STATUS_LABELS,
       sources: SST_LEGAL_SOURCES,
-      catalog: SST_LEGAL_CATALOG,
+      catalog: SST_LEGAL_CATALOG_NORMS,
       alerts: SST_LEGAL_ALERTS,
       glossaryGroups: SST_LEGAL_GLOSSARY_GROUPS,
       glossaryGroupLabels: SST_LEGAL_GLOSSARY_GROUP_LABELS,

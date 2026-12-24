@@ -3,7 +3,7 @@
   "schemaVersion": "1.0.0",
   "title": "VAMOSTIO · inventario completo de la aplicación legible por máquina",
   "language": "es-CO",
-  "generatedAt": "2026-12-24T20:28:22.564Z",
+  "generatedAt": "2026-12-24T20:40:12.913Z",
   "generator": "frontend/scripts/export-app-machine.mjs",
   "generatorDataScript": "frontend/scripts/export-app-machine.data.ts",
   "notice": "Archivo generado automáticamente desde el código y las migraciones. No contiene secretos ni datos reales de empresas. No editar a mano: ejecutar `npm run export:app-machine` en frontend.",
@@ -49,7 +49,7 @@
     "indicators": 44,
     "officialIndicators": 6,
     "complementaryResultIndicators": 9,
-    "legalCatalog": 89,
+    "legalCatalog": 67,
     "legalAlerts": 15,
     "glossary": 37,
     "legalObligations": 21,
@@ -44494,7 +44494,7 @@
           "id": "decreto-1072-2015",
           "norm": "Decreto 1072 de 2015",
           "year": 2015,
-          "article": "Libro 2, Parte 2, Título 4, Capítulo 6",
+          "article": "Libro 2, Parte 2, Título 4, Capítulo 6 · 23 requisitos",
           "requirement": "Implementar y mantener el SG-SST con política, plan anual, evaluación inicial, auditoría y mejora continua.",
           "appliesTo": "Toda la empresa",
           "responsible": "Gerencia y Responsable SST",
@@ -44509,45 +44509,12 @@
             "SG-SST",
             "PHVA",
             "plan anual",
-            "política"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-1",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículo 2.2.4.6.1",
-          "requirement": "Aplicar el SG-SST a todos los empleadores públicos y privados, contratantes, organizaciones de economía solidaria, sector cooperativo y empresas de servicios temporales, con cobertura de trabajadores dependientes, contratistas, cooperados y en misión.",
-          "appliesTo": "Empleadores públicos y privados, contratantes, economía solidaria, sector cooperativo y empresas de servicios temporales.",
-          "responsible": "Gerencia, Talento Humano y Responsable SST",
-          "evidence": "Alcance del SG-SST y matriz de cobertura de la población trabajadora.",
-          "category": "marco",
-          "status": "vigente",
-          "base": true,
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
+            "política",
             "campo de aplicación",
             "contratistas",
             "cooperados",
             "trabajadores en misión",
-            "servicios temporales"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-2",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículo 2.2.4.6.2",
-          "requirement": "Aplicar las definiciones oficiales del SG-SST para acciones, ciclo PHVA, peligros, riesgos, salud, vigilancia epidemiológica, matriz legal, indicadores y demás conceptos del Capítulo 6.",
-          "appliesTo": "Toda la empresa y sus contratistas",
-          "responsible": "Responsable SST y alta dirección",
-          "evidence": "Glosario oficial adoptado y divulgado en la documentación del SG-SST.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
+            "servicios temporales",
             "definiciones",
             "glosario",
             "acción correctiva",
@@ -44555,421 +44522,168 @@
             "amenaza",
             "autorreporte",
             "matriz legal",
-            "vigilancia epidemiológica"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-4",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículo 2.2.4.6.4",
-          "requirement": "Implementar el SG-SST como proceso lógico y por etapas basado en PHVA, con política, organización, planificación, aplicación, evaluación, auditoría y acciones de mejora; liderado por el empleador o contratante con participación de trabajadores y contratistas.",
-          "appliesTo": "Empleadores, contratantes, trabajadores y contratistas",
-          "responsible": "Alta dirección, empleador y Responsable SST",
-          "evidence": "Política, responsabilidades, plan anual, ejecución, evaluación, auditoría y plan de mejora.",
-          "category": "marco",
-          "status": "vigente",
-          "base": true,
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
-            "SG-SST",
-            "PHVA",
+            "vigilancia epidemiológica",
             "liderazgo",
             "participación",
             "mejora continua",
-            "tamaño de empresa"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-5-6-6",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículos 2.2.4.6.5 y 2.2.4.6.6",
-          "requirement": "Establecer por escrito una política de SST propia de la empresa, fechada y firmada por el representante legal, con alcance a todos los centros de trabajo, trabajadores, contratistas y subcontratistas; comunicada al COPASST o Vigía y revisada mínimo anualmente.",
-          "appliesTo": "Todos los centros de trabajo, trabajadores, contratistas y subcontratistas.",
-          "responsible": "Empleador, alta dirección y Responsable SST",
-          "evidence": "Política firmada y fechada, acuse de comunicación al COPASST o Vigía, evidencia de difusión y revisión anual.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
+            "tamaño de empresa",
             "política SST",
             "representante legal",
             "difusión",
             "revisión anual",
-            "COPASST"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-7",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículo 2.2.4.6.7",
-          "requirement": "Incluir en la política de SST como mínimo los objetivos de identificar peligros, evaluar y valorar riesgos y establecer controles; proteger la salud mediante la mejora continua del SG-SST; y cumplir la normatividad laboral vigente.",
-          "appliesTo": "Toda la empresa",
-          "responsible": "Alta dirección y Responsable SST",
-          "evidence": "Política con los tres objetivos mínimos y objetivos documentados en el estándar 2.2.1.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
+            "COPASST",
             "objetivos",
-            "política SST",
-            "mejora continua",
-            "cumplimiento legal"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-8",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículo 2.2.4.6.8",
-          "requirement": "Cumplir las obligaciones del empleador: firmar y divulgar la política, asignar y comunicar responsabilidades, exigir rendición de cuentas anual, definir recursos, cumplir la normatividad, gestionar peligros y riesgos, aprobar el plan anual, prevenir y promocionar la salud, garantizar la participación y capacitación y dirigir el SG-SST.",
-          "appliesTo": "Empleador o contratante",
-          "responsible": "Alta dirección, empleador y Responsable SST",
-          "evidence": "Política, matriz de responsabilidades, rendición de cuentas, presupuesto, plan anual, matriz legal y acciones de mejora.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
+            "cumplimiento legal",
             "obligaciones del empleador",
             "rendición de cuentas",
             "recursos",
-            "plan anual",
-            "participación"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-9",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículo 2.2.4.6.9",
-          "requirement": "La ARL debe capacitar al COPASST o Vigía en SG-SST y prestar asesoría y asistencia técnica a la empresa y sus trabajadores para la implementación del sistema.",
-          "appliesTo": "Administradoras de Riesgos Laborales y empresas afiliadas",
-          "responsible": "ARL y Responsable SST",
-          "evidence": "Registro de capacitación al COPASST o Vigía y soportes de asesoría y asistencia técnica de la ARL.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
             "ARL",
             "capacitación",
             "asesoría técnica",
-            "COPASST"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-10",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículo 2.2.4.6.10",
-          "requirement": "Exigir a los trabajadores cuidado integral de su salud, suministro de información veraz, cumplimiento de normas e instrucciones, reporte de peligros y riesgos, participación en capacitación y contribución a los objetivos del SG-SST.",
-          "appliesTo": "Todos los trabajadores",
-          "responsible": "Trabajadores, jefes inmediatos y Responsable SST",
-          "evidence": "Política divulgada, inducción, autorreportes y registros de participación.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
             "responsabilidades de los trabajadores",
-            "autorreporte",
-            "capacitación"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-11",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículo 2.2.4.6.11",
-          "requirement": "Desarrollar un programa documentado de capacitación que proporcione conocimiento para identificar los peligros y controlar los riesgos relacionados con el trabajo, impartido por personal idóneo y extensivo a todos los niveles y poblaciones (dependientes, contratistas, cooperados y trabajadores en misión); revisado mínimo una vez al año con el COPASST o Vigía y la alta dirección. Incluye inducción previa al inicio de labores sobre identificación y control de peligros y riesgos y prevención de AT/EL.",
-          "appliesTo": "Trabajadores dependientes, contratistas, cooperados, trabajadores en misión y demás niveles de la organización.",
-          "responsible": "Talento Humano, Responsable SST y alta dirección",
-          "evidence": "Programa anual basado en la identificación de peligros y valoración de riesgos, listas de asistencia, evaluación de aprendizaje, certificados y acta de revisión anual con COPASST o Vigía.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
-            "capacitación",
             "inducción",
             "identificación de peligros",
             "valoración de riesgos",
             "controles",
-            "cooperados",
-            "trabajadores en misión",
-            "revisión anual"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-12-6-13",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículos 2.2.4.6.12 y 2.2.4.6.13",
-          "requirement": "Mantener disponibles y actualizados los documentos del SG-SST y conservar de forma controlada los registros y soportes; los perfiles epidemiológicos, EMO, mediciones ambientales, capacitación y entrega de EPP se conservan mínimo 20 años desde el cese de la relación laboral.",
-          "appliesTo": "Toda la empresa",
-          "responsible": "Responsable SST, Talento Humano y médico ocupacional",
-          "evidence": "Inventario documental, matriz de retención, archivo electrónico o físico y cadena de custodia.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
             "documentación",
             "retención documental",
             "20 años",
             "custodia",
-            "historias clínicas"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-14",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículo 2.2.4.6.14",
-          "requirement": "Establecer mecanismos eficaces para recibir, documentar y responder comunicaciones internas y externas de SST; dar a conocer el SG-SST a trabajadores y contratistas; y recolectar inquietudes, ideas y aportes.",
-          "appliesTo": "Trabajadores, contratistas y partes interesadas",
-          "responsible": "Responsable SST, Talento Humano y alta dirección",
-          "evidence": "Canales de comunicación, registro de solicitudes, respuestas y autorreportes.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
+            "historias clínicas",
             "comunicación",
-            "autorreporte",
             "canales",
-            "participación"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-15",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículo 2.2.4.6.15",
-          "requirement": "Aplicar una metodología sistemática de identificación de peligros y evaluación y valoración de riesgos en todos los procesos, actividades rutinarias y no rutinarias, centros de trabajo y trabajadores; actualizarla anualmente y ante AT mortal, evento catastrófico o cambios; priorizar cancerígenos y comunicar resultados al COPASST.",
-          "appliesTo": "Todos los procesos, centros de trabajo, trabajadores y contratistas.",
-          "responsible": "Gerencia, Responsable SST y COPASST",
-          "evidence": "Matriz GTC 45, acta de participación, mediciones ambientales y registro de actualizaciones.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
-            "identificación de peligros",
             "valoración del riesgo",
             "cancerígenos",
             "actualización anual",
-            "COPASST"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-16",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículo 2.2.4.6.16",
-          "requirement": "Realizar y documentar la evaluación inicial del SG-SST con los aspectos de normatividad, peligros y riesgos, amenazas, efectividad de controles, capacitación, programas de vigilancia epidemiológica, perfil sociodemográfico y condiciones de salud e indicadores del año anterior; analizar la accidentalidad y enfermedad de los dos últimos años.",
-          "appliesTo": "Toda la empresa",
-          "responsible": "Responsable SST y alta dirección",
-          "evidence": "Evaluación inicial documentada, línea base de accidentalidad y enfermedad de dos años y plan de acción.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
             "evaluación inicial",
             "línea base",
             "accidentalidad",
             "enfermedad laboral",
-            "planificación"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-17-6-18",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículos 2.2.4.6.17 y 2.2.4.6.18",
-          "requirement": "Planificar el SG-SST con base en la evaluación inicial, definiendo prioridades, objetivos medibles y cuantificables, plan anual firmado con metas, actividades, responsables, cronograma y recursos, e indicadores de seguimiento.",
-          "appliesTo": "Toda la empresa",
-          "responsible": "Alta dirección, Responsable SST y jefes de área",
-          "evidence": "Plan Anual de Trabajo firmado, objetivos documentados, cronograma y presupuesto.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
             "planificación",
-            "objetivos",
-            "plan anual",
-            "recursos"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-19-6-22",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículos 2.2.4.6.19 a 2.2.4.6.22",
-          "requirement": "Definir indicadores de estructura, proceso y resultado con ficha técnica de definición, interpretación, límite, método, fuente, periodicidad y personas que deben conocer el resultado; hacer seguimiento y evaluar el desempeño del SG-SST.",
-          "appliesTo": "Toda la empresa",
-          "responsible": "Responsable SST y alta dirección",
-          "evidence": "Fichas técnicas de indicadores, reportes periódicos y análisis de resultados.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
             "indicadores",
             "estructura",
             "proceso",
             "resultado",
-            "ficha técnica"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-23-6-24",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículos 2.2.4.6.23 y 2.2.4.6.24",
-          "requirement": "Gestionar los peligros y riesgos con medidas de prevención y control jerarquizadas: eliminación, sustitución, controles de ingeniería, controles administrativos y EPP o elementos de protección colectiva; verificar su eficacia y mantener el EPP sin costo para el trabajador.",
-          "appliesTo": "Toda la empresa",
-          "responsible": "Gerencia, Responsable SST y jefes de área",
-          "evidence": "Matriz de controles, cronograma, evidencia de implementación y verificación de eficacia.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
+            "ficha técnica",
             "jerarquía de controles",
             "eliminación",
             "sustitución",
             "ingeniería",
-            "EPP"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-25",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículo 2.2.4.6.25",
-          "requirement": "Implementar y mantener el plan de prevención, preparación y respuesta ante emergencias con amenazas, vulnerabilidad, recursos, procedimientos, capacitación, brigada, simulacros anuales e inspección de equipos de emergencia.",
-          "appliesTo": "Todos los centros y turnos de trabajo, trabajadores, contratistas, subcontratistas, proveedores y visitantes.",
-          "responsible": "Responsable SST, brigada de emergencias y alta dirección",
-          "evidence": "Plan de emergencias, análisis de amenazas y vulnerabilidad, actas de simulacro, brigada e inspecciones.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
+            "EPP",
             "emergencias",
             "simulacro anual",
             "brigada",
             "amenazas",
-            "vulnerabilidad"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-26-6-28",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículos 2.2.4.6.26 a 2.2.4.6.28",
-          "requirement": "Gestionar el cambio, las adquisiciones y la contratación con criterios de SST; evaluar el impacto de cambios internos y externos; verificar afiliación a riesgos laborales y cumplimiento de proveedores, contratistas, cooperados, trabajadores en misión y subcontratistas.",
-          "appliesTo": "Proveedores, contratistas, subcontratistas, cooperados y trabajadores en misión",
-          "responsible": "Gerencia, Compras, Talento Humano y Responsable SST",
-          "evidence": "Procedimiento de gestión del cambio, evaluación de proveedores, planes de trabajo, afiliaciones y seguimiento.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
+            "vulnerabilidad",
             "gestión del cambio",
             "adquisiciones",
             "contratación",
             "proveedores",
-            "trabajadores en misión"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-29-6-31",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículos 2.2.4.6.29 a 2.2.4.6.31",
-          "requirement": "Realizar auditoría anual del SG-SST con participación del COPASST, alcance definido e independencia del auditor; revisar por la alta dirección al menos una vez al año los resultados, indicadores, política, objetivos y necesidades de cambio.",
-          "appliesTo": "Toda la empresa",
-          "responsible": "Alta dirección, auditor independiente y COPASST",
-          "evidence": "Plan y programa de auditoría, informe de auditoría, acta de revisión por la alta dirección y acciones.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
             "auditoría",
             "revisión por la alta dirección",
-            "COPASST",
-            "independencia"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-32-6-34",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículos 2.2.4.6.32 a 2.2.4.6.34",
-          "requirement": "Investigar incidentes, accidentes y enfermedades laborales con equipo investigador; definir acciones preventivas, correctivas y de mejora documentadas, con responsables y fechas; evaluar su eficacia y dar directrices para la mejora continua.",
-          "appliesTo": "Toda la empresa",
-          "responsible": "Gerencia, Responsable SST, COPASST y equipo investigador",
-          "evidence": "Informes de investigación, acciones, seguimiento, verificación de eficacia y plan de mejora.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
+            "independencia",
             "investigación AT/EL",
-            "acción preventiva",
-            "acción correctiva",
-            "mejora continua"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-35",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículo 2.2.4.6.35",
-          "requirement": "Exigir que los responsables de la ejecución del SG-SST realicen y aprueben el curso virtual de 50 horas sobre el Sistema de Gestión de la Seguridad y Salud en el Trabajo y conserven el certificado.",
-          "appliesTo": "Responsables de la ejecución del SG-SST",
-          "responsible": "Talento Humano y Responsable SST",
-          "evidence": "Certificado de aprobación del curso de 50 horas.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "tags": [
             "curso de 50 horas",
             "responsable SST",
-            "certificación"
-          ]
-        },
-        {
-          "id": "decreto-1072-2015-art-2-2-4-6-36-6-42",
-          "norm": "Decreto 1072 de 2015",
-          "year": 2015,
-          "article": "Artículos 2.2.4.6.36 a 2.2.4.6.42",
-          "requirement": "Tener en cuenta las sanciones por incumplimiento, las fases de transición del SG-SST, la articulación con el Plan Nacional de Seguridad y Salud en el Trabajo y los requisitos para servicios privados de SST.",
-          "appliesTo": "Empleadores y entidades que prestan servicios privados de Seguridad y Salud en el Trabajo.",
-          "responsible": "Gerencia y Responsable SST",
-          "evidence": "Referencia normativa en la matriz legal y verificación de licencias o registros cuando se contraten servicios privados de SST.",
-          "category": "marco",
-          "status": "vigente",
-          "officialUrl": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=72173",
-          "sourceLabel": "Gestor Normativo - Función Pública",
-          "note": "Las fases de transición y sanciones son referencia histórica y de cumplimiento; no generan un formulario operativo.",
-          "tags": [
+            "certificación",
             "sanciones",
             "transición",
             "servicios privados de SST"
+          ],
+          "requirementCount": 23,
+          "requirements": [
+            {
+              "article": "Libro 2, Parte 2, Título 4, Capítulo 6",
+              "requirement": "Implementar y mantener el SG-SST con política, plan anual, evaluación inicial, auditoría y mejora continua."
+            },
+            {
+              "article": "Artículo 2.2.4.6.1",
+              "requirement": "Aplicar el SG-SST a todos los empleadores públicos y privados, contratantes, organizaciones de economía solidaria, sector cooperativo y empresas de servicios temporales, con cobertura de trabajadores dependientes, contratistas, cooperados y en misión."
+            },
+            {
+              "article": "Artículo 2.2.4.6.2",
+              "requirement": "Aplicar las definiciones oficiales del SG-SST para acciones, ciclo PHVA, peligros, riesgos, salud, vigilancia epidemiológica, matriz legal, indicadores y demás conceptos del Capítulo 6."
+            },
+            {
+              "article": "Artículo 2.2.4.6.4",
+              "requirement": "Implementar el SG-SST como proceso lógico y por etapas basado en PHVA, con política, organización, planificación, aplicación, evaluación, auditoría y acciones de mejora; liderado por el empleador o contratante con participación de trabajadores y contratistas."
+            },
+            {
+              "article": "Artículos 2.2.4.6.5 y 2.2.4.6.6",
+              "requirement": "Establecer por escrito una política de SST propia de la empresa, fechada y firmada por el representante legal, con alcance a todos los centros de trabajo, trabajadores, contratistas y subcontratistas; comunicada al COPASST o Vigía y revisada mínimo anualmente."
+            },
+            {
+              "article": "Artículo 2.2.4.6.7",
+              "requirement": "Incluir en la política de SST como mínimo los objetivos de identificar peligros, evaluar y valorar riesgos y establecer controles; proteger la salud mediante la mejora continua del SG-SST; y cumplir la normatividad laboral vigente."
+            },
+            {
+              "article": "Artículo 2.2.4.6.8",
+              "requirement": "Cumplir las obligaciones del empleador: firmar y divulgar la política, asignar y comunicar responsabilidades, exigir rendición de cuentas anual, definir recursos, cumplir la normatividad, gestionar peligros y riesgos, aprobar el plan anual, prevenir y promocionar la salud, garantizar la participación y capacitación y dirigir el SG-SST."
+            },
+            {
+              "article": "Artículo 2.2.4.6.9",
+              "requirement": "La ARL debe capacitar al COPASST o Vigía en SG-SST y prestar asesoría y asistencia técnica a la empresa y sus trabajadores para la implementación del sistema."
+            },
+            {
+              "article": "Artículo 2.2.4.6.10",
+              "requirement": "Exigir a los trabajadores cuidado integral de su salud, suministro de información veraz, cumplimiento de normas e instrucciones, reporte de peligros y riesgos, participación en capacitación y contribución a los objetivos del SG-SST."
+            },
+            {
+              "article": "Artículo 2.2.4.6.11",
+              "requirement": "Desarrollar un programa documentado de capacitación que proporcione conocimiento para identificar los peligros y controlar los riesgos relacionados con el trabajo, impartido por personal idóneo y extensivo a todos los niveles y poblaciones (dependientes, contratistas, cooperados y trabajadores en misión); revisado mínimo una vez al año con el COPASST o Vigía y la alta dirección. Incluye inducción previa al inicio de labores sobre identificación y control de peligros y riesgos y prevención de AT/EL."
+            },
+            {
+              "article": "Artículos 2.2.4.6.12 y 2.2.4.6.13",
+              "requirement": "Mantener disponibles y actualizados los documentos del SG-SST y conservar de forma controlada los registros y soportes; los perfiles epidemiológicos, EMO, mediciones ambientales, capacitación y entrega de EPP se conservan mínimo 20 años desde el cese de la relación laboral."
+            },
+            {
+              "article": "Artículo 2.2.4.6.14",
+              "requirement": "Establecer mecanismos eficaces para recibir, documentar y responder comunicaciones internas y externas de SST; dar a conocer el SG-SST a trabajadores y contratistas; y recolectar inquietudes, ideas y aportes."
+            },
+            {
+              "article": "Artículo 2.2.4.6.15",
+              "requirement": "Aplicar una metodología sistemática de identificación de peligros y evaluación y valoración de riesgos en todos los procesos, actividades rutinarias y no rutinarias, centros de trabajo y trabajadores; actualizarla anualmente y ante AT mortal, evento catastrófico o cambios; priorizar cancerígenos y comunicar resultados al COPASST."
+            },
+            {
+              "article": "Artículo 2.2.4.6.16",
+              "requirement": "Realizar y documentar la evaluación inicial del SG-SST con los aspectos de normatividad, peligros y riesgos, amenazas, efectividad de controles, capacitación, programas de vigilancia epidemiológica, perfil sociodemográfico y condiciones de salud e indicadores del año anterior; analizar la accidentalidad y enfermedad de los dos últimos años."
+            },
+            {
+              "article": "Artículos 2.2.4.6.17 y 2.2.4.6.18",
+              "requirement": "Planificar el SG-SST con base en la evaluación inicial, definiendo prioridades, objetivos medibles y cuantificables, plan anual firmado con metas, actividades, responsables, cronograma y recursos, e indicadores de seguimiento."
+            },
+            {
+              "article": "Artículos 2.2.4.6.19 a 2.2.4.6.22",
+              "requirement": "Definir indicadores de estructura, proceso y resultado con ficha técnica de definición, interpretación, límite, método, fuente, periodicidad y personas que deben conocer el resultado; hacer seguimiento y evaluar el desempeño del SG-SST."
+            },
+            {
+              "article": "Artículos 2.2.4.6.23 y 2.2.4.6.24",
+              "requirement": "Gestionar los peligros y riesgos con medidas de prevención y control jerarquizadas: eliminación, sustitución, controles de ingeniería, controles administrativos y EPP o elementos de protección colectiva; verificar su eficacia y mantener el EPP sin costo para el trabajador."
+            },
+            {
+              "article": "Artículo 2.2.4.6.25",
+              "requirement": "Implementar y mantener el plan de prevención, preparación y respuesta ante emergencias con amenazas, vulnerabilidad, recursos, procedimientos, capacitación, brigada, simulacros anuales e inspección de equipos de emergencia."
+            },
+            {
+              "article": "Artículos 2.2.4.6.26 a 2.2.4.6.28",
+              "requirement": "Gestionar el cambio, las adquisiciones y la contratación con criterios de SST; evaluar el impacto de cambios internos y externos; verificar afiliación a riesgos laborales y cumplimiento de proveedores, contratistas, cooperados, trabajadores en misión y subcontratistas."
+            },
+            {
+              "article": "Artículos 2.2.4.6.29 a 2.2.4.6.31",
+              "requirement": "Realizar auditoría anual del SG-SST con participación del COPASST, alcance definido e independencia del auditor; revisar por la alta dirección al menos una vez al año los resultados, indicadores, política, objetivos y necesidades de cambio."
+            },
+            {
+              "article": "Artículos 2.2.4.6.32 a 2.2.4.6.34",
+              "requirement": "Investigar incidentes, accidentes y enfermedades laborales con equipo investigador; definir acciones preventivas, correctivas y de mejora documentadas, con responsables y fechas; evaluar su eficacia y dar directrices para la mejora continua."
+            },
+            {
+              "article": "Artículo 2.2.4.6.35",
+              "requirement": "Exigir que los responsables de la ejecución del SG-SST realicen y aprueben el curso virtual de 50 horas sobre el Sistema de Gestión de la Seguridad y Salud en el Trabajo y conserven el certificado."
+            },
+            {
+              "article": "Artículos 2.2.4.6.36 a 2.2.4.6.42",
+              "requirement": "Tener en cuenta las sanciones por incumplimiento, las fases de transición del SG-SST, la articulación con el Plan Nacional de Seguridad y Salud en el Trabajo y los requisitos para servicios privados de SST."
+            }
           ]
         },
         {
@@ -44991,7 +44705,8 @@
             "estándares mínimos",
             "autoevaluación",
             "0312"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1562-2012",
@@ -45013,7 +44728,8 @@
             "riesgos laborales",
             "ARL",
             "AT/EL"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-1295-1994",
@@ -45032,7 +44748,8 @@
           "tags": [
             "SGRL",
             "riesgos laborales"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-768-2022",
@@ -45053,7 +44770,8 @@
             "actividad económica",
             "ARL",
             "CIIU"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-2013-1986",
@@ -45072,7 +44790,8 @@
           "tags": [
             "COPASST",
             "comité paritario"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-3461-2025",
@@ -45093,7 +44812,8 @@
             "Comité de Convivencia",
             "CCL",
             "acoso laboral"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1010-2006",
@@ -45113,7 +44833,8 @@
           "tags": [
             "acoso laboral",
             "convivencia"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-2466-2025",
@@ -45134,7 +44855,8 @@
             "violencia",
             "acoso",
             "discriminación"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-2365-2024",
@@ -45153,7 +44875,8 @@
           "tags": [
             "acoso sexual",
             "violencia de género"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-1040-2026",
@@ -45174,7 +44897,8 @@
             "violencia",
             "discriminación",
             "trabajo digno"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "gtc-45-2012",
@@ -45195,7 +44919,8 @@
             "GTC 45",
             "peligros",
             "riesgos"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-2400-1979",
@@ -45215,7 +44940,8 @@
           "tags": [
             "seguridad industrial",
             "instalaciones"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-4272-2021",
@@ -45235,7 +44961,8 @@
           "tags": [
             "trabajo en alturas",
             "caídas"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-0491-2020",
@@ -45255,7 +44982,8 @@
           "tags": [
             "espacios confinados",
             "atmósferas"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-2764-2022",
@@ -45276,7 +45004,8 @@
             "riesgo psicosocial",
             "batería",
             "salud mental"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-2646-2008",
@@ -45295,7 +45024,8 @@
           "tags": [
             "riesgo psicosocial",
             "estrés"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-1477-2014",
@@ -45315,7 +45045,8 @@
           "tags": [
             "enfermedad laboral",
             "tabla"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-1401-2007",
@@ -45335,7 +45066,8 @@
             "investigación",
             "AT/EL",
             "incidentes"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-156-2005",
@@ -45354,7 +45086,8 @@
             "FURAT",
             "FUREL",
             "reporte"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-472-2015",
@@ -45374,7 +45107,8 @@
             "accidente grave",
             "accidente mortal",
             "reporte"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-1843-2025",
@@ -45397,7 +45131,8 @@
             "medicina laboral",
             "custodia",
             "confidencialidad"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-2115-2007",
@@ -45415,7 +45150,8 @@
           "tags": [
             "agua potable",
             "saneamiento"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-9-1979",
@@ -45433,7 +45169,8 @@
           "tags": [
             "saneamiento",
             "higiene"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1581-2012",
@@ -45452,7 +45189,8 @@
           "tags": [
             "datos personales",
             "confidencialidad"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-728-2025",
@@ -45473,7 +45211,8 @@
             "salud mental",
             "SPA",
             "prevención"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1616-2013",
@@ -45491,7 +45230,8 @@
           "tags": [
             "salud mental",
             "prevención"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1566-2012",
@@ -45509,7 +45249,8 @@
           "tags": [
             "sustancias psicoactivas",
             "prevención"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1523-2012",
@@ -45527,7 +45268,8 @@
           "tags": [
             "gestión del riesgo",
             "desastres"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1505-2012",
@@ -45547,7 +45289,8 @@
             "voluntariado",
             "gestión del riesgo",
             "emergencias"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-2157-2017",
@@ -45565,7 +45308,8 @@
           "tags": [
             "plan de emergencias",
             "riesgo de desastres"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-1076-2015",
@@ -45584,7 +45328,8 @@
           "tags": [
             "residuos peligrosos",
             "ambiente"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-594-2000",
@@ -45602,7 +45347,8 @@
           "tags": [
             "archivo",
             "retención documental"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-2090-2003",
@@ -45620,7 +45366,8 @@
           "tags": [
             "alto riesgo",
             "pensión especial"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-2121-2021",
@@ -45638,7 +45385,8 @@
           "tags": [
             "trabajo remoto",
             "teletrabajo"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-2191-2022",
@@ -45656,7 +45404,8 @@
           "tags": [
             "desconexión laboral",
             "riesgo psicosocial"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-100-1993",
@@ -45675,7 +45424,8 @@
           "tags": [
             "seguridad social",
             "SGRL"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-776-2002",
@@ -45694,7 +45444,8 @@
           "tags": [
             "prestaciones",
             "AT/EL"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-378-1997",
@@ -45712,7 +45463,8 @@
           "tags": [
             "servicios de salud",
             "OIT"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-1772-1994",
@@ -45730,7 +45482,8 @@
           "tags": [
             "afiliación",
             "cotización"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-361-1997",
@@ -45749,7 +45502,8 @@
           "tags": [
             "discapacidad",
             "inclusión"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1618-2013",
@@ -45767,7 +45521,8 @@
           "tags": [
             "discapacidad",
             "accesibilidad"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1751-2015",
@@ -45785,7 +45540,8 @@
           "tags": [
             "salud",
             "derecho fundamental"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1090-2006",
@@ -45804,7 +45560,8 @@
             "psicología",
             "confidencialidad",
             "salud mental"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1221-2008",
@@ -45823,7 +45580,8 @@
           "tags": [
             "teletrabajo",
             "trabajo remoto"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1503-2011",
@@ -45842,7 +45600,8 @@
           "tags": [
             "movilidad",
             "seguridad vial"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1811-2016",
@@ -45862,7 +45621,8 @@
             "bicicleta",
             "movilidad",
             "bienestar"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1823-2017",
@@ -45882,7 +45642,8 @@
             "lactancia",
             "maternidad",
             "salas amigas"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-2423-2018",
@@ -45902,7 +45663,8 @@
             "lactancia",
             "salas amigas",
             "maternidad"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-2054-2020",
@@ -45922,7 +45684,8 @@
             "mascotas",
             "bienestar animal",
             "tenencia responsable"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-2088-2021",
@@ -45940,7 +45703,8 @@
           "tags": [
             "trabajo en casa",
             "desconexión"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-2101-2021",
@@ -45959,7 +45723,8 @@
           "tags": [
             "jornada laboral",
             "carga mental"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-2173-2021",
@@ -45979,7 +45744,8 @@
             "árboles",
             "ambiente",
             "restauración ecológica"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-2209-2022",
@@ -45998,7 +45764,8 @@
           "tags": [
             "acoso laboral",
             "caducidad"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-405-2025",
@@ -46018,7 +45785,8 @@
             "acoso sexual",
             "multa",
             "protección"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-482-2018",
@@ -46038,7 +45806,8 @@
             "radioprotección",
             "radiación ionizante",
             "dosimetría"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-2413-1979",
@@ -46059,7 +45828,8 @@
             "excavaciones",
             "andamios",
             "demolición"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-1073-2015",
@@ -46080,7 +45850,8 @@
             "minería",
             "energía",
             "sectorial"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-1886-2015",
@@ -46100,7 +45871,8 @@
             "minería",
             "subterránea",
             "explosivos"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-40284-2026",
@@ -46120,7 +45892,8 @@
             "RETIE",
             "eléctrico",
             "energía peligrosa"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-1496-2018",
@@ -46140,7 +45913,8 @@
             "químicos",
             "SGA",
             "FDS"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-1843-1991",
@@ -46160,7 +45934,8 @@
             "plaguicidas",
             "agro",
             "químicos"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-1609-2002",
@@ -46180,7 +45955,8 @@
             "mercancías peligrosas",
             "transporte",
             "emergencias"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1961-2019",
@@ -46200,7 +45976,8 @@
             "asbesto",
             "construcción",
             "cáncer ocupacional"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "ley-1658-2013",
@@ -46220,7 +45997,8 @@
             "mercurio",
             "minería",
             "químicos"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "decreto-1252-2021",
@@ -46240,7 +46018,8 @@
             "PESV",
             "seguridad vial",
             "transporte"
-          ]
+          ],
+          "requirementCount": 1
         },
         {
           "id": "resolucion-40595-2022",
@@ -46260,7 +46039,8 @@
             "PESV",
             "seguridad vial",
             "metodología"
-          ]
+          ],
+          "requirementCount": 1
         }
       ],
       "alerts": [
@@ -53510,7 +53290,7 @@
         "Solo las normas vigentes, vigentes modificadas y guías técnicas entran al catálogo activo que alimenta la Matriz legal 2.7.1.",
         "Las normas derogadas o reemplazadas se excluyen del catálogo y se explican en la ficha histórica del asistente.",
         "Las novedades reportadas sin confirmación oficial quedan en la cola de verificación y no se presentan como vigentes.",
-        "El catálogo revisado el 2026-12-21 contiene 89 normas; la Matriz legal guarda sus propias filas y el usuario agrega las normas desde el catálogo.",
+        "El catálogo revisado el 2026-12-21 contiene 67 normas; la Matriz legal guarda sus propias filas y el usuario agrega las normas desde el catálogo.",
         "Cada norma incluye artículo, requisito, aplicabilidad, responsable, evidencia, fuente oficial y notas de vigencia."
       ],
       "privacy": [
@@ -58420,8 +58200,8 @@
         "path": "docs/SST-COMPONENTES-ESTANDARES.md",
         "title": "Componentes dedicados de los 60 estándares SST",
         "summary": "Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con",
-        "lines": 356,
-        "bytes": 19757,
+        "lines": 357,
+        "bytes": 19787,
         "archived": false
       },
       {
@@ -58485,7 +58265,7 @@
         "title": "Experiencia de los componentes SST",
         "summary": "Este documento resume el rediseño de los componentes de los 60 estándares para",
         "lines": 637,
-        "bytes": 44446,
+        "bytes": 44537,
         "archived": false
       },
       {
@@ -58532,8 +58312,8 @@
         "path": "docs/SST-NORMA-COLOMBIANA.md",
         "title": "SG-SST y norma colombiana",
         "summary": "Este documento resume cómo la aplicación traduce los requisitos colombianos de",
-        "lines": 407,
-        "bytes": 25029,
+        "lines": 411,
+        "bytes": 25336,
         "archived": false
       },
       {

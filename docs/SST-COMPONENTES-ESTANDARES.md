@@ -342,11 +342,12 @@ Cambios principales:
   matriz se sincroniza automáticamente con las fuentes, sin botones de
   precarga.
 - 2.7.1: la **matriz legal** y el **normograma** van lado a lado: el catálogo
-  de normas (búsqueda, normas base, enlaces oficiales y alertas compactas)
-  queda a la izquierda y la matriz editable a la derecha. El **Mapa de
-  obligaciones del Capítulo 6** y las **Definiciones del Decreto 1072** pasan a
-  la pestaña **Guía** como material de referencia. Reemplaza el botón de
-  ejemplos genéricos. Ver `docs/SST-NORMA-COLOMBIANA.md`, sección 2.7.
+  de normas (una sola entrada por norma, búsqueda, normas base, enlaces
+  oficiales y alertas compactas) queda a la izquierda y la matriz editable a la
+  derecha. El **Mapa de obligaciones del Capítulo 6** y las **Definiciones del
+  Decreto 1072** pasan a la pestaña **Guía** como material de referencia.
+  Reemplaza el botón de ejemplos genéricos. Ver `docs/SST-NORMA-COLOMBIANA.md`,
+  sección 2.7.
 - Los demás estándares de seguimiento también tienen plantilla de matriz con
   ejemplo (`standardMatrixTemplatesExtra.ts`); en total son 49 plantillas.
 

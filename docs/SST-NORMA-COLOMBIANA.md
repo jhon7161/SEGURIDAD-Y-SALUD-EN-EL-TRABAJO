@@ -242,22 +242,26 @@ del comité apunta a la Resolución 3461 de 2025.
 
 ### 2.7 Catálogo normativo de la matriz legal (2.7.1)
 
-El estándar **2.7.1** incorpora un catálogo curado de **91 normas**
+El estándar **2.7.1** incorpora un catálogo curado de **67 normas**
 colombianas de SST para agregar filas a la matriz sin buscarlas por fuera. El
 catálogo vive en `frontend/src/features/tenant/sst/sstLegalCatalog.ts` y se
 muestra con `SstLegalCatalogPanel`.
 
-El catálogo incluye el **Decreto 1072 de 2015** desagregado por obligaciones
-del Capítulo 6 (artículos 2.2.4.6.1 a 2.2.4.6.42), el glosario de las **36
+El catálogo incluye el **Decreto 1072 de 2015** como una sola entrada con sus
+**23 requisitos** desplegables del Capítulo 6 (artículos 2.2.4.6.1 a
+2.2.4.6.42) sin repetir la norma por artículo, el glosario de las **36
 definiciones** del artículo 2.2.4.6.2 más la definición de SG-SST del artículo
 2.2.4.6.4, y un **mapa de obligaciones** que relaciona cada artículo con el
 estándar y el estado de la autoevaluación.
 
+- **Una sola entrada por norma:** el normograma agrupa por nombre de norma y
+  muestra una tarjeta por cada una; los requisitos repetidos del Decreto 1072
+  quedan dentro de «Ver 23 requisitos de esta norma». Al agregar una norma se
+  crea una sola fila en la matriz legal.
 - **Agregar normas base:** carga el marco mínimo (Decreto 1072 de 2015,
-  artículos 2.2.4.6.1 y 2.2.4.6.4, Resolución 0312 de 2019, Ley 1562
-  de 2012, COPASST, Comité de Convivencia, GTC 45, trabajo en alturas, espacios
-  confinados, riesgo psicosocial, investigación de AT/EL, EMO, datos personales
-  y salud mental).
+  Resolución 0312 de 2019, Ley 1562 de 2012, COPASST, Comité de Convivencia,
+  GTC 45, trabajo en alturas, espacios confinados, riesgo psicosocial,
+  investigación de AT/EL, EMO, datos personales y salud mental).
 - **Búsqueda y filtros:** por norma, tema, responsable o categoría; permite
   seleccionar varias normas y agregarlas en lote.
 - **Sin duplicados:** cada fila del catálogo usa `source_ref = legal:<id>` y el
