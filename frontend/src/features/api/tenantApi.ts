@@ -9829,6 +9829,7 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: [
         'Sociodemographic',
+        'Stability',
         'EmployeeProfile',
         'Employees',
       ],
@@ -9844,6 +9845,7 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: [
         'Sociodemographic',
+        'Stability',
         'EmployeeProfile',
         'Employees',
       ],

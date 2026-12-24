@@ -373,6 +373,13 @@ La página **Vigilancia epidemiológica** integra el perfil sociodemográfico
 oficial dentro de la aplicación: registra la aplicación de la batería y sus
 resultados agregados.
 
+El cuestionario del perfil sociodemográfico (3.1.1) incorpora variables de
+embarazo, lactancia, pre-pensión (fuero de pensión), discapacidad, grupos de
+vulnerabilidad y estabilidad laboral reforzada. El colaborador puede crear o
+actualizar su reporte si no existe; al reportar una de estas condiciones el
+sistema lo ubica en el grupo correspondiente y sincroniza el caso de
+estabilidad laboral reforzada.
+
 - **Norma base:** Resolución 2764 de 2022, que deroga la Resolución 2404 de
   2019; se complementa con la Resolución 2646 de 2008.
 - **Candidatos:** trabajadores con riesgo psicosocial en el profesiograma o con

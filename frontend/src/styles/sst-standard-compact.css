@@ -1431,6 +1431,74 @@
   justify-content: flex-start;
 }
 
+/* ==========================================================================
+   3.1.1: cuestionario sociodemográfico, grupos de protección y autoreporte
+   ========================================================================== */
+
+.standard-311-self {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #c7d2fe;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #eef2ff 0%, #ffffff 72%);
+}
+
+.standard-311-self .form-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.standard-311-self .form-section-heading h4 {
+  margin: 0 0 2px;
+  font-size: 14px;
+}
+
+.standard-311-self .form-section-heading p {
+  margin: 0;
+  max-width: 780px;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.standard-311-self__groups {
+  display: grid;
+  gap: 5px;
+}
+
+.standard-311-self__groups .row-actions {
+  gap: 5px;
+}
+
+.standard-311-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.standard-311-groups article {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.standard-311-groups strong {
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.standard-311-groups .table-secondary {
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
 @media (max-width: 1080px) {
   .standard-matrix-split {
     grid-template-columns: minmax(0, 1fr);

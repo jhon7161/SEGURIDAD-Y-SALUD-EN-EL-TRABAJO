@@ -3,7 +3,7 @@
   "schemaVersion": "1.0.0",
   "title": "VAMOSTIO · inventario completo de la aplicación legible por máquina",
   "language": "es-CO",
-  "generatedAt": "2026-12-24T21:05:39.854Z",
+  "generatedAt": "2026-12-24T21:27:27.238Z",
   "generator": "frontend/scripts/export-app-machine.mjs",
   "generatorDataScript": "frontend/scripts/export-app-machine.data.ts",
   "notice": "Archivo generado automáticamente desde el código y las migraciones. No contiene secretos ni datos reales de empresas. No editar a mano: ejecutar `npm run export:app-machine` en frontend.",
@@ -40,7 +40,7 @@
     },
     "databaseTables": 213,
     "databaseSchemas": 8,
-    "migrations": 198,
+    "migrations": 199,
     "storageBuckets": 6,
     "roles": 14,
     "permissions": 86,
@@ -60,7 +60,7 @@
     "requiredDocuments": 16,
     "docs": 52,
     "frontendE2ESpecs": 30,
-    "frontendE2ETests": 239,
+    "frontendE2ETests": 240,
     "backendUnitTestFiles": 24,
     "backendUnitTests": 178,
     "backendIntegrationTestFiles": 22,
@@ -153,7 +153,7 @@
       }
     },
     "repository": {
-      "frontendSourceFiles": 402,
+      "frontendSourceFiles": 403,
       "backendSourceFiles": 189,
       "frontendFeatures": [
         "api",
@@ -164,9 +164,9 @@
         "th"
       ],
       "frontendSstFiles": 218,
-      "frontendTenantFiles": 343,
+      "frontendTenantFiles": 344,
       "docs": 52,
-      "migrations": 198
+      "migrations": 199
     },
     "scripts": {
       "exportAppMachine": "node frontend/scripts/export-app-machine.mjs",
@@ -3988,7 +3988,7 @@
           "ComplianceConvivencia"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10834
+        "line": 10836
       },
       {
         "name": "updateConvivenciaCase",
@@ -4002,7 +4002,7 @@
           "ComplianceConvivencia"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10849
+        "line": 10851
       },
       {
         "name": "getConvivenciaOverview",
@@ -4017,7 +4017,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10824
+        "line": 10826
       },
       {
         "name": "createSexualHarassmentReport",
@@ -4032,7 +4032,7 @@
           "Notifications"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10867
+        "line": 10869
       },
       {
         "name": "updateSexualHarassmentReport",
@@ -4046,7 +4046,7 @@
           "ComplianceConvivencia"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10883
+        "line": 10885
       },
       {
         "name": "getComplianceInstances",
@@ -4061,7 +4061,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10710
+        "line": 10712
       },
       {
         "name": "createComplianceInstance",
@@ -4076,7 +4076,7 @@
           "Notifications"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10737
+        "line": 10739
       },
       {
         "name": "deleteComplianceInstance",
@@ -4091,7 +4091,7 @@
           "Notifications"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10748
+        "line": 10750
       },
       {
         "name": "getComplianceInstance",
@@ -4105,7 +4105,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10730
+        "line": 10732
       },
       {
         "name": "updateComplianceInstance",
@@ -4122,7 +4122,7 @@
           "SstSelfAssessment"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10755
+        "line": 10757
       },
       {
         "name": "addComplianceComment",
@@ -4136,7 +4136,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10782
+        "line": 10784
       },
       {
         "name": "addComplianceEvidence",
@@ -4150,7 +4150,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10771
+        "line": 10773
       },
       {
         "name": "getComplianceMy",
@@ -4165,7 +4165,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10814
+        "line": 10816
       },
       {
         "name": "getComplianceSummary",
@@ -4180,7 +4180,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10700
+        "line": 10702
       },
       {
         "name": "getComplianceYearClose",
@@ -4195,7 +4195,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10793
+        "line": 10795
       },
       {
         "name": "closeComplianceYear",
@@ -4210,7 +4210,7 @@
           "Notifications"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10803
+        "line": 10805
       },
       {
         "name": "createEmployeeRequest",
@@ -4226,7 +4226,7 @@
           "Notifications"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9998
+        "line": 10000
       },
       {
         "name": "reviewEmployeeRequest",
@@ -4243,7 +4243,7 @@
           "Shifts"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10013
+        "line": 10015
       },
       {
         "name": "getEmployeeRequestInbox",
@@ -4258,7 +4258,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9988
+        "line": 9990
       },
       {
         "name": "getMyEmployeeRequests",
@@ -4273,7 +4273,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9978
+        "line": 9980
       },
       {
         "name": "getEmployees",
@@ -4331,11 +4331,12 @@
         "providesTags": [],
         "invalidatesTags": [
           "Sociodemographic",
+          "Stability",
           "EmployeeProfile",
           "Employees"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9836
+        "line": 9837
       },
       {
         "name": "updateEmployee",
@@ -4565,6 +4566,7 @@
         "providesTags": [],
         "invalidatesTags": [
           "Sociodemographic",
+          "Stability",
           "EmployeeProfile",
           "Employees"
         ],
@@ -4585,7 +4587,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9887
+        "line": 9889
       },
       {
         "name": "getSociodemographicProfiles",
@@ -4615,7 +4617,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9851
+        "line": 9853
       },
       {
         "name": "createSociodemographicField",
@@ -4630,7 +4632,7 @@
           "EmployeeProfile"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9858
+        "line": 9860
       },
       {
         "name": "deleteSociodemographicField",
@@ -4645,7 +4647,7 @@
           "EmployeeProfile"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9880
+        "line": 9882
       },
       {
         "name": "updateSociodemographicField",
@@ -4660,7 +4662,7 @@
           "EmployeeProfile"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9869
+        "line": 9871
       },
       {
         "name": "getTeamEmployees",
@@ -5479,7 +5481,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10029
+        "line": 10031
       },
       {
         "name": "markNotificationRead",
@@ -5493,7 +5495,7 @@
           "Notifications"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10033
+        "line": 10035
       },
       {
         "name": "markAllNotificationsRead",
@@ -5507,7 +5509,7 @@
           "Notifications"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10040
+        "line": 10042
       },
       {
         "name": "getOnboarding",
@@ -5552,7 +5554,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10924
+        "line": 10926
       },
       {
         "name": "createPesvDriver",
@@ -5567,7 +5569,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10928
+        "line": 10930
       },
       {
         "name": "deletePesvDriver",
@@ -5582,7 +5584,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10936
+        "line": 10938
       },
       {
         "name": "updatePesvDriver",
@@ -5597,7 +5599,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10932
+        "line": 10934
       },
       {
         "name": "getPesvInspections",
@@ -5611,7 +5613,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10988
+        "line": 10990
       },
       {
         "name": "createPesvInspection",
@@ -5625,7 +5627,7 @@
           "Pesv"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10992
+        "line": 10994
       },
       {
         "name": "deletePesvInspection",
@@ -5639,7 +5641,7 @@
           "Pesv"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11000
+        "line": 11002
       },
       {
         "name": "updatePesvInspection",
@@ -5653,7 +5655,7 @@
           "Pesv"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10996
+        "line": 10998
       },
       {
         "name": "getPesvMaintenance",
@@ -5667,7 +5669,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10972
+        "line": 10974
       },
       {
         "name": "createPesvMaintenance",
@@ -5682,7 +5684,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10976
+        "line": 10978
       },
       {
         "name": "deletePesvMaintenance",
@@ -5697,7 +5699,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10984
+        "line": 10986
       },
       {
         "name": "updatePesvMaintenance",
@@ -5712,7 +5714,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10980
+        "line": 10982
       },
       {
         "name": "getPesvOverview",
@@ -5727,7 +5729,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10900
+        "line": 10902
       },
       {
         "name": "getPesvPlan",
@@ -5742,7 +5744,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10904
+        "line": 10906
       },
       {
         "name": "savePesvPlan",
@@ -5759,7 +5761,7 @@
           "SstSelfAssessment"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10908
+        "line": 10910
       },
       {
         "name": "createPesvActivity",
@@ -5776,7 +5778,7 @@
           "SstSelfAssessment"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10912
+        "line": 10914
       },
       {
         "name": "deletePesvActivity",
@@ -5793,7 +5795,7 @@
           "SstSelfAssessment"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10920
+        "line": 10922
       },
       {
         "name": "updatePesvActivity",
@@ -5810,7 +5812,7 @@
           "SstSelfAssessment"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10916
+        "line": 10918
       },
       {
         "name": "getPesvIncidents",
@@ -5824,7 +5826,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11060
+        "line": 11062
       },
       {
         "name": "createPesvIncident",
@@ -5838,7 +5840,7 @@
           "Pesv"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11064
+        "line": 11066
       },
       {
         "name": "deletePesvIncident",
@@ -5852,7 +5854,7 @@
           "Pesv"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11072
+        "line": 11074
       },
       {
         "name": "updatePesvIncident",
@@ -5866,7 +5868,7 @@
           "Pesv"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11068
+        "line": 11070
       },
       {
         "name": "deletePesvRouteAssignment",
@@ -5880,7 +5882,7 @@
           "Pesv"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11024
+        "line": 11026
       },
       {
         "name": "getPesvRoutes",
@@ -5894,7 +5896,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11004
+        "line": 11006
       },
       {
         "name": "createPesvRoute",
@@ -5909,7 +5911,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11008
+        "line": 11010
       },
       {
         "name": "deletePesvRoute",
@@ -5924,7 +5926,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11016
+        "line": 11018
       },
       {
         "name": "updatePesvRoute",
@@ -5939,7 +5941,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11012
+        "line": 11014
       },
       {
         "name": "createPesvRouteAssignment",
@@ -5953,7 +5955,7 @@
           "Pesv"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11020
+        "line": 11022
       },
       {
         "name": "getPesvTrainings",
@@ -5967,7 +5969,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11044
+        "line": 11046
       },
       {
         "name": "createPesvTraining",
@@ -5982,7 +5984,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11048
+        "line": 11050
       },
       {
         "name": "deletePesvTraining",
@@ -5997,7 +5999,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11056
+        "line": 11058
       },
       {
         "name": "updatePesvTraining",
@@ -6012,7 +6014,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11052
+        "line": 11054
       },
       {
         "name": "getPesvTrips",
@@ -6026,7 +6028,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11028
+        "line": 11030
       },
       {
         "name": "createPesvTrip",
@@ -6040,7 +6042,7 @@
           "Pesv"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11032
+        "line": 11034
       },
       {
         "name": "deletePesvTrip",
@@ -6054,7 +6056,7 @@
           "Pesv"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11040
+        "line": 11042
       },
       {
         "name": "updatePesvTrip",
@@ -6068,7 +6070,7 @@
           "Pesv"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11036
+        "line": 11038
       },
       {
         "name": "getPesvVehicleDocuments",
@@ -6082,7 +6084,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10956
+        "line": 10958
       },
       {
         "name": "createPesvVehicleDocument",
@@ -6097,7 +6099,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10960
+        "line": 10962
       },
       {
         "name": "deletePesvVehicleDocument",
@@ -6112,7 +6114,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10968
+        "line": 10970
       },
       {
         "name": "updatePesvVehicleDocument",
@@ -6127,7 +6129,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10964
+        "line": 10966
       },
       {
         "name": "getPesvVehicles",
@@ -6141,7 +6143,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10940
+        "line": 10942
       },
       {
         "name": "createPesvVehicle",
@@ -6156,7 +6158,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10944
+        "line": 10946
       },
       {
         "name": "deletePesvVehicle",
@@ -6171,7 +6173,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10952
+        "line": 10954
       },
       {
         "name": "updatePesvVehicle",
@@ -6186,7 +6188,7 @@
           "ComplianceAnnual"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10948
+        "line": 10950
       },
       {
         "name": "getApplications",
@@ -6728,7 +6730,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10107
+        "line": 10109
       },
       {
         "name": "deleteSgsstCatalogItem",
@@ -6742,7 +6744,7 @@
           "Sgsst"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10205
+        "line": 10207
       },
       {
         "name": "updateSgsstCatalogItem",
@@ -6756,7 +6758,7 @@
           "Sgsst"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10194
+        "line": 10196
       },
       {
         "name": "getSgsstCatalogs",
@@ -6770,7 +6772,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10169
+        "line": 10171
       },
       {
         "name": "getSgsstCatalogItems",
@@ -6784,7 +6786,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10176
+        "line": 10178
       },
       {
         "name": "createSgsstCatalogItem",
@@ -6798,7 +6800,7 @@
           "Sgsst"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10183
+        "line": 10185
       },
       {
         "name": "getSgsstComponent",
@@ -6812,7 +6814,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10114
+        "line": 10116
       },
       {
         "name": "syncSgsstComponent",
@@ -6826,7 +6828,7 @@
           "Sgsst"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10162
+        "line": 10164
       },
       {
         "name": "getSgsstRecords",
@@ -6840,7 +6842,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10121
+        "line": 10123
       },
       {
         "name": "createSgsstRecord",
@@ -6854,7 +6856,7 @@
           "Sgsst"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10136
+        "line": 10138
       },
       {
         "name": "deleteSgsstRecord",
@@ -6868,7 +6870,7 @@
           "Sgsst"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10155
+        "line": 10157
       },
       {
         "name": "updateSgsstRecord",
@@ -6882,7 +6884,7 @@
           "Sgsst"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10144
+        "line": 10146
       },
       {
         "name": "getSgsstComponentSettings",
@@ -6896,7 +6898,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10212
+        "line": 10214
       },
       {
         "name": "updateSgsstComponentSetting",
@@ -6911,7 +6913,7 @@
         ],
         "hasBody": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10219
+        "line": 10221
       },
       {
         "name": "getTenantSites",
@@ -7040,7 +7042,7 @@
         "providesTags": [],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10449
+        "line": 10451
       },
       {
         "name": "getSstCampaign",
@@ -7599,7 +7601,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10513
+        "line": 10515
       },
       {
         "name": "createEmergencyBrigade",
@@ -7613,7 +7615,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10588
+        "line": 10590
       },
       {
         "name": "createEmergencyMember",
@@ -7627,7 +7629,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10617
+        "line": 10619
       },
       {
         "name": "deleteEmergencyMember",
@@ -7641,7 +7643,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10643
+        "line": 10645
       },
       {
         "name": "updateEmergencyMember",
@@ -7655,7 +7657,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10628
+        "line": 10630
       },
       {
         "name": "deleteEmergencyBrigade",
@@ -7669,7 +7671,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10610
+        "line": 10612
       },
       {
         "name": "updateEmergencyBrigade",
@@ -7683,7 +7685,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10599
+        "line": 10601
       },
       {
         "name": "getEmergencyContacts",
@@ -7697,7 +7699,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10523
+        "line": 10525
       },
       {
         "name": "createEmergencyContact",
@@ -7711,7 +7713,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10530
+        "line": 10532
       },
       {
         "name": "deleteEmergencyContact",
@@ -7725,7 +7727,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10552
+        "line": 10554
       },
       {
         "name": "updateEmergencyContact",
@@ -7739,7 +7741,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10541
+        "line": 10543
       },
       {
         "name": "createEmergencyDrill",
@@ -7753,7 +7755,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10653
+        "line": 10655
       },
       {
         "name": "deleteEmergencyDrill",
@@ -7767,7 +7769,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10675
+        "line": 10677
       },
       {
         "name": "updateEmergencyDrill",
@@ -7781,7 +7783,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10664
+        "line": 10666
       },
       {
         "name": "createEmergencyEvidence",
@@ -7795,7 +7797,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10682
+        "line": 10684
       },
       {
         "name": "deleteEmergencyEvidence",
@@ -7809,7 +7811,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10693
+        "line": 10695
       },
       {
         "name": "createEmergencyPlan",
@@ -7823,7 +7825,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10559
+        "line": 10561
       },
       {
         "name": "deleteEmergencyPlan",
@@ -7837,7 +7839,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10581
+        "line": 10583
       },
       {
         "name": "updateEmergencyPlan",
@@ -7851,7 +7853,7 @@
           "EmergencyPlan"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10570
+        "line": 10572
       },
       {
         "name": "upsertEppBudget",
@@ -7865,7 +7867,7 @@
           "EppOverview"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10423
+        "line": 10425
       },
       {
         "name": "createEppCatalogItem",
@@ -7879,7 +7881,7 @@
           "EppOverview"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10318
+        "line": 10320
       },
       {
         "name": "setEppCatalogReturnable",
@@ -7895,7 +7897,7 @@
         ],
         "hasBody": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10329
+        "line": 10331
       },
       {
         "name": "getEppDeliveries",
@@ -7910,7 +7912,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10487
+        "line": 10489
       },
       {
         "name": "createEppDelivery",
@@ -7925,7 +7927,7 @@
           "EppDeliveries"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10476
+        "line": 10478
       },
       {
         "name": "getEppReceipt",
@@ -7939,7 +7941,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10508
+        "line": 10510
       },
       {
         "name": "acceptEppDelivery",
@@ -7954,7 +7956,7 @@
           "EppOverview"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10501
+        "line": 10503
       },
       {
         "name": "getEppDeliveryContext",
@@ -7968,7 +7970,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10434
+        "line": 10436
       },
       {
         "name": "adjustEppInventory",
@@ -7982,7 +7984,7 @@
           "EppOverview"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10348
+        "line": 10350
       },
       {
         "name": "upsertEppMatrix",
@@ -7996,7 +7998,7 @@
           "EppOverview"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10340
+        "line": 10342
       },
       {
         "name": "getMyEppDeliveries",
@@ -8010,7 +8012,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10497
+        "line": 10499
       },
       {
         "name": "getEppOverview",
@@ -8025,7 +8027,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10284
+        "line": 10286
       },
       {
         "name": "createPurchaseRequest",
@@ -8039,7 +8041,7 @@
           "EppOverview"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10396
+        "line": 10398
       },
       {
         "name": "updatePurchaseStatus",
@@ -8053,7 +8055,7 @@
           "EppOverview"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10407
+        "line": 10409
       },
       {
         "name": "registerEppReturn",
@@ -8069,7 +8071,7 @@
           "EppDeliveries"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10296
+        "line": 10298
       },
       {
         "name": "issueSstClearance",
@@ -8083,7 +8085,7 @@
           "EppReturns"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10307
+        "line": 10309
       },
       {
         "name": "getEppReturnContext",
@@ -8098,7 +8100,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10291
+        "line": 10293
       },
       {
         "name": "createEppSpecialItem",
@@ -8112,7 +8114,7 @@
           "EppOverview"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10359
+        "line": 10361
       },
       {
         "name": "updateEppSpecialItem",
@@ -8126,7 +8128,7 @@
           "EppOverview"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10370
+        "line": 10372
       },
       {
         "name": "getEppSpecialHistory",
@@ -8140,7 +8142,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10392
+        "line": 10394
       },
       {
         "name": "createEppInspection",
@@ -8154,7 +8156,7 @@
           "EppOverview"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10381
+        "line": 10383
       },
       {
         "name": "verifyEppWorkerAcceptance",
@@ -8166,7 +8168,7 @@
         "providesTags": [],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10466
+        "line": 10468
       },
       {
         "name": "searchEppWorkers",
@@ -8181,7 +8183,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10439
+        "line": 10441
       },
       {
         "name": "getSstEquipment",
@@ -8981,7 +8983,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10252
+        "line": 10254
       },
       {
         "name": "saveProfesiogram",
@@ -8996,7 +8998,7 @@
           "EmoExams"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10262
+        "line": 10264
       },
       {
         "name": "createSstParaclinical",
@@ -9010,7 +9012,7 @@
           "Profesiograms"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10273
+        "line": 10275
       },
       {
         "name": "getSstResponsibilities",
@@ -9115,7 +9117,7 @@
           "StandardWorkspace"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10063
+        "line": 10065
       },
       {
         "name": "getRiskControls",
@@ -9129,7 +9131,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10092
+        "line": 10094
       },
       {
         "name": "createRiskControl",
@@ -9144,7 +9146,7 @@
           "StandardWorkspace"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10230
+        "line": 10232
       },
       {
         "name": "deleteRiskAssessment",
@@ -9160,7 +9162,7 @@
           "StandardWorkspace"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10085
+        "line": 10087
       },
       {
         "name": "updateRiskAssessment",
@@ -9176,7 +9178,7 @@
           "StandardWorkspace"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10074
+        "line": 10076
       },
       {
         "name": "getAllRiskControls",
@@ -9190,7 +9192,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10100
+        "line": 10102
       },
       {
         "name": "updateRiskControl",
@@ -9205,7 +9207,7 @@
           "StandardWorkspace"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10241
+        "line": 10243
       },
       {
         "name": "getRiskMatrix",
@@ -9220,7 +9222,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 10047
+        "line": 10049
       },
       {
         "name": "getSstSelfAssessment",
@@ -9418,7 +9420,7 @@
         "invalidatesTags": [],
         "hasParams": true,
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9907
+        "line": 9909
       },
       {
         "name": "createStabilityCase",
@@ -9433,7 +9435,7 @@
           "EmployeeProfile"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9927
+        "line": 9929
       },
       {
         "name": "deleteStabilityCase",
@@ -9448,7 +9450,7 @@
           "EmployeeProfile"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9971
+        "line": 9973
       },
       {
         "name": "updateStabilityCase",
@@ -9463,7 +9465,7 @@
           "EmployeeProfile"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9949
+        "line": 9951
       },
       {
         "name": "getMyStabilityCases",
@@ -9477,7 +9479,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9923
+        "line": 9925
       },
       {
         "name": "createMyStabilityCase",
@@ -9492,7 +9494,7 @@
           "EmployeeProfile"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9938
+        "line": 9940
       },
       {
         "name": "updateMyStabilityCase",
@@ -9507,7 +9509,7 @@
           "EmployeeProfile"
         ],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9960
+        "line": 9962
       },
       {
         "name": "getStabilityTypes",
@@ -9521,7 +9523,7 @@
         ],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 9903
+        "line": 9905
       },
       {
         "name": "createDownloadUrl",
@@ -9533,7 +9535,7 @@
         "providesTags": [],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11083
+        "line": 11085
       },
       {
         "name": "createUploadUrl",
@@ -9545,7 +9547,7 @@
         "providesTags": [],
         "invalidatesTags": [],
         "source": "frontend/src/features/api/tenantApi.ts",
-        "line": 11076
+        "line": 11078
       },
       {
         "name": "getAreas",
@@ -16337,9 +16339,9 @@
   },
   "database": {
     "source": "supabase/migrations/*.sql",
-    "migrationFiles": 198,
+    "migrationFiles": 199,
     "firstMigration": "20261024000000_init.sql",
-    "lastMigration": "20261224164301_sst_revision_anual.sql",
+    "lastMigration": "20261224180000_hr_sociodemographic_norm_questionnaire.sql",
     "declaredSchemas": [
       "app",
       "audit",
@@ -34292,6 +34294,7 @@
           "frontend/src/features/tenant/TenantLayout.tsx",
           "frontend/src/features/tenant/sst/SstHubPage.tsx",
           "frontend/src/features/tenant/sst/TenantSstLandingPage.tsx",
+          "frontend/src/features/tenant/sst/components/Standard311Sociodemographic.tsx",
           "supabase/migrations/20261024001100_seed_core.sql"
         ],
         "documented": true
@@ -58200,8 +58203,8 @@
         "path": "docs/SST-COMPONENTES-ESTANDARES.md",
         "title": "Componentes dedicados de los 60 estándares SST",
         "summary": "Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con",
-        "lines": 361,
-        "bytes": 20407,
+        "lines": 367,
+        "bytes": 20843,
         "archived": false
       },
       {
@@ -58265,7 +58268,7 @@
         "title": "Experiencia de los componentes SST",
         "summary": "Este documento resume el rediseño de los componentes de los 60 estándares para",
         "lines": 642,
-        "bytes": 45097,
+        "bytes": 45578,
         "archived": false
       },
       {
@@ -58312,8 +58315,8 @@
         "path": "docs/SST-NORMA-COLOMBIANA.md",
         "title": "SG-SST y norma colombiana",
         "summary": "Este documento resume cómo la aplicación traduce los requisitos colombianos de",
-        "lines": 413,
-        "bytes": 25511,
+        "lines": 420,
+        "bytes": 25920,
         "archived": false
       },
       {
@@ -58393,7 +58396,7 @@
     "frontendE2E": {
       "directory": "frontend/e2e",
       "specs": 30,
-      "tests": 239,
+      "tests": 240,
       "files": [
         {
           "file": "frontend/e2e/affiliations.spec.ts",
@@ -58773,6 +58776,7 @@
             "4.2.5 muestra el componente de mantenimiento industrial",
             "4.2.3 permite crear y editar PON flexibles",
             "el colaborador ve sus responsabilidades SST en Mi perfil",
+            "el colaborador completa su cuestionario sociodemográfico y ve sus grupos de protección",
             "los 60 estándares abren su componente sin errores",
             "la autoevaluación muestra el formato oficial 0312 y el artículo 28",
             "el mapa PHVA agrupa los 60 estándares sin duplicados",

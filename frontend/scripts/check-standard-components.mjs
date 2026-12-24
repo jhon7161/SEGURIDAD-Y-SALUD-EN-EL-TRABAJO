@@ -371,6 +371,33 @@ for (const token of [
     throw new Error(`1.1.5 no usa ${token} en la matriz de trabajadores.`);
   }
 }
+const socio311Source = readFileSync(
+  join(sstDir, 'components/Standard311Sociodemographic.tsx'),
+  'utf8',
+);
+for (const token of [
+  'standard-311-self',
+  'standard-311-groups',
+  'Mi reporte sociodemográfico',
+  'SociodemographicForm',
+  'questionnaireProtectionGroups',
+]) {
+  if (!socio311Source.includes(token)) {
+    throw new Error(`3.1.1 no usa ${token} en el reporte sociodemográfico.`);
+  }
+}
+const socioFormSource = readFileSync(
+  join(sstDir, '../SociodemographicForm.tsx'),
+  'utf8',
+);
+for (const token of [
+  'LABOR_PROTECTION_FIELD_CODES',
+  'Condiciones de salud, embarazo, lactancia y protección laboral',
+]) {
+  if (!socioFormSource.includes(token)) {
+    throw new Error(`El cuestionario sociodemográfico no usa ${token}.`);
+  }
+}
 const legal271Source = readFileSync(
   join(sstDir, 'components/Standard271.tsx'),
   'utf8',

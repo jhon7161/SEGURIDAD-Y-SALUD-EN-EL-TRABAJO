@@ -590,6 +590,32 @@ test('3.1.1 muestra datos agregados y no la lista de trabajadores', async ({
     }),
   ).toBeVisible();
   await expect(page.locator('.sociodemographic-summary')).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Grupos de protección y estabilidad laboral',
+    }),
+  ).toBeVisible();
+  const groups = page.locator('.standard-311-groups');
+  for (const label of [
+    'Embarazo',
+    'Lactancia',
+    'Pre-pensión / fuero de pensión',
+    'Discapacidad',
+    'Grupos de vulnerabilidad',
+    'Estabilidad laboral reforzada',
+  ]) {
+    await expect(groups).toContainText(label);
+  }
+  await expect(
+    page.getByRole('heading', {
+      name: '¿Te encuentras en estado de embarazo?',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Grupo de vulnerabilidad o protección especial',
+    }),
+  ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -2309,6 +2335,63 @@ test('el colaborador ve sus responsabilidades SST en Mi perfil', async ({
     await expect(
       page.getByText(/Participar en la identificación de peligros/),
     ).toBeVisible();
+    await expect(page.locator('.alert--error')).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test('el colaborador completa su cuestionario sociodemográfico y ve sus grupos de protección', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({
+    baseURL: 'http://localhost:5173',
+  });
+  const page = await context.newPage();
+  try {
+    await page.goto('/login');
+    await page.locator('input[type="email"]').fill('empleado@demo-integral.com');
+    await page.locator('input[type="password"]').fill('DemoVamostio2026!');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 20_000 });
+    await page.goto(
+      '/app/sst?seccion=estandares&year=2026&estandar=3.1.1&componente=05&tab=registro',
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Mi reporte sociodemográfico' }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Mis grupos de protección')).toBeVisible();
+    await page
+      .getByRole('button', {
+        name: /Actualizar mi reporte sociodemográfico|Realizar mi reporte sociodemográfico/,
+      })
+      .click();
+    const fullScreen = page.locator('.full-screen-view');
+    await expect(
+      fullScreen.getByRole('heading', {
+        level: 2,
+        name: 'Mi reporte sociodemográfico',
+      }),
+    ).toBeVisible();
+    await expect(
+      fullScreen.getByRole('checkbox', {
+        name: /periodo de lactancia materna/,
+      }),
+    ).toBeVisible();
+    await expect(
+      fullScreen.getByRole('checkbox', {
+        name: /tres años o menos para cumplir la edad de pensión/,
+      }),
+    ).toBeVisible();
+    await expect(
+      fullScreen.getByLabel('Grupo de vulnerabilidad o protección especial'),
+    ).toBeVisible();
+    await expect(
+      fullScreen.getByRole('checkbox', { name: /estado de embarazo/ }),
+    ).toBeVisible();
+    await fullScreen.getByRole('button', { name: 'Volver' }).first().click();
+    await expect(fullScreen).toHaveCount(0);
     await expect(page.locator('.alert--error')).toHaveCount(0);
   } finally {
     await context.close();

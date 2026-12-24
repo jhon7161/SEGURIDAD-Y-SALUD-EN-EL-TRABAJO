@@ -7,6 +7,11 @@ import {
   type SociodemographicField,
   type SociodemographicProfile,
 } from '../api/tenantApi';
+import {
+  LABOR_PROTECTION_FIELD_CODES,
+  isQuestionnaireYes,
+  normalizeQuestionnaireKey,
+} from './sociodemographicProtection';
 
 interface SociodemographicFormProps {
   employeeId?: string;
@@ -89,6 +94,20 @@ export function SociodemographicForm({
     () => fields.filter((field) => field.is_active),
     [fields],
   );
+  const demographicFields = useMemo(
+    () =>
+      activeFields.filter(
+        (field) => !LABOR_PROTECTION_FIELD_CODES.has(field.code),
+      ),
+    [activeFields],
+  );
+  const protectionFields = useMemo(
+    () =>
+      activeFields.filter((field) =>
+        LABOR_PROTECTION_FIELD_CODES.has(field.code),
+      ),
+    [activeFields],
+  );
 
   function reportError(message: string) {
     setError(message);
@@ -107,6 +126,143 @@ export function SociodemographicForm({
     return value;
   }
 
+  function shouldShowField(field: SociodemographicField): boolean {
+    if (field.code === 'pregnancy_due_date') {
+      return (
+        isQuestionnaireYes(data.pregnancy) ||
+        isQuestionnaireYes(data.breastfeeding) ||
+        Boolean(data.pregnancy_due_date)
+      );
+    }
+    if (field.code === 'pension_expected_date') {
+      return (
+        isQuestionnaireYes(data.prepensionado) ||
+        Boolean(data.pension_expected_date)
+      );
+    }
+    if (field.code === 'disability_type') {
+      return (
+        isQuestionnaireYes(data.disability) ||
+        normalizeQuestionnaireKey(data.vulnerability_group) ===
+          'discapacidad' ||
+        Boolean(data.disability_type)
+      );
+    }
+    return true;
+  }
+
+  function renderField(field: SociodemographicField) {
+    if (!shouldShowField(field)) return null;
+    const value = data[field.code];
+    if (field.field_type === 'boolean') {
+      return (
+        <label key={field.id} className="field field--checkbox">
+          <span>
+            {field.label}
+            {field.is_required ? ' *' : ''}
+          </span>
+          <input
+            type="checkbox"
+            checked={isQuestionnaireYes(value)}
+            disabled={!canEdit}
+            onChange={(event) =>
+              setData((prev) => ({
+                ...prev,
+                [field.code]: event.target.checked,
+              }))
+            }
+          />
+          {field.help_text && (
+            <span className="form-note">{field.help_text}</span>
+          )}
+        </label>
+      );
+    }
+    if (field.field_type === 'select') {
+      return (
+        <label key={field.id} className="field">
+          <span>
+            {field.label}
+            {field.is_required ? ' *' : ''}
+          </span>
+          <select
+            className="input"
+            value={String(value ?? '')}
+            disabled={!canEdit}
+            onChange={(event) =>
+              setData((prev) => ({
+                ...prev,
+                [field.code]: event.target.value,
+              }))
+            }
+          >
+            <option value="">Sin especificar</option>
+            {field.options.map((option) => (
+              <option key={option} value={option}>
+                {option.replace(/_/g, ' ')}
+              </option>
+            ))}
+          </select>
+          {field.help_text && (
+            <span className="form-note">{field.help_text}</span>
+          )}
+        </label>
+      );
+    }
+    if (field.field_type === 'textarea') {
+      return (
+        <label key={field.id} className="field field--wide">
+          <span>
+            {field.label}
+            {field.is_required ? ' *' : ''}
+          </span>
+          <textarea
+            className="input"
+            rows={2}
+            value={String(value ?? '')}
+            disabled={!canEdit}
+            onChange={(event) =>
+              setData((prev) => ({
+                ...prev,
+                [field.code]: event.target.value,
+              }))
+            }
+          />
+          {field.help_text && (
+            <span className="form-note">{field.help_text}</span>
+          )}
+        </label>
+      );
+    }
+    return (
+      <label key={field.id} className="field">
+        <span>
+          {field.label}
+          {field.is_required ? ' *' : ''}
+        </span>
+        <input
+          className="input"
+          type={
+            field.field_type === 'number'
+              ? 'number'
+              : field.field_type === 'date'
+                ? 'date'
+                : 'text'
+          }
+          value={String(value ?? '')}
+          disabled={!canEdit}
+          onChange={(event) =>
+            setData((prev) => ({
+              ...prev,
+              [field.code]: event.target.value,
+            }))
+          }
+        />
+        {field.help_text && <span className="form-note">{field.help_text}</span>}
+      </label>
+    );
+  }
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
@@ -114,6 +270,26 @@ export function SociodemographicForm({
     const cleanedData: Record<string, unknown> = {};
     for (const field of activeFields) {
       cleanedData[field.code] = validateField(field, data[field.code]);
+    }
+    if (
+      'pregnancy_due_date' in cleanedData &&
+      !isQuestionnaireYes(data.pregnancy) &&
+      !isQuestionnaireYes(data.breastfeeding)
+    ) {
+      cleanedData.pregnancy_due_date = null;
+    }
+    if (
+      'pension_expected_date' in cleanedData &&
+      !isQuestionnaireYes(data.prepensionado)
+    ) {
+      cleanedData.pension_expected_date = null;
+    }
+    if (
+      'disability_type' in cleanedData &&
+      !isQuestionnaireYes(data.disability) &&
+      normalizeQuestionnaireKey(data.vulnerability_group) !== 'discapacidad'
+    ) {
+      cleanedData.disability_type = null;
     }
     const body = {
       core: {
@@ -301,124 +477,34 @@ export function SociodemographicForm({
       <div className="form-section-heading">
         <h3>Caracterización sociodemográfica</h3>
         <p>
-          Campos configurables por la empresa. Puedes ajustar las preguntas,
-          opciones y obligatoriedad desde la administración del perfil.
+          Variables de caracterización de la población trabajadora. La empresa
+          puede ajustar las preguntas, opciones y obligatoriedad desde la
+          administración del perfil.
         </p>
       </div>
       <div className="form-grid form-grid--two">
-        {activeFields.map((field) => {
-          const value = data[field.code];
-          if (field.field_type === 'boolean') {
-            return (
-              <label key={field.id} className="field field--checkbox">
-                <span>
-                  {field.label}
-                  {field.is_required ? ' *' : ''}
-                </span>
-                <input
-                  type="checkbox"
-                  checked={value === true || value === 'true'}
-                  disabled={!canEdit}
-                  onChange={(event) =>
-                    setData((prev) => ({
-                      ...prev,
-                      [field.code]: event.target.checked,
-                    }))
-                  }
-                />
-                {field.help_text && (
-                  <span className="form-note">{field.help_text}</span>
-                )}
-              </label>
-            );
-          }
-          if (field.field_type === 'select') {
-            return (
-              <label key={field.id} className="field">
-                <span>
-                  {field.label}
-                  {field.is_required ? ' *' : ''}
-                </span>
-                <select
-                  className="input"
-                  value={String(value ?? '')}
-                  disabled={!canEdit}
-                  onChange={(event) =>
-                    setData((prev) => ({
-                      ...prev,
-                      [field.code]: event.target.value,
-                    }))
-                  }
-                >
-                  <option value="">Sin especificar</option>
-                  {field.options.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-                {field.help_text && (
-                  <span className="form-note">{field.help_text}</span>
-                )}
-              </label>
-            );
-          }
-          if (field.field_type === 'textarea') {
-            return (
-              <label key={field.id} className="field field--wide">
-                <span>
-                  {field.label}
-                  {field.is_required ? ' *' : ''}
-                </span>
-                <textarea
-                  className="input"
-                  rows={2}
-                  value={String(value ?? '')}
-                  disabled={!canEdit}
-                  onChange={(event) =>
-                    setData((prev) => ({
-                      ...prev,
-                      [field.code]: event.target.value,
-                    }))
-                  }
-                />
-                {field.help_text && (
-                  <span className="form-note">{field.help_text}</span>
-                )}
-              </label>
-            );
-          }
-          return (
-            <label key={field.id} className="field">
-              <span>
-                {field.label}
-                {field.is_required ? ' *' : ''}
-              </span>
-              <input
-                className="input"
-                type={
-                  field.field_type === 'number'
-                    ? 'number'
-                    : field.field_type === 'date'
-                      ? 'date'
-                      : 'text'
-                }
-                value={String(value ?? '')}
-                disabled={!canEdit}
-                onChange={(event) =>
-                  setData((prev) => ({
-                    ...prev,
-                    [field.code]: event.target.value,
-                  }))
-                }
-              />
-              {field.help_text && (
-                <span className="form-note">{field.help_text}</span>
-              )}
-            </label>
-          );
-        })}
+        {demographicFields.map(renderField)}
       </div>
+
+      {protectionFields.length > 0 && (
+        <>
+          <div className="form-section-heading">
+            <h3>
+              Condiciones de salud, embarazo, lactancia y protección laboral
+            </h3>
+            <p>
+              Información confidencial. Si reportas embarazo, lactancia,
+              pre-pensión (fuero de pensión), discapacidad, un grupo de
+              vulnerabilidad o una situación de estabilidad laboral reforzada,
+              el sistema te incluirá en el grupo correspondiente y activará el
+              seguimiento de protección laboral.
+            </p>
+          </div>
+          <div className="form-grid form-grid--two">
+            {protectionFields.map(renderField)}
+          </div>
+        </>
+      )}
 
       <div className="form-section-heading">
         <h3>Tallas para dotación y EPP</h3>

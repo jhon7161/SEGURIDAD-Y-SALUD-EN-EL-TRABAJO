@@ -292,7 +292,13 @@ Cambios principales:
 - 1.2.2: cursos, cuestionarios y certificados del módulo de inducción.
 - 2.1.1: publicación de la política y acuse de recibo en `/app/sst/direccion/politica`. Muestra los objetivos de 2.2.1, el checklist legal y bloquea la publicación hasta que existan los tres objetivos mínimos completos.
 - 2.2.1: objetivos del SG-SST con contexto de la política vigente. Si la matriz está vacía, carga los tres objetivos mínimos del artículo 2.2.4.6.7 del Decreto 1072 y permite agregar los faltantes sin duplicarlos.
-- 3.1.1: tablero agregado sin listar trabajadores.
+- 3.1.1: tablero agregado sin listar trabajadores, con **grupos de protección y
+  estabilidad laboral** (embarazo, lactancia, pre-pensión / fuero de pensión,
+  discapacidad, grupos de vulnerabilidad y estabilidad laboral reforzada),
+  cuestionario sociodemográfico ampliado con variables de protección y
+  autoreporte del colaborador: si no existe su reporte puede crearlo y sus
+  respuestas lo ubican en el grupo correspondiente (sincronizado con
+  estabilidad laboral reforzada).
 - 3.1.4/3.1.6: exámenes por mes con IPS y restricciones desde EMO.
 - Las evidencias de 3.1.1, 3.1.4, 3.1.5, 3.1.6 y 3.1.7 solo se listan y
   descargan con `sst.medical.read`; el resto de roles ve el estado del estándar.

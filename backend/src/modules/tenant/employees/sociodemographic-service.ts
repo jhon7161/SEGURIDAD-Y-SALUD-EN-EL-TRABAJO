@@ -387,6 +387,326 @@ function validateFieldValue(
   }
 }
 
+const AUTO_STABILITY_SOURCE = 'sociodemographic_profile';
+
+const VULNERABILITY_CASE_TYPES: Record<string, string> = {
+  discapacidad: 'discapacidad',
+  'enfermedad laboral': 'enfermedad_laboral',
+  'enfermedad catastrofica o ruinosa': 'enfermedad_catastrofica',
+  cancer: 'cancer',
+  'vih / sida': 'vih',
+  'enfermedad renal cronica': 'renal',
+  'fuero sindical': 'fuero_sindical',
+  'victima del conflicto armado': 'victima_conflicto',
+  'violencia de genero': 'violencia_genero',
+  otro: 'otro',
+};
+
+const PROTECTION_CASE_LABELS: Record<string, string> = {
+  embarazo: 'Embarazo',
+  lactancia: 'Lactancia materna',
+  prepensionado: 'Pre-pensión / fuero de pensión',
+  discapacidad: 'Discapacidad',
+  enfermedad_laboral: 'Enfermedad laboral',
+  enfermedad_catastrofica: 'Enfermedad catastrófica o ruinosa',
+  cancer: 'Cáncer',
+  vih: 'VIH / SIDA',
+  renal: 'Enfermedad renal crónica',
+  fuero_sindical: 'Fuero sindical',
+  victima_conflicto: 'Víctima del conflicto armado',
+  violencia_genero: 'Violencia de género',
+  otro: 'Otra situación de estabilidad laboral reforzada',
+};
+
+function normalizedProtectionKey(value: unknown): string {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function questionnaireYes(value: unknown): boolean {
+  if (value === true) return true;
+  if (typeof value === 'string') {
+    const text = normalizedProtectionKey(value);
+    return text === 'true' || text === '1' || text === 'si' || text === 'yes';
+  }
+  return false;
+}
+
+function textOrNull(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+function dateOrNull(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const date = new Date(`${text}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? null : text;
+}
+
+function addMonthsToIsoDate(date: string, months: number): string {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCMonth(value.getUTCMonth() + months);
+  return value.toISOString().slice(0, 10);
+}
+
+interface DesiredProtectionCase {
+  caseType: string;
+  reason: string;
+  pregnancyDueDate: string | null;
+  pensionExpectedDate: string | null;
+  disabilityType: string | null;
+}
+
+function desiredProtectionCases(
+  data: Record<string, unknown>,
+): Map<string, DesiredProtectionCase> {
+  const result = new Map<string, DesiredProtectionCase>();
+  const pregnancyDueDate = dateOrNull(data.pregnancy_due_date);
+  const pensionExpectedDate = dateOrNull(data.pension_expected_date);
+  const disabilityType = textOrNull(data.disability_type);
+  const add = (
+    caseType: string,
+    reason: string,
+    extra?: Partial<
+      Pick<
+        DesiredProtectionCase,
+        'pregnancyDueDate' | 'pensionExpectedDate' | 'disabilityType'
+      >
+    >,
+  ) => {
+    if (result.has(caseType)) return;
+    result.set(caseType, {
+      caseType,
+      reason,
+      pregnancyDueDate: extra?.pregnancyDueDate ?? null,
+      pensionExpectedDate: extra?.pensionExpectedDate ?? null,
+      disabilityType: extra?.disabilityType ?? null,
+    });
+  };
+
+  if (questionnaireYes(data.pregnancy)) {
+    add('embarazo', 'Embarazo reportado en el perfil sociodemográfico', {
+      pregnancyDueDate,
+    });
+  }
+  if (questionnaireYes(data.breastfeeding)) {
+    add(
+      'lactancia',
+      'Lactancia materna reportada en el perfil sociodemográfico',
+      { pregnancyDueDate },
+    );
+  }
+  if (questionnaireYes(data.prepensionado)) {
+    add(
+      'prepensionado',
+      'Pre-pensión reportada en el perfil sociodemográfico',
+      { pensionExpectedDate },
+    );
+  }
+  const vulnerabilityGroup = textOrNull(data.vulnerability_group);
+  const vulnerabilityCase = vulnerabilityGroup
+    ? VULNERABILITY_CASE_TYPES[normalizedProtectionKey(vulnerabilityGroup)]
+    : undefined;
+  if (
+    questionnaireYes(data.disability) ||
+    vulnerabilityCase === 'discapacidad'
+  ) {
+    add('discapacidad', 'Discapacidad reportada en el perfil sociodemográfico', {
+      disabilityType,
+    });
+  }
+  if (vulnerabilityCase && vulnerabilityCase !== 'discapacidad') {
+    add(
+      vulnerabilityCase,
+      `${PROTECTION_CASE_LABELS[vulnerabilityCase] ?? vulnerabilityGroup ?? 'Grupo de vulnerabilidad'} reportado en el perfil sociodemográfico`,
+      { disabilityType },
+    );
+  }
+  if (questionnaireYes(data.stability_protection)) {
+    add(
+      'otro',
+      'Estabilidad laboral reforzada reportada en el perfil sociodemográfico',
+    );
+  }
+  return result;
+}
+
+async function syncQuestionnaireProtectionCases(
+  client: PoolClient,
+  actor: SociodemographicActor,
+  employeeId: string,
+  data: Record<string, unknown>,
+): Promise<void> {
+  const desired = desiredProtectionCases(data);
+  const autoResult = await client.query<{
+    id: string;
+    case_type: string;
+    status: string;
+    metadata: Record<string, unknown> | null;
+  }>(
+    `SELECT id, case_type, status, metadata
+       FROM hr.labor_stability_cases
+      WHERE tenant_id = $1
+        AND employee_id = $2
+        AND deleted_at IS NULL
+        AND metadata->>'source' = $3
+      ORDER BY created_at DESC`,
+    [actor.tenantId, employeeId, AUTO_STABILITY_SOURCE],
+  );
+  const autoCases = autoResult.rows;
+  const manualResult = await client.query<{ case_type: string }>(
+    `SELECT DISTINCT case_type
+       FROM hr.labor_stability_cases
+      WHERE tenant_id = $1
+        AND employee_id = $2
+        AND deleted_at IS NULL
+        AND status IN ('reported', 'under_review', 'protected')
+        AND coalesce(metadata->>'source', '') <> $3`,
+    [actor.tenantId, employeeId, AUTO_STABILITY_SOURCE],
+  );
+  const manualActive = new Set(manualResult.rows.map((row) => row.case_type));
+  const activeStatuses = new Set(['reported', 'under_review', 'protected']);
+  const startDate = new Date().toISOString().slice(0, 10);
+
+  for (const autoCase of autoCases) {
+    if (!activeStatuses.has(autoCase.status)) continue;
+    if (
+      desired.has(autoCase.case_type) &&
+      !manualActive.has(autoCase.case_type)
+    ) {
+      continue;
+    }
+    await client.query(
+      `UPDATE hr.labor_stability_cases
+          SET status = 'closed',
+              metadata = coalesce(metadata, '{}'::jsonb)
+                || '{"auto_closed": true}'::jsonb,
+              reviewed_by = coalesce(reviewed_by, $3),
+              reviewed_at = coalesce(reviewed_at, now()),
+              updated_at = now()
+        WHERE id = $1 AND tenant_id = $2`,
+      [autoCase.id, actor.tenantId, actor.userId],
+    );
+  }
+
+  const typesResult = await client.query<{ code: string }>(
+    `SELECT code FROM hr.labor_stability_types WHERE is_active`,
+  );
+  const validTypes = new Set(typesResult.rows.map((row) => row.code));
+
+  for (const spec of desired.values()) {
+    if (manualActive.has(spec.caseType)) continue;
+    if (!validTypes.has(spec.caseType)) continue;
+    const related = autoCases.filter(
+      (item) => item.case_type === spec.caseType,
+    );
+    const active = related.find((item) => activeStatuses.has(item.status));
+    const reopen = related.find(
+      (item) =>
+        item.status === 'closed' && item.metadata?.auto_closed === true,
+    );
+    const protectionEnd =
+      spec.caseType === 'embarazo' && spec.pregnancyDueDate
+        ? addMonthsToIsoDate(spec.pregnancyDueDate, 3)
+        : spec.caseType === 'prepensionado'
+          ? spec.pensionExpectedDate
+          : null;
+
+    if (active) {
+      await client.query(
+        `UPDATE hr.labor_stability_cases
+            SET description = $3,
+                pregnancy_due_date = $4::date,
+                pension_expected_date = $5::date,
+                disability_type = $6,
+                protection_end_date = coalesce($7::date, protection_end_date),
+                updated_at = now()
+          WHERE id = $1 AND tenant_id = $2`,
+        [
+          active.id,
+          actor.tenantId,
+          spec.reason,
+          spec.pregnancyDueDate,
+          spec.pensionExpectedDate,
+          spec.disabilityType,
+          protectionEnd,
+        ],
+      );
+      continue;
+    }
+
+    if (reopen) {
+      await client.query(
+        `UPDATE hr.labor_stability_cases
+            SET status = 'reported',
+                title = 'Reportado en el perfil sociodemográfico',
+                description = $3,
+                start_date = coalesce(start_date, $4::date),
+                protection_start_date = coalesce(
+                  protection_start_date,
+                  $4::date
+                ),
+                protection_end_date = coalesce(
+                  $5::date,
+                  protection_end_date
+                ),
+                pregnancy_due_date = $6::date,
+                pension_expected_date = $7::date,
+                disability_type = $8,
+                reviewed_by = NULL,
+                reviewed_at = NULL,
+                metadata = (coalesce(metadata, '{}'::jsonb) - 'auto_closed')
+                  || jsonb_build_object('source', $9),
+                updated_at = now()
+          WHERE id = $1 AND tenant_id = $2`,
+        [
+          reopen.id,
+          actor.tenantId,
+          spec.reason,
+          startDate,
+          protectionEnd,
+          spec.pregnancyDueDate,
+          spec.pensionExpectedDate,
+          spec.disabilityType,
+          AUTO_STABILITY_SOURCE,
+        ],
+      );
+      continue;
+    }
+
+    if (related.length > 0) continue;
+
+    await client.query(
+      `INSERT INTO hr.labor_stability_cases
+         (tenant_id, employee_id, case_type, title, description, start_date,
+          protection_start_date, protection_end_date, pregnancy_due_date,
+          pension_expected_date, disability_type, status, reported_by, metadata)
+       VALUES ($1,$2,$3,'Reportado en el perfil sociodemográfico',$4,
+               $5::date,$5::date,$6::date,$7::date,$8::date,$9,
+               'reported',$10,$11::jsonb)`,
+      [
+        actor.tenantId,
+        employeeId,
+        spec.caseType,
+        spec.reason,
+        startDate,
+        protectionEnd,
+        spec.pregnancyDueDate,
+        spec.pensionExpectedDate,
+        spec.disabilityType,
+        actor.userId,
+        JSON.stringify({ source: AUTO_STABILITY_SOURCE }),
+      ],
+    );
+  }
+}
+
 async function upsertProfile(
   client: PoolClient,
   actor: SociodemographicActor,
@@ -528,6 +848,13 @@ async function upsertProfile(
       completedAt,
       actor.userId,
     ],
+  );
+
+  await syncQuestionnaireProtectionCases(
+    client,
+    actor,
+    employeeId,
+    mergedData,
   );
 
   return getEmployeeSociodemographic(client, actor.tenantId, employeeId);
