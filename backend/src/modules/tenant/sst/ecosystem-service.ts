@@ -1431,6 +1431,39 @@ async function buildSnapshot(
     });
   }
 
+  if (cycle?.status === 'closed') {
+    // Las alertas de trabajo pertenecen al ciclo abierto. El resumen guardado se conserva.
+    alerts.length = 0;
+    nextSteps.length = 0;
+    if (!frozen) {
+      alerts.push({
+        id: 'historical-criteria',
+        tone: 'info',
+        title: 'Cierre histórico sin detalle por estándar',
+        detail: 'Este cierre es anterior a la captura de cada estándar. El desglose se reconstruye con los registros disponibles y puede diferir del resumen guardado.',
+      });
+    }
+    if (year < 2100) {
+      nextSteps.push({
+        title: 'Consultar el ciclo siguiente',
+        detail: 'Revisa allí la programación de las acciones pendientes.',
+        link: `/app/sst?seccion=ciclo&year=${year + 1}`,
+        linkLabel: `Abrir ${year + 1}`,
+      });
+    }
+  }
+  const undated = autoMap.get('risk_controls')?.metrics.undated_controls ?? 0;
+  if (undated > 0 && !frozen) {
+    alerts.push({
+      id: 'risk-control-date',
+      tone: 'warning',
+      title: `${undated} control(es) sin fecha de verificación`,
+      detail: 'Figuran como verificados o cerrados. Revisa los soportes antes de acreditar la cobertura. No se asignan fechas retroactivas.',
+      link: `/app/sst/riesgos?seccion=gtc45&year=${year}`,
+      linkLabel: 'Consultar controles',
+    });
+  }
+
   const closureInfo = {
     canClose: Boolean(
       cycle &&

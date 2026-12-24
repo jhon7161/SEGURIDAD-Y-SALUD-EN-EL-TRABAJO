@@ -453,6 +453,7 @@ export async function loadAutoEvidence(
     active_risks: number;
     total_risks: number;
     controls: number;
+    undated_controls: number;
     covered_risks: number;
   }>(
     `WITH yearly AS (
@@ -470,6 +471,8 @@ export async function loadAutoEvidence(
      SELECT (SELECT count(*) FROM active_risks)::int AS active_risks,
             (SELECT count(*) FROM yearly)::int AS total_risks,
             (SELECT count(*) FROM controls)::int AS controls,
+            (SELECT count(*) FROM controls
+              WHERE status IN ('verificado','cerrado') AND verified_at IS NULL)::int AS undated_controls,
             (SELECT count(DISTINCT risk_assessment_id) FROM controls
               WHERE status IN ('verificado','cerrado')
                 AND verified_at >= (make_date($2,1,1)::timestamp AT TIME ZONE 'America/Bogota')
@@ -480,6 +483,7 @@ export async function loadAutoEvidence(
     active_risks: 0,
     total_risks: 0,
     controls: 0,
+    undated_controls: 0,
     covered_risks: 0,
   };
 
@@ -502,6 +506,10 @@ export async function loadAutoEvidence(
     },
   });
 
+  const undated = riskRow.undated_controls ?? 0;
+  const note = undated > 0
+    ? ` Hay ${undated} control(es) verificados o cerrados sin fecha de verificación. No acreditan cobertura automática.`
+    : '';
   results.set('risk_controls', {
     status:
       riskRow.active_risks > 0 && riskRow.covered_risks >= riskRow.active_risks
@@ -509,16 +517,18 @@ export async function loadAutoEvidence(
         : riskRow.controls > 0
           ? 'partial'
           : 'non_compliant',
-    summary:
+    summary: (
       riskRow.active_risks === 0
         ? 'No hay peligros activos para implementar controles.'
         : riskRow.covered_risks >= riskRow.active_risks
           ? `Los ${riskRow.active_risks} peligros activos tienen al menos un control con verificación fechada en ${year}.`
-          : `${riskRow.covered_risks} de ${riskRow.active_risks} peligros activos tienen controles verificados en ${year}.`,
+          : `${riskRow.covered_risks} de ${riskRow.active_risks} peligros activos tienen controles verificados en ${year}.`
+    ) + note,
     metrics: {
       active_risks: riskRow.active_risks,
       controls: riskRow.controls,
       covered_risks: riskRow.covered_risks,
+      undated_controls: undated,
     },
   });
 

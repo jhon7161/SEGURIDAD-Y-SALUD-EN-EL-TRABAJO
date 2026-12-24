@@ -144,6 +144,7 @@ describe('Conexiones anuales', () => {
                 active_risks: 2,
                 controls: 2,
                 covered_risks: 1,
+                undated_controls: 1,
               },
             ],
           };
@@ -152,6 +153,9 @@ describe('Conexiones anuales', () => {
     } as unknown as PoolClient;
     const result = await loadAutoEvidence(client, 'empresa', 2027);
     expect(calls).toBeGreaterThanOrEqual(5);
-    expect(result.get('risk_controls')?.status).toBe('partial');
+    const controls = result.get('risk_controls');
+    expect(controls?.status).toBe('partial');
+    expect(controls?.metrics.undated_controls).toBe(1);
+    expect(controls?.summary).toContain('sin fecha de verificación');
   });
 });
