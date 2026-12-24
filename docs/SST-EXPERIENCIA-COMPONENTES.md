@@ -56,6 +56,10 @@ que el auditor espera. Por ejemplo:
   genérica.
 - **1.1.4** muestra la ARL de la empresa con su contrato e historial, además de
   las afiliaciones, certificados de ARL y periodos de pago de los trabajadores.
+  No muestra «Responsable del estándar» (es el encargado del SG-SST de 1.1.1) ni
+  «Fecha compromiso» (se registra en las acciones del Plan de mejora); la
+  evidencia específica se abre desde el botón superior y el resumen para el
+  paquete queda plegado.
 - **1.1.6/1.1.8** muestran actas y soportes de participación.
 - **3.2.1** muestra FURAT y FUREL.
 
@@ -146,7 +150,7 @@ La revisión normativa por estándar y la tabla completa de referencias están e
 | --- | --- | --- |
 | 1.1.1 | Evidencia genérica con ejemplo de política | Evidencias propias del responsable: acto, licencia, curso e historial de designaciones con licencia, vigencia, curso y archivos |
 | 1.1.2 | Dos textareas para niveles y responsabilidades | Una sola matriz RACI: 15 procesos base del libro cargados automáticamente + procesos propios por empresa, botón **Asignar responsabilidad** al inicio, guardado fijo y nombres detectados de comités y responsable SST en las cabeceras de rol. Sin bloques repetidos: obligaciones y funciones legales en la pestaña Guía. El colaborador ve sus responsabilidades en Mi perfil |
-| 1.1.4 | Nombre de ARL digitado | ARL de la empresa con contrato, vigencia, PDF e historial, registrada desde Afiliaciones o desde el estándar; además, afiliaciones ARL de los trabajadores con contrato, estado y certificado |
+| 1.1.4 | Nombre de ARL digitado | ARL de la empresa con contrato, vigencia, PDF e historial, registrada desde Afiliaciones o desde el estándar; además, afiliaciones ARL de los trabajadores con contrato, estado y certificado. Sin bloque de responsable del estándar (se hereda del encargado del SG-SST en 1.1.1) ni fecha compromiso en la ficha (vive en el Plan de mejora); evidencia tras un botón superior y resumen plegado |
 | 1.1.6 | Integrantes digitados y reuniones en texto | Conformación en tabla tipo GTC 45 (parte, integrante, documento, cargo, rol, tipo y origen) + ficha de conformación, elecciones y próxima renovación + matriz de actas mensuales, participación y capacitación |
 | 1.1.8 | Integrantes digitados y reuniones en texto | Conformación del Comité de Convivencia en tabla tipo GTC 45 + ficha de conformación, elecciones y próxima renovación + matriz de actas, casos, capacitación y compromisos |
 | 1.2.1 | Textareas y responsable repetido | Matriz de programa de capacitación con actividad, tema, público, fecha, responsable, estado y evidencia |

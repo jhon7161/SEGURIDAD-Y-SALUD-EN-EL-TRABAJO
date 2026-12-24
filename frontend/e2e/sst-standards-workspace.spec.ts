@@ -677,3 +677,59 @@ test('en 1.1.3 el gasto se agrega desde arriba de la matriz y sin campos opciona
   await fullScreen.getByRole('button', { name: 'Volver' }).click();
   await expect(page.locator('.full-screen-view')).toHaveCount(0);
 });
+
+test('en 1.1.4 no se pide responsable del estándar y la evidencia vive tras un botón', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(
+    '/app/sst?seccion=estandares&estandar=1.1.4&year=2026&tab=registro',
+  );
+  await expect(
+    page
+      .getByRole('heading', {
+        name: 'Afiliación al Sistema General de Riesgos Laborales',
+        exact: true,
+      })
+      .first(),
+  ).toBeVisible({ timeout: 30_000 });
+
+  // Sin bloque de datos del estándar: el responsable es el encargado del SG-SST
+  // (1.1.1) y la fecha compromiso vive en el plan de mejora, no en la ficha.
+  await expect(page.locator('#standard-meta-section')).toHaveCount(0);
+  await expect(page.getByText('Responsable del estándar')).toHaveCount(0);
+  await expect(page.getByText('Fecha compromiso', { exact: true })).toHaveCount(0);
+
+  // La evidencia específica se abre desde el botón superior.
+  await expect(
+    page.getByRole('region', { name: 'Evidencias específicas del estándar 1.1.4' }),
+  ).toHaveCount(0);
+  const openButton = page.getByRole('button', {
+    name: 'Cargar evidencia específica del estándar',
+  });
+  await expect(openButton).toBeVisible();
+
+  // El resumen para el paquete vive plegado y la ARL sigue disponible.
+  await expect(
+    page.getByRole('heading', { name: 'ARL de la empresa' }).first(),
+  ).toBeVisible();
+  const summary = page.locator('details.standard-114-summary');
+  await expect(summary.locator('summary')).toHaveText(
+    'Resumen que se guarda en el paquete Ministerio',
+  );
+  await expect(summary.locator('p')).toBeHidden();
+  await summary.locator('summary').click();
+  await expect(summary.locator('p')).toBeVisible();
+  await expect(summary.locator('p')).toContainText('ARL de la empresa');
+
+  await openButton.click();
+  const fullScreen = page.locator('.full-screen-view');
+  await expect(
+    fullScreen.getByRole('region', {
+      name: 'Evidencias específicas del estándar 1.1.4',
+    }),
+  ).toBeVisible();
+  await fullScreen.getByRole('button', { name: 'Volver' }).click();
+  await expect(page.locator('.full-screen-view')).toHaveCount(0);
+});

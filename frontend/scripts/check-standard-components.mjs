@@ -242,6 +242,20 @@ for (const forbidden of [
     throw new Error(`1.1.3 debe omitir el campo opcional duplicado (${forbidden}).`);
   }
 }
+const affiliations114Source = readFileSync(
+  join(sstDir, 'components/Standard114Affiliations.tsx'),
+  'utf8',
+);
+for (const token of ['StandardEvidencePanel', 'standard-114-summary']) {
+  if (!affiliations114Source.includes(token)) {
+    throw new Error(`1.1.4 no usa ${token} en su ficha concreta.`);
+  }
+}
+for (const forbidden of ['StandardRecordMeta', 'Responsable del estándar']) {
+  if (affiliations114Source.includes(forbidden)) {
+    throw new Error(`1.1.4 no debe mostrar ${forbidden}.`);
+  }
+}
 const gridSource = readFileSync(
   join(sstDir, 'matrices/FlexibleMatrixGrid.tsx'),
   'utf8',

@@ -123,6 +123,13 @@ El código de la botonera y del espacio está en `SstStandardsNavBar.tsx`,
   **Notas del presupuesto** porque duplicaban metadatos/evidencia y no eran
   necesarios para el presupuesto simple. La evidencia específica se abre desde
   un solo botón superior.
+- **1.1.4 concreto:** ya no muestra **Responsable del estándar**; el responsable
+  es el encargado del SG-SST designado en 1.1.1 y se hereda automáticamente. La
+  **Fecha compromiso** tampoco vive en la ficha del estándar: corresponde a las
+  brechas y acciones del **Plan de mejora** (`/app/sst/mejora`), donde cada
+  acción tiene su fecha límite, o al cronograma del Plan Anual. La evidencia
+  específica se abre desde un solo botón superior y el resumen del paquete
+  Ministerio queda plegado en una franja discreta.
 - **Móvil:** botonera, pestañas y barra de guardado se apilan sin taparse (el
   offset de la botonera se mide con `ResizeObserver`); la barra de guardado
   conserva solo **Guardar avance** y **Guardar como completo**, y los chips de
@@ -130,9 +137,9 @@ El código de la botonera y del espacio está en `SstStandardsNavBar.tsx`,
 - Archivos: `StandardConcreteSummary.tsx`, `StandardRecordMeta.tsx`,
   `StandardExampleManager.tsx`, `StandardEvidencePanel.tsx`,
   `Standard111Responsible.tsx`, `Standard112Responsibilities.tsx`,
-  `Standard113Resources.tsx`, `matrices/FlexibleMatrixGrid.tsx`,
-  `styles/sst-standard-compact.css` y `ecosystemCatalog.generated.ts` (RACI base
-  del libro).
+  `Standard113Resources.tsx`, `Standard114Affiliations.tsx`,
+  `matrices/FlexibleMatrixGrid.tsx`, `styles/sst-standard-compact.css` y
+  `ecosystemCatalog.generated.ts` (RACI base del libro).
 
 ### 1.1 Ciclo anual (`?seccion=ciclo`)
 

@@ -276,7 +276,10 @@ Cambios principales:
   cabeceras de rol y las obligaciones legales en Guía; evidencia específica
   tras un botón superior.
 - 1.1.4: ARL de la empresa con contrato, PDF e historial, más las afiliaciones
-  ARL y certificados de los trabajadores tomados de Afiliaciones.
+  ARL y certificados de los trabajadores tomados de Afiliaciones. La ficha es
+  concreta: sin bloque de responsable del estándar (se hereda del encargado del
+  SG-SST), sin fecha compromiso (vive en el Plan de mejora), evidencia tras un
+  botón superior y resumen plegado.
 - 1.1.6/1.1.8: integrantes desde comités, conformación en tabla tipo GTC 45, ficha de elecciones con próxima renovación y matriz de actas mensuales. La ficha y sus reglas están en `docs/SST-COMITES-ELECCIONES.md`.
 - 1.2.2: cursos, cuestionarios y certificados del módulo de inducción.
 - 2.1.1: publicación de la política y acuse de recibo en `/app/sst/direccion/politica`. Muestra los objetivos de 2.2.1, el checklist legal y bloquea la publicación hasta que existan los tres objetivos mínimos completos.

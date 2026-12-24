@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
+import { FullScreenView } from '../../../../components/FullScreenView';
 import { formatDate } from '../../../../lib/format';
 import { OpenFileButton } from '../../OpenFileButton';
 import {
@@ -9,8 +10,7 @@ import {
   type Affiliation,
 } from '../../../api/tenantApi';
 import { CompanyArlContractCard } from '../../CompanyArlContractCard';
-import { StandardRecordMeta } from '../StandardRecordMeta';
-import { StandardSupportPanels } from '../StandardSupportPanels';
+import { StandardEvidencePanel } from '../StandardEvidencePanel';
 import type { StandardComponentProps } from '../standardComponentTypes';
 import { useStandardRecordForm } from '../useStandardRecordForm';
 
@@ -60,8 +60,10 @@ export function Standard114Affiliations({
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
 
   const canEdit = canManage && workspace.can_edit;
+  const canEditEvidence = canManage && workspace.can_edit;
 
   const arlAffiliations = useMemo(
     () => (data?.items ?? []).filter((item) => item.entity_type === 'arl'),
@@ -147,25 +149,31 @@ export function Standard114Affiliations({
 
   return (
     <>
-      <StandardRecordMeta
-        form={form}
-        canEdit={canEdit}
-        showSummary={false}
-      />
-
       <section
         className="form-section standard-panel"
         aria-labelledby="standard-114-title"
       >
-        <div className="form-section-heading">
-          <h3 id="standard-114-title">
-            Afiliación al Sistema General de Riesgos Laborales
-          </h3>
-          <p>
-            Registra la ARL con la que tiene contrato la empresa y revisa las
-            afiliaciones ARL de los trabajadores. Los cambios de contrato y de
-            afiliación se conservan en el historial.
-          </p>
+        <div className="form-section-heading standard-responsible-heading">
+          <div>
+            <h3 id="standard-114-title">
+              Afiliación al Sistema General de Riesgos Laborales
+            </h3>
+            <p>
+              Registra la ARL con la que tiene contrato la empresa y revisa las
+              afiliaciones ARL de los trabajadores. Los cambios de contrato y de
+              afiliación se conservan en el historial.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="button button--ghost button--small standard-responsible-evidence-button"
+            onClick={() => setEvidenceOpen(true)}
+            title="Abre el formulario para cargar un PDF firmado como evidencia específica del estándar 1.1.4"
+          >
+            {canEditEvidence
+              ? 'Cargar evidencia específica del estándar'
+              : 'Ver evidencias específicas del estándar'}
+          </button>
         </div>
 
         {notice && (
@@ -417,27 +425,24 @@ export function Standard114Affiliations({
         )}
       </section>
 
-      <section className="form-section standard-panel">
-        <div className="form-section-heading">
-          <h4>Resumen que se guarda en el estándar</h4>
-          <p>{summary}</p>
-        </div>
-        <label className="field">
-          <span>Resumen de afiliaciones verificadas</span>
-          <textarea
-            className="input"
-            rows={3}
-            readOnly
-            value={summary}
-          />
-        </label>
-      </section>
+      <details className="standard-114-summary">
+        <summary>Resumen que se guarda en el paquete Ministerio</summary>
+        <p>{summary}</p>
+      </details>
 
-      <StandardSupportPanels
-        workspace={workspace}
-        canManage={canManage}
-        onChanged={onChanged}
-      />
+      <FullScreenView
+        open={evidenceOpen}
+        title="Cargar evidencia específica del estándar"
+        eyebrow="1.1.4 · Afiliación al Sistema General de Riesgos Laborales"
+        onClose={() => setEvidenceOpen(false)}
+      >
+        <StandardEvidencePanel
+          workspace={workspace}
+          canManage={canManage}
+          onChanged={onChanged}
+          embedded
+        />
+      </FullScreenView>
     </>
   );
 }

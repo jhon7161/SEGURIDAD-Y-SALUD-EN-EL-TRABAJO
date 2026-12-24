@@ -1,6 +1,6 @@
 # VAMOSTIO · inventario completo de la aplicación
 
-> Archivo generado automáticamente el 2026-12-24T18:42:19.372Z por `frontend/scripts/export-app-machine.mjs`.  
+> Archivo generado automáticamente el 2026-12-24T18:59:39.748Z por `frontend/scripts/export-app-machine.mjs`.  
 > No editar a mano: ejecuta `npm run export:app-machine` en `frontend` para regenerarlo.  
 > Inventario completo legible por máquina: [`VAMOSTIO-APP-MAQUINA.json`](VAMOSTIO-APP-MAQUINA.json).
 
@@ -36,7 +36,7 @@ Archivo generado automáticamente desde el código y las migraciones. No contien
 | Preguntas frecuentes | 30 |
 | Documentos exigidos del SG-SST | 16 |
 | Documentos en docs/ | 52 |
-| Especificaciones E2E / pruebas E2E | 31 / 239 |
+| Especificaciones E2E / pruebas E2E | 30 / 239 |
 | Pruebas backend unitarias / integración | 178 / 142 |
 
 ## 1. Aplicación y arquitectura
@@ -619,15 +619,15 @@ Temas de la base de conocimiento: **14**.
 | docs/SST-AUDITORIA-MINISTERIO.md | Auditoría del Ministerio del Trabajo | Este documento describe el perfil de auditor del Ministerio del Trabajo, sus | 144 |
 | docs/SST-CAMPANA-MISIONES.md | Misiones SST y progreso de la Ruta SST | Las misiones de la campaña siguen siendo el motor de la fase **Hacer** de la | 145 |
 | docs/SST-COMITES-ELECCIONES.md | Comités: conformación, elecciones y próxima renovación | Este documento explica cómo la plataforma presenta el proceso de conformación | 171 |
-| docs/SST-COMPONENTES-ESTANDARES.md | Componentes dedicados de los 60 estándares SST | Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con | 335 |
+| docs/SST-COMPONENTES-ESTANDARES.md | Componentes dedicados de los 60 estándares SST | Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con | 338 |
 | docs/SST-CONDICIONALES.md | Requisitos condicionales y cierre de brechas | Este documento describe los apoyos añadidos para obligaciones de la Resolución | 70 |
 | docs/SST-CONSOLIDADO-DIARIO.md | Consolidado SG-SST · Dashboard | El Consolidado es un **Dashboard SG-SST** para gestionar los 60 estándares | 173 |
 | docs/SST-CONSOLIDADO.md | Consolidado SG-SST | El **Consolidado SG-SST** es un **Dashboard SG-SST** que permite gestionar los | 425 |
 | docs/SST-CURSOS-RESPONSABLES.md | Cursos de responsables y comités (1.2.3) | El estándar **1.2.3 — Responsables del SG-SST con curso de 50 horas** ya no se | 123 |
-| docs/SST-ECOSISTEMA-CICLO-ANUAL.md | Ecosistema SG-SST: ciclo anual, diseño guiado y estándares conectados | La ruta canónica del SG-SST sigue siendo **`/app/sst`**, ahora con el **Ciclo | 337 |
+| docs/SST-ECOSISTEMA-CICLO-ANUAL.md | Ecosistema SG-SST: ciclo anual, diseño guiado y estándares conectados | La ruta canónica del SG-SST sigue siendo **`/app/sst`**, ahora con el **Ciclo | 344 |
 | docs/SST-EMO-COMPARACION.md | EMO y profesiograma: navegación, filtros y exportación | El módulo EMO es la pantalla operativa de exámenes, restricciones y | 149 |
 | docs/SST-EPP-MOVIL.md | EPP desde el celular: app instalable y entregas | El terminal de entrega vive en: | 203 |
-| docs/SST-EXPERIENCIA-COMPONENTES.md | Experiencia de los componentes SST | Este documento resume el rediseño de los componentes de los 60 estándares para | 627 |
+| docs/SST-EXPERIENCIA-COMPONENTES.md | Experiencia de los componentes SST | Este documento resume el rediseño de los componentes de los 60 estándares para | 631 |
 | docs/SST-HIGIENE-TABLERO.md | Tablero de higiene ocupacional | La pantalla `/app/sst/riesgos/higiene` conserva las mediciones, la dosimetría y | 55 |
 | docs/SST-INDICADORES-ARTICULO-30.md | Indicadores SST del artículo 30 | Este documento describe los componentes de medición de los estándares **3.3.1 a | 141 |
 | docs/SST-INDICADORES-ESTRUCTURA.md | Indicadores de estructura (Decreto 1072, artículo 2.2.4.6.20) | La sección `#estructura` de `/app/sst/cumplimiento/mediciones` y la pestaña | 63 |
@@ -645,7 +645,7 @@ Temas de la base de conocimiento: **14**.
 
 ## 10. Pruebas
 
-- **E2E frontend:** 31 especificaciones, 239 pruebas.
+- **E2E frontend:** 30 especificaciones, 239 pruebas.
 - **Backend unitarias:** 24 archivos, 178 pruebas.
 - **Backend integración:** 22 archivos, 142 pruebas.
 
@@ -653,7 +653,6 @@ Temas de la base de conocimiento: **14**.
 
 | Archivo | Pruebas |
 | --- | --- |
-| frontend/e2e/_tmp-113.spec.ts | 1 |
 | frontend/e2e/affiliations.spec.ts | 1 |
 | frontend/e2e/annual-plan.spec.ts | 2 |
 | frontend/e2e/app.spec.ts | 26 |
@@ -680,7 +679,7 @@ Temas de la base de conocimiento: **14**.
 | frontend/e2e/sst-responsible.spec.ts | 10 |
 | frontend/e2e/sst-route.spec.ts | 2 |
 | frontend/e2e/sst-standard-controls.spec.ts | 1 |
-| frontend/e2e/sst-standards-workspace.spec.ts | 10 |
+| frontend/e2e/sst-standards-workspace.spec.ts | 11 |
 | frontend/e2e/sst-sve.spec.ts | 2 |
 | frontend/e2e/sst-workspaces-ux.spec.ts | 20 |
 | frontend/e2e/standard-workspaces.spec.ts | 63 |

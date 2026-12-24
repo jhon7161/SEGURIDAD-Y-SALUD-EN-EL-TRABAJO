@@ -3,7 +3,7 @@
   "schemaVersion": "1.0.0",
   "title": "VAMOSTIO · inventario completo de la aplicación legible por máquina",
   "language": "es-CO",
-  "generatedAt": "2026-12-24T18:42:19.372Z",
+  "generatedAt": "2026-12-24T18:59:39.748Z",
   "generator": "frontend/scripts/export-app-machine.mjs",
   "generatorDataScript": "frontend/scripts/export-app-machine.data.ts",
   "notice": "Archivo generado automáticamente desde el código y las migraciones. No contiene secretos ni datos reales de empresas. No editar a mano: ejecutar `npm run export:app-machine` en frontend.",
@@ -59,7 +59,7 @@
     "assistantFaqs": 30,
     "requiredDocuments": 16,
     "docs": 52,
-    "frontendE2ESpecs": 31,
+    "frontendE2ESpecs": 30,
     "frontendE2ETests": 239,
     "backendUnitTestFiles": 24,
     "backendUnitTests": 178,
@@ -58420,8 +58420,8 @@
         "path": "docs/SST-COMPONENTES-ESTANDARES.md",
         "title": "Componentes dedicados de los 60 estándares SST",
         "summary": "Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con",
-        "lines": 335,
-        "bytes": 18211,
+        "lines": 338,
+        "bytes": 18420,
         "archived": false
       },
       {
@@ -58460,8 +58460,8 @@
         "path": "docs/SST-ECOSISTEMA-CICLO-ANUAL.md",
         "title": "Ecosistema SG-SST: ciclo anual, diseño guiado y estándares conectados",
         "summary": "La ruta canónica del SG-SST sigue siendo **`/app/sst`**, ahora con el **Ciclo",
-        "lines": 337,
-        "bytes": 19287,
+        "lines": 344,
+        "bytes": 19845,
         "archived": false
       },
       {
@@ -58484,8 +58484,8 @@
         "path": "docs/SST-EXPERIENCIA-COMPONENTES.md",
         "title": "Experiencia de los componentes SST",
         "summary": "Este documento resume el rediseño de los componentes de los 60 estándares para",
-        "lines": 627,
-        "bytes": 42550,
+        "lines": 631,
+        "bytes": 43013,
         "archived": false
       },
       {
@@ -58606,21 +58606,15 @@
       "title": "OPTIMUS",
       "summary": "Plataforma multiempresa de talento humano, seguridad y salud en el trabajo (SG-SST) y nómina. Este repositorio contiene el núcleo multiempresa, superadministrador, empresas, sedes, roles, licencias, facturación, páginas públicas y aislamiento estricto entre em",
       "lines": 155,
-      "bytes": 21532
+      "bytes": 21769
     }
   },
   "tests": {
     "frontendE2E": {
       "directory": "frontend/e2e",
-      "specs": 31,
+      "specs": 30,
       "tests": 239,
       "files": [
-        {
-          "file": "frontend/e2e/_tmp-113.spec.ts",
-          "tests": [
-            "captura 1.1.3 nueva"
-          ]
-        },
         {
           "file": "frontend/e2e/affiliations.spec.ts",
           "tests": [
@@ -58906,7 +58900,8 @@
             "la matriz usa columnas esenciales, ejemplos discretos y barra de guardado fija",
             "en móvil la botonera, las pestañas y el guardado se apilan sin taparse",
             "en 1.1.1 la evidencia específica se abre desde un solo botón arriba",
-            "en 1.1.3 el gasto se agrega desde arriba de la matriz y sin campos opcionales"
+            "en 1.1.3 el gasto se agrega desde arriba de la matriz y sin campos opcionales",
+            "en 1.1.4 no se pide responsable del estándar y la evidencia vive tras un botón"
           ]
         },
         {
