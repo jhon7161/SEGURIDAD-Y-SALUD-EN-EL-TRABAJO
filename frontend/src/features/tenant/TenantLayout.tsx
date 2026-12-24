@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { AppHeader } from '../../components/AppHeader';
 import { PageLoading } from '../../components/LoadingScreen';
@@ -544,11 +544,41 @@ interface NavGroup {
       ),
     }))
     .filter((group) => group.items.length > 0);
-  const currentItem = navigation
-    .flatMap((group) => group.items)
-    .filter((item) => location.pathname === item.to ||
-      (!item.end && location.pathname.startsWith(`${item.to}/`)))
-    .sort((a, b) => b.to.length - a.to.length)[0];
+  // Varias entradas comparten ruta y se distinguen por sección.
+  const currentItem = navigation.flatMap(group => group.items)
+    .filter(item => {
+      const [path, query] = item.to.split('?');
+      const matches = location.pathname === path ||
+        (!item.end && location.pathname.startsWith(path + '/'));
+      return matches && [...new URLSearchParams(query)].every(
+        ([key, value]) => layoutSearchParams.get(key) === value,
+      );
+    }).sort((a, b) => b.to.length - a.to.length)[0];
+  const sectionNames: Record<string, string> = {
+    ciclo: 'Ciclo anual', revision: 'Normas y prevención', diseno: 'Diseño anual',
+    mapa: 'Mapa de estándares', estandares: 'Estándares', mediciones: 'Indicadores',
+    auditoria: 'Auditoría', condicionales: 'Requisitos condicionales',
+    gtc45: 'Matriz de peligros', higiene: 'Higiene ocupacional', politica: 'Política',
+    convivencia: 'Convivencia laboral', copasst: 'COPASST', emo: 'Exámenes ocupacionales',
+    sve: 'Vigilancia epidemiológica', sociodemografico: 'Perfil sociodemográfico',
+    reubicaciones: 'Reubicaciones', entorno: 'Entorno saludable', profesiograma: 'Profesiograma',
+  };
+  const sections: Record<string, string> = {
+    riesgos: 'Riesgos', salud: 'Salud ocupacional', direccion: 'Dirección',
+    mejora: 'Planes y mejora', emergencias: 'Emergencias', inspecciones: 'Inspecciones',
+    eventos: 'Eventos laborales', comunicacion: 'Comunicación', epp: 'Elementos de protección',
+    matrices: 'Matrices', induccion: 'Inducción', rendicion: 'Rendición de cuentas',
+  };
+  const inSst = location.pathname.startsWith('/app/sst');
+  const section = layoutSearchParams.get('seccion') || '';
+  const year = layoutSearchParams.get('year') || '';
+  const standard = section === 'estandares' ? layoutSearchParams.get('estandar') : null;
+  const detail = standard && /^\d+\.\d+\.\d+$/.test(standard)
+    ? 'Estándar ' + standard
+    : Object.hasOwn(sectionNames, section) ? sectionNames[section] : '';
+  const leaf = location.pathname.split('/').pop() || '';
+  const page = detail || (inSst && Object.hasOwn(sections, leaf) ? sections[leaf] :
+    location.pathname === '/app' ? 'Inicio' : currentItem?.label || 'Mi espacio');
   const workspaceLabel = isEmployeeView ? 'Mi espacio' :
     moduleClass === 'workspace--sst' ? 'Seguridad y salud en el trabajo' :
     moduleClass === 'workspace--compliance' ? 'Cumplimiento y convivencia' :
@@ -681,7 +711,7 @@ interface NavGroup {
                     hidden={collapsed}
                   >
                     {group.items.map((item) => (
-                      <NavLink
+                      <Link
                         key={item.to}
                         to={item.to}
                         end={item.end}
@@ -689,12 +719,11 @@ interface NavGroup {
                           setMobileMenuOpen(false);
                           setNavSearch('');
                         }}
-                        className={({ isActive }) =>
-                          `workspace-link${isActive ? ' workspace-link--active' : ''}`
-                        }
+                        aria-current={currentItem === item ? 'page' : undefined}
+                        className={currentItem === item ? 'workspace-link workspace-link--active' : 'workspace-link'}
                       >
                         {item.label}
-                      </NavLink>
+                      </Link>
                     ))}
                     {group.items.length === 0 && group.emptyLabel && (
                       <span className="workspace-group-empty">
@@ -728,7 +757,7 @@ interface NavGroup {
 
         <main className="workspace-main" id="workspace-content" tabIndex={-1}>
           {!focusedDelivery && (
-          <div className="workspace-context">
+          <nav className="workspace-context" aria-label="Ubicación actual">
             {showBack && (
               <button
                 type="button"
@@ -740,9 +769,18 @@ interface NavGroup {
                 <span aria-hidden="true">←</span> Volver
               </button>
             )}
-            <span>{workspaceLabel}</span>
-            {currentItem && <><span aria-hidden="true">/</span><strong>{currentItem.label}</strong></>}
-          </div>
+            <Link to="/app" className="path-home" aria-label="Ir al inicio">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z"/></svg>
+            </Link>
+            {location.pathname !== '/app' && <>
+              <span aria-hidden="true">›</span>
+              {inSst && hasPermission('sst.read') ? <Link to={'/app/sst?seccion=ciclo' + (/^20\d\d$/.test(year) ? '&year=' + year : '')}>SG-SST</Link> : <span>{workspaceLabel}</span>}
+            </>}
+            {standard && <><span aria-hidden="true">›</span><Link to={'/app/sst?seccion=mapa' + (/^20\d\d$/.test(year) ? '&year=' + year : '')}>Estándares</Link></>}
+            <span aria-hidden="true">›</span>
+            <strong aria-current="page">{page}</strong>
+            {inSst && /^20\d\d$/.test(year) && <span className="path-year">Vigencia {year}</span>}
+          </nav>
           )}
           {!sidebarVisible && !focusedDelivery && (
             <button

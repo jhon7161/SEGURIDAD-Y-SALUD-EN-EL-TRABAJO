@@ -33,6 +33,8 @@ function loginDestination(
   return '/app';
 }
 
+const currentYear = new Date().getFullYear();
+
 export function LoginPage() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -105,48 +107,36 @@ export function LoginPage() {
         </div>
 
         <div className="auth-hero-copy">
-          <span className="eyebrow">Gestión integral</span>
-          <h1>Todo tu talento humano, la seguridad y la nómina en un solo lugar.</h1>
-          <p>
-            Gestiona personas, cumplimiento SST, dotación y nómina con
-            trazabilidad y aislamiento estricto por empresa.
-          </p>
-
-          <ul className="auth-points">
-            <li>
-              <span className="point-check" aria-hidden="true">
-                ✓
-              </span>
-              Multiempresa con datos separados por empresa y sede.
-            </li>
-            <li>
-              <span className="point-check" aria-hidden="true">
-                ✓
-              </span>
-              Perfiles, EMO, EPP, comités y estabilidad laboral.
-            </li>
-            <li>
-              <span className="point-check" aria-hidden="true">
-                ✓
-              </span>
-              Roles, permisos y auditoría desde el primer día.
-            </li>
-          </ul>
+          <span className="eyebrow">Gestión humana · SG-SST · Nómina</span>
+          <h1>Tu equipo,<br />en un mismo <em>lugar.</em></h1>
+          <p>Organiza el trabajo de tu empresa, desde el ingreso de cada persona hasta el seguimiento de sus condiciones de seguridad y salud.</p>
         </div>
-
-        <p className="auth-hero-foot">
-          OPTIMUS · Plataforma integral de gestión humana
-        </p>
+        <svg className="auth-landscape" viewBox="0 0 800 380" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="sun" x2="0" y2="1"><stop stopColor="#ffda90"/><stop offset="1" stopColor="#ff976b"/></linearGradient>
+            <linearGradient id="hill" x2="1" y2=".4"><stop stopColor="#16a79c"/><stop offset="1" stopColor="#066180"/></linearGradient>
+          </defs>
+          <g fill="none" stroke="#b5f9eb" opacity=".24">
+            {[110,135,165,202].map(r => <circle key={r} cx="572" cy="189" r={r}/>)}
+          </g>
+          <circle cx="572" cy="189" r="83" fill="url(#sun)"/>
+          <path fill="#328b99" d="M0 158 124 99 218 162 254 146 416 223 501 190 552 208 764 97 800 109V380H0Z"/>
+          <path fill="url(#hill)" d="M0 194Q150 143 313 220T604 218L800 127V380H0Z"/>
+          <path fill="#094664" d="M0 246Q133 161 354 260T800 200V380H0Z"/>
+          <path fill="#082e49" d="M0 272Q111 349 413 288T800 266V380H0Z"/>
+          <path fill="#70e3cc" d="M537 212C350 243 611 254 444 274S204 313 311 380H436C225 310 442 303 513 281S427 242 537 212Z"/>
+          <path stroke="#d2fff1" strokeWidth="3" fill="none" d="M292 106l14 7 14-10m30-21 9 6 10-8m-110 64 9 4 9-7"/>
+        </svg>
       </section>
 
       <section className="auth-panel">
         <div className="auth-card">
-          <span className="eyebrow">Acceso privado</span>
+          <span className="eyebrow">Portal de acceso</span>
           <h2>Inicia sesión</h2>
           <p className="auth-subtitle">
             {addingAccount
               ? 'Inicia sesión con otra cuenta. La cuenta actual quedará guardada en este navegador para poder cambiar entre ellas.'
-              : 'Usa la cuenta de plataforma o la cuenta de tu empresa.'}
+              : 'Ingresa con el correo asignado por tu administrador.'}
           </p>
 
           {addingAccount && (
@@ -191,7 +181,7 @@ export function LoginPage() {
                 />
                 <button
                   type="button"
-                  className="input-action"
+                  className="input-action" aria-pressed={showPassword}
                   onClick={() => setShowPassword((value) => !value)}
                 >
                   {showPassword ? 'Ocultar' : 'Mostrar'}
@@ -216,20 +206,17 @@ export function LoginPage() {
               )}
             </button>
 
-            <p className="form-note">
-              Si olvidaste tu contraseña, pide a tu administrador que la
-              restablezca. No se envían enlaces de recuperación por correo.
-            </p>
+            <details className="login-help">
+              <summary>¿Necesitas ayuda para ingresar?</summary>
+              <p>Si olvidaste tu contraseña o aún no tienes cuenta, contacta al administrador de tu empresa. Si recibiste una contraseña temporal, cámbiala al ingresar.</p>
+            </details>
           </form>
 
-          <p className="auth-note">
-            El acceso lo crea directamente el administrador de tu empresa. Si
-            tienes una contraseña temporal, cámbiala al ingresar.
-          </p>
+
         </div>
 
         <p className="auth-legal">
-          © 2026 OPTIMUS · Acceso restringido a usuarios autorizados
+          © {currentYear} OPTIMUS · Acceso restringido a usuarios autorizados
         </p>
       </section>
     </main>

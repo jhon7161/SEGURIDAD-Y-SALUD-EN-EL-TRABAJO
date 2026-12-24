@@ -411,6 +411,32 @@ export function FlexibleMatrixGrid({
   getColumnOptions,
   compactColumns: compactColumnsEnabled = false,
 }: FlexibleMatrixGridProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [dense, setDense] = useState(false);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    function update() {
+      if (!node) return;
+      const left = node.scrollLeft > 1;
+      const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 1;
+      setEdges(old => old.left === left && old.right === right ? old : { left, right });
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    if (node.firstElementChild) observer.observe(node.firstElementChild);
+    node.addEventListener('scroll', update);
+    return () => {
+      observer.disconnect();
+      node.removeEventListener('scroll', update);
+    };
+  }, []);
+  function move(direction: number) {
+    const node = scrollRef.current;
+    if (node) node.scrollBy({ left: direction * node.clientWidth * 0.75,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }
   const stateRef = useRef({ columns, rows });
   const [uploadingRowId, setUploadingRowId] = useState<string | null>(null);
   const [attachmentErrors, setAttachmentErrors] = useState<
@@ -642,7 +668,7 @@ export function FlexibleMatrixGrid({
   }
 
   return (
-    <div className="flex-matrix">
+    <div className="flex-matrix" data-density={dense ? "compact" : "normal"}>
       <div className="flex-matrix__toolbar">
         <div className="flex-matrix__toolbar-info">
           <strong>{filteredRows.length}</strong>
@@ -724,7 +750,18 @@ export function FlexibleMatrixGrid({
         </div>
       </div>
 
-      <div className="flex-matrix__scroll">
+      <div className="grid-controls">
+        <button type="button" aria-pressed={dense} onClick={() => setDense(!dense)}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" stroke="currentColor" strokeWidth="1.5"><path d="M1 3h14M1 8h14M1 13h14"/></svg>
+          Vista compacta
+        </button>
+        {(edges.left || edges.right) && <div>
+          <span>Recorrer columnas</span>
+          <button type="button" disabled={!edges.left} aria-label="Columnas anteriores" onClick={() => move(-1)}>←</button>
+          <button type="button" disabled={!edges.right} aria-label="Columnas siguientes" onClick={() => move(1)}>→</button>
+        </div>}
+      </div>
+      <div className="flex-matrix__scroll" ref={scrollRef} role="region" aria-label="Datos de la matriz" tabIndex={0}>
         <table className="flex-matrix__table">
           <thead>
             <tr>
