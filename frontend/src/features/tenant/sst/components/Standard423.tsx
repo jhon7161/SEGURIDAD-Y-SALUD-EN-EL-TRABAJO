@@ -1,3 +1,4 @@
+import { RecordViews } from '../../RecordViews';
 import { confirmAction } from '../../../../lib/confirm';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -48,12 +49,7 @@ interface PonForm {
   file: File | null;
 }
 
-const DOCUMENT_TYPES = [
-  'Procedimiento',
-  'Instructivo',
-  'Ficha',
-  'Protocolo',
-];
+const DOCUMENT_TYPES = ['Procedimiento', 'Instructivo', 'Ficha', 'Protocolo'];
 
 const emptyPon: PonForm = {
   code: '',
@@ -86,14 +82,15 @@ function metadataSteps(
   const value = metadata?.steps;
   if (!Array.isArray(value)) return [];
   return value
-    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === 'object',
+    )
     .map((item) => ({
       step: typeof item.step === 'string' ? item.step : '',
       phase: typeof item.phase === 'string' ? item.phase : 'Durante',
-      description:
-        typeof item.description === 'string' ? item.description : '',
-      responsible:
-        typeof item.responsible === 'string' ? item.responsible : '',
+      description: typeof item.description === 'string' ? item.description : '',
+      responsible: typeof item.responsible === 'string' ? item.responsible : '',
       record: typeof item.record === 'string' ? item.record : '',
     }));
 }
@@ -224,10 +221,12 @@ export function Standard423({
   canManage,
   onChanged,
 }: StandardComponentProps) {
-  const { data, isLoading, isError, refetch } = useGetSstManagementRecordsQuery({
-    record_type: 'procedimiento',
-    standard_code: '4.2.3',
-  });
+  const { data, isLoading, isError, refetch } = useGetSstManagementRecordsQuery(
+    {
+      record_type: 'procedimiento',
+      standard_code: '4.2.3',
+    },
+  );
   const [createRecord, createState] = useCreateSstManagementRecordMutation();
   const [updateRecord, updateState] = useUpdateSstManagementRecordMutation();
   const [deleteRecord, deleteState] = useDeleteSstManagementRecordMutation();
@@ -269,7 +268,10 @@ export function Standard423({
 
   function openCreate() {
     setEditing(null);
-    setForm({ ...emptyPon, approval_date: new Date().toISOString().slice(0, 10) });
+    setForm({
+      ...emptyPon,
+      approval_date: new Date().toISOString().slice(0, 10),
+    });
     setSteps(templateSteps(emptyPon.document_type));
     setError(null);
     setModalOpen(true);
@@ -281,8 +283,7 @@ export function Standard423({
     setForm({
       code: metadataText(metadata, 'pon_code'),
       title: record.title,
-      document_type:
-        metadataText(metadata, 'document_type') || 'Procedimiento',
+      document_type: metadataText(metadata, 'document_type') || 'Procedimiento',
       version: metadataText(metadata, 'version') || '1.0',
       process: metadataText(metadata, 'process'),
       objective: metadataText(metadata, 'objective'),
@@ -373,11 +374,7 @@ export function Standard423({
           'Procedimiento operativo normalizado.',
         start_date: form.approval_date || null,
         status: form.status as
-          | 'planned'
-          | 'in_progress'
-          | 'completed'
-          | 'verified'
-          | 'cancelled',
+          'planned' | 'in_progress' | 'completed' | 'verified' | 'cancelled',
         progress,
         evidence_path: evidencePath,
         evidence_name: evidenceName,
@@ -385,7 +382,9 @@ export function Standard423({
       };
       if (editing) {
         await updateRecord({ id: editing.id, body }).unwrap();
-        setNotice('PON actualizado. La autoevaluación se actualizará al consultarla.');
+        setNotice(
+          'PON actualizado. La autoevaluación se actualizará al consultarla.',
+        );
       } else {
         await createRecord(body).unwrap();
         setNotice('PON creado y vinculado al estándar 4.2.3.');
@@ -400,7 +399,7 @@ export function Standard423({
   }
 
   async function handleDelete(record: SstManagementRecord) {
-    if (!await confirmAction(`¿Eliminar el PON "${record.title}"?`)) return;
+    if (!(await confirmAction(`¿Eliminar el PON "${record.title}"?`))) return;
     setError(null);
     try {
       await deleteRecord(record.id).unwrap();
@@ -486,9 +485,9 @@ export function Standard423({
           <span className="module-chip">SST · Seguridad industrial</span>
           <h3>Procedimientos operativos normalizados (PON)</h3>
           <p>
-            Crea los procedimientos, instructivos, fichas y protocolos propios de
-            la empresa. Cada PON queda vinculado al estándar 4.2.3, con versión,
-            pasos, responsables, registros, aprobación y PDF.
+            Crea los procedimientos, instructivos, fichas y protocolos propios
+            de la empresa. Cada PON queda vinculado al estándar 4.2.3, con
+            versión, pasos, responsables, registros, aprobación y PDF.
           </p>
         </div>
         <div className="row-actions">
@@ -543,9 +542,7 @@ export function Standard423({
       </div>
 
       {isLoading && <p className="table-secondary">Cargando PON…</p>}
-      {isError && (
-        <Alert tone="error">No se pudieron cargar los PON.</Alert>
-      )}
+      {isError && <Alert tone="error">No se pudieron cargar los PON.</Alert>}
       {!isLoading && !isError && records.length === 0 && (
         <Alert tone="info">
           Aún no hay procedimientos propios. Crea el primer PON con el botón
@@ -555,71 +552,107 @@ export function Standard423({
       )}
 
       {records.length > 0 && (
-        <div className="pon-grid">
-          {records.map((record) => (
-            <article key={record.id} className="pon-card">
-              <div className="pon-card__head">
-                <span className="badge badge--sst">
-                  {metadataText(record.metadata, 'pon_code') || 'PON'}
-                </span>
-                <span className="badge badge--none">
-                  {metadataText(record.metadata, 'document_type') ||
-                    'Procedimiento'}
-                </span>
-                <span
-                  className={
-                    ['completed', 'verified'].includes(record.status)
-                      ? 'badge badge--self-compliant'
-                      : record.status === 'in_progress'
-                        ? 'badge badge--self-partial'
-                        : 'badge badge--self-pending'
-                  }
-                >
-                  {STATUS_LABELS[record.status] ?? record.status}
-                </span>
-              </div>
-              <h4>{record.title}</h4>
-              <p className="table-secondary">
-                Versión {metadataText(record.metadata, 'version') || '1.0'} ·{' '}
-                {metadataText(record.metadata, 'process') || 'Proceso general'} ·{' '}
-                {formatDateOnly(record.start_date)}
-              </p>
-              <p>
-                {metadataText(record.metadata, 'objective') ||
-                  record.description ||
-                  'Sin objetivo registrado.'}
-              </p>
-              <div className="pon-card__footer">
-                {canEdit && (
+        <RecordViews
+          title="Procedimientos operativos"
+          grid="pon-grid"
+          columns={[
+            'Estado',
+            'Procedimiento',
+            'Versión',
+            'Objetivo',
+            'Acciones',
+          ]}
+        >
+          {(matrix) =>
+            records.map((record) => {
+              const cellEstado = (
+                <div className="pon-card__head">
+                  <span className="badge badge--sst">
+                    {metadataText(record.metadata, 'pon_code') || 'PON'}
+                  </span>
+                  <span className="badge badge--none">
+                    {metadataText(record.metadata, 'document_type') ||
+                      'Procedimiento'}
+                  </span>
+                  <span
+                    className={
+                      ['completed', 'verified'].includes(record.status)
+                        ? 'badge badge--self-compliant'
+                        : record.status === 'in_progress'
+                          ? 'badge badge--self-partial'
+                          : 'badge badge--self-pending'
+                    }
+                  >
+                    {STATUS_LABELS[record.status] ?? record.status}
+                  </span>
+                </div>
+              );
+              const cellProcedimiento = <h4>{record.title}</h4>;
+              const cellVersion = (
+                <p className="table-secondary">
+                  Versión {metadataText(record.metadata, 'version') || '1.0'} ·{' '}
+                  {metadataText(record.metadata, 'process') ||
+                    'Proceso general'}{' '}
+                  · {formatDateOnly(record.start_date)}
+                </p>
+              );
+              const cellObjetivo = (
+                <p>
+                  {metadataText(record.metadata, 'objective') ||
+                    record.description ||
+                    'Sin objetivo registrado.'}
+                </p>
+              );
+              const cellAcciones = (
+                <div className="pon-card__footer">
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className="button button--ghost button--small"
+                      onClick={() => openEdit(record)}
+                    >
+                      Abrir / editar
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="button button--ghost button--small"
-                    onClick={() => openEdit(record)}
+                    onClick={() => printPon(record)}
                   >
-                    Abrir / editar
+                    Imprimir
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="button button--ghost button--small"
-                  onClick={() => printPon(record)}
-                >
-                  Imprimir
-                </button>
-                {canEdit && (
-                  <button
-                    type="button"
-                    className="button button--ghost button--small"
-                    disabled={deleteState.isLoading}
-                    onClick={() => void handleDelete(record)}
-                  >
-                    Eliminar
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className="button button--ghost button--small"
+                      disabled={deleteState.isLoading}
+                      onClick={() => void handleDelete(record)}
+                    >
+                      Eliminar
+                    </button>
+                  )}
+                </div>
+              );
+              return matrix ? (
+                <tr key={record.id}>
+                  <td>{cellEstado}</td>
+                  <td>{cellProcedimiento}</td>
+                  <td>{cellVersion}</td>
+                  <td>{cellObjetivo}</td>
+                  <td>{cellAcciones}</td>
+                </tr>
+              ) : (
+                <article key={record.id} className="pon-card">
+                  {cellEstado}
+                  {cellProcedimiento}
+                  {cellVersion}
+                  {cellObjetivo}
+                  {cellAcciones}
+                </article>
+              );
+            })
+          }
+        </RecordViews>
       )}
 
       <FullScreenView
@@ -645,7 +678,9 @@ export function Standard423({
               <input
                 className="input"
                 value={form.version}
-                onChange={(event) => updateForm({ version: event.target.value })}
+                onChange={(event) =>
+                  updateForm({ version: event.target.value })
+                }
                 placeholder="Ej. 1.0"
               />
             </label>
@@ -679,7 +714,9 @@ export function Standard423({
               <input
                 className="input"
                 value={form.process}
-                onChange={(event) => updateForm({ process: event.target.value })}
+                onChange={(event) =>
+                  updateForm({ process: event.target.value })
+                }
                 placeholder="Ej. Mantenimiento"
               />
             </label>
@@ -742,7 +779,9 @@ export function Standard423({
               className="input"
               rows={2}
               value={form.objective}
-              onChange={(event) => updateForm({ objective: event.target.value })}
+              onChange={(event) =>
+                updateForm({ objective: event.target.value })
+              }
               placeholder="Describe para qué existe el procedimiento."
             />
           </label>

@@ -1,0 +1,127 @@
+.record-views {
+  min-width: 0;
+  max-width: 100%;
+  grid-column: 1/-1;
+}
+.record-views__tools,
+.record-views__tools [role='group'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.record-views__tools {
+  margin: 8px 0 12px;
+  font-size: 0.92rem;
+}
+.record-views__tools strong {
+  margin-right: auto;
+}
+.record-views__tools [role='group'] {
+  background: #edf3f7;
+  padding: 4px;
+  border-radius: 12px;
+  gap: 2px;
+}
+.record-views__tools [role='group'] button {
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #305068;
+  padding: 8px 14px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+.record-views__tools [role='group'] button[aria-pressed='true'] {
+  background: #06665f;
+  color: white;
+}
+.record-views__scroll {
+  overflow: auto;
+  max-height: 62dvh;
+  border: 1px solid #d4e2ec;
+  border-radius: 12px;
+  isolation: isolate;
+}
+.record-views[data-expanded='true']:has(.record-views__scroll) {
+  display: flex;
+  flex-direction: column;
+}
+.record-views[data-expanded='true'] .record-views__scroll {
+  max-height: none;
+  min-height: 0;
+  flex: 1;
+}
+.record-views__scroll table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  font-size: 14px;
+}
+.record-views__scroll :is(td, th) {
+  min-width: 155px;
+  max-width: 420px;
+  text-align: left;
+  vertical-align: top;
+  padding: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #dae6ec;
+}
+.record-views__scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #17455b;
+  color: white;
+}
+.record-views__scroll td {
+  background: var(--surface, #fff);
+}
+.record-views__scroll tr:is(:hover, :focus-within) td {
+  background: #edf9f6;
+  color: #19394b;
+}
+.record-views__scroll td:has(.input) {
+  min-width: 205px;
+}
+.record-views__scroll td:has(textarea) {
+  min-width: 290px;
+}
+.record-views__scroll td:has(.eco-months) {
+  min-width: 310px;
+}
+.record-views__scroll .eco-months {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.record-views__scroll .eco-month {
+  min-width: 0;
+  padding-inline: 2px;
+}
+.record-views__scroll .eco-edit-item__head {
+  display: grid;
+  gap: 8px;
+}
+.record-views__scroll .field {
+  margin: 0;
+}
+.record-views__scroll .field > span:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+@media (min-width: 900px) {
+  .record-views__scroll tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .record-views__scroll thead tr > :first-child {
+    z-index: 3;
+  }
+}

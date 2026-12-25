@@ -1,3 +1,4 @@
+import { RecordViews } from '../../RecordViews';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
@@ -159,19 +160,19 @@ function readWorkers(payload: Record<string, unknown>): RiskWorker[] {
       pension_entity: textValue(worker.pension_entity),
       pension_evidence_path: textValue(worker.pension_evidence_path),
       notes: textValue(worker.notes),
-      measurements: arrayValue<Record<string, unknown>>(worker.measurements).map(
-        (measurement, measurementIndex) => ({
-          id: textValue(measurement.id) || `m-${index}-${measurementIndex}`,
-          type: textValue(measurement.type),
-          date: textValue(measurement.date),
-          next_date: textValue(measurement.next_date),
-          provider: textValue(measurement.provider),
-          result: textValue(measurement.result),
-          concept: textValue(measurement.concept),
-          notes: textValue(measurement.notes),
-          evidence_path: textValue(measurement.evidence_path),
-        }),
-      ),
+      measurements: arrayValue<Record<string, unknown>>(
+        worker.measurements,
+      ).map((measurement, measurementIndex) => ({
+        id: textValue(measurement.id) || `m-${index}-${measurementIndex}`,
+        type: textValue(measurement.type),
+        date: textValue(measurement.date),
+        next_date: textValue(measurement.next_date),
+        provider: textValue(measurement.provider),
+        result: textValue(measurement.result),
+        concept: textValue(measurement.concept),
+        notes: textValue(measurement.notes),
+        evidence_path: textValue(measurement.evidence_path),
+      })),
     }),
   );
 }
@@ -296,10 +297,7 @@ export function Standard115HighRisk({
       if (statusFilter === 'active' && worker.end_date) return false;
       if (statusFilter === 'closed' && !worker.end_date) return false;
       if (riskFilter && worker.risk_level !== riskFilter) return false;
-      if (
-        activityFilter &&
-        worker.critical_activity_code !== activityFilter
-      ) {
+      if (activityFilter && worker.critical_activity_code !== activityFilter) {
         return false;
       }
       if (!term) return true;
@@ -394,7 +392,7 @@ export function Standard115HighRisk({
     .slice(0, 8);
   const configuringEmployee = configuring?.employee ?? null;
   const configuringWorker = configuring?.workerId
-    ? workers.find((worker) => worker.id === configuring.workerId) ?? null
+    ? (workers.find((worker) => worker.id === configuring.workerId) ?? null)
     : null;
 
   function activeWorkerFor(employeeId: string): RiskWorker | null {
@@ -415,8 +413,8 @@ export function Standard115HighRisk({
       }
       return Boolean(
         worker.area_name &&
-          alert.area_name &&
-          alert.area_name === worker.area_name,
+        alert.area_name &&
+        alert.area_name === worker.area_name,
       );
     });
   }
@@ -467,14 +465,14 @@ export function Standard115HighRisk({
     'custodia penitenciaria',
     'INPEC',
   ];
-  
+
   // Derive hazard areas and Risk 5 candidates for manual selection
   const hazardRisks = specialPensionActivities;
   const candidatesData = highRiskCandidatesData?.items ?? [];
   const configuredCandidateIds = new Set(
     workers.map((w) => `${w.employee_id}|${w.critical_activity_code}`),
   );
-  
+
   const availableCandidates = candidatesData.filter(
     (candidate) =>
       !configuredCandidateIds.has(
@@ -489,7 +487,9 @@ export function Standard115HighRisk({
   const uniqueAreas = Array.from(
     new Map(
       availableCandidates
-        .filter((c) => hazardRisks.some((h) => c.hazard_name?.toLowerCase().includes(h)))
+        .filter((c) =>
+          hazardRisks.some((h) => c.hazard_name?.toLowerCase().includes(h)),
+        )
         .map((c) => [c.area_name, c]),
     ).values(),
   ).sort((a, b) => (a.area_name ?? '').localeCompare(b.area_name ?? ''));
@@ -509,7 +509,7 @@ export function Standard115HighRisk({
   function addSelectedCandidates() {
     setError(null);
     setNotice(null);
-    
+
     const toAdd = availableCandidates.filter((c) =>
       selectedCandidates.has(`${c.employee_id}|${c.critical_activity_code}`),
     );
@@ -662,7 +662,10 @@ export function Standard115HighRisk({
       focusWorker(workerId);
     } catch (err) {
       setError(
-        queryErrorMessage(err, 'No se pudo guardar el trabajador de alto riesgo.'),
+        queryErrorMessage(
+          err,
+          'No se pudo guardar el trabajador de alto riesgo.',
+        ),
       );
     } finally {
       setSaving(false);
@@ -710,7 +713,9 @@ export function Standard115HighRisk({
       );
       setMeasurementDraft(emptyMeasurement());
       setMeasurementFile(null);
-      setNotice('Medición agregada al trabajador y al expediente del estándar.');
+      setNotice(
+        'Medición agregada al trabajador y al expediente del estándar.',
+      );
     } catch (err) {
       setError(
         queryErrorMessage(err, 'No se pudo registrar la medición especial.'),
@@ -849,7 +854,10 @@ export function Standard115HighRisk({
         showSummary={false}
       />
 
-      <section className="form-section standard-panel" aria-labelledby="standard-115-title">
+      <section
+        className="form-section standard-panel"
+        aria-labelledby="standard-115-title"
+      >
         <div className="form-section-heading">
           <h3 id="standard-115-title">
             Trabajadores de alto riesgo y pensión especial
@@ -948,7 +956,10 @@ export function Standard115HighRisk({
               `${missingDosimetry.length} trabajador(es) expuestos a radiaciones no tienen dosimetría registrada en Higiene. `}
             {dosimetryAlerts.length > 0 &&
               `${dosimetryAlerts.length} registro(s) de dosimetría están en alerta o fuera del límite. `}
-            <Link to="/app/sst/riesgos?seccion=higiene">Abrir Higiene → Dosimetría</Link>.
+            <Link to="/app/sst/riesgos?seccion=higiene">
+              Abrir Higiene → Dosimetría
+            </Link>
+            .
           </Alert>
         )}
 
@@ -987,7 +998,10 @@ export function Standard115HighRisk({
           <Alert tone="info">
             No hay actividades críticas registradas para la empresa. Puedes
             seleccionarlas del catálogo o configurarlas en{' '}
-            <Link to="/app/sst/direccion?seccion=actividad-economica">actividad económica</Link>.
+            <Link to="/app/sst/direccion?seccion=actividad-economica">
+              actividad económica
+            </Link>
+            .
           </Alert>
         )}
 
@@ -1004,9 +1018,7 @@ export function Standard115HighRisk({
             className="input input--compact"
             value={statusFilter}
             onChange={(event) =>
-              setStatusFilter(
-                event.target.value as 'active' | 'closed' | 'all',
-              )
+              setStatusFilter(event.target.value as 'active' | 'closed' | 'all')
             }
             aria-label="Filtrar por estado de exposición"
           >
@@ -1060,9 +1072,7 @@ export function Standard115HighRisk({
               type="button"
               className="button button--ghost button--small"
               onClick={() =>
-                setStatusFilter(
-                  statusFilter === 'closed' ? 'active' : 'closed',
-                )
+                setStatusFilter(statusFilter === 'closed' ? 'active' : 'closed')
               }
             >
               {statusFilter === 'closed'
@@ -1154,8 +1164,7 @@ export function Standard115HighRisk({
                           a.next_date.localeCompare(b.next_date),
                         )[0];
                       const isRadiation =
-                        worker.critical_activity_code ===
-                        'IONIZING_RADIATION';
+                        worker.critical_activity_code === 'IONIZING_RADIATION';
                       return (
                         <tr
                           key={worker.id}
@@ -1280,8 +1289,7 @@ export function Standard115HighRisk({
                                   }
                                 >
                                   {workerAlerts.some(
-                                    (alert) =>
-                                      alert.severity === 'critical',
+                                    (alert) => alert.severity === 'critical',
                                   )
                                     ? 'Crítica'
                                     : 'Alerta'}
@@ -1341,9 +1349,7 @@ export function Standard115HighRisk({
                                     className="button button--ghost button--small"
                                     title="Cerrar exposición"
                                     aria-label={`Cerrar exposición de ${worker.employee_name}`}
-                                    onClick={() =>
-                                      openCloseExposure(worker.id)
-                                    }
+                                    onClick={() => openCloseExposure(worker.id)}
                                   >
                                     Cerrar
                                   </button>
@@ -1385,509 +1391,544 @@ export function Standard115HighRisk({
             </div>
 
             {detailsOpen && (
-              <div id="standard-risk-details" className="standard-risk-list">
-                {filteredWorkers.map((worker) => {
-              const expired = worker.measurements.some((measurement) =>
-                isDateExpired(measurement.next_date),
-              );
-              const soon = worker.measurements.some(
-                (measurement) =>
-                  !isDateExpired(measurement.next_date) &&
-                  isDateSoon(measurement.next_date),
-              );
-              const dosimetry = dosimetryByEmployee.get(worker.employee_id);
-              const workerAlerts = workerHygieneAlerts(worker);
-              return (
-                <article
-                  key={worker.id}
-                  id={`risk-worker-${worker.id}`}
-                  className={`standard-risk-card${worker.end_date ? ' standard-risk-card--closed' : ''}`}
-                >
-                  <div className="standard-risk-card__top">
-                    <div>
-                      <h4>
-                        {worker.end_date ? (
-                          <button
-                            type="button"
-                            className="link-button standard-risk-card__name"
-                            onClick={() =>
-                              setExpandedWorkerId(
-                                expandedWorkerId === worker.id
-                                  ? null
-                                  : worker.id,
-                              )
-                            }
-                          >
-                            {worker.employee_name}
-                          </button>
-                        ) : (
-                          worker.employee_name
-                        )}
-                      </h4>
-                      <p className="table-secondary">
-                        {worker.document_number} · {worker.position_name || 'Sin cargo'} ·{' '}
-                        {worker.area_name || 'Sin área'}
-                      </p>
-                      {worker.end_date && (
-                        <p className="table-secondary">
-                          Cerrada el {formatDate(worker.end_date)}
-                          {worker.closure_reason
-                            ? ` · ${worker.closure_reason}`
-                            : ''}
-                          {worker.closure_notes
-                            ? ` · ${worker.closure_notes}`
-                            : ''}
-                          {' · '}
-                          <button
-                            type="button"
-                            className="link-button"
-                            onClick={() =>
-                              setExpandedWorkerId(
-                                expandedWorkerId === worker.id
-                                  ? null
-                                  : worker.id,
-                              )
-                            }
-                          >
-                            {expandedWorkerId === worker.id
-                              ? 'Ocultar registro'
-                              : 'Ver registro'}
-                          </button>
-                        </p>
-                      )}
-                      <div className="row-actions">
-                        <span className="badge badge--sst">
-                          Riesgo {worker.risk_level}
-                        </span>
-                        <span className="badge badge--none">
-                          {worker.critical_activity_name}
-                        </span>
-                        <span
-                          className={
-                            worker.pension_scheme === 'Pensión especial'
-                              ? 'badge badge--self-compliant'
-                              : 'badge badge--self-partial'
-                          }
-                        >
-                          {worker.pension_scheme}
-                        </span>
-                        {expired ? (
-                          <span className="badge badge--self-non-compliant">
-                            Medición vencida
-                          </span>
-                        ) : soon ? (
-                          <span className="badge badge--self-partial">
-                            Medición próxima
-                          </span>
-                        ) : null}
-                        {dosimetry ? (
-                          dosimetry.result !== 'compliant' ? (
-                            <span className="badge badge--self-non-compliant">
-                              Dosimetría en alerta
-                            </span>
-                          ) : null
-                        ) : worker.critical_activity_code ===
-                          'IONIZING_RADIATION' ? (
-                          <span className="badge badge--self-non-compliant">
-                            Sin dosimetría
-                          </span>
-                        ) : null}
-                        {workerAlerts.length > 0 && (
-                          <span
-                            className={
-                              workerAlerts.some(
-                                (alert) => alert.severity === 'critical',
-                              )
-                                ? 'badge badge--self-non-compliant'
-                                : 'badge badge--self-partial'
-                            }
-                          >
-                            Alerta higiene
-                            {workerAlerts.some(
-                              (alert) => alert.severity === 'critical',
-                            )
-                              ? ' crítica'
-                              : ''}
-                          </span>
-                        )}
-                        {worker.end_date && (
-                          <span className="badge badge--inactive">
-                            Exposición cerrada
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="row-actions">
-                      {worker.pension_evidence_path && (
-                        <OpenFileButton
-                          bucket="sst-evidence"
-                          path={worker.pension_evidence_path}
-                          label="Soporte pensión"
-                        />
-                      )}
-                      {!worker.end_date && canEdit && (
-                        <>
-                          <button
-                            type="button"
-                            className="button button--ghost button--small"
-                            onClick={() => openWorkerConfig(workerOption(worker))}
-                          >
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            className="button button--ghost button--small"
-                            onClick={() => openCloseExposure(worker.id)}
-                          >
-                            Cerrar exposición
-                          </button>
-                        </>
-                      )}
-                      {worker.end_date && canEdit && (
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => reopenExposure(worker.id)}
-                        >
-                          Reabrir exposición
-                        </button>
-                      )}
-                      {canEdit && !worker.end_date && (
-                        <label className="button button--ghost button--small">
-                          Cargar soporte pensión
-                          <input
-                            type="file"
-                            accept="application/pdf"
-                            hidden
-                            onChange={(event) => {
-                              const file = event.target.files?.[0];
-                              if (file) void attachPensionEvidence(worker, file);
-                            }}
-                          />
-                        </label>
-                      )}
-                    </div>
-                  </div>
-
-                  {(!worker.end_date || expandedWorkerId === worker.id) && (
-                  <div className="table-wrap" tabIndex={0}>
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>Medición</th>
-                          <th>Fecha</th>
-                          <th>Próxima</th>
-                          <th>Proveedor</th>
-                          <th>Resultado / concepto</th>
-                          <th>Soporte</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {worker.measurements.length === 0 && !dosimetry && (
-                          <tr>
-                            <td colSpan={6} className="table-empty">
-                              Sin mediciones periódicas registradas.
-                            </td>
-                          </tr>
-                        )}
-                        {worker.measurements.map((measurement) => (
-                          <tr key={measurement.id}>
-                            <td>{measurement.type}</td>
-                            <td>{formatDate(measurement.date)}</td>
-                            <td>
-                              <span
-                                className={
-                                  isDateExpired(measurement.next_date)
-                                    ? 'badge badge--self-non-compliant'
-                                    : isDateSoon(measurement.next_date)
-                                      ? 'badge badge--self-partial'
-                                      : ''
-                                }
-                              >
-                                {formatDate(measurement.next_date)}
-                              </span>
-                            </td>
-                            <td>{measurement.provider || '—'}</td>
-                            <td>
-                              {measurement.result || '—'}
-                              {measurement.concept ? ` · ${measurement.concept}` : ''}
-                            </td>
-                            <td>
-                              {measurement.evidence_path ? (
-                                <OpenFileButton
-                                  bucket="sst-evidence"
-                                  path={measurement.evidence_path}
-                                  label="Abrir PDF"
-                                />
-                              ) : (
-                                '—'
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                        {dosimetry && (
-                          <tr>
-                            <td>Dosimetría (Higiene)</td>
-                            <td>{formatDate(dosimetry.measured_at)}</td>
-                            <td>—</td>
-                            <td>{dosimetry.provider || '—'}</td>
-                            <td>
-                              <span
-                                className={
-                                  dosimetry.result === 'compliant'
-                                    ? 'badge badge--self-compliant'
-                                    : 'badge badge--self-non-compliant'
-                                }
-                              >
-                                {dosimetry.dose_msv} mSv
-                              </span>{' '}
-                              Acumulado {dosimetry.annual_accumulated_msv} mSv ·{' '}
-                              {DOSIMETRY_RESULT_LABELS[dosimetry.result] ??
-                                dosimetry.result}
-                            </td>
-                            <td>
-                              {dosimetry.document_path ? (
-                                <OpenFileButton
-                                  bucket="employee-documents"
-                                  path={dosimetry.document_path}
-                                  label="Abrir PDF"
-                                />
-                              ) : (
-                                '—'
-                              )}
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  )}
-
-                  {workerAlerts.length > 0 && (
-                    <div className="standard-hygiene-alerts">
-                      <h5>Alertas de higiene y registro mensual</h5>
-                      <div className="table-wrap" tabIndex={0}>
-                        <table className="data-table data-table--wide">
-                          <thead>
-                            <tr>
-                              <th>Factor</th>
-                              <th>Alerta</th>
-                              <th>Registro mensual</th>
-                              <th>Valor medido</th>
-                              <th>Severidad</th>
-                              <th>Estado</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {workerAlerts.map((alert) => (
-                              <tr key={alert.id}>
-                                <td>
-                                  {FACTOR_LABELS[alert.factor] ?? alert.factor}
-                                </td>
-                                <td>
-                                  <strong>{alert.title}</strong>
-                                  <div className="table-secondary">
-                                    {alert.area_name ?? 'Sin área'} ·{' '}
-                                    {alert.protocol}
-                                  </div>
-                                </td>
-                                <td>{alertPeriodLabel(alert)}</td>
-                                <td>{alertValueLabel(alert)}</td>
-                                <td>
-                                  <span
-                                    className={
-                                      alert.severity === 'critical'
-                                        ? 'badge badge--self-non-compliant'
-                                        : 'badge badge--self-partial'
-                                    }
-                                  >
-                                    {SEVERITY_LABELS[alert.severity] ??
-                                      alert.severity}
-                                  </span>
-                                </td>
-                                <td>
-                                  <span
-                                    className={
-                                      alert.status === 'open'
-                                        ? 'badge badge--self-non-compliant'
-                                        : alert.status === 'acknowledged'
-                                          ? 'badge badge--self-partial'
-                                          : 'badge badge--self-compliant'
-                                    }
-                                  >
-                                    {ALERT_STATUS_LABELS[alert.status] ??
-                                      alert.status}
-                                  </span>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  )}
-
-                  {canEdit && !worker.end_date && (
-                    <div className="standard-measurement-form">
-                      {measurementTarget === worker.id ? (
-                        <>
-                          <div className="form-grid form-grid--three">
-                            <label className="field">
-                              <span>Tipo</span>
-                              <select
-                                className="input"
-                                value={measurementDraft.type}
-                                onChange={(event) =>
-                                  setMeasurementDraft((current) => ({
-                                    ...current,
-                                    type: event.target.value,
-                                  }))
-                                }
-                              >
-                                {MEASUREMENT_TYPES.map((type) => (
-                                  <option key={type} value={type}>
-                                    {type}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            <label className="field">
-                              <span>Fecha</span>
-                              <input
-                                className="input"
-                                type="date"
-                                value={measurementDraft.date}
-                                onChange={(event) =>
-                                  setMeasurementDraft((current) => ({
-                                    ...current,
-                                    date: event.target.value,
-                                  }))
-                                }
-                              />
-                            </label>
-                            <label className="field">
-                              <span>Próxima fecha</span>
-                              <input
-                                className="input"
-                                type="date"
-                                value={measurementDraft.next_date}
-                                onChange={(event) =>
-                                  setMeasurementDraft((current) => ({
-                                    ...current,
-                                    next_date: event.target.value,
-                                  }))
-                                }
-                              />
-                            </label>
-                            <label className="field">
-                              <span>Proveedor</span>
-                              <input
-                                className="input"
-                                value={measurementDraft.provider}
-                                onChange={(event) =>
-                                  setMeasurementDraft((current) => ({
-                                    ...current,
-                                    provider: event.target.value,
-                                  }))
-                                }
-                              />
-                            </label>
-                            <label className="field">
-                              <span>Resultado</span>
-                              <input
-                                className="input"
-                                value={measurementDraft.result}
-                                onChange={(event) =>
-                                  setMeasurementDraft((current) => ({
-                                    ...current,
-                                    result: event.target.value,
-                                  }))
-                                }
-                              />
-                            </label>
-                            <label className="field">
-                              <span>Concepto</span>
-                              <input
-                                className="input"
-                                value={measurementDraft.concept}
-                                onChange={(event) =>
-                                  setMeasurementDraft((current) => ({
-                                    ...current,
-                                    concept: event.target.value,
-                                  }))
-                                }
-                              />
-                            </label>
-                          </div>
-                          <div className="form-grid form-grid--two">
-                            <label className="field">
-                              <span>PDF de la medición</span>
-                              <input
-                                className="input"
-                                type="file"
-                                accept="application/pdf"
-                                onChange={(event) =>
-                                  setMeasurementFile(
-                                    event.target.files?.[0] ?? null,
+              <RecordViews
+                id="standard-risk-details"
+                title="Trabajadores de alto riesgo"
+                grid="standard-risk-list"
+                columns={['Trabajador', 'Mediciones', 'Alertas', 'Acciones']}
+              >
+                {(matrix) =>
+                  filteredWorkers.map((worker) => {
+                    const expired = worker.measurements.some((measurement) =>
+                      isDateExpired(measurement.next_date),
+                    );
+                    const soon = worker.measurements.some(
+                      (measurement) =>
+                        !isDateExpired(measurement.next_date) &&
+                        isDateSoon(measurement.next_date),
+                    );
+                    const dosimetry = dosimetryByEmployee.get(
+                      worker.employee_id,
+                    );
+                    const workerAlerts = workerHygieneAlerts(worker);
+                    const cellTrabajador = (
+                      <div className="standard-risk-card__top">
+                        <div>
+                          <h4>
+                            {worker.end_date ? (
+                              <button
+                                type="button"
+                                className="link-button standard-risk-card__name"
+                                onClick={() =>
+                                  setExpandedWorkerId(
+                                    expandedWorkerId === worker.id
+                                      ? null
+                                      : worker.id,
                                   )
                                 }
-                              />
-                            </label>
-                            <label className="field">
-                              <span>Notas</span>
-                              <input
-                                className="input"
-                                value={measurementDraft.notes}
-                                onChange={(event) =>
-                                  setMeasurementDraft((current) => ({
-                                    ...current,
-                                    notes: event.target.value,
-                                  }))
+                              >
+                                {worker.employee_name}
+                              </button>
+                            ) : (
+                              worker.employee_name
+                            )}
+                          </h4>
+                          <p className="table-secondary">
+                            {worker.document_number} ·{' '}
+                            {worker.position_name || 'Sin cargo'} ·{' '}
+                            {worker.area_name || 'Sin área'}
+                          </p>
+                          {worker.end_date && (
+                            <p className="table-secondary">
+                              Cerrada el {formatDate(worker.end_date)}
+                              {worker.closure_reason
+                                ? ` · ${worker.closure_reason}`
+                                : ''}
+                              {worker.closure_notes
+                                ? ` · ${worker.closure_notes}`
+                                : ''}
+                              {' · '}
+                              <button
+                                type="button"
+                                className="link-button"
+                                onClick={() =>
+                                  setExpandedWorkerId(
+                                    expandedWorkerId === worker.id
+                                      ? null
+                                      : worker.id,
+                                  )
                                 }
-                              />
-                            </label>
+                              >
+                                {expandedWorkerId === worker.id
+                                  ? 'Ocultar registro'
+                                  : 'Ver registro'}
+                              </button>
+                            </p>
+                          )}
+                          <div className="row-actions">
+                            <span className="badge badge--sst">
+                              Riesgo {worker.risk_level}
+                            </span>
+                            <span className="badge badge--none">
+                              {worker.critical_activity_name}
+                            </span>
+                            <span
+                              className={
+                                worker.pension_scheme === 'Pensión especial'
+                                  ? 'badge badge--self-compliant'
+                                  : 'badge badge--self-partial'
+                              }
+                            >
+                              {worker.pension_scheme}
+                            </span>
+                            {expired ? (
+                              <span className="badge badge--self-non-compliant">
+                                Medición vencida
+                              </span>
+                            ) : soon ? (
+                              <span className="badge badge--self-partial">
+                                Medición próxima
+                              </span>
+                            ) : null}
+                            {dosimetry ? (
+                              dosimetry.result !== 'compliant' ? (
+                                <span className="badge badge--self-non-compliant">
+                                  Dosimetría en alerta
+                                </span>
+                              ) : null
+                            ) : worker.critical_activity_code ===
+                              'IONIZING_RADIATION' ? (
+                              <span className="badge badge--self-non-compliant">
+                                Sin dosimetría
+                              </span>
+                            ) : null}
+                            {workerAlerts.length > 0 && (
+                              <span
+                                className={
+                                  workerAlerts.some(
+                                    (alert) => alert.severity === 'critical',
+                                  )
+                                    ? 'badge badge--self-non-compliant'
+                                    : 'badge badge--self-partial'
+                                }
+                              >
+                                Alerta higiene
+                                {workerAlerts.some(
+                                  (alert) => alert.severity === 'critical',
+                                )
+                                  ? ' crítica'
+                                  : ''}
+                              </span>
+                            )}
+                            {worker.end_date && (
+                              <span className="badge badge--inactive">
+                                Exposición cerrada
+                              </span>
+                            )}
                           </div>
-                          <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
+                        </div>
+                        <div className="row-actions">
+                          {worker.pension_evidence_path && (
+                            <OpenFileButton
+                              bucket="sst-evidence"
+                              path={worker.pension_evidence_path}
+                              label="Soporte pensión"
+                            />
+                          )}
+                          {!worker.end_date && canEdit && (
+                            <>
+                              <button
+                                type="button"
+                                className="button button--ghost button--small"
+                                onClick={() =>
+                                  openWorkerConfig(workerOption(worker))
+                                }
+                              >
+                                Editar
+                              </button>
+                              <button
+                                type="button"
+                                className="button button--ghost button--small"
+                                onClick={() => openCloseExposure(worker.id)}
+                              >
+                                Cerrar exposición
+                              </button>
+                            </>
+                          )}
+                          {worker.end_date && canEdit && (
                             <button
                               type="button"
                               className="button button--ghost button--small"
-                              onClick={() => setMeasurementTarget(null)}
+                              onClick={() => reopenExposure(worker.id)}
                             >
-                              Cerrar
+                              Reabrir exposición
                             </button>
-                            <button
-                              type="button"
-                              className="button button--primary button--small"
-                              disabled={saving || createEvidenceState.isLoading}
-                              onClick={() => void addMeasurement(worker)}
+                          )}
+                          {canEdit && !worker.end_date && (
+                            <label className="button button--ghost button--small">
+                              Cargar soporte pensión
+                              <input
+                                type="file"
+                                accept="application/pdf"
+                                hidden
+                                onChange={(event) => {
+                                  const file = event.target.files?.[0];
+                                  if (file)
+                                    void attachPensionEvidence(worker, file);
+                                }}
+                              />
+                            </label>
+                          )}
+                        </div>
+                      </div>
+                    );
+                    const cellMediciones = (!worker.end_date ||
+                      expandedWorkerId === worker.id) && (
+                      <div className="table-wrap" tabIndex={0}>
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>Medición</th>
+                              <th>Fecha</th>
+                              <th>Próxima</th>
+                              <th>Proveedor</th>
+                              <th>Resultado / concepto</th>
+                              <th>Soporte</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {worker.measurements.length === 0 && !dosimetry && (
+                              <tr>
+                                <td colSpan={6} className="table-empty">
+                                  Sin mediciones periódicas registradas.
+                                </td>
+                              </tr>
+                            )}
+                            {worker.measurements.map((measurement) => (
+                              <tr key={measurement.id}>
+                                <td>{measurement.type}</td>
+                                <td>{formatDate(measurement.date)}</td>
+                                <td>
+                                  <span
+                                    className={
+                                      isDateExpired(measurement.next_date)
+                                        ? 'badge badge--self-non-compliant'
+                                        : isDateSoon(measurement.next_date)
+                                          ? 'badge badge--self-partial'
+                                          : ''
+                                    }
+                                  >
+                                    {formatDate(measurement.next_date)}
+                                  </span>
+                                </td>
+                                <td>{measurement.provider || '—'}</td>
+                                <td>
+                                  {measurement.result || '—'}
+                                  {measurement.concept
+                                    ? ` · ${measurement.concept}`
+                                    : ''}
+                                </td>
+                                <td>
+                                  {measurement.evidence_path ? (
+                                    <OpenFileButton
+                                      bucket="sst-evidence"
+                                      path={measurement.evidence_path}
+                                      label="Abrir PDF"
+                                    />
+                                  ) : (
+                                    '—'
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                            {dosimetry && (
+                              <tr>
+                                <td>Dosimetría (Higiene)</td>
+                                <td>{formatDate(dosimetry.measured_at)}</td>
+                                <td>—</td>
+                                <td>{dosimetry.provider || '—'}</td>
+                                <td>
+                                  <span
+                                    className={
+                                      dosimetry.result === 'compliant'
+                                        ? 'badge badge--self-compliant'
+                                        : 'badge badge--self-non-compliant'
+                                    }
+                                  >
+                                    {dosimetry.dose_msv} mSv
+                                  </span>{' '}
+                                  Acumulado {dosimetry.annual_accumulated_msv}{' '}
+                                  mSv ·{' '}
+                                  {DOSIMETRY_RESULT_LABELS[dosimetry.result] ??
+                                    dosimetry.result}
+                                </td>
+                                <td>
+                                  {dosimetry.document_path ? (
+                                    <OpenFileButton
+                                      bucket="employee-documents"
+                                      path={dosimetry.document_path}
+                                      label="Abrir PDF"
+                                    />
+                                  ) : (
+                                    '—'
+                                  )}
+                                </td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    );
+                    const cellAlertas = workerAlerts.length > 0 && (
+                      <div className="standard-hygiene-alerts">
+                        <h5>Alertas de higiene y registro mensual</h5>
+                        <div className="table-wrap" tabIndex={0}>
+                          <table className="data-table data-table--wide">
+                            <thead>
+                              <tr>
+                                <th>Factor</th>
+                                <th>Alerta</th>
+                                <th>Registro mensual</th>
+                                <th>Valor medido</th>
+                                <th>Severidad</th>
+                                <th>Estado</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {workerAlerts.map((alert) => (
+                                <tr key={alert.id}>
+                                  <td>
+                                    {FACTOR_LABELS[alert.factor] ??
+                                      alert.factor}
+                                  </td>
+                                  <td>
+                                    <strong>{alert.title}</strong>
+                                    <div className="table-secondary">
+                                      {alert.area_name ?? 'Sin área'} ·{' '}
+                                      {alert.protocol}
+                                    </div>
+                                  </td>
+                                  <td>{alertPeriodLabel(alert)}</td>
+                                  <td>{alertValueLabel(alert)}</td>
+                                  <td>
+                                    <span
+                                      className={
+                                        alert.severity === 'critical'
+                                          ? 'badge badge--self-non-compliant'
+                                          : 'badge badge--self-partial'
+                                      }
+                                    >
+                                      {SEVERITY_LABELS[alert.severity] ??
+                                        alert.severity}
+                                    </span>
+                                  </td>
+                                  <td>
+                                    <span
+                                      className={
+                                        alert.status === 'open'
+                                          ? 'badge badge--self-non-compliant'
+                                          : alert.status === 'acknowledged'
+                                            ? 'badge badge--self-partial'
+                                            : 'badge badge--self-compliant'
+                                      }
+                                    >
+                                      {ALERT_STATUS_LABELS[alert.status] ??
+                                        alert.status}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    );
+                    const cellAcciones = canEdit && !worker.end_date && (
+                      <div className="standard-measurement-form">
+                        {measurementTarget === worker.id ? (
+                          <>
+                            <div className="form-grid form-grid--three">
+                              <label className="field">
+                                <span>Tipo</span>
+                                <select
+                                  className="input"
+                                  value={measurementDraft.type}
+                                  onChange={(event) =>
+                                    setMeasurementDraft((current) => ({
+                                      ...current,
+                                      type: event.target.value,
+                                    }))
+                                  }
+                                >
+                                  {MEASUREMENT_TYPES.map((type) => (
+                                    <option key={type} value={type}>
+                                      {type}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label className="field">
+                                <span>Fecha</span>
+                                <input
+                                  className="input"
+                                  type="date"
+                                  value={measurementDraft.date}
+                                  onChange={(event) =>
+                                    setMeasurementDraft((current) => ({
+                                      ...current,
+                                      date: event.target.value,
+                                    }))
+                                  }
+                                />
+                              </label>
+                              <label className="field">
+                                <span>Próxima fecha</span>
+                                <input
+                                  className="input"
+                                  type="date"
+                                  value={measurementDraft.next_date}
+                                  onChange={(event) =>
+                                    setMeasurementDraft((current) => ({
+                                      ...current,
+                                      next_date: event.target.value,
+                                    }))
+                                  }
+                                />
+                              </label>
+                              <label className="field">
+                                <span>Proveedor</span>
+                                <input
+                                  className="input"
+                                  value={measurementDraft.provider}
+                                  onChange={(event) =>
+                                    setMeasurementDraft((current) => ({
+                                      ...current,
+                                      provider: event.target.value,
+                                    }))
+                                  }
+                                />
+                              </label>
+                              <label className="field">
+                                <span>Resultado</span>
+                                <input
+                                  className="input"
+                                  value={measurementDraft.result}
+                                  onChange={(event) =>
+                                    setMeasurementDraft((current) => ({
+                                      ...current,
+                                      result: event.target.value,
+                                    }))
+                                  }
+                                />
+                              </label>
+                              <label className="field">
+                                <span>Concepto</span>
+                                <input
+                                  className="input"
+                                  value={measurementDraft.concept}
+                                  onChange={(event) =>
+                                    setMeasurementDraft((current) => ({
+                                      ...current,
+                                      concept: event.target.value,
+                                    }))
+                                  }
+                                />
+                              </label>
+                            </div>
+                            <div className="form-grid form-grid--two">
+                              <label className="field">
+                                <span>PDF de la medición</span>
+                                <input
+                                  className="input"
+                                  type="file"
+                                  accept="application/pdf"
+                                  onChange={(event) =>
+                                    setMeasurementFile(
+                                      event.target.files?.[0] ?? null,
+                                    )
+                                  }
+                                />
+                              </label>
+                              <label className="field">
+                                <span>Notas</span>
+                                <input
+                                  className="input"
+                                  value={measurementDraft.notes}
+                                  onChange={(event) =>
+                                    setMeasurementDraft((current) => ({
+                                      ...current,
+                                      notes: event.target.value,
+                                    }))
+                                  }
+                                />
+                              </label>
+                            </div>
+                            <div
+                              className="row-actions"
+                              style={{ justifyContent: 'flex-end' }}
                             >
-                              {saving ? 'Guardando…' : 'Agregar medición'}
-                            </button>
-                          </div>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => {
-                            setMeasurementTarget(worker.id);
-                            setMeasurementDraft(emptyMeasurement());
-                            setMeasurementFile(null);
-                          }}
-                        >
-                          Registrar medición
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-              </div>
+                              <button
+                                type="button"
+                                className="button button--ghost button--small"
+                                onClick={() => setMeasurementTarget(null)}
+                              >
+                                Cerrar
+                              </button>
+                              <button
+                                type="button"
+                                className="button button--primary button--small"
+                                disabled={
+                                  saving || createEvidenceState.isLoading
+                                }
+                                onClick={() => void addMeasurement(worker)}
+                              >
+                                {saving ? 'Guardando…' : 'Agregar medición'}
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => {
+                              setMeasurementTarget(worker.id);
+                              setMeasurementDraft(emptyMeasurement());
+                              setMeasurementFile(null);
+                            }}
+                          >
+                            Registrar medición
+                          </button>
+                        )}
+                      </div>
+                    );
+                    return matrix ? (
+                      <tr key={worker.id} id={`risk-worker-${worker.id}`}>
+                        <td>{cellTrabajador}</td>
+                        <td>{cellMediciones}</td>
+                        <td>{cellAlertas}</td>
+                        <td>{cellAcciones}</td>
+                      </tr>
+                    ) : (
+                      <article
+                        key={worker.id}
+                        id={`risk-worker-${worker.id}`}
+                        className={`standard-risk-card${worker.end_date ? ' standard-risk-card--closed' : ''}`}
+                      >
+                        {cellTrabajador}
+
+                        {cellMediciones}
+
+                        {cellAlertas}
+
+                        {cellAcciones}
+                      </article>
+                    );
+                  })
+                }
+              </RecordViews>
             )}
           </>
         )}
-
 
         <div className="standard-worker-search">
           <div className="form-section-heading">
@@ -1953,7 +1994,6 @@ export function Standard115HighRisk({
             </div>
           )}
         </div>
-
 
         {activeHygieneAlerts.length > 0 && (
           <div className="standard-hygiene-alerts">
@@ -2071,7 +2111,9 @@ export function Standard115HighRisk({
               </div>
               <div>
                 <span className="stat-label">Cargo</span>
-                <strong>{configuringEmployee.position_name ?? 'Sin cargo'}</strong>
+                <strong>
+                  {configuringEmployee.position_name ?? 'Sin cargo'}
+                </strong>
               </div>
               <div>
                 <span className="stat-label">Área</span>
@@ -2258,14 +2300,22 @@ export function Standard115HighRisk({
             <div className="standard-candidates-section">
               <h4>Áreas con actividades de alto riesgo</h4>
               <p className="table-secondary">
-                Estas áreas tienen trabajadores en actividades con derecho a pensión especial: minería subterránea, altas temperaturas, radiaciones ionizantes, sustancias cancerígenas, control de tránsito aéreo, extinción de incendios, custodia penitenciaria.
+                Estas áreas tienen trabajadores en actividades con derecho a
+                pensión especial: minería subterránea, altas temperaturas,
+                radiaciones ionizantes, sustancias cancerígenas, control de
+                tránsito aéreo, extinción de incendios, custodia penitenciaria.
               </p>
               <div className="standard-areas-list">
                 {uniqueAreas.map((candidate) => (
-                  <article key={`area-${candidate.area_name}`} className="standard-area-card">
+                  <article
+                    key={`area-${candidate.area_name}`}
+                    className="standard-area-card"
+                  >
                     <div>
                       <strong>{candidate.area_name}</strong>
-                      <span className="table-secondary">{candidate.hazard_name}</span>
+                      <span className="table-secondary">
+                        {candidate.hazard_name}
+                      </span>
                     </div>
                   </article>
                 ))}
@@ -2277,17 +2327,15 @@ export function Standard115HighRisk({
             <div className="standard-candidates-section">
               <h4>Trabajadores con Riesgo V disponibles</h4>
               <p className="table-secondary">
-                Selecciona los trabajadores que deben ser marcados para pensión especial.
+                Selecciona los trabajadores que deben ser marcados para pensión
+                especial.
               </p>
               <div className="standard-risk5-list">
                 {risk5Candidates.map((candidate) => {
                   const candidateId = `${candidate.employee_id}|${candidate.critical_activity_code}`;
                   const isSelected = selectedCandidates.has(candidateId);
                   return (
-                    <label
-                      key={candidateId}
-                      className="standard-risk5-item"
-                    >
+                    <label key={candidateId} className="standard-risk5-item">
                       <input
                         type="checkbox"
                         checked={isSelected}
@@ -2296,7 +2344,9 @@ export function Standard115HighRisk({
                       <div>
                         <strong>{candidate.employee_name}</strong>
                         <span className="table-secondary">
-                          {candidate.document_number} · {candidate.position_name ?? 'Sin cargo'} · {candidate.area_name ?? 'Sin área'}
+                          {candidate.document_number} ·{' '}
+                          {candidate.position_name ?? 'Sin cargo'} ·{' '}
+                          {candidate.area_name ?? 'Sin área'}
                         </span>
                         <div className="row-actions">
                           <span className="badge badge--sst">
@@ -2306,7 +2356,10 @@ export function Standard115HighRisk({
                             {candidate.critical_activity_name}
                           </span>
                         </div>
-                        <span className="table-secondary" style={{ fontSize: '0.85em' }}>
+                        <span
+                          className="table-secondary"
+                          style={{ fontSize: '0.85em' }}
+                        >
                           Riesgo ARL: {candidate.hazard_name}
                         </span>
                       </div>
@@ -2344,7 +2397,9 @@ export function Standard115HighRisk({
                 disabled={selectedCandidates.size === 0 || saving}
                 onClick={() => addSelectedCandidates()}
               >
-                {saving ? 'Agregando…' : `Agregar ${selectedCandidates.size} trabajador(es)`}
+                {saving
+                  ? 'Agregando…'
+                  : `Agregar ${selectedCandidates.size} trabajador(es)`}
               </button>
             </div>
           </div>

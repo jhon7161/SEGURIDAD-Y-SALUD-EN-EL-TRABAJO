@@ -1,3 +1,4 @@
+import { RecordViews } from '../RecordViews';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
@@ -305,7 +306,9 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
     }));
     const hasFindings = entries.some((entry) => entry.status === 'finding');
     if (hasFindings && !findings.trim()) {
-      setError('Describe el hallazgo encontrado para poder cerrar la inspección.');
+      setError(
+        'Describe el hallazgo encontrado para poder cerrar la inspección.',
+      );
       return;
     }
     if (hasFindings && !actions.trim()) {
@@ -466,26 +469,30 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
             Crea las áreas de trabajo en Higiene y seguridad para poder
             inspeccionarlas.
           </p>
-          <Link to="/app/sst/riesgos?seccion=higiene" className="button button--primary">
+          <Link
+            to="/app/sst/riesgos?seccion=higiene"
+            className="button button--primary"
+          >
             Crear áreas
           </Link>
         </div>
       )}
 
-      <div className="inspection-area-grid">
-        {areas.map((area) => {
-          const done = inspectedThisMonth(area.last_inspection_at);
-          return (
-            <article
-              key={area.id}
-              className={`inspection-area-card${done ? ' inspection-area-card--done' : ''}`}
-            >
+      <RecordViews
+        title="Inspecciones por área"
+        grid="inspection-area-grid"
+        columns={['Área y sede', 'Seguimiento', 'Acciones']}
+      >
+        {(matrix) =>
+          areas.map((area) => {
+            const done = inspectedThisMonth(area.last_inspection_at);
+            const cellAreaysede = (
               <div className="inspection-area-card__head">
                 <div>
                   <strong>{area.name}</strong>
                   <span className="table-secondary">
-                    {area.site_name ?? 'Sin sede'} ·{' '}
-                    {area.worker_count ?? 0} trabajadores
+                    {area.site_name ?? 'Sin sede'} · {area.worker_count ?? 0}{' '}
+                    trabajadores
                   </span>
                 </div>
                 <span
@@ -496,9 +503,13 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
                   {done ? 'Al día' : 'Pendiente'}
                 </span>
               </div>
+            );
+            const cellSeguimiento = (
               <p className="inspection-area-card__meta">
                 Última inspección: {formatDate(area.last_inspection_at)}
               </p>
+            );
+            const cellAcciones = (
               <div className="row-actions">
                 <button
                   type="button"
@@ -516,10 +527,26 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
                   {done ? 'Volver a inspeccionar' : 'Inspeccionar'}
                 </button>
               </div>
-            </article>
-          );
-        })}
-      </div>
+            );
+            return matrix ? (
+              <tr key={area.id}>
+                <td>{cellAreaysede}</td>
+                <td>{cellSeguimiento}</td>
+                <td>{cellAcciones}</td>
+              </tr>
+            ) : (
+              <article
+                key={area.id}
+                className={`inspection-area-card${done ? ' inspection-area-card--done' : ''}`}
+              >
+                {cellAreaysede}
+                {cellSeguimiento}
+                {cellAcciones}
+              </article>
+            );
+          })
+        }
+      </RecordViews>
 
       <FullScreenView
         open={Boolean(selected)}
@@ -584,9 +611,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
                               ? ' is-active'
                               : ''
                           }`}
-                          aria-pressed={
-                            (checklist[item.key] ?? 'ok') === value
-                          }
+                          aria-pressed={(checklist[item.key] ?? 'ok') === value}
                           onClick={() => setItem(item.key, value)}
                         >
                           {CHECKLIST_LABELS[value]}
@@ -659,9 +684,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
                 className="button button--primary"
                 onClick={() => void saveInspection()}
                 disabled={
-                  updateState.isLoading ||
-                  createState.isLoading ||
-                  !canManage
+                  updateState.isLoading || createState.isLoading || !canManage
                 }
               >
                 {updateState.isLoading || createState.isLoading
@@ -710,9 +733,9 @@ export function SstInspectionsPage() {
           <span className="module-chip">SST · Hacer</span>
           <h2>Inspecciones del mes</h2>
           <p>
-            Cuatro frentes del mes, más camillas y recursos de
-            emergencia. Cada inspección deja checklist, resultado, evidencia y
-            próxima fecha. Los hallazgos generan una acción correctiva.
+            Cuatro frentes del mes, más camillas y recursos de emergencia. Cada
+            inspección deja checklist, resultado, evidencia y próxima fecha. Los
+            hallazgos generan una acción correctiva.
           </p>
           <div className="inspection-hero__actions">
             <Link
@@ -751,7 +774,11 @@ export function SstInspectionsPage() {
         ))}
       </div>
 
-      <div className="inspection-tabs" role="tablist" aria-label="Frentes de inspección">
+      <div
+        className="inspection-tabs"
+        role="tablist"
+        aria-label="Frentes de inspección"
+      >
         {ROUND.map((item) => (
           <button
             key={item.id}

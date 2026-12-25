@@ -1,3 +1,4 @@
+import { RecordViews } from '../RecordViews';
 import { ProgressDial } from '../../../components/ProgressDial';
 import { SstDomainIcon } from './SstDomainIcon';
 import { useState } from 'react';
@@ -71,7 +72,9 @@ function PhaseBars({ summary }: { summary: SstEcosystemSummary }) {
         </span>
       </article>
       <article className="stat-card stat-card--module eco-kpi">
-        <span className="kpi-symbol"><SstDomainIcon name="compliance" size={22} /></span>
+        <span className="kpi-symbol">
+          <SstDomainIcon name="compliance" size={22} />
+        </span>
         <span className="stat-label">Estándares verificados</span>
         <strong className="stat-value">
           {summary.verifiedCount}
@@ -84,7 +87,9 @@ function PhaseBars({ summary }: { summary: SstEcosystemSummary }) {
         </span>
       </article>
       <article className="stat-card stat-card--module eco-kpi">
-        <span className="kpi-symbol"><SstDomainIcon name="operations" size={22} /></span>
+        <span className="kpi-symbol">
+          <SstDomainIcon name="operations" size={22} />
+        </span>
         <span className="stat-label">Evidencias del ciclo</span>
         <strong className="stat-value">{summary.evidenceValid}</strong>
         <span className="stat-hint">
@@ -94,7 +99,9 @@ function PhaseBars({ summary }: { summary: SstEcosystemSummary }) {
         </span>
       </article>
       <article className="stat-card stat-card--module eco-kpi">
-        <span className="kpi-symbol"><SstDomainIcon name="improvement" size={22} /></span>
+        <span className="kpi-symbol">
+          <SstDomainIcon name="improvement" size={22} />
+        </span>
         <span className="stat-label">Acciones abiertas</span>
         <strong className="stat-value">{summary.openActions}</strong>
         <span className="stat-hint">
@@ -106,9 +113,8 @@ function PhaseBars({ summary }: { summary: SstEcosystemSummary }) {
         <span className="stat-label">Plan de trabajo</span>
         <ProgressDial value={summary.planCompliancePct} />
         <span className="stat-hint">
-          {summary.planActivities} actividad(es) ·{' '}
-          {summary.planThisMonth} programadas este mes · capacitación{' '}
-          {summary.trainingCompliancePct}%
+          {summary.planActivities} actividad(es) · {summary.planThisMonth}{' '}
+          programadas este mes · capacitación {summary.trainingCompliancePct}%
         </span>
       </article>
     </section>
@@ -164,7 +170,14 @@ function AttentionTable({
                   {item.verifiedLabel}
                 </span>
                 <div className="table-secondary">
-                  Declarado: {item.declaredStatus === 'compliant' ? 'Cumple' : item.declaredStatus === 'partial' ? 'Parcial' : item.declaredStatus === 'non_compliant' ? 'No cumple' : 'Pendiente'}
+                  Declarado:{' '}
+                  {item.declaredStatus === 'compliant'
+                    ? 'Cumple'
+                    : item.declaredStatus === 'partial'
+                      ? 'Parcial'
+                      : item.declaredStatus === 'non_compliant'
+                        ? 'No cumple'
+                        : 'Pendiente'}
                 </div>
               </td>
               <td>
@@ -182,7 +195,9 @@ function AttentionTable({
                 </div>
               </td>
               <td>
-                <div className="table-primary">{item.openActions} abierta(s)</div>
+                <div className="table-primary">
+                  {item.openActions} abierta(s)
+                </div>
                 <div className="table-secondary">
                   {item.overdueActions > 0
                     ? `${item.overdueActions} vencida(s)`
@@ -210,11 +225,18 @@ export function SstCyclePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedYear = Number(searchParams.get('year'));
   const year =
-    Number.isInteger(requestedYear) && requestedYear >= 2020 && requestedYear <= 2100
+    Number.isInteger(requestedYear) &&
+    requestedYear >= 2020 &&
+    requestedYear <= 2100
       ? requestedYear
       : defaultCycleYear();
-  const { currentData: data, isFetching, isError, error, refetch } =
-    useGetSstEcosystemOverviewQuery({ year });
+  const {
+    currentData: data,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useGetSstEcosystemOverviewQuery({ year });
   const [closeCycle, closeState] = useCloseSstEcosystemCycleMutation();
   const [closeNotice, setCloseNotice] = useState<{
     closedYear: number;
@@ -240,10 +262,7 @@ export function SstCyclePage() {
     return (
       <section className="panel panel--module eco-page">
         <Alert tone="error" title="No se pudo cargar el ciclo SG-SST">
-          {queryErrorMessage(
-            error,
-            'Revisa la conexión e inténtalo de nuevo.',
-          )}
+          {queryErrorMessage(error, 'Revisa la conexión e inténtalo de nuevo.')}
           <div className="row-actions" style={{ marginTop: 10 }}>
             <button
               type="button"
@@ -298,7 +317,8 @@ export function SstCyclePage() {
           <span className="module-chip">Gestión de seguridad y salud</span>
           <h1>Ciclo SG-SST {year}</h1>
           <p>
-            Compara la autoevaluación con las evidencias y revisa qué falta para el cierre.
+            Compara la autoevaluación con las evidencias y revisa qué falta para
+            el cierre.
           </p>
           <div className="row-actions eco-hero__badges">
             <span className={`badge ${statusClass(cycle.status)}`}>
@@ -408,14 +428,23 @@ export function SstCyclePage() {
         {[
           ['eco-phases-title', 'Avance PHVA'],
           ['eco-design-title', 'Diseño y tareas'],
-          ['eco-attention-title', 'Por verificar (' + data.attention.length + ')'],
+          [
+            'eco-attention-title',
+            'Por verificar (' + data.attention.length + ')',
+          ],
           ['eco-closure-title', 'Cierre anual'],
         ].map(([id, title]) => (
-          <button key={id} type="button" onClick={() => {
-            const heading = document.getElementById(id);
-            heading?.focus({ preventScroll: true });
-            heading?.scrollIntoView({ block: 'start' });
-          }}>{title} <span aria-hidden="true">↓</span></button>
+          <button
+            key={id}
+            type="button"
+            onClick={() => {
+              const heading = document.getElementById(id);
+              heading?.focus({ preventScroll: true });
+              heading?.scrollIntoView({ block: 'start' });
+            }}
+          >
+            {title} <span aria-hidden="true">↓</span>
+          </button>
         ))}
       </nav>
       <PhaseBars summary={summary} />
@@ -426,7 +455,9 @@ export function SstCyclePage() {
       >
         <div className="form-section-heading">
           <div>
-            <h2 tabIndex={-1} id="eco-phases-title">Avance por ciclo PHVA</h2>
+            <h2 tabIndex={-1} id="eco-phases-title">
+              Avance por ciclo PHVA
+            </h2>
             <p>
               Cada fase reúne los estándares aplicables y solo los verificados
               con evidencia vigente o registro automático suman al puntaje
@@ -437,30 +468,53 @@ export function SstCyclePage() {
             {summary.totalStandards} estándares · {summary.totalWeight}% peso
           </span>
         </div>
-        <div className="eco-phase-grid">
-          {phases.map((phase) => (
-            <article key={phase.key} className="eco-phase-card">
-              <div className="eco-phase-card__head">
-                <strong>{phase.label}</strong>
-                <span>{phase.pct}%</span>
-              </div>
-              <div
-                className="eco-progress"
-                role="progressbar"
-                aria-label={`Avance verificado de ${phase.label}`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(phase.pct)}
-              >
-                <span style={{ width: `${Math.min(100, phase.pct)}%` }} />
-              </div>
-              <p className="table-secondary">
-                {phase.verified} de {phase.total} estándares verificados · peso{' '}
-                {phase.verifiedWeight}/{phase.weight}
-              </p>
-            </article>
-          ))}
-        </div>
+        <RecordViews
+          title="Avance PHVA"
+          grid="eco-phase-grid"
+          columns={['Fase', 'Avance', 'Verificación']}
+        >
+          {(matrix) =>
+            phases.map((phase) => {
+              const cellFase = (
+                <div className="eco-phase-card__head">
+                  <strong>{phase.label}</strong>
+                  <span>{phase.pct}%</span>
+                </div>
+              );
+              const cellAvance = (
+                <div
+                  className="eco-progress"
+                  role="progressbar"
+                  aria-label={`Avance verificado de ${phase.label}`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(phase.pct)}
+                >
+                  <span style={{ width: `${Math.min(100, phase.pct)}%` }} />
+                </div>
+              );
+              const cellVerificacion = (
+                <p className="table-secondary">
+                  {phase.verified} de {phase.total} estándares verificados ·
+                  peso {phase.verifiedWeight}/{phase.weight}
+                </p>
+              );
+              return matrix ? (
+                <tr key={phase.key}>
+                  <td>{cellFase}</td>
+                  <td>{cellAvance}</td>
+                  <td>{cellVerificacion}</td>
+                </tr>
+              ) : (
+                <article key={phase.key} className="eco-phase-card">
+                  {cellFase}
+                  {cellAvance}
+                  {cellVerificacion}
+                </article>
+              );
+            })
+          }
+        </RecordViews>
       </section>
 
       <div className="eco-two-col">
@@ -470,10 +524,12 @@ export function SstCyclePage() {
         >
           <div className="form-section-heading">
             <div>
-              <h2 tabIndex={-1} id="eco-design-title">Diseño del SG-SST</h2>
+              <h2 tabIndex={-1} id="eco-design-title">
+                Diseño del SG-SST
+              </h2>
               <p>
-                El diseño define cómo funciona el sistema este año. Complétalo
-                y publícalo para habilitar el seguimiento y el cierre.
+                El diseño define cómo funciona el sistema este año. Complétalo y
+                publícalo para habilitar el seguimiento y el cierre.
               </p>
             </div>
             <span
@@ -506,7 +562,9 @@ export function SstCyclePage() {
               to={`/app/sst?seccion=diseno&year=${year}`}
               className="button button--primary button--small"
             >
-              {cycle.status === 'draft' ? 'Continuar diseño' : 'Ver o editar diseño'}
+              {cycle.status === 'draft'
+                ? 'Continuar diseño'
+                : 'Ver o editar diseño'}
             </Link>
             <Link
               to={`/app/sst?seccion=estandares&estandar=2.4.1&year=${year}&tab=registro`}
@@ -564,7 +622,9 @@ export function SstCyclePage() {
       >
         <div className="form-section-heading">
           <div>
-            <h2 tabIndex={-1} id="eco-attention-title">Estándares por verificar</h2>
+            <h2 tabIndex={-1} id="eco-attention-title">
+              Estándares por verificar
+            </h2>
             <p>
               Un estándar está verificado cuando la autoevaluación lo declara
               cumple y existe evidencia vigente o un registro automático de la
@@ -579,12 +639,12 @@ export function SstCyclePage() {
           </Link>
         </div>
         {data.attention.length > 12 && (
-          <p className="table-secondary">Se muestran 12 de {data.attention.length}. Consulta el resto en el mapa de estándares.</p>
+          <p className="table-secondary">
+            Se muestran 12 de {data.attention.length}. Consulta el resto en el
+            mapa de estándares.
+          </p>
         )}
-        <AttentionTable
-          items={data.attention.slice(0, 12)}
-          year={year}
-        />
+        <AttentionTable items={data.attention.slice(0, 12)} year={year} />
       </section>
 
       <section
@@ -594,7 +654,9 @@ export function SstCyclePage() {
       >
         <div className="form-section-heading">
           <div>
-            <h2 tabIndex={-1} id="eco-closure-title">Cierre y continuidad</h2>
+            <h2 tabIndex={-1} id="eco-closure-title">
+              Cierre y continuidad
+            </h2>
             <p>
               Al cerrar el ciclo se conserva una foto de resultados, evidencias
               y brechas. Las brechas abiertas se trasladan como plan inicial del
@@ -604,7 +666,9 @@ export function SstCyclePage() {
           <span
             className={`badge ${cycle.status === 'closed' ? 'badge--none' : 'badge--pending'}`}
           >
-            {cycle.status === 'closed' ? 'Cerrado' : `${closureInfo.gaps.length} brecha(s) abiertas`}
+            {cycle.status === 'closed'
+              ? 'Cerrado'
+              : `${closureInfo.gaps.length} brecha(s) abiertas`}
           </span>
         </div>
         {cycle.status === 'closed' ? (

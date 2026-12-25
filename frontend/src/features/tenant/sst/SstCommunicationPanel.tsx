@@ -1,3 +1,4 @@
+import { RecordViews } from '../RecordViews';
 import { confirmAction } from '../../../lib/confirm';
 import { useState } from 'react';
 import { Alert } from '../../../components/Alert';
@@ -39,7 +40,8 @@ const STATUS_CLASSES: Record<SstCommunicationReportStatus, string> = {
 function channelHref(channel: SstCommunicationChannel): string | null {
   if (!channel.is_active) return null;
   if (channel.kind === 'email') return `mailto:${channel.value}`;
-  if (channel.kind === 'phone') return `tel:${channel.value.replace(/\s+/g, '')}`;
+  if (channel.kind === 'phone')
+    return `tel:${channel.value.replace(/\s+/g, '')}`;
   if (channel.kind === 'whatsapp') {
     const digits = channel.value.replace(/[^\d]/g, '');
     return digits ? `https://wa.me/${digits}` : null;
@@ -91,7 +93,9 @@ export function SstCommunicationPanel({
   const channels = channelsData?.items ?? [];
   const reports = reportsData?.items ?? [];
   const saving =
-    createState.isLoading || updateState.isLoading || updateReportState.isLoading;
+    createState.isLoading ||
+    updateState.isLoading ||
+    updateReportState.isLoading;
 
   function resetForm() {
     setEditingId(null);
@@ -163,7 +167,8 @@ export function SstCommunicationPanel({
 
   async function removeChannel(channel: SstCommunicationChannel) {
     if (channel.is_default) return;
-    if (!await confirmAction(`¿Eliminar el canal "${channel.label}"?`)) return;
+    if (!(await confirmAction(`¿Eliminar el canal "${channel.label}"?`)))
+      return;
     setError(null);
     try {
       await deleteChannel(channel.id).unwrap();
@@ -336,18 +341,15 @@ export function SstCommunicationPanel({
               colaboradores puedan comunicarse con SST.
             </p>
           ) : (
-            <div className="communication-channel-grid">
-              {channels.map((channel) => {
-                const href = channelHref(channel);
-                return (
-                  <article
-                    key={channel.id}
-                    className={`communication-channel-card${
-                      channel.is_active
-                        ? ''
-                        : ' communication-channel-card--inactive'
-                    }`}
-                  >
+            <RecordViews
+              title="Canales de comunicación"
+              grid="communication-channel-grid"
+              columns={['Tipo', 'Canal', 'Contacto', 'Descripción', 'Acciones']}
+            >
+              {(matrix) =>
+                channels.map((channel) => {
+                  const href = channelHref(channel);
+                  const cellTipo = (
                     <div className="communication-channel-card__head">
                       <span className="badge badge--none">
                         {KIND_LABELS[channel.kind]}
@@ -356,55 +358,79 @@ export function SstCommunicationPanel({
                         <span className="badge badge--active">Por defecto</span>
                       )}
                     </div>
-                    <strong>{channel.label}</strong>
-                    {href ? (
-                      <a
-                        className="communication-channel-card__value"
-                        href={href}
-                        target="_blank"
-                        rel="noreferrer"
+                  );
+                  const cellCanal = <strong>{channel.label}</strong>;
+                  const cellContacto = href ? (
+                    <a
+                      className="communication-channel-card__value"
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {channel.value}
+                    </a>
+                  ) : (
+                    <span className="communication-channel-card__value">
+                      {channel.value}
+                    </span>
+                  );
+                  const cellDescripcion = channel.description && (
+                    <p className="table-secondary">{channel.description}</p>
+                  );
+                  const cellAcciones = canManage && (
+                    <div className="row-actions">
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        onClick={() => startEdit(channel)}
                       >
-                        {channel.value}
-                      </a>
-                    ) : (
-                      <span className="communication-channel-card__value">
-                        {channel.value}
-                      </span>
-                    )}
-                    {channel.description && (
-                      <p className="table-secondary">{channel.description}</p>
-                    )}
-                    {canManage && (
-                      <div className="row-actions">
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        onClick={() => void toggleChannel(channel)}
+                      >
+                        {channel.is_active ? 'Desactivar' : 'Activar'}
+                      </button>
+                      {!channel.is_default && (
                         <button
                           type="button"
                           className="button button--ghost button--small"
-                          onClick={() => startEdit(channel)}
+                          onClick={() => void removeChannel(channel)}
                         >
-                          Editar
+                          Eliminar
                         </button>
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => void toggleChannel(channel)}
-                        >
-                          {channel.is_active ? 'Desactivar' : 'Activar'}
-                        </button>
-                        {!channel.is_default && (
-                          <button
-                            type="button"
-                            className="button button--ghost button--small"
-                            onClick={() => void removeChannel(channel)}
-                          >
-                            Eliminar
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
+                      )}
+                    </div>
+                  );
+                  return matrix ? (
+                    <tr key={channel.id}>
+                      <td>{cellTipo}</td>
+                      <td>{cellCanal}</td>
+                      <td>{cellContacto}</td>
+                      <td>{cellDescripcion}</td>
+                      <td>{cellAcciones}</td>
+                    </tr>
+                  ) : (
+                    <article
+                      key={channel.id}
+                      className={`communication-channel-card${
+                        channel.is_active
+                          ? ''
+                          : ' communication-channel-card--inactive'
+                      }`}
+                    >
+                      {cellTipo}
+                      {cellCanal}
+                      {cellContacto}
+                      {cellDescripcion}
+                      {cellAcciones}
+                    </article>
+                  );
+                })
+              }
+            </RecordViews>
           )}
         </>
       )}
@@ -451,7 +477,9 @@ export function SstCommunicationPanel({
                   onSave={(status, response) =>
                     updateReport({ id: report.id, status, response })
                       .unwrap()
-                      .then(() => setNotice('Seguimiento del reporte actualizado.'))
+                      .then(() =>
+                        setNotice('Seguimiento del reporte actualizado.'),
+                      )
                       .catch((err) =>
                         setError(
                           queryErrorMessage(

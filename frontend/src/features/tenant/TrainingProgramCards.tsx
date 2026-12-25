@@ -1,3 +1,4 @@
+import { RecordViews } from './RecordViews';
 import { formatDateOnly } from '../../lib/format';
 import type { SstMatrixRow } from '../api/tenantApi';
 import { OpenFileButton } from './OpenFileButton';
@@ -30,28 +31,32 @@ export function TrainingProgramCards({ rows }: TrainingProgramCardsProps) {
   }
 
   return (
-    <div className="training-program-grid">
-      {sorted.map((row) => {
-        const topic = String(row.cells.topic ?? row.cells.activity ?? 'Sin tema');
-        const status = String(row.cells.status ?? 'Programada');
-        const tone = STATUS_TONES[status] ?? 'info';
-        const date = row.cells.scheduled_date
-          ? formatDateOnly(String(row.cells.scheduled_date))
-          : 'Sin fecha designada';
-        const audience = String(row.cells.audience ?? '');
-        const responsible = String(row.cells.responsible ?? '');
-        return (
-          <article key={row.id} className="training-card">
-            <span className="training-card__date">{date}</span>
-            <strong>{topic}</strong>
-            {audience && (
-              <span className="table-secondary">Público: {audience}</span>
-            )}
-            {responsible && (
-              <span className="table-secondary">
-                Responsable: {responsible}
-              </span>
-            )}
+    <RecordViews
+      title="Programa de capacitación"
+      grid="training-program-grid"
+      columns={['Fecha', 'Tema', 'Público', 'Responsable', 'Estado y PDF']}
+    >
+      {(matrix) =>
+        sorted.map((row) => {
+          const topic = String(
+            row.cells.topic ?? row.cells.activity ?? 'Sin tema',
+          );
+          const status = String(row.cells.status ?? 'Programada');
+          const tone = STATUS_TONES[status] ?? 'info';
+          const date = row.cells.scheduled_date
+            ? formatDateOnly(String(row.cells.scheduled_date))
+            : 'Sin fecha designada';
+          const audience = String(row.cells.audience ?? '');
+          const responsible = String(row.cells.responsible ?? '');
+          const cellFecha = <span className="training-card__date">{date}</span>;
+          const cellTema = <strong>{topic}</strong>;
+          const cellPublico = audience && (
+            <span className="table-secondary">Público: {audience}</span>
+          );
+          const cellResponsable = responsible && (
+            <span className="table-secondary">Responsable: {responsible}</span>
+          );
+          const cellEstadoyPDF = (
             <div className="training-card__footer">
               <span
                 className={`badge training-card__status training-card__status--${tone}`}
@@ -68,9 +73,26 @@ export function TrainingProgramCards({ rows }: TrainingProgramCardsProps) {
                 <span className="table-secondary">Sin PDF</span>
               )}
             </div>
-          </article>
-        );
-      })}
-    </div>
+          );
+          return matrix ? (
+            <tr key={row.id}>
+              <td>{cellFecha}</td>
+              <td>{cellTema}</td>
+              <td>{cellPublico}</td>
+              <td>{cellResponsable}</td>
+              <td>{cellEstadoyPDF}</td>
+            </tr>
+          ) : (
+            <article key={row.id} className="training-card">
+              {cellFecha}
+              {cellTema}
+              {cellPublico}
+              {cellResponsable}
+              {cellEstadoyPDF}
+            </article>
+          );
+        })
+      }
+    </RecordViews>
   );
 }

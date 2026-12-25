@@ -1,3 +1,4 @@
+import { RecordViews } from '../RecordViews';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
@@ -28,11 +29,31 @@ import { SstResponsibilitiesByRoleView } from './SstResponsibilitiesByRoleView';
 type StepId = 'contexto' | 'direccion' | 'plan' | 'capacitacion' | 'revision';
 
 const STEPS: Array<{ id: StepId; label: string; hint: string }> = [
-  { id: 'contexto', label: 'Contexto y alcance', hint: 'Empresa, sedes, riesgo y paquetes' },
-  { id: 'direccion', label: 'Dirección y RACI', hint: 'Política, objetivos, recursos y responsabilidades' },
-  { id: 'plan', label: 'Plan de trabajo', hint: 'Actividades, responsables y cronograma' },
-  { id: 'capacitacion', label: 'Plan de capacitación', hint: 'Temas, población y meses' },
-  { id: 'revision', label: 'Revisar y publicar', hint: 'Resumen y publicación del ciclo' },
+  {
+    id: 'contexto',
+    label: 'Contexto y alcance',
+    hint: 'Empresa, sedes, riesgo y paquetes',
+  },
+  {
+    id: 'direccion',
+    label: 'Dirección y RACI',
+    hint: 'Política, objetivos, recursos y responsabilidades',
+  },
+  {
+    id: 'plan',
+    label: 'Plan de trabajo',
+    hint: 'Actividades, responsables y cronograma',
+  },
+  {
+    id: 'capacitacion',
+    label: 'Plan de capacitación',
+    hint: 'Temas, población y meses',
+  },
+  {
+    id: 'revision',
+    label: 'Revisar y publicar',
+    hint: 'Resumen y publicación del ciclo',
+  },
 ];
 
 const MONTHS = [
@@ -179,10 +200,8 @@ function StandardsInput({
   }, [joined]);
 
   function commit() {
-    const codes = [
-      ...new Set(text.match(/\d+\.\d+\.\d+/g) ?? []),
-    ].filter((code) =>
-      STANDARD_OPTIONS.some((standard) => standard.code === code),
+    const codes = [...new Set(text.match(/\d+\.\d+\.\d+/g) ?? [])].filter(
+      (code) => STANDARD_OPTIONS.some((standard) => standard.code === code),
     );
     onChange(codes);
     setText(codes.join(', '));
@@ -252,13 +271,7 @@ function MonthsPicker({
   );
 }
 
-function StepCheck({
-  complete,
-  label,
-}: {
-  complete: boolean;
-  label: string;
-}) {
+function StepCheck({ complete, label }: { complete: boolean; label: string }) {
   return (
     <span
       className={`eco-step-check${complete ? ' is-complete' : ''}`}
@@ -326,8 +339,8 @@ export function SstDesignPage() {
       contexto:
         Boolean(
           currentDesign.context.scope.trim() ||
-            currentDesign.context.sites.length ||
-            currentDesign.context.processes.length,
+          currentDesign.context.sites.length ||
+          currentDesign.context.processes.length,
         ) && currentDesign.context.worker_count > 0,
       direccion:
         Boolean(currentDesign.direction.policy.trim()) &&
@@ -371,7 +384,9 @@ export function SstDesignPage() {
       }).unwrap();
       setDirty(false);
       if (!silent) {
-        setNotice('Diseño guardado. El ciclo queda en borrador hasta que lo publiques.');
+        setNotice(
+          'Diseño guardado. El ciclo queda en borrador hasta que lo publiques.',
+        );
       }
       return true;
     } catch (failure) {
@@ -408,7 +423,10 @@ export function SstDesignPage() {
 
   function scrollToNotice() {
     window.requestAnimationFrame(() => {
-      noticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      noticeRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
     });
   }
 
@@ -426,10 +444,7 @@ export function SstDesignPage() {
     return (
       <section className="panel panel--module eco-page">
         <Alert tone="error" title="No se pudo cargar el diseño del ciclo">
-          {queryErrorMessage(
-            error,
-            'Revisa la conexión e inténtalo de nuevo.',
-          )}
+          {queryErrorMessage(error, 'Revisa la conexión e inténtalo de nuevo.')}
           <div className="row-actions" style={{ marginTop: 10 }}>
             <button
               type="button"
@@ -485,7 +500,9 @@ export function SstDesignPage() {
                   : 'Borrador'}
             </span>
             {dirty && (
-              <span className="badge badge--self-partial">Cambios sin guardar</span>
+              <span className="badge badge--self-partial">
+                Cambios sin guardar
+              </span>
             )}
             <label className="field field--compact eco-year-select">
               <span>Año</span>
@@ -581,7 +598,8 @@ export function SstDesignPage() {
               <span className="eco-step__number">{index + 1}</span>
               <span className="eco-step__copy">
                 <strong>
-                  {item.label} <StepCheck complete={complete} label={item.label} />
+                  {item.label}{' '}
+                  <StepCheck complete={complete} label={item.label} />
                 </strong>
                 <small>{item.hint}</small>
               </span>
@@ -642,7 +660,10 @@ export function SstDesignPage() {
                     ...draft,
                     context: {
                       ...draft.context,
-                      worker_count: Math.max(0, Number(event.target.value) || 0),
+                      worker_count: Math.max(
+                        0,
+                        Number(event.target.value) || 0,
+                      ),
                     },
                   }))
                 }
@@ -660,7 +681,8 @@ export function SstDesignPage() {
                     ...draft,
                     context: {
                       ...draft.context,
-                      risk_level: event.target.value as SstEcosystemDesign['context']['risk_level'],
+                      risk_level: event.target
+                        .value as SstEcosystemDesign['context']['risk_level'],
                     },
                   }))
                 }
@@ -684,14 +706,21 @@ export function SstDesignPage() {
                     ...draft,
                     context: {
                       ...draft.context,
-                      standard_set: event.target.value as SstEcosystemDesign['context']['standard_set'],
+                      standard_set: event.target
+                        .value as SstEcosystemDesign['context']['standard_set'],
                     },
                   }))
                 }
               >
-                <option value="small_7">7 estándares · hasta 10 trabajadores</option>
-                <option value="medium_21">21 estándares · 11 a 50 trabajadores</option>
-                <option value="large_60">60 estándares · más de 50 o riesgo IV-V</option>
+                <option value="small_7">
+                  7 estándares · hasta 10 trabajadores
+                </option>
+                <option value="medium_21">
+                  21 estándares · 11 a 50 trabajadores
+                </option>
+                <option value="large_60">
+                  60 estándares · más de 50 o riesgo IV-V
+                </option>
               </select>
               <span className="field-hint">
                 La selección orienta el diseño; la autoevaluación 0312 conserva
@@ -823,7 +852,9 @@ export function SstDesignPage() {
                     />
                     <div>
                       <strong>{pkg.name}</strong>
-                      <span className="table-secondary">{pkg.triggeredWhen}</span>
+                      <span className="table-secondary">
+                        {pkg.triggeredWhen}
+                      </span>
                       <small>
                         {pkg.norm}
                         {linked.length > 0
@@ -926,7 +957,10 @@ export function SstDesignPage() {
                       ...draft,
                       direction: {
                         ...draft.direction,
-                        budget_cop: Math.max(0, Number(event.target.value) || 0),
+                        budget_cop: Math.max(
+                          0,
+                          Number(event.target.value) || 0,
+                        ),
                       },
                     }))
                   }
@@ -995,158 +1029,209 @@ export function SstDesignPage() {
                   Aún no hay objetivos. Agrega al menos uno medible.
                 </p>
               ) : (
-                <div className="eco-edit-list">
-                  {currentDesign.direction.objectives.map((objective, index) => (
-                    <article key={objective.id} className="eco-edit-item">
-                      <div className="eco-edit-item__head">
-                        <strong>Objetivo {index + 1}</strong>
-                        {!readOnly && (
-                          <button
-                            type="button"
-                            className="button button--ghost button--small"
-                            aria-label={`Eliminar objetivo ${index + 1}`}
-                            onClick={() =>
-                              mutate((draft) => ({
-                                ...draft,
-                                direction: {
-                                  ...draft.direction,
-                                  objectives: draft.direction.objectives.filter(
-                                    (item) => item.id !== objective.id,
-                                  ),
-                                },
-                              }))
-                            }
-                          >
-                            Eliminar
-                          </button>
-                        )}
-                      </div>
-                      <div className="eco-form-grid">
-                        <label className="field eco-field--wide">
-                          <span>Objetivo *</span>
-                          <input
-                            className="input"
-                            disabled={readOnly}
-                            value={objective.title}
-                            placeholder="Ej.: Reducir la accidentalidad laboral"
-                            onChange={(event) =>
-                              mutate((draft) => ({
-                                ...draft,
-                                direction: {
-                                  ...draft.direction,
-                                  objectives: draft.direction.objectives.map(
-                                    (item): SstEcosystemObjective =>
-                                      item.id === objective.id
-                                        ? { ...item, title: event.target.value }
-                                        : item,
-                                  ),
-                                },
-                              }))
-                            }
-                          />
-                        </label>
-                        <label className="field">
-                          <span>Indicador</span>
-                          <input
-                            className="input"
-                            disabled={readOnly}
-                            value={objective.indicator}
-                            onChange={(event) =>
-                              mutate((draft) => ({
-                                ...draft,
-                                direction: {
-                                  ...draft.direction,
-                                  objectives: draft.direction.objectives.map(
-                                    (item): SstEcosystemObjective =>
-                                      item.id === objective.id
-                                        ? {
-                                            ...item,
-                                            indicator: event.target.value,
-                                          }
-                                        : item,
-                                  ),
-                                },
-                              }))
-                            }
-                          />
-                        </label>
-                        <label className="field">
-                          <span>Meta</span>
-                          <input
-                            className="input"
-                            disabled={readOnly}
-                            value={objective.target}
-                            onChange={(event) =>
-                              mutate((draft) => ({
-                                ...draft,
-                                direction: {
-                                  ...draft.direction,
-                                  objectives: draft.direction.objectives.map(
-                                    (item): SstEcosystemObjective =>
-                                      item.id === objective.id
-                                        ? { ...item, target: event.target.value }
-                                        : item,
-                                  ),
-                                },
-                              }))
-                            }
-                          />
-                        </label>
-                        <label className="field">
-                          <span>Responsable</span>
-                          <input
-                            className="input"
-                            disabled={readOnly}
-                            value={objective.responsible}
-                            onChange={(event) =>
-                              mutate((draft) => ({
-                                ...draft,
-                                direction: {
-                                  ...draft.direction,
-                                  objectives: draft.direction.objectives.map(
-                                    (item): SstEcosystemObjective =>
-                                      item.id === objective.id
-                                        ? {
-                                            ...item,
-                                            responsible: event.target.value,
-                                          }
-                                        : item,
-                                  ),
-                                },
-                              }))
-                            }
-                          />
-                        </label>
-                        <label className="field">
-                          <span>Fecha</span>
-                          <input
-                            className="input"
-                            type="date"
-                            disabled={readOnly}
-                            value={objective.due_date}
-                            onChange={(event) =>
-                              mutate((draft) => ({
-                                ...draft,
-                                direction: {
-                                  ...draft.direction,
-                                  objectives: draft.direction.objectives.map(
-                                    (item): SstEcosystemObjective =>
-                                      item.id === objective.id
-                                        ? {
-                                            ...item,
-                                            due_date: event.target.value,
-                                          }
-                                        : item,
-                                  ),
-                                },
-                              }))
-                            }
-                          />
-                        </label>
-                      </div>
-                    </article>
-                  ))}
-                </div>
+                <RecordViews
+                  title={`Objetivos ${year}`}
+                  grid="eco-edit-list"
+                  columns={[
+                    'Registro',
+                    'Objetivo',
+                    'Indicador',
+                    'Meta',
+                    'Responsable',
+                    'Fecha',
+                  ]}
+                >
+                  {(matrix) =>
+                    currentDesign.direction.objectives.map(
+                      (objective, index) => {
+                        const cellRegistro = (
+                          <div className="eco-edit-item__head">
+                            <strong>Objetivo {index + 1}</strong>
+                            {!readOnly && (
+                              <button
+                                type="button"
+                                className="button button--ghost button--small"
+                                aria-label={`Eliminar objetivo ${index + 1}`}
+                                onClick={() =>
+                                  mutate((draft) => ({
+                                    ...draft,
+                                    direction: {
+                                      ...draft.direction,
+                                      objectives:
+                                        draft.direction.objectives.filter(
+                                          (item) => item.id !== objective.id,
+                                        ),
+                                    },
+                                  }))
+                                }
+                              >
+                                Eliminar
+                              </button>
+                            )}
+                          </div>
+                        );
+                        const cellObjetivo = (
+                          <label className="field eco-field--wide">
+                            <span>Objetivo *</span>
+                            <input
+                              className="input"
+                              disabled={readOnly}
+                              value={objective.title}
+                              placeholder="Ej.: Reducir la accidentalidad laboral"
+                              onChange={(event) =>
+                                mutate((draft) => ({
+                                  ...draft,
+                                  direction: {
+                                    ...draft.direction,
+                                    objectives: draft.direction.objectives.map(
+                                      (item): SstEcosystemObjective =>
+                                        item.id === objective.id
+                                          ? {
+                                              ...item,
+                                              title: event.target.value,
+                                            }
+                                          : item,
+                                    ),
+                                  },
+                                }))
+                              }
+                            />
+                          </label>
+                        );
+                        const cellIndicador = (
+                          <label className="field">
+                            <span>Indicador</span>
+                            <input
+                              className="input"
+                              disabled={readOnly}
+                              value={objective.indicator}
+                              onChange={(event) =>
+                                mutate((draft) => ({
+                                  ...draft,
+                                  direction: {
+                                    ...draft.direction,
+                                    objectives: draft.direction.objectives.map(
+                                      (item): SstEcosystemObjective =>
+                                        item.id === objective.id
+                                          ? {
+                                              ...item,
+                                              indicator: event.target.value,
+                                            }
+                                          : item,
+                                    ),
+                                  },
+                                }))
+                              }
+                            />
+                          </label>
+                        );
+                        const cellMeta = (
+                          <label className="field">
+                            <span>Meta</span>
+                            <input
+                              className="input"
+                              disabled={readOnly}
+                              value={objective.target}
+                              onChange={(event) =>
+                                mutate((draft) => ({
+                                  ...draft,
+                                  direction: {
+                                    ...draft.direction,
+                                    objectives: draft.direction.objectives.map(
+                                      (item): SstEcosystemObjective =>
+                                        item.id === objective.id
+                                          ? {
+                                              ...item,
+                                              target: event.target.value,
+                                            }
+                                          : item,
+                                    ),
+                                  },
+                                }))
+                              }
+                            />
+                          </label>
+                        );
+                        const cellResponsable = (
+                          <label className="field">
+                            <span>Responsable</span>
+                            <input
+                              className="input"
+                              disabled={readOnly}
+                              value={objective.responsible}
+                              onChange={(event) =>
+                                mutate((draft) => ({
+                                  ...draft,
+                                  direction: {
+                                    ...draft.direction,
+                                    objectives: draft.direction.objectives.map(
+                                      (item): SstEcosystemObjective =>
+                                        item.id === objective.id
+                                          ? {
+                                              ...item,
+                                              responsible: event.target.value,
+                                            }
+                                          : item,
+                                    ),
+                                  },
+                                }))
+                              }
+                            />
+                          </label>
+                        );
+                        const cellFecha = (
+                          <label className="field">
+                            <span>Fecha</span>
+                            <input
+                              className="input"
+                              type="date"
+                              disabled={readOnly}
+                              value={objective.due_date}
+                              onChange={(event) =>
+                                mutate((draft) => ({
+                                  ...draft,
+                                  direction: {
+                                    ...draft.direction,
+                                    objectives: draft.direction.objectives.map(
+                                      (item): SstEcosystemObjective =>
+                                        item.id === objective.id
+                                          ? {
+                                              ...item,
+                                              due_date: event.target.value,
+                                            }
+                                          : item,
+                                    ),
+                                  },
+                                }))
+                              }
+                            />
+                          </label>
+                        );
+                        return matrix ? (
+                          <tr key={objective.id}>
+                            <td>{cellRegistro}</td>
+                            <td>{cellObjetivo}</td>
+                            <td>{cellIndicador}</td>
+                            <td>{cellMeta}</td>
+                            <td>{cellResponsable}</td>
+                            <td>{cellFecha}</td>
+                          </tr>
+                        ) : (
+                          <article key={objective.id} className="eco-edit-item">
+                            {cellRegistro}
+                            <div className="eco-form-grid">
+                              {cellObjetivo}
+                              {cellIndicador}
+                              {cellMeta}
+                              {cellResponsable}
+                              {cellFecha}
+                            </div>
+                          </article>
+                        );
+                      },
+                    )
+                  }
+                </RecordViews>
               )}
             </div>
           </section>
@@ -1289,7 +1374,16 @@ export function SstDesignPage() {
                         draft.plan.length === 0 ||
                         draft.plan.every((item) => !item.activity.trim())
                           ? templatePlan(year)
-                          : [...draft.plan, ...templatePlan(year).filter((suggestion) => !draft.plan.some((item) => item.activity === suggestion.activity))],
+                          : [
+                              ...draft.plan,
+                              ...templatePlan(year).filter(
+                                (suggestion) =>
+                                  !draft.plan.some(
+                                    (item) =>
+                                      item.activity === suggestion.activity,
+                                  ),
+                              ),
+                            ],
                     }))
                   }
                 >
@@ -1307,77 +1401,89 @@ export function SstDesignPage() {
               {planExecuted} ejecutada(s)
             </span>
             <span className="table-secondary">
-              Las actividades marcadas como ejecutadas suman al cumplimiento
-              del plan.
+              Las actividades marcadas como ejecutadas suman al cumplimiento del
+              plan.
             </span>
           </div>
 
-          <div className="eco-edit-list">
-            {currentDesign.plan.map((item, index) => (
-              <article key={item.id} className="eco-edit-item">
-                <div className="eco-edit-item__head">
-                  <div>
-                    <strong>Actividad {index + 1}</strong>
-                    {item.standards.length > 0 && (
-                      <span className="table-secondary">
-                        {' '}
-                        · {item.standards.join(', ')}
-                      </span>
-                    )}
+          <RecordViews
+            title={`Plan de trabajo ${year}`}
+            grid="eco-edit-list"
+            columns={[
+              'Actividad y estado',
+              'Actividad',
+              'Estándares',
+              'Responsable',
+              'Meta / recurso',
+              'Meses programados',
+            ]}
+          >
+            {(matrix) =>
+              currentDesign.plan.map((item, index) => {
+                const cellActividadyestado = (
+                  <div className="eco-edit-item__head">
+                    <div>
+                      <strong>Actividad {index + 1}</strong>
+                      {item.standards.length > 0 && (
+                        <span className="table-secondary">
+                          {' '}
+                          · {item.standards.join(', ')}
+                        </span>
+                      )}
+                    </div>
+                    <div className="row-actions">
+                      <label className="eco-inline-field">
+                        <span>Estado</span>
+                        <select
+                          className="input input--compact"
+                          disabled={readOnly}
+                          aria-label={`Estado de la actividad ${index + 1}`}
+                          value={item.status}
+                          onChange={(event) => {
+                            const status = event.target.value as
+                              'planned' | 'executed';
+                            mutate((draft) => ({
+                              ...draft,
+                              plan: draft.plan.map((planItem) =>
+                                planItem.id === item.id
+                                  ? {
+                                      ...planItem,
+                                      status,
+                                      progress:
+                                        status === 'executed'
+                                          ? 100
+                                          : Math.min(planItem.progress, 99),
+                                    }
+                                  : planItem,
+                              ),
+                            }));
+                          }}
+                        >
+                          <option value="planned">Programada</option>
+                          <option value="executed">Ejecutada</option>
+                        </select>
+                      </label>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          aria-label={`Eliminar actividad ${index + 1}`}
+                          onClick={() =>
+                            mutate((draft) => ({
+                              ...draft,
+                              plan: draft.plan.filter(
+                                (planItem) => planItem.id !== item.id,
+                              ),
+                            }))
+                          }
+                        >
+                          Eliminar
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="row-actions">
-                    <label className="eco-inline-field">
-                      <span>Estado</span>
-                      <select
-                        className="input input--compact"
-                        disabled={readOnly}
-                        aria-label={`Estado de la actividad ${index + 1}`}
-                        value={item.status}
-                        onChange={(event) => {
-                          const status = event.target.value as
-                            | 'planned'
-                            | 'executed';
-                          mutate((draft) => ({
-                            ...draft,
-                            plan: draft.plan.map((planItem) =>
-                              planItem.id === item.id
-                                ? {
-                                    ...planItem,
-                                    status,
-                                    progress:
-                                      status === 'executed'
-                                        ? 100
-                                        : Math.min(planItem.progress, 99),
-                                  }
-                                : planItem,
-                            ),
-                          }));
-                        }}
-                      >
-                        <option value="planned">Programada</option>
-                        <option value="executed">Ejecutada</option>
-                      </select>
-                    </label>
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        className="button button--ghost button--small"
-                        aria-label={`Eliminar actividad ${index + 1}`}
-                        onClick={() =>
-                          mutate((draft) => ({
-                            ...draft,
-                            plan: draft.plan.filter(
-                              (planItem) => planItem.id !== item.id,
-                            ),
-                          }))
-                        }
-                      >
-                        Eliminar
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div className="eco-form-grid">
+                );
+                const cellActividad = (
                   <label className="field eco-field--wide">
                     <span>Actividad *</span>
                     <input
@@ -1388,15 +1494,18 @@ export function SstDesignPage() {
                       onChange={(event) =>
                         mutate((draft) => ({
                           ...draft,
-                          plan: draft.plan.map((planItem): SstEcosystemPlanItem =>
-                            planItem.id === item.id
-                              ? { ...planItem, activity: event.target.value }
-                              : planItem,
+                          plan: draft.plan.map(
+                            (planItem): SstEcosystemPlanItem =>
+                              planItem.id === item.id
+                                ? { ...planItem, activity: event.target.value }
+                                : planItem,
                           ),
                         }))
                       }
                     />
                   </label>
+                );
+                const cellEstandares = (
                   <StandardsInput
                     value={item.standards}
                     label={`Estándares de la actividad ${index + 1}`}
@@ -1404,14 +1513,17 @@ export function SstDesignPage() {
                     onChange={(standards) =>
                       mutate((draft) => ({
                         ...draft,
-                        plan: draft.plan.map((planItem): SstEcosystemPlanItem =>
-                          planItem.id === item.id
-                            ? { ...planItem, standards }
-                            : planItem,
+                        plan: draft.plan.map(
+                          (planItem): SstEcosystemPlanItem =>
+                            planItem.id === item.id
+                              ? { ...planItem, standards }
+                              : planItem,
                         ),
                       }))
                     }
                   />
+                );
+                const cellResponsable = (
                   <label className="field">
                     <span>Responsable</span>
                     <input
@@ -1421,15 +1533,21 @@ export function SstDesignPage() {
                       onChange={(event) =>
                         mutate((draft) => ({
                           ...draft,
-                          plan: draft.plan.map((planItem): SstEcosystemPlanItem =>
-                            planItem.id === item.id
-                              ? { ...planItem, responsible: event.target.value }
-                              : planItem,
+                          plan: draft.plan.map(
+                            (planItem): SstEcosystemPlanItem =>
+                              planItem.id === item.id
+                                ? {
+                                    ...planItem,
+                                    responsible: event.target.value,
+                                  }
+                                : planItem,
                           ),
                         }))
                       }
                     />
                   </label>
+                );
+                const cellMetarecurso = (
                   <label className="field">
                     <span>Meta / recurso</span>
                     <input
@@ -1439,15 +1557,18 @@ export function SstDesignPage() {
                       onChange={(event) =>
                         mutate((draft) => ({
                           ...draft,
-                          plan: draft.plan.map((planItem): SstEcosystemPlanItem =>
-                            planItem.id === item.id
-                              ? { ...planItem, resource: event.target.value }
-                              : planItem,
+                          plan: draft.plan.map(
+                            (planItem): SstEcosystemPlanItem =>
+                              planItem.id === item.id
+                                ? { ...planItem, resource: event.target.value }
+                                : planItem,
                           ),
                         }))
                       }
                     />
                   </label>
+                );
+                const cellMesesprogramados = (
                   <div className="eco-field--wide">
                     <MonthsPicker
                       label="Meses programados"
@@ -1456,19 +1577,41 @@ export function SstDesignPage() {
                       onChange={(months) =>
                         mutate((draft) => ({
                           ...draft,
-                          plan: draft.plan.map((planItem): SstEcosystemPlanItem =>
-                            planItem.id === item.id
-                              ? { ...planItem, months }
-                              : planItem,
+                          plan: draft.plan.map(
+                            (planItem): SstEcosystemPlanItem =>
+                              planItem.id === item.id
+                                ? { ...planItem, months }
+                                : planItem,
                           ),
                         }))
                       }
                     />
                   </div>
-                </div>
-              </article>
-            ))}
-          </div>
+                );
+                return matrix ? (
+                  <tr key={item.id}>
+                    <td>{cellActividadyestado}</td>
+                    <td>{cellActividad}</td>
+                    <td>{cellEstandares}</td>
+                    <td>{cellResponsable}</td>
+                    <td>{cellMetarecurso}</td>
+                    <td>{cellMesesprogramados}</td>
+                  </tr>
+                ) : (
+                  <article key={item.id} className="eco-edit-item">
+                    {cellActividadyestado}
+                    <div className="eco-form-grid">
+                      {cellActividad}
+                      {cellEstandares}
+                      {cellResponsable}
+                      {cellMetarecurso}
+                      {cellMesesprogramados}
+                    </div>
+                  </article>
+                );
+              })
+            }
+          </RecordViews>
         </section>
       )}
 
@@ -1522,7 +1665,15 @@ export function SstDesignPage() {
                         draft.training.length === 0 ||
                         draft.training.every((item) => !item.topic.trim())
                           ? templateTraining(year)
-                          : [...draft.training, ...templateTraining(year).filter((suggestion) => !draft.training.some((item) => item.topic === suggestion.topic))],
+                          : [
+                              ...draft.training,
+                              ...templateTraining(year).filter(
+                                (suggestion) =>
+                                  !draft.training.some(
+                                    (item) => item.topic === suggestion.topic,
+                                  ),
+                              ),
+                            ],
                     }))
                   }
                 >
@@ -1541,65 +1692,77 @@ export function SstDesignPage() {
             </span>
           </div>
 
-          <div className="eco-edit-list">
-            {currentDesign.training.map((item, index) => (
-              <article key={item.id} className="eco-edit-item">
-                <div className="eco-edit-item__head">
-                  <div>
-                    <strong>Tema {index + 1}</strong>
-                    {item.standards.length > 0 && (
-                      <span className="table-secondary">
-                        {' '}
-                        · {item.standards.join(', ')}
-                      </span>
-                    )}
+          <RecordViews
+            title={`Plan de capacitación ${year}`}
+            grid="eco-edit-list"
+            columns={[
+              'Registro y estado',
+              'Tema',
+              'Población objetivo',
+              'Estándares',
+              'Facilitador',
+              'Meses programados',
+            ]}
+          >
+            {(matrix) =>
+              currentDesign.training.map((item, index) => {
+                const cellRegistroyestado = (
+                  <div className="eco-edit-item__head">
+                    <div>
+                      <strong>Tema {index + 1}</strong>
+                      {item.standards.length > 0 && (
+                        <span className="table-secondary">
+                          {' '}
+                          · {item.standards.join(', ')}
+                        </span>
+                      )}
+                    </div>
+                    <div className="row-actions">
+                      <label className="eco-inline-field">
+                        <span>Estado</span>
+                        <select
+                          className="input input--compact"
+                          disabled={readOnly}
+                          aria-label={`Estado del tema ${index + 1}`}
+                          value={item.status}
+                          onChange={(event) => {
+                            const status = event.target.value as
+                              'planned' | 'executed';
+                            mutate((draft) => ({
+                              ...draft,
+                              training: draft.training.map((trainingItem) =>
+                                trainingItem.id === item.id
+                                  ? { ...trainingItem, status }
+                                  : trainingItem,
+                              ),
+                            }));
+                          }}
+                        >
+                          <option value="planned">Programado</option>
+                          <option value="executed">Ejecutado</option>
+                        </select>
+                      </label>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          aria-label={`Eliminar tema ${index + 1}`}
+                          onClick={() =>
+                            mutate((draft) => ({
+                              ...draft,
+                              training: draft.training.filter(
+                                (trainingItem) => trainingItem.id !== item.id,
+                              ),
+                            }))
+                          }
+                        >
+                          Eliminar
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="row-actions">
-                    <label className="eco-inline-field">
-                      <span>Estado</span>
-                      <select
-                        className="input input--compact"
-                        disabled={readOnly}
-                        aria-label={`Estado del tema ${index + 1}`}
-                        value={item.status}
-                        onChange={(event) => {
-                          const status = event.target.value as
-                            | 'planned'
-                            | 'executed';
-                          mutate((draft) => ({
-                            ...draft,
-                            training: draft.training.map((trainingItem) =>
-                              trainingItem.id === item.id
-                                ? { ...trainingItem, status }
-                                : trainingItem,
-                            ),
-                          }));
-                        }}
-                      >
-                        <option value="planned">Programado</option>
-                        <option value="executed">Ejecutado</option>
-                      </select>
-                    </label>
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        className="button button--ghost button--small"
-                        aria-label={`Eliminar tema ${index + 1}`}
-                        onClick={() =>
-                          mutate((draft) => ({
-                            ...draft,
-                            training: draft.training.filter(
-                              (trainingItem) => trainingItem.id !== item.id,
-                            ),
-                          }))
-                        }
-                      >
-                        Eliminar
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div className="eco-form-grid">
+                );
+                const cellTema = (
                   <label className="field eco-field--wide">
                     <span>Tema *</span>
                     <input
@@ -1620,6 +1783,8 @@ export function SstDesignPage() {
                       }
                     />
                   </label>
+                );
+                const cellPoblacionobjetivo = (
                   <label className="field">
                     <span>Población objetivo</span>
                     <input
@@ -1643,6 +1808,8 @@ export function SstDesignPage() {
                       }
                     />
                   </label>
+                );
+                const cellEstandares = (
                   <StandardsInput
                     value={item.standards}
                     label={`Estándares del tema ${index + 1}`}
@@ -1659,6 +1826,8 @@ export function SstDesignPage() {
                       }))
                     }
                   />
+                );
+                const cellFacilitador = (
                   <label className="field">
                     <span>Facilitador</span>
                     <input
@@ -1682,6 +1851,8 @@ export function SstDesignPage() {
                       }
                     />
                   </label>
+                );
+                const cellMesesprogramados = (
                   <div className="eco-field--wide">
                     <MonthsPicker
                       label="Meses programados"
@@ -1700,10 +1871,31 @@ export function SstDesignPage() {
                       }
                     />
                   </div>
-                </div>
-              </article>
-            ))}
-          </div>
+                );
+                return matrix ? (
+                  <tr key={item.id}>
+                    <td>{cellRegistroyestado}</td>
+                    <td>{cellTema}</td>
+                    <td>{cellPoblacionobjetivo}</td>
+                    <td>{cellEstandares}</td>
+                    <td>{cellFacilitador}</td>
+                    <td>{cellMesesprogramados}</td>
+                  </tr>
+                ) : (
+                  <article key={item.id} className="eco-edit-item">
+                    {cellRegistroyestado}
+                    <div className="eco-form-grid">
+                      {cellTema}
+                      {cellPoblacionobjetivo}
+                      {cellEstandares}
+                      {cellFacilitador}
+                      {cellMesesprogramados}
+                    </div>
+                  </article>
+                );
+              })
+            }
+          </RecordViews>
         </section>
       )}
 
@@ -1820,7 +2012,10 @@ export function SstDesignPage() {
               <p>
                 {currentDesign.plan.length} actividad(es) · {planExecuted}{' '}
                 ejecutada(s) ·{' '}
-                {currentDesign.plan.filter((item) => item.months.length > 0).length}{' '}
+                {
+                  currentDesign.plan.filter((item) => item.months.length > 0)
+                    .length
+                }{' '}
                 con cronograma.
               </p>
               <button
@@ -1835,14 +2030,19 @@ export function SstDesignPage() {
             <article className="eco-review-card">
               <div className="eco-review-card__head">
                 <h3>Plan de capacitación</h3>
-                <StepCheck complete={completion.capacitacion} label="Capacitación" />
+                <StepCheck
+                  complete={completion.capacitacion}
+                  label="Capacitación"
+                />
               </div>
               <p>
                 {currentDesign.training.length} tema(s) · {trainingExecuted}{' '}
                 ejecutado(s) ·{' '}
-                {new Set(
-                  currentDesign.training.flatMap((item) => item.standards),
-                ).size}{' '}
+                {
+                  new Set(
+                    currentDesign.training.flatMap((item) => item.standards),
+                  ).size
+                }{' '}
                 estándar(es) conectados.
               </p>
               <button
@@ -1885,16 +2085,41 @@ export function SstDesignPage() {
                 </p>
               </div>
             </div>
-            <div className="eco-flow-grid">
-              {SST_ECOSYSTEM_CONNECTION_FLOWS.map((flow) => (
-                <article key={flow.id} className="eco-flow-card">
-                  <strong>{flow.name}</strong>
-                  <span className="table-secondary">{flow.trigger}</span>
-                  <p className="eco-flow-chain">{flow.chainText}</p>
-                  <p className="table-secondary">{flow.logic}</p>
-                </article>
-              ))}
-            </div>
+            <RecordViews
+              title="Conexiones del ciclo"
+              grid="eco-flow-grid"
+              columns={['Flujo', 'Origen', 'Conexión', 'Detalle']}
+            >
+              {(matrix) =>
+                SST_ECOSYSTEM_CONNECTION_FLOWS.map((flow) => {
+                  const cellFlujo = <strong>{flow.name}</strong>;
+                  const cellOrigen = (
+                    <span className="table-secondary">{flow.trigger}</span>
+                  );
+                  const cellConexion = (
+                    <p className="eco-flow-chain">{flow.chainText}</p>
+                  );
+                  const cellDetalle = (
+                    <p className="table-secondary">{flow.logic}</p>
+                  );
+                  return matrix ? (
+                    <tr key={flow.id}>
+                      <td>{cellFlujo}</td>
+                      <td>{cellOrigen}</td>
+                      <td>{cellConexion}</td>
+                      <td>{cellDetalle}</td>
+                    </tr>
+                  ) : (
+                    <article key={flow.id} className="eco-flow-card">
+                      {cellFlujo}
+                      {cellOrigen}
+                      {cellConexion}
+                      {cellDetalle}
+                    </article>
+                  );
+                })
+              }
+            </RecordViews>
           </div>
 
           {!readOnly && (

@@ -1,3 +1,4 @@
+import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { formatDateOnly, formatDateTime } from '../../../lib/format';
@@ -136,6 +137,7 @@ export function TenantSstMeasurementsPage() {
       ? requestedYear
       : CURRENT_YEAR;
   const previousYear = year - 1;
+  const full = useMatrixFullscreen();
   const [annual, setAnnual] = useState(false);
   const monthKey = annual ? null : resolveIndicatorMonth(searchParams, year);
   const selectedMonthLabel = monthKey ? monthLabel(monthKey) : null;
@@ -464,12 +466,23 @@ export function TenantSstMeasurementsPage() {
         </div>
       )}
       {annual ? (
-        <div className="measure-year">
-          <h3>Matriz anual · {year}</h3>
+        <div className="panel measure-year" data-expanded={full.expanded}>
+          <div className="measure-tools">
+            <h3>Matriz anual · {year}</h3>
+            {full.button}
+          </div>
           {group === 'estructura' ? (
             <>
               <p>Evaluación anual sin historial mensual.</p>
-              <div className="measure-scroll" tabIndex={0}>
+              <div
+                className="measure-scroll"
+                style={
+                  full.expanded
+                    ? { maxHeight: 'calc(100dvh - 180px)' }
+                    : undefined
+                }
+                tabIndex={0}
+              >
                 <table aria-label="Estructura anual">
                   <thead>
                     <tr>
@@ -524,7 +537,15 @@ export function TenantSstMeasurementsPage() {
                 — Sin dato mensual. Los indicadores anuales solo aparecen en el
                 consolidado.
               </p>
-              <div className="measure-scroll" tabIndex={0}>
+              <div
+                className="measure-scroll"
+                style={
+                  full.expanded
+                    ? { maxHeight: 'calc(100dvh - 180px)' }
+                    : undefined
+                }
+                tabIndex={0}
+              >
                 <table aria-label={`Indicadores de ${year}`}>
                   <thead>
                     <tr>
