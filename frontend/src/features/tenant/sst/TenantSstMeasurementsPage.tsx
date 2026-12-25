@@ -354,10 +354,10 @@ export function TenantSstMeasurementsPage() {
   }
 
   const groups = [
-    ['resultado', 'Resultados 3.3'],
-    ['resultado-decreto', 'Otros resultados'],
-    ['proceso', 'Proceso'],
     ['estructura', 'Estructura'],
+    ['proceso', 'Proceso'],
+    ['resultado', 'Resultado'],
+    ['resultado-decreto', 'Otros'],
   ] as const;
   const requested = searchParams.get('grupo') ?? hash.slice(1);
   const group = groups.find(([key]) => key === requested)?.[0] ?? 'resultado';
