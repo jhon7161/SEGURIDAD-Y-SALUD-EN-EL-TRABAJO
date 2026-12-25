@@ -75,7 +75,7 @@ export function FullScreenView({
           className="button button--ghost button--small"
           onClick={onClose}
         >
-          Volver
+          <span aria-hidden="true">←</span> Volver
         </button>
       </header>
       <div className="full-screen-view__body">{children}</div>

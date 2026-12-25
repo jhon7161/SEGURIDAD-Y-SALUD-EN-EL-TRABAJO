@@ -406,7 +406,7 @@ export function TenantEmployeesPage() {
           </div>
         ) : (
           <div ref={tableRef} className="table-wrap employees-table-scroll" tabIndex={0} role="region" aria-label="Listado de colaboradores, desplazamiento horizontal disponible">
-            <table className="data-table data-table--employees">
+            <table className="data-table data-table--employees record-list">
               <caption className="sr-only">Colaboradores de la empresa</caption>
               <thead>
                 <tr>
@@ -426,7 +426,7 @@ export function TenantEmployeesPage() {
                   }`.trim();
                   return (
                     <tr key={employee.id}>
-                      <td>
+                      <td data-label="Colaborador">
                         <div className="employee-identity">
                           <span className="employee-initials" aria-hidden="true">{employee.first_name[0]}{employee.last_name?.[0]}</span>
                           <div>
@@ -442,8 +442,8 @@ export function TenantEmployeesPage() {
                           <span>{employee.phone ?? 'Sin teléfono'}</span>
                         </details>
                       </td>
-                      <td>{employee.site_name}</td>
-                      <td>
+                      <td data-label="Sede">{employee.site_name}</td>
+                      <td data-label="Perfil y pendientes">
                         {employee.job_profile_name ? (
                           <>
                             <div className="table-primary">
@@ -471,7 +471,7 @@ export function TenantEmployeesPage() {
                           )}
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Estado y cuenta">
                         <span
                           className={badgeClass(employee.employment_status)}
                         >
@@ -506,7 +506,7 @@ export function TenantEmployeesPage() {
                           )}
                         </div>
                       </td>
-                      <td className="table-actions">
+                      <td data-label="Acciones" className="table-actions">
                         <div className="row-actions">
                           <button
                             type="button"

@@ -118,6 +118,8 @@ export function TenantRisksPage({
     areaId: '',
     positionId: '',
   });
+  const [expandedFilters, setExpandedFilters] = useState(false);
+  const refinements = [filters.factor, filters.level, filters.areaId, filters.positionId].filter(Boolean).length;
   const queryArgs = useMemo(
     () => ({
       search: filters.search.trim() || undefined,
@@ -307,7 +309,7 @@ export function TenantRisksPage({
           </div>
         </div>
       ) : (
-        <div className="panel-header">
+        <div className="panel-header risk-heading">
           <div>
             <span className="module-chip">SST · GTC 45</span>
             <h2>Matriz de identificación de peligros y valoración de riesgos</h2>
@@ -321,13 +323,13 @@ export function TenantRisksPage({
               to="/app/sst?seccion=ciclo"
               className="button button--ghost button--small"
             >
-              Volver al Ciclo SG-SST
+              Ciclo anual
             </Link>
             <Link
               to="/app/sst?seccion=estandares&estandar=4.1.2&tab=registro"
               className="button button--ghost button--small"
             >
-              Volver al estándar 4.1.2
+              Estándar 4.1.2
             </Link>
             {canManage && (
               <>
@@ -350,7 +352,7 @@ export function TenantRisksPage({
         </div>
       )}
 
-      <div className="form-section" style={{ padding: '16px 16px 0' }}>
+      <div className="form-section risk-filters">
         <div className="form-grid form-grid--three">
           <label className="field">
             <span>Fecha de valoración</span>
@@ -371,6 +373,31 @@ export function TenantRisksPage({
               }
             />
           </label>
+          <button type="button" className="button button--ghost" aria-expanded={expandedFilters}
+            onClick={() => setExpandedFilters(value => !value)}>
+            {expandedFilters ? 'Menos filtros' : 'Más filtros'}{refinements ? ' (' + refinements + ')' : ''}
+          </button>
+          <div className="field" style={{ justifyContent: 'flex-end' }}>
+            <span>&nbsp;</span>
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() => {
+                setPeriod('');
+                setFilters({
+                  search: '',
+                  factor: '',
+                  level: '',
+                  areaId: '',
+                  positionId: '',
+                });
+              }}
+            >
+              Limpiar filtros
+            </button>
+          </div>
+        </div>
+        {expandedFilters && <div className="form-grid risk-refinements">
           <label className="field">
             <span>Factor de riesgo</span>
             <select
@@ -442,47 +469,34 @@ export function TenantRisksPage({
               ))}
             </select>
           </label>
-          <div className="field" style={{ justifyContent: 'flex-end' }}>
-            <span>&nbsp;</span>
-            <button
-              type="button"
-              className="button button--ghost button--small"
-              onClick={() => {
-                setPeriod('');
-                setFilters({
-                  search: '',
-                  factor: '',
-                  level: '',
-                  areaId: '',
-                  positionId: '',
-                });
-              }}
-            >
-              Limpiar filtros
-            </button>
-          </div>
-        </div>
+        </div>}
       </div>
 
-      <div className="stats-grid" style={{ padding: '16px' }}>
-        <article className="stat-card stat-card--module">
+      <div className="stats-grid risk-levels" role="group" aria-label="Filtrar por nivel de riesgo">
+        <button className="stat-card stat-card--module" type="button" aria-pressed={!filters.level}
+          onClick={() => setFilters(prev => ({ ...prev, level: '' }))}>
           <span className="stat-label">Peligros valorados</span>
-          <strong className="stat-value">{assessments.length}</strong>
-        </article>
+          <strong className="stat-value">{isLoading || isError ? '—' : assessments.length}</strong>
+          <span className="stat-hint">{filters.level ? 'Quitar nivel' : 'Todos los niveles'}</span>
+        </button>
         {levels.map((level) => (
-          <article
+          <button
+            type="button"
+            aria-pressed={filters.level === level.level}
+            onClick={() => setFilters(prev => ({ ...prev, level: prev.level === level.level ? '' : level.level }))}
             key={level.level}
             className="stat-card"
-            style={{ borderColor: level.color }}
+            style={{ borderLeftColor: level.color }}
           >
             <span className="stat-label">{LEVEL_LABELS[level.level]}</span>
-            <strong className="stat-value" style={{ color: level.color }}>
-              {assessments.filter(row => row.risk_level === level.level).length}
+            <strong className="stat-value">
+              {isLoading || isError || (filters.level && filters.level !== level.level)
+                ? '—' : assessments.filter(row => row.risk_level === level.level).length}
             </strong>
             <span className="stat-hint">
               {level.min_score}–{level.max_score} puntos
             </span>
-          </article>
+          </button>
         ))}
       </div>
 
@@ -506,8 +520,8 @@ export function TenantRisksPage({
         </div>
       )}
 
-      <div className="table-wrap">
-        <table className="data-table data-table--wide">
+      <div className="table-wrap risk-register" role="region" aria-label="Peligros valorados y controles" tabIndex={0}>
+        <table className="data-table data-table--wide record-list">
           <thead>
             <tr>
               <th>Peligro</th>
@@ -527,12 +541,13 @@ export function TenantRisksPage({
                 </td>
               </tr>
             )}
-            {!isLoading && assessments.length === 0 && (
+            {!isError && !isLoading && assessments.length === 0 && (
               <tr>
                 <td colSpan={7}>
                   <span className="table-secondary">
-                    Aún no hay peligros valorados. Crea el primero para iniciar la
-                    matriz GTC 45.
+                    {period || Object.values(filters).some(Boolean)
+                      ? 'No hay peligros con los filtros seleccionados.'
+                      : 'Aún no hay peligros valorados.'}
                   </span>
                 </td>
               </tr>
@@ -543,14 +558,14 @@ export function TenantRisksPage({
               );
               return (
                 <tr key={assessment.id}>
-                  <td>
+                  <td data-label="Peligro">
                     <div className="table-primary">{assessment.hazard_name}</div>
                     <div className="table-secondary">
                       {assessment.hazard_code} ·{' '}
                       {FACTOR_LABELS[assessment.factor]}
                     </div>
                   </td>
-                  <td>
+                  <td data-label="Área y cargo">
                     <div className="table-primary">
                       {assessment.area_name ?? 'Sin área'}
                     </div>
@@ -559,7 +574,7 @@ export function TenantRisksPage({
                       {assessment.site_name ? ` · ${assessment.site_name}` : ''}
                     </div>
                   </td>
-                  <td>
+                  <td data-label="Tarea y exposición">
                     <div className="table-primary">{assessment.task}</div>
                     <div className="table-secondary">
                       {assessment.process ? `${assessment.process} · ` : ''}
@@ -568,7 +583,7 @@ export function TenantRisksPage({
                       {assessment.workers_exposed === 1 ? '' : 's'}
                     </div>
                   </td>
-                  <td>
+                  <td data-label="Valoración">
                     <div className="table-primary">
                       {assessment.probability} × {assessment.consequence} ={' '}
                       {assessment.risk_score}
@@ -577,19 +592,18 @@ export function TenantRisksPage({
                       P × C · {assessment.evaluation_date}
                     </div>
                   </td>
-                  <td>
+                  <td data-label="Nivel">
                     <span
                       className="badge risk-badge"
                       style={{
                         borderColor: band?.color,
-                        color: band?.color,
                         background: `${band?.color ?? '#64748b'}1f`,
                       }}
                     >
                       {LEVEL_LABELS[assessment.risk_level]}
                     </span>
                   </td>
-                  <td>
+                  <td data-label="Controles">
                     <span className="table-secondary">
                       {controlsSummary(assessment)}
                     </span>
@@ -597,7 +611,7 @@ export function TenantRisksPage({
                       {ASSESSMENT_STATUS[assessment.status] ?? assessment.status}
                     </div>
                   </td>
-                  <td className="table-actions">
+                  <td data-label="Acciones" className="table-actions">
                     <div className="row-actions">
                       <button
                         type="button"
@@ -834,7 +848,6 @@ export function TenantRisksPage({
                   className="badge risk-badge"
                   style={{
                     borderColor: projectedLevel?.color,
-                    color: projectedLevel?.color,
                     background: `${projectedLevel?.color ?? '#64748b'}1f`,
                   }}
                 >

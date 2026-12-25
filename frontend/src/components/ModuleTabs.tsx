@@ -1,10 +1,16 @@
-import { Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
-import type { ReactNode } from 'react';
+import {
+  Navigate,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 export interface ModuleTabItem<T extends string = string> {
   id: T;
   label: string;
   hint?: string;
+  icon?: ReactNode;
 }
 
 export function ModuleTabs<T extends string>({
@@ -20,9 +26,26 @@ export function ModuleTabs<T extends string>({
   onChange: (id: T) => void;
   param?: string;
 }) {
+  const strip = useRef<HTMLElement>(null);
+  // Keep deep links visible in narrow layouts without moving the whole page.
+  useEffect(() => {
+    const nav = strip.current;
+    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !current || nav.scrollWidth <= nav.clientWidth) return;
+    const box = current.getBoundingClientRect();
+    const frame = nav.getBoundingClientRect();
+    if (box.right > frame.right || box.left < frame.left) {
+      nav.scrollLeft += box.left - frame.left - (frame.width - box.width) / 2;
+    }
+  }, [active, items.length]);
   if (items.length <= 1) return null;
   return (
-    <nav className="module-tabs" aria-label={label} data-param={param}>
+    <nav
+      ref={strip}
+      className="module-tabs"
+      aria-label={label}
+      data-param={param}
+    >
       {items.map((item) => (
         <button
           key={item.id}
@@ -31,8 +54,11 @@ export function ModuleTabs<T extends string>({
           aria-current={active === item.id ? 'page' : undefined}
           onClick={() => onChange(item.id)}
         >
-          <strong>{item.label}</strong>
-          {item.hint && <small>{item.hint}</small>}
+          {item.icon}
+          <span className="module-tab__copy">
+            <strong>{item.label}</strong>
+            {item.hint && <small>{item.hint}</small>}
+          </span>
         </button>
       ))}
     </nav>
@@ -46,9 +72,7 @@ export function useModuleTab<T extends string>(
 ): [T, (id: T) => void] {
   const [searchParams, setSearchParams] = useSearchParams();
   const raw = searchParams.get(param);
-  const active = items.some((item) => item.id === raw)
-    ? (raw as T)
-    : fallback;
+  const active = items.some((item) => item.id === raw) ? (raw as T) : fallback;
   function setActive(id: T) {
     const next = new URLSearchParams(searchParams);
     next.set(param, id);
@@ -105,10 +129,7 @@ export function LegacyParamRedirect({
   if (routeValue) params.set(queryParam ?? routeParam, routeValue);
   const query = params.toString();
   return (
-    <Navigate
-      to={`${to}${query ? `?${query}` : ''}${location.hash}`}
-      replace
-    />
+    <Navigate to={`${to}${query ? `?${query}` : ''}${location.hash}`} replace />
   );
 }
 
@@ -141,9 +162,6 @@ export function LegacyRedirect({
   const query = params.toString();
   const targetHash = location.hash || hash || '';
   return (
-    <Navigate
-      to={`${to}${query ? `?${query}` : ''}${targetHash}`}
-      replace
-    />
+    <Navigate to={`${to}${query ? `?${query}` : ''}${targetHash}`} replace />
   );
 }

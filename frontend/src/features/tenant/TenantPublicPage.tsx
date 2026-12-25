@@ -1,3 +1,4 @@
+import { SafetyScene } from '../../components/SafetyScene';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useGetPublicTenantPageQuery, useGetPublicVacanciesQuery, useApplyToVacancyMutation, useUploadResumeMutation } from '../api/tenantApi';
@@ -29,11 +30,11 @@ export function TenantPublicPage() {
   const [error, setError] = useState<string | null>(null);
 
   if (isLoading) {
-    return <main className="auth-shell"><div className="table-loading">Cargando empresa…</div></main>;
+    return <main className="app-shell public-company"><div className="table-loading">Cargando empresa…</div></main>;
   }
   if (isError || !data) {
     return (
-      <main className="auth-shell">
+      <main className="app-shell public-company">
         <div className="panel empty-state">
           <h1>Empresa no encontrada</h1>
           <p>No encontramos una página pública para <strong>{slug}</strong>.</p>
@@ -109,11 +110,12 @@ export function TenantPublicPage() {
   }
 
   return (
-    <main className="auth-shell">
-      <section className="auth-hero">
+    <main className="app-shell public-company">
+      <section className="company-overview">
+        <SafetyScene />
         <Brand />
-        <div className="auth-hero-copy">
-          <span className="eyebrow">Empresa</span>
+        <div className="public-about">
+          <span className="module-chip">Empresa</span>
           <h1>{data.display_name}</h1>
           {data.description && <p>{data.description}</p>}
           {data.city && <p className="auth-subtitle">{data.city}{data.department ? `, ${data.department}` : ''}</p>}
@@ -121,8 +123,8 @@ export function TenantPublicPage() {
         </div>
       </section>
 
-      <section className="auth-panel">
-        <div className="auth-card">
+      <section className="public-access">
+        <div className="panel">
           <span className="eyebrow">Acceso</span>
           <h2>Iniciar sesión</h2>
           <p className="auth-subtitle">Accede con tu cuenta de esta empresa.</p>
@@ -130,7 +132,7 @@ export function TenantPublicPage() {
         </div>
       </section>
 
-      <section className="panel" style={{ marginTop: '2rem' }}>
+      <section className="panel public-vacancies">
         <div className="panel-header"><h2>Vacantes disponibles</h2></div>
         {success && <p className="alert alert--success" role="status">{success}</p>}
         {error && <p className="alert alert--error" role="alert">{error}</p>}
@@ -142,7 +144,7 @@ export function TenantPublicPage() {
                 <tr key={v.slug}>
                   <td>{v.title}</td>
                   <td className="table-actions">
-                    <button className="button button--primary button--small" onClick={() => { setSelectedVacancy(v.slug); setApplyOpen(true); }}>
+                    <button className="button button--primary button--small" aria-label={`Postularse a ${v.title}`} onClick={() => { setSelectedVacancy(v.slug); setApplyOpen(true); }}>
                       Postularse
                     </button>
                   </td>

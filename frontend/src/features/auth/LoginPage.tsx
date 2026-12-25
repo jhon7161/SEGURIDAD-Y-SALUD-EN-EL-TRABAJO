@@ -108,8 +108,8 @@ export function LoginPage() {
 
         <div className="auth-hero-copy">
           <span className="eyebrow">Gestión humana · SG-SST · Nómina</span>
-          <h1>Tu equipo,<br />en un mismo <em>lugar.</em></h1>
-          <p>Organiza el trabajo de tu empresa, desde el ingreso de cada persona hasta el seguimiento de sus condiciones de seguridad y salud.</p>
+          <h1>Un lugar para<br /><em>cuidar a tu equipo.</em></h1>
+          <p>Gestiona la prevención, consulta evidencias y acompaña a las personas de tu empresa.</p>
         </div>
         <svg className="auth-landscape" viewBox="0 0 800 380" preserveAspectRatio="none" aria-hidden="true">
           <defs>
@@ -131,7 +131,7 @@ export function LoginPage() {
 
       <section className="auth-panel">
         <div className="auth-card">
-          <span className="eyebrow">Portal de acceso</span>
+          <span className="eyebrow">Acceso a OPTIMUS</span>
           <h2>Inicia sesión</h2>
           <p className="auth-subtitle">
             {addingAccount

@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useGetPublicVacanciesQuery } from '../api/tenantApi';
 
 export function TenantPublicVacanciesPage() {
@@ -9,8 +9,12 @@ export function TenantPublicVacanciesPage() {
   if (isError || !data) return <div className="panel empty-state"><h1>Vacantes no disponibles</h1></div>;
 
   return (
-    <section className="panel">
-      <h2>Vacantes disponibles</h2>
+    <main className="app-shell public-company">
+      <section className="panel public-vacancies">
+      <header className="panel-header">
+        <h1>Vacantes disponibles</h1>
+        <Link className="button button--primary" to={`/empresa/${slug}`}>Ir a postulaciones</Link>
+      </header>
       <div className="table-wrap">
         <table className="data-table">
           <thead><tr><th>Título</th><th>Cierre</th></tr></thead>
@@ -24,6 +28,7 @@ export function TenantPublicVacanciesPage() {
           </tbody>
         </table>
       </div>
-    </section>
+      </section>
+    </main>
   );
 }

@@ -1,3 +1,5 @@
+import { ProgressDial } from '../../../components/ProgressDial';
+import { SstDomainIcon } from './SstDomainIcon';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
@@ -52,10 +54,10 @@ function verifiedTone(status: SstEcosystemVerifiedStatus): string {
 
 function PhaseBars({ summary }: { summary: SstEcosystemSummary }) {
   return (
-    <div className="eco-kpi-grid">
+    <section className="eco-kpi-grid" aria-label="Indicadores de la vigencia">
       <article className="stat-card stat-card--module eco-kpi eco-kpi--primary">
         <span className="stat-label">Puntaje verificado con evidencia</span>
-        <strong className="stat-value">{summary.verifiedPct}%</strong>
+        <ProgressDial value={summary.verifiedPct} />
         <span className="stat-hint">
           {summary.verifiedRatingLabel} · {summary.verifiedCount} estándar(es)
           verificados con evidencia vigente o registro automático
@@ -63,12 +65,13 @@ function PhaseBars({ summary }: { summary: SstEcosystemSummary }) {
       </article>
       <article className="stat-card stat-card--module eco-kpi">
         <span className="stat-label">Puntaje declarado</span>
-        <strong className="stat-value">{summary.declaredPct}%</strong>
+        <ProgressDial value={summary.declaredPct} />
         <span className="stat-hint">
           {summary.declaredRatingLabel} · autoevaluación 0312 configurada
         </span>
       </article>
       <article className="stat-card stat-card--module eco-kpi">
+        <span className="kpi-symbol"><SstDomainIcon name="compliance" size={22} /></span>
         <span className="stat-label">Estándares verificados</span>
         <strong className="stat-value">
           {summary.verifiedCount}
@@ -81,6 +84,7 @@ function PhaseBars({ summary }: { summary: SstEcosystemSummary }) {
         </span>
       </article>
       <article className="stat-card stat-card--module eco-kpi">
+        <span className="kpi-symbol"><SstDomainIcon name="operations" size={22} /></span>
         <span className="stat-label">Evidencias del ciclo</span>
         <strong className="stat-value">{summary.evidenceValid}</strong>
         <span className="stat-hint">
@@ -90,6 +94,7 @@ function PhaseBars({ summary }: { summary: SstEcosystemSummary }) {
         </span>
       </article>
       <article className="stat-card stat-card--module eco-kpi">
+        <span className="kpi-symbol"><SstDomainIcon name="improvement" size={22} /></span>
         <span className="stat-label">Acciones abiertas</span>
         <strong className="stat-value">{summary.openActions}</strong>
         <span className="stat-hint">
@@ -99,14 +104,14 @@ function PhaseBars({ summary }: { summary: SstEcosystemSummary }) {
       </article>
       <article className="stat-card stat-card--module eco-kpi">
         <span className="stat-label">Plan de trabajo</span>
-        <strong className="stat-value">{summary.planCompliancePct}%</strong>
+        <ProgressDial value={summary.planCompliancePct} />
         <span className="stat-hint">
           {summary.planActivities} actividad(es) ·{' '}
           {summary.planThisMonth} programadas este mes · capacitación{' '}
           {summary.trainingCompliancePct}%
         </span>
       </article>
-    </div>
+    </section>
   );
 }
 
@@ -290,11 +295,10 @@ export function SstCyclePage() {
     <div className="eco-page">
       <header className="panel panel--module eco-hero">
         <div className="eco-hero__copy">
-          <span className="module-chip">SG-SST · Ciclo anual</span>
+          <span className="module-chip">Gestión de seguridad y salud</span>
           <h1>Ciclo SG-SST {year}</h1>
           <p>
-            Diseña el sistema del año, opera los estándares conectados a los
-            registros reales y verifica cada estándar con evidencia vigente.
+            Compara la autoevaluación con las evidencias y revisa qué falta para el cierre.
           </p>
           <div className="row-actions eco-hero__badges">
             <span className={`badge ${statusClass(cycle.status)}`}>
@@ -400,6 +404,20 @@ export function SstCyclePage() {
         </div>
       )}
 
+      <nav className="cycle-index" aria-label="Ir a una sección del ciclo">
+        {[
+          ['eco-phases-title', 'Avance PHVA'],
+          ['eco-design-title', 'Diseño y tareas'],
+          ['eco-attention-title', 'Por verificar (' + data.attention.length + ')'],
+          ['eco-closure-title', 'Cierre anual'],
+        ].map(([id, title]) => (
+          <button key={id} type="button" onClick={() => {
+            const heading = document.getElementById(id);
+            heading?.focus({ preventScroll: true });
+            heading?.scrollIntoView({ block: 'start' });
+          }}>{title} <span aria-hidden="true">↓</span></button>
+        ))}
+      </nav>
       <PhaseBars summary={summary} />
 
       <section
@@ -408,7 +426,7 @@ export function SstCyclePage() {
       >
         <div className="form-section-heading">
           <div>
-            <h2 id="eco-phases-title">Avance por ciclo PHVA</h2>
+            <h2 tabIndex={-1} id="eco-phases-title">Avance por ciclo PHVA</h2>
             <p>
               Cada fase reúne los estándares aplicables y solo los verificados
               con evidencia vigente o registro automático suman al puntaje
@@ -452,7 +470,7 @@ export function SstCyclePage() {
         >
           <div className="form-section-heading">
             <div>
-              <h2 id="eco-design-title">Diseño del SG-SST</h2>
+              <h2 tabIndex={-1} id="eco-design-title">Diseño del SG-SST</h2>
               <p>
                 El diseño define cómo funciona el sistema este año. Complétalo
                 y publícalo para habilitar el seguimiento y el cierre.
@@ -546,7 +564,7 @@ export function SstCyclePage() {
       >
         <div className="form-section-heading">
           <div>
-            <h2 id="eco-attention-title">Estándares por verificar</h2>
+            <h2 tabIndex={-1} id="eco-attention-title">Estándares por verificar</h2>
             <p>
               Un estándar está verificado cuando la autoevaluación lo declara
               cumple y existe evidencia vigente o un registro automático de la
@@ -560,6 +578,9 @@ export function SstCyclePage() {
             Ver todos en el mapa
           </Link>
         </div>
+        {data.attention.length > 12 && (
+          <p className="table-secondary">Se muestran 12 de {data.attention.length}. Consulta el resto en el mapa de estándares.</p>
+        )}
         <AttentionTable
           items={data.attention.slice(0, 12)}
           year={year}
@@ -573,7 +594,7 @@ export function SstCyclePage() {
       >
         <div className="form-section-heading">
           <div>
-            <h2 id="eco-closure-title">Cierre y continuidad</h2>
+            <h2 tabIndex={-1} id="eco-closure-title">Cierre y continuidad</h2>
             <p>
               Al cerrar el ciclo se conserva una foto de resultados, evidencias
               y brechas. Las brechas abiertas se trasladan como plan inicial del
