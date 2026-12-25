@@ -939,17 +939,35 @@
   body:has([data-expanded="true"] .matrix-expand) { overflow: hidden; }
   body .app-shell :is(.panel, .risk-matrix-live, .flex-matrix)[data-expanded="true"] {
     position: fixed;
-    inset: 0;
+    --matrix-gap: clamp(8px, 1.5vmin, 20px);
+    inset: max(var(--matrix-gap), env(safe-area-inset-top, 0px))
+      max(var(--matrix-gap), env(safe-area-inset-right, 0px))
+      max(var(--matrix-gap), env(safe-area-inset-bottom, 0px))
+      max(var(--matrix-gap), env(safe-area-inset-left, 0px));
     z-index: 800;
     margin: 0;
-    width: 100%;
-    height: 100dvh;
+    box-sizing: border-box;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
     max-height: none;
-    padding: 8px;
-    border-radius: 0;
+    padding: var(--matrix-gap);
+    border-radius: 16px;
+    box-shadow: 0 0 0 100vmax rgb(9 33 46 / 70%);
     background: var(--surface);
     overflow: auto;
     overscroll-behavior: contain;
+  }
+  body .app-shell [data-expanded="true"]:has(.matrix-expand) > * {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  body .app-shell [data-expanded="true"] :is(.grid-controls, .grid-controls > div, .row-actions, .flex-matrix__toolbar) {
+    flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
   }
   body .app-shell .flex-matrix[data-density][data-expanded="true"] {
     display: flex;
