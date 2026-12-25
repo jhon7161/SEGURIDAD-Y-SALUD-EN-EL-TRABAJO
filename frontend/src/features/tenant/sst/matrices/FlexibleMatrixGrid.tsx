@@ -437,6 +437,15 @@ export function FlexibleMatrixGrid({
     if (node) node.scrollBy({ left: direction * node.clientWidth * 0.75,
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
+  function jumpToColumn(index: number) {
+    const viewport = scrollRef.current;
+    const header = viewport?.querySelectorAll<HTMLElement>('th[data-column]')[index];
+    if (!viewport || !header) return;
+    const stickyWidth = viewport.querySelector('th')?.getBoundingClientRect().width ?? 0;
+    const start = header.getBoundingClientRect().left - viewport.getBoundingClientRect().left;
+    viewport.scrollBy({ left: start - stickyWidth - 2, behavior: 'instant' });
+    header.focus({ preventScroll: true });
+  }
   const stateRef = useRef({ columns, rows });
   const [uploadingRowId, setUploadingRowId] = useState<string | null>(null);
   const [attachmentErrors, setAttachmentErrors] = useState<
@@ -670,7 +679,7 @@ export function FlexibleMatrixGrid({
   return (
     <div className="flex-matrix" data-density={dense ? "compact" : "normal"}>
       <div className="flex-matrix__toolbar">
-        <div className="flex-matrix__toolbar-info">
+        <div className="flex-matrix__toolbar-info" role="status">
           <strong>{filteredRows.length}</strong>
           {hasFilters ? ` de ${rows.length}` : ''} filas ·{' '}
           <strong>{visibleColumns.length}</strong>
@@ -704,9 +713,7 @@ export function FlexibleMatrixGrid({
         <div className="row-actions">
           <button
             type="button"
-            className={`button button--ghost button--small${
-              filtersOpen ? ' button--primary' : ''
-            }`}
+            className={`button button--small ${filtersOpen ? 'button--primary' : 'button--ghost'}`}
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((current) => !current)}
           >
@@ -756,13 +763,21 @@ export function FlexibleMatrixGrid({
           Vista compacta
         </button>
         {(edges.left || edges.right) && <div>
-          <span>Recorrer columnas</span>
+          <select aria-label="Ir a una columna" value="" onChange={e => {
+            if (e.target.value !== '') jumpToColumn(Number(e.target.value));
+          }}>
+            <option disabled value="">Ir a columna…</option>
+            {visibleColumns.map((column, i) =>
+              <option value={i} key={column.key}>{i + 1} · {column.label}</option>
+            )}
+            <option value={visibleColumns.length}>{attachmentLabel}</option>
+          </select>
           <button type="button" disabled={!edges.left} aria-label="Columnas anteriores" onClick={() => move(-1)}>←</button>
           <button type="button" disabled={!edges.right} aria-label="Columnas siguientes" onClick={() => move(1)}>→</button>
         </div>}
       </div>
       <div className="flex-matrix__scroll" ref={scrollRef} role="region" aria-label="Datos de la matriz" tabIndex={0}>
-        <table className="flex-matrix__table">
+        <table className="flex-matrix__table" aria-label="Registros y evidencias">
           <thead>
             <tr>
               <th className="flex-matrix__index" scope="col">
@@ -772,6 +787,8 @@ export function FlexibleMatrixGrid({
                 <th
                   key={column.key}
                   scope="col"
+                  data-column={index}
+                  tabIndex={-1}
                   style={{ minWidth: column.width ?? 160 }}
                 >
                   <div className="flex-matrix__head">
@@ -827,7 +844,7 @@ export function FlexibleMatrixGrid({
                   </div>
                 </th>
               ))}
-              <th className="flex-matrix__attachment" scope="col">
+              <th className="flex-matrix__attachment" scope="col" data-column={visibleColumns.length} tabIndex={-1}>
                 {attachmentLabel}
               </th>
               {!readOnly && (

@@ -27,10 +27,18 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
+function normalizeQuery(text: string) {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
 export function TenantSstMatricesPage() {
   const context = useAppSelector((state) => state.auth.context);
   const canManage =
-    (context?.permissions.includes('sst.manage') ?? false) && !context?.read_only;
+    (context?.permissions.includes('sst.manage') ?? false) &&
+    !context?.read_only;
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const requestedSource = searchParams.get('source');
@@ -45,13 +53,29 @@ export function TenantSstMatricesPage() {
   const [dialogOpen, setDialogOpen] = useState(Boolean(initialSource));
   const [error, setError] = useState<string | null>(null);
 
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState('recent');
+  const [cards, setCards] = useState(true);
   const matrices = data?.items ?? [];
+  const needle = normalizeQuery(query.trim());
+  const visible = matrices
+    .filter((matrix) =>
+      normalizeQuery(
+        [matrix.name, matrix.source_label, matrix.description].join(' '),
+      ).includes(needle),
+    )
+    .sort((a, b) => {
+      if (sort === 'name')
+        return a.name.localeCompare(b.name, 'es', { numeric: true });
+      if (sort === 'rows') return Number(b.row_count) - Number(a.row_count);
+      return Date.parse(b.updated_at) - Date.parse(a.updated_at);
+    });
 
   async function removeMatrix(id: string, name: string) {
     if (
-      !await confirmAction(
+      !(await confirmAction(
         `¿Eliminar la matriz "${name}"? Esta acción conserva la auditoría pero la matriz dejará de estar disponible.`,
-      )
+      ))
     ) {
       return;
     }
@@ -64,7 +88,7 @@ export function TenantSstMatricesPage() {
   }
 
   return (
-    <section className="panel panel--module">
+    <section className="panel panel--module matrix-library">
       <div className="panel-header">
         <div>
           <span className="module-chip">SST · Matrices</span>
@@ -108,7 +132,7 @@ export function TenantSstMatricesPage() {
         </p>
       )}
 
-      {!isLoading && matrices.length === 0 && (
+      {!isLoading && !isError && matrices.length === 0 && (
         <div className="matrix-empty">
           <h3>Aún no hay matrices flexibles</h3>
           <p>
@@ -128,50 +152,136 @@ export function TenantSstMatricesPage() {
       )}
 
       {matrices.length > 0 && (
-        <div className="matrix-list">
-          {matrices.map((matrix) => (
-            <article key={matrix.id} className="matrix-list__card">
-              <div className="matrix-list__main">
-                <div className="matrix-list__title">
-                  <h3>{matrix.name}</h3>
-                  {matrix.source_label && (
-                    <span className="badge">{matrix.source_label}</span>
+        <>
+          <div className="library-controls">
+            <label className="library-search">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2"
+                fill="none"
+                aria-hidden="true"
+              >
+                <circle cx="10" cy="10" r="7" />
+                <path d="m15 15 6 6" />
+              </svg>
+              <input
+                type="search"
+                className="input"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Buscar matrices"
+                placeholder="Nombre, origen o descripción"
+              />
+            </label>
+            <select
+              className="input"
+              aria-label="Ordenar matrices"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              <option value="recent">Última actualización</option>
+              <option value="name">Nombre de A a Z</option>
+              <option value="rows">Más filas</option>
+            </select>
+            <div
+              className="view-switch"
+              role="group"
+              aria-label="Presentación de las matrices"
+            >
+              <button
+                type="button"
+                aria-pressed={cards}
+                onClick={() => setCards(true)}
+              >
+                Tarjetas
+              </button>
+              <button
+                type="button"
+                aria-pressed={!cards}
+                onClick={() => setCards(false)}
+              >
+                Lista
+              </button>
+            </div>
+            <span role="status">
+              {visible.length} de {matrices.length}
+            </span>
+          </div>
+          {!visible.length && (
+            <div className="matrix-empty">
+              <h3>Sin coincidencias</h3>
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() => setQuery('')}
+              >
+                Limpiar búsqueda
+              </button>
+            </div>
+          )}
+          <div className="matrix-list" data-view={cards ? 'cards' : 'list'}>
+            {visible.map((matrix) => (
+              <article key={matrix.id} className="matrix-list__card">
+                <div className="matrix-list__main">
+                  <div className="matrix-list__title">
+                    <span className="sheet-icon" aria-hidden="true">
+                      <svg
+                        width="21"
+                        height="21"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        fill="none"
+                      >
+                        <rect x="2" y="3" width="20" height="18" rx="3" />
+                        <path d="M2 9h20M2 15h20M9 9v12" />
+                      </svg>
+                    </span>
+                    <h3>{matrix.name}</h3>
+                    {matrix.source_label && (
+                      <span className="badge">{matrix.source_label}</span>
+                    )}
+                  </div>
+                  <p className="table-secondary">
+                    {matrix.description ?? 'Sin descripción.'}
+                  </p>
+                  <div className="matrix-list__meta">
+                    <span>
+                      <strong>{matrix.row_count}</strong> filas
+                    </span>
+                    <span>
+                      <strong>{matrix.column_count}</strong> columnas
+                    </span>
+                    <span>Actualizada {formatDate(matrix.updated_at)}</span>
+                  </div>
+                </div>
+                <div className="matrix-list__actions">
+                  <Link
+                    aria-label={`Abrir matriz ${matrix.name}`}
+                    to={`/app/sst/riesgos?seccion=matrices&matriz=${matrix.id}`}
+                    className="button button--primary button--small"
+                  >
+                    Abrir
+                  </Link>
+                  {canManage && (
+                    <button
+                      type="button"
+                      className="button button--ghost button--small"
+                      aria-label={`Eliminar matriz ${matrix.name}`}
+                      disabled={deleteState.isLoading}
+                      onClick={() => void removeMatrix(matrix.id, matrix.name)}
+                    >
+                      Eliminar
+                    </button>
                   )}
                 </div>
-                <p className="table-secondary">
-                  {matrix.description ?? 'Sin descripción.'}
-                </p>
-                <div className="matrix-list__meta">
-                  <span>
-                    <strong>{matrix.row_count}</strong> filas
-                  </span>
-                  <span>
-                    <strong>{matrix.column_count}</strong> columnas
-                  </span>
-                  <span>Actualizada {formatDate(matrix.updated_at)}</span>
-                </div>
-              </div>
-              <div className="matrix-list__actions">
-                <Link
-                  to={`/app/sst/riesgos?seccion=matrices&matriz=${matrix.id}`}
-                  className="button button--primary button--small"
-                >
-                  Abrir
-                </Link>
-                {canManage && (
-                  <button
-                    type="button"
-                    className="button button--ghost button--small"
-                    disabled={deleteState.isLoading}
-                    onClick={() => void removeMatrix(matrix.id, matrix.name)}
-                  >
-                    Eliminar
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+        </>
       )}
 
       <NewMatrixDialog

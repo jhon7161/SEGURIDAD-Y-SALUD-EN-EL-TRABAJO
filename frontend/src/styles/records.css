@@ -1,0 +1,936 @@
+/* Directories, registers and tabular reports */
+@media screen {
+  body .app-shell :is(.dashboard-views, .employees-views, .view-switch) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    background: #e1ebef;
+    width: fit-content;
+    max-width: 100%;
+    padding: 4px;
+    border: 0;
+    border-radius: 12px;
+  }
+  body .app-shell :is(.dashboard-views, .employees-views, .view-switch) button {
+    background: none;
+    min-height: 34px;
+    border: 0;
+    padding: 7px 14px;
+    font: inherit;
+    font-weight: 640;
+    font-size: 13px;
+    color: #385867;
+    border-radius: 9px;
+    cursor: pointer;
+  }
+  body
+    .app-shell
+    :is(.dashboard-views, .employees-views, .view-switch)
+    button[aria-pressed='true'] {
+    background: white;
+    box-shadow: 0 1px 5px #0c32401c;
+    color: var(--module);
+    font-weight: 750;
+  }
+  body
+    .app-shell
+    :is(.dashboard-views, .employees-views, .view-switch)
+    button:hover {
+    color: var(--module);
+    text-decoration: underline;
+  }
+  body .app-shell .table-wrap {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-color: #8baab0 #edf3f4;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: white;
+    box-shadow: 0 2px 4px #10333d05;
+  }
+  body .app-shell .panel > .table-wrap {
+    border-inline: 0;
+    border-radius: 0;
+  }
+  body .app-shell .data-table {
+    color: var(--text);
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+  body .app-shell .data-table:not(.shift-grid-table) thead th {
+    padding: 13px 15px;
+    font-size: 12px;
+    font-weight: 740;
+    line-height: 1.4;
+    letter-spacing: 0.015em;
+    text-transform: none;
+    background: #e0ebef;
+    color: #254856;
+    border-bottom: 1px solid #c5d9dd;
+  }
+  body .app-shell .data-table:not(.shift-grid-table) tbody td {
+    padding: 14px 15px;
+    border-color: #e1ebee;
+    vertical-align: middle;
+  }
+  body
+    .app-shell
+    .data-table:not(.shift-grid-table)
+    tbody
+    tr:nth-child(even)
+    > td:where(:not([style])) {
+    background-color: #f6f9fb;
+  }
+  body
+    .app-shell
+    .data-table:not(.shift-grid-table)
+    tbody
+    tr:is(:hover, :focus-within)
+    > td:where(:not([style])) {
+    background-color: color-mix(in srgb, var(--module-soft) 68%, white);
+  }
+  body .app-shell .data-table .table-primary {
+    font-size: 13.5px;
+    color: var(--night);
+    font-weight: 690;
+    line-height: 1.4;
+  }
+  body .app-shell .table-secondary {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  body .app-shell .data-table .table-secondary {
+    margin-top: 3px;
+  }
+  body .app-shell .data-table .table-actions .button {
+    font-size: 12px;
+    min-height: 32px;
+  }
+  body .app-shell .data-table .table-empty {
+    padding: 28px;
+    text-align: center;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  body .app-shell .employees-directory .panel-header {
+    background: white;
+    border-bottom: none;
+    gap: 14px;
+    padding: 18px;
+  }
+  body .app-shell .employees-controls {
+    gap: 10px;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  body .app-shell .employee-initials {
+    background: var(--th-soft);
+    color: var(--th);
+    border-radius: 12px;
+    min-width: 38px;
+    height: 38px;
+  }
+  body .app-shell .employee-name {
+    color: var(--night);
+    font-size: 14px;
+    font-weight: 720;
+  }
+  body .app-shell .employee-contact summary,
+  body .app-shell .employee-actions summary {
+    color: var(--module);
+    font-weight: 660;
+  }
+  body .app-shell .directory-pagination {
+    padding: 14px;
+    background: white;
+    gap: 10px;
+    flex-wrap: wrap;
+    border-color: var(--line);
+  }
+  body .app-shell .workspace--directory .employees-summary .stat-card {
+    padding: 13px 16px;
+  }
+  body .app-shell .workspace--directory .module-tabs-shell.colaboradores-page {
+    flex: none;
+    gap: 12px;
+  }
+  body .app-shell .workspace--directory .employees-table-scroll {
+    max-height: 65vh;
+    min-height: 100px;
+    flex: auto;
+  }
+  body .app-shell .risk-register {
+    max-height: 68vh;
+    overflow: auto;
+    isolation: isolate;
+  }
+  body .app-shell :is(.risk-register, .employees-table-scroll) thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  body .app-shell .risk-filters {
+    margin: 16px;
+    border: 0;
+    border-radius: 14px;
+    background: #f1f6f8;
+    box-shadow: none;
+    padding: 16px;
+  }
+  body .app-shell .risk-filters .form-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 193px), 1fr));
+    align-items: end;
+    gap: 12px;
+  }
+  body .app-shell .risk-filters .form-grid:first-child {
+    grid-template-columns: minmax(155px, 1fr) minmax(165px, 2fr) auto auto;
+  }
+  body
+    .app-shell
+    .risk-filters
+    .form-grid:first-child
+    .field:last-child
+    > span {
+    display: none;
+  }
+  body .app-shell .risk-filters .risk-refinements {
+    padding-top: 14px;
+  }
+  body .app-shell .risk-heading .row-actions {
+    justify-content: flex-start;
+  }
+  body .app-shell .risk-heading p {
+    max-width: 60ch;
+  }
+  @media (max-width: 1150px) {
+    body .app-shell .risk-filters .form-grid:first-child {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 720px) {
+    body
+      .app-shell
+      .risk-filters
+      .form-grid:first-child
+      .field:nth-child(-n + 2) {
+      grid-column: 1/-1;
+    }
+    body .app-shell .risk-filters .form-grid:first-child > :nth-child(n + 3) {
+      grid-column: auto;
+    }
+    body .app-shell .risk-filters .form-grid:first-child .button {
+      padding-inline: 6px;
+      font-size: 13px;
+    }
+    body .app-shell .risk-filters .risk-refinements {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    body .app-shell .risk-heading .row-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100%;
+    }
+  }
+  body .app-shell .risk-levels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 133px), 1fr));
+    padding: 0 16px 16px;
+    margin: 0;
+    gap: 10px;
+  }
+  body .app-shell .risk-levels button.stat-card {
+    display: grid;
+    align-content: start;
+    text-align: left;
+    font: inherit;
+    border: 1px solid var(--line);
+    border-left: 5px solid var(--brand);
+    background: white;
+    padding: 13px;
+    cursor: pointer;
+    gap: 4px;
+  }
+  body .app-shell .risk-levels button.stat-card:hover {
+    background: #edf8f6;
+  }
+  body .app-shell .risk-levels button.stat-card[aria-pressed='true'] {
+    background: #e4f8f1;
+    box-shadow: inset 0 0 0 2px var(--brand);
+  }
+  body .app-shell .risk-levels button.stat-card .stat-value {
+    color: var(--night);
+    font-size: 26px;
+  }
+  body .app-shell .badge.risk-badge {
+    color: var(--night);
+    border-left-width: 5px;
+  }
+  body .app-shell .risk-register .row-actions {
+    display: grid;
+    gap: 5px;
+  }
+  body .app-shell .risk-register .row-actions .button:first-child {
+    background: var(--brand-soft);
+    border-color: transparent;
+  }
+  body .app-shell .matrix-wizard__steps {
+    gap: 8px;
+  }
+  body .app-shell .matrix-wizard__step {
+    font-size: 12px;
+    letter-spacing: 0;
+    text-transform: none;
+    border-radius: 10px;
+    background: white;
+    padding: 8px 13px;
+  }
+  body .app-shell .matrix-wizard__step--active {
+    color: white;
+    background: var(--brand);
+  }
+  body .app-shell .matrix-source-card {
+    background: white;
+    border: 1px solid var(--line);
+    padding: 16px;
+    border-radius: 15px;
+    box-shadow: var(--elevation);
+  }
+  body
+    .app-shell
+    .matrix-source-card:is(
+      :hover,
+      :focus-visible,
+      .matrix-source-card--active
+    ) {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+  }
+  body .app-shell .matrix-source-card strong {
+    font-size: 15px;
+    color: var(--night);
+  }
+  body .app-shell .matrix-source-card--blank {
+    border-style: dashed;
+  }
+  body .app-shell .matrix-field-picker {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface-2);
+  }
+  body .app-shell .matrix-field-grid .checkbox-field {
+    background: white;
+    border-radius: 9px;
+  }
+  body .app-shell .emo-privacy-banner {
+    background: #e0eff9;
+    border-color: #bdd7eb;
+    color: #16466c;
+    border-radius: 14px;
+  }
+  body
+    .app-shell
+    :is(.emo-person-result, .emo-evidence-menu__panel, .emo-person-selected) {
+    border-radius: 12px;
+    border-color: var(--line);
+    background: white;
+  }
+  body .app-shell .emo-person-result:is(:hover, :focus) {
+    background: var(--brand-soft);
+  }
+  /* Matrix library */
+  .library-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: var(--gutter);
+  }
+  .library-controls .library-search {
+    position: relative;
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+  .library-search svg {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    left: 12px;
+    color: var(--muted);
+  }
+  body .app-shell .matrix-library .library-search .input {
+    width: 100%;
+    padding-left: 39px;
+  }
+  body .app-shell .library-controls select {
+    width: auto;
+  }
+  .library-controls [role='status'] {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  body .app-shell .matrix-list {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 var(--gutter) var(--gutter);
+  }
+  body .app-shell .matrix-list[data-view='cards'] {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr));
+  }
+  body .app-shell .matrix-list__card {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 17px;
+    background: white;
+    box-shadow: var(--elevation);
+    min-width: 0;
+  }
+  body .app-shell .matrix-list__card:is(:hover, :focus-within) {
+    border-color: #6ab6ab;
+  }
+  body .app-shell .matrix-list[data-view='cards'] .matrix-list__card {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    justify-content: space-between;
+    background: linear-gradient(150deg, #eef9f6, #fff 50%);
+  }
+  body .app-shell .matrix-list__main {
+    flex: 1;
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  body .app-shell .matrix-list__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  body .app-shell .matrix-list__title h3 {
+    font-size: 16px;
+    letter-spacing: -0.02em;
+    color: var(--night);
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    margin: 0;
+    flex: 1 1 120px;
+  }
+  body .app-shell .matrix-list__title .badge {
+    color: var(--brand-strong);
+    background: #dff4ed;
+    white-space: normal;
+  }
+  .sheet-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    background: var(--brand);
+    color: white;
+    border-radius: 11px;
+  }
+  body .app-shell .matrix-list__main p {
+    margin: 0;
+    white-space: normal;
+    overflow: visible;
+    max-width: 100%;
+    display: block;
+    -webkit-line-clamp: unset;
+  }
+  body .app-shell .matrix-list__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  body .app-shell .matrix-list__meta strong {
+    font-size: 14px;
+    color: var(--night);
+  }
+  body .app-shell .matrix-list__actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  body .app-shell .matrix-list[data-view='cards'] .matrix-list__actions {
+    padding-top: 13px;
+    border-top: 1px solid var(--line);
+  }
+  body .app-shell .matrix-list[data-view='cards'] .matrix-list__actions a {
+    flex: 1;
+  }
+  body .app-shell .matrix-list .matrix-list__actions button.button--ghost {
+    border: 1px solid transparent;
+    background: transparent;
+    color: #a22e3c;
+  }
+  body
+    .app-shell
+    .matrix-list
+    .matrix-list__actions
+    button.button--ghost:hover {
+    background: #ffeded;
+    border-color: #f0c5c5;
+  }
+  body .app-shell .matrix-editor__name {
+    color: var(--night);
+    font-weight: 760;
+    letter-spacing: -0.03em;
+    font-size: 22px;
+  }
+  body
+    .app-shell
+    .matrix-editor
+    :is(
+      .matrix-editor__identity,
+      .matrix-editor__actions,
+      .matrix-editor__grid
+    ) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  body .app-shell .matrix-editor__dirty {
+    padding: 4px 8px;
+    background: #fff0cf;
+    color: #874202;
+    border-radius: 7px;
+  }
+  /* Matrix workspace */
+  body .flex-matrix[data-density] {
+    max-width: 100%;
+    min-width: 0;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 6px 22px #0d263e09;
+  }
+  .flex-matrix[data-density] .flex-matrix__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    background: white;
+  }
+  .grid-controls,
+  .grid-controls div,
+  .grid-controls button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .grid-controls {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    background: #f5f9fc;
+    color: var(--muted);
+    padding: 8px 12px;
+    border-block: 1px solid var(--line);
+  }
+  .grid-controls button {
+    border-radius: 9px;
+    padding: 6px 10px;
+    min-height: 36px;
+    min-width: 38px;
+    justify-content: center;
+    font-weight: 650;
+    background: white;
+    border: 1px solid var(--line-strong);
+    color: var(--night);
+    cursor: pointer;
+  }
+  .grid-controls div button {
+    font-size: 18px;
+  }
+  .grid-controls button:is(:hover:not(:disabled), [aria-pressed='true']) {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+    color: var(--brand-strong);
+  }
+  .grid-controls button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  body .flex-matrix[data-density] .flex-matrix__scroll {
+    overflow: auto !important;
+    max-height: 65vh;
+    max-width: 100%;
+    scrollbar-color: #829cb3 #edf3f8;
+    isolation: isolate;
+  }
+  .flex-matrix[data-density] .flex-matrix__table {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .flex-matrix[data-density] .flex-matrix__table thead {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+
+  body .app-shell .flex-matrix[data-density] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    min-width: 0;
+    border-color: #c9dbde;
+  }
+  body .app-shell .flex-matrix .flex-matrix__toolbar {
+    padding: 14px;
+    gap: 12px;
+    justify-content: space-between;
+    border-radius: 14px 14px 0 0;
+  }
+  body .app-shell .flex-matrix__toolbar-info {
+    color: var(--muted);
+    font-size: 13px;
+    white-space: normal;
+  }
+  body .app-shell .flex-matrix__toolbar-info strong {
+    font-size: 15px;
+    color: var(--night);
+  }
+  body .app-shell .flex-matrix__toolbar-search {
+    flex: 1 1 210px;
+    min-width: 0;
+  }
+  body .app-shell .flex-matrix__global-search {
+    width: 100%;
+    background: var(--surface-2);
+  }
+  .grid-controls select {
+    font: inherit;
+    background: white;
+    border: 1px solid var(--line-strong);
+    color: var(--night);
+    border-radius: 9px;
+    max-width: min(196px, 44vw);
+    padding: 7px 8px;
+    min-height: 36px;
+  }
+  body .flex-matrix[data-density] .flex-matrix__scroll {
+    border-radius: 0;
+    border: 0;
+  }
+  body .flex-matrix[data-density] .flex-matrix__table {
+    width: 100%;
+    table-layout: auto;
+  }
+  body .flex-matrix[data-density] .flex-matrix__table thead th {
+    background: #103e4b;
+    color: white;
+    top: auto;
+    text-transform: none;
+    letter-spacing: 0;
+    vertical-align: middle;
+    padding: 11px 12px;
+    border-bottom: 1px solid #1d5660;
+    border-right: 1px solid #ffffff2e;
+    font-size: 13px;
+  }
+  body .flex-matrix[data-density] .flex-matrix__table .flex-matrix__filters th {
+    background: #ebf4f5;
+    color: var(--night);
+    padding: 6px;
+    border-color: var(--line);
+  }
+  body .flex-matrix[data-density] .flex-matrix__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  body .flex-matrix[data-density] .flex-matrix__label {
+    color: white;
+    font-weight: 710;
+    font-size: 13.5px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  body .flex-matrix[data-density] .flex-matrix__type {
+    display: block;
+    font-size: 11px;
+    color: #b2e5df;
+    font-weight: 510;
+    padding-top: 3px;
+  }
+  body .flex-matrix[data-density] .flex-matrix__head-actions {
+    opacity: 1;
+    gap: 3px;
+  }
+  body .flex-matrix[data-density] .flex-matrix__icon {
+    min-width: 25px;
+    width: 25px;
+    height: 26px;
+    background: #fff;
+    border: 1px solid var(--line);
+    font-size: 14px;
+    border-radius: 6px;
+  }
+  body .flex-matrix[data-density] thead .flex-matrix__icon {
+    background: #ffffff14;
+    border-color: #ffffff30;
+    color: #e4ffff;
+  }
+  body
+    .flex-matrix[data-density]
+    thead
+    .flex-matrix__icon:hover:not(:disabled) {
+    color: var(--night);
+    background: var(--mint);
+  }
+  body
+    .flex-matrix[data-density]
+    .flex-matrix__icon--danger:hover:not(:disabled) {
+    color: #a4202d;
+    background: #ffe9e9;
+  }
+  body .flex-matrix[data-density] thead th[data-column]:focus {
+    background: var(--brand);
+    outline-offset: -3px !important;
+  }
+  body .flex-matrix[data-density] .flex-matrix__table tbody td {
+    padding: 7px;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  body
+    .flex-matrix[data-density]
+    .flex-matrix__table
+    tbody
+    tr:nth-child(even)
+    > td:not([style]) {
+    background: #f5f9fa;
+  }
+  body
+    .flex-matrix[data-density]
+    .flex-matrix__table
+    tbody
+    tr:is(:hover, :focus-within)
+    > td:not([style]) {
+    background: #e2f6ee;
+  }
+  body .flex-matrix[data-density] .flex-matrix__table .flex-matrix__index {
+    display: table-cell;
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    min-width: 44px;
+    width: 44px;
+    text-align: center;
+    font-weight: 680;
+    box-shadow: 1px 0 #b1ccd2;
+  }
+  body .flex-matrix[data-density] tbody .flex-matrix__index {
+    background: #e8f0f2;
+    color: #45606a;
+  }
+  body .flex-matrix[data-density] tbody tr:focus-within .flex-matrix__index {
+    background: var(--brand);
+    color: white;
+  }
+  body .flex-matrix[data-density] .flex-matrix__table .flex-matrix__input {
+    min-height: 34px;
+    line-height: 1.4;
+    font-size: 14px;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    max-width: 100%;
+  }
+  body .flex-matrix[data-density] .flex-matrix__input:enabled:hover {
+    border-color: var(--line-strong);
+  }
+  body .flex-matrix[data-density] .flex-matrix__table .flex-matrix__textarea {
+    resize: vertical;
+    min-height: 44px;
+  }
+  body .flex-matrix[data-density] td:focus-within {
+    box-shadow: inset 0 0 0 2px var(--brand);
+  }
+  body .flex-matrix[data-density='compact'] .flex-matrix__table tbody td {
+    padding: 2px 4px;
+  }
+  body
+    .flex-matrix[data-density='compact']
+    .flex-matrix__table
+    .flex-matrix__input:not(textarea) {
+    min-height: 28px;
+    padding-block: 3px;
+    font-size: 13px;
+  }
+  body .flex-matrix[data-density] .flex-matrix__add-row {
+    background: #e8f7f1;
+    color: var(--brand-strong);
+    font-weight: 690;
+    border: 0;
+    border-radius: 0 0 12px 12px;
+    min-height: 41px;
+  }
+  @media (max-width: 850px) {
+    body .app-shell .flex-matrix__toolbar > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .grid-controls {
+      padding: 8px;
+      gap: 8px;
+    }
+    .grid-controls button,
+    .grid-controls select {
+      min-height: 40px;
+    }
+    .grid-controls div {
+      flex-wrap: wrap;
+    }
+    body .flex-matrix[data-density] .flex-matrix__icon {
+      width: 32px;
+      height: 32px;
+    }
+    body .app-shell .matrix-list[data-view='list'] .matrix-list__main {
+      flex-basis: 100%;
+    }
+    body .app-shell .employees-views button {
+      padding: 8px 11px;
+    }
+  }
+  /* Keep every field and action available when a directory becomes a card list. */
+  @media (max-width: 700px) {
+    body .app-shell .workspace--directory .employees-summary {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 7px;
+    }
+    body .app-shell .workspace--directory .employees-summary .stat-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: 10px 14px;
+      gap: 2px 10px;
+    }
+    body .app-shell .employees-summary .stat-value {
+      grid-column: 2;
+      grid-row: 1/3;
+      align-self: center;
+    }
+    body .app-shell .employees-summary .stat-hint {
+      grid-column: 1;
+    }
+    body .app-shell .workspace :is(.risk-register, .employees-table-scroll) {
+      max-height: none;
+      overflow: visible;
+    }
+    body .app-shell table.record-list {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+    }
+    body .app-shell .record-list thead {
+      position: absolute;
+      clip-path: inset(50%);
+      height: 1px;
+      width: 1px;
+      overflow: hidden;
+    }
+    body .app-shell .record-list tbody {
+      display: grid;
+      gap: 14px;
+      padding: 10px;
+      background: var(--bg);
+      grid-template-columns: minmax(0, 1fr);
+    }
+    body .app-shell .record-list tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      background: white;
+      box-shadow: var(--elevation);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 4px 14px;
+    }
+    body
+      .app-shell
+      .record-list.data-table:not(.shift-grid-table)
+      tbody
+      tr
+      td[data-label] {
+      display: block;
+      position: static;
+      min-width: 0;
+      max-width: none;
+      width: auto;
+      background: white;
+      white-space: normal;
+      padding: 10px 0;
+      text-align: left;
+      box-shadow: none;
+      border: none;
+      border-bottom: 1px solid var(--line);
+      overflow-wrap: anywhere;
+    }
+    body .app-shell .record-list td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: 0.045em;
+      text-transform: uppercase;
+      color: var(--module);
+      margin-bottom: 4px;
+    }
+    body .app-shell .risk-register .row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    body .app-shell .employees-directory .employees-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    body .app-shell .employees-directory .toolbar-search {
+      flex-wrap: wrap;
+      min-width: 0;
+      max-width: 100%;
+    }
+    body .app-shell .employees-directory .toolbar-search .input {
+      flex-basis: 100%;
+    }
+    body .app-shell .directory-pagination__buttons {
+      flex-wrap: wrap;
+    }
+    body .app-shell .matrix-editor__grid {
+      padding: 6px;
+    }
+    body .app-shell .matrix-editor .matrix-editor__actions {
+      flex-wrap: wrap;
+    }
+    body .app-shell .matrix-editor .matrix-editor__header {
+      padding: 12px;
+    }
+  }
+}
+@media print {
+  .grid-controls {
+    display: none !important;
+  }
+  body .flex-matrix[data-density] .flex-matrix__scroll {
+    max-height: none;
+    overflow: visible !important;
+  }
+}

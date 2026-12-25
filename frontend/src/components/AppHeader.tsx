@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
 import {
@@ -16,9 +16,10 @@ import { PrimeClaim } from './PrimeClaim';
 
 interface AppHeaderProps {
   surface: 'platform' | 'tenant';
+  tools?: ReactNode;
 }
 
-export function AppHeader({ surface }: AppHeaderProps) {
+export function AppHeader({ surface, tools }: AppHeaderProps) {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -111,6 +112,7 @@ export function AppHeader({ surface }: AppHeaderProps) {
         </div>
 
         <div className="app-header-user">
+          {tools}
           {switchError && (
             <span className="header-error" role="alert">
               {switchError}
@@ -195,6 +197,10 @@ export function AppHeader({ surface }: AppHeaderProps) {
                 ))}
 
                 <div className="account-menu-actions">
+                  <Link className="account-menu-button account-password-link" role="menuitem" to="/cambiar-contrasena"
+                    state={{ from: returnTo }} onClick={() => setMenuOpen(false)}>
+                    Cambiar contraseña
+                  </Link>
                   <button
                     type="button"
                     role="menuitem"

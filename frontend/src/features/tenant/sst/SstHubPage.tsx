@@ -1,3 +1,4 @@
+import { SstDomainIcon } from './SstDomainIcon';
 import { AnnualReviews } from './AnnualReviews';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
@@ -27,20 +28,47 @@ type SstHubTab =
 type SstHubNavTab = Exclude<SstHubTab, 'estandares'>;
 
 const BASE_TABS: Array<ModuleTabItem<SstHubNavTab>> = [
-  { id: 'ciclo', label: 'Ciclo anual', hint: 'Diseño, avance y cierre' },
-  { id: 'diseno', label: 'Diseño SG-SST', hint: 'Asistente del año' },
+  {
+    id: 'ciclo',
+    icon: <SstDomainIcon name="direction" size={18} />,
+    label: 'Ciclo anual',
+    hint: 'Avance y cierre',
+  },
+  {
+    id: 'diseno',
+    icon: <SstDomainIcon name="operations" size={18} />,
+    label: 'Diseño SG-SST',
+    hint: 'Asistente del año',
+  },
   {
     id: 'revision',
+    icon: <SstDomainIcon name="risks" size={18} />,
     label: 'Normas y prevención',
-    hint: 'Cambios, amenazas y eficacia',
+    hint: 'Revisión de cambios',
   },
-  { id: 'mapa', label: 'Mapa PHVA', hint: 'Estándares y componentes' },
-  { id: 'mediciones', label: 'Mediciones', hint: 'Indicadores 3.3' },
-  { id: 'auditoria', label: 'Auditoría', hint: 'Panel Ministerio' },
+  {
+    id: 'mapa',
+    icon: <SstDomainIcon name="improvement" size={18} />,
+    label: 'Mapa PHVA',
+    hint: 'Estándares',
+  },
+  {
+    id: 'mediciones',
+    icon: <SstDomainIcon name="health" size={18} />,
+    label: 'Mediciones',
+    hint: 'Indicadores 3.3',
+  },
+  {
+    id: 'auditoria',
+    icon: <SstDomainIcon name="compliance" size={18} />,
+    label: 'Auditoría',
+    hint: 'Panel Ministerio',
+  },
   {
     id: 'condicionales',
+    icon: <SstDomainIcon name="people" size={18} />,
     label: 'Condicionales',
-    hint: 'Requisitos especiales',
+    hint: 'Requisitos',
   },
 ];
 

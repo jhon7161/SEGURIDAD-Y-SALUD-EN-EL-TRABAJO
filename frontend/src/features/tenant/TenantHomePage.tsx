@@ -1,3 +1,5 @@
+import { ProgressDial } from '../../components/ProgressDial';
+import { SafetyScene } from '../../components/SafetyScene';
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { SstDomainIcon } from './sst/SstDomainIcon';
@@ -88,15 +90,15 @@ export function TenantHomePage() {
 
   return (
     <section className="home-dashboard">
-      <div className="page-heading page-heading--row dashboard-hero">
+      <header className="company-overview">
         <div>
-          <span className="module-chip">Centro de gestión · TH + SST</span>
+          <span className="module-chip">Panel de la empresa</span>
           <h1>{settingsLoading ? 'Cargando empresa…' : company?.display_name}</h1>
           <p>
-            Tu empresa de un vistazo. Personas, prevención y operación en un solo lugar.
+            Consulta tu equipo, los riesgos y las actividades del mes.
           </p>
         </div>
-        <img className="dashboard-hero__art" src="/images/dashboard-talento-humano-azul-v2.webp" alt="" width={640} height={480} decoding="async" />
+        <SafetyScene />
         {company && (
           <div className="heading-badges">
             <span className={badgeClass(company.status)}>
@@ -110,7 +112,13 @@ export function TenantHomePage() {
             </span>
           </div>
         )}
-      </div>
+        {canSeeSst && (
+          <nav className="company-jumps" aria-label="Trabajo en SST">
+            <Link to="/app/sst?seccion=ciclo">Ciclo anual <span aria-hidden="true">↗</span></Link>
+            <Link to="/app/sst/riesgos?seccion=gtc45">Matriz de peligros <span aria-hidden="true">↗</span></Link>
+          </nav>
+        )}
+      </header>
 
       {(settingsError || sitesError) && (
         <p className="alert alert--error" role="alert">
@@ -122,8 +130,8 @@ export function TenantHomePage() {
       {campaign && (
         <section className="home-campaign" aria-labelledby="home-campaign-title">
           <div className="home-campaign__copy">
-            <span className="module-chip">SST · Campaña del mes</span>
-            <h2 id="home-campaign-title">Tu mes en SST</h2>
+            <span className="module-chip">Campaña del mes</span>
+            <h2 id="home-campaign-title">Actividad preventiva</h2>
             <p>
               {monthlyCompleted} de {monthlyMissions.length} actividades del mes
               cerradas.
@@ -137,25 +145,19 @@ export function TenantHomePage() {
             </p>
           </div>
           <div className="home-campaign__progress">
-            <div className="campaign-progress" aria-hidden="true">
-              <span style={{ width: `${monthlyPercent}%` }} />
-            </div>
-            <strong>{monthlyPercent}%</strong>
-            <span className="table-secondary">
-              Ciclo SG-SST · gestión por componentes
-            </span>
+            {monthlyMissions.length ? <ProgressDial value={monthlyPercent} /> : <span>Sin programación</span>}
           </div>
           <div className="home-campaign__next">
             <span className="stat-label">Siguiente paso</span>
             <strong>
-              {campaign.next_mission?.title ?? 'Mes al día'}
+              {campaign.next_mission?.title ?? (monthlyMissions.length && monthlyCompleted === monthlyMissions.length ? 'Mes al día' : 'Revisar el plan anual')}
             </strong>
             <div className="row-actions">
               <Link
                 to="/app/sst?seccion=ciclo"
                 className="button button--primary button--small"
               >
-                Abrir Ciclo SG-SST
+                Ver ciclo
               </Link>
               <Link to="/app/sst/inspecciones" className="button button--ghost button--small">
                 Inspeccionar
@@ -176,7 +178,7 @@ export function TenantHomePage() {
           </span>
         </article>
         <article className="stat-card">
-          <div className="stat-card__head"><span className="stat-label">Riesgo de la empresa</span><SstDomainIcon name="risks" size={20} /></div>
+          <div className="stat-card__head"><span className="stat-label">Clase de riesgo</span><SstDomainIcon name="risks" size={20} /></div>
           <strong className="stat-value">
             {settingsLoading ? '—' : company?.risk_level}
           </strong>
@@ -187,7 +189,7 @@ export function TenantHomePage() {
           <strong className="stat-value">
             {settingsLoading ? '—' : company?.worker_count ?? 0}
           </strong>
-          <span className="stat-hint">Conteo reportado</span>
+          <span className="stat-hint">Personas reportadas</span>
         </article>
         <article className="stat-card stat-card--accent">
           <div className="stat-card__head"><span className="stat-label">Sede principal</span><SstDomainIcon name="operations" size={20} /></div>

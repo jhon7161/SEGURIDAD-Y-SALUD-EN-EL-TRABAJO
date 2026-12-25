@@ -137,7 +137,7 @@ export function TenantLayout() {
           (path) => location.pathname.startsWith(path),
         )
       ? 'workspace--compliance'
-      : location.pathname.startsWith('/app/turnos')
+      : (location.pathname.startsWith('/app/turnos') || location.pathname.startsWith('/app/nomina'))
         ? 'workspace--nm'
         : location.pathname.startsWith('/app/juridica')
           ? 'workspace--jr'
@@ -480,8 +480,14 @@ interface NavGroup {
               label: hasPermission('sst.read')
                 ? 'Ciclo SG-SST'
                 : 'Mi espacio SST',
-              end: false,
+              end: true,
             },
+            ...(hasPermission('sst.read') ? [
+              { to: '/app/sst/riesgos', label: 'Riesgos y matrices' },
+              { to: '/app/sst/inspecciones', label: 'Inspecciones' },
+              { to: '/app/sst?seccion=mapa', label: 'Mapa PHVA' },
+              { to: '/app/sst?seccion=revision', label: 'Normas y prevención' },
+            ] : []),
           ],
         },
         {
@@ -558,6 +564,8 @@ interface NavGroup {
     ciclo: 'Ciclo anual', revision: 'Normas y prevención', diseno: 'Diseño anual',
     mapa: 'Mapa de estándares', estandares: 'Estándares', mediciones: 'Indicadores',
     auditoria: 'Auditoría', condicionales: 'Requisitos condicionales',
+    matrices: 'Matrices flexibles', directorio: 'Directorio', historial: 'Historial del equipo',
+    estabilidad: 'Estabilidad laboral', sedes: 'Sedes', perfiles: 'Perfiles de cargo',
     gtc45: 'Matriz de peligros', higiene: 'Higiene ocupacional', politica: 'Política',
     convivencia: 'Convivencia laboral', copasst: 'COPASST', emo: 'Exámenes ocupacionales',
     sve: 'Vigilancia epidemiológica', sociodemografico: 'Perfil sociodemográfico',
@@ -567,19 +575,26 @@ interface NavGroup {
     riesgos: 'Riesgos', salud: 'Salud ocupacional', direccion: 'Dirección',
     mejora: 'Planes y mejora', emergencias: 'Emergencias', inspecciones: 'Inspecciones',
     eventos: 'Eventos laborales', comunicacion: 'Comunicación', epp: 'Elementos de protección',
-    matrices: 'Matrices', induccion: 'Inducción', rendicion: 'Rendición de cuentas',
+    ruta: 'Ruta SST', campana: 'Campaña', matrices: 'Matrices', induccion: 'Inducción', rendicion: 'Rendición de cuentas',
   };
   const inSst = location.pathname.startsWith('/app/sst');
   const section = layoutSearchParams.get('seccion') || '';
   const year = layoutSearchParams.get('year') || '';
   const standard = section === 'estandares' ? layoutSearchParams.get('estandar') : null;
-  const detail = standard && /^\d+\.\d+\.\d+$/.test(standard)
+  const matrixEditor = location.pathname === '/app/sst/riesgos' && section === 'matrices' && layoutSearchParams.has('matriz');
+  const detail = matrixEditor ? 'Editor de matriz' : standard && /^\d+\.\d+\.\d+$/.test(standard)
     ? 'Estándar ' + standard
     : Object.hasOwn(sectionNames, section) ? sectionNames[section] : '';
   const leaf = location.pathname.split('/').pop() || '';
-  const page = detail || (inSst && Object.hasOwn(sections, leaf) ? sections[leaf] :
+  const page = detail || (location.pathname === '/app/sst' ? 'Ciclo anual' : inSst && Object.hasOwn(sections, leaf) ? sections[leaf] :
     location.pathname === '/app' ? 'Inicio' : currentItem?.label || 'Mi espacio');
-  const workspaceLabel = isEmployeeView ? 'Mi espacio' :
+  useEffect(() => {
+    const previous = document.title;
+    document.title = [page, inSst && /^20\d\d$/.test(year) ? year : '', 'OPTIMUS'].filter(Boolean).join(' · ');
+    return () => { document.title = previous; };
+  }, [page, inSst, year]);
+
+  const workspaceLabel = location.pathname === '/app' ? 'Panel de la empresa' : isEmployeeView ? 'Mi espacio' :
     moduleClass === 'workspace--sst' ? 'Seguridad y salud en el trabajo' :
     moduleClass === 'workspace--compliance' ? 'Cumplimiento y convivencia' :
     moduleClass === 'workspace--nm' ? 'Nómina y turnos' :
@@ -603,7 +618,29 @@ interface NavGroup {
   return (
     <div className="app-shell app-shell--enterprise">
       <a className="skip-link" href="#workspace-content">Saltar al contenido</a>
-      <AppHeader surface="tenant" />
+      <AppHeader surface="tenant" tools={(
+          <button
+            type="button"
+            className={`sst-assistant-launcher${
+              assistantOpen ? ' sst-assistant-launcher--hidden' : ''
+            }`}
+            onClick={() => setAssistantOpen(true)}
+            aria-label="Abrir Asistente SST"
+            aria-haspopup="dialog"
+            aria-controls="sst-assistant-panel"
+            aria-expanded={assistantOpen}
+            tabIndex={assistantOpen ? -1 : 0}
+            aria-hidden={assistantOpen || undefined}
+            title="Asistente SST: normativa, funcionamiento de la app y diagnóstico de tu empresa"
+          >
+            <span className="sst-assistant-launcher__icon" aria-hidden="true">
+              IA
+            </span>
+            <span className="sst-assistant-launcher__copy">
+              <strong>Asistente SST</strong>
+            </span>
+          </button>
+        )} />
       <div
         className={`workspace ${moduleClass}${
           sidebarVisible ? '' : ' workspace--sidebar-hidden'
@@ -713,7 +750,9 @@ interface NavGroup {
                     {group.items.map((item) => (
                       <Link
                         key={item.to}
-                        to={item.to}
+                        to={item.to.startsWith('/app/sst?seccion=') && /^20\d\d$/.test(year)
+                          ? item.to + '&year=' + year
+                          : item.to === '/app/sst' && /^20\d\d$/.test(year) ? item.to + '?year=' + year : item.to}
                         onClick={() => {
                           setMobileMenuOpen(false);
                           setNavSearch('');
@@ -775,6 +814,7 @@ interface NavGroup {
               <span aria-hidden="true">›</span>
               {inSst && hasPermission('sst.read') ? <Link to={'/app/sst?seccion=ciclo' + (/^20\d\d$/.test(year) ? '&year=' + year : '')}>SG-SST</Link> : <span>{workspaceLabel}</span>}
             </>}
+            {matrixEditor && <><span aria-hidden="true">›</span><Link to="/app/sst/riesgos?seccion=matrices">Matrices flexibles</Link></>}
             {standard && <><span aria-hidden="true">›</span><Link to={'/app/sst?seccion=mapa' + (/^20\d\d$/.test(year) ? '&year=' + year : '')}>Estándares</Link></>}
             <span aria-hidden="true">›</span>
             <strong aria-current="page">{page}</strong>
@@ -824,28 +864,6 @@ interface NavGroup {
           </Suspense>
         </main>
       </div>
-      <button
-        type="button"
-        className={`sst-assistant-launcher${
-          assistantOpen ? ' sst-assistant-launcher--hidden' : ''
-        }`}
-        onClick={() => setAssistantOpen(true)}
-        aria-label="Abrir Asistente SST"
-        aria-haspopup="dialog"
-        aria-controls="sst-assistant-panel"
-        aria-expanded={assistantOpen}
-        tabIndex={assistantOpen ? -1 : 0}
-        aria-hidden={assistantOpen || undefined}
-        title="Asistente SST: normativa, funcionamiento de la app y diagnóstico de tu empresa"
-      >
-        <span className="sst-assistant-launcher__icon" aria-hidden="true">
-          IA
-        </span>
-        <span className="sst-assistant-launcher__copy">
-          <strong>Asistente SST</strong>
-          <small>Normativa · App · Brechas</small>
-        </span>
-      </button>
       {assistantOpen && (
         <Suspense
           fallback={
