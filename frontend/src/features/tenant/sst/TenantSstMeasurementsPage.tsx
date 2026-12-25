@@ -2,11 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { formatDateOnly, formatDateTime } from '../../../lib/format';
 import { useGetSstYearHoursQuery } from '../../api/tenantApi';
-import {
-  formatIndicator,
-  formatRatePer100k,
-  monthLabel,
-} from './indicatorData';
+import { formatRatePer100k, monthLabel } from './indicatorData';
 import { buildIndicatorMonthSnapshot } from './indicatorMonthly';
 import { IndicatorMonthSelect } from './IndicatorMonthSelect';
 import {
@@ -20,6 +16,53 @@ import { SstIndicatorComparisonView } from './SstIndicatorComparisonView';
 import { useSstIndicatorFamilies } from './useSstIndicatorFamilies';
 import { DOMAIN_STATUS_META } from './sstDomains';
 import './measurements.css';
+function percentText(value: number | null | undefined) {
+  return value == null
+    ? '—'
+    : value.toLocaleString('es-CO', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }) + ' %';
+}
+function FamilyMonthRow({
+  year,
+  month,
+  label,
+  process,
+  keys,
+}: {
+  year: number;
+  month: string;
+  label: string;
+  process: boolean;
+  keys: string[];
+}) {
+  const data = useSstIndicatorFamilies(year, { month });
+  const entries = process ? data.processRows : data.additionalResultRows;
+  return (
+    <tr>
+      <th scope="row">{label}</th>
+      {keys.map((key) => {
+        const row = entries.find((r) => r.key === key);
+        return (
+          <td key={key}>
+            {data.isError
+              ? 'Error'
+              : data.isLoading
+                ? '…'
+                : !row ||
+                    row.periodUnavailable ||
+                    !isMonthlyIndicatorPeriod(row.period)
+                  ? '—'
+                  : row.status === 'not_applicable'
+                    ? 'No aplica'
+                    : percentText(row.result)}
+          </td>
+        );
+      })}
+    </tr>
+  );
+}
 const INDICATORS = [
   {
     code: '3.3.1',
@@ -93,7 +136,8 @@ export function TenantSstMeasurementsPage() {
       ? requestedYear
       : CURRENT_YEAR;
   const previousYear = year - 1;
-  const monthKey = resolveIndicatorMonth(searchParams, year);
+  const [annual, setAnnual] = useState(false);
+  const monthKey = annual ? null : resolveIndicatorMonth(searchParams, year);
   const selectedMonthLabel = monthKey ? monthLabel(monthKey) : null;
   const [compareOpen, setCompareOpen] = useState(false);
   const { hash } = useLocation();
@@ -242,20 +286,22 @@ export function TenantSstMeasurementsPage() {
   }
   const resultByCode: Record<string, string> = {
     '3.3.1':
-      display.frequency == null
-        ? 'Sin datos'
-        : formatIndicator(display.frequency),
+      display.frequency == null ? 'Sin datos' : percentText(display.frequency),
     '3.3.2':
-      display.severity == null
-        ? 'Sin datos'
-        : formatIndicator(display.severity),
-    '3.3.3': formatIndicator(indicators.mortality),
-    '3.3.4': formatRatePer100k(indicators.prevalence),
-    '3.3.5': formatRatePer100k(indicators.incidence),
+      display.severity == null ? 'Sin datos' : percentText(display.severity),
+    '3.3.3': percentText(indicators.mortality),
+    '3.3.4':
+      indicators.averageWorkers > 0
+        ? percentText(indicators.prevalence / 1000)
+        : 'Sin datos',
+    '3.3.5':
+      indicators.averageWorkers > 0
+        ? percentText(indicators.incidence / 1000)
+        : 'Sin datos',
     '3.3.6':
       display.absenteeism == null
         ? 'Sin datos'
-        : formatIndicator(display.absenteeism),
+        : percentText(display.absenteeism),
   };
 
   const detailByCode: Record<string, string> = {
@@ -363,14 +409,23 @@ export function TenantSstMeasurementsPage() {
             ))}
           </select>
         </label>
-        <IndicatorMonthSelect
-          variant="field"
-          year={year}
-          month={monthKey}
-          onChange={changeMonth}
-          label="Periodo mensual"
-          ariaLabel="Periodo mensual"
-        />
+        {!annual && (
+          <IndicatorMonthSelect
+            variant="field"
+            year={year}
+            month={monthKey}
+            onChange={changeMonth}
+            label="Periodo mensual"
+            ariaLabel="Periodo mensual"
+          />
+        )}
+        <button
+          type="button"
+          className="button button--small"
+          onClick={() => setAnnual(!annual)}
+        >
+          {annual ? 'Ver tarjetas' : 'Matriz anual'}
+        </button>
         <button
           type="button"
           className="button button--ghost button--small"
@@ -408,128 +463,288 @@ export function TenantSstMeasurementsPage() {
           </div>
         </div>
       )}
-      <div className="measure-cards" key={group + year + monthKey + start}>
-        {group === 'resultado'
-          ? INDICATORS.map((item) => (
-              <article key={item.code}>
-                <small>
-                  {item.code} ·{' '}
-                  {item.monthly ? selectedMonthLabel || 'Acumulado' : 'Anual'} ·{' '}
-                  {year}
-                </small>
-                <h3>{item.title}</h3>
-                <strong>{resultByCode[item.code]}</strong>
-                <details>
-                  <summary>Ver cálculo</summary>
-                  <p>{detailByCode[item.code]}</p>
-                  <p>{item.description}</p>
-                  <p>Fuente · {item.source}</p>
-                  <Link
-                    to={`/app/sst?seccion=estandares&estandar=${item.code}&year=${year}&tab=registro`}
-                  >
-                    Ver estándar
-                  </Link>
-                </details>
-              </article>
-            ))
-          : group === 'estructura'
-            ? structureRows.slice(start, start + size).map((row) => {
-                const meta = DOMAIN_STATUS_META[row.status];
-                return (
-                  <article key={row.key}>
+      {annual ? (
+        <div className="measure-year">
+          <h3>Matriz anual · {year}</h3>
+          {group === 'estructura' ? (
+            <>
+              <p>Evaluación anual sin historial mensual.</p>
+              <div className="measure-scroll" tabIndex={0}>
+                <table aria-label="Estructura anual">
+                  <thead>
+                    <tr>
+                      {[
+                        'Indicador',
+                        'Estado',
+                        'Puntaje',
+                        'Responsable',
+                        'Vencimiento',
+                        'Evaluación',
+                      ].map((title) => (
+                        <th scope="col" key={title}>
+                          {title}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {structureRows.map((row) => (
+                      <tr key={row.key}>
+                        <th scope="row">
+                          <Link
+                            to={`/app/sst?seccion=estandares&estandar=${row.code}&year=${year}&tab=registro`}
+                          >
+                            {row.code} · {row.indicator}
+                          </Link>
+                        </th>
+                        <td>
+                          <span
+                            className={`badge ${DOMAIN_STATUS_META[row.status].className}`}
+                          >
+                            {DOMAIN_STATUS_META[row.status].label}
+                          </span>
+                        </td>
+                        <td>{row.score}</td>
+                        <td>{row.responsible || '—'}</td>
+                        <td>{formatDateOnly(row.dueDate)}</td>
+                        <td>
+                          {row.evaluatedAt
+                            ? formatDateTime(row.evaluatedAt)
+                            : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>
+                — Sin dato mensual. Los indicadores anuales solo aparecen en el
+                consolidado.
+              </p>
+              <div className="measure-scroll" tabIndex={0}>
+                <table aria-label={`Indicadores de ${year}`}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Mes</th>
+                      {group === 'resultado'
+                        ? INDICATORS.map((item) => (
+                            <th scope="col" key={item.code}>
+                              {item.title}
+                            </th>
+                          ))
+                        : rows.map((row) => (
+                            <th scope="col" key={row.key}>
+                              {row.indicator}
+                            </th>
+                          ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from({ length: 12 }, (_, i) => {
+                      const month = year + '-' + String(i + 1).padStart(2, '0');
+                      const label = new Date(year, i, 1).toLocaleString(
+                        'es-CO',
+                        { month: 'long' },
+                      );
+                      if (group !== 'resultado')
+                        return (
+                          <FamilyMonthRow
+                            key={month}
+                            year={year}
+                            month={month}
+                            label={label}
+                            process={group === 'proceso'}
+                            keys={rows.map((row) => row.key)}
+                          />
+                        );
+                      const snapshot = buildIndicatorMonthSnapshot(
+                        indicators,
+                        month,
+                      );
+                      const values: Record<string, number | null | undefined> =
+                        {
+                          '3.3.1': snapshot.frequency,
+                          '3.3.2': snapshot.severity,
+                          '3.3.6': snapshot.absenteeism,
+                        };
+                      return (
+                        <tr key={month}>
+                          <th scope="row">{label}</th>
+                          {INDICATORS.map((item) => (
+                            <td key={item.code}>
+                              {percentText(values[item.code])}
+                            </td>
+                          ))}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th scope="row">Anual</th>
+                      {group === 'resultado'
+                        ? INDICATORS.map((item) => (
+                            <td key={item.code}>{resultByCode[item.code]}</td>
+                          ))
+                        : rows.map((row) => (
+                            <td key={row.key}>
+                              {row.status === 'not_applicable'
+                                ? 'No aplica'
+                                : percentText(row.result)}
+                            </td>
+                          ))}
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="measure-cards" key={group + year + monthKey + start}>
+            {group === 'resultado'
+              ? INDICATORS.map((item) => (
+                  <article key={item.code}>
                     <small>
-                      {row.sourceCodes.join(', ') || row.code} · {year}
+                      {item.code} ·{' '}
+                      {item.monthly
+                        ? selectedMonthLabel || `Acumulado ${year}`
+                        : `Anual ${year}`}
                     </small>
-                    <h3>{row.indicator}</h3>
-                    <div>
-                      <span className={`badge ${meta.className}`}>
-                        {meta.label}
-                      </span>{' '}
-                      · Puntaje {row.score}
-                    </div>
+                    <h3>{item.title}</h3>
+                    <strong>{resultByCode[item.code]}</strong>
                     <details>
-                      <summary>Ver evidencia</summary>
-                      <p>
-                        {row.responsible ?? 'Sin responsable'} · Vence{' '}
-                        {formatDateOnly(row.dueDate)}
-                      </p>
-                      <p>{row.evidence || 'Sin evidencia'}</p>
-                      {row.evaluatedAt && (
-                        <p>Evaluado el {formatDateTime(row.evaluatedAt)}</p>
-                      )}
+                      <summary>Ver cálculo</summary>
+                      <p>{detailByCode[item.code]}</p>
+                      {(item.code === '3.3.4' || item.code === '3.3.5') &&
+                        indicators.averageWorkers > 0 && (
+                          <p>
+                            Porcentaje = casos{' '}
+                            {item.code === '3.3.5' ? 'nuevos' : 'existentes'} ÷
+                            promedio de trabajadores × 100. Tasa equivalente de{' '}
+                            {formatRatePer100k(
+                              item.code === '3.3.5'
+                                ? indicators.incidence
+                                : indicators.prevalence,
+                            )}
+                            .
+                          </p>
+                        )}
+                      <p>{item.description}</p>
+                      <p>Fuente · {item.source}</p>
                       <Link
-                        to={`/app/sst?seccion=estandares&estandar=${row.code}&year=${year}&tab=registro`}
+                        to={`/app/sst?seccion=estandares&estandar=${item.code}&year=${year}&tab=registro`}
                       >
                         Ver estándar
                       </Link>
-                      {row.actionPath && (
-                        <p>
-                          <Link to={row.actionPath}>
-                            {row.actionLabel || 'Abrir acción'}
-                          </Link>
-                        </p>
-                      )}
                     </details>
                   </article>
-                );
-              })
-            : rows.slice(start, start + size).map((row) => (
-                <article key={row.key}>
-                  <small>
-                    {row.isCustom ? 'Propio' : row.code} · {row.period} ·{' '}
-                    {selectedMonthLabel && isMonthlyIndicatorPeriod(row.period)
-                      ? selectedMonthLabel
-                      : year}
-                  </small>
-                  <h3>{row.indicator}</h3>
-                  <strong>
-                    {row.periodUnavailable
-                      ? 'Sin apertura mensual'
-                      : row.result != null
-                        ? formatIndicator(row.result)
-                        : row.status === 'not_applicable'
-                          ? 'No aplica'
-                          : monthKey && isMonthlyIndicatorPeriod(row.period)
-                            ? 'Sin datos del mes'
-                            : 'Por consolidar'}
-                  </strong>
-                  <span>Meta {row.goal} %</span>
-                  <details>
-                    <summary>Ver fórmula</summary>
-                    <p>{row.formula}</p>
-                    <p>{row.responsible}</p>
-                    <Link
-                      to={`/app/sst?seccion=estandares&estandar=${!row.isCustom && /^\d+\.\d+\.\d+$/.test(row.code) ? row.code : '6.1.1'}&year=${year}&tab=registro`}
-                    >
-                      Ver estándar
-                    </Link>
-                  </details>
-                </article>
-              ))}
-        {!total && <p>Sin indicadores disponibles para esta vigencia.</p>}
-      </div>
-      {total > size && (
-        <footer className="measure-tools">
-          <button
-            type="button"
-            className="button button--ghost"
-            disabled={!start}
-            onClick={() => setOffset(start - size)}
-          >
-            Anterior
-          </button>
-          <span role="status">
-            {start + 1}–{Math.min(start + size, total)} de {total}
-          </span>
-          <button
-            type="button"
-            className="button button--ghost"
-            disabled={start + size >= total}
-            onClick={() => setOffset(start + size)}
-          >
-            Siguiente
-          </button>
-        </footer>
+                ))
+              : group === 'estructura'
+                ? structureRows.slice(start, start + size).map((row) => {
+                    const meta = DOMAIN_STATUS_META[row.status];
+                    return (
+                      <article key={row.key}>
+                        <small>
+                          {row.sourceCodes.join(', ') || row.code} · {year}
+                        </small>
+                        <h3>{row.indicator}</h3>
+                        <div>
+                          <span className={`badge ${meta.className}`}>
+                            {meta.label}
+                          </span>{' '}
+                          · Puntaje {row.score}
+                        </div>
+                        <details>
+                          <summary>Ver evidencia</summary>
+                          <p>
+                            {row.responsible ?? 'Sin responsable'} · Vence{' '}
+                            {formatDateOnly(row.dueDate)}
+                          </p>
+                          <p>{row.evidence || 'Sin evidencia'}</p>
+                          {row.evaluatedAt && (
+                            <p>Evaluado el {formatDateTime(row.evaluatedAt)}</p>
+                          )}
+                          <Link
+                            to={`/app/sst?seccion=estandares&estandar=${row.code}&year=${year}&tab=registro`}
+                          >
+                            Ver estándar
+                          </Link>
+                          {row.actionPath && (
+                            <p>
+                              <Link to={row.actionPath}>
+                                {row.actionLabel || 'Abrir acción'}
+                              </Link>
+                            </p>
+                          )}
+                        </details>
+                      </article>
+                    );
+                  })
+                : rows.slice(start, start + size).map((row) => (
+                    <article key={row.key}>
+                      <small>
+                        {row.isCustom ? 'Propio' : row.code} · {row.period} ·{' '}
+                        {selectedMonthLabel &&
+                        isMonthlyIndicatorPeriod(row.period)
+                          ? selectedMonthLabel
+                          : year}
+                      </small>
+                      <h3>{row.indicator}</h3>
+                      <strong>
+                        {row.periodUnavailable
+                          ? 'Sin apertura mensual'
+                          : row.result != null
+                            ? percentText(row.result)
+                            : row.status === 'not_applicable'
+                              ? 'No aplica'
+                              : monthKey && isMonthlyIndicatorPeriod(row.period)
+                                ? 'Sin datos del mes'
+                                : 'Por consolidar'}
+                      </strong>
+                      <span>Meta {row.goal} %</span>
+                      <details>
+                        <summary>Ver fórmula</summary>
+                        <p>{row.formula}</p>
+                        <p>{row.responsible}</p>
+                        <Link
+                          to={`/app/sst?seccion=estandares&estandar=${!row.isCustom && /^\d+\.\d+\.\d+$/.test(row.code) ? row.code : '6.1.1'}&year=${year}&tab=registro`}
+                        >
+                          Ver estándar
+                        </Link>
+                      </details>
+                    </article>
+                  ))}
+            {!total && <p>Sin indicadores disponibles para esta vigencia.</p>}
+          </div>
+          {total > size && (
+            <footer className="measure-tools">
+              <button
+                type="button"
+                className="button button--ghost"
+                disabled={!start}
+                onClick={() => setOffset(start - size)}
+              >
+                Anterior
+              </button>
+              <span role="status">
+                {start + 1}–{Math.min(start + size, total)} de {total}
+              </span>
+              <button
+                type="button"
+                className="button button--ghost"
+                disabled={start + size >= total}
+                onClick={() => setOffset(start + size)}
+              >
+                Siguiente
+              </button>
+            </footer>
+          )}
+        </>
       )}
     </section>
   );

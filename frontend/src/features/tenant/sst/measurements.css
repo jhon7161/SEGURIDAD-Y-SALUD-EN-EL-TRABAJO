@@ -118,3 +118,65 @@ body .app-shell .measure-cards h3 {
     flex: 1 1 100px;
   }
 }
+.measure-year h3 {
+  margin: 0;
+}
+.measure-year p {
+  font-size: 0.85rem;
+  margin: 6px 0 12px;
+}
+.measure-scroll {
+  overflow: auto;
+  max-height: 62vh;
+  border: 1px solid #d6e3eb;
+  border-radius: 12px;
+  isolation: isolate;
+}
+.measure-scroll table {
+  border-spacing: 0;
+  border-collapse: separate;
+  width: 100%;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.measure-scroll :is(td, th) {
+  padding: 9px 12px;
+  white-space: normal;
+  min-width: 112px;
+  max-width: 240px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  border-bottom: 1px solid #dee8ef;
+}
+.measure-scroll th:first-child {
+  position: sticky;
+  left: 0;
+  background: #f2f7fb;
+  text-align: left;
+  z-index: 1;
+}
+.measure-scroll tbody th:first-letter {
+  text-transform: uppercase;
+}
+.measure-scroll thead th {
+  position: sticky;
+  top: 0;
+  background: #16455a;
+  color: white;
+  z-index: 2;
+}
+.measure-scroll thead th:first-child {
+  background: #16455a;
+  z-index: 3;
+}
+.measure-scroll tfoot :is(th, td) {
+  position: sticky;
+  bottom: 0;
+  background: #d8f4ec;
+  color: #07594f;
+  font-weight: 700;
+}
+.measure-scroll tbody tr:hover td {
+  background: #eef9f7;
+  color: #123948;
+}
