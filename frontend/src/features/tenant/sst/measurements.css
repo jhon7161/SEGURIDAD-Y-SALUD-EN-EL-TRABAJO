@@ -1,0 +1,120 @@
+body .app-shell .measure-board {
+  padding: clamp(12px, 1.5vw, 22px);
+  min-width: 0;
+}
+.measure-tools,
+.measure-groups {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.measure-tools h2 {
+  margin: 0 auto 0 0;
+}
+.measure-board header {
+  align-items: flex-end;
+}
+.measure-board .measure-tools .field {
+  margin: 0;
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.measure-groups {
+  margin: 16px 0;
+  gap: 6px;
+}
+.measure-groups button {
+  padding: 10px 15px;
+  border-radius: 10px;
+  background: #edf4f5;
+  border: 1px solid transparent;
+  color: #28485a;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.measure-groups button:hover {
+  border-color: var(--brand);
+}
+.measure-groups button[aria-pressed='true'] {
+  background: var(--brand);
+  color: white;
+}
+.measure-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  align-items: start;
+}
+.measure-cards article {
+  display: grid;
+  gap: 7px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid #d5e5e6;
+  background: linear-gradient(140deg, #f2faf8, white);
+  overflow-wrap: anywhere;
+}
+.measure-cards small {
+  color: #496471;
+  font-weight: 650;
+  font-size: 12px;
+}
+body .app-shell .measure-cards h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.measure-cards article > strong {
+  color: #005e55;
+  font-size: clamp(20px, 1.8vw, 28px);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.measure-cards details {
+  border-top: 1px solid #deeaeb;
+  padding-top: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.measure-cards summary,
+.measure-cards a {
+  cursor: pointer;
+  color: #00675f;
+  font-weight: 650;
+}
+.measure-board footer {
+  justify-content: center;
+  margin-top: 14px;
+}
+@media (max-width: 1190px) {
+  .measure-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .measure-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .measure-cards article {
+    padding: 12px;
+    gap: 4px;
+  }
+  .measure-groups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .measure-groups button {
+    padding: 10px 4px;
+    font-size: 13px;
+  }
+  .measure-tools h2 {
+    width: 100%;
+  }
+  .measure-board header .field {
+    flex: 1 1 100px;
+  }
+}
