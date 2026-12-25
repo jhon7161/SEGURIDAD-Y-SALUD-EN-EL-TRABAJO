@@ -1,3 +1,4 @@
+import { useMatrixFullscreen } from '../../../../components/MatrixFullscreen';
 import { confirmAction, notifyAction } from '../../../../lib/confirm';
 import {
   memo,
@@ -411,6 +412,7 @@ export function FlexibleMatrixGrid({
   getColumnOptions,
   compactColumns: compactColumnsEnabled = false,
 }: FlexibleMatrixGridProps) {
+  const fullscreen = useMatrixFullscreen();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [dense, setDense] = useState(false);
   const [edges, setEdges] = useState({ left: false, right: false });
@@ -677,7 +679,7 @@ export function FlexibleMatrixGrid({
   }
 
   return (
-    <div className="flex-matrix" data-density={dense ? "compact" : "normal"}>
+    <div className="flex-matrix" data-expanded={fullscreen.expanded} data-density={dense ? "compact" : "normal"}>
       <div className="flex-matrix__toolbar">
         <div className="flex-matrix__toolbar-info" role="status">
           <strong>{filteredRows.length}</strong>
@@ -758,6 +760,7 @@ export function FlexibleMatrixGrid({
       </div>
 
       <div className="grid-controls">
+        {fullscreen.button}
         <button type="button" aria-pressed={dense} onClick={() => setDense(!dense)}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" stroke="currentColor" strokeWidth="1.5"><path d="M1 3h14M1 8h14M1 13h14"/></svg>
           Vista compacta

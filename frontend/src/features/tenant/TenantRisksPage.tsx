@@ -1,3 +1,4 @@
+import { useMatrixFullscreen } from '../../components/MatrixFullscreen';
 import { suggestions, inPeriod, years, readYear, currentYear } from './sst/prevention';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -107,6 +108,7 @@ export function TenantRisksPage({
 }: {
   embedded?: boolean;
 } = {}) {
+  const fullscreen = useMatrixFullscreen();
   const context = useAppSelector((state) => state.auth.context);
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) && !context?.read_only;
@@ -286,6 +288,7 @@ export function TenantRisksPage({
 
   return (
     <section
+      data-expanded={fullscreen.expanded}
       className={embedded ? 'risk-matrix-live' : 'panel panel--module'}
     >
       {embedded ? (
@@ -297,6 +300,7 @@ export function TenantRisksPage({
             </span>
           </div>
           <div className="row-actions">
+            {fullscreen.button}
             {canManage && (
               <button
                 type="button"
@@ -319,6 +323,7 @@ export function TenantRisksPage({
             </p>
           </div>
           <div className="row-actions">
+            {fullscreen.button}
             <Link
               to="/app/sst?seccion=ciclo"
               className="button button--ghost button--small"

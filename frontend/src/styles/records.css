@@ -934,3 +934,41 @@
     overflow: visible !important;
   }
 }
+
+@media screen {
+  body:has([data-expanded="true"] .matrix-expand) { overflow: hidden; }
+  body .app-shell :is(.panel, .risk-matrix-live, .flex-matrix)[data-expanded="true"] {
+    position: fixed;
+    inset: 0;
+    z-index: 800;
+    margin: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    padding: 8px;
+    border-radius: 0;
+    background: var(--surface);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  body .app-shell .flex-matrix[data-density][data-expanded="true"] {
+    display: flex;
+    flex-direction: column;
+  }
+  body .app-shell .flex-matrix[data-expanded="true"] > .flex-matrix__scroll {
+    flex: 1 0 45dvh;
+    max-height: none;
+  }
+  body .app-shell [data-expanded="true"] .matrix-expand {
+    background: var(--brand);
+    color: white;
+  }
+  body .app-shell [data-expanded="true"] > .grid-controls {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+  }
+  body .app-shell .grid-controls .matrix-expand {
+    margin-right: auto;
+  }
+}
