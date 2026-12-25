@@ -973,3 +973,39 @@ body .app-shell .home-campaign .row-actions {
     max-width: calc(100vw - 28px);
   }
 }
+
+@media (max-width: 960px) {
+  body .app-shell .app-header-inner {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  body .app-shell .app-header-user {
+    width: auto;
+    gap: 6px;
+    justify-content: flex-end;
+  }
+  body .app-shell .app-header .header-email {
+    display: none;
+  }
+  body .app-shell .page-heading--row {
+    align-items: flex-start;
+  }
+}
+@media (max-width: 720px) {
+  body .app-shell .app-header .header-surface,
+  body .app-shell .app-header .header-divider {
+    display: none;
+  }
+  body .app-shell .sst-pinned-standards--empty .sst-pinned-standards__heading {
+    gap: 3px;
+  }
+  body .app-shell .sst-pinned-standards--empty h2 {
+    font-size: 13px;
+  }
+  body .app-shell .workspace .workspace-context {
+    margin-bottom: 8px;
+    padding: 4px 0;
+  }
+}
