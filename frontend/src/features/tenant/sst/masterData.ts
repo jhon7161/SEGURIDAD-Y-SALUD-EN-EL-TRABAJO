@@ -1,3 +1,4 @@
+import { extraCases } from './sectorLibrary';
 import { suggestions, scenarios } from './prevention';
 export type Blueprint = {
   code: string;
@@ -223,72 +224,84 @@ export const sectors: Record<string, string> = {
 };
 const sectorCases = [
   [
+    '1',
     'Salud',
     'BIO-07',
     'Punción durante atención clínica',
     'Sustitución: evaluar dispositivos de seguridad. Ingeniería: disponer contenedores en el punto de uso. Administrativo: activar protocolo posexposición.',
   ],
   [
+    '2',
     'Construcción',
     'QUI-01',
     'Inhalación de sílice en corte de concreto',
     'Ingeniería: evaluar corte húmedo y extracción localizada. Administrativo: medir exposición y restringir acceso.',
   ],
   [
+    '3',
     'Minería',
     'QUI-03',
     'Atmósfera peligrosa en labores subterráneas',
     'Ingeniería: validar ventilación y monitoreo de gases. Administrativo: definir alarmas, suspensión y evacuación con el responsable técnico.',
   ],
   [
+    '4',
     'Ganadería',
     'SEG-01',
     'Aplastamiento durante manejo de bovinos',
     'Ingeniería: separar recorridos mediante mangas y barreras. Administrativo: revisar instalaciones y capacitar en manejo animal.',
   ],
   [
+    '5',
     'INPEC y custodia',
     'PSI-05',
     'Agresión durante custodia o traslado',
     'Ingeniería: verificar medios de alerta. Administrativo: revisar acompañamiento, comunicaciones y apoyo posterior al evento.',
   ],
   [
+    '6',
     'Aeronáutica',
     'SEG-15',
     'Atropello en plataforma aeroportuaria',
     'Ingeniería: separar tránsito peatonal y equipos de tierra. Administrativo: coordinar movimientos y permisos con el operador.',
   ],
   [
+    '7',
     'Aeronáutica',
     'FIS-01',
     'Exposición a turbinas en plataforma',
     'Ingeniería: evaluar aislamiento acústico. Administrativo: delimitar zonas y medir exposición. EPP: verificar ajuste y atenuación.',
   ],
   [
+    '8',
     'Ganadería',
     'BIO-02',
     'Zoonosis por contacto con animales',
     'Ingeniería: separar zonas de atención animal. Administrativo: coordinar vigilancia veterinaria e higiene. EPP: seleccionar barreras según contacto.',
   ],
   [
+    '9',
     'Minería',
     'NAT-03',
     'Desprendimiento en talud de explotación',
     'Ingeniería: verificar estabilidad con especialista. Administrativo: inspeccionar cambios y excluir zonas inestables.',
   ],
   [
+    '10',
     'INPEC y custodia',
     'BIO-01',
     'Transmisión respiratoria en espacios colectivos',
     'Ingeniería: evaluar ventilación. Administrativo: coordinar detección y atención con sanidad.',
   ],
   [
+    '11',
     'Salud',
     'BIO-M05',
     'Sobreesfuerzo al transferir pacientes',
     'Ingeniería: disponer ayudas de transferencia. Administrativo: valorar movilidad y apoyos requeridos antes de cada traslado.',
   ],
   [
+    '12',
     'Construcción',
     'SEG-04',
     'Caída desde borde de losa',
@@ -411,6 +424,7 @@ const response: Record<string, string> = {
   'Colapso de andamio': 'activar rescate especializado y restringir el acceso',
 };
 export const library: Blueprint[] = [
+  ...extraCases(names),
   ...Object.entries(names).map(([code, title]) => {
     const group = code.replace(/-?\d+$/, '');
     return {
@@ -421,8 +435,8 @@ export const library: Blueprint[] = [
       threat: false,
     };
   }),
-  ...sectorCases.map(([sector, base, risk, steps], i) => ({
-    code: base + ':' + (i + 1),
+  ...sectorCases.map(([id, sector, base, risk, steps]) => ({
+    code: base + ':' + id,
     sector,
     title: names[base],
     risk,

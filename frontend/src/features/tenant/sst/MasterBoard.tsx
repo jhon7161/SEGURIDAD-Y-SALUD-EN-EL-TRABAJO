@@ -1,3 +1,4 @@
+import { sectorReferences } from './sectorLibrary';
 import { useState } from 'react';
 import { useAppSelector } from '../../../app/hooks';
 import {
@@ -58,6 +59,7 @@ export function MasterBoard({ mode, apply, base }: Props) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [limit, show] = useState(12);
   const code = tab === 2 ? 'CAT-020' : 'CAT-004';
+  const refs = sectorReferences(sector);
   const query = useGetSgsstCatalogItemsQuery(code);
   const [create, adding] = useCreateSgsstCatalogItemMutation();
   const [update, editing] = useUpdateSgsstCatalogItemMutation();
@@ -76,7 +78,18 @@ export function MasterBoard({ mode, apply, base }: Props) {
       relevant(x, sector) &&
       (!base || base === hazardCode(x)) &&
       normalize(
-        [x.title, x.risk, x.sector, x.code, x.steps].join(' '),
+        [
+          x.title,
+          x.risk,
+          x.sector,
+          x.code,
+          x.steps,
+          x.sector
+            ? sectorReferences(x.sector)
+                .map((r) => r.label)
+                .join(' ')
+            : '',
+        ].join(' '),
       ).includes(normalize(search.trim())),
   );
   const matches = shared
@@ -192,6 +205,28 @@ export function MasterBoard({ mode, apply, base }: Props) {
           : 'Evalúa eliminación, sustitución, ingeniería, medidas administrativas y EPP complementario, según pertinencia.'}{' '}
         Las propuestas requieren validación técnica y sectorial.
       </small>
+      {refs.length > 0 && (
+        <details key={sector} className="prev-sources">
+          <summary>
+            Fuentes y alcance · {sector} ({refs.length})
+          </summary>
+          <p>
+            Referencias para revisar según actividad, instalación y población
+            expuesta. Confirma vigencia y aplicabilidad antes de aprobar el
+            plan.
+          </p>
+          <ul>
+            {refs.map((r) => (
+              <li key={r.url}>
+                <a target="_blank" rel="noreferrer" href={r.url}>
+                  {r.label} ↗
+                </a>{' '}
+                · {r.scope}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <p role="status">
         {query.isError
           ? 'No se pudo cargar la selección de la empresa. Se muestra la base general.'
@@ -226,6 +261,19 @@ export function MasterBoard({ mode, apply, base }: Props) {
                 <p>
                   {tab === 1 ? 'Peligro · ' + x.title : 'Riesgo · ' + x.risk}
                 </p>
+              )}
+              {x.sector && !sector && (
+                <details>
+                  <summary>Fuentes del sector</summary>
+                  {sectorReferences(x.sector).map((r) => (
+                    <p key={r.url}>
+                      <a target="_blank" rel="noreferrer" href={r.url}>
+                        {r.label} ↗
+                      </a>{' '}
+                      · {r.scope}
+                    </p>
+                  ))}
+                </details>
               )}
               <details>
                 <summary>
