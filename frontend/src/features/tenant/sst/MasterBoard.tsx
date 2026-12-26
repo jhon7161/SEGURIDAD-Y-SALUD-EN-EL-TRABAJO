@@ -17,6 +17,8 @@ import {
 import './masterBoard.css';
 const tabs = ['Peligros', 'Riesgos', 'Amenazas'];
 type Props = {
+  table?: boolean;
+  changeTable?: (value: boolean) => void;
   mode?: 'plan' | 'matrix' | 'area' | 'threat' | 'control';
   base?: string;
   apply?: (item: Blueprint) => string;
@@ -46,14 +48,16 @@ export function MasterPicker(props: Props) {
     </div>
   );
 }
-export function MasterBoard({ mode, apply, base }: Props) {
+export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
   const context = useAppSelector((s) => s.auth.context);
   const manage =
     context &&
     !context.read_only &&
     context.permissions.some((p) => ['sst.manage', 'sgsst.manage'].includes(p));
   const [tab, change] = useState(mode === 'plan' || mode === 'threat' ? 2 : 0);
-  const [matrix, setMatrix] = useState(false);
+  const [localTable, setLocalTable] = useState(false);
+  const matrix = table ?? localTable;
+  const setMatrix = changeTable ?? setLocalTable;
   const fullscreen = useMatrixFullscreen();
   const columns =
     tab === 2

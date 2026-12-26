@@ -31,6 +31,12 @@ const TABS: Array<ModuleTabItem<RiesgosTab>> = [
 export function RiesgosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [tab] = useModuleTab<RiesgosTab>(TABS, 'gtc45', 'seccion');
+  const showTable = searchParams.get('vista') !== 'tarjetas';
+  function setTable(value: boolean) {
+    const next = new URLSearchParams(searchParams);
+    next.set('vista', value ? 'matriz' : 'tarjetas');
+    setSearchParams(next, { replace: true });
+  }
   const matrixId = tab === 'matrices' ? searchParams.get('matriz') : null;
   const showMatrixEditor = tab === 'matrices' && Boolean(matrixId);
 
@@ -52,13 +58,13 @@ export function RiesgosPage() {
       {tab === 'eventos' && <EventSummary />}
       {tab === 'catalogo' && (
         <>
-          <MasterBoard />
+          <MasterBoard table={showTable} changeTable={setTable} />
           <details>
             <summary>
               Consultar valoraciones, amenazas y eventos registrados en mi
               empresa
             </summary>
-            <PreventionCatalog />
+            <PreventionCatalog table={showTable} changeTable={setTable} />
           </details>
         </>
       )}
