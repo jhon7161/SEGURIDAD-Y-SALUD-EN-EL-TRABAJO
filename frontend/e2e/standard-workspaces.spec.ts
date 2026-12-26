@@ -2412,6 +2412,48 @@ test('mediciones selecciona el año y compara con el año anterior', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('mediciones compara cada vigencia con el año inmediatamente anterior', async ({
+  page,
+}) => {
+  await page.goto('/app/sst?seccion=mediciones&year=2026&grupo=resultado', {
+    waitUntil: 'networkidle',
+  });
+  await expect(
+    page.getByRole('button', { name: 'Comparar con 2025' }),
+  ).toBeVisible({ timeout: 30_000 });
+  const yearSelect = page
+    .locator('.measure-tools label.field')
+    .filter({ hasText: 'Vigencia' })
+    .locator('select');
+  await yearSelect.selectOption('2027');
+  await expect(page).toHaveURL(/year=2027/);
+  await expect(yearSelect).toHaveValue('2027');
+  await expect(
+    page.getByRole('button', { name: 'Comparar con 2026' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Comparar con 2026' }).click();
+  const fullScreen = page.locator('.full-screen-view');
+  await expect(fullScreen).toBeVisible();
+  await expect(
+    fullScreen.getByRole('heading', {
+      name: 'Comparación de indicadores · 2026 vs 2027',
+    }),
+  ).toBeVisible();
+  await expect(
+    fullScreen.getByRole('link', { name: 'Volver a Mediciones' }),
+  ).toHaveAttribute('href', '/app/sst?seccion=mediciones&year=2027');
+  await fullScreen.getByRole('link', { name: 'Volver a Mediciones' }).click();
+  await expect(page).toHaveURL(/\/app\/sst\?seccion=mediciones&year=2027/);
+  await expect(
+    page.getByRole('button', { name: 'Comparar con 2026' }),
+  ).toBeVisible();
+  await page.locator('.measure-tools label.field').filter({ hasText: 'Vigencia' }).locator('select').selectOption('2025');
+  await expect(
+    page.getByRole('button', { name: 'Comparar con 2024' }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('el formulario AT/EL registra la fecha de reporte del evento', async ({
   page,
 }) => {

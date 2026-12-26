@@ -149,8 +149,8 @@ export function TenantSstMeasurementsPage() {
   const { structureRows, structureSummary, processRows, additionalResultRows } =
     useSstIndicatorFamilies(year, { month: monthKey });
   const yearOptions = useMemo(() => {
-    const values = new Set<number>([year]);
-    for (let offset = 0; offset < 4; offset += 1) {
+    const values = new Set<number>([year, CURRENT_YEAR + 1]);
+    for (let offset = 0; offset <= 4; offset += 1) {
       values.add(CURRENT_YEAR - offset);
     }
     return [...values].sort((a, b) => b - a);
