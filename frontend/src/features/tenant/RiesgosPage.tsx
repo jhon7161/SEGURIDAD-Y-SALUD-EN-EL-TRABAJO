@@ -1,3 +1,8 @@
+import { useState } from 'react';
+import {
+  OccupationPicker,
+  type OccupationalDraft,
+} from './sst/OccupationPicker';
 import { MasterBoard } from './sst/MasterBoard';
 import { PreventionCatalog } from './sst/PreventionCatalog';
 import { EventSummary } from './sst/EventCounts';
@@ -30,6 +35,7 @@ const TABS: Array<ModuleTabItem<RiesgosTab>> = [
  */
 export function RiesgosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [draft, setDraft] = useState<OccupationalDraft>();
   const [tab] = useModuleTab<RiesgosTab>(TABS, 'gtc45', 'seccion');
   const showTable = searchParams.get('vista') !== 'tarjetas';
   function setTable(value: boolean) {
@@ -40,7 +46,8 @@ export function RiesgosPage() {
   const matrixId = tab === 'matrices' ? searchParams.get('matriz') : null;
   const showMatrixEditor = tab === 'matrices' && Boolean(matrixId);
 
-  function handleTabChange(id: RiesgosTab) {
+  function handleTabChange(id: RiesgosTab, selection?: OccupationalDraft) {
+    setDraft(selection);
     const next = new URLSearchParams(searchParams);
     next.delete('matriz');
     next.set('seccion', id);
@@ -53,11 +60,19 @@ export function RiesgosPage() {
         label="Secciones de gestión de riesgos"
         items={TABS}
         active={tab}
-        onChange={handleTabChange}
+        onChange={(id) => handleTabChange(id)}
       />
       {tab === 'eventos' && <EventSummary />}
       {tab === 'catalogo' && (
         <>
+          <details className="card" style={{ padding: 14, minWidth: 0 }}>
+            <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+              Catálogo por ocupación · CUOC 2025 · 683 ocupaciones
+            </summary>
+            <OccupationPicker
+              onPick={(item) => handleTabChange('gtc45', item)}
+            />
+          </details>
           <MasterBoard table={showTable} changeTable={setTable} />
           <details>
             <summary>
@@ -68,7 +83,12 @@ export function RiesgosPage() {
           </details>
         </>
       )}
-      {tab === 'gtc45' && <TenantRisksPage />}
+      {tab === 'gtc45' && (
+        <TenantRisksPage
+          initialDraft={draft}
+          clearDraft={() => setDraft(undefined)}
+        />
+      )}
       {tab === 'matrices' &&
         (showMatrixEditor ? (
           <TenantSstMatrixEditorPage matrixId={matrixId ?? undefined} />

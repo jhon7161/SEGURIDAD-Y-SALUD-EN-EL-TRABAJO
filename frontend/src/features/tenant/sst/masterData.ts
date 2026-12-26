@@ -1,3 +1,4 @@
+import humanThreats from './humanThreats.json';
 import { extraCases } from './sectorLibrary';
 import { suggestions, scenarios } from './prevention';
 export type Blueprint = {
@@ -424,17 +425,21 @@ const response: Record<string, string> = {
   'Colapso de andamio': 'activar rescate especializado y restringir el acceso',
 };
 export const library: Blueprint[] = [
+  ...humanThreats,
   ...extraCases(names),
-  ...Object.entries(names).map(([code, title]) => {
-    const group = code.replace(/-?\d+$/, '');
-    return {
-      code,
-      title,
-      risk: exposures[group][Number(code.slice(-2)) - 1],
-      steps: controls(code, group),
-      threat: false,
-    };
-  }),
+  // Los fenómenos naturales tienen su propia ficha de emergencia en scenarios y extras.
+  ...Object.entries(names)
+    .filter(([code]) => !code.startsWith('NAT-'))
+    .map(([code, title]) => {
+      const group = code.replace(/-?\d+$/, '');
+      return {
+        code,
+        title,
+        risk: exposures[group][Number(code.slice(-2)) - 1],
+        steps: controls(code, group),
+        threat: false,
+      };
+    }),
   ...sectorCases.map(([id, sector, base, risk, steps]) => ({
     code: base + ':' + id,
     sector,

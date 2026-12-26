@@ -1,3 +1,4 @@
+import { OccupationPicker } from '../sst/OccupationPicker';
 import { MasterPicker } from '../sst/MasterBoard';
 import { CatalogPicker } from '../sst/PreventionCatalog';
 import { useEffect, useMemo, useState } from 'react';
@@ -690,6 +691,34 @@ export function AreasPanel({ canManage, radiationEnabled }: AreasPanelProps) {
                 }
               />
             </label>
+            {characterizationOpen && (
+              <details style={{ gridColumn: '1 / -1', minWidth: 0 }}>
+                <summary style={{ cursor: 'pointer' }}>
+                  Añadir factores por ocupación · CUOC
+                </summary>
+                <OccupationPicker
+                  embedded
+                  onPick={(item) => {
+                    const tag = item.notes?.split(']')[0];
+                    if (!tag || charForm.hazards.includes(tag + ']')) {
+                      setError('Esta ficha ya está asociada al área.');
+                      return;
+                    }
+                    const hazards = [charForm.hazards, item.task, item.notes]
+                      .filter(Boolean)
+                      .join('\n');
+                    if (hazards.length > 3000) {
+                      setError(
+                        'Resume los factores del área antes de agregar esta ficha. El límite es 3000 caracteres.',
+                      );
+                      return;
+                    }
+                    setError(null);
+                    setCharForm((f) => ({ ...f, hazards }));
+                  }}
+                />
+              </details>
+            )}
             {characterizationOpen && (
               <MasterPicker
                 mode="area"

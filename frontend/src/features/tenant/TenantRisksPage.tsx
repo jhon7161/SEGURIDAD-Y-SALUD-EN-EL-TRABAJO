@@ -1,3 +1,7 @@
+import {
+  OccupationPicker,
+  type OccupationalDraft,
+} from './sst/OccupationPicker';
 import { MasterPicker } from './sst/MasterBoard';
 import { hazardCode as sourceCode } from './sst/masterData';
 import { CatalogPicker } from './sst/PreventionCatalog';
@@ -115,8 +119,12 @@ function controlsSummary(assessment: SstRiskAssessment): string {
 
 export function TenantRisksPage({
   embedded = false,
+  initialDraft,
+  clearDraft,
 }: {
   embedded?: boolean;
+  initialDraft?: OccupationalDraft;
+  clearDraft?: () => void;
 } = {}) {
   const fullscreen = useMatrixFullscreen();
   const context = useAppSelector((state) => state.auth.context);
@@ -163,8 +171,38 @@ export function TenantRisksPage({
   const [updateControl, { isLoading: updatingControl }] =
     useUpdateRiskControlMutation();
 
-  const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState<SstRiskAssessmentInput>(emptyForm);
+  const [createOpen, setCreateOpen] = useState(!!initialDraft && canManage);
+  function closeForm() {
+    setCreateOpen(false);
+    clearDraft?.();
+  }
+  const [picker, setPicker] = useState(false);
+  const [pending, confirmChange] = useState<OccupationalDraft>();
+  function applyOccupation(item: OccupationalDraft) {
+    setForm((f) => ({
+      ...f,
+      ...item,
+      probability: 0,
+      consequence: 0,
+      workers_exposed: 0,
+      existing_controls: '',
+    }));
+    setNeedle('');
+    confirmChange(undefined);
+    setPicker(false);
+    setFormError(null);
+  }
+  const [form, setForm] = useState<SstRiskAssessmentInput>(() =>
+    initialDraft && canManage
+      ? {
+          ...emptyForm(),
+          ...initialDraft,
+          probability: 0,
+          consequence: 0,
+          workers_exposed: 0,
+        }
+      : emptyForm(),
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -205,14 +243,23 @@ export function TenantRisksPage({
   );
 
   function openCreate() {
+    setPicker(false);
+    confirmChange(undefined);
     setNeedle('');
-    setForm(emptyForm());
+    setForm({
+      ...emptyForm(),
+      probability: 0,
+      consequence: 0,
+      workers_exposed: 0,
+    });
     setEditingId(null);
     setFormError(null);
     setCreateOpen(true);
   }
 
   function openEdit(assessment: SstRiskAssessment) {
+    setPicker(false);
+    confirmChange(undefined);
     setNeedle('');
     setForm({
       site_id: assessment.site_id ?? '',
@@ -246,6 +293,26 @@ export function TenantRisksPage({
       setFormError('Asocia el riesgo a un área o a un cargo.');
       return;
     }
+    if (
+      !Number.isInteger(form.workers_exposed) ||
+      Number(form.workers_exposed) < 1 ||
+      [form.probability, form.consequence].some(
+        (n) => !Number.isInteger(n) || n < 1 || n > 5,
+      )
+    ) {
+      setFormError(
+        'Completa el número de expuestos, la probabilidad y la consecuencia para el puesto real.',
+      );
+      return;
+    }
+    if ((form.notes?.length ?? 0) > 4000) {
+      setFormError('Las notas no pueden superar 4000 caracteres.');
+      return;
+    }
+    if (pending) {
+      setFormError('Confirma o descarta la ficha pendiente antes de guardar.');
+      return;
+    }
     const payload: SstRiskAssessmentInput = {
       ...form,
       site_id: form.site_id || null,
@@ -266,7 +333,9 @@ export function TenantRisksPage({
         setSuccess('Evaluación de riesgo actualizada.');
       } else {
         await createRisk(payload).unwrap();
-        setSuccess('Peligro identificado y valorado según GTC 45.');
+        setSuccess(
+          'Peligro registrado y riesgo valorado en la escala interna.',
+        );
       }
       if (
         period &&
@@ -280,7 +349,7 @@ export function TenantRisksPage({
         )
       )
         setPeriod('');
-      setCreateOpen(false);
+      closeForm();
     } catch (err) {
       setFormError(
         queryErrorMessage(err, 'No se pudo guardar la evaluación de riesgo.'),
@@ -672,6 +741,9 @@ export function TenantRisksPage({
                   </td>
                   <td data-label="Tarea y exposición">
                     <div className="table-primary">{assessment.task}</div>
+                    {assessment.notes?.startsWith('[CUOC ') && (
+                      <small>{assessment.notes.split('\n')[0]}</small>
+                    )}
                     <div className="table-secondary">
                       {assessment.process ? `${assessment.process} · ` : ''}
                       {assessment.exposure_route ??
@@ -758,13 +830,80 @@ export function TenantRisksPage({
         }
         eyebrow="SST · Matriz de riesgos"
         wide
-        onClose={() => setCreateOpen(false)}
+        onClose={closeForm}
       >
         <div className="form-section">
           <div className="form-section-heading">
             <h3>Ubicación y peligro</h3>
             <p>Asocia el peligro a la sede, área y cargo donde se presenta.</p>
           </div>
+          {!editingId && (
+            <div>
+              <button
+                type="button"
+                className="button button--primary"
+                aria-expanded={picker}
+                onClick={() => {
+                  setPicker(!picker);
+                  confirmChange(undefined);
+                }}
+              >
+                {picker
+                  ? 'Cerrar catálogo CUOC'
+                  : 'Elegir ocupación y tarea · CUOC'}
+              </button>
+              {picker && (
+                <OccupationPicker
+                  embedded
+                  onPick={(item) => {
+                    if (
+                      form.task ||
+                      form.notes ||
+                      form.exposure_route ||
+                      form.existing_controls ||
+                      form.hazard_id
+                    )
+                      confirmChange(item);
+                    else applyOccupation(item);
+                  }}
+                />
+              )}
+              {pending && (
+                <div role="alert">
+                  Reemplazar la tarea por «{pending.task}» cambiará el peligro,
+                  la exposición, las notas y los controles del borrador. Se
+                  reiniciarán el número de expuestos y la puntuación.
+                  <button
+                    className="button"
+                    type="button"
+                    onClick={() => applyOccupation(pending)}
+                  >
+                    Reemplazar borrador
+                  </button>
+                  <button
+                    className="button"
+                    type="button"
+                    onClick={() => confirmChange(undefined)}
+                  >
+                    Conservar borrador
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          {form.notes?.startsWith('[CUOC ') && (
+            <div className="form-section">
+              <strong>{form.notes.split('\n')[0]}</strong>
+              <p style={{ whiteSpace: 'pre-line' }}>
+                {form.notes.split('\n').slice(1, 4).join('\n')}
+              </p>
+              <p>
+                Revisa el peligro asociado y adapta la tarea, el evento y las
+                medidas propuestas en Notas. Selecciona el área o cargo real de
+                esta empresa.
+              </p>
+            </div>
+          )}
           <MasterPicker
             mode="matrix"
             apply={(item) => {
@@ -951,7 +1090,7 @@ export function TenantRisksPage({
               />
             </label>
             <label className="field">
-              <span>Vía de exposición</span>
+              <span>Evento o vía de exposición</span>
               <input
                 className="input"
                 placeholder="Inhalatoria, dérmica, ocular…"
@@ -970,7 +1109,7 @@ export function TenantRisksPage({
                 className="input"
                 type="number"
                 min={1}
-                value={form.workers_exposed ?? 1}
+                value={form.workers_exposed || ''}
                 onChange={(event) =>
                   setForm((prev) => ({
                     ...prev,
@@ -985,7 +1124,10 @@ export function TenantRisksPage({
         <div className="form-section">
           <div className="form-section-heading">
             <h3>Valoración del riesgo</h3>
-            <p>Probabilidad y consecuencia de 1 a 5, según GTC 45.</p>
+            <p>
+              Escala interna simplificada de 1 a 5 para probabilidad y
+              consecuencia. No equivale al cálculo completo de la GTC 45.
+            </p>
           </div>
           <div className="form-grid form-grid--three">
             <label className="field">
@@ -995,7 +1137,7 @@ export function TenantRisksPage({
                 type="number"
                 min={1}
                 max={5}
-                value={form.probability}
+                value={form.probability || ''}
                 onChange={(event) =>
                   setForm((prev) => ({
                     ...prev,
@@ -1011,7 +1153,7 @@ export function TenantRisksPage({
                 type="number"
                 min={1}
                 max={5}
-                value={form.consequence}
+                value={form.consequence || ''}
                 onChange={(event) =>
                   setForm((prev) => ({
                     ...prev,
@@ -1023,7 +1165,7 @@ export function TenantRisksPage({
             <div className="field">
               <span>Resultado</span>
               <div className="risk-score-preview">
-                <strong>{projectedScore}</strong>
+                <strong>{projectedScore || 'Pendiente'}</strong>
                 <span
                   className="badge risk-badge"
                   style={{
@@ -1031,7 +1173,7 @@ export function TenantRisksPage({
                     background: `${projectedLevel?.color ?? '#64748b'}1f`,
                   }}
                 >
-                  {projectedLevel
+                  {projectedScore > 0 && projectedLevel
                     ? LEVEL_LABELS[projectedLevel.level]
                     : 'Sin banda'}
                 </span>
@@ -1117,7 +1259,7 @@ export function TenantRisksPage({
           <button
             type="button"
             className="button button--ghost"
-            onClick={() => setCreateOpen(false)}
+            onClick={closeForm}
           >
             Cancelar
           </button>
@@ -1173,6 +1315,12 @@ export function TenantRisksPage({
                 <dd>{detail.review_date ?? 'Sin programar'}</dd>
               </div>
             </div>
+            {detail.notes && (
+              <div className="form-section">
+                <h3>Notas y propuestas</h3>
+                <p style={{ whiteSpace: 'pre-line' }}>{detail.notes}</p>
+              </div>
+            )}
             {detail.existing_controls && (
               <div className="form-section">
                 <div className="form-section-heading">
@@ -1247,6 +1395,7 @@ export function TenantRisksPage({
                 <ControlForm
                   key={detail.id}
                   hazardCode={detail.hazard_code}
+                  notes={detail.notes}
                   assessmentId={detail.id}
                   creating={creatingControl}
                   onCreate={async (body) => {
@@ -1309,11 +1458,13 @@ export function TenantRisksPage({
 }
 
 function ControlForm({
+  notes,
   hazardCode,
   assessmentId,
   creating,
   onCreate,
 }: {
+  notes?: string | null;
   hazardCode: string;
   assessmentId: string;
   creating: boolean;
@@ -1349,6 +1500,39 @@ function ControlForm({
 
   return (
     <div className="risk-control-form" data-assessment={assessmentId}>
+      {notes?.startsWith('[CUOC ') && (
+        <div>
+          <strong>Propuestas de la ocupación</strong>
+          {CONTROL_ORDER.map((type) => {
+            const prefix =
+              (type === 'administrativo'
+                ? 'Administrativos'
+                : CONTROL_LABELS[type]) + ': ';
+            const proposal = notes
+              .split('\n')
+              .find((v) => v.startsWith(prefix))
+              ?.slice(prefix.length)
+              .trim();
+            if (!proposal || proposal.startsWith('No aplica')) return null;
+            return (
+              <p key={type}>
+                <button
+                  className="button button--ghost button--small"
+                  type="button"
+                  disabled={!!description.trim()}
+                  onClick={() => {
+                    setControlType(type);
+                    setDescription(proposal);
+                  }}
+                >
+                  Usar {CONTROL_LABELS[type]}
+                </button>{' '}
+                {proposal}
+              </p>
+            );
+          })}
+        </div>
+      )}
       {idea && (
         <MasterPicker
           mode="control"
