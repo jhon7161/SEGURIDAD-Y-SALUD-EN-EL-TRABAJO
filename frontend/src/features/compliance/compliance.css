@@ -112,7 +112,7 @@
   margin-bottom: 14px;
 }
 
-.compliance-panel > :not(.panel-header):not(.table-wrap):not(.empty-state) {
+.compliance-panel > :not(.panel-header):not(.table-wrap):not(.empty-state):not(.full-screen-view) {
   margin-left: 20px;
   margin-right: 20px;
 }
@@ -2103,7 +2103,7 @@
     display: block;
     padding: 0 0 4px;
   }
-  .compliance-panel > :not(.panel-header):not(.table-wrap):not(.empty-state) {
+  .compliance-panel > :not(.panel-header):not(.table-wrap):not(.empty-state):not(.full-screen-view) {
     margin-left: 14px;
     margin-right: 14px;
   }

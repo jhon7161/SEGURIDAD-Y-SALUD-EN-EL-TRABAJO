@@ -1935,3 +1935,127 @@
     color: #f1f6ff;
   }
 }
+
+/* Encabezados de página, cumplimiento y convivencia laboral --------------- */
+@media screen {
+  #root .app-shell .page-heading {
+    background:
+      radial-gradient(
+        460px 220px at 100% 0%,
+        rgba(92, 231, 242, 0.14),
+        transparent 68%
+      ),
+      linear-gradient(160deg, #102246, #0b1935) !important;
+    border-color: #37527f !important;
+    color: var(--text);
+    box-shadow: var(--elevation);
+  }
+  #root .app-shell .page-heading :is(h1, h2) {
+    color: #f5f8ff;
+  }
+  #root .app-shell .page-heading p {
+    color: #bfd0ee;
+  }
+  #root .app-shell .page-heading .eyebrow {
+    color: #7fe9f5;
+  }
+  #root .app-shell .button--secondary {
+    background: #17305a;
+    border-color: #4a658f;
+    color: #eef5ff;
+    box-shadow: none;
+  }
+  #root .app-shell .button--secondary:hover:not(:disabled) {
+    background: #213d6d;
+    border-color: #6f9bff;
+    color: #ffffff;
+  }
+  #root .app-shell .compliance-kpi {
+    background: linear-gradient(160deg, #102246, #0c1b38);
+    border-color: #354b78;
+    color: var(--text);
+    box-shadow: 0 2px 10px rgba(2, 8, 26, 0.35);
+  }
+  #root .app-shell .compliance-kpi::before {
+    background: #5575ab;
+  }
+  #root .app-shell .compliance-kpi--assessment::before {
+    background: var(--module, var(--sst));
+  }
+  #root .app-shell .compliance-kpi--ok::before {
+    background: #34d399;
+  }
+  #root .app-shell .compliance-kpi--warn::before {
+    background: #fbbf24;
+  }
+  #root .app-shell .compliance-kpi--danger::before {
+    background: #fb7185;
+  }
+  #root .app-shell .compliance-kpi__label {
+    color: #9fbde8;
+  }
+  #root .app-shell .compliance-kpi > strong {
+    color: #f5f8ff;
+  }
+  #root .app-shell .compliance-kpi > strong small {
+    color: #adc3e6;
+  }
+  #root .app-shell .compliance-kpi p {
+    color: #bfd0ee;
+  }
+  #root .app-shell .compliance-kpi__link {
+    color: #ccadff;
+  }
+  #root .app-shell .compliance-kpi__link:hover {
+    color: #e6d6ff;
+  }
+  #root .app-shell .compliance-progress {
+    background: #1d3359;
+  }
+  #root .app-shell .compliance-progress > span {
+    background: linear-gradient(90deg, #5ce7f2, #8e8bff);
+  }
+  #root .app-shell .compliance-kpi--warn .compliance-progress > span {
+    background: linear-gradient(90deg, #b45309, #fbbf24);
+  }
+  #root .app-shell .compliance-kpi--danger .compliance-progress > span {
+    background: linear-gradient(90deg, #b91c1c, #fb7185);
+  }
+  #root .app-shell .compliance-loading {
+    background: #0c1b38;
+    border-color: #354b78;
+    color: #bfd0ee;
+  }
+  #root .app-shell .compliance-panel.compliance-channel-panel {
+    background:
+      radial-gradient(
+        460px 220px at 100% 0%,
+        rgba(92, 231, 242, 0.12),
+        transparent 70%
+      ),
+      linear-gradient(160deg, #102246, #0b1935) !important;
+    border-color: #37527f !important;
+  }
+  #root .app-shell .compliance-footnote {
+    color: #9fbde8;
+  }
+  #root .app-shell .convivencia-case__code {
+    color: #8fd8ff;
+  }
+  #root .app-shell .convivencia-act__details summary {
+    color: #7fe9f5;
+  }
+  #root .app-shell .pesv-fieldset {
+    background: #0c1b38;
+    border-color: #354b78;
+    color: var(--text);
+  }
+  #root .app-shell .pesv-fieldset legend {
+    color: #7fe9f5;
+  }
+  #root .app-shell .pesv-checkbox {
+    background: #0c1b38;
+    border-color: #354b78;
+    color: var(--text);
+  }
+}
