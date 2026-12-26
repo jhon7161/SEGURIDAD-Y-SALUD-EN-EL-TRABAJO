@@ -1,3 +1,4 @@
+import { MasterPicker } from '../sst/MasterBoard';
 import { scenarios } from '../sst/prevention';
 import { useEffect, useState } from 'react';
 import { FullScreenView } from '../../../components/FullScreenView';
@@ -184,10 +185,33 @@ export function EmergencyPlanDialog({
             maxLength={4000}
           />
         </label>
+        <MasterPicker
+          mode="plan"
+          apply={(item) => {
+            const marker = '[' + item.code + ']';
+            if (responsibilities.includes(marker))
+              return 'Esta amenaza ya figura en el plan. Edita sus acciones en el formulario.';
+            const next = [
+              responsibilities,
+              marker + ' ' + item.title + ' · Responsable por definir',
+              item.steps,
+            ]
+              .filter(Boolean)
+              .join('\n');
+            if (next.length > 8000)
+              return 'No hay espacio para la ficha completa. Resume las acciones antes de añadir otra amenaza.';
+            setResponsibilities(next);
+            return 'Acciones cargadas. Ajusta responsables, recursos y procedimientos para esta sede antes de guardar.';
+          }}
+        />
         <label className="field">
-          <span>Responsabilidades</span>
+          <span>
+            Responsabilidades y acciones por amenaza · {responsibilities.length}
+            /8000
+          </span>
           <textarea
             className="input textarea"
+            rows={9}
             value={responsibilities}
             onChange={(event) => setResponsibilities(event.target.value)}
             maxLength={8000}
@@ -195,18 +219,38 @@ export function EmergencyPlanDialog({
         </label>
         <label className="field">
           <span>Amenazas de la sede · guía opcional</span>
-          <select className="input" value="" onChange={e=>{
-            const entry = scenarios.find(([name])=>name===e.target.value);
-            if(entry) setNotes(previous => [previous,entry.join(' — ')].filter(Boolean).join('\n'));
-          }}>
+          <select
+            className="input"
+            value=""
+            onChange={(e) => {
+              const entry = scenarios.find(([name]) => name === e.target.value);
+              if (entry)
+                setNotes((previous) =>
+                  [previous, entry.join(' — ')].filter(Boolean).join('\n'),
+                );
+            }}
+          >
             <option value="">Añadir una medida propuesta a las notas…</option>
-            {scenarios.map(([name,measure])=><option key={name} value={name}
-              disabled={notes.includes(name+' — ') || notes.length+name.length+measure.length+4>2000}>{name}</option>)}
+            {scenarios.map(([name, measure]) => (
+              <option
+                key={name}
+                value={name}
+                disabled={
+                  notes.includes(name + ' — ') ||
+                  notes.length + name.length + measure.length + 4 > 2000
+                }
+              >
+                {name}
+              </option>
+            ))}
           </select>
         </label>
         <label className="field">
           <span>Notas · {notes.length}/2000</span>
-          <small>Incluye amenazas propias, vulnerabilidad, recursos y responsables. Las propuestas requieren validación.</small>
+          <small>
+            Incluye amenazas propias, vulnerabilidad, recursos y responsables.
+            Las propuestas requieren validación.
+          </small>
           <textarea
             className="input textarea"
             value={notes}

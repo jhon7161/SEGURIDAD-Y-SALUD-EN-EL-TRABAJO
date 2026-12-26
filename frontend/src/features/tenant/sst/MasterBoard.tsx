@@ -1,0 +1,310 @@
+import { useState } from 'react';
+import { useAppSelector } from '../../../app/hooks';
+import {
+  useGetSgsstCatalogItemsQuery,
+  useCreateSgsstCatalogItemMutation,
+  useUpdateSgsstCatalogItemMutation,
+} from '../../api/tenantApi';
+import {
+  library,
+  relevant,
+  sectors,
+  hazardCode,
+  type Blueprint,
+} from './masterData';
+import './masterBoard.css';
+const tabs = ['Peligros', 'Riesgos', 'Amenazas'];
+type Props = {
+  mode?: 'plan' | 'matrix' | 'area' | 'threat' | 'control';
+  base?: string;
+  apply?: (item: Blueprint) => string;
+};
+const normalize = (x: string) =>
+  x
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+export function MasterPicker(props: Props) {
+  const [open, toggle] = useState(false);
+  return (
+    <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
+      <button
+        type="button"
+        className="button button--primary button--small"
+        onClick={() => toggle(!open)}
+        aria-expanded={open}
+      >
+        {open
+          ? 'Cerrar tablero'
+          : props.mode === 'plan' || props.mode === 'threat'
+            ? 'Seleccionar amenazas del tablero maestro'
+            : 'Abrir tablero maestro'}
+      </button>
+      {open && <MasterBoard {...props} />}
+    </div>
+  );
+}
+export function MasterBoard({ mode, apply, base }: Props) {
+  const context = useAppSelector((s) => s.auth.context);
+  const manage =
+    context &&
+    !context.read_only &&
+    context.permissions.some((p) => ['sst.manage', 'sgsst.manage'].includes(p));
+  const [tab, change] = useState(mode === 'plan' || mode === 'threat' ? 2 : 0);
+  const [search, filter] = useState('');
+  const [sector, pick] = useState('');
+  const [mine, toggle] = useState(false);
+  const [message, notify] = useState('');
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [limit, show] = useState(12);
+  const code = tab === 2 ? 'CAT-020' : 'CAT-004';
+  const query = useGetSgsstCatalogItemsQuery(code);
+  const [create, adding] = useCreateSgsstCatalogItemMutation();
+  const [update, editing] = useUpdateSgsstCatalogItemMutation();
+  const waiting = query.isFetching || adding.isLoading || editing.isLoading;
+  const company = new Map(
+    (query.currentData?.items ?? [])
+      .filter(
+        (row) =>
+          row.tenant_id === context?.tenant_id &&
+          row.item_code.startsWith('PREV-'),
+      )
+      .map((row) => [row.item_code.slice(5), row]),
+  );
+  const shared = library.filter(
+    (x) =>
+      relevant(x, sector) &&
+      (!base || base === hazardCode(x)) &&
+      normalize(
+        [x.title, x.risk, x.sector, x.code, x.steps].join(' '),
+      ).includes(normalize(search.trim())),
+  );
+  const matches = shared
+    .slice()
+    .sort((a, b) =>
+      sector ? Number(b.sector === sector) - Number(a.sector === sector) : 0,
+    )
+    .filter(
+      (x) =>
+        x.threat === (tab === 2) && (!mine || company.get(x.code)?.is_active),
+    );
+  async function save(x: Blueprint, active: boolean) {
+    const old = company.get(x.code);
+    const body = {
+      item_code: 'PREV-' + x.code,
+      label: [x.title, x.risk].filter(Boolean).join(' · '),
+      is_active: active,
+      metadata: {
+        ...old?.metadata,
+        version: 1,
+        steps: x.steps,
+        risk: x.risk,
+        base: hazardCode(x),
+      },
+    };
+    try {
+      if (old) await update({ id: old.id, body }).unwrap();
+      else await create({ code, body }).unwrap();
+      notify(
+        x.title +
+          (active
+            ? ' · Guardado para la empresa'
+            : ' · Retirado de la selección de la empresa'),
+      );
+    } catch {
+      notify('No se pudo guardar la selección. Verifica permisos y conexión.');
+    }
+  }
+  return (
+    <section className={'prev-board' + (mode ? ' compact' : '')}>
+      <header>
+        <small>SG-SST · BIBLIOTECA MULTISECTORIAL</small>
+        <h2>
+          {tab === 2 ? 'Amenazas y respuesta' : 'Tablero maestro de prevención'}
+        </h2>
+        <p>
+          Selecciona lo que aplica a la empresa. Adapta cada propuesta a la
+          sede, el área y la tarea. Las fichas guardadas se reutilizan en nuevos
+          formularios.
+        </p>
+      </header>
+      <div className="prev-tools">
+        {tabs.map(
+          (label, i) =>
+            (mode === 'plan' || mode === 'threat'
+              ? i === 2
+              : mode === 'matrix' || mode === 'control'
+                ? i !== 2
+                : true) && (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={tab === i}
+                onClick={() => {
+                  change(i);
+                  show(12);
+                  notify('');
+                }}
+              >
+                {label}
+              </button>
+            ),
+        )}
+        <select
+          aria-label="Sector de actividad"
+          value={sector}
+          onChange={(e) => {
+            pick(e.target.value);
+            show(12);
+          }}
+        >
+          <option value="">Todos los sectores</option>
+          {Object.keys(sectors).map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        <input
+          aria-label="Buscar en tablero maestro"
+          type="search"
+          placeholder="Buscar tarea, peligro, daño…"
+          value={search}
+          onChange={(e) => {
+            filter(e.target.value);
+            show(12);
+          }}
+        />
+        <button type="button" aria-pressed={mine} onClick={() => toggle(!mine)}>
+          ✓ Mi empresa
+        </button>
+      </div>
+      <small>
+        Decreto 1072 de 2015 ·{' '}
+        <a
+          href="https://www1.funcionpublica.gov.co/documents/34645357/34703621/Decreto_1072_de_2015.pdf/ba60c71c-ebb0-d606-b91a-3d43037aecd4#page=105"
+          target="_blank"
+          rel="noreferrer"
+        >
+          2.2.4.6.15, 23 a 25 ↗
+        </a>{' '}
+        ·{' '}
+        {tab === 2
+          ? 'Valida vulnerabilidad, recursos y responsables por sede y turno.'
+          : 'Evalúa eliminación, sustitución, ingeniería, medidas administrativas y EPP complementario, según pertinencia.'}{' '}
+        Las propuestas requieren validación técnica y sectorial.
+      </small>
+      <p role="status">
+        {query.isError
+          ? 'No se pudo cargar la selección de la empresa. Se muestra la base general.'
+          : query.isFetching
+            ? 'Actualizando selección…'
+            : message ||
+              matches.length + ' fichas · ' + (sector || 'Todos los sectores')}
+      </p>
+      {!matches.length && (
+        <p>
+          Sin coincidencias. Revisa el sector, la búsqueda o el filtro Mi
+          empresa.
+        </p>
+      )}
+      <div className="prev-grid">
+        {matches.slice(0, limit).map((x) => {
+          const old = company.get(x.code);
+          const saved =
+            typeof old?.metadata?.steps === 'string'
+              ? old.metadata.steps
+              : x.steps;
+          const steps = drafts[x.code] ?? saved;
+          const active = old?.is_active;
+          const item = { ...x, steps: steps.trim() };
+          return (
+            <article key={x.code} data-active={active || false}>
+              <small>
+                {x.sector || x.code} {active ? ' · ✓ Aplica' : ''}
+              </small>
+              <h3>{tab === 1 ? x.risk : x.title}</h3>
+              {!x.threat && (
+                <p>
+                  {tab === 1 ? 'Peligro · ' + x.title : 'Riesgo · ' + x.risk}
+                </p>
+              )}
+              <details>
+                <summary>
+                  {x.threat
+                    ? 'Preparación, respuesta y recuperación'
+                    : 'Medidas propuestas'}{' '}
+                  · Editar
+                </summary>
+                <textarea
+                  className="input"
+                  aria-label={'Medidas de ' + x.title}
+                  rows={7}
+                  maxLength={mode === 'threat' ? 500 : 1500}
+                  value={steps}
+                  onChange={(e) =>
+                    setDrafts({ ...drafts, [x.code]: e.target.value })
+                  }
+                />
+                <button
+                  type="button"
+                  onClick={() => setDrafts({ ...drafts, [x.code]: x.steps })}
+                >
+                  Recuperar propuesta base
+                </button>
+              </details>
+              <footer>
+                {manage && (
+                  <button
+                    type="button"
+                    disabled={
+                      waiting ||
+                      !query.currentData ||
+                      query.isError ||
+                      !item.steps
+                    }
+                    onClick={() => void save(item, !active || steps !== saved)}
+                  >
+                    {!active
+                      ? 'Aplica a mi empresa'
+                      : steps !== saved
+                        ? 'Guardar ajustes'
+                        : 'Quitar de mi empresa'}
+                  </button>
+                )}
+                {apply &&
+                  mode === 'control' &&
+                  item.steps
+                    .split('\n')
+                    .filter(Boolean)
+                    .map((line, index) => (
+                      <button
+                        type="button"
+                        key={index}
+                        disabled={waiting}
+                        title={line}
+                        onClick={() => notify(apply({ ...item, steps: line }))}
+                      >
+                        Cargar {index + 1} · {line.split(':')[0].slice(0, 20)}
+                      </button>
+                    ))}
+                {apply && mode !== 'control' && (
+                  <button
+                    type="button"
+                    disabled={!item.steps || waiting}
+                    onClick={() => notify(apply(item))}
+                  >
+                    {x.threat ? 'Cargar acciones' : 'Cargar en formulario'}
+                  </button>
+                )}
+              </footer>
+            </article>
+          );
+        })}
+      </div>
+      {limit < matches.length && (
+        <button type="button" onClick={() => show(limit + 12)}>
+          Ver más fichas
+        </button>
+      )}
+    </section>
+  );
+}

@@ -1,3 +1,5 @@
+import { MasterPicker } from './sst/MasterBoard';
+import { hazardCode as sourceCode } from './sst/masterData';
 import { CatalogPicker } from './sst/PreventionCatalog';
 import { EventCounts, EventNote, useEventIndex } from './sst/EventCounts';
 import { useMatrixFullscreen } from '../../components/MatrixFullscreen';
@@ -339,7 +341,7 @@ export function TenantRisksPage({
                 (/^[0-9]{4}$/.test(period) ? '&year=' + period : '')
               }
             >
-              Catálogo de prevención
+              Tablero maestro
             </Link>
             {canManage && (
               <button
@@ -373,7 +375,7 @@ export function TenantRisksPage({
                 (/^[0-9]{4}$/.test(period) ? '&year=' + period : '')
               }
             >
-              Catálogo de prevención
+              Tablero maestro
             </Link>
             {canManage && (
               <>
@@ -763,6 +765,31 @@ export function TenantRisksPage({
             <h3>Ubicación y peligro</h3>
             <p>Asocia el peligro a la sede, área y cargo donde se presenta.</p>
           </div>
+          <MasterPicker
+            mode="matrix"
+            apply={(item) => {
+              const h = hazards.find((h) => h.code === sourceCode(item));
+              if (!h)
+                return 'El peligro no está disponible en la matriz. Revisa los filtros.';
+              if (form.hazard_id && form.hazard_id !== h.id)
+                return 'Ya hay otro peligro seleccionado. Limpia el selector para cambiarlo.';
+              const marker = '[' + item.code + ']';
+              if (form.notes?.includes(marker))
+                return 'Ficha ya cargada. Revisa las medidas en Notas.';
+              const notes = [
+                form.notes,
+                marker + ' ' + item.risk + ' · Propuestas por evaluar',
+                item.steps,
+              ]
+                .filter(Boolean)
+                .join('\n');
+              if (notes.length > 4000)
+                return 'No hay espacio en Notas. Reduce el texto antes de cargar.';
+              setNeedle('');
+              setForm((f) => ({ ...f, hazard_id: h.id, notes }));
+              return 'Peligro seleccionado. Edita las propuestas en Notas y completa la valoración.';
+            }}
+          />
           <CatalogPicker
             matrix
             site={form.site_id}
@@ -1071,8 +1098,10 @@ export function TenantRisksPage({
               </select>
             </label>
             <label className="field">
-              <span>Notas</span>
-              <input
+              <span>Notas y medidas propuestas</span>
+              <textarea
+                rows={6}
+                maxLength={4000}
                 className="input"
                 value={form.notes ?? ''}
                 onChange={(event) =>
@@ -1320,6 +1349,24 @@ function ControlForm({
 
   return (
     <div className="risk-control-form" data-assessment={assessmentId}>
+      {idea && (
+        <MasterPicker
+          mode="control"
+          base={hazardCode}
+          apply={(item) => {
+            if (description.trim())
+              return 'Ya tienes un borrador. Revísalo antes de cargar otra medida.';
+            const first = item.steps.split('\n')[0];
+            const type = CONTROL_ORDER.find((k) =>
+              first.startsWith(CONTROL_LABELS[k] + ':'),
+            );
+            if (!type) return 'Conserva la categoría al comienzo de la medida.';
+            setControlType(type);
+            setDescription(first.slice(first.indexOf(':') + 1).trim());
+            return 'Medida cargada. Verifica su categoría y responsable antes de guardar.';
+          }}
+        />
+      )}
       {idea && (
         <div className="form-section">
           <strong>Medida para evaluar · {CONTROL_LABELS[idea[0]]}</strong>

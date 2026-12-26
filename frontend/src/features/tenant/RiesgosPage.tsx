@@ -1,3 +1,4 @@
+import { MasterBoard } from './sst/MasterBoard';
 import { PreventionCatalog } from './sst/PreventionCatalog';
 import { EventSummary } from './sst/EventCounts';
 import { useSearchParams } from 'react-router-dom';
@@ -15,7 +16,7 @@ import { TenantSstMatrixEditorPage } from './TenantSstMatrixEditorPage';
 type RiesgosTab = 'gtc45' | 'matrices' | 'higiene' | 'eventos' | 'catalogo';
 
 const TABS: Array<ModuleTabItem<RiesgosTab>> = [
-  { id: 'catalogo', label: 'Catálogo de prevención' },
+  { id: 'catalogo', label: 'Tablero maestro' },
   { id: 'gtc45', label: 'GTC 45' },
   { id: 'eventos', label: 'Siniestralidad' },
   { id: 'matrices', label: 'Matrices flexibles' },
@@ -49,7 +50,18 @@ export function RiesgosPage() {
         onChange={handleTabChange}
       />
       {tab === 'eventos' && <EventSummary />}
-      {tab === 'catalogo' && <PreventionCatalog />}
+      {tab === 'catalogo' && (
+        <>
+          <MasterBoard />
+          <details>
+            <summary>
+              Consultar valoraciones, amenazas y eventos registrados en mi
+              empresa
+            </summary>
+            <PreventionCatalog />
+          </details>
+        </>
+      )}
       {tab === 'gtc45' && <TenantRisksPage />}
       {tab === 'matrices' &&
         (showMatrixEditor ? (

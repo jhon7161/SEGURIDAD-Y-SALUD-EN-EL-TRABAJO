@@ -1,3 +1,4 @@
+import { MasterPicker } from './MasterBoard';
 import { EventCounts, useEventIndex } from './EventCounts';
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -695,10 +696,53 @@ function Register({
         </button>
       )}
       {open && editing !== undefined && (
-        <form key={editing?.id ?? kind} onSubmit={submit}>
+        <form
+          id={kind === 'threat' ? 'annual-threat-entry' : undefined}
+          key={editing?.id ?? kind}
+          onSubmit={submit}
+        >
           <h3>
             {editing ? 'Nueva revisión' : 'Nuevo registro'} · {sections[kind]}
           </h3>
+          {kind === 'threat' && !editing && (
+            <MasterPicker
+              mode="threat"
+              apply={(item) => {
+                const form = document.getElementById(
+                  'annual-threat-entry',
+                ) as HTMLFormElement | null;
+                if (!form) return 'Abre un nuevo registro.';
+                const title = form.elements.namedItem(
+                  'title',
+                ) as HTMLInputElement;
+                const response = form.elements.namedItem(
+                  'response',
+                ) as HTMLInputElement;
+                const action = form.elements.namedItem(
+                  'action',
+                ) as HTMLInputElement;
+                const origin = form.elements.namedItem(
+                  'origin',
+                ) as HTMLSelectElement;
+                if (
+                  title.value ||
+                  response.value ||
+                  action.value ||
+                  origin.value
+                )
+                  return 'Revisa los campos ya diligenciados antes de cargar una ficha.';
+                if (item.steps.length > 500)
+                  return 'Resume la respuesta a 500 caracteres.';
+                title.value = item.title;
+                origin.value = item.origin || 'other';
+                response.value = item.steps.replaceAll('\n', ' ');
+                action.value =
+                  'Validar recursos y realizar simulacro de ' +
+                  item.title.toLowerCase();
+                return 'Completa la sede, vulnerabilidad, valoración, responsable y fecha.';
+              }}
+            />
+          )}
           {kind === 'legal' && !editing && template && (
             <p className="ar-filter">
               {template.requirement} ·{' '}

@@ -1,3 +1,4 @@
+import { MasterPicker } from '../sst/MasterBoard';
 import { CatalogPicker } from '../sst/PreventionCatalog';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -689,6 +690,30 @@ export function AreasPanel({ canManage, radiationEnabled }: AreasPanelProps) {
                 }
               />
             </label>
+            {characterizationOpen && (
+              <MasterPicker
+                mode="area"
+                apply={(item) => {
+                  const marker = '[' + item.code + ']';
+                  if (charForm.hazards.includes(marker))
+                    return 'La ficha ya está en el área.';
+                  const hazards = [
+                    charForm.hazards,
+                    marker +
+                      ' ' +
+                      item.title +
+                      (item.risk ? ' · ' + item.risk : ''),
+                    item.steps,
+                  ]
+                    .filter(Boolean)
+                    .join('\n');
+                  if (hazards.length > 3000)
+                    return 'Se superan los 3000 caracteres. Resume los factores y vuelve a intentar.';
+                  setCharForm((f) => ({ ...f, hazards }));
+                  return 'Propuesta añadida a Factores de riesgo. Puedes editarla antes de guardar.';
+                }}
+              />
+            )}
             {characterizationOpen && (
               <CatalogPicker
                 site={selectedArea?.site_id}

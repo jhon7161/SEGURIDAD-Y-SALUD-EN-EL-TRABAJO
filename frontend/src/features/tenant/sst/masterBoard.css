@@ -1,0 +1,100 @@
+.prev-board {
+  padding: clamp(10px, 2vw, 22px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.prev-board > header {
+  background: linear-gradient(112deg, #101b45, #34307e 64%, #08695f);
+  border-radius: 16px;
+  padding: 18px;
+  color: white;
+}
+.prev-board > header :is(p, h2, small) {
+  color: white;
+  margin: 4px 0;
+  line-height: 1.45;
+}
+.prev-board > header small {
+  letter-spacing: 0.1em;
+  color: #9bf7e5;
+}
+.prev-tools,
+.prev-board article footer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.prev-board button,
+.prev-tools :is(input, select) {
+  border: 1px solid #94a3b87a;
+  color: inherit;
+  background: transparent;
+  border-radius: 9px;
+  padding: 8px 11px;
+  font: inherit;
+  font-size: 13px;
+  max-width: 100%;
+  min-width: 0;
+}
+.prev-tools input {
+  flex: 1 1 180px;
+}
+.prev-tools option {
+  background: Canvas;
+  color: CanvasText;
+}
+.prev-board button,
+.prev-board summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.prev-board button:is([aria-pressed='true'], :hover),
+.prev-board article footer button:last-child {
+  color: white;
+  background: #4940b7;
+}
+.prev-board button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.prev-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(305px, 100%), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.prev-board.compact .prev-grid {
+  max-height: 44vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.prev-grid article {
+  border: 1px solid #94a3b866;
+  border-top: 4px solid #8175e1;
+  border-radius: 14px;
+  padding: 14px;
+  min-width: 0;
+}
+.prev-grid article[data-active='true'] {
+  border-color: #0da58d;
+  background: #0da58d0c;
+}
+.prev-grid article :is(h3, p) {
+  margin: 7px 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.prev-grid article :is(p, summary) {
+  font-size: 13px;
+}
+.prev-grid textarea {
+  width: 100%;
+  height: auto;
+  resize: vertical;
+  margin: 8px 0;
+}
+.prev-grid article footer {
+  margin-bottom: 0;
+}
