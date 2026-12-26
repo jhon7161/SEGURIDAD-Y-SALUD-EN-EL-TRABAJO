@@ -66,9 +66,10 @@ una sola entrada canónica y aparece dentro de la etapa que le corresponde:
 - **Entorno saludable:** sin captura paralela. La tarjeta de **Hacer** abre los
   estándares **3.1.8** (agua y saneamiento), **3.1.9** (residuos) y **3.1.7**
   (estilos de vida). `/app/sst/entorno-saludable` redirige al 3.1.8.
-- **Rendición de cuentas:** es el estándar **2.6.1**. La acción de **Gestión y
-  presupuesto** abre ese estándar y `/app/sst/direccion/rendicion` redirige allí
-  conservando el año.
+- **Rendición de cuentas:** es el estándar **2.6.1**, cargado en línea dentro de
+  Dirección en `/app/sst/direccion?seccion=rendicion`. La acción de **Gestión y
+  presupuesto** abre el estándar 2.6.1 y `/app/sst/direccion/rendicion` redirige
+  a la pestaña de Dirección conservando el año.
 - **Mapa PHVA:** entrada propia del menú y enlace en el encabezado del
   Consolidado.
 

@@ -53,6 +53,7 @@ function legacyAssistantPath(pathname: string, search: string): string {
     return `/app/sst/salud/${seccion ?? 'emo'}`;
   }
   if (pathname === '/app/sst/direccion') {
+    if (seccion === 'rendicion') return '/app/sst/direccion?seccion=rendicion';
     return seccion === 'actividad-economica'
       ? '/app/sst/direccion/actividad-economica'
       : '/app/sst/direccion/politica';
@@ -307,6 +308,8 @@ export function TenantLayout() {
     gtc45: 'Matriz de peligros',
     higiene: 'Higiene ocupacional',
     politica: 'Política',
+    rendicion: 'Rendición de cuentas',
+    'actividad-economica': 'Actividad económica',
     convivencia: 'Convivencia laboral',
     copasst: 'COPASST',
     emo: 'Exámenes ocupacionales',

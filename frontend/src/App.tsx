@@ -104,10 +104,6 @@ const TenantSstLayout = lazyNamed(
   () => import('./features/tenant/sst/TenantSstLayout'),
   'TenantSstLayout',
 );
-const TenantSstAccountabilityPage = lazyNamed(
-  () => import('./features/tenant/sst/TenantSstAccountabilityPage'),
-  'TenantSstAccountabilityPage',
-);
 const TenantSstCasesPage = lazyNamed(
   () => import('./features/tenant/sst/TenantSstCasesPage'),
   'TenantSstCasesPage',
@@ -545,7 +541,12 @@ export default function App() {
                 <Route element={<RequirePermission permission="sst.read" />}>
                   <Route
                     path="direccion/rendicion"
-                    element={<TenantSstAccountabilityPage />}
+                    element={
+                      <LegacyRedirect
+                        to="/app/sst/direccion"
+                        section="rendicion"
+                      />
+                    }
                   />
                   <Route
                     path="direccion/actividad-economica"

@@ -56,7 +56,6 @@ export function buildNavigation({
   sst(
     'Dirección SST',
     ['Política', '/sst/direccion', read || employee || settings || people],
-    ['Rendición de cuentas', '/sst/direccion/rendicion', read],
   );
   if (read) {
     sst('Planificación', ['Diseño anual', hub + 'diseno']);

@@ -45,8 +45,9 @@ de los estándares y los módulos existentes.
   compartida. El cumplimiento global se calcula sobre estándares únicos con
   ponderación oficial; no se suman porcentajes de componentes.
 - Accesos únicos: los ítems del dashboard abren módulos y estándares existentes;
-  **Comunicación y casos** en `/app/sst/comunicacion`; las rutas antiguas
-  `/app/sst/casos`, `/app/sst/entorno-saludable` y
+  **Comunicación y casos** en `/app/sst/comunicacion`; la rendición de cuentas
+  se carga dentro de **Dirección** en `/app/sst/direccion?seccion=rendicion`; las
+  rutas antiguas `/app/sst/casos`, `/app/sst/entorno-saludable` y
   `/app/sst/direccion/rendicion` redirigen a su destino canónico sin borrar
   datos.
 

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
 import {
   useGetSstAccountabilityQuery,
@@ -33,6 +33,7 @@ function money(value: number): string {
 
 export function Standard261(props: StandardComponentProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { data: accountability } = useGetSstAccountabilityQuery(
     { year: props.workspace.year },
     { refetchOnMountOrArgChange: true },
@@ -135,11 +136,14 @@ export function Standard261(props: StandardComponentProps) {
     <>
       <SstAccountabilityDashboard
         year={props.workspace.year}
-        onYearChange={(year) =>
+        onYearChange={(year) => {
+          const params = new URLSearchParams(location.search);
+          params.set('year', String(year));
           navigate(
-            `/app/sst?seccion=estandares&estandar=2.6.1&tab=registro&year=${year}`,
-          )
-        }
+            `${location.pathname}?${params.toString()}${location.hash}`,
+            { replace: true },
+          );
+        }}
       />
       <StandardMatrixRecord
         {...props}

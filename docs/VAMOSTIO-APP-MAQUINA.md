@@ -1,6 +1,6 @@
 # VAMOSTIO · inventario completo de la aplicación
 
-> Archivo generado automáticamente el 2026-12-24T23:21:14.511Z por `frontend/scripts/export-app-machine.mjs`.  
+> Archivo generado automáticamente el 2026-12-26T16:48:03.642Z por `frontend/scripts/export-app-machine.mjs`.  
 > No editar a mano: ejecuta `npm run export:app-machine` en `frontend` para regenerarlo.  
 > Inventario completo legible por máquina: [`VAMOSTIO-APP-MAQUINA.json`](VAMOSTIO-APP-MAQUINA.json).
 
@@ -11,10 +11,10 @@ Archivo generado automáticamente desde el código y las migraciones. No contien
 | Área | Cantidad |
 | --- | --- |
 | Rutas totales | 107 |
-| Páginas | 41 |
-| Redirecciones | 66 |
+| Páginas | 40 |
+| Redirecciones | 67 |
 | Rutas con permisos | 55 |
-| Grupos de navegación | 11 |
+| Grupos de navegación | 0 |
 | Endpoints frontend (RTK Query) | 438 |
 | Endpoints backend (Fastify) | 457 |
 | Tablas de base de datos | 213 |
@@ -36,7 +36,7 @@ Archivo generado automáticamente desde el código y las migraciones. No contien
 | Preguntas frecuentes | 30 |
 | Documentos exigidos del SG-SST | 16 |
 | Documentos en docs/ | 52 |
-| Especificaciones E2E / pruebas E2E | 30 / 244 |
+| Especificaciones E2E / pruebas E2E | 31 / 246 |
 | Pruebas backend unitarias / integración | 184 / 142 |
 
 ## 1. Aplicación y arquitectura
@@ -45,7 +45,7 @@ Archivo generado automáticamente desde el código y las migraciones. No contien
 - **Descripción:** Plataforma multiempresa de gestión de Talento Humano, Seguridad y Salud en el Trabajo (SG-SST), nómina/turnos y cumplimiento jurídico para empresas colombianas.
 - **Frontend:** React + TypeScript + Vite + Redux Toolkit + RTK Query + React Router + Supabase Auth.
 - **Backend:** Fastify + TypeScript + Zod + PostgreSQL (Supabase) + RLS + Supabase Storage.
-- **Fuente frontend:** 404 archivos TS/TSX/CSS; api, auth, compliance, platform, tenant, th.
+- **Fuente frontend:** 419 archivos TS/TSX/CSS; api, auth, compliance, platform, tenant, th.
 - **Fuente backend:** 190 archivos TS.
 
 ### Reglas de arquitectura y acceso
@@ -90,7 +90,7 @@ Permisos identificados: **86** (catálogo completo en `accessControl.permissions
 
 ## 2. Rutas de la aplicación
 
-Total: **107** rutas (41 páginas, 66 redirecciones). Acceso: authenticated (2), public (6), tenant (99).
+Total: **107** rutas (40 páginas, 67 redirecciones). Acceso: authenticated (2), public (6), tenant (99).
 
 | Ruta | Tipo | Componente / destino | Acceso / permisos | Guía del asistente |
 | --- | --- | --- | --- | --- |
@@ -153,7 +153,7 @@ Total: **107** rutas (41 páginas, 66 redirecciones). Acceso: authenticated (2),
 | /app/sst/direccion | page | SstDireccionPage | Empresa | Política del SG-SST y acuse de recibo |
 | /app/sst/direccion/actividad-economica | redirect | → /app/sst/direccion?seccion=actividad-economica | Empresa · sst.read | Actividad económica, riesgo y plan aplicable |
 | /app/sst/direccion/politica | redirect | → /app/sst/direccion?seccion=politica | Empresa | Política del SG-SST y acuse de recibo |
-| /app/sst/direccion/rendicion | page | TenantSstAccountabilityPage | Empresa · sst.read | Rendición de cuentas del SG-SST |
+| /app/sst/direccion/rendicion | redirect | → /app/sst/direccion?seccion=rendicion | Empresa · sst.read |  |
 | /app/sst/dominios/:domainId | redirect | → /app/sst?seccion=mapa | Empresa |  |
 | /app/sst/emergencias | page | TenantEmergencyPage | Empresa · sst.read | Plan de emergencias, brigadas y simulacros |
 | /app/sst/entorno-saludable | redirect | → /app/sst/salud?seccion=entorno | Empresa · sst.read | Entornos saludables y bienestar |
@@ -214,7 +214,7 @@ Total: **107** rutas (41 páginas, 66 redirecciones). Acceso: authenticated (2),
 | Planes, programas y mejora | /app/sst/mejora | Mejora | sst.read; sst.manage para crear y editar. | 1.2.1, 1.2.2, 1.2.3, 2.4.1, 3.2.1, 3.2.2, 3.2.3, 7.1.1, 7.1.2, 7.1.3, 7.1.4 |
 | Política del SG-SST y acuse de recibo | /app/sst/direccion/politica | Dirección | sst.read para leer; sst.manage para editar y publicar. | 2.1.1, 2.2.1 |
 | Actividad económica, riesgo y plan aplicable | /app/sst/direccion/actividad-economica | Dirección | sst.read; sst.manage para modificar la configuración. | 1.1.4, 4.1.1, 4.2.6, 3.1.3 |
-| Rendición de cuentas del SG-SST | /app/sst/direccion/rendicion | Dirección | sst.read; sst.manage para editar. | 2.6.1, 1.1.3 |
+| Rendición de cuentas del SG-SST | /app/sst/direccion?seccion=rendicion | Dirección | sst.read; sst.manage para editar. | 2.6.1, 1.1.3 |
 | Requisitos condicionales del SG-SST | /app/sst/cumplimiento/condicionales | Cumplimiento | sst.read; sst.manage para editar. | 2.4.1, 2.7.1, 6.1.1 |
 | Panel de auditoría del SG-SST | /app/sst/cumplimiento/auditoria | Cumplimiento | sst.read para consultar; sst.audit para evaluar como auditor. | 6.1.2, 6.1.4 |
 | Comités y elecciones (COPASST y Convivencia Laboral) | /app/sst/personas/comites | Personas | sst.read para consultar; sst.manage para gestionar el proceso. | 1.1.6, 1.1.7, 1.1.8 |
@@ -622,7 +622,7 @@ Temas de la base de conocimiento: **14**.
 | docs/SST-COMPONENTES-ESTANDARES.md | Componentes dedicados de los 60 estándares SST | Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con | 385 |
 | docs/SST-CONDICIONALES.md | Requisitos condicionales y cierre de brechas | Este documento describe los apoyos añadidos para obligaciones de la Resolución | 70 |
 | docs/SST-CONSOLIDADO-DIARIO.md | Consolidado SG-SST · Dashboard | El Consolidado es un **Dashboard SG-SST** para gestionar los 60 estándares | 173 |
-| docs/SST-CONSOLIDADO.md | Consolidado SG-SST | El **Consolidado SG-SST** es un **Dashboard SG-SST** que permite gestionar los | 427 |
+| docs/SST-CONSOLIDADO.md | Consolidado SG-SST | El **Consolidado SG-SST** es un **Dashboard SG-SST** que permite gestionar los | 428 |
 | docs/SST-CURSOS-RESPONSABLES.md | Cursos de responsables y comités (1.2.3) | El estándar **1.2.3 — Responsables del SG-SST con curso de 50 horas** ya no se | 124 |
 | docs/SST-ECOSISTEMA-CICLO-ANUAL.md | Ecosistema SG-SST: ciclo anual, diseño guiado y estándares conectados | La ruta canónica del SG-SST sigue siendo **`/app/sst`**, ahora con el **Ciclo | 363 |
 | docs/SST-EMO-COMPARACION.md | EMO y profesiograma: navegación, filtros y exportación | El módulo EMO es la pantalla operativa de exámenes, restricciones y | 149 |
@@ -639,13 +639,13 @@ Temas de la base de conocimiento: **14**.
 | docs/SST-RESPONSABLE-ESTANDAR.md | Responsable por estándar | Cada estándar conserva un responsable porque el auditor, el Ministerio o el | 64 |
 | docs/SST-REVISION-ANUAL.md | Normas y prevención por vigencia | Abrir SG-SST → Normas y prevención en `/app/sst?seccion=revision&year=2027`. Guardar primero el diseño anual. El permiso sst.read permite consultar. Las altas requieren sst.manage y empresa habilitada para escritura. | 49 |
 | docs/SST-REVISION-ESTANDARES.md | Revisión de estándares SG-SST: experiencia de registro y base normativa | Fecha de corte: 21 de diciembre de 2026. | 105 |
-| docs/SST-RUTA-INICIO.md | Ruta SST (documento histórico) | La **Ruta SST** fue la guía del SG-SST por fases del Decreto 1072 de 2015 y | 225 |
+| docs/SST-RUTA-INICIO.md | Ruta SST (documento histórico) | La **Ruta SST** fue la guía del SG-SST por fases del Decreto 1072 de 2015 y | 226 |
 | docs/SST-SVE.md | Vigilancia epidemiológica · SVE | La página `/app/sst/salud/sve` es el **gran componente de vigilancia | 171 |
 | docs/TEMA-MANGA.md | Tema editorial manga | La interfaz usa una capa visual **tipo manga editorial**: papel cálido, tinta | 117 |
 
 ## 10. Pruebas
 
-- **E2E frontend:** 30 especificaciones, 244 pruebas.
+- **E2E frontend:** 31 especificaciones, 246 pruebas.
 - **Backend unitarias:** 25 archivos, 184 pruebas.
 - **Backend integración:** 22 archivos, 142 pruebas.
 
@@ -663,8 +663,9 @@ Temas de la base de conocimiento: **14**.
 | frontend/e2e/enterprise-ux.spec.ts | 12 |
 | frontend/e2e/flexible-matrices.spec.ts | 2 |
 | frontend/e2e/ministry-audit.spec.ts | 2 |
+| frontend/e2e/optimus-navigation.spec.ts | 1 |
 | frontend/e2e/profile-info.spec.ts | 1 |
-| frontend/e2e/sgsst.spec.ts | 18 |
+| frontend/e2e/sgsst.spec.ts | 19 |
 | frontend/e2e/sst-assistant.spec.ts | 4 |
 | frontend/e2e/sst-campaign.spec.ts | 5 |
 | frontend/e2e/sst-courses.spec.ts | 2 |

@@ -85,7 +85,7 @@ turnos y el estándar 6.1.1, sin botones de precarga. Un único botón lleva a
 | Riesgos | `/app/sst/riesgos` |
 | Higiene | `/app/sst/riesgos/higiene` |
 | Entorno saludable | Estándares 3.1.8, 3.1.9 y 3.1.7; `/app/sst/entorno-saludable` redirige al 3.1.8 |
-| Rendición de cuentas | Estándar 2.6.1; `/app/sst/direccion/rendicion` redirige allí |
+| Rendición de cuentas | Estándar 2.6.1 cargado en línea en `/app/sst/direccion?seccion=rendicion`; `/app/sst/direccion/rendicion` redirige allí |
 | Presupuesto | estándar 1.1.3 |
 | Plan anual | `/app/sst/mejora?type=plan_anual` |
 | Mejora | `/app/sst/mejora?type=mejora` |

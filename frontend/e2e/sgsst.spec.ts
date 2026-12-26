@@ -191,10 +191,41 @@ test('las redirecciones de comunicación, casos, entorno y rendición siguen vig
   await page.goto('/app/sst/direccion/rendicion?year=2026', {
     waitUntil: 'networkidle',
   });
-  await expect(page).toHaveURL(/estandar=2\.6\.1&.*year=2026/);
+  await expect(page).toHaveURL(
+    /\/app\/sst\/direccion\?.*seccion=rendicion/,
+  );
+  await expect(page).not.toHaveURL(/estandar=2\.6\.1/);
   await expect(
     page.getByRole('heading', { name: /Rendición de cuentas consolidada/ }),
   ).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('Rendición de cuentas carga dentro de Dirección sin botones repetidos', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/direccion?year=2026');
+  await expect(page).toHaveURL(/\/app\/sst\/direccion\?year=2026$/);
+  await expect(
+    page.getByRole('button', { name: 'Política del SG-SST' }),
+  ).toHaveCount(1);
+  await expect(page.getByRole('link', { name: /^Política/ })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Rendición de cuentas' }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole('link', { name: 'Rendición de cuentas' }),
+  ).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Rendición de cuentas' }).click();
+  await expect(page).toHaveURL(
+    /\/app\/sst\/direccion\?.*seccion=rendicion/,
+  );
+  await expect(page).not.toHaveURL(/estandar=2\.6\.1/);
+  await expect(
+    page.getByRole('heading', { name: /Rendición de cuentas consolidada/ }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Acta de rendición de cuentas')).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

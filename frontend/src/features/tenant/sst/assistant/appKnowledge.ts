@@ -631,7 +631,7 @@ export const APP_MODULES: AppModuleGuide[] = [
   {
     id: 'rendicion',
     title: 'Rendición de cuentas del SG-SST',
-    route: '/app/sst/direccion/rendicion',
+    route: '/app/sst/direccion?seccion=rendicion',
     aliases: [
       'rendición de cuentas',
       'rendicion de cuentas',
@@ -644,7 +644,7 @@ export const APP_MODULES: AppModuleGuide[] = [
     purpose:
       'Registra la rendición de cuentas a la alta dirección y el presupuesto anual del SG-SST con ejecución, evidencias y compromisos.',
     steps: [
-      'Abre /app/sst/direccion/rendicion.',
+      'Abre /app/sst/direccion?seccion=rendicion.',
       'Selecciona el año y completa la información solicitada: resultados, presupuesto, ejecución, compromisos y responsables.',
       'Adjunta el acta o soporte y guarda.',
       'También puedes llegar desde el estándar 2.6.1 en la pestaña «Registro y evidencias».',
