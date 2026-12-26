@@ -27408,3 +27408,99 @@ a.annual-plan-context__item:focus-visible {
     transition: none;
   }
 }
+
+/* ==========================================================================
+   Medicina laboral · Entorno saludable (estándares 3.1.8, 3.1.9 y 3.1.7)
+   ========================================================================== */
+
+.healthy-env-body {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+
+.healthy-env-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.healthy-env-tab {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.healthy-env-tab:hover {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+.healthy-env-tab.is-active {
+  border-color: var(--module, var(--sst));
+  background: var(--module-soft, var(--sst-soft));
+  box-shadow: inset 3px 0 0 var(--module, var(--sst));
+}
+
+.healthy-env-tab__icon {
+  flex: none;
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.healthy-env-tab__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.healthy-env-tab__copy small {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.healthy-env-tab__copy strong {
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.healthy-env-tab__copy span {
+  color: var(--muted-2);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.healthy-env-tab.is-active .healthy-env-tab__copy small {
+  color: var(--module, var(--sst));
+}
+
+.healthy-env-workspace {
+  min-width: 0;
+}
+
+@media (max-width: 860px) {
+  .healthy-env-tabs {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .healthy-env-body {
+    padding: 12px;
+  }
+}

@@ -63,9 +63,11 @@ una sola entrada canónica y aparece dentro de la etapa que le corresponde:
   (`/app/sst/comunicacion`) con canales, reportes y bandeja de casos.
   `/app/sst/casos` redirige allí; `/casos/nuevo` y `/casos/:id` siguen para
   crear y detallar.
-- **Entorno saludable:** sin captura paralela. La tarjeta de **Hacer** abre los
-  estándares **3.1.8** (agua y saneamiento), **3.1.9** (residuos) y **3.1.7**
-  (estilos de vida). `/app/sst/entorno-saludable` redirige al 3.1.8.
+- **Entorno saludable:** la pestaña de Medicina laboral
+  (`/app/sst/salud?seccion=entorno`) y `/app/sst/entorno-saludable` cargan en
+  línea los estándares **3.1.8** (agua y saneamiento), **3.1.9** (residuos) y
+  **3.1.7** (estilos de vida) sobre el mismo registro, sin duplicar capturas ni
+  redirigir al mapa PHVA.
 - **Rendición de cuentas:** es el estándar **2.6.1**, cargado en línea dentro de
   Dirección en `/app/sst/direccion?seccion=rendicion`. La acción de **Gestión y
   presupuesto** abre el estándar 2.6.1 y `/app/sst/direccion/rendicion` redirige

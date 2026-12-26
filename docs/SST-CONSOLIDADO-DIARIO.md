@@ -84,7 +84,7 @@ turnos y el estándar 6.1.1, sin botones de precarga. Un único botón lleva a
 | Emergencias | `/app/sst/emergencias` |
 | Riesgos | `/app/sst/riesgos` |
 | Higiene | `/app/sst/riesgos/higiene` |
-| Entorno saludable | Estándares 3.1.8, 3.1.9 y 3.1.7; `/app/sst/entorno-saludable` redirige al 3.1.8 |
+| Entorno saludable | Estándares 3.1.8, 3.1.9 y 3.1.7 embebidos en `/app/sst/salud?seccion=entorno` y `/app/sst/entorno-saludable` sin saltar a PHVA |
 | Rendición de cuentas | Estándar 2.6.1 cargado en línea en `/app/sst/direccion?seccion=rendicion`; `/app/sst/direccion/rendicion` redirige allí |
 | Presupuesto | estándar 1.1.3 |
 | Plan anual | `/app/sst/mejora?type=plan_anual` |
@@ -134,8 +134,10 @@ los estándares:
 - **3.1.9 Eliminación de residuos sólidos, líquidos o gaseosos.**
 - **3.1.7 Estilos de vida y entornos saludables.**
 
-La tarjeta del Consolidado abre cada estándar directamente. La ruta antigua
-`/app/sst/entorno-saludable` redirige al estándar 3.1.8. Los registros
+La pestaña **Entorno saludable** de Medicina laboral
+(`/app/sst/salud?seccion=entorno`) y la ruta antigua
+`/app/sst/entorno-saludable` cargan en línea los estándares 3.1.8, 3.1.9 y
+3.1.7 con el mismo registro y sin redirigir al mapa PHVA. Los registros
 históricos de `sst.management_records` se conservan; no se crean tablas nuevas.
 
 ## Comunicación y casos

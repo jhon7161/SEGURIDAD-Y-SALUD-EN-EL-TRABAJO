@@ -162,7 +162,7 @@ test('el módulo de afiliaciones abre la asignación de ARL', async ({ page }) =
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('las redirecciones de comunicación, casos, entorno y rendición siguen vigentes', async ({
+test('las redirecciones de comunicación, casos y rendición siguen vigentes y Entorno saludable queda en Medicina laboral', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -183,9 +183,34 @@ test('las redirecciones de comunicación, casos, entorno y rendición siguen vig
     page.getByRole('heading', { name: 'Casos por áreas' }).first(),
   ).toBeVisible();
 
-  await page.goto('/app/sst/salud?seccion=entorno', { waitUntil: 'networkidle' });
-  await expect(page).toHaveURL(
-    /\/app\/sst\?seccion=estandares&estandar=3\.1\.8&/,
+  await page.goto('/app/sst/salud?year=2026', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Entorno saludable' }).click();
+  await expect(page).toHaveURL(/\/app\/sst\/salud\?.*seccion=entorno/);
+  await expect(page).not.toHaveURL(/seccion=estandares/);
+  await expect(
+    page.locator('.healthy-env-workspace .panel-header h2'),
+  ).toHaveText(
+    'Agua potable, servicios sanitarios y disposición de basuras',
+    { timeout: 30_000 },
+  );
+  await expect(
+    page.getByRole('tab', { name: /Agua y saneamiento/ }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: /Residuos/ })).toBeVisible();
+  await expect(
+    page.getByRole('tab', { name: /Estilos de vida/ }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+
+  await page.goto('/app/sst/entorno-saludable?year=2026', {
+    waitUntil: 'networkidle',
+  });
+  await expect(page).toHaveURL(/\/app\/sst\/salud\?.*seccion=entorno/);
+  await expect(
+    page.locator('.healthy-env-workspace .panel-header h2'),
+  ).toHaveText(
+    'Agua potable, servicios sanitarios y disposición de basuras',
+    { timeout: 30_000 },
   );
 
   await page.goto('/app/sst/direccion/rendicion?year=2026', {
