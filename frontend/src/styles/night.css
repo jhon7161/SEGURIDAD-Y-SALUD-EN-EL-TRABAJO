@@ -2059,3 +2059,76 @@
     color: var(--text);
   }
 }
+
+/* Medicina laboral · Profesiograma --------------------------------------- */
+@media screen {
+  #root .app-shell .badge--sst {
+    background: #103653;
+    color: #7fe9f5;
+    border-color: #2b6f8c;
+  }
+  #root .app-shell .profesiogram-export {
+    background:
+      radial-gradient(
+        420px 180px at 100% 0%,
+        rgba(92, 231, 242, 0.14),
+        transparent 70%
+      ),
+      linear-gradient(135deg, #102246, #0c1b38);
+    border-color: #37527f;
+    color: var(--text);
+    box-shadow: var(--elevation);
+  }
+  #root .app-shell .profesiogram-export h3 {
+    color: #f5f8ff;
+  }
+  #root .app-shell .profesiogram-export p {
+    color: #bfd0ee;
+  }
+  #root .app-shell .profesiogram-export .eyebrow {
+    color: #7fe9f5;
+  }
+  #root .app-shell .profesiogram-export .table-secondary {
+    color: #9fbde8;
+  }
+  #root .app-shell .profesiogram-list {
+    background: #0c1b38;
+    border-color: #354b78;
+  }
+  #root .app-shell .profesiogram-list-item {
+    border-top-color: #2d436a;
+    color: #eef4ff;
+  }
+  #root .app-shell .profesiogram-list-item:hover {
+    background: #17335a;
+  }
+  #root .app-shell .profesiogram-list-item--active {
+    background: var(--module-soft, var(--sst-soft));
+    border-left-color: var(--module, var(--sst));
+  }
+  #root .app-shell .profesiogram-list-item span {
+    color: #bfd0ee;
+  }
+  #root .app-shell .profesiogram-detail {
+    background: #0c1b38;
+    border-color: #354b78;
+  }
+  #root .app-shell .profesiogram-detail-header {
+    border-bottom-color: #354b78;
+  }
+  #root .app-shell .profesiogram-exam-card {
+    background: #0e1e40;
+    border-color: #354b78;
+  }
+  #root .app-shell .profesiogram-paraclinicals {
+    color: #bfd0ee;
+  }
+  #root .app-shell .profesiogram-exam-editor {
+    background: #0e1e40;
+    border-color: #354b78;
+  }
+  #root .app-shell .profesiogram-new-exam {
+    background: #0a1833;
+    border-color: #3d587f;
+  }
+}
