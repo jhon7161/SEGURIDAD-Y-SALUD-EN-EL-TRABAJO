@@ -24,11 +24,11 @@ import {
   type EmergencyDrillType,
   type EmergencyEvidenceType,
   type EmergencyMember,
-  type EmergencyMemberRole,
   type EmergencyPlan,
 } from '../../api/tenantApi';
 import { OpenFileButton } from '../OpenFileButton';
 import { EmergencyBrigadeDialog } from './EmergencyBrigadeDialog';
+import { EmergencyBrigadeView } from './EmergencyBrigadeView';
 import { EmergencyContactDialog } from './EmergencyContactDialog';
 import { EmergencyDrillDialog } from './EmergencyDrillDialog';
 import { EmergencyEvidenceDialog } from './EmergencyEvidenceDialog';
@@ -51,14 +51,6 @@ const BRIGADE_TYPE_LABELS: Record<EmergencyBrigadeType, string> = {
   rescate: 'Rescate',
   mixta: 'Mixta',
   otra: 'Otra',
-};
-
-const MEMBER_ROLE_LABELS: Record<EmergencyMemberRole, string> = {
-  jefe_brigada: 'Jefe de brigada',
-  subjefe: 'Subjefe',
-  coordinador: 'Coordinador',
-  brigadista: 'Brigadista',
-  suplente: 'Suplente',
 };
 
 const DRILL_TYPE_LABELS: Record<EmergencyDrillType, string> = {
@@ -224,6 +216,14 @@ function EmergencyPlanContent() {
   const realEmergencies = drills.filter(
     (drill) => drill.drill_type === 'emergencia_real',
   ).length;
+  const simulacros = drills.filter(
+    (drill) => drill.drill_type === 'simulacro',
+  );
+  const realDrills = drills.filter(
+    (drill) => drill.drill_type === 'emergencia_real',
+  );
+  const openedBrigade =
+    brigades.find((brigade) => brigade.id === openBrigadeId) ?? null;
 
   function evidenceFor(target: {
     planId?: string;
@@ -279,7 +279,8 @@ function EmergencyPlanContent() {
     }
   }
 
-  async function handleDeleteEvidence(id: string) {    if (!await confirmAction('¿Eliminar esta evidencia?')) return;
+  async function handleDeleteEvidence(id: string) {
+    if (!(await confirmAction('¿Eliminar esta evidencia?'))) return;
     setError(null);
     try {
       await deleteEvidence(id).unwrap();
@@ -306,6 +307,120 @@ function EmergencyPlanContent() {
     });
   }
 
+  function renderDrillTable(
+    list: EmergencyDrill[],
+    emptyMessage: string,
+  ) {
+    return (
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Evento</th>
+              <th>Sede</th>
+              <th>Fecha</th>
+              <th>Participantes</th>
+              <th>Estado</th>
+              <th>Evidencia</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((drill) => {
+              const files = evidenceFor({ drillId: drill.id });
+              return (
+                <tr key={drill.id}>
+                  <td>
+                    <div className="table-primary">{drill.title}</div>
+                    {drill.brigade_name && (
+                      <div className="table-secondary">
+                        {drill.brigade_name}
+                      </div>
+                    )}
+                  </td>
+                  <td>{drill.site_name}</td>
+                  <td>
+                    {formatDate(drill.scheduled_date)}
+                    {drill.executed_at && (
+                      <div className="table-secondary">
+                        Ejecutado {formatDate(drill.executed_at)}
+                      </div>
+                    )}
+                  </td>
+                  <td>{drill.participants_count ?? '—'}</td>
+                  <td>
+                    <span className={statusBadge(drill.status)}>
+                      {DRILL_STATUS_LABELS[drill.status] ?? drill.status}
+                    </span>
+                  </td>
+                  <td>
+                    {files.map((file) => (
+                      <div key={file.id} className="row-actions">
+                        <OpenFileButton
+                          bucket="sst-evidence"
+                          path={file.file_path}
+                          label={file.file_name}
+                          onError={setError}
+                        />
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          onClick={() => handleDeleteEvidence(file.id)}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                    {files.length === 0 && (
+                      <span className="table-secondary">Sin evidencia</span>
+                    )}
+                  </td>
+                  <td>
+                    <div className="row-actions">
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        onClick={() => setDrillDialog({ open: true, drill })}
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        className="button button--ghost button--small"
+                        onClick={() =>
+                          openEvidence(
+                            'drill',
+                            drill.id,
+                            drill.drill_type === 'emergencia_real'
+                              ? 'real_emergency_evidence'
+                              : 'drill_evidence',
+                            `Evidencia · ${drill.title}`,
+                            `${drill.site_name} · ${
+                              DRILL_TYPE_LABELS[drill.drill_type]
+                            }`,
+                          )
+                        }
+                      >
+                        Subir evidencia
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+            {list.length === 0 && (
+              <tr>
+                <td colSpan={7} className="table-empty">
+                  {emptyMessage}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
   return (
     <section className="panel panel--module">
       <div className="panel-header">
@@ -325,52 +440,6 @@ function EmergencyPlanContent() {
           >
             Volver al Ciclo SG-SST
           </Link>
-          {canManage && (
-            <>
-              <button
-                type="button"
-                className="button button--ghost"
-                onClick={() =>
-                  setBrigadeDialog({ open: true, brigade: null })
-                }
-              >
-                Nueva brigada
-              </button>
-              <button
-                type="button"
-                className="button button--ghost"
-                onClick={() =>
-                  setDrillDialog({
-                    open: true,
-                    drill: null,
-                    initialType: 'simulacro',
-                  })
-                }
-              >
-                Registrar simulacro
-              </button>
-              <button
-                type="button"
-                className="button button--ghost"
-                onClick={() =>
-                  setDrillDialog({
-                    open: true,
-                    drill: null,
-                    initialType: 'emergencia_real',
-                  })
-                }
-              >
-                Registrar evento real
-              </button>
-              <button
-                type="button"
-                className="button button--primary"
-                onClick={() => setPlanDialog({ open: true, plan: null })}
-              >
-                Nuevo plan
-              </button>
-            </>
-          )}
         </div>
       </div>
 
@@ -424,9 +493,11 @@ function EmergencyPlanContent() {
           </span>
         </article>
         <article className="stat-card stat-card--module">
-          <span className="stat-label">Emergencias reales</span>
+          <span className="stat-label">Eventos reales</span>
           <strong className="stat-value">{realEmergencies}</strong>
-          <span className="stat-hint">Eventos ocurridos y documentados</span>
+          <span className="stat-hint">
+            Emergencias ocurridas y documentadas
+          </span>
         </article>
       </div>
 
@@ -450,10 +521,23 @@ function EmergencyPlanContent() {
         </div>
       </div>
 
-      <div className="form-section">
-        <div className="form-section-heading">
-          <h3>Planes de emergencias</h3>
-          <p>Documento, alcance, responsables y próxima revisión por sede.</p>
+      <div className="form-section" id="planes-emergencias">
+        <div className="form-section-heading emergency-section-heading">
+          <div>
+            <h3>Planes de emergencias</h3>
+            <p>
+              Documento, alcance, responsables y próxima revisión por sede.
+            </p>
+          </div>
+          {canManage && (
+            <button
+              type="button"
+              className="button button--primary button--small"
+              onClick={() => setPlanDialog({ open: true, plan: null })}
+            >
+              Nuevo plan
+            </button>
+          )}
         </div>
         <div className="table-wrap">
           <table className="data-table">
@@ -551,38 +635,62 @@ function EmergencyPlanContent() {
         </div>
       </div>
 
-      <div className="form-section">
-        <div className="form-section-heading">
-          <h3>Brigadas y conformación jerárquica</h3>
-          <p>
-            Jefe, subjefe, coordinadores y brigadistas. Cada integrante puede
-            tener varios certificados de cursos.
-          </p>
+      <div className="form-section" id="brigadas">
+        <div className="form-section-heading emergency-section-heading">
+          <div>
+            <h3>Brigadas y conformación jerárquica</h3>
+            <p>
+              Jefe, subjefe, coordinadores y brigadistas. Abre una brigada para
+              administrar su conformación, actas y certificados.
+            </p>
+          </div>
+          {canManage && (
+            <button
+              type="button"
+              className="button button--primary button--small"
+              onClick={() => setBrigadeDialog({ open: true, brigade: null })}
+            >
+              Nueva brigada
+            </button>
+          )}
         </div>
-        <div className="content-grid">
-          {brigades.map((brigade) => {
-            const brigadeMembers = members
-              .filter((member) => member.brigade_id === brigade.id)
-              .sort((a, b) => a.hierarchy_level - b.hierarchy_level);
-            const acts = evidenceFor({
-              brigadeId: brigade.id,
-              type: 'brigade_act',
-            });
-            return (
-              <div className="form-section" key={brigade.id} style={{ margin: 0 }}>
-                <div className="form-section-heading">
-                  <div>
+        {brigades.length === 0 ? (
+          <div className="emergency-empty-state">
+            <p className="table-secondary">
+              No hay brigadas registradas. Crea la primera brigada para
+              conformar su jerarquía y cargar actas.
+            </p>
+            {canManage && (
+              <button
+                type="button"
+                className="button button--primary button--small"
+                onClick={() =>
+                  setBrigadeDialog({ open: true, brigade: null })
+                }
+              >
+                Crear primera brigada
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="emergency-brigade-grid">
+            {brigades.map((brigade) => {
+              const memberCount = members.filter(
+                (member) => member.brigade_id === brigade.id,
+              ).length;
+              const actCount = evidenceFor({
+                brigadeId: brigade.id,
+                type: 'brigade_act',
+              }).length;
+              return (
+                <article
+                  className="emergency-brigade-card"
+                  key={brigade.id}
+                >
+                  <div className="emergency-brigade-card__head">
                     <span className="module-chip">
                       {BRIGADE_TYPE_LABELS[brigade.brigade_type]}
                     </span>
-                    <h3>{brigade.name}</h3>
-                    <p>
-                      {brigade.site_name}
-                      {brigade.plan_title ? ` · ${brigade.plan_title}` : ''} ·{' '}
-                      {brigade.member_count} integrantes
-                    </p>
-                  </div>
-                  <div className="row-actions">
                     <span className={statusBadge(brigade.status)}>
                       {brigade.status === 'active'
                         ? 'Activa'
@@ -590,323 +698,99 @@ function EmergencyPlanContent() {
                           ? 'Inactiva'
                           : 'Borrador'}
                     </span>
+                  </div>
+                  <div className="emergency-brigade-card__body">
+                    <h4>{brigade.name}</h4>
+                    <p className="table-secondary">
+                      {brigade.site_name}
+                      {brigade.plan_title
+                        ? ` · ${brigade.plan_title}`
+                        : ' · Sin plan asociado'}
+                    </p>
+                  </div>
+                  <div className="emergency-brigade-card__meta">
+                    <span>
+                      {memberCount} integrante{memberCount === 1 ? '' : 's'}
+                    </span>
+                    {brigade.formed_at && (
+                      <span>
+                        Conformada el {formatDate(brigade.formed_at)}
+                      </span>
+                    )}
+                    <span>
+                      {actCount} acta{actCount === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                  <div className="emergency-brigade-card__footer">
                     <button
                       type="button"
                       className="button button--primary button--small"
-                      aria-expanded={openBrigadeId === brigade.id}
-                      onClick={() =>
-                        setOpenBrigadeId((current) =>
-                          current === brigade.id ? null : brigade.id,
-                        )
-                      }
+                      onClick={() => setOpenBrigadeId(brigade.id)}
                     >
-                      {openBrigadeId === brigade.id
-                        ? 'Cerrar brigada'
-                        : 'Abrir brigada'}
+                      Abrir brigada
                     </button>
                   </div>
-                </div>
-                {openBrigadeId === brigade.id && (
-                  <>
-                    <div className="row-actions" style={{ marginBottom: 8 }}>
-                      <button
-                        type="button"
-                        className="button button--ghost button--small"
-                        onClick={() =>
-                          setBrigadeDialog({ open: true, brigade })
-                        }
-                      >
-                        Editar brigada
-                      </button>
-                      <button
-                        type="button"
-                        className="button button--ghost button--small"
-                        onClick={() =>
-                          openEvidence(
-                            'brigade',
-                            brigade.id,
-                            'brigade_act',
-                            `Acta de conformación · ${brigade.name}`,
-                            brigade.site_name,
-                          )
-                        }
-                      >
-                        Acta de conformación
-                      </button>
-                      <button
-                        type="button"
-                        className="button button--ghost button--small"
-                        onClick={() =>
-                          setMemberDialog({
-                            open: true,
-                            brigadeId: brigade.id,
-                            member: null,
-                          })
-                        }
-                      >
-                        Agregar integrante
-                      </button>
-                      {brigade.formed_at && (
-                        <span className="table-secondary">
-                          Conformada el {formatDate(brigade.formed_at)}
-                        </span>
-                      )}
-                    </div>
-                {acts.length > 0 && (
-                  <div style={{ marginBottom: 8 }}>
-                    {acts.map((file) => (
-                      <div key={file.id} className="row-actions">
-                        <OpenFileButton
-                          bucket="sst-evidence"
-                          path={file.file_path}
-                          label={`Acta: ${file.file_name}`}
-                          onError={setError}
-                        />
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => handleDeleteEvidence(file.id)}
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Nivel</th>
-                        <th>Integrante</th>
-                        <th>Rol</th>
-                        <th>Certificados</th>
-                        <th>Acciones</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {brigadeMembers.map((member) => {
-                        const certificates = evidenceFor({
-                          memberId: member.id,
-                          type: 'course_certificate',
-                        });
-                        return (
-                          <tr key={member.id}>
-                            <td>{member.hierarchy_level}</td>
-                            <td>
-                              <div className="table-primary">
-                                {member.employee_name}
-                              </div>
-                              <div className="table-secondary">
-                                {member.document_type} {member.document_number}
-                                {member.area_name ? ` · ${member.area_name}` : ''}
-                              </div>
-                            </td>
-                            <td>{MEMBER_ROLE_LABELS[member.role] ?? member.role}</td>
-                            <td>
-                              <div>
-                                {member.certificate_count} certificado(s)
-                                {member.next_certificate_expiry
-                                  ? ` · próximo vence ${formatDate(member.next_certificate_expiry)}`
-                                  : ''}
-                              </div>
-                              {certificates.map((file) => (
-                                <div key={file.id} className="row-actions">
-                                  <OpenFileButton
-                                    bucket="sst-evidence"
-                                    path={file.file_path}
-                                    label={file.title}
-                                    onError={setError}
-                                  />
-                                  <button
-                                    type="button"
-                                    className="button button--ghost button--small"
-                                    onClick={() => handleDeleteEvidence(file.id)}
-                                  >
-                                    ×
-                                  </button>
-                                </div>
-                              ))}
-                            </td>
-                            <td>
-                              <div className="row-actions">
-                                <button
-                                  type="button"
-                                  className="button button--ghost button--small"
-                                  onClick={() =>
-                                    openEvidence(
-                                      'member',
-                                      member.id,
-                                      'course_certificate',
-                                      `Certificado · ${member.employee_name}`,
-                                      `${member.brigade_name} · ${MEMBER_ROLE_LABELS[member.role]}`,
-                                    )
-                                  }
-                                >
-                                  Certificado
-                                </button>
-                                <button
-                                  type="button"
-                                  className="button button--ghost button--small"
-                                  onClick={() =>
-                                    setMemberDialog({
-                                      open: true,
-                                      brigadeId: brigade.id,
-                                      member,
-                                    })
-                                  }
-                                >
-                                  Editar
-                                </button>
-                                <button
-                                  type="button"
-                                  className="button button--ghost button--small"
-                                  onClick={() => handleDeleteMember(member)}
-                                >
-                                  Retirar
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {brigadeMembers.length === 0 && (
-                        <tr>
-                          <td colSpan={5} className="table-empty">
-                            Sin integrantes. Agrega la conformación jerárquica.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                  </>
-                )}
-              </div>
-            );
-          })}
-          {brigades.length === 0 && (
-            <p className="table-secondary">
-              No hay brigadas registradas. Crea la primera brigada.
-            </p>
-          )}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      <div className="form-section">
-        <div className="form-section-heading">
-          <h3>Simulacros y emergencias reales</h3>
-          <p>
-            Programación, ejecución, participantes, hallazgos y evidencia
-            fotográfica o documental.
-          </p>
+      <div className="form-section" id="simulacros">
+        <div className="form-section-heading emergency-section-heading">
+          <div>
+            <h3>Simulacros</h3>
+            <p>
+              Programación, ejecución, participantes, hallazgos y evidencia
+              fotográfica o documental.
+            </p>
+          </div>
+          {canManage && (
+            <button
+              type="button"
+              className="button button--primary button--small"
+              onClick={() =>
+                setDrillDialog({
+                  open: true,
+                  drill: null,
+                  initialType: 'simulacro',
+                })
+              }
+            >
+              Registrar simulacro
+            </button>
+          )}
         </div>
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Evento</th>
-                <th>Tipo</th>
-                <th>Sede</th>
-                <th>Fecha</th>
-                <th>Participantes</th>
-                <th>Estado</th>
-                <th>Evidencia</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {drills.map((drill) => {
-                const files = evidenceFor({ drillId: drill.id });
-                return (
-                  <tr key={drill.id}>
-                    <td>
-                      <div className="table-primary">{drill.title}</div>
-                      {drill.brigade_name && (
-                        <div className="table-secondary">
-                          {drill.brigade_name}
-                        </div>
-                      )}
-                    </td>
-                    <td>{DRILL_TYPE_LABELS[drill.drill_type]}</td>
-                    <td>{drill.site_name}</td>
-                    <td>
-                      {formatDate(drill.scheduled_date)}
-                      {drill.executed_at && (
-                        <div className="table-secondary">
-                          Ejecutado {formatDate(drill.executed_at)}
-                        </div>
-                      )}
-                    </td>
-                    <td>{drill.participants_count ?? '—'}</td>
-                    <td>
-                      <span className={statusBadge(drill.status)}>
-                        {DRILL_STATUS_LABELS[drill.status] ?? drill.status}
-                      </span>
-                    </td>
-                    <td>
-                      {files.map((file) => (
-                        <div key={file.id} className="row-actions">
-                          <OpenFileButton
-                            bucket="sst-evidence"
-                            path={file.file_path}
-                            label={file.file_name}
-                            onError={setError}
-                          />
-                          <button
-                            type="button"
-                            className="button button--ghost button--small"
-                            onClick={() => handleDeleteEvidence(file.id)}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      ))}
-                      {files.length === 0 && (
-                        <span className="table-secondary">Sin evidencia</span>
-                      )}
-                    </td>
-                    <td>
-                      <div className="row-actions">
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => setDrillDialog({ open: true, drill })}
-                        >
-                          Editar
-                        </button>
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() =>
-                            openEvidence(
-                              'drill',
-                              drill.id,
-                              drill.drill_type === 'emergencia_real'
-                                ? 'real_emergency_evidence'
-                                : 'drill_evidence',
-                              `Evidencia · ${drill.title}`,
-                              `${drill.site_name} · ${DRILL_TYPE_LABELS[drill.drill_type]}`,
-                            )
-                          }
-                        >
-                          Subir evidencia
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-              {drills.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="table-empty">
-                    No hay simulacros ni emergencias registradas.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+        {renderDrillTable(simulacros, 'No hay simulacros registrados.')}
+      </div>
+
+      <div className="form-section" id="emergencias-reales">
+        <div className="form-section-heading emergency-section-heading">
+          <div>
+            <h3>Emergencias reales</h3>
+            <p>
+              Eventos ocurridos, participantes, hallazgos, acciones y soportes
+              de atención.
+            </p>
+          </div>
+          {canManage && (
+            <button
+              type="button"
+              className="button button--primary button--small"
+              onClick={() =>
+                setDrillDialog({
+                  open: true,
+                  drill: null,
+                  initialType: 'emergencia_real',
+                })
+              }
+            >
+              Registrar evento real
+            </button>
+          )}
         </div>
+        {renderDrillTable(realDrills, 'No hay emergencias reales registradas.')}
       </div>
 
       {evidence.length > 0 && (
@@ -1128,6 +1012,30 @@ function EmergencyPlanContent() {
           </div>
         )}
       </div>
+
+      <EmergencyBrigadeView
+        open={Boolean(openedBrigade)}
+        brigade={openedBrigade}
+        members={members}
+        evidence={evidence}
+        canManage={canManage}
+        onClose={() => setOpenBrigadeId(null)}
+        onEditBrigade={(brigade) =>
+          setBrigadeDialog({ open: true, brigade })
+        }
+        onAddMember={(brigadeId) =>
+          setMemberDialog({ open: true, brigadeId, member: null })
+        }
+        onEditMember={(brigadeId, member) =>
+          setMemberDialog({ open: true, brigadeId, member })
+        }
+        onDeleteMember={(member) => void handleDeleteMember(member)}
+        onAddEvidence={(targetType, targetId, evidenceType, title, subtitle) =>
+          openEvidence(targetType, targetId, evidenceType, title, subtitle)
+        }
+        onDeleteEvidence={(id) => void handleDeleteEvidence(id)}
+        onError={setError}
+      />
 
       <EmergencyContactDialog
         key={contactDialog.contact?.id ?? (contactDialog.open ? 'new' : 'closed')}

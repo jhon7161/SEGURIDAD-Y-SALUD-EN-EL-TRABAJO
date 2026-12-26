@@ -561,24 +561,77 @@ test('el componente 03 abre inducción desde el estándar 1.2.2', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('Emergencias: cada brigada se abre y se cierra', async ({ page }) => {
+test('Emergencias: organiza planes, brigadas, simulacros y emergencias reales por secciones', async ({
+  page,
+}) => {
   await page.goto('/app/sst/emergencias', { waitUntil: 'networkidle' });
+  const section = (heading: string) =>
+    page.locator('.form-section').filter({
+      has: page.getByRole('heading', { name: heading, exact: true }),
+    });
+  await expect(
+    section('Planes de emergencias').getByRole('button', {
+      name: 'Nuevo plan',
+    }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(
+    section('Brigadas y conformación jerárquica').getByRole('button', {
+      name: 'Nueva brigada',
+    }),
+  ).toBeVisible();
+  await expect(
+    section('Simulacros').getByRole('button', {
+      name: 'Registrar simulacro',
+    }),
+  ).toBeVisible();
+  await expect(
+    section('Emergencias reales').getByRole('button', {
+      name: 'Registrar evento real',
+    }),
+  ).toBeVisible();
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
+test('Emergencias: cada brigada se abre en pantalla completa y se cierra', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/emergencias', { waitUntil: 'networkidle' });
+  await expect(
+    page.getByRole('heading', {
+      name: 'Brigadas y conformación jerárquica',
+      exact: true,
+    }),
+  ).toBeVisible({ timeout: 30_000 });
   const openButton = page
     .getByRole('button', { name: 'Abrir brigada' })
     .first();
-  await expect(openButton).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.content-grid table')).toHaveCount(0);
+  await expect(openButton).toBeVisible();
+  await expect(page.locator('.emergency-brigade-grid table')).toHaveCount(0);
   await openButton.click();
+  const view = page.locator('.full-screen-view');
+  await expect(view).toBeVisible();
+  await expect(view.locator('.emergency-brigade-view')).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Cerrar brigada' }),
+    view.getByRole('button', { name: 'Cerrar brigada' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Editar brigada' }),
+    view.getByRole('button', { name: 'Editar brigada' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Agregar integrante' }),
+    view.getByRole('button', { name: 'Agregar integrante' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Cerrar brigada' }).click();
+  await expect(
+    view.getByRole('button', { name: 'Acta de conformación' }),
+  ).toBeVisible();
+  await expect(
+    view.getByRole('button', { name: 'Certificado', exact: true }).first(),
+  ).toBeVisible();
+  const horizontalOverflow = await view
+    .locator('.emergency-brigade-view .table-wrap')
+    .evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(horizontalOverflow).toBeLessThanOrEqual(1);
+  await view.getByRole('button', { name: 'Cerrar brigada' }).click();
+  await expect(page.locator('.full-screen-view')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Abrir brigada' }).first(),
   ).toBeVisible();
@@ -590,7 +643,7 @@ test('Emergencias: permite registrar eventos reales ademas de simulacros', async
 }) => {
   await page.goto('/app/sst/emergencias', { waitUntil: 'networkidle' });
   await expect(
-    page.getByText('Emergencias reales', { exact: true }),
+    page.getByRole('heading', { name: 'Emergencias reales', exact: true }),
   ).toBeVisible({
     timeout: 20_000,
   });

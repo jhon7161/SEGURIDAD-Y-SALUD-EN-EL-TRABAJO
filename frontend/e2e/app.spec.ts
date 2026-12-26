@@ -324,7 +324,10 @@ test('muestra el plan de emergencias, brigadas y simulacros', async ({
     page.getByRole('heading', { name: 'Brigadas y conformación jerárquica' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Simulacros y emergencias reales' }),
+    page.getByRole('heading', { name: 'Simulacros', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Emergencias reales', exact: true }),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });

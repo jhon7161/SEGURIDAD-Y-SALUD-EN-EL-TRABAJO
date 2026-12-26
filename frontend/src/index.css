@@ -27507,3 +27507,172 @@ a.annual-plan-context__item:focus-visible {
     padding: 12px;
   }
 }
+
+/* ==========================================================================
+   Emergencias: secciones y vista de brigada en pantalla completa
+   ========================================================================== */
+.emergency-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.emergency-section-heading > div:first-child {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.emergency-section-heading > .button {
+  flex: none;
+}
+
+.emergency-brigade-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.emergency-brigade-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.emergency-brigade-card__head,
+.emergency-brigade-view__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.emergency-brigade-card__body {
+  display: grid;
+  gap: 4px;
+}
+
+.emergency-brigade-card__body h4 {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.emergency-brigade-card__body p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.emergency-brigade-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.emergency-brigade-card__footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+}
+
+.emergency-empty-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.emergency-empty-state p {
+  margin: 0;
+}
+
+.emergency-brigade-view {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.emergency-brigade-view__summary {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.emergency-brigade-view__badges,
+.emergency-brigade-view__actions,
+.emergency-brigade-view__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.emergency-brigade-view__meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.emergency-brigade-view__summary .table-secondary {
+  margin: 0;
+}
+
+.emergency-brigade-view__members {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.emergency-brigade-view .table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.emergency-brigade-view .data-table {
+  min-width: 760px;
+}
+
+@media (max-width: 640px) {
+  .emergency-section-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .emergency-section-heading > .button {
+    align-self: flex-start;
+  }
+
+  .emergency-brigade-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .emergency-brigade-view__summary {
+    padding: 12px;
+  }
+}
