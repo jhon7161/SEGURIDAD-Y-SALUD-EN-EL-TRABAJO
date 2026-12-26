@@ -1,3 +1,4 @@
+import { EventCounts, EventNote, useEventIndex } from './sst/EventCounts';
 import { useMatrixFullscreen } from '../../components/MatrixFullscreen';
 import {
   suggestions,
@@ -182,6 +183,7 @@ export function TenantRisksPage({
       ? String(readYear(window.location.search))
       : '',
   );
+  const events = useEventIndex(/^[0-9]{4}$/.test(period) ? period : '');
   const assessments = (data?.assessments ?? []).filter((row) =>
     inPeriod(row, period),
   );
@@ -584,6 +586,7 @@ export function TenantRisksPage({
         </div>
       )}
 
+      <EventNote events={events} />
       <div
         className="table-wrap risk-register"
         role="region"
@@ -635,6 +638,7 @@ export function TenantRisksPage({
                       {assessment.hazard_code} ·{' '}
                       {FACTOR_LABELS[assessment.factor]}
                     </div>
+                    <EventCounts events={events} id={'risk:' + assessment.id} />
                   </td>
                   <td data-label="Área y cargo">
                     <div className="table-primary">
@@ -789,6 +793,9 @@ export function TenantRisksPage({
                   ))}
               </select>
             </label>
+            {selectedHazard && (
+              <EventCounts events={events} id={'hazard:' + selectedHazard.id} />
+            )}
             {selectedHazard?.description && (
               <div className="field">
                 <span>Descripción del peligro</span>

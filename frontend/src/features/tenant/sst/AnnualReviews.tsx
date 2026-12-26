@@ -1,3 +1,4 @@
+import { EventCounts, useEventIndex } from './EventCounts';
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
@@ -70,6 +71,7 @@ const api = tenantApi.injectEndpoints({
     }),
   }),
 });
+export const useAnnualThreats = api.useAnnualReviewsQuery;
 const sources = [
   [
     'Decreto 1072 de 2015 · SG-SST',
@@ -432,6 +434,10 @@ function Register({
   const { data: controls } = useGetAllRiskControlsQuery(undefined, {
     skip: kind !== 'residual',
   });
+  const events = useEventIndex(
+    String(year),
+    kind !== 'threat' && kind !== 'residual',
+  );
   if (isError)
     return (
       <p role="alert">
@@ -876,6 +882,12 @@ function Register({
               · v{row.revision}
             </span>
           </header>
+          {kind === 'threat' && (
+            <EventCounts events={events} id={'threat:' + row.id} />
+          )}
+          {kind === 'residual' && row.data.assessment && (
+            <EventCounts events={events} id={'risk:' + row.data.assessment} />
+          )}
           {row.data.fromYear && !row.data.due && (
             <strong>
               Trasladado de {row.data.fromYear} · revisar y asignar nueva fecha

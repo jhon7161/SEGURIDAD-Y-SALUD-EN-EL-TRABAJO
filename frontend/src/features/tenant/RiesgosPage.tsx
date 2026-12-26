@@ -1,3 +1,4 @@
+import { EventSummary } from './sst/EventCounts';
 import { useSearchParams } from 'react-router-dom';
 import {
   ModuleTabs,
@@ -10,10 +11,11 @@ import { TenantRisksPage } from './TenantRisksPage';
 import { TenantSstMatricesPage } from './TenantSstMatricesPage';
 import { TenantSstMatrixEditorPage } from './TenantSstMatrixEditorPage';
 
-type RiesgosTab = 'gtc45' | 'matrices' | 'higiene';
+type RiesgosTab = 'gtc45' | 'matrices' | 'higiene' | 'eventos';
 
 const TABS: Array<ModuleTabItem<RiesgosTab>> = [
   { id: 'gtc45', label: 'GTC 45' },
+  { id: 'eventos', label: 'Siniestralidad' },
   { id: 'matrices', label: 'Matrices flexibles' },
   { id: 'higiene', label: 'Higiene ocupacional' },
 ];
@@ -44,6 +46,7 @@ export function RiesgosPage() {
         active={tab}
         onChange={handleTabChange}
       />
+      {tab === 'eventos' && <EventSummary />}
       {tab === 'gtc45' && <TenantRisksPage />}
       {tab === 'matrices' &&
         (showMatrixEditor ? (

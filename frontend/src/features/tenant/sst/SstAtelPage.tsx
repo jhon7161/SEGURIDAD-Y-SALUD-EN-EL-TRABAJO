@@ -1,3 +1,5 @@
+import { CausePicker } from './CausePicker';
+import { linksOf, type CauseLink } from './eventIndex';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 import { useAppSelector } from '../../../app/hooks';
@@ -74,6 +76,7 @@ interface AtelForm {
   lost_days: string;
   charged_days: string;
   diagnosis: string;
+  links: CauseLink[];
   causes: string;
   actions: string;
   copasst: string;
@@ -105,6 +108,7 @@ function emptyForm(): AtelForm {
     lost_days: '',
     charged_days: '',
     diagnosis: '',
+    links: [],
     causes: '',
     actions: '',
     copasst: '',
@@ -185,6 +189,7 @@ function formFromRecord(record: SstManagementRecord): AtelForm {
     lost_days: metaNumber(metadata, 'lost_days'),
     charged_days: metaNumber(metadata, 'charged_days'),
     diagnosis: metaText(metadata, 'diagnosis'),
+    links: linksOf(metadata),
     causes: metaText(metadata, 'causes'),
     actions: metaText(metadata, 'actions'),
     copasst: metaText(metadata, 'copasst'),
@@ -343,6 +348,20 @@ export function SstAtelPage() {
       );
       return;
     }
+    if (form.links.length && !form.causes.trim()) {
+      setError('Documenta las causas antes de vincularlas.');
+      return;
+    }
+    if (
+      form.links.some(
+        (x) =>
+          (x.siteId && form.site_id && x.siteId !== form.site_id) ||
+          (x.year && x.year !== form.start_date.slice(0, 4)),
+      )
+    ) {
+      setError('Revisa los vínculos de otra sede o vigencia.');
+      return;
+    }
     if (form.file && form.file.type !== 'application/pdf') {
       setError('La evidencia del evento debe ser un PDF.');
       return;
@@ -380,6 +399,7 @@ export function SstAtelPage() {
         lost_days: form.lost_days === '' ? 0 : Number(form.lost_days),
         charged_days: form.charged_days === '' ? 0 : Number(form.charged_days),
         diagnosis: form.diagnosis.trim(),
+        event_links: form.links,
         causes: form.causes.trim(),
         actions: form.actions.trim(),
         copasst: form.copasst,
@@ -1273,6 +1293,13 @@ export function SstAtelPage() {
                 placeholder="Causas inmediatas y básicas: condiciones, actos inseguros y fallas del sistema de gestión."
               />
             </label>
+            <CausePicker
+              tenant={context?.tenant_id ?? ''}
+              date={form.start_date}
+              site={form.site_id}
+              links={form.links}
+              onChange={(links) => setForm((prev) => ({ ...prev, links }))}
+            />
             <label className="field" style={{ gridColumn: '1 / -1' }}>
               <span>Acciones de mejora</span>
               <textarea
