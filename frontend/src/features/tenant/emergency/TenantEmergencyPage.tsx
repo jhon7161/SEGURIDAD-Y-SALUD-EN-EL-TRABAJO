@@ -1,3 +1,5 @@
+import { AnnualReviews } from '../sst/AnnualReviews';
+import { ModuleTabs, ModuleTabsShell, useModuleTab } from '../../../components/ModuleTabs';
 import { confirmAction } from '../../../lib/confirm';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -129,7 +131,22 @@ const EMPTY_EVIDENCE: EvidenceDialogState = {
   defaultTitle: '',
 };
 
+const tabs = [
+  { id: 'plan', label: 'Plan de emergencias' },
+  { id: 'threat', label: 'Amenazas' },
+] as const;
+
 export function TenantEmergencyPage() {
+  const [tab, change] = useModuleTab<'plan' | 'threat'>(tabs, 'plan');
+  return (
+    <ModuleTabsShell className="module-page">
+      <ModuleTabs label="Emergencias" items={tabs} active={tab} onChange={change} />
+      {tab === 'threat' ? <AnnualReviews kind="threat" /> : <EmergencyPlanContent />}
+    </ModuleTabsShell>
+  );
+}
+
+function EmergencyPlanContent() {
   const context = useAppSelector((state) => state.auth.context);
   const canManage = Boolean(
     context?.permissions.includes('sst.manage') && !context.read_only,

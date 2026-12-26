@@ -16,7 +16,7 @@ import {
   legalNormUrl,
   type SstLegalCatalogItem,
 } from './sstLegalCatalog';
-import { Subnav } from '../../../components/Subnav';
+import { LegacyRedirect } from '../../../components/ModuleTabs';
 import './annual-reviews.css';
 
 const sections = {
@@ -316,7 +316,7 @@ function StandardPicker({
     </fieldset>
   );
 }
-export function AnnualReviews() {
+export function AnnualReviews({ kind = 'legal' }: { kind?: Section } = {}) {
   const [params, setParams] = useSearchParams();
   const [current] = useState(() =>
     Number(
@@ -334,6 +334,19 @@ export function AnnualReviews() {
   const manage = Boolean(
     context?.permissions.includes('sst.manage') && !context.read_only,
   );
+  const legacy = params.get('tipo');
+  if (
+    kind === 'legal' &&
+    (legacy === 'threat' || legacy === 'residual' || legacy === 'hazard')
+  ) {
+    return (
+      <LegacyRedirect
+        to={legacy === 'threat' ? '/app/sst/emergencias' : '/app/sst/riesgos'}
+        section={legacy}
+        extra={{ tipo: null }}
+      />
+    );
+  }
   return (
     <section className="ar">
       <header>
@@ -350,7 +363,7 @@ export function AnnualReviews() {
           >
             <path d="M5 3h10l4 4v14H5zM14 3v5h5M8 13l3 3 5-5" />
           </svg>
-          Normas y prevención
+          {sections[kind]}
         </h2>
         <label>
           Vigencia{' '}
@@ -369,10 +382,11 @@ export function AnnualReviews() {
         </label>
       </header>
       <Register
+        kind={kind}
         key={[
           tenant,
           year,
-          params.get('tipo'),
+          kind,
           params.get('codigo'),
           params.get('pendientes'),
         ].join('|')}
@@ -384,23 +398,23 @@ export function AnnualReviews() {
   );
 }
 function Register({
+  kind,
   tenant,
   year,
   manage,
 }: {
+  kind: Section;
   tenant: string;
   year: number;
   manage: boolean;
 }) {
   const [params, setParams] = useSearchParams();
-  const type = params.get('tipo') ?? '';
-  const kind = Object.hasOwn(sections, type) ? (type as Section) : 'legal';
   const code = params.get('codigo') ?? '';
   const byCode = kind === 'legal' && /^\d+\.\d+\.\d+$/.test(code) ? code : '';
   const pending = kind !== 'hazard' && params.get('pendientes') === '1';
-  const choose = (section: Section) => {
+  const clearFilters = () => {
     const next = new URLSearchParams(params);
-    next.set('tipo', section);
+    next.delete('tipo');
     next.delete('codigo');
     next.delete('pendientes');
     setParams(next);
@@ -569,7 +583,12 @@ function Register({
       <div className="ar-info">
         {cycle ? (
           <strong>
-            {cycle.worker_count} trabajadores · Riesgo {cycle.risk_level} ·{' '}
+            {kind === 'legal'
+              ? 'Vigencia ' + year + ' · '
+              : cycle.worker_count +
+                ' trabajadores · Riesgo ' +
+                cycle.risk_level +
+                ' · '}
             {cycle.status === 'closed'
               ? 'Ciclo cerrado'
               : cycle.status === 'active'
@@ -583,31 +602,13 @@ function Register({
             Guarda el diseño del año para iniciar las revisiones
           </Link>
         )}
-        <Link to={`/app/sst/riesgos?year=${year}`}>
-          Abrir matriz de peligros →
-        </Link>
+        {(kind === 'residual' || kind === 'hazard') && (
+          <Link to={`/app/sst/riesgos?year=${year}`}>
+            Abrir matriz de peligros →
+          </Link>
+        )}
       </div>
-      <Subnav>
-        <nav className="ar-tabs" aria-label="Registros de prevención">
-          {(Object.keys(sections) as Section[]).map((k) => (
-            <button
-              key={k}
-              aria-pressed={kind === k}
-              disabled={saving}
-              onClick={() => {
-                choose(k);
-                expand('');
-                edit(undefined);
-                notify('');
-                fail('');
-                filter('');
-              }}
-            >
-              {sections[k]}
-            </button>
-          ))}
-        </nav>
-      </Subnav>
+
       {(byCode || pending) && (
         <header className="ar-filter">
           <strong>
@@ -622,7 +623,7 @@ function Register({
               Volver al estándar
             </Link>
           )}
-          <button type="button" disabled={saving} onClick={() => choose(kind)}>
+          <button type="button" disabled={saving} onClick={clearFilters}>
             Quitar filtros
           </button>
         </header>

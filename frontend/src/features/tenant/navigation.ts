@@ -61,7 +61,7 @@ export function buildNavigation({
     sst('Planificación', ['Diseño anual', hub + 'diseno']);
     sst(
       'Gestión legal',
-      ['Normas y prevención', hub + 'revision'],
+      ['Matriz legal', hub + 'revision'],
       ['Requisitos condicionales', hub + 'condicionales'],
     );
   }

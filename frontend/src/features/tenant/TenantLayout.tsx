@@ -292,7 +292,7 @@ export function TenantLayout() {
   }, [location.pathname, location.hash]);
   const sectionNames: Record<string, string> = {
     ciclo: 'Ciclo anual',
-    revision: 'Normas y prevención',
+    revision: 'Matriz legal',
     diseno: 'Diseño anual',
     mapa: 'Mapa de estándares',
     estandares: 'Estándares',
@@ -306,6 +306,9 @@ export function TenantLayout() {
     sedes: 'Sedes',
     perfiles: 'Perfiles de cargo',
     gtc45: 'Matriz de peligros',
+    residual: 'Riesgo residual',
+    hazard: 'Peligro propio',
+    threat: 'Amenazas',
     higiene: 'Higiene ocupacional',
     politica: 'Política',
     rendicion: 'Rendición de cuentas',

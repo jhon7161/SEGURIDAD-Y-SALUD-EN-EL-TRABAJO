@@ -1,3 +1,4 @@
+import { AnnualReviews } from './sst/AnnualReviews';
 import { useState } from 'react';
 import {
   OccupationPicker,
@@ -18,11 +19,20 @@ import { TenantRisksPage } from './TenantRisksPage';
 import { TenantSstMatricesPage } from './TenantSstMatricesPage';
 import { TenantSstMatrixEditorPage } from './TenantSstMatrixEditorPage';
 
-type RiesgosTab = 'gtc45' | 'matrices' | 'higiene' | 'eventos' | 'catalogo';
+type RiesgosTab =
+  | 'gtc45'
+  | 'matrices'
+  | 'higiene'
+  | 'eventos'
+  | 'catalogo'
+  | 'residual'
+  | 'hazard';
 
 const TABS: Array<ModuleTabItem<RiesgosTab>> = [
   { id: 'catalogo', label: 'Tablero maestro' },
   { id: 'gtc45', label: 'GTC 45' },
+  { id: 'residual', label: 'Riesgo residual' },
+  { id: 'hazard', label: 'Peligro propio' },
   { id: 'eventos', label: 'Siniestralidad' },
   { id: 'matrices', label: 'Matrices flexibles' },
   { id: 'higiene', label: 'Higiene ocupacional' },
@@ -62,6 +72,7 @@ export function RiesgosPage() {
         active={tab}
         onChange={(id) => handleTabChange(id)}
       />
+      {(tab === 'residual' || tab === 'hazard') && <AnnualReviews kind={tab} />}
       {tab === 'eventos' && <EventSummary />}
       {tab === 'catalogo' && (
         <>
