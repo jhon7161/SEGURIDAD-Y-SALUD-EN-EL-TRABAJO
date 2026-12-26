@@ -1,6 +1,6 @@
 .ar {
-  background: #f5f8fc;
-  color: #173652;
+  background: var(--surface);
+  color: var(--text);
   padding: clamp(12px, 2vw, 28px);
   border-radius: 18px;
   display: grid;
@@ -40,11 +40,11 @@
 .ar select,
 .ar input:not([type='checkbox']) {
   padding: 10px 13px;
-  border: 1px solid #a3b6ca;
+  border: 1px solid #486494;
   border-radius: 9px;
   font: inherit;
-  color: #173652;
-  background: white;
+  color: var(--text);
+  background: #112448;
   min-width: 0;
   max-width: 100%;
 }
@@ -54,14 +54,14 @@
   font-weight: 600;
 }
 .ar :focus-visible {
-  outline: 3px solid #1772c0;
+  outline: 3px solid #7adeff;
   outline-offset: 2px;
 }
 .ar button[aria-pressed='true'],
 .ar .ar-add {
   color: white;
-  background: #05468a;
-  border-color: #05468a;
+  background: #873ce1;
+  border-color: #873ce1;
   justify-self: start;
 }
 .ar button:disabled {
@@ -75,12 +75,12 @@
   gap: 14px;
   border-radius: 14px;
   padding: 16px;
-  background: white;
-  border: 1px solid #dae4f0;
+  background: #112448;
+  border: 1px solid var(--line);
 }
 .ar-info {
   display: flex;
-  background: #12385e;
+  background: #112d50;
   color: white;
 }
 .ar-info a {
@@ -101,24 +101,24 @@
   grid-column: 1/-1;
 }
 .ar dt {
-  color: #456581;
+  color: #b7c9ed;
   font-size: 0.85rem;
 }
 .ar dd {
   margin: 3px 0;
 }
 .ar [role='alert'] {
-  color: #a20e27;
+  color: #ff879f;
 }
 .ar [role='status'] {
-  color: #006451;
+  color: #5be9c5;
 }
 
 .ar-filter,
 .ar-picker {
   padding: 14px;
-  border: 1px solid #bdd4e8;
-  background: #f2f8ff;
+  border: 1px solid var(--line);
+  background: #0a1731;
   border-radius: 12px;
 }
 .ar-picker {
@@ -135,16 +135,16 @@
   flex: 1 1 240px;
 }
 .ar-picker nav button {
-  background: #dbedff;
-  border-color: #9dc1ea;
+  background: #253963;
+  border-color: #486494;
   padding: 6px 10px;
 }
 .ar-options {
   max-height: 14rem;
   overflow-y: auto;
-  border: 1px solid #d1dfee;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: white;
+  background: #112448;
 }
 .ar-options label {
   grid-template-columns: auto 1fr;
@@ -155,14 +155,14 @@
   gap: 10px;
 }
 .ar-options input {
-  accent-color: #05468a;
+  accent-color: #873ce1;
   width: 1rem;
   height: 1rem;
 }
 .ar-options label:hover,
 .ar-options label:focus-within,
 .ar-options label:has(:checked) {
-  background: #e4f2ff;
+  background: #263862;
 }
 .ar-options p {
   padding: 12px;
@@ -175,9 +175,265 @@
 .ar-catalog section {
   display: grid;
   gap: 8px;
-  border-top: 1px solid #d1dfee;
+  border-top: 1px solid var(--line);
   padding: 14px 0;
 }
 .ar form .ar-filter {
   grid-column: 1/-1;
+}
+
+@media screen {
+  #root .ar {
+    color-scheme: dark;
+    border: 1px solid var(--line);
+    gap: 12px;
+    padding: clamp(12px, 1.6vw, 22px);
+  }
+  #root .ar h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: clamp(20px, 2vw, 30px);
+    letter-spacing: -0.03em;
+  }
+  #root .ar h2 svg {
+    color: #c48bff;
+    flex: none;
+  }
+  #root
+    .ar
+    :is(
+      h2,
+      h3,
+      h4,
+      legend,
+      label,
+      button,
+      select,
+      input:not([type='checkbox'])
+    ) {
+    color: var(--text);
+  }
+  #root .ar :is(input:not([type='checkbox']), select, button) {
+    background: #14294e;
+    border: 1px solid #4a658f;
+    font-size: 0.9rem;
+    box-sizing: border-box;
+  }
+  #root .ar input::placeholder {
+    color: #b4c6e5;
+  }
+  #root .ar button:not(:disabled):hover {
+    border-color: #9ec9ff;
+    background: #253d6b;
+  }
+  #root .ar .ar-add,
+  #root .ar-tabs button[aria-pressed='true'] {
+    background: var(--glow, linear-gradient(120deg, #422071, #7622c6));
+    color: white;
+    border-color: #b46aff;
+  }
+  #root .ar-tabs {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    padding: 3px;
+  }
+  #root .ar-tabs button {
+    cursor: pointer;
+    white-space: nowrap;
+    border: 1px solid #47608a;
+    background: #122449;
+    color: #e5edff;
+    font-weight: 600;
+  }
+  #root .ar-tabs button:hover {
+    border-color: #bd98ff;
+  }
+  #root .ar-tabs button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+  #root .ar .ar-info {
+    background: linear-gradient(110deg, #14294a, #132141);
+    padding: 12px 16px;
+    font-size: 0.9rem;
+    border-color: #34587b;
+  }
+  #root .ar a,
+  #root .ar summary {
+    color: #72e5ff;
+    font-weight: 600;
+  }
+  #root .ar a:hover {
+    text-decoration: underline;
+  }
+  #root
+    .ar
+    :is(article, form, details, .ar-info, .ar-filter, .ar-picker, .ar-options) {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  #root .ar :is(article, form, details) {
+    background: #0a1732;
+    border-color: var(--line);
+  }
+  #root .ar details[open] > summary {
+    margin-bottom: 10px;
+  }
+  #root .ar p {
+    line-height: 1.5;
+    color: #c3d2ed;
+  }
+  #root .ar [role='alert'] {
+    color: #ff97ac;
+  }
+  #root .ar [role='status'] {
+    color: #5be9c5;
+  }
+  #root .ar .ar-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(225px, 1.35fr);
+  }
+  .ar-stats div {
+    --tone: #57dfff;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    padding: 12px;
+    border-radius: 12px;
+    color: var(--tone);
+    font-size: 0.88rem;
+    font-weight: 600;
+    border: 1px solid color-mix(in srgb, var(--tone) 52%, #112448);
+    background: linear-gradient(
+      110deg,
+      color-mix(in srgb, var(--tone) 13%, #09142e),
+      #09142e
+    );
+  }
+  .ar-stats div:nth-child(2) {
+    --tone: #ffc45d;
+  }
+  .ar-stats div:nth-child(3) {
+    --tone: #ff7897;
+  }
+  .ar-stats strong {
+    font-size: 1.45rem;
+    color: white;
+  }
+  #root .ar article {
+    --state: #ffcb67;
+    border-left: 3px solid var(--state);
+    gap: 10px;
+  }
+  #root .ar article[data-state='late'] {
+    --state: #ff829e;
+  }
+  #root .ar article[data-state='verified'] {
+    --state: #46e6be;
+  }
+  .ar article > header span {
+    background: color-mix(in srgb, var(--state) 13%, #081733);
+    color: var(--state);
+    font-weight: 650;
+    font-size: 0.8rem;
+    border-radius: 20px;
+    padding: 5px 11px;
+  }
+  .ar article > header strong {
+    font-size: 1.05rem;
+  }
+  .ar article > nav {
+    gap: 8px 16px;
+  }
+  .ar article details {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+  .ar :is(.ar-catalog, .ar-options) {
+    overscroll-behavior: contain;
+    scrollbar-color: #536c99 #0d1934;
+  }
+  .ar :is(header, footer, nav, .ar-info) > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  @media (max-width: 1100px) {
+    #root .ar .ar-stats {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .ar-stats input {
+      grid-column: 1/-1;
+      width: 100%;
+    }
+  }
+  @media (max-width: 580px) {
+    #root .ar .ar-stats {
+      gap: 6px;
+    }
+    .ar-stats div {
+      padding: 8px 4px;
+      flex-direction: column;
+      font-size: 0.75rem;
+      text-align: center;
+    }
+    .ar-stats strong {
+      font-size: 1.2rem;
+    }
+    #root .ar :is(article, form, details, .ar-info, .ar-picker) {
+      padding: 11px;
+    }
+    #root .ar > header label {
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      width: 100%;
+    }
+  }
+}
+@media screen {
+  #root .suite .workspace-main section.ar {
+    background: #0d1b3b !important;
+    color: #f5f7ff !important;
+  }
+  #root
+    .suite
+    section.ar
+    :is(
+      header,
+      nav,
+      footer,
+      .ar-picker,
+      .ar-options,
+      .ar-catalog section,
+      details section,
+      dl > div
+    ) {
+    background: #102142 !important;
+    border-color: #334d79 !important;
+    color: #f3f7ff !important;
+    box-shadow: none !important;
+  }
+  #root .suite section.ar :is(header, nav, footer):not(.ar-filter) {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+  #root .suite section.ar :is(article, form, details) {
+    background: #091730 !important;
+  }
+  #root .suite section.ar button.ar-add {
+    background: linear-gradient(110deg, #49257c, #7921c5) !important;
+    border-color: #b66dfa;
+    color: white;
+  }
+  #root .suite section.ar .ar-options label:has(:checked) {
+    background: #372661;
+  }
+  #root .suite section.ar :is(dd, small) {
+    color: #cddbf6;
+  }
 }

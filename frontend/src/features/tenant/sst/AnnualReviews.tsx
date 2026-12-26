@@ -14,6 +14,7 @@ import {
   legalNormUrl,
   type SstLegalCatalogItem,
 } from './sstLegalCatalog';
+import { Subnav } from '../../../components/Subnav';
 import './annual-reviews.css';
 
 const sections = {
@@ -333,7 +334,21 @@ export function AnnualReviews() {
   return (
     <section className="ar">
       <header>
-        <h2>Normas y prevención</h2>
+        <h2>
+          <svg
+            width="28"
+            height="28"
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          >
+            <path d="M5 3h10l4 4v14H5zM14 3v5h5M8 13l3 3 5-5" />
+          </svg>
+          Normas y prevención
+        </h2>
         <label>
           Vigencia{' '}
           <select
@@ -565,25 +580,27 @@ function Register({
           Abrir matriz de peligros →
         </Link>
       </div>
-      <nav aria-label="Registros de prevención">
-        {(Object.keys(sections) as Section[]).map((k) => (
-          <button
-            key={k}
-            aria-pressed={kind === k}
-            disabled={saving}
-            onClick={() => {
-              choose(k);
-              expand('');
-              edit(undefined);
-              notify('');
-              fail('');
-              filter('');
-            }}
-          >
-            {sections[k]}
-          </button>
-        ))}
-      </nav>
+      <Subnav>
+        <nav className="ar-tabs" aria-label="Registros de prevención">
+          {(Object.keys(sections) as Section[]).map((k) => (
+            <button
+              key={k}
+              aria-pressed={kind === k}
+              disabled={saving}
+              onClick={() => {
+                choose(k);
+                expand('');
+                edit(undefined);
+                notify('');
+                fail('');
+                filter('');
+              }}
+            >
+              {sections[k]}
+            </button>
+          ))}
+        </nav>
+      </Subnav>
       {(byCode || pending) && (
         <header className="ar-filter">
           <strong>
@@ -625,11 +642,19 @@ function Register({
           empresa. Consulta los peligros y crea valoraciones en la matriz.
         </p>
       ) : (
-        <header>
-          <strong>
-            {entries.length} registros · {entries.filter(isPending).length} por
-            verificar · {overdue} vencidos
-          </strong>
+        <header className="ar-stats">
+          <div>
+            <span>Registros</span>
+            <strong>{entries.length}</strong>
+          </div>
+          <div>
+            <span>Por verificar</span>
+            <strong>{entries.filter(isPending).length}</strong>
+          </div>
+          <div>
+            <span>Vencidos</span>
+            <strong>{overdue}</strong>
+          </div>
           <input
             aria-label="Buscar registros"
             type="search"
@@ -830,12 +855,25 @@ function Register({
         <p>Sin coincidencias para este filtro.</p>
       )}
       {matched.map((row) => (
-        <article key={row.id}>
+        <article
+          key={row.id}
+          data-state={
+            !isPending(row)
+              ? 'verified'
+              : row.data.due && String(row.data.due) < today
+                ? 'late'
+                : 'pending'
+          }
+        >
           <header>
             <strong>{row.data.title}</strong>
             <span>
-              {isPending(row) ? 'Por verificar' : 'Verificado'} · v
-              {row.revision}
+              {!isPending(row)
+                ? 'Verificado'
+                : row.data.due && String(row.data.due) < today
+                  ? 'Vencido'
+                  : 'Por verificar'}{' '}
+              · v{row.revision}
             </span>
           </header>
           {row.data.fromYear && !row.data.due && (
