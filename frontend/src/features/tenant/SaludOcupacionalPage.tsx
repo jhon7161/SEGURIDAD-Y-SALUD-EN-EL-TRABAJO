@@ -14,6 +14,7 @@ import { TenantSociodemographicPage } from './TenantSociodemographicPage';
 import { TenantSvePage } from './TenantSvePage';
 
 type SaludTab =
+  | 'psicosocial'
   | 'emo'
   | 'reubicaciones'
   | 'profesiograma'
@@ -33,6 +34,7 @@ const ALL_TABS: Array<
     label: 'Perfil sociodemográfico',
     requires: 'medical',
   },
+  { id: 'psicosocial', label: 'Batería psicosocial', requires: 'medical' },
   { id: 'entorno', label: 'Entorno saludable', requires: 'sst' },
 ];
 
@@ -57,7 +59,8 @@ export function SaludOcupacionalPage() {
     const next = new URLSearchParams(searchParams);
     next.delete('tab');
     next.delete('program');
-    next.set('seccion', id);
+    if (id === 'psicosocial') next.set('program', 'psicosocial');
+    next.set('seccion', id === 'psicosocial' ? 'sve' : id);
     setSearchParams(next, { replace: true });
   }
 
@@ -66,13 +69,19 @@ export function SaludOcupacionalPage() {
       <ModuleTabs
         label="Secciones de salud ocupacional"
         items={visibleTabs}
-        active={tab}
+        active={
+          tab === 'sve' && searchParams.get('program') === 'psicosocial'
+            ? 'psicosocial'
+            : tab
+        }
         onChange={handleTabChange}
       />
       {tab === 'emo' && canReadSst && <TenantEmoPage />}
       {tab === 'reubicaciones' && canReadMedical && <TenantRelocationsPage />}
       {tab === 'profesiograma' && canReadSst && <TenantProfesiogramPage />}
-      {tab === 'sve' && canReadMedical && <TenantSvePage />}
+      {(tab === 'sve' || tab === 'psicosocial') && canReadMedical && (
+        <TenantSvePage />
+      )}
       {tab === 'sociodemografico' && canReadMedical && (
         <TenantSociodemographicPage />
       )}

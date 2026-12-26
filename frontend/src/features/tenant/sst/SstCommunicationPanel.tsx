@@ -1,3 +1,4 @@
+import { Subnav } from '../../../components/Subnav';
 import { RecordViews } from '../RecordViews';
 import { confirmAction } from '../../../lib/confirm';
 import { useState } from 'react';
@@ -212,32 +213,34 @@ export function SstCommunicationPanel({
         </Alert>
       )}
 
-      <div className="tab-row" role="tablist" aria-label="Comunicación SST">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'channels'}
-          className={`tab${tab === 'channels' ? ' tab--active' : ''}`}
-          onClick={() => setTab('channels')}
-        >
-          Canales
-          <span className="tab-count">{channels.length}</span>
-        </button>
-        {canManage && (
+      <Subnav>
+        <div className="tab-row" role="tablist" aria-label="Comunicación SST">
           <button
             type="button"
             role="tab"
-            aria-selected={tab === 'reports'}
-            className={`tab${tab === 'reports' ? ' tab--active' : ''}`}
-            onClick={() => setTab('reports')}
+            aria-selected={tab === 'channels'}
+            className={`tab${tab === 'channels' ? ' tab--active' : ''}`}
+            onClick={() => setTab('channels')}
           >
-            Reportes SST
-            {activeReports > 0 && (
-              <span className="tab-count">{activeReports}</span>
-            )}
+            Canales
+            <span className="tab-count">{channels.length}</span>
           </button>
-        )}
-      </div>
+          {canManage && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'reports'}
+              className={`tab${tab === 'reports' ? ' tab--active' : ''}`}
+              onClick={() => setTab('reports')}
+            >
+              Reportes SST
+              {activeReports > 0 && (
+                <span className="tab-count">{activeReports}</span>
+              )}
+            </button>
+          )}
+        </div>
+      </Subnav>
 
       {tab === 'channels' && (
         <>

@@ -1,6 +1,6 @@
 import { confirmAction } from '../../lib/confirm';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { Alert } from '../../components/Alert';
@@ -104,7 +104,8 @@ const TYPE_META: Record<SstManagementRecordType, TypeMeta> = {
   },
   mantenimiento: {
     label: 'Mantenimiento',
-    description: 'Mantenimiento periódico de instalaciones, equipos y máquinas.',
+    description:
+      'Mantenimiento periódico de instalaciones, equipos y máquinas.',
     codes: ['4.2.5'],
   },
   procedimiento: {
@@ -311,10 +312,7 @@ export function TenantSstManagementPage() {
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) &&
     !context?.read_only;
-  const standards = useMemo(
-    () => assessment?.items ?? [],
-    [assessment?.items],
-  );
+  const standards = useMemo(() => assessment?.items ?? [], [assessment?.items]);
   const employees = (employeesData?.items ?? []).filter(
     (employee) =>
       employee.employment_status !== 'terminated' &&
@@ -332,8 +330,7 @@ export function TenantSstManagementPage() {
   const sites = sitesData?.items ?? [];
   const records = (recordsData?.items ?? []).filter(
     (item) =>
-      !item.metadata?.sve_program &&
-      item.metadata?.kind !== 'arl_contract',
+      !item.metadata?.sve_program && item.metadata?.kind !== 'arl_contract',
   );
 
   const standardTitle = useMemo(
@@ -345,7 +342,12 @@ export function TenantSstManagementPage() {
     const term = search.trim().toLowerCase();
     if (!term) return records;
     return records.filter((item) =>
-      [item.title, item.description ?? '', item.employee_name ?? '', item.user_name ?? '']
+      [
+        item.title,
+        item.description ?? '',
+        item.employee_name ?? '',
+        item.user_name ?? '',
+      ]
         .join(' ')
         .toLowerCase()
         .includes(term),
@@ -371,16 +373,16 @@ export function TenantSstManagementPage() {
     standardCodes?: string[],
     prefill?: { title?: string; description?: string },
   ) {
-    const type = (
-      recordType ||
+    const type = (recordType ||
       filterType ||
-      (filterStandard ? typeForStandard(filterStandard) : 'capacitacion')
-    ) as SstManagementRecordType;
+      (filterStandard
+        ? typeForStandard(filterStandard)
+        : 'capacitacion')) as SstManagementRecordType;
     const baseCodes = standardCodes
       ? standardCodes
       : filterStandard
         ? [filterStandard]
-        : TYPE_META[type]?.codes ?? [];
+        : (TYPE_META[type]?.codes ?? []);
     const codes =
       type === 'atel'
         ? Array.from(new Set([...baseCodes, '3.2.1', '3.2.2']))
@@ -428,8 +430,7 @@ export function TenantSstManagementPage() {
       progress: record.progress,
       signed_date: record.signed_date ?? '',
       event_type:
-        metaText('event_type') ||
-        (record.record_type === 'atel' ? 'AT' : ''),
+        metaText('event_type') || (record.record_type === 'atel' ? 'AT' : ''),
       arl_report_number: metaText('arl_report_number'),
       investigation_date: metaText('investigation_date'),
       severity: metaText('severity'),
@@ -542,10 +543,14 @@ export function TenantSstManagementPage() {
       };
       if (editing) {
         await updateRecord({ id: editing.id, body }).unwrap();
-        setNotice('Registro actualizado. La autoevaluación se recalculará al consultarla.');
+        setNotice(
+          'Registro actualizado. La autoevaluación se recalculará al consultarla.',
+        );
       } else {
         await createRecord(body).unwrap();
-        setNotice('Registro creado y vinculado a los estándares seleccionados.');
+        setNotice(
+          'Registro creado y vinculado a los estándares seleccionados.',
+        );
       }
       setModalOpen(false);
       setEditing(null);
@@ -556,7 +561,7 @@ export function TenantSstManagementPage() {
   }
 
   async function handleDelete(record: SstManagementRecord) {
-    if (!await confirmAction(`¿Eliminar "${record.title}"?`)) return;
+    if (!(await confirmAction(`¿Eliminar "${record.title}"?`))) return;
     try {
       await deleteRecord(record.id).unwrap();
       setNotice('Registro eliminado.');
@@ -583,8 +588,7 @@ export function TenantSstManagementPage() {
     ? standards.find((item) => item.code === filterStandard)
     : null;
   const isAnnualPlanView =
-    filterType === 'plan_anual' ||
-    (!filterType && filterStandard === '2.4.1');
+    filterType === 'plan_anual' || (!filterType && filterStandard === '2.4.1');
 
   return (
     <section className="panel panel--module">
@@ -600,34 +604,6 @@ export function TenantSstManagementPage() {
           </p>
         </div>
         <div className="row-actions">
-          <Link
-            to="/app/sst?seccion=ciclo"
-            className="button button--ghost button--small"
-          >
-            Volver al Ciclo SG-SST
-          </Link>
-          <Link
-            to="/app/sst/eventos"
-            className="button button--ghost button--small"
-          >
-            Módulo AT / EL
-          </Link>
-          {activeStandard && !isAnnualPlanView && (
-            <>
-              <Link
-                to={`/app/sst?seccion=estandares&estandar=${activeStandard.code}`}
-                className="button button--ghost button--small"
-              >
-                Volver al estándar
-              </Link>
-              <Link
-                to={`/app/sst?seccion=estandares&estandar=${activeStandard.code}&tab=registro`}
-                className="button button--ghost button--small"
-              >
-                Responsables y evidencias
-              </Link>
-            </>
-          )}
           {canManage && !isAnnualPlanView && (
             <button
               type="button"
@@ -665,8 +641,8 @@ export function TenantSstManagementPage() {
       {activeStandard && (
         <div style={{ padding: '0 16px 12px' }}>
           <Alert tone="info">
-            Viendo los registros que justifican <strong>{activeStandard.code}</strong>{' '}
-            · {activeStandard.title}
+            Viendo los registros que justifican{' '}
+            <strong>{activeStandard.code}</strong> · {activeStandard.title}
           </Alert>
         </div>
       )}
@@ -725,13 +701,13 @@ export function TenantSstManagementPage() {
                   onChange={(event) => setFilterStatus(event.target.value)}
                 >
                   <option value="">Todos los estados</option>
-                  {(Object.keys(STATUS_LABELS) as SstManagementRecordStatus[]).map(
-                    (status) => (
-                      <option key={status} value={status}>
-                        {STATUS_LABELS[status]}
-                      </option>
-                    ),
-                  )}
+                  {(
+                    Object.keys(STATUS_LABELS) as SstManagementRecordStatus[]
+                  ).map((status) => (
+                    <option key={status} value={status}>
+                      {STATUS_LABELS[status]}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="field">
@@ -797,136 +773,141 @@ export function TenantSstManagementPage() {
               <thead>
                 <tr>
                   <th>Registro</th>
-                <th>Estándares</th>
-                <th>Responsable</th>
-                <th>Fechas</th>
-                <th>Estado</th>
-                <th>Evidencia</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleRecords.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="table-empty">
-                    No hay registros para los filtros seleccionados.
-                  </td>
+                  <th>Estándares</th>
+                  <th>Responsable</th>
+                  <th>Fechas</th>
+                  <th>Estado</th>
+                  <th>Evidencia</th>
+                  <th>Acciones</th>
                 </tr>
-              )}
-              {visibleRecords.map((record) => (
-                <tr key={record.id}>
-                  <td>
-                    <div className="table-primary">{record.title}</div>
-                    <div className="table-secondary">
-                      {TYPE_META[record.record_type]?.label ?? record.record_type}
-                      {record.site_name ? ` · ${record.site_name}` : ''}
-                    </div>
-                    {record.description && (
-                      <div className="table-secondary">{record.description}</div>
-                    )}
-                  </td>
-                  <td>
-                    {record.standard_codes.length === 0 && '—'}
-                    {record.standard_codes.slice(0, 4).map((code) => (
-                      <span
-                        key={code}
-                        className="badge badge--self-pending"
-                        title={standardTitle.get(code) ?? code}
-                        style={{ marginRight: 4 }}
-                      >
-                        {code}
-                      </span>
-                    ))}
-                    {record.standard_codes.length > 4 && (
-                      <span className="table-secondary">
-                        +{record.standard_codes.length - 4}
-                      </span>
-                    )}
-                  </td>
-                  <td>
-                    <div className="table-primary">
-                      {record.employee_name ??
-                        record.user_name ??
-                        'Sin responsable'}
-                    </div>
-                    <div className="table-secondary">
-                      {record.document_number ?? record.user_email ?? '—'}
-                    </div>
-                  </td>
-                  <td>
-                    <div>{record.start_date ?? 'Sin inicio'}</div>
-                    <div className="table-secondary">
-                      Vence: {record.due_date ?? 'sin fecha'}
-                    </div>
-                  </td>
-                  <td>
-                    <span className={STATUS_CLASSES[record.status]}>
-                      {STATUS_LABELS[record.status]}
-                    </span>
-                    <div className="management-progress">
-                      <span style={{ width: `${record.progress}%` }} />
-                    </div>
-                    <div className="table-secondary">{record.progress}%</div>
-                  </td>
-                  <td>
-                    {record.evidence_path ? (
-                      <>
-                        <OpenFileButton
-                          bucket="sst-evidence"
-                          path={record.evidence_path}
-                          label="Abrir PDF"
-                        />
-                        <div className="table-secondary">
-                          {record.signed_date ?? 'Sin fecha de firma'}
-                        </div>
-                      </>
-                    ) : (
-                      <span className="table-secondary">Pendiente</span>
-                    )}
-                  </td>
-                  <td className="table-actions">
-                    {canManage ? (
-                      <div className="row-actions">
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => openEdit(record)}
-                        >
-                          Editar
-                        </button>
-                        {record.status !== 'completed' &&
-                          record.status !== 'verified' && (
-                            <button
-                              type="button"
-                              className="button button--ghost button--small"
-                              onClick={() => void quickComplete(record)}
-                            >
-                              Completar
-                            </button>
-                          )}
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => void handleDelete(record)}
-                        >
-                          Eliminar
-                        </button>
+              </thead>
+              <tbody>
+                {visibleRecords.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="table-empty">
+                      No hay registros para los filtros seleccionados.
+                    </td>
+                  </tr>
+                )}
+                {visibleRecords.map((record) => (
+                  <tr key={record.id}>
+                    <td>
+                      <div className="table-primary">{record.title}</div>
+                      <div className="table-secondary">
+                        {TYPE_META[record.record_type]?.label ??
+                          record.record_type}
+                        {record.site_name ? ` · ${record.site_name}` : ''}
                       </div>
-                    ) : (
-                      <span className="table-secondary">Solo lectura</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      {record.description && (
+                        <div className="table-secondary">
+                          {record.description}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      {record.standard_codes.length === 0 && '—'}
+                      {record.standard_codes.slice(0, 4).map((code) => (
+                        <span
+                          key={code}
+                          className="badge badge--self-pending"
+                          title={standardTitle.get(code) ?? code}
+                          style={{ marginRight: 4 }}
+                        >
+                          {code}
+                        </span>
+                      ))}
+                      {record.standard_codes.length > 4 && (
+                        <span className="table-secondary">
+                          +{record.standard_codes.length - 4}
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <div className="table-primary">
+                        {record.employee_name ??
+                          record.user_name ??
+                          'Sin responsable'}
+                      </div>
+                      <div className="table-secondary">
+                        {record.document_number ?? record.user_email ?? '—'}
+                      </div>
+                    </td>
+                    <td>
+                      <div>{record.start_date ?? 'Sin inicio'}</div>
+                      <div className="table-secondary">
+                        Vence: {record.due_date ?? 'sin fecha'}
+                      </div>
+                    </td>
+                    <td>
+                      <span className={STATUS_CLASSES[record.status]}>
+                        {STATUS_LABELS[record.status]}
+                      </span>
+                      <div className="management-progress">
+                        <span style={{ width: `${record.progress}%` }} />
+                      </div>
+                      <div className="table-secondary">{record.progress}%</div>
+                    </td>
+                    <td>
+                      {record.evidence_path ? (
+                        <>
+                          <OpenFileButton
+                            bucket="sst-evidence"
+                            path={record.evidence_path}
+                            label="Abrir PDF"
+                          />
+                          <div className="table-secondary">
+                            {record.signed_date ?? 'Sin fecha de firma'}
+                          </div>
+                        </>
+                      ) : (
+                        <span className="table-secondary">Pendiente</span>
+                      )}
+                    </td>
+                    <td className="table-actions">
+                      {canManage ? (
+                        <div className="row-actions">
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => openEdit(record)}
+                          >
+                            Editar
+                          </button>
+                          {record.status !== 'completed' &&
+                            record.status !== 'verified' && (
+                              <button
+                                type="button"
+                                className="button button--ghost button--small"
+                                onClick={() => void quickComplete(record)}
+                              >
+                                Completar
+                              </button>
+                            )}
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => void handleDelete(record)}
+                          >
+                            Eliminar
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="table-secondary">Solo lectura</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
       )}
 
       <FullScreenView
         open={modalOpen}
-        title={editing ? 'Editar registro de gestión' : 'Nuevo registro de gestión'}
+        title={
+          editing ? 'Editar registro de gestión' : 'Nuevo registro de gestión'
+        }
         eyebrow="SST · Planes, programas y mejora"
         onClose={() => setModalOpen(false)}
         wide
@@ -997,13 +978,13 @@ export function TenantSstManagementPage() {
                   }))
                 }
               >
-                {(Object.keys(STATUS_LABELS) as SstManagementRecordStatus[]).map(
-                  (status) => (
-                    <option key={status} value={status}>
-                      {STATUS_LABELS[status]}
-                    </option>
-                  ),
-                )}
+                {(
+                  Object.keys(STATUS_LABELS) as SstManagementRecordStatus[]
+                ).map((status) => (
+                  <option key={status} value={status}>
+                    {STATUS_LABELS[status]}
+                  </option>
+                ))}
               </select>
             </label>
             <EmployeeSearchPicker
@@ -1146,7 +1127,9 @@ export function TenantSstManagementPage() {
                   >
                     <option value="AT">Accidente de trabajo (AT)</option>
                     <option value="EL">Enfermedad laboral (EL)</option>
-                    <option value="Incidente">Incidente / casi accidente</option>
+                    <option value="Incidente">
+                      Incidente / casi accidente
+                    </option>
                   </select>
                 </label>
                 <label className="field">
@@ -1162,7 +1145,8 @@ export function TenantSstManagementPage() {
                     }
                     placeholder="Ej. ARL-2026-0142"
                   />
-                </label>                <label className="field">
+                </label>{' '}
+                <label className="field">
                   <span>Fecha de reporte del evento</span>
                   <input
                     className="input"
@@ -1176,7 +1160,6 @@ export function TenantSstManagementPage() {
                     }
                   />
                 </label>
-
                 <label className="field">
                   <span>Fecha de la investigación</span>
                   <input
@@ -1227,7 +1210,10 @@ export function TenantSstManagementPage() {
                   />
                 </label>
                 <label className="field">
-                  <span>Días cargados (muerte, invalidez o incapacidad permanente parcial)</span>
+                  <span>
+                    Días cargados (muerte, invalidez o incapacidad permanente
+                    parcial)
+                  </span>
                   <input
                     className="input"
                     type="number"

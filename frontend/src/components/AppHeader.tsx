@@ -7,20 +7,23 @@ import {
   switchAccount,
 } from '../features/auth/authSlice';
 import { platformApi } from '../features/api/platformApi';
-import {
-  tenantApi,
-  useGetMyPhotoQuery,
-} from '../features/api/tenantApi';
+import { tenantApi, useGetMyPhotoQuery } from '../features/api/tenantApi';
 import { Brand } from './Brand';
 import { PrimeClaim } from './PrimeClaim';
 
 interface AppHeaderProps {
   surface: 'platform' | 'tenant';
   tools?: ReactNode;
+  modules?: ReactNode;
   companyName?: string;
 }
 
-export function AppHeader({ surface, tools, companyName }: AppHeaderProps) {
+export function AppHeader({
+  surface,
+  tools,
+  companyName,
+  modules,
+}: AppHeaderProps) {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -108,10 +111,13 @@ export function AppHeader({ surface, tools, companyName }: AppHeaderProps) {
         <div className="app-header-brand">
           <Brand compact />
           <span className="header-divider" aria-hidden="true" />
-          <span className="header-surface" title={companyName}>{companyName || surfaceLabel}</span>
+          <span className="header-surface" title={companyName}>
+            {companyName || surfaceLabel}
+          </span>
           <PrimeClaim compact />
         </div>
 
+        {modules}
         <div className="app-header-user">
           {tools}
           {switchError && (
@@ -164,7 +170,9 @@ export function AppHeader({ surface, tools, companyName }: AppHeaderProps) {
 
             {menuOpen && (
               <div className="account-menu-list" role="menu">
-                <div className="account-menu-title">Cuentas en este navegador</div>
+                <div className="account-menu-title">
+                  Cuentas en este navegador
+                </div>
                 {accounts.map((account) => (
                   <button
                     key={account.userId}
@@ -182,7 +190,9 @@ export function AppHeader({ surface, tools, companyName }: AppHeaderProps) {
                       {(account.email || 'V').slice(0, 1).toUpperCase()}
                     </span>
                     <span className="account-item-info">
-                      <span className="account-item-email">{account.email}</span>
+                      <span className="account-item-email">
+                        {account.email}
+                      </span>
                       <span className="account-item-meta">
                         {account.fullName || 'Sin nombre'}
                       </span>
@@ -198,8 +208,13 @@ export function AppHeader({ surface, tools, companyName }: AppHeaderProps) {
                 ))}
 
                 <div className="account-menu-actions">
-                  <Link className="account-menu-button account-password-link" role="menuitem" to="/cambiar-contrasena"
-                    state={{ from: returnTo }} onClick={() => setMenuOpen(false)}>
+                  <Link
+                    className="account-menu-button account-password-link"
+                    role="menuitem"
+                    to="/cambiar-contrasena"
+                    state={{ from: returnTo }}
+                    onClick={() => setMenuOpen(false)}
+                  >
                     Cambiar contraseña
                   </Link>
                   <button
@@ -231,9 +246,7 @@ export function AppHeader({ surface, tools, companyName }: AppHeaderProps) {
                     disabled={busy !== null}
                     onClick={() => void handleSignOutAll()}
                   >
-                    {busy === 'all'
-                      ? 'Cerrando…'
-                      : 'Cerrar todas las sesiones'}
+                    {busy === 'all' ? 'Cerrando…' : 'Cerrar todas las sesiones'}
                   </button>
                 </div>
               </div>

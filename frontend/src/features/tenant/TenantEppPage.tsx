@@ -1,3 +1,4 @@
+import { Subnav } from '../../components/Subnav';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -155,7 +156,8 @@ const EMPTY_LIST: never[] = [];
 export function TenantEppPage() {
   const context = useAppSelector((state) => state.auth.context);
   const canManage =
-    (context?.permissions.includes('sst.manage') ?? false) && !context?.read_only;
+    (context?.permissions.includes('sst.manage') ?? false) &&
+    !context?.read_only;
   const canSeeEmployeeProfile =
     context?.permissions.includes('employee.read') ?? false;
 
@@ -363,7 +365,10 @@ export function TenantEppPage() {
     (item) => item.is_special || item.requires_serial,
   );
 
-  async function uploadEppFile(file: File, kind: 'photo' | 'pdf'): Promise<string> {
+  async function uploadEppFile(
+    file: File,
+    kind: 'photo' | 'pdf',
+  ): Promise<string> {
     const isPhoto = kind === 'photo';
     const signed = await createUploadUrl({
       purpose: isPhoto ? 'epp_photo' : 'standard_evidence',
@@ -394,8 +399,8 @@ export function TenantEppPage() {
   });
   const historyMatchesItem = Boolean(
     specialHistory &&
-      inspectionOpen &&
-      specialHistory.item.id === inspectionOpen.id,
+    inspectionOpen &&
+    specialHistory.item.id === inspectionOpen.id,
   );
   const historyLoading =
     Boolean(inspectionOpen) &&
@@ -535,13 +540,19 @@ export function TenantEppPage() {
           : 'Matriz de EPP actualizada para el cargo.',
       );
     } catch (err) {
-      setFormError(queryErrorMessage(err, 'No se pudo guardar la matriz de EPP.'));
+      setFormError(
+        queryErrorMessage(err, 'No se pudo guardar la matriz de EPP.'),
+      );
     }
   }
 
   async function submitSpecial() {
     setFormError(null);
-    if (!specialForm.epp_id || !specialForm.site_id || !specialForm.serial_number.trim()) {
+    if (
+      !specialForm.epp_id ||
+      !specialForm.site_id ||
+      !specialForm.serial_number.trim()
+    ) {
       setFormError('Selecciona el EPP, la sede e indica el serial.');
       return;
     }
@@ -606,11 +617,11 @@ export function TenantEppPage() {
       }).unwrap();
       setInspectionOpen(null);
       setInspectionEvidenceFile(null);
-      setSuccess(
-        'Inspección y evidencia registradas en el historial del EPP.',
-      );
+      setSuccess('Inspección y evidencia registradas en el historial del EPP.');
     } catch (err) {
-      setFormError(queryErrorMessage(err, 'No se pudo registrar la inspección.'));
+      setFormError(
+        queryErrorMessage(err, 'No se pudo registrar la inspección.'),
+      );
     }
   }
 
@@ -660,7 +671,10 @@ export function TenantEppPage() {
       setSuccess('Documentos y programación del EPP actualizados.');
     } catch (err) {
       setSpecialDocumentsError(
-        queryErrorMessage(err, 'No se pudieron guardar los documentos del EPP.'),
+        queryErrorMessage(
+          err,
+          'No se pudieron guardar los documentos del EPP.',
+        ),
       );
     } finally {
       setSavingSpecialDocuments(false);
@@ -717,7 +731,9 @@ export function TenantEppPage() {
       setBudgetOpen(false);
       setSuccess('Presupuesto anual de EPP actualizado.');
     } catch (err) {
-      setFormError(queryErrorMessage(err, 'No se pudo guardar el presupuesto.'));
+      setFormError(
+        queryErrorMessage(err, 'No se pudo guardar el presupuesto.'),
+      );
     }
   }
 
@@ -726,8 +742,7 @@ export function TenantEppPage() {
     const currentIndex = PURCHASE_ORDER.indexOf(purchase.status);
     const nextStatus = PURCHASE_ORDER[currentIndex + 1];
     if (!nextStatus) return;
-    const siteId =
-      purchase.site_id || siteFilter || sites[0]?.id || null;
+    const siteId = purchase.site_id || siteFilter || sites[0]?.id || null;
     if (nextStatus === 'en_bodega' && !siteId) {
       setFormError('Selecciona una sede antes de recibir el inventario.');
       return;
@@ -759,21 +774,15 @@ export function TenantEppPage() {
           <span className="module-chip">SST · EPP</span>
           <h2>EPP</h2>
           <p>
-            Matriz por cargo, stock y punto de reorden, EPP especiales con serial
-            e inspección, entregas con filtros por mes, año, área y cargo,
-            compras y presupuesto ejecutado.
+            Matriz por cargo, stock y punto de reorden, EPP especiales con
+            serial e inspección, entregas con filtros por mes, año, área y
+            cargo, compras y presupuesto ejecutado.
           </p>
         </div>
         <div
           className="row-actions"
           style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}
         >
-          <Link
-            to="/app/sst?seccion=ciclo"
-            className="button button--ghost button--small"
-          >
-            Volver al Ciclo SG-SST
-          </Link>
           <Link
             to="/app/sst/operacion/epp?tab=deliver"
             className="button button--primary button--small"
@@ -809,29 +818,34 @@ export function TenantEppPage() {
       </div>
 
       <div className="form-section" style={{ padding: '16px 16px 0' }}>
-        <div className="row-actions" style={{ justifyContent: 'space-between' }}>
-          <div className="row-actions epp-tabs">
-            {(
-              [
-                ['inventory', 'Inventario'],
-                ['matrix', 'Matriz por cargo'],
-                ['special', 'EPP especiales'],
-                ['deliveries', 'Entregas'],
-                ['returns', 'Devoluciones y paz y salvo'],
-                ['sizes', 'Lista de tallas y dotación'],
-                ['purchases', 'Compras y presupuesto'],
-              ] as Array<[TabId, string]>
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={`button button--small ${tab === id ? 'button--primary' : 'button--ghost'}`}
-                onClick={() => setTab(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+        <div
+          className="row-actions"
+          style={{ justifyContent: 'space-between' }}
+        >
+          <Subnav>
+            <div className="row-actions epp-tabs">
+              {(
+                [
+                  ['inventory', 'Inventario'],
+                  ['matrix', 'Matriz por cargo'],
+                  ['special', 'EPP especiales'],
+                  ['deliveries', 'Entregas'],
+                  ['returns', 'Devoluciones y paz y salvo'],
+                  ['sizes', 'Lista de tallas y dotación'],
+                  ['purchases', 'Compras y presupuesto'],
+                ] as Array<[TabId, string]>
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`button button--small ${tab === id ? 'button--primary' : 'button--ghost'}`}
+                  onClick={() => setTab(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </Subnav>
           <label className="field" style={{ maxWidth: 260 }}>
             <span>Sede</span>
             <select
@@ -894,13 +908,20 @@ export function TenantEppPage() {
           <Alert tone="error">No se pudo cargar el módulo de EPP.</Alert>
         </div>
       )}
-      {formError && !catalogOpen && !adjustOpen && !matrixOpen && !specialOpen && !inspectionOpen && !purchaseOpen && !budgetOpen && (
-        <div style={{ padding: '0 16px 12px' }}>
-          <Alert tone="error" onClose={() => setFormError(null)}>
-            {formError}
-          </Alert>
-        </div>
-      )}
+      {formError &&
+        !catalogOpen &&
+        !adjustOpen &&
+        !matrixOpen &&
+        !specialOpen &&
+        !inspectionOpen &&
+        !purchaseOpen &&
+        !budgetOpen && (
+          <div style={{ padding: '0 16px 12px' }}>
+            <Alert tone="error" onClose={() => setFormError(null)}>
+              {formError}
+            </Alert>
+          </div>
+        )}
 
       {tab === 'returns' && <EppReturnsPanel />}
 
@@ -922,7 +943,9 @@ export function TenantEppPage() {
               {isLoading && (
                 <tr>
                   <td colSpan={7}>
-                    <span className="table-secondary">Cargando inventario…</span>
+                    <span className="table-secondary">
+                      Cargando inventario…
+                    </span>
                   </td>
                 </tr>
               )}
@@ -1309,8 +1332,7 @@ export function TenantEppPage() {
                               replacement_frequency_days:
                                 item.replacement_frequency_days?.toString() ??
                                 '',
-                              risk_assessment_id:
-                                item.risk_assessment_id ?? '',
+                              risk_assessment_id: item.risk_assessment_id ?? '',
                               notes: item.notes ?? '',
                             });
                             setMatrixOpen(true);
@@ -1630,16 +1652,18 @@ export function TenantEppPage() {
                         </span>
                       </td>
                       <td className="table-actions">
-                        {canManage && nextStatus && purchase.status !== 'cancelado' && (
-                          <button
-                            type="button"
-                            className="button button--ghost button--small"
-                            disabled={updatingPurchase}
-                            onClick={() => void advancePurchase(purchase)}
-                          >
-                            Pasar a {PURCHASE_LABELS[nextStatus]}
-                          </button>
-                        )}
+                        {canManage &&
+                          nextStatus &&
+                          purchase.status !== 'cancelado' && (
+                            <button
+                              type="button"
+                              className="button button--ghost button--small"
+                              disabled={updatingPurchase}
+                              onClick={() => void advancePurchase(purchase)}
+                            >
+                              Pasar a {PURCHASE_LABELS[nextStatus]}
+                            </button>
+                          )}
                       </td>
                     </tr>
                   );
@@ -1665,7 +1689,10 @@ export function TenantEppPage() {
               placeholder="EPP-..."
               value={catalogForm.code}
               onChange={(event) =>
-                setCatalogForm((prev) => ({ ...prev, code: event.target.value }))
+                setCatalogForm((prev) => ({
+                  ...prev,
+                  code: event.target.value,
+                }))
               }
             />
           </label>
@@ -1675,7 +1702,10 @@ export function TenantEppPage() {
               className="input"
               value={catalogForm.name}
               onChange={(event) =>
-                setCatalogForm((prev) => ({ ...prev, name: event.target.value }))
+                setCatalogForm((prev) => ({
+                  ...prev,
+                  name: event.target.value,
+                }))
               }
             />
           </label>
@@ -1704,7 +1734,10 @@ export function TenantEppPage() {
               className="input"
               value={catalogForm.unit}
               onChange={(event) =>
-                setCatalogForm((prev) => ({ ...prev, unit: event.target.value }))
+                setCatalogForm((prev) => ({
+                  ...prev,
+                  unit: event.target.value,
+                }))
               }
             />
           </label>
@@ -1793,8 +1826,7 @@ export function TenantEppPage() {
                 setCatalogForm((prev) => ({
                   ...prev,
                   is_special: event.target.checked,
-                  requires_serial:
-                    event.target.checked || prev.requires_serial,
+                  requires_serial: event.target.checked || prev.requires_serial,
                 }))
               }
             />
@@ -1929,9 +1961,7 @@ export function TenantEppPage() {
                 setAdjustForm((prev) => ({
                   ...prev,
                   movement_type: event.target.value as
-                    | 'entrada'
-                    | 'ajuste'
-                    | 'devolucion',
+                    'entrada' | 'ajuste' | 'devolucion',
                 }))
               }
             >
@@ -1975,7 +2005,10 @@ export function TenantEppPage() {
               className="input"
               value={adjustForm.notes}
               onChange={(event) =>
-                setAdjustForm((prev) => ({ ...prev, notes: event.target.value }))
+                setAdjustForm((prev) => ({
+                  ...prev,
+                  notes: event.target.value,
+                }))
               }
             />
           </label>
@@ -2340,7 +2373,10 @@ export function TenantEppPage() {
               className="input"
               value={specialForm.notes}
               onChange={(event) =>
-                setSpecialForm((prev) => ({ ...prev, notes: event.target.value }))
+                setSpecialForm((prev) => ({
+                  ...prev,
+                  notes: event.target.value,
+                }))
               }
             />
           </label>
@@ -2477,9 +2513,7 @@ export function TenantEppPage() {
       <FullScreenView
         open={Boolean(inspectionOpen)}
         title={
-          inspectionOpen
-            ? `Inspecciones de ${inspectionOpen.epp_name}`
-            : ''
+          inspectionOpen ? `Inspecciones de ${inspectionOpen.epp_name}` : ''
         }
         eyebrow="SST · Inspección a EPP"
         onClose={() => {
@@ -2524,7 +2558,9 @@ export function TenantEppPage() {
               </div>
               <div>
                 <dt>Asignado a</dt>
-                <dd>{specialHistory.item.assigned_employee_name ?? 'Disponible'}</dd>
+                <dd>
+                  {specialHistory.item.assigned_employee_name ?? 'Disponible'}
+                </dd>
               </div>
               <div>
                 <dt>Fabricación</dt>
@@ -2643,151 +2679,151 @@ export function TenantEppPage() {
         )}
 
         {canManage && (
-        <div className="form-section">
-          <div className="form-section-heading">
-            <h3>Nueva inspección</h3>
+          <div className="form-section">
+            <div className="form-section-heading">
+              <h3>Nueva inspección</h3>
+            </div>
+            <div className="form-grid form-grid--two">
+              <label className="field">
+                <span>Tipo de inspección</span>
+                <select
+                  className="input"
+                  value={inspectionForm.inspection_type}
+                  onChange={(event) =>
+                    setInspectionForm((prev) => ({
+                      ...prev,
+                      inspection_type: event.target.value,
+                    }))
+                  }
+                >
+                  <option value="visual">Visual</option>
+                  <option value="funcional">Funcional</option>
+                  <option value="radiologica">Radiológica</option>
+                  <option value="electrica">Eléctrica</option>
+                  <option value="calibracion">Calibración</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Fecha de inspección</span>
+                <input
+                  className="input"
+                  type="date"
+                  value={inspectionForm.inspected_at}
+                  onChange={(event) =>
+                    setInspectionForm((prev) => ({
+                      ...prev,
+                      inspected_at: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Inspector *</span>
+                <input
+                  className="input"
+                  value={inspectionForm.inspector_name}
+                  onChange={(event) =>
+                    setInspectionForm((prev) => ({
+                      ...prev,
+                      inspector_name: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Resultado</span>
+                <select
+                  className="input"
+                  value={inspectionForm.result}
+                  onChange={(event) =>
+                    setInspectionForm((prev) => ({
+                      ...prev,
+                      result: event.target.value,
+                    }))
+                  }
+                >
+                  <option value="aprobado">Aprobado</option>
+                  <option value="aprobado_con_observaciones">
+                    Aprobado con observaciones
+                  </option>
+                  <option value="rechazado">Rechazado</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Próxima inspección</span>
+                <input
+                  className="input"
+                  type="date"
+                  value={inspectionForm.next_inspection_at}
+                  onChange={(event) =>
+                    setInspectionForm((prev) => ({
+                      ...prev,
+                      next_inspection_at: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Certificado</span>
+                <input
+                  className="input"
+                  value={inspectionForm.certificate_number}
+                  onChange={(event) =>
+                    setInspectionForm((prev) => ({
+                      ...prev,
+                      certificate_number: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>PDF de mantenimiento o revisión</span>
+                <input
+                  className="input"
+                  type="file"
+                  accept="application/pdf"
+                  onChange={(event) =>
+                    setInspectionEvidenceFile(event.target.files?.[0] ?? null)
+                  }
+                />
+              </label>
+            </div>
+            <label className="field" style={{ marginTop: 12 }}>
+              <span>Hallazgos</span>
+              <textarea
+                className="input"
+                rows={2}
+                value={inspectionForm.findings}
+                onChange={(event) =>
+                  setInspectionForm((prev) => ({
+                    ...prev,
+                    findings: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            {formError && <Alert tone="error">{formError}</Alert>}
+            <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() => {
+                  setInspectionOpen(null);
+                  setInspectionEvidenceFile(null);
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="button button--primary"
+                disabled={savingInspection}
+                onClick={() => void submitInspection()}
+              >
+                {savingInspection ? 'Guardando…' : 'Registrar inspección'}
+              </button>
+            </div>
           </div>
-          <div className="form-grid form-grid--two">
-          <label className="field">
-            <span>Tipo de inspección</span>
-            <select
-              className="input"
-              value={inspectionForm.inspection_type}
-              onChange={(event) =>
-                setInspectionForm((prev) => ({
-                  ...prev,
-                  inspection_type: event.target.value,
-                }))
-              }
-            >
-              <option value="visual">Visual</option>
-              <option value="funcional">Funcional</option>
-              <option value="radiologica">Radiológica</option>
-              <option value="electrica">Eléctrica</option>
-              <option value="calibracion">Calibración</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>Fecha de inspección</span>
-            <input
-              className="input"
-              type="date"
-              value={inspectionForm.inspected_at}
-              onChange={(event) =>
-                setInspectionForm((prev) => ({
-                  ...prev,
-                  inspected_at: event.target.value,
-                }))
-              }
-            />
-          </label>
-          <label className="field">
-            <span>Inspector *</span>
-            <input
-              className="input"
-              value={inspectionForm.inspector_name}
-              onChange={(event) =>
-                setInspectionForm((prev) => ({
-                  ...prev,
-                  inspector_name: event.target.value,
-                }))
-              }
-            />
-          </label>
-          <label className="field">
-            <span>Resultado</span>
-            <select
-              className="input"
-              value={inspectionForm.result}
-              onChange={(event) =>
-                setInspectionForm((prev) => ({
-                  ...prev,
-                  result: event.target.value,
-                }))
-              }
-            >
-              <option value="aprobado">Aprobado</option>
-              <option value="aprobado_con_observaciones">
-                Aprobado con observaciones
-              </option>
-              <option value="rechazado">Rechazado</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>Próxima inspección</span>
-            <input
-              className="input"
-              type="date"
-              value={inspectionForm.next_inspection_at}
-              onChange={(event) =>
-                setInspectionForm((prev) => ({
-                  ...prev,
-                  next_inspection_at: event.target.value,
-                }))
-              }
-            />
-          </label>
-          <label className="field">
-            <span>Certificado</span>
-            <input
-              className="input"
-              value={inspectionForm.certificate_number}
-              onChange={(event) =>
-                setInspectionForm((prev) => ({
-                  ...prev,
-                  certificate_number: event.target.value,
-                }))
-              }
-            />
-          </label>
-          <label className="field">
-            <span>PDF de mantenimiento o revisión</span>
-            <input
-              className="input"
-              type="file"
-              accept="application/pdf"
-              onChange={(event) =>
-                setInspectionEvidenceFile(event.target.files?.[0] ?? null)
-              }
-            />
-          </label>
-        </div>
-        <label className="field" style={{ marginTop: 12 }}>
-          <span>Hallazgos</span>
-          <textarea
-            className="input"
-            rows={2}
-            value={inspectionForm.findings}
-            onChange={(event) =>
-              setInspectionForm((prev) => ({
-                ...prev,
-                findings: event.target.value,
-              }))
-            }
-          />
-        </label>
-        {formError && <Alert tone="error">{formError}</Alert>}
-        <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
-          <button
-            type="button"
-            className="button button--ghost"
-            onClick={() => {
-              setInspectionOpen(null);
-              setInspectionEvidenceFile(null);
-            }}
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            className="button button--primary"
-            disabled={savingInspection}
-            onClick={() => void submitInspection()}
-          >
-            {savingInspection ? 'Guardando…' : 'Registrar inspección'}
-          </button>
-        </div>
-        </div>
         )}
       </FullScreenView>
 
@@ -2980,7 +3016,10 @@ export function TenantEppPage() {
             className="input"
             value={purchaseForm.notes}
             onChange={(event) =>
-              setPurchaseForm((prev) => ({ ...prev, notes: event.target.value }))
+              setPurchaseForm((prev) => ({
+                ...prev,
+                notes: event.target.value,
+              }))
             }
           />
         </label>

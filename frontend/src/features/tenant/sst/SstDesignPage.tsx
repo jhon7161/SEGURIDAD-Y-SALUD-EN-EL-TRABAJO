@@ -1,6 +1,7 @@
+import { Subnav } from '../../../components/Subnav';
 import { RecordViews } from '../RecordViews';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
 import { queryErrorMessage } from '../../../lib/api';
@@ -297,7 +298,14 @@ export function SstDesignPage() {
   const [saveDesign, saveState] = useSaveSstEcosystemDesignMutation();
   const [publishCycle, publishState] = usePublishSstEcosystemCycleMutation();
 
-  const [step, setStep] = useState<StepId>('contexto');
+  const step =
+    STEPS.find((item) => item.id === searchParams.get('paso'))?.id ??
+    'contexto';
+  function setStep(id: StepId) {
+    const next = new URLSearchParams(searchParams);
+    next.set('paso', id);
+    setSearchParams(next);
+  }
   const [responsibilitiesOpen, setResponsibilitiesOpen] = useState(false);
   const [design, setDesign] = useState<SstEcosystemDesign | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -369,7 +377,6 @@ export function SstDesignPage() {
     next.set('seccion', 'diseno');
     next.set('year', String(nextYear));
     setSearchParams(next, { replace: true });
-    setStep('contexto');
     initializedKey.current = null;
   }
 
@@ -522,12 +529,6 @@ export function SstDesignPage() {
           </div>
         </div>
         <div className="eco-hero__actions">
-          <Link
-            to={`/app/sst?seccion=ciclo&year=${year}`}
-            className="button button--ghost button--small"
-          >
-            ← Volver al ciclo
-          </Link>
           {!readOnly && (
             <>
               <button
@@ -569,12 +570,6 @@ export function SstDesignPage() {
         {notice && (
           <Alert tone="success" title="Listo">
             {notice}{' '}
-            <Link
-              to={`/app/sst?seccion=ciclo&year=${year}`}
-              className="compliance-inline-link"
-            >
-              Ir al ciclo
-            </Link>
           </Alert>
         )}
         {saveError && (
@@ -584,29 +579,36 @@ export function SstDesignPage() {
         )}
       </div>
 
-      <nav className="eco-stepper" aria-label="Pasos del diseño del SG-SST">
-        {STEPS.map((item, index) => {
-          const complete = completion[item.id];
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={`eco-step${step === item.id ? ' eco-step--active' : ''}`}
-              aria-current={step === item.id ? 'step' : undefined}
-              onClick={() => setStep(item.id)}
-            >
-              <span className="eco-step__number">{index + 1}</span>
-              <span className="eco-step__copy">
-                <strong>
-                  {item.label}{' '}
-                  <StepCheck complete={complete} label={item.label} />
-                </strong>
-                <small>{item.hint}</small>
-              </span>
-            </button>
-          );
-        })}
-      </nav>
+      {step !== 'capacitacion' && (
+        <Subnav>
+          <nav className="eco-stepper" aria-label="Pasos del diseño del SG-SST">
+            {STEPS.map((item, index) => {
+              if (item.id === 'capacitacion') return null;
+              const complete = completion[item.id];
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`eco-step${step === item.id ? ' eco-step--active' : ''}`}
+                  aria-current={step === item.id ? 'step' : undefined}
+                  onClick={() => setStep(item.id)}
+                >
+                  <span className="eco-step__number">
+                    {index === 4 ? 4 : index + 1}
+                  </span>
+                  <span className="eco-step__copy">
+                    <strong>
+                      {item.label}{' '}
+                      <StepCheck complete={complete} label={item.label} />
+                    </strong>
+                    <small>{item.hint}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        </Subnav>
+      )}
 
       {step === 'contexto' && (
         <section

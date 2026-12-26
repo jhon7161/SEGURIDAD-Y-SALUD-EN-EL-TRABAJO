@@ -1,3 +1,4 @@
+import { Subnav } from './Subnav';
 import {
   Navigate,
   useLocation,
@@ -40,28 +41,30 @@ export function ModuleTabs<T extends string>({
   }, [active, items.length]);
   if (items.length <= 1) return null;
   return (
-    <nav
-      ref={strip}
-      className="module-tabs"
-      aria-label={label}
-      data-param={param}
-    >
-      {items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          className={`module-tab${active === item.id ? ' module-tab--active' : ''}`}
-          aria-current={active === item.id ? 'page' : undefined}
-          onClick={() => onChange(item.id)}
-        >
-          {item.icon}
-          <span className="module-tab__copy">
-            <strong>{item.label}</strong>
-            {item.hint && <small>{item.hint}</small>}
-          </span>
-        </button>
-      ))}
-    </nav>
+    <Subnav>
+      <nav
+        ref={strip}
+        className="module-tabs"
+        aria-label={label}
+        data-param={param}
+      >
+        {items.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`module-tab${active === item.id ? ' module-tab--active' : ''}`}
+            aria-current={active === item.id ? 'page' : undefined}
+            onClick={() => onChange(item.id)}
+          >
+            {item.icon}
+            <span className="module-tab__copy">
+              <strong>{item.label}</strong>
+              {item.hint && <small>{item.hint}</small>}
+            </span>
+          </button>
+        ))}
+      </nav>
+    </Subnav>
   );
 }
 

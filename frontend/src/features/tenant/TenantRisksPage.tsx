@@ -1,5 +1,11 @@
 import { useMatrixFullscreen } from '../../components/MatrixFullscreen';
-import { suggestions, inPeriod, years, readYear, currentYear } from './sst/prevention';
+import {
+  suggestions,
+  inPeriod,
+  years,
+  readYear,
+  currentYear,
+} from './sst/prevention';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -111,7 +117,8 @@ export function TenantRisksPage({
   const fullscreen = useMatrixFullscreen();
   const context = useAppSelector((state) => state.auth.context);
   const canManage =
-    (context?.permissions.includes('sst.manage') ?? false) && !context?.read_only;
+    (context?.permissions.includes('sst.manage') ?? false) &&
+    !context?.read_only;
 
   const [filters, setFilters] = useState({
     search: '',
@@ -121,7 +128,12 @@ export function TenantRisksPage({
     positionId: '',
   });
   const [expandedFilters, setExpandedFilters] = useState(false);
-  const refinements = [filters.factor, filters.level, filters.areaId, filters.positionId].filter(Boolean).length;
+  const refinements = [
+    filters.factor,
+    filters.level,
+    filters.areaId,
+    filters.positionId,
+  ].filter(Boolean).length;
   const queryArgs = useMemo(
     () => ({
       search: filters.search.trim() || undefined,
@@ -137,9 +149,11 @@ export function TenantRisksPage({
   const { data: areasData } = useGetAreasQuery();
   const { data: positionsData } = useGetPositionsQuery();
 
-  const [createRisk, { isLoading: creating }] = useCreateRiskAssessmentMutation();
+  const [createRisk, { isLoading: creating }] =
+    useCreateRiskAssessmentMutation();
   const [updateRisk] = useUpdateRiskAssessmentMutation();
-  const [deleteRisk, { isLoading: deleting }] = useDeleteRiskAssessmentMutation();
+  const [deleteRisk, { isLoading: deleting }] =
+    useDeleteRiskAssessmentMutation();
   const [createControl, { isLoading: creatingControl }] =
     useCreateRiskControlMutation();
   const [updateControl, { isLoading: updatingControl }] =
@@ -151,7 +165,9 @@ export function TenantRisksPage({
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [detail, setDetail] = useState<SstRiskAssessment | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<SstRiskAssessment | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SstRiskAssessment | null>(
+    null,
+  );
   const [actionError, setActionError] = useState<string | null>(null);
 
   const controlsQuery = useGetRiskControlsQuery(detail?.id ?? '', {
@@ -160,9 +176,15 @@ export function TenantRisksPage({
 
   const levels = data?.levels ?? [];
   const hazards = data?.hazards ?? [];
-  const [needle,setNeedle] = useState('');
-  const [period,setPeriod] = useState(() => new URLSearchParams(window.location.search).has('year') ? String(readYear(window.location.search)) : '');
-  const assessments = (data?.assessments ?? []).filter(row => inPeriod(row,period));
+  const [needle, setNeedle] = useState('');
+  const [period, setPeriod] = useState(() =>
+    new URLSearchParams(window.location.search).has('year')
+      ? String(readYear(window.location.search))
+      : '',
+  );
+  const assessments = (data?.assessments ?? []).filter((row) =>
+    inPeriod(row, period),
+  );
   const areas = areasData?.items ?? [];
   const positions = positionsData?.items ?? [];
   const sites = sitesData?.items ?? [];
@@ -241,7 +263,18 @@ export function TenantRisksPage({
         await createRisk(payload).unwrap();
         setSuccess('Peligro identificado y valorado según GTC 45.');
       }
-      if (period && payload.evaluation_date && !inPeriod({evaluation_date:payload.evaluation_date, status:payload.status ?? "activo"},period)) setPeriod("");
+      if (
+        period &&
+        payload.evaluation_date &&
+        !inPeriod(
+          {
+            evaluation_date: payload.evaluation_date,
+            status: payload.status ?? 'activo',
+          },
+          period,
+        )
+      )
+        setPeriod('');
       setCreateOpen(false);
     } catch (err) {
       setFormError(
@@ -262,10 +295,7 @@ export function TenantRisksPage({
     }
   }
 
-  async function changeControlStatus(
-    control: SstRiskControl,
-    status: string,
-  ) {
+  async function changeControlStatus(control: SstRiskControl, status: string) {
     setActionError(null);
     setSuccess(null);
     try {
@@ -283,8 +313,6 @@ export function TenantRisksPage({
       );
     }
   }
-
-
 
   return (
     <section
@@ -316,7 +344,9 @@ export function TenantRisksPage({
         <div className="panel-header risk-heading">
           <div>
             <span className="module-chip">SST · GTC 45</span>
-            <h2>Matriz de identificación de peligros y valoración de riesgos</h2>
+            <h2>
+              Matriz de identificación de peligros y valoración de riesgos
+            </h2>
             <p>
               Peligros por área y cargo, probabilidad, consecuencia, nivel de
               riesgo y controles en la jerarquía de la GTC 45.
@@ -324,18 +354,6 @@ export function TenantRisksPage({
           </div>
           <div className="row-actions">
             {fullscreen.button}
-            <Link
-              to="/app/sst?seccion=ciclo"
-              className="button button--ghost button--small"
-            >
-              Ciclo anual
-            </Link>
-            <Link
-              to="/app/sst?seccion=estandares&estandar=4.1.2&tab=registro"
-              className="button button--ghost button--small"
-            >
-              Estándar 4.1.2
-            </Link>
             {canManage && (
               <>
                 <Link
@@ -361,10 +379,16 @@ export function TenantRisksPage({
         <div className="form-grid form-grid--three">
           <label className="field">
             <span>Fecha de valoración</span>
-            <select className="input" value={period} onChange={e=>setPeriod(e.target.value)}>
+            <select
+              className="input"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value)}
+            >
               <option value="">Todas las vigencias</option>
               <option value="pending">Sin cerrar antes de {currentYear}</option>
-              {years.map(y=><option key={y}>{y}</option>)}
+              {years.map((y) => (
+                <option key={y}>{y}</option>
+              ))}
             </select>
           </label>
           <label className="field">
@@ -378,9 +402,14 @@ export function TenantRisksPage({
               }
             />
           </label>
-          <button type="button" className="button button--ghost" aria-expanded={expandedFilters}
-            onClick={() => setExpandedFilters(value => !value)}>
-            {expandedFilters ? 'Menos filtros' : 'Más filtros'}{refinements ? ' (' + refinements + ')' : ''}
+          <button
+            type="button"
+            className="button button--ghost"
+            aria-expanded={expandedFilters}
+            onClick={() => setExpandedFilters((value) => !value)}
+          >
+            {expandedFilters ? 'Menos filtros' : 'Más filtros'}
+            {refinements ? ' (' + refinements + ')' : ''}
           </button>
           <div className="field" style={{ justifyContent: 'flex-end' }}>
             <span>&nbsp;</span>
@@ -402,101 +431,131 @@ export function TenantRisksPage({
             </button>
           </div>
         </div>
-        {expandedFilters && <div className="form-grid risk-refinements">
-          <label className="field">
-            <span>Factor de riesgo</span>
-            <select
-              className="input"
-              value={filters.factor}
-              onChange={(event) =>
-                setFilters((prev) => ({ ...prev, factor: event.target.value }))
-              }
-            >
-              <option value="">Todos</option>
-              {factorOptions.map((factor) => (
-                <option key={factor} value={factor}>
-                  {FACTOR_LABELS[factor]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Nivel de riesgo</span>
-            <select
-              className="input"
-              value={filters.level}
-              onChange={(event) =>
-                setFilters((prev) => ({ ...prev, level: event.target.value }))
-              }
-            >
-              <option value="">Todos</option>
-              {levels.map((level) => (
-                <option key={level.level} value={level.level}>
-                  {LEVEL_LABELS[level.level]} ({level.min_score}–{level.max_score})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Área</span>
-            <select
-              className="input"
-              value={filters.areaId}
-              onChange={(event) =>
-                setFilters((prev) => ({ ...prev, areaId: event.target.value }))
-              }
-            >
-              <option value="">Todas</option>
-              {areas.map((area) => (
-                <option key={area.id} value={area.id}>
-                  {area.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Cargo</span>
-            <select
-              className="input"
-              value={filters.positionId}
-              onChange={(event) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  positionId: event.target.value,
-                }))
-              }
-            >
-              <option value="">Todos</option>
-              {positions.map((position) => (
-                <option key={position.id} value={position.id}>
-                  {position.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>}
+        {expandedFilters && (
+          <div className="form-grid risk-refinements">
+            <label className="field">
+              <span>Factor de riesgo</span>
+              <select
+                className="input"
+                value={filters.factor}
+                onChange={(event) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    factor: event.target.value,
+                  }))
+                }
+              >
+                <option value="">Todos</option>
+                {factorOptions.map((factor) => (
+                  <option key={factor} value={factor}>
+                    {FACTOR_LABELS[factor]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Nivel de riesgo</span>
+              <select
+                className="input"
+                value={filters.level}
+                onChange={(event) =>
+                  setFilters((prev) => ({ ...prev, level: event.target.value }))
+                }
+              >
+                <option value="">Todos</option>
+                {levels.map((level) => (
+                  <option key={level.level} value={level.level}>
+                    {LEVEL_LABELS[level.level]} ({level.min_score}–
+                    {level.max_score})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Área</span>
+              <select
+                className="input"
+                value={filters.areaId}
+                onChange={(event) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    areaId: event.target.value,
+                  }))
+                }
+              >
+                <option value="">Todas</option>
+                {areas.map((area) => (
+                  <option key={area.id} value={area.id}>
+                    {area.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Cargo</span>
+              <select
+                className="input"
+                value={filters.positionId}
+                onChange={(event) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    positionId: event.target.value,
+                  }))
+                }
+              >
+                <option value="">Todos</option>
+                {positions.map((position) => (
+                  <option key={position.id} value={position.id}>
+                    {position.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
       </div>
 
-      <div className="stats-grid risk-levels" role="group" aria-label="Filtrar por nivel de riesgo">
-        <button className="stat-card stat-card--module" type="button" aria-pressed={!filters.level}
-          onClick={() => setFilters(prev => ({ ...prev, level: '' }))}>
+      <div
+        className="stats-grid risk-levels"
+        role="group"
+        aria-label="Filtrar por nivel de riesgo"
+      >
+        <button
+          className="stat-card stat-card--module"
+          type="button"
+          aria-pressed={!filters.level}
+          onClick={() => setFilters((prev) => ({ ...prev, level: '' }))}
+        >
           <span className="stat-label">Peligros valorados</span>
-          <strong className="stat-value">{isLoading || isError ? '—' : assessments.length}</strong>
-          <span className="stat-hint">{filters.level ? 'Quitar nivel' : 'Todos los niveles'}</span>
+          <strong className="stat-value">
+            {isLoading || isError ? '—' : assessments.length}
+          </strong>
+          <span className="stat-hint">
+            {filters.level ? 'Quitar nivel' : 'Todos los niveles'}
+          </span>
         </button>
         {levels.map((level) => (
           <button
             type="button"
             aria-pressed={filters.level === level.level}
-            onClick={() => setFilters(prev => ({ ...prev, level: prev.level === level.level ? '' : level.level }))}
+            onClick={() =>
+              setFilters((prev) => ({
+                ...prev,
+                level: prev.level === level.level ? '' : level.level,
+              }))
+            }
             key={level.level}
             className="stat-card"
             style={{ borderLeftColor: level.color }}
           >
             <span className="stat-label">{LEVEL_LABELS[level.level]}</span>
             <strong className="stat-value">
-              {isLoading || isError || (filters.level && filters.level !== level.level)
-                ? '—' : assessments.filter(row => row.risk_level === level.level).length}
+              {isLoading ||
+              isError ||
+              (filters.level && filters.level !== level.level)
+                ? '—'
+                : assessments.filter((row) => row.risk_level === level.level)
+                    .length}
             </strong>
             <span className="stat-hint">
               {level.min_score}–{level.max_score} puntos
@@ -525,7 +584,12 @@ export function TenantRisksPage({
         </div>
       )}
 
-      <div className="table-wrap risk-register" role="region" aria-label="Peligros valorados y controles" tabIndex={0}>
+      <div
+        className="table-wrap risk-register"
+        role="region"
+        aria-label="Peligros valorados y controles"
+        tabIndex={0}
+      >
         <table className="data-table data-table--wide record-list">
           <thead>
             <tr>
@@ -564,7 +628,9 @@ export function TenantRisksPage({
               return (
                 <tr key={assessment.id}>
                   <td data-label="Peligro">
-                    <div className="table-primary">{assessment.hazard_name}</div>
+                    <div className="table-primary">
+                      {assessment.hazard_name}
+                    </div>
                     <div className="table-secondary">
                       {assessment.hazard_code} ·{' '}
                       {FACTOR_LABELS[assessment.factor]}
@@ -583,8 +649,9 @@ export function TenantRisksPage({
                     <div className="table-primary">{assessment.task}</div>
                     <div className="table-secondary">
                       {assessment.process ? `${assessment.process} · ` : ''}
-                      {assessment.exposure_route ?? 'Sin vía de exposición'} ·{' '}
-                      {assessment.workers_exposed} expuesto
+                      {assessment.exposure_route ??
+                        'Sin vía de exposición'} · {assessment.workers_exposed}{' '}
+                      expuesto
                       {assessment.workers_exposed === 1 ? '' : 's'}
                     </div>
                   </td>
@@ -613,7 +680,8 @@ export function TenantRisksPage({
                       {controlsSummary(assessment)}
                     </span>
                     <div className="table-secondary">
-                      {ASSESSMENT_STATUS[assessment.status] ?? assessment.status}
+                      {ASSESSMENT_STATUS[assessment.status] ??
+                        assessment.status}
                     </div>
                   </td>
                   <td data-label="Acciones" className="table-actions">
@@ -660,7 +728,9 @@ export function TenantRisksPage({
 
       <FullScreenView
         open={createOpen}
-        title={editingId ? 'Editar evaluación de riesgo' : 'Nuevo peligro GTC 45'}
+        title={
+          editingId ? 'Editar evaluación de riesgo' : 'Nuevo peligro GTC 45'
+        }
         eyebrow="SST · Matriz de riesgos"
         wide
         onClose={() => setCreateOpen(false)}
@@ -673,7 +743,13 @@ export function TenantRisksPage({
           <div className="form-grid form-grid--two">
             <label className="field">
               <span>Buscar en el catálogo</span>
-              <input type="search" className="input" placeholder="Código, factor o nombre" value={needle} onChange={e=>setNeedle(e.target.value)} />
+              <input
+                type="search"
+                className="input"
+                placeholder="Código, factor o nombre"
+                value={needle}
+                onChange={(e) => setNeedle(e.target.value)}
+              />
             </label>
             <label className="field">
               <span>Peligro GTC 45 *</span>
@@ -681,22 +757,44 @@ export function TenantRisksPage({
                 className="input"
                 value={form.hazard_id}
                 onChange={(event) =>
-                  setForm((prev) => ({ ...prev, hazard_id: event.target.value }))
+                  setForm((prev) => ({
+                    ...prev,
+                    hazard_id: event.target.value,
+                  }))
                 }
               >
                 <option value="">Selecciona…</option>
-                {hazards.filter(h => h.id === form.hazard_id || [h.name, h.code, FACTOR_LABELS[h.factor]].join(' ').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'').includes(needle.trim().toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,''))).map((hazard) => (
-                  <option key={hazard.id} value={hazard.id}>
-                    {hazard.code} · {hazard.name} (
-                    {FACTOR_LABELS[hazard.factor]})
-                  </option>
-                ))}
+                {hazards
+                  .filter(
+                    (h) =>
+                      h.id === form.hazard_id ||
+                      [h.name, h.code, FACTOR_LABELS[h.factor]]
+                        .join(' ')
+                        .toLocaleLowerCase()
+                        .normalize('NFD')
+                        .replace(/\p{M}/gu, '')
+                        .includes(
+                          needle
+                            .trim()
+                            .toLocaleLowerCase()
+                            .normalize('NFD')
+                            .replace(/\p{M}/gu, ''),
+                        ),
+                  )
+                  .map((hazard) => (
+                    <option key={hazard.id} value={hazard.id}>
+                      {hazard.code} · {hazard.name} (
+                      {FACTOR_LABELS[hazard.factor]})
+                    </option>
+                  ))}
               </select>
             </label>
             {selectedHazard?.description && (
               <div className="field">
                 <span>Descripción del peligro</span>
-                <div className="table-secondary">{selectedHazard.description}</div>
+                <div className="table-secondary">
+                  {selectedHazard.description}
+                </div>
               </div>
             )}
             <label className="field">
@@ -1075,11 +1173,17 @@ export function TenantRisksPage({
                   onCreate={async (body) => {
                     setActionError(null);
                     try {
-                      await createControl({ assessmentId: detail.id, body }).unwrap();
+                      await createControl({
+                        assessmentId: detail.id,
+                        body,
+                      }).unwrap();
                       setSuccess('Control agregado a la jerarquía.');
                     } catch (err) {
                       setActionError(
-                        queryErrorMessage(err, 'No se pudo agregar el control.'),
+                        queryErrorMessage(
+                          err,
+                          'No se pudo agregar el control.',
+                        ),
                       );
                     }
                   }}
@@ -1098,9 +1202,9 @@ export function TenantRisksPage({
         onClose={() => setDeleteTarget(null)}
       >
         <p>
-          ¿Archivar el peligro <strong>{deleteTarget?.hazard_name}</strong> de la
-          tarea <strong>{deleteTarget?.task}</strong>? Dejará de aparecer en la
-          matriz, pero se conserva el historial.
+          ¿Archivar el peligro <strong>{deleteTarget?.hazard_name}</strong> de
+          la tarea <strong>{deleteTarget?.task}</strong>? Dejará de aparecer en
+          la matriz, pero se conserva el historial.
         </p>
         {actionError && <Alert tone="error">{actionError}</Alert>}
         <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
@@ -1143,7 +1247,8 @@ function ControlForm({
     status?: string;
   }) => Promise<void>;
 }) {
-  const [controlType, setControlType] = useState<GtcControlType>('administrativo');
+  const [controlType, setControlType] =
+    useState<GtcControlType>('administrativo');
   const [description, setDescription] = useState('');
   const [responsible, setResponsible] = useState('');
   const [dueDate, setDueDate] = useState('');
@@ -1165,12 +1270,26 @@ function ControlForm({
 
   return (
     <div className="risk-control-form" data-assessment={assessmentId}>
-      {idea && <div className="form-section">
-        <strong>Medida para evaluar · {CONTROL_LABELS[idea[0]]}</strong>
-        <p>{idea[1]}. Valida su pertinencia para la tarea y prioriza la eliminación o sustitución.</p>
-        <button type="button" className="button button--ghost" disabled={!!description.trim()}
-          onClick={()=>{setControlType(idea[0]);setDescription(idea[1]);}}>Usar como borrador</button>
-      </div>}
+      {idea && (
+        <div className="form-section">
+          <strong>Medida para evaluar · {CONTROL_LABELS[idea[0]]}</strong>
+          <p>
+            {idea[1]}. Valida su pertinencia para la tarea y prioriza la
+            eliminación o sustitución.
+          </p>
+          <button
+            type="button"
+            className="button button--ghost"
+            disabled={!!description.trim()}
+            onClick={() => {
+              setControlType(idea[0]);
+              setDescription(idea[1]);
+            }}
+          >
+            Usar como borrador
+          </button>
+        </div>
+      )}
       <div className="form-grid form-grid--three">
         <label className="field">
           <span>Tipo de control</span>

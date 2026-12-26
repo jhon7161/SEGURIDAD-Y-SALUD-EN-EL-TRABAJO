@@ -72,12 +72,15 @@ export function TenantLegalPage() {
     'all',
   );
   const [typeFilter, setTypeFilter] = useState('');
-  const { data, isError, refetch: refetchContracts } =
-    useGetLegalContractsQuery({
-      search: search || undefined,
-      expiry_state: stateFilter,
-      contract_type_code: typeFilter || undefined,
-    });
+  const {
+    data,
+    isError,
+    refetch: refetchContracts,
+  } = useGetLegalContractsQuery({
+    search: search || undefined,
+    expiry_state: stateFilter,
+    contract_type_code: typeFilter || undefined,
+  });
   const { data: applicationsData, refetch: refetchApplications } =
     useGetApplicationsQuery();
   const [hireOpen, setHireOpen] = useState(false);
@@ -153,9 +156,7 @@ export function TenantLegalPage() {
         `Se reabrió la corrección del contrato de ${contract.employee_name}.`,
       );
     } catch (err) {
-      setError(
-        queryErrorMessage(err, 'No se pudo reabrir la corrección.'),
-      );
+      setError(queryErrorMessage(err, 'No se pudo reabrir la corrección.'));
     }
   }
 
@@ -181,9 +182,7 @@ export function TenantLegalPage() {
           <button
             type="button"
             className="button button--primary"
-            onClick={() =>
-              setContractDialog({ open: true, contract: null })
-            }
+            onClick={() => setContractDialog({ open: true, contract: null })}
           >
             Nuevo contrato
           </button>
@@ -214,7 +213,7 @@ export function TenantLegalPage() {
         <div className="form-section">
           <div className="form-section-heading form-section-heading--row">
             <div>
-              <h3>Seleccionados pendientes de contrato</h3>
+              <h3 id="pendientes">Seleccionados pendientes de contrato</h3>
               <p>
                 Solo Jurídica puede vincular al candidato seleccionado. Carga el
                 contrato firmado para iniciar afiliaciones, inducción y
@@ -259,7 +258,11 @@ export function TenantLegalPage() {
                       <td>
                         <div>{application.vacancy_title ?? 'Vacante'}</div>
                         <div className="table-secondary">
-                          {[application.site_name, application.area_name, application.position_name]
+                          {[
+                            application.site_name,
+                            application.area_name,
+                            application.position_name,
+                          ]
                             .filter(Boolean)
                             .join(' · ') || 'Sin contexto'}
                         </div>
@@ -314,7 +317,7 @@ export function TenantLegalPage() {
       <div className="form-section">
         <div className="form-grid form-grid--three">
           <label className="field">
-            <span>Buscar</span>
+            <span id="contratos">Buscar</span>
             <input
               className="input"
               value={search}
@@ -328,9 +331,7 @@ export function TenantLegalPage() {
               className="input"
               value={stateFilter}
               onChange={(event) =>
-                setStateFilter(
-                  event.target.value as LegalContractState | 'all',
-                )
+                setStateFilter(event.target.value as LegalContractState | 'all')
               }
             >
               <option value="all">Todos</option>
@@ -376,7 +377,9 @@ export function TenantLegalPage() {
               {contracts.map((contract) => (
                 <tr key={contract.id}>
                   <td>
-                    <div className="table-primary">{contract.employee_name}</div>
+                    <div className="table-primary">
+                      {contract.employee_name}
+                    </div>
                     <div className="table-secondary">
                       {contract.document_type} {contract.document_number}
                       {contract.area_name ? ` · ${contract.area_name}` : ''}
@@ -384,7 +387,8 @@ export function TenantLegalPage() {
                   </td>
                   <td>
                     <div className="table-primary">
-                      {contract.contract_type_name ?? contract.contract_type_code}
+                      {contract.contract_type_name ??
+                        contract.contract_type_code}
                     </div>
                     <div className="table-secondary">
                       {contract.contract_number ?? 'Sin número'}

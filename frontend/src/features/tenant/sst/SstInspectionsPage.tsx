@@ -1,3 +1,4 @@
+import { Subnav } from '../../../components/Subnav';
 import { RecordViews } from '../RecordViews';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -737,20 +738,6 @@ export function SstInspectionsPage() {
             inspección deja checklist, resultado, evidencia y próxima fecha. Los
             hallazgos generan una acción correctiva.
           </p>
-          <div className="inspection-hero__actions">
-            <Link
-              to="/app/sst?seccion=ciclo"
-              className="button button--ghost button--small"
-            >
-              Volver al Ciclo SG-SST
-            </Link>
-            <Link
-              to="/app/sst?seccion=estandares&estandar=4.2.4"
-              className="button button--ghost button--small"
-            >
-              Ver estándar 4.2.4
-            </Link>
-          </div>
         </div>
         {campaign && (
           <div className="inspection-hero__score">
@@ -774,27 +761,29 @@ export function SstInspectionsPage() {
         ))}
       </div>
 
-      <div
-        className="inspection-tabs"
-        role="tablist"
-        aria-label="Frentes de inspección"
-      >
-        {ROUND.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            className={`inspection-tab${tab === item.id ? ' is-active' : ''}`}
-            onClick={() => selectTab(item.id)}
-          >
-            <span aria-hidden="true">{item.icon}</span>
-            {item.label}
-            {missionForRound(missions, item.missionCode)?.status ===
-              'completed' && <span aria-label="Completada">✓</span>}
-          </button>
-        ))}
-      </div>
+      <Subnav>
+        <div
+          className="inspection-tabs"
+          role="tablist"
+          aria-label="Frentes de inspección"
+        >
+          {ROUND.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              className={`inspection-tab${tab === item.id ? ' is-active' : ''}`}
+              onClick={() => selectTab(item.id)}
+            >
+              <span aria-hidden="true">{item.icon}</span>
+              {item.label}
+              {missionForRound(missions, item.missionCode)?.status ===
+                'completed' && <span aria-label="Completada">✓</span>}
+            </button>
+          ))}
+        </div>
+      </Subnav>
 
       <div className="inspection-body">
         <div className="inspection-body__head">

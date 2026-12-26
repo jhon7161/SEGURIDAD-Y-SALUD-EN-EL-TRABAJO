@@ -1,3 +1,4 @@
+import { Subnav } from '../../../components/Subnav';
 import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -455,18 +456,20 @@ export function TenantSstMeasurementsPage() {
           Comparar con {previousYear}
         </button>
       </header>
-      <nav className="measure-groups" aria-label="Grupos de indicadores">
-        {groups.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={group === key}
-            onClick={() => switchGroup(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+      <Subnav>
+        <nav className="measure-groups" aria-label="Grupos de indicadores">
+          {groups.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={group === key}
+              onClick={() => switchGroup(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      </Subnav>
       {group === 'estructura' && (
         <div className="measure-tools">
           <div className="row-actions">
@@ -523,11 +526,7 @@ export function TenantSstMeasurementsPage() {
                     {structureRows.map((row) => (
                       <tr key={row.key}>
                         <th scope="row">
-                          <Link
-                            to={`/app/sst?seccion=estandares&estandar=${row.code}&year=${year}&tab=registro`}
-                          >
-                            {row.code} · {row.indicator}
-                          </Link>
+                          {row.code} · {row.indicator}
                         </th>
                         <td>
                           <span
@@ -676,11 +675,6 @@ export function TenantSstMeasurementsPage() {
                         )}
                       <p>{item.description}</p>
                       <p>Fuente · {item.source}</p>
-                      <Link
-                        to={`/app/sst?seccion=estandares&estandar=${item.code}&year=${year}&tab=registro`}
-                      >
-                        Ver estándar
-                      </Link>
                     </details>
                   </article>
                 ))
@@ -709,11 +703,7 @@ export function TenantSstMeasurementsPage() {
                           {row.evaluatedAt && (
                             <p>Evaluado el {formatDateTime(row.evaluatedAt)}</p>
                           )}
-                          <Link
-                            to={`/app/sst?seccion=estandares&estandar=${row.code}&year=${year}&tab=registro`}
-                          >
-                            Ver estándar
-                          </Link>
+
                           {row.actionPath && (
                             <p>
                               <Link to={row.actionPath}>
@@ -751,11 +741,6 @@ export function TenantSstMeasurementsPage() {
                         <summary>Ver fórmula</summary>
                         <p>{row.formula}</p>
                         <p>{row.responsible}</p>
-                        <Link
-                          to={`/app/sst?seccion=estandares&estandar=${!row.isCustom && /^\d+\.\d+\.\d+$/.test(row.code) ? row.code : '6.1.1'}&year=${year}&tab=registro`}
-                        >
-                          Ver estándar
-                        </Link>
                       </details>
                     </article>
                   ))}
@@ -823,18 +808,6 @@ export function TenantSstMeasurementsPage() {
                     Sin registros mensuales de ausentismo para esta vigencia.
                   </p>
                 )}
-              </section>
-              <section className="metric-links">
-                <h3>Seguimiento</h3>
-                <Link to={'/app/sst/eventos?year=' + year}>
-                  Accidentes y enfermedades laborales<span>›</span>
-                </Link>
-                <Link to={'/app/sst/inspecciones?year=' + year}>
-                  Inspecciones<span>›</span>
-                </Link>
-                <Link to={'/app/sst?seccion=mapa&year=' + year}>
-                  Revisar estándares<span>›</span>
-                </Link>
               </section>
             </div>
           )}

@@ -146,9 +146,7 @@ export function TenantShiftsPage() {
     areaId && areas.some((area) => area.id === areaId)
       ? areaId
       : (areas[0]?.id ?? '');
-  const areaFilter = effectiveAreaId
-    ? { area_id: effectiveAreaId }
-    : {};
+  const areaFilter = effectiveAreaId ? { area_id: effectiveAreaId } : {};
   const { data, isError } = useGetShiftsQuery({ date, ...areaFilter });
   const { data: settingsData } = useGetShiftSettingsQuery();
   const { data: templatesData } = useGetShiftTemplatesQuery();
@@ -187,10 +185,7 @@ export function TenantShiftsPage() {
     end_time: '17:00',
     break_minutes: 60,
     shift_kind: 'oficina' as
-      | 'oficina'
-      | 'operativo'
-      | 'especial'
-      | 'administrativo',
+      'oficina' | 'operativo' | 'especial' | 'administrativo',
     is_holiday: false,
     is_additional: false,
     extra_hours: 0,
@@ -294,9 +289,7 @@ export function TenantShiftsPage() {
         `Se distribuyeron ${result.assigned} colaboradores en ${result.groups} grupos.`,
       );
     } catch (err) {
-      setError(
-        queryErrorMessage(err, 'No se pudieron distribuir los grupos.'),
-      );
+      setError(queryErrorMessage(err, 'No se pudieron distribuir los grupos.'));
     }
   }
 
@@ -357,9 +350,9 @@ export function TenantShiftsPage() {
       return;
     }
     if (
-      !await confirmAction(
+      !(await confirmAction(
         'Se reprogramará la malla del área para el mes seleccionado. Se reemplazarán los turnos generados automáticamente y se conservarán los turnos manuales y las novedades. ¿Continuar?',
-      )
+      ))
     ) {
       return;
     }
@@ -409,7 +402,9 @@ export function TenantShiftsPage() {
       await publishBoard({ month, area_id: effectiveAreaId }).unwrap();
       setSuccess('Malla del área publicada para el mes seleccionado.');
     } catch (err) {
-      setError(queryErrorMessage(err, 'No se pudo publicar la malla del área.'));
+      setError(
+        queryErrorMessage(err, 'No se pudo publicar la malla del área.'),
+      );
     } finally {
       setPublishingArea(false);
     }
@@ -607,14 +602,18 @@ export function TenantShiftsPage() {
         <article className="stat-card stat-card--module">
           <span className="stat-label">Turnos del día</span>
           <strong className="stat-value">{summary?.shifts ?? 0}</strong>
-          <span className="stat-hint">{summary?.hours ?? 0} horas programadas</span>
+          <span className="stat-hint">
+            {summary?.hours ?? 0} horas programadas
+          </span>
         </article>
         <article className="stat-card stat-card--module">
           <span className="stat-label">Auxilio de transporte</span>
           <strong className="stat-value">
             {formatMoney(summary?.transport_total ?? 0)}
           </strong>
-          <span className="stat-hint">Solo turnos que generan desplazamiento</span>
+          <span className="stat-hint">
+            Solo turnos que generan desplazamiento
+          </span>
         </article>
         <article className="stat-card stat-card--module">
           <span className="stat-label">Liquidación estimada</span>
@@ -627,18 +626,19 @@ export function TenantShiftsPage() {
           <span className="stat-label">Ausencias aprobadas</span>
           <strong className="stat-value">{summary?.absences ?? 0}</strong>
           <span className="stat-hint">
-            Incapacidades, licencias, casos SOAT, calamidad, permisos o vacaciones
+            Incapacidades, licencias, casos SOAT, calamidad, permisos o
+            vacaciones
           </span>
         </article>
       </div>
 
       <div className="form-section">
         <div className="form-section-heading">
-          <h3>Plantillas de jornada</h3>
+          <h3 id="plantillas">Plantillas de jornada</h3>
           <p>
-            Usa una plantilla para cargar horario, pausa y horas legales. Incluye
-            jornadas de oficina de 6 y 8 horas, cobertura nocturna y turno
-            administrativo fijo.
+            Usa una plantilla para cargar horario, pausa y horas legales.
+            Incluye jornadas de oficina de 6 y 8 horas, cobertura nocturna y
+            turno administrativo fijo.
           </p>
         </div>
         <div className="content-grid">
@@ -650,8 +650,9 @@ export function TenantShiftsPage() {
                   {template.name}
                 </strong>
                 <span className="table-secondary">
-                  {formatTime(template.start_time)}–{formatTime(template.end_time)} ·{' '}
-                  {template.hours} horas · pausa {template.break_minutes} min
+                  {formatTime(template.start_time)}–
+                  {formatTime(template.end_time)} · {template.hours} horas ·
+                  pausa {template.break_minutes} min
                 </span>
                 {template.legal_basis && (
                   <p className="field-hint" style={{ marginTop: 6 }}>
@@ -676,7 +677,7 @@ export function TenantShiftsPage() {
 
       <form className="form-section" onSubmit={handleSubmit}>
         <div className="form-section-heading">
-          <h3>Asignar turno</h3>
+          <h3 id="asignacion">Asignar turno</h3>
           <p>
             Un colaborador con incapacidad o licencia aprobada no puede recibir
             turnos en las fechas cubiertas.
@@ -789,7 +790,10 @@ export function TenantShiftsPage() {
                   step="0.5"
                   value={form.extra_hours}
                   onChange={(event) =>
-                    setForm({ ...form, extra_hours: Number(event.target.value) })
+                    setForm({
+                      ...form,
+                      extra_hours: Number(event.target.value),
+                    })
                   }
                 />
               </label>
@@ -841,7 +845,9 @@ export function TenantShiftsPage() {
             <input
               className="input"
               value={form.notes}
-              onChange={(event) => setForm({ ...form, notes: event.target.value })}
+              onChange={(event) =>
+                setForm({ ...form, notes: event.target.value })
+              }
               placeholder="Opcional"
             />
           </label>
@@ -881,10 +887,14 @@ export function TenantShiftsPage() {
                 {absences.map((absence) => (
                   <tr key={absence.id}>
                     <td>{absence.employee_name}</td>
-                    <td>{STATUS_LABELS[absence.request_type] ?? absence.request_type}</td>
+                    <td>
+                      {STATUS_LABELS[absence.request_type] ??
+                        absence.request_type}
+                    </td>
                     <td>
                       {absence.start_date}
-                      {absence.end_date && absence.end_date !== absence.start_date
+                      {absence.end_date &&
+                      absence.end_date !== absence.start_date
                         ? ` al ${absence.end_date}`
                         : ''}
                     </td>
@@ -907,8 +917,8 @@ export function TenantShiftsPage() {
         <div className="form-section-heading">
           <h3>Turnos del día · {selectedAreaName}</h3>
           <p>
-            Liquidación estimada con salario base del contrato activo, horas
-            del turno, regla de pago y auxilio de transporte.
+            Liquidación estimada con salario base del contrato activo, horas del
+            turno, regla de pago y auxilio de transporte.
           </p>
         </div>
         <div className="table-wrap">
@@ -932,7 +942,9 @@ export function TenantShiftsPage() {
                   <td>
                     <div className="table-primary">{shift.employee_name}</div>
                     {shift.absence_type && (
-                      <div className="table-secondary">{shift.absence_type}</div>
+                      <div className="table-secondary">
+                        {shift.absence_type}
+                      </div>
                     )}
                   </td>
                   <td>{shift.template_name ?? 'Personalizado'}</td>
@@ -1059,16 +1071,29 @@ export function TenantShiftsPage() {
           )}
         </div>
         <div className="shift-grid-legend">
-          {(['M', 'T', 'N', 'ADM', 'L', 'A', 'I', 'LIC', 'VAC', 'PER'] as ShiftGridCode[]).map(
-            (code) => (
-              <span key={code} className="shift-grid-legend-item">
-                <span className={`shift-grid-legend-swatch ${GRID_CODE_CLASSES[code]}`}>
-                  {code}
-                </span>
-                {GRID_CODE_LABELS[code]}
+          {(
+            [
+              'M',
+              'T',
+              'N',
+              'ADM',
+              'L',
+              'A',
+              'I',
+              'LIC',
+              'VAC',
+              'PER',
+            ] as ShiftGridCode[]
+          ).map((code) => (
+            <span key={code} className="shift-grid-legend-item">
+              <span
+                className={`shift-grid-legend-swatch ${GRID_CODE_CLASSES[code]}`}
+              >
+                {code}
               </span>
-            ),
-          )}
+              {GRID_CODE_LABELS[code]}
+            </span>
+          ))}
           <span className="shift-grid-legend-note">
             Si hay turno normal y adicional el mismo día se pintan los dos, por
             ejemplo N + A.
@@ -1117,7 +1142,10 @@ export function TenantShiftsPage() {
                       {row.group_name ?? 'Sin grupo'}
                     </div>
                     {row.shift_ready ? (
-                      <div className="table-secondary" style={{ color: '#15803d' }}>
+                      <div
+                        className="table-secondary"
+                        style={{ color: '#15803d' }}
+                      >
                         Habilitado para turnos
                       </div>
                     ) : (
@@ -1125,7 +1153,10 @@ export function TenantShiftsPage() {
                         <span className="badge badge--pending">
                           No habilitado para turnos
                         </span>
-                        <ul className="table-secondary" style={{ margin: '4px 0 0 16px' }}>
+                        <ul
+                          className="table-secondary"
+                          style={{ margin: '4px 0 0 16px' }}
+                        >
                           {row.shift_blockers.slice(0, 4).map((blocker) => (
                             <li key={blocker.code}>{blocker.label}</li>
                           ))}
@@ -1141,12 +1172,18 @@ export function TenantShiftsPage() {
                       </div>
                     )}
                     {row.contract_state === 'vencido_correccion' && (
-                      <div className="table-secondary" style={{ color: '#9a6700' }}>
+                      <div
+                        className="table-secondary"
+                        style={{ color: '#9a6700' }}
+                      >
                         Contrato vencido · en corrección
                       </div>
                     )}
                     {row.contract_state === 'proximo_vencer' && (
-                      <div className="table-secondary" style={{ color: '#9a6700' }}>
+                      <div
+                        className="table-secondary"
+                        style={{ color: '#9a6700' }}
+                      >
                         Contrato vence en {row.contract_days_remaining} días
                       </div>
                     )}
@@ -1169,9 +1206,7 @@ export function TenantShiftsPage() {
                     </select>
                     {row.published_at && (
                       <div style={{ marginTop: 6 }}>
-                        <span className="badge badge--approved">
-                          Publicado
-                        </span>
+                        <span className="badge badge--approved">Publicado</span>
                       </div>
                     )}
                   </td>
@@ -1221,7 +1256,9 @@ export function TenantShiftsPage() {
                       <button
                         type="button"
                         className="button button--ghost button--small"
-                        onClick={() => handleFillAdministrative(row.employee_id)}
+                        onClick={() =>
+                          handleFillAdministrative(row.employee_id)
+                        }
                         disabled={
                           fillingAdministrative ||
                           row.contract_blocked ||
@@ -1248,7 +1285,9 @@ export function TenantShiftsPage() {
                       <button
                         type="button"
                         className="button button--primary button--small"
-                        onClick={() => void handlePublishEmployee(row.employee_id)}
+                        onClick={() =>
+                          void handlePublishEmployee(row.employee_id)
+                        }
                         disabled={publishingEmployee === row.employee_id}
                       >
                         {publishingEmployee === row.employee_id
@@ -1275,7 +1314,7 @@ export function TenantShiftsPage() {
 
       <form className="form-section" onSubmit={handleSaveSettings}>
         <div className="form-section-heading">
-          <h3>Parámetros de liquidación</h3>
+          <h3 id="liquidacion">Parámetros de liquidación</h3>
           <p>
             Valores configurables para toda la empresa. Ajusta el SMMLV, las
             horas mensuales de la jornada legal, el auxilio de transporte y los
@@ -1640,7 +1679,8 @@ export function TenantShiftsPage() {
                         value={rule.payer}
                         onChange={(event) =>
                           updateRule(index, {
-                            payer: event.target.value as IncapacityRule['payer'],
+                            payer: event.target
+                              .value as IncapacityRule['payer'],
                           })
                         }
                       >
@@ -1713,8 +1753,8 @@ export function TenantShiftsPage() {
       >
         <div className="form-section">
           <p className="form-note">
-            Define el patrón de cada grupo. Usa M (mañana), T (tarde), N
-            (noche) y L (libre). La secuencia avanza día a día y continúa
+            Define el patrón de cada grupo. Usa M (mañana), T (tarde), N (noche)
+            y L (libre). La secuencia avanza día a día y continúa
             automáticamente en los meses siguientes desde la fecha de inicio de
             cada colaborador.
           </p>

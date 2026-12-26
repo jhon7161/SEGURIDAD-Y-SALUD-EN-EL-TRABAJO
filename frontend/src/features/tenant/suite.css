@@ -1,0 +1,426 @@
+@media screen {
+  #root .suite {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    --rail: 235px;
+    --glow: linear-gradient(115deg, #432277, #7a22c6);
+  }
+  #root .suite > .app-header {
+    grid-row: 1;
+    grid-column: 1;
+    position: relative;
+    top: auto;
+    min-width: 0;
+    z-index: 40;
+  }
+  #root .suite .app-header-inner {
+    display: flex;
+    align-items: center;
+    max-width: none;
+    width: 100%;
+    box-sizing: border-box;
+    gap: 10px;
+    min-height: 60px;
+    padding: 8px 14px;
+    flex-wrap: nowrap;
+  }
+  #root .suite .app-header-brand {
+    min-width: 0;
+    flex-shrink: 1;
+    gap: 7px;
+  }
+  #root .suite .header-surface {
+    max-width: 11vw;
+  }
+  #root .suite .app-header-user {
+    margin-left: auto;
+    flex: none;
+  }
+  #root .suite .header-email {
+    max-width: 105px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #root .suite .prime-claim {
+    display: none;
+  }
+  #root .suite .suite-modules,
+  #root .suite .suite-top,
+  #root .suite .suite-strip,
+  #root .suite .suite-links,
+  #root .suite .suite-slot {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    min-width: 0;
+  }
+  #root .suite .suite-modules {
+    flex: none;
+  }
+  #root .suite .suite-modules a,
+  #root .suite .suite-links a,
+  #root .suite .suite-side nav a,
+  #root .suite .suite-toggle,
+  #root .suite .suite-caption button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    text-decoration: none;
+    color: #e3ebff;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    line-height: 1.25;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+  }
+  #root
+    .suite
+    :is(.suite-modules, .suite-side nav, .suite-links)
+    a:nth-child(5n + 1)
+    svg {
+    color: #40e8de;
+  }
+  #root
+    .suite
+    :is(.suite-modules, .suite-side nav, .suite-links)
+    a:nth-child(5n + 2)
+    svg {
+    color: #ffa2d4;
+  }
+  #root
+    .suite
+    :is(.suite-modules, .suite-side nav, .suite-links)
+    a:nth-child(5n + 3)
+    svg {
+    color: #ffc752;
+  }
+  #root
+    .suite
+    :is(.suite-modules, .suite-side nav, .suite-links)
+    a:nth-child(5n + 4)
+    svg {
+    color: #80beff;
+  }
+  #root
+    .suite
+    :is(.suite-modules, .suite-side nav, .suite-links)
+    a:nth-child(5n)
+    svg {
+    color: #c5a3ff;
+  }
+  #root .suite :is(.suite-modules, .suite-side nav, .suite-links) a:hover,
+  #root .suite .suite-toggle:hover {
+    background: #1d345d;
+    border-color: #43638f;
+  }
+  #root
+    .suite
+    :is(.suite-modules, .suite-side nav, .suite-links)
+    a[aria-current] {
+    background: var(--glow);
+    border-color: #b46aff;
+    color: #fff;
+  }
+  #root
+    .suite
+    :is(.suite-modules, .suite-side nav, .suite-links)
+    a[aria-current]
+    svg {
+    color: #fff;
+  }
+  #root .suite .workspace.suite-grid {
+    grid-row: 2;
+    grid-column: 1;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    max-width: none;
+    display: grid !important;
+    grid-template-columns: var(--rail) minmax(0, 1fr) !important;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 0;
+    margin: 0;
+    gap: 0;
+  }
+  #root .suite .suite-side {
+    grid-column: 1;
+    grid-row: 1/3;
+    min-height: 0;
+    overflow: auto;
+    background: #081531;
+    border-right: 1px solid #273e6b;
+    padding: 9px;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+  #root .suite .suite-caption {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 42px;
+    padding: 0 10px;
+    font-size: 16px;
+  }
+  #root .suite .suite-side nav {
+    display: grid;
+    gap: 3px;
+    margin: 10px 0;
+  }
+  #root .suite .suite-side nav a {
+    justify-content: flex-start;
+    padding: 9px;
+    gap: 11px;
+    white-space: normal;
+  }
+  #root .suite .suite-side nav svg {
+    flex: none;
+  }
+  #root .suite .suite-info {
+    border-top: 1px solid #283f6b;
+    padding-top: 12px;
+    font-size: 12px;
+    display: grid;
+    gap: 8px;
+  }
+  #root .suite .suite-side .input {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  #root .suite .suite-top {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 4px 10px;
+    background:
+      linear-gradient(#081531, #081531) padding-box,
+      var(--rainbow) border-box;
+    border-bottom: 3px solid transparent;
+    min-height: 56px;
+  }
+  #root .suite .suite-strip {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    flex: 1;
+    scroll-padding: 6px;
+  }
+  #root .suite .suite-slot,
+  #root .suite .suite-links {
+    flex: none;
+  }
+  #root .suite .suite-toggle {
+    font-size: 20px;
+    padding: 8px;
+    flex: none;
+  }
+  #root .suite .suite-links a {
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 12px;
+    font-size: 12px;
+  }
+  #root
+    .suite
+    .suite-strip:has(.suite-slot > :not([hidden]))
+    .suite-links
+    a:only-child {
+    display: none;
+  }
+  #root
+    .suite
+    .suite-slot
+    :is(
+      .module-tabs,
+      .measure-groups,
+      .eco-stepper,
+      .dashboard-views,
+      .epp-tabs
+    ) {
+    margin: 0 !important;
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    position: static;
+    max-width: none;
+    width: max-content;
+    gap: 5px;
+    padding: 2px !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    border: 0 !important;
+  }
+  #root .suite .suite-slot :is(button, .module-tab, .eco-step) {
+    width: auto;
+    white-space: nowrap;
+    min-width: 0;
+    flex: none;
+    min-height: 40px;
+    justify-content: center;
+    align-items: center;
+    display: flex;
+    gap: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    border-radius: 9px;
+  }
+  #root .suite .suite-slot .module-tab__copy small,
+  #root .suite .suite-slot .eco-step__copy small {
+    display: none;
+  }
+  #root .suite .suite-slot button[aria-pressed='true'],
+  #root .suite .suite-slot button[aria-current] {
+    background: var(--glow) !important;
+    color: white !important;
+    border-color: #b46aff !important;
+  }
+  #root .suite .workspace.suite-grid > .workspace-main {
+    grid-column: 2;
+    grid-row: 2;
+    display: block;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    margin: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding: 14px;
+    padding: clamp(10px, 1.5vw, 24px);
+  }
+  #root .suite .workspace-context {
+    position: static;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  #root .suite .workspace-context > span:not(.path-year):after {
+    content: ' ›';
+    padding-left: 6px;
+    color: #9caed8;
+  }
+  #root .suite .metric-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #root .suite .suite-caption button,
+  .suite-curtain {
+    display: none;
+  }
+  @media (min-width: 801px) {
+    #root .suite[data-compact='true'] {
+      --rail: 68px;
+    }
+    #root
+      .suite[data-compact='true']
+      .suite-side
+      :is(.suite-caption, .input, nav span, .suite-info) {
+      display: none;
+    }
+    #root .suite[data-compact='true'] .suite-side nav a {
+      justify-content: center;
+    }
+  }
+  @media (max-width: 1350px) {
+    #root .suite .app-header-inner {
+      flex-wrap: wrap;
+      gap: 4px;
+      height: auto;
+    }
+    #root .suite .suite-modules {
+      order: 3;
+      flex: 1 0 100%;
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+    #root .suite .suite-modules a {
+      padding: 6px 12px;
+      flex: auto;
+    }
+    #root .suite .header-surface {
+      max-width: 30vw;
+    }
+  }
+  @media (max-width: 800px) {
+    #root .suite {
+      --rail: 0px;
+    }
+    #root .suite .suite-side {
+      display: none;
+    }
+    #root .suite[data-drawer='true'] .suite-side {
+      display: block;
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: min(82vw, 290px);
+      z-index: 102;
+    }
+    #root .suite[data-drawer='true'] .suite-curtain {
+      display: block;
+      position: fixed;
+      inset: 0;
+      background: #01091bc2;
+      border: 0;
+      z-index: 101;
+    }
+    #root .suite .suite-caption button {
+      display: block;
+      font-size: 22px;
+    }
+    #root .suite .suite-modules a {
+      font-size: 12px;
+      padding: 7px;
+    }
+    #root .suite .suite-modules svg {
+      display: none;
+    }
+    #root .suite .app-header-inner {
+      padding: 5px 8px;
+    }
+    #root .suite .suite-top {
+      padding-inline: 5px;
+    }
+  }
+}
+@media print {
+  .suite-top,
+  .suite-side,
+  .suite-modules,
+  .suite-curtain {
+    display: none !important;
+  }
+}
+@media screen {
+  #root .suite .suite-slot [role='tablist'] {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 5px;
+    margin: 0;
+    padding: 2px;
+    max-width: none;
+    width: max-content;
+    background: none;
+    border: 0;
+  }
+  #root .suite .suite-slot [role='tab'] {
+    background: #102343;
+    color: #edf5ff;
+    border: 1px solid #3e587c;
+  }
+  #root .suite .suite-slot [role='tab'][aria-selected='true'] {
+    background: var(--glow) !important;
+    color: white !important;
+    border-color: #ab60f4;
+  }
+  #root .suite .suite-links:has(a:nth-child(2)) + .suite-slot:not(:empty) {
+    border-left: 1px solid #455789;
+    padding-left: 7px;
+  }
+}

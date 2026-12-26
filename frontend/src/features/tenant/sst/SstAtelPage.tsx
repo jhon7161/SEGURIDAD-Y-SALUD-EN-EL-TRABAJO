@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+
 import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
 import { FullScreenView } from '../../../components/FullScreenView';
@@ -27,7 +27,14 @@ import {
 
 const ATEL_STANDARDS = ['3.2.1', '3.2.2', '3.2.3'];
 const SEVERE_LEVELS = new Set(['Grave', 'Muy grave', 'Mortal']);
-const SEVERITY_OPTIONS = ['', 'Sin lesión', 'Leve', 'Grave', 'Muy grave', 'Mortal'];
+const SEVERITY_OPTIONS = [
+  '',
+  'Sin lesión',
+  'Leve',
+  'Grave',
+  'Muy grave',
+  'Mortal',
+];
 
 const STATUS_LABELS: Record<SstManagementRecordStatus, string> = {
   planned: 'Reportado',
@@ -137,7 +144,8 @@ function recordYear(record: SstManagementRecord): number {
 function isReported(record: SstManagementRecord): boolean {
   const metadata = record.metadata ?? {};
   return Boolean(
-    metaText(metadata, 'report_date') || metaText(metadata, 'arl_report_number'),
+    metaText(metadata, 'report_date') ||
+    metaText(metadata, 'arl_report_number'),
   );
 }
 
@@ -145,8 +153,8 @@ function isInvestigated(record: SstManagementRecord): boolean {
   const metadata = record.metadata ?? {};
   return Boolean(
     metaText(metadata, 'investigation_date') ||
-      record.status === 'completed' ||
-      record.status === 'verified',
+    record.status === 'completed' ||
+    record.status === 'verified',
   );
 }
 
@@ -192,7 +200,8 @@ export function SstAtelPage() {
   const permissions = context?.permissions ?? [];
   const canManage =
     !context?.read_only &&
-    (permissions.includes('sst.manage') || permissions.includes('compliance.manage'));
+    (permissions.includes('sst.manage') ||
+      permissions.includes('compliance.manage'));
 
   const recordsQuery = useGetSstManagementRecordsQuery({ record_type: 'atel' });
   const { data: employeesData } = useGetEmployeesQuery(
@@ -323,8 +332,15 @@ export function SstAtelPage() {
       setError('Registra la fecha del evento.');
       return;
     }
-    if (form.status !== 'cancelled' && form.status !== 'planned' && !form.investigation_date && !form.causes.trim()) {
-      setError('Para marcar el evento en investigación o cerrado, registra la fecha de investigación o las causas.');
+    if (
+      form.status !== 'cancelled' &&
+      form.status !== 'planned' &&
+      !form.investigation_date &&
+      !form.causes.trim()
+    ) {
+      setError(
+        'Para marcar el evento en investigación o cerrado, registra la fecha de investigación o las causas.',
+      );
       return;
     }
     if (form.file && form.file.type !== 'application/pdf') {
@@ -362,8 +378,7 @@ export function SstAtelPage() {
         investigation_date: form.investigation_date || null,
         severity: form.severity.trim(),
         lost_days: form.lost_days === '' ? 0 : Number(form.lost_days),
-        charged_days:
-          form.charged_days === '' ? 0 : Number(form.charged_days),
+        charged_days: form.charged_days === '' ? 0 : Number(form.charged_days),
         diagnosis: form.diagnosis.trim(),
         causes: form.causes.trim(),
         actions: form.actions.trim(),
@@ -404,10 +419,14 @@ export function SstAtelPage() {
       };
       if (editing) {
         await updateRecord({ id: editing.id, body }).unwrap();
-        setNotice('Evento AT/EL actualizado. El estándar 3.2 quedó actualizado.');
+        setNotice(
+          'Evento AT/EL actualizado. El estándar 3.2 quedó actualizado.',
+        );
       } else {
         await createRecord(body).unwrap();
-        setNotice('Evento AT/EL registrado. El estándar 3.2 quedó actualizado.');
+        setNotice(
+          'Evento AT/EL registrado. El estándar 3.2 quedó actualizado.',
+        );
       }
       setModalOpen(false);
       setEditing(null);
@@ -444,27 +463,38 @@ export function SstAtelPage() {
   }
 
   async function handleDelete(record: SstManagementRecord) {
-    if (!(await confirmAction(`¿Eliminar el evento "${record.title}"?`))) return;
+    if (!(await confirmAction(`¿Eliminar el evento "${record.title}"?`)))
+      return;
     try {
       await deleteRecord(record.id).unwrap();
       setNotice('Evento eliminado.');
     } catch (deleteError) {
-      setError(queryErrorMessage(deleteError, 'No se pudo eliminar el evento.'));
+      setError(
+        queryErrorMessage(deleteError, 'No se pudo eliminar el evento.'),
+      );
     }
   }
 
   const saving = createState.isLoading || updateState.isLoading;
   const loadError = recordsQuery.isError
-    ? queryErrorMessage(recordsQuery.error, 'No se pudieron cargar los eventos AT/EL.')
+    ? queryErrorMessage(
+        recordsQuery.error,
+        'No se pudieron cargar los eventos AT/EL.',
+      )
     : null;
   const severeSelected = SEVERE_LEVELS.has(form.severity);
 
   return (
-    <section className="compliance-page atel-page" aria-labelledby="atel-page-title">
+    <section
+      className="compliance-page atel-page"
+      aria-labelledby="atel-page-title"
+    >
       <header className="page-heading page-heading--row compliance-heading">
         <div>
           <span className="module-chip">SST · AT / EL</span>
-          <h1 id="atel-page-title">Accidentes de trabajo y enfermedades laborales</h1>
+          <h1 id="atel-page-title">
+            Accidentes de trabajo y enfermedades laborales
+          </h1>
           <p>
             Reporte, investigación, aviso grave o mortal y evidencia de
             accidentes de trabajo (AT), enfermedades laborales (EL) e
@@ -472,18 +502,6 @@ export function SstAtelPage() {
           </p>
         </div>
         <div className="row-actions compliance-heading__actions">
-          <Link
-            to="/app/sst/mejora?standard=3.2.1"
-            className="button button--ghost button--small"
-          >
-            Ver en gestión SST
-          </Link>
-          <Link
-            to="/app/sst?seccion=mapa"
-            className="button button--ghost button--small"
-          >
-            Mapa PHVA
-          </Link>
           {canManage && (
             <button
               type="button"
@@ -537,7 +555,10 @@ export function SstAtelPage() {
         </Alert>
       )}
 
-      <section className="compliance-kpis atel-stats" aria-label="Indicadores AT/EL">
+      <section
+        className="compliance-kpis atel-stats"
+        aria-label="Indicadores AT/EL"
+      >
         <article className="compliance-kpi">
           <span className="compliance-kpi__label">Eventos registrados</span>
           <strong>{stats.total}</strong>
@@ -565,7 +586,9 @@ export function SstAtelPage() {
               : ' compliance-kpi--ok'
           }`}
         >
-          <span className="compliance-kpi__label">Avisos graves pendientes</span>
+          <span className="compliance-kpi__label">
+            Avisos graves pendientes
+          </span>
           <strong>{stats.severePendingNotice}</strong>
           <p>
             {stats.severePendingNotice > 0
@@ -575,7 +598,10 @@ export function SstAtelPage() {
         </article>
       </section>
 
-      <section className="panel compliance-panel" aria-labelledby="atel-list-title">
+      <section
+        className="panel compliance-panel"
+        aria-labelledby="atel-list-title"
+      >
         <div className="panel-header">
           <div>
             <h2 id="atel-list-title">Eventos AT/EL</h2>
@@ -712,15 +738,26 @@ export function SstAtelPage() {
                   const severity = metaText(metadata, 'severity');
                   const severe = SEVERE_LEVELS.has(severity);
                   const reportDate = metaText(metadata, 'report_date');
-                  const investigationDate = metaText(metadata, 'investigation_date');
-                  const noticeDate = metaText(metadata, 'mintrabajo_notice_date');
-                  const noticeNumber = metaText(metadata, 'mintrabajo_notice_number');
+                  const investigationDate = metaText(
+                    metadata,
+                    'investigation_date',
+                  );
+                  const noticeDate = metaText(
+                    metadata,
+                    'mintrabajo_notice_date',
+                  );
+                  const noticeNumber = metaText(
+                    metadata,
+                    'mintrabajo_notice_number',
+                  );
                   return (
                     <tr key={record.id}>
                       <td>
                         <div className="table-primary">{record.title}</div>
                         <div className="table-secondary">
-                          {EVENT_TYPE_LABELS[metaText(metadata, 'event_type')] ??
+                          {EVENT_TYPE_LABELS[
+                            metaText(metadata, 'event_type')
+                          ] ??
                             metaText(metadata, 'event_type') ??
                             'Evento'}{' '}
                           · Ocurrió {formatDateOnly(record.start_date)}
@@ -743,11 +780,14 @@ export function SstAtelPage() {
                         <div>
                           Reporte ARL:{' '}
                           <strong>
-                            {reportDate ? formatDateOnly(reportDate) : 'Pendiente'}
+                            {reportDate
+                              ? formatDateOnly(reportDate)
+                              : 'Pendiente'}
                           </strong>
                         </div>
                         <div className="table-secondary">
-                          {metaText(metadata, 'arl_report_number') || 'Sin radicado ARL'}
+                          {metaText(metadata, 'arl_report_number') ||
+                            'Sin radicado ARL'}
                         </div>
                         <div>
                           Investigación:{' '}
@@ -762,16 +802,21 @@ export function SstAtelPage() {
                         {severity ? (
                           <span
                             className={`badge ${
-                              severe ? 'badge--comp-overdue' : 'badge--comp-pending'
+                              severe
+                                ? 'badge--comp-overdue'
+                                : 'badge--comp-pending'
                             }`}
                           >
                             {severity}
                           </span>
                         ) : (
-                          <span className="table-secondary">Sin clasificar</span>
+                          <span className="table-secondary">
+                            Sin clasificar
+                          </span>
                         )}
                         <div className="table-secondary">
-                          Incapacidad: {metaNumber(metadata, 'lost_days') || 0} días
+                          Incapacidad: {metaNumber(metadata, 'lost_days') || 0}{' '}
+                          días
                         </div>
                       </td>
                       <td>
@@ -799,11 +844,15 @@ export function SstAtelPage() {
                                 Reporte ARL: {formatDateOnly(reportDate)}
                               </div>
                             ) : (
-                              <div className="field-error">Falta reporte ARL</div>
+                              <div className="field-error">
+                                Falta reporte ARL
+                              </div>
                             )}
                           </>
                         ) : (
-                          <span className="table-secondary">No aplica aviso grave</span>
+                          <span className="table-secondary">
+                            No aplica aviso grave
+                          </span>
                         )}
                       </td>
                       <td>
@@ -867,9 +916,7 @@ export function SstAtelPage() {
 
       <FullScreenView
         open={modalOpen}
-        title={
-          editing ? 'Editar evento AT/EL' : 'Reportar evento AT/EL'
-        }
+        title={editing ? 'Editar evento AT/EL' : 'Reportar evento AT/EL'}
         eyebrow="SST · Accidentes de trabajo y enfermedades laborales"
         onClose={() => {
           setModalOpen(false);
@@ -879,7 +926,9 @@ export function SstAtelPage() {
         <form className="form-section atel-form" onSubmit={handleSubmit}>
           <div className="form-section-heading">
             <div>
-              <span className="module-chip">Estándares 3.2.1 · 3.2.2 · 3.2.3</span>
+              <span className="module-chip">
+                Estándares 3.2.1 · 3.2.2 · 3.2.3
+              </span>
               <h3>
                 {editing
                   ? 'Actualizar reporte e investigación'
@@ -907,7 +956,10 @@ export function SstAtelPage() {
                 className="input"
                 value={form.event_type}
                 onChange={(event) =>
-                  setForm((prev) => ({ ...prev, event_type: event.target.value }))
+                  setForm((prev) => ({
+                    ...prev,
+                    event_type: event.target.value,
+                  }))
                 }
               >
                 <option value="AT">Accidente de trabajo (AT)</option>
@@ -927,13 +979,13 @@ export function SstAtelPage() {
                   }))
                 }
               >
-                {(Object.keys(STATUS_LABELS) as SstManagementRecordStatus[]).map(
-                  (status) => (
-                    <option key={status} value={status}>
-                      {STATUS_LABELS[status]}
-                    </option>
-                  ),
-                )}
+                {(
+                  Object.keys(STATUS_LABELS) as SstManagementRecordStatus[]
+                ).map((status) => (
+                  <option key={status} value={status}>
+                    {STATUS_LABELS[status]}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="field" style={{ gridColumn: '1 / -1' }}>
@@ -955,7 +1007,10 @@ export function SstAtelPage() {
                 type="date"
                 value={form.start_date}
                 onChange={(event) =>
-                  setForm((prev) => ({ ...prev, start_date: event.target.value }))
+                  setForm((prev) => ({
+                    ...prev,
+                    start_date: event.target.value,
+                  }))
                 }
               />
             </label>
@@ -1029,19 +1084,28 @@ export function SstAtelPage() {
                 min={0}
                 value={form.lost_days}
                 onChange={(event) =>
-                  setForm((prev) => ({ ...prev, lost_days: event.target.value }))
+                  setForm((prev) => ({
+                    ...prev,
+                    lost_days: event.target.value,
+                  }))
                 }
               />
             </label>
             <label className="field">
-              <span>Días cargados (muerte, invalidez o incapacidad permanente parcial)</span>
+              <span>
+                Días cargados (muerte, invalidez o incapacidad permanente
+                parcial)
+              </span>
               <input
                 className="input"
                 type="number"
                 min={0}
                 value={form.charged_days}
                 onChange={(event) =>
-                  setForm((prev) => ({ ...prev, charged_days: event.target.value }))
+                  setForm((prev) => ({
+                    ...prev,
+                    charged_days: event.target.value,
+                  }))
                 }
               />
             </label>
@@ -1065,7 +1129,10 @@ export function SstAtelPage() {
                   type="date"
                   value={form.report_date}
                   onChange={(event) =>
-                    setForm((prev) => ({ ...prev, report_date: event.target.value }))
+                    setForm((prev) => ({
+                      ...prev,
+                      report_date: event.target.value,
+                    }))
                   }
                 />
               </label>
@@ -1104,13 +1171,17 @@ export function SstAtelPage() {
                   type="date"
                   value={form.signed_date}
                   onChange={(event) =>
-                    setForm((prev) => ({ ...prev, signed_date: event.target.value }))
+                    setForm((prev) => ({
+                      ...prev,
+                      signed_date: event.target.value,
+                    }))
                   }
                 />
               </label>
               <label className="field">
                 <span>
-                  Fecha de aviso a la Dirección Territorial del Ministerio de Trabajo
+                  Fecha de aviso a la Dirección Territorial del Ministerio de
+                  Trabajo
                 </span>
                 <input
                   className="input"
@@ -1157,7 +1228,10 @@ export function SstAtelPage() {
                 rows={2}
                 value={form.description}
                 onChange={(event) =>
-                  setForm((prev) => ({ ...prev, description: event.target.value }))
+                  setForm((prev) => ({
+                    ...prev,
+                    description: event.target.value,
+                  }))
                 }
                 placeholder="Circunstancias del evento, lugar y actividad realizada."
               />
@@ -1168,7 +1242,10 @@ export function SstAtelPage() {
                 className="input"
                 value={form.diagnosis}
                 onChange={(event) =>
-                  setForm((prev) => ({ ...prev, diagnosis: event.target.value }))
+                  setForm((prev) => ({
+                    ...prev,
+                    diagnosis: event.target.value,
+                  }))
                 }
                 placeholder="Ej. Lumbalgia ocupacional o contusión de rodilla"
               />

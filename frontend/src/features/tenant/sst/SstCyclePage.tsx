@@ -121,13 +121,7 @@ function PhaseBars({ summary }: { summary: SstEcosystemSummary }) {
   );
 }
 
-function AttentionTable({
-  items,
-  year,
-}: {
-  items: SstEcosystemItem[];
-  year: number;
-}) {
+function AttentionTable({ items }: { items: SstEcosystemItem[] }) {
   if (items.length === 0) {
     return (
       <div className="eco-empty eco-empty--success">
@@ -148,7 +142,6 @@ function AttentionTable({
             <th>Estado verificado</th>
             <th>Evidencias</th>
             <th>Acciones</th>
-            <th aria-label="Abrir" />
           </tr>
         </thead>
         <tbody>
@@ -203,14 +196,6 @@ function AttentionTable({
                     ? `${item.overdueActions} vencida(s)`
                     : 'Sin vencidas'}
                 </div>
-              </td>
-              <td>
-                <Link
-                  to={`/app/sst?seccion=estandares&estandar=${item.code}&year=${year}&tab=conexiones`}
-                  className="button button--ghost button--small"
-                >
-                  Abrir
-                </Link>
               </td>
             </tr>
           ))}
@@ -356,22 +341,6 @@ export function SstCyclePage() {
               ))}
             </select>
           </label>
-          <Link
-            to={`/app/sst?seccion=diseno&year=${year}`}
-            className="button button--primary button--small"
-          >
-            {cycle.status === 'draft'
-              ? 'Diseñar SG-SST'
-              : canManage
-                ? 'Editar diseño'
-                : 'Ver diseño'}
-          </Link>
-          <Link
-            to={`/app/sst?seccion=mapa&year=${year}`}
-            className="button button--ghost button--small"
-          >
-            Mapa de estándares
-          </Link>
           <button
             type="button"
             className="button button--ghost button--small"
@@ -424,29 +393,6 @@ export function SstCyclePage() {
         </div>
       )}
 
-      <nav className="cycle-index" aria-label="Ir a una sección del ciclo">
-        {[
-          ['eco-phases-title', 'Avance PHVA'],
-          ['eco-design-title', 'Diseño y tareas'],
-          [
-            'eco-attention-title',
-            'Por verificar (' + data.attention.length + ')',
-          ],
-          ['eco-closure-title', 'Cierre anual'],
-        ].map(([id, title]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => {
-              const heading = document.getElementById(id);
-              heading?.focus({ preventScroll: true });
-              heading?.scrollIntoView({ block: 'start' });
-            }}
-          >
-            {title} <span aria-hidden="true">↓</span>
-          </button>
-        ))}
-      </nav>
       <PhaseBars summary={summary} />
 
       <section
@@ -557,28 +503,6 @@ export function SstCyclePage() {
               </li>
             ))}
           </ul>
-          <div className="row-actions" style={{ marginTop: 12 }}>
-            <Link
-              to={`/app/sst?seccion=diseno&year=${year}`}
-              className="button button--primary button--small"
-            >
-              {cycle.status === 'draft'
-                ? 'Continuar diseño'
-                : 'Ver o editar diseño'}
-            </Link>
-            <Link
-              to={`/app/sst?seccion=estandares&estandar=2.4.1&year=${year}&tab=registro`}
-              className="button button--ghost button--small"
-            >
-              Plan anual detallado (2.4.1)
-            </Link>
-            <Link
-              to={`/app/sst?seccion=estandares&estandar=1.2.1&year=${year}&tab=registro`}
-              className="button button--ghost button--small"
-            >
-              Plan de capacitación (1.2.1)
-            </Link>
-          </div>
         </section>
 
         <section
@@ -631,12 +555,6 @@ export function SstCyclePage() {
               operación. El puntaje verificado puede ser menor que el declarado.
             </p>
           </div>
-          <Link
-            to={`/app/sst?seccion=mapa&year=${year}`}
-            className="button button--ghost button--small"
-          >
-            Ver todos en el mapa
-          </Link>
         </div>
         {data.attention.length > 12 && (
           <p className="table-secondary">
@@ -644,7 +562,7 @@ export function SstCyclePage() {
             mapa de estándares.
           </p>
         )}
-        <AttentionTable items={data.attention.slice(0, 12)} year={year} />
+        <AttentionTable items={data.attention.slice(0, 12)} />
       </section>
 
       <section
@@ -687,12 +605,6 @@ export function SstCyclePage() {
               >
                 Abrir ciclo {year + 1}
               </Link>
-              <Link
-                to={`/app/sst?seccion=mapa&year=${year}`}
-                className="button button--ghost button--small"
-              >
-                Revisar resultados del ciclo
-              </Link>
             </div>
           </div>
         ) : (
@@ -718,14 +630,6 @@ export function SstCyclePage() {
                 <span className="table-secondary">
                   Se requiere permiso sst.manage para cerrar el ciclo.
                 </span>
-              )}
-              {cycle.status === 'draft' && (
-                <Link
-                  to={`/app/sst?seccion=diseno&year=${year}`}
-                  className="button button--ghost button--small"
-                >
-                  Completar diseño
-                </Link>
               )}
             </div>
           </div>
