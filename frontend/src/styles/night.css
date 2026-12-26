@@ -1377,6 +1377,7 @@
     .app-shell
     :is(
       .badge--self-compliant,
+      .badge--approved,
       .badge--committee-conformed,
       .badge--committee-approved
     ) {
@@ -1400,6 +1401,9 @@
     .app-shell
     :is(
       .badge--self-pending,
+      .badge--self-na,
+      .badge--self-finalized,
+      .badge--inactive,
       .badge--committee-draft,
       .badge--committee-closed,
       .badge--committee-nominated,
@@ -1415,7 +1419,10 @@
       .badge--committee-rejected,
       .badge--committee-withdrawn,
       .badge--committee-cancelled,
-      .badge--self-non-compliant
+      .badge--self-non-compliant,
+      .badge--rejected,
+      .badge--overdue,
+      .badge--blocked
     ) {
     background: #43192a;
     color: #ffb4c4;
@@ -1440,5 +1447,331 @@
     input[type='file']::file-selector-button:hover {
     background: #274273;
     border-color: #8cb3ff;
+  }
+}
+
+/* Inspecciones SST, ronda mensual y equipos ----------------------------- */
+@media screen {
+  #root .app-shell .inspection-hero {
+    background:
+      radial-gradient(
+        460px 220px at 100% 0%,
+        rgba(92, 231, 242, 0.16),
+        transparent 68%
+      ),
+      linear-gradient(160deg, #102246, #0b1935);
+    border-color: #37527f;
+    color: var(--text);
+  }
+  #root .app-shell .inspection-hero h2 {
+    color: #f5f8ff;
+  }
+  #root .app-shell .inspection-hero p {
+    color: #bfd0ee;
+  }
+  #root .app-shell .inspection-hero__score {
+    background:
+      radial-gradient(
+        160px 100px at 100% 0%,
+        rgba(52, 211, 153, 0.16),
+        transparent 70%
+      ),
+      #0c1b38;
+    border-color: rgba(52, 211, 153, 0.35);
+    color: var(--text);
+    box-shadow: var(--elevation);
+  }
+  #root .app-shell .inspection-hero__score .stat-label {
+    color: #9fe8d1;
+  }
+  #root .app-shell .inspection-hero__score strong {
+    color: #a2ffdc;
+  }
+  #root .app-shell .inspection-hero__score .table-secondary {
+    color: #bfd0ee;
+  }
+  #root .app-shell .inspection-summary-card {
+    background: linear-gradient(160deg, #102246, #0c1b38);
+    border-color: #354b78;
+    color: var(--text);
+    box-shadow: 0 2px 10px rgba(2, 8, 26, 0.35);
+  }
+  #root .app-shell .inspection-summary-card .stat-label {
+    color: #9fbde8;
+  }
+  #root .app-shell .inspection-summary-card strong {
+    color: #f5f8ff;
+  }
+  #root .app-shell .campaign-progress {
+    background: #1d3359;
+    border-color: #354b78;
+  }
+  #root .app-shell .campaign-progress > span {
+    background: linear-gradient(90deg, #5ce7f2, #8e8bff);
+  }
+  #root .app-shell .inspection-tabs {
+    background: #0c1b38;
+    border: 1px solid #354b78;
+    border-radius: 14px;
+    padding: 8px;
+    box-shadow: none;
+  }
+  #root .app-shell .inspection-tab {
+    background: #122449;
+    border-color: #3d587f;
+    color: #dbe7ff;
+    font-weight: 650;
+  }
+  #root .app-shell .inspection-tab:hover {
+    background: #1a3360;
+    border-color: #6f9bff;
+    color: #ffffff;
+  }
+  #root .app-shell .inspection-tab.is-active,
+  #root .app-shell .inspection-tab[aria-selected='true'] {
+    background: linear-gradient(120deg, #422071, #7922c6 72%, #49319a);
+    border-color: #b865fc;
+    color: #ffffff;
+    box-shadow:
+      inset 0 0 0 1px #bc76ff,
+      0 4px 14px rgba(2, 8, 26, 0.45);
+  }
+  #root .app-shell .inspection-body {
+    color: var(--text);
+  }
+  #root .app-shell .inspection-body__head {
+    background: linear-gradient(
+      120deg,
+      rgba(92, 231, 242, 0.14),
+      #0f2144 55%
+    );
+    border-color: #37527f;
+    color: #eef4ff;
+  }
+  #root .app-shell .inspection-body__head .eyebrow {
+    color: #7fe9f5;
+  }
+  #root .app-shell .inspection-body__head h3,
+  #root .app-shell .inspection-body__head h4 {
+    color: #f5f8ff;
+  }
+  #root .app-shell .inspection-body__head p {
+    color: #bfd0ee;
+  }
+  #root .app-shell .inspection-body .equipment-panel,
+  #root .app-shell .inspection-areas {
+    background: linear-gradient(180deg, #0e1e40, #0b1935);
+    border-color: #37527f;
+    color: var(--text);
+  }
+  #root .app-shell .equipment-panel .form-section-heading {
+    border-bottom-color: #2d436a;
+  }
+  #root .app-shell .equipment-panel .form-section-heading h3 {
+    color: #f5f8ff;
+  }
+  #root .app-shell .equipment-panel .form-section-heading p {
+    color: #bfd0ee;
+  }
+  #root .app-shell .equipment-panel__summary {
+    background: #0c1b38;
+    border-color: #354b78;
+  }
+  #root .app-shell .equipment-panel__summary .stat-label {
+    color: #9fbde8;
+  }
+  #root .app-shell .equipment-panel__summary strong {
+    color: #f5f8ff;
+  }
+  #root .app-shell .equipment-expirations {
+    background: #0c1b38;
+    border-color: #354b78;
+  }
+  #root .app-shell .equipment-expirations__head h4 {
+    color: #f1f6ff;
+  }
+  #root .app-shell .equipment-expirations__head p {
+    color: #adc3e6;
+  }
+  #root .app-shell .equipment-detail {
+    background: #0c1b38;
+    border-color: #354b78;
+  }
+  #root .app-shell .equipment-detail__head h4,
+  #root .app-shell .equipment-detail__events h5,
+  #root .app-shell .equipment-items__head h5 {
+    color: #f1f6ff;
+  }
+  #root .app-shell .equipment-detail__specific,
+  #root .app-shell .equipment-specific-fieldset {
+    background: #0a1833;
+    border-color: #3d587f;
+  }
+  #root .app-shell .equipment-detail__risks {
+    background: #0a1833;
+    border-color: #354b78;
+    color: #bfd0ee;
+  }
+  #root .app-shell .equipment-items {
+    border-top-color: #354b78;
+  }
+  #root .app-shell .equipment-item-form {
+    background: #0e1e40;
+    border-color: #354b78;
+  }
+  #root .app-shell .equipment-collar-preview {
+    background: #0e1e40;
+    border-color: #3d587f;
+  }
+  #root .app-shell .equipment-name-button:hover strong {
+    color: #8eefff;
+  }
+  #root
+    .app-shell
+    .equipment-panel
+    .data-table
+    tbody
+    tr.equipment-row--selected,
+  #root
+    .app-shell
+    .equipment-panel
+    .data-table
+    tbody
+    tr.equipment-row--selected:hover,
+  #root
+    .app-shell
+    .equipment-panel
+    .data-table
+    tbody
+    tr.equipment-row--selected:focus-within {
+    background: #17335a !important;
+  }
+  #root
+    .app-shell
+    .equipment-panel
+    .data-table
+    tbody
+    tr.equipment-row--selected
+    td,
+  #root
+    .app-shell
+    .equipment-panel
+    .data-table
+    tbody
+    tr.equipment-row--selected:hover
+    td,
+  #root
+    .app-shell
+    .equipment-panel
+    .data-table
+    tbody
+    tr.equipment-row--selected:focus-within
+    td {
+    background-color: #17335a !important;
+    color: #eef5ff !important;
+  }
+  #root .app-shell .inspection-areas__summary {
+    background:
+      linear-gradient(120deg, rgba(92, 231, 242, 0.08), #0c1b38 60%);
+    border-color: #3d587f;
+    color: var(--text);
+  }
+  #root .app-shell .inspection-areas__summary .stat-label {
+    color: #9fbde8;
+  }
+  #root .app-shell .inspection-areas__summary strong {
+    color: #f5f8ff;
+  }
+  #root .app-shell .inspection-areas__summary p {
+    color: #bfd0ee;
+  }
+  #root .app-shell .inspection-area-card {
+    background: linear-gradient(160deg, #102246, #0c1b38) !important;
+    border-color: #354b78 !important;
+    color: var(--text) !important;
+    box-shadow: 0 2px 10px rgba(2, 8, 26, 0.3);
+  }
+  #root .app-shell .inspection-area-card--done {
+    background:
+      linear-gradient(120deg, rgba(52, 211, 153, 0.13), #0c1b38 62%)
+      !important;
+    border-color: rgba(52, 211, 153, 0.4) !important;
+  }
+  #root .app-shell .inspection-area-card__head strong {
+    color: #f5f8ff;
+  }
+  #root .app-shell .inspection-area-card__meta {
+    color: #bfd0ee;
+  }
+  #root .app-shell .inspection-empty {
+    background: #0c1b38;
+    border-color: #3d587f;
+    color: var(--text);
+  }
+  #root .app-shell .inspection-empty p,
+  #root .app-shell .inspection-areas .empty-state,
+  #root .app-shell .inspection-areas .table-secondary {
+    color: #bfd0ee;
+  }
+  #root .app-shell .inspection-checklist,
+  #root .app-shell .equipment-checklist {
+    background: #0c1b38;
+    border-color: #354b78;
+  }
+  #root .app-shell .inspection-checklist__head,
+  #root .app-shell .equipment-checklist__head {
+    background: linear-gradient(
+      110deg,
+      rgba(92, 231, 242, 0.12),
+      #102246 60%
+    );
+    border-color: #354b78;
+    color: #eef4ff;
+  }
+  #root .app-shell .inspection-checklist__head h4,
+  #root .app-shell .equipment-checklist__head strong {
+    color: #f5f8ff;
+  }
+  #root .app-shell .inspection-checklist__head p,
+  #root .app-shell .equipment-checklist__head span {
+    color: #bfd0ee;
+  }
+  #root .app-shell .inspection-checklist__item,
+  #root .app-shell .equipment-checklist__row {
+    background: #0e1e40;
+    border-color: #2d436a;
+    color: var(--text);
+  }
+  #root .app-shell .inspection-checklist__item strong {
+    color: #f1f6ff;
+  }
+  #root .app-shell .inspection-checklist__item span {
+    color: #adc3e6;
+  }
+  #root .app-shell .inspection-choice {
+    background: #122449;
+    border-color: #486494;
+    color: #cfe0ff;
+  }
+  #root .app-shell .inspection-choice:hover {
+    background: #1a3360;
+    border-color: #6f9bff;
+    color: #ffffff;
+  }
+  #root .app-shell .inspection-choice.is-active {
+    background: linear-gradient(120deg, #422071, #7922c6);
+    border-color: #b865fc;
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1px #bc76ff;
+  }
+  #root .app-shell .inspection-choice--ok.is-active {
+    background: linear-gradient(120deg, #065f46, #0f9d76);
+    border-color: #34d399;
+    box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.45);
+  }
+  #root .app-shell .inspection-choice--finding.is-active {
+    background: linear-gradient(120deg, #7f1d1d, #b91c1c);
+    border-color: #fb7185;
+    box-shadow: inset 0 0 0 1px rgba(251, 113, 133, 0.45);
   }
 }
