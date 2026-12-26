@@ -1,3 +1,4 @@
+import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
 import { sectorReferences } from './sectorLibrary';
 import { useState } from 'react';
 import { useAppSelector } from '../../../app/hooks';
@@ -52,6 +53,12 @@ export function MasterBoard({ mode, apply, base }: Props) {
     !context.read_only &&
     context.permissions.some((p) => ['sst.manage', 'sgsst.manage'].includes(p));
   const [tab, change] = useState(mode === 'plan' || mode === 'threat' ? 2 : 0);
+  const [matrix, setMatrix] = useState(false);
+  const fullscreen = useMatrixFullscreen();
+  const columns =
+    tab === 2
+      ? ['Antes', 'Durante', 'Después']
+      : ['Eliminación', 'Sustitución', 'Ingeniería', 'Administrativo', 'EPP'];
   const [search, filter] = useState('');
   const [sector, pick] = useState('');
   const [mine, toggle] = useState(false);
@@ -128,8 +135,157 @@ export function MasterBoard({ mode, apply, base }: Props) {
       notify('No se pudo guardar la selección. Verifica permisos y conexión.');
     }
   }
+  const rows = matches.slice(0, matrix ? matches.length : limit).map((x) => {
+    const old = company.get(x.code);
+    const saved =
+      typeof old?.metadata?.steps === 'string' ? old.metadata.steps : x.steps;
+    const steps = drafts[x.code] ?? saved;
+    const active = old?.is_active;
+    const item = { ...x, steps: steps.trim() };
+    const sources = x.sector && !sector && (
+      <details>
+        <summary>Fuentes del sector</summary>
+        {sectorReferences(x.sector).map((r) => (
+          <p key={r.url}>
+            <a target="_blank" rel="noreferrer" href={r.url}>
+              {r.label} ↗
+            </a>{' '}
+            · {r.scope}
+          </p>
+        ))}
+      </details>
+    );
+    const edit = (
+      <details>
+        <summary>
+          {x.threat
+            ? 'Preparación, respuesta y recuperación'
+            : 'Medidas propuestas'}{' '}
+          · Editar
+        </summary>
+        <textarea
+          className="input"
+          aria-label={'Medidas de ' + x.title}
+          rows={7}
+          maxLength={mode === 'threat' ? 500 : 1500}
+          value={steps}
+          onChange={(e) => setDrafts({ ...drafts, [x.code]: e.target.value })}
+        />
+        <button
+          type="button"
+          onClick={() => setDrafts({ ...drafts, [x.code]: x.steps })}
+        >
+          Recuperar propuesta base
+        </button>
+      </details>
+    );
+    const actions = (
+      <footer>
+        {manage && (
+          <button
+            type="button"
+            disabled={
+              waiting || !query.currentData || query.isError || !item.steps
+            }
+            onClick={() => void save(item, !active || steps !== saved)}
+          >
+            {!active
+              ? 'Aplica a mi empresa'
+              : steps !== saved
+                ? 'Guardar ajustes'
+                : 'Quitar de mi empresa'}
+          </button>
+        )}
+        {apply &&
+          mode === 'control' &&
+          item.steps
+            .split('\n')
+            .filter(Boolean)
+            .map((line, index) => (
+              <button
+                type="button"
+                key={index}
+                disabled={waiting}
+                title={line}
+                onClick={() => notify(apply({ ...item, steps: line }))}
+              >
+                Cargar {index + 1} · {line.split(':')[0].slice(0, 20)}
+              </button>
+            ))}
+        {apply && mode !== 'control' && (
+          <button
+            type="button"
+            disabled={!item.steps || waiting}
+            onClick={() => notify(apply(item))}
+          >
+            {x.threat ? 'Cargar acciones' : 'Cargar en formulario'}
+          </button>
+        )}
+      </footer>
+    );
+    if (matrix) {
+      const cells = columns.map(() => [] as string[]);
+      const other: string[] = [];
+      for (const line of steps
+        .split('\n')
+        .map((v) => v.trim())
+        .filter(Boolean)) {
+        const separator = line.indexOf(':');
+        const index =
+          separator < 0
+            ? -1
+            : columns.findIndex(
+                (label) =>
+                  normalize(label) ===
+                  normalize(line.slice(0, separator).trim()),
+              );
+        if (index < 0) other.push(line);
+        else cells[index].push(line.slice(separator + 1).trim());
+      }
+      return (
+        <tr key={x.code} data-active={!!active}>
+          <th scope="row">
+            <small>{x.code}</small>
+            <br />
+            {tab === 1 ? x.risk : x.title}
+            {active && <div>✓ Aplica</div>}
+          </th>
+          {!x.threat && <td>{tab === 1 ? x.title : x.risk}</td>}
+          <td>
+            {x.sector || 'General'}
+            {sources}
+          </td>
+          {cells.map((lines, i) => (
+            <td key={columns[i]}>{lines.length ? lines.join('\n') : '—'}</td>
+          ))}
+          <td>
+            {other.length > 0 && <p>{other.join('\n')}</p>}
+            {edit}
+            {actions}
+          </td>
+        </tr>
+      );
+    }
+    return (
+      <article key={x.code} data-active={active || false}>
+        <small>
+          {x.sector || x.code} {active ? ' · ✓ Aplica' : ''}
+        </small>
+        <h3>{tab === 1 ? x.risk : x.title}</h3>
+        {!x.threat && (
+          <p>{tab === 1 ? 'Peligro · ' + x.title : 'Riesgo · ' + x.risk}</p>
+        )}
+        {sources}
+        {edit}
+        {actions}
+      </article>
+    );
+  });
   return (
-    <section className={'prev-board' + (mode ? ' compact' : '')}>
+    <section
+      data-expanded={fullscreen.expanded}
+      className={'prev-board' + (mode ? ' compact' : '')}
+    >
       <header>
         <small>SG-SST · BIBLIOTECA MULTISECTORIAL</small>
         <h2>
@@ -141,6 +297,29 @@ export function MasterBoard({ mode, apply, base }: Props) {
           formularios.
         </p>
       </header>
+      <div className="prev-tools" role="group" aria-label="Vista del tablero">
+        <button
+          type="button"
+          aria-pressed={!matrix}
+          onClick={() => setMatrix(false)}
+        >
+          Tarjetas
+        </button>
+        <button
+          type="button"
+          aria-pressed={matrix}
+          onClick={() => setMatrix(true)}
+        >
+          Matriz
+        </button>
+        {(matrix || fullscreen.expanded) && fullscreen.button}
+        {matrix && (
+          <small>
+            — Sin propuesta registrada · Desplaza la tabla para ver todas las
+            columnas
+          </small>
+        )}
+      </div>
       <div className="prev-tools">
         {tabs.map(
           (label, i) =>
@@ -241,114 +420,36 @@ export function MasterBoard({ mode, apply, base }: Props) {
           empresa.
         </p>
       )}
-      <div className="prev-grid">
-        {matches.slice(0, limit).map((x) => {
-          const old = company.get(x.code);
-          const saved =
-            typeof old?.metadata?.steps === 'string'
-              ? old.metadata.steps
-              : x.steps;
-          const steps = drafts[x.code] ?? saved;
-          const active = old?.is_active;
-          const item = { ...x, steps: steps.trim() };
-          return (
-            <article key={x.code} data-active={active || false}>
-              <small>
-                {x.sector || x.code} {active ? ' · ✓ Aplica' : ''}
-              </small>
-              <h3>{tab === 1 ? x.risk : x.title}</h3>
-              {!x.threat && (
-                <p>
-                  {tab === 1 ? 'Peligro · ' + x.title : 'Riesgo · ' + x.risk}
-                </p>
-              )}
-              {x.sector && !sector && (
-                <details>
-                  <summary>Fuentes del sector</summary>
-                  {sectorReferences(x.sector).map((r) => (
-                    <p key={r.url}>
-                      <a target="_blank" rel="noreferrer" href={r.url}>
-                        {r.label} ↗
-                      </a>{' '}
-                      · {r.scope}
-                    </p>
-                  ))}
-                </details>
-              )}
-              <details>
-                <summary>
-                  {x.threat
-                    ? 'Preparación, respuesta y recuperación'
-                    : 'Medidas propuestas'}{' '}
-                  · Editar
-                </summary>
-                <textarea
-                  className="input"
-                  aria-label={'Medidas de ' + x.title}
-                  rows={7}
-                  maxLength={mode === 'threat' ? 500 : 1500}
-                  value={steps}
-                  onChange={(e) =>
-                    setDrafts({ ...drafts, [x.code]: e.target.value })
-                  }
-                />
-                <button
-                  type="button"
-                  onClick={() => setDrafts({ ...drafts, [x.code]: x.steps })}
-                >
-                  Recuperar propuesta base
-                </button>
-              </details>
-              <footer>
-                {manage && (
-                  <button
-                    type="button"
-                    disabled={
-                      waiting ||
-                      !query.currentData ||
-                      query.isError ||
-                      !item.steps
-                    }
-                    onClick={() => void save(item, !active || steps !== saved)}
-                  >
-                    {!active
-                      ? 'Aplica a mi empresa'
-                      : steps !== saved
-                        ? 'Guardar ajustes'
-                        : 'Quitar de mi empresa'}
-                  </button>
+      {matrix ? (
+        <div
+          className="prev-matrix"
+          role="region"
+          aria-label="Matriz de prevención"
+          tabIndex={0}
+        >
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{tabs[tab]}</th>
+                {tab !== 2 && (
+                  <th scope="col">{tab === 1 ? 'Peligro' : 'Riesgo'}</th>
                 )}
-                {apply &&
-                  mode === 'control' &&
-                  item.steps
-                    .split('\n')
-                    .filter(Boolean)
-                    .map((line, index) => (
-                      <button
-                        type="button"
-                        key={index}
-                        disabled={waiting}
-                        title={line}
-                        onClick={() => notify(apply({ ...item, steps: line }))}
-                      >
-                        Cargar {index + 1} · {line.split(':')[0].slice(0, 20)}
-                      </button>
-                    ))}
-                {apply && mode !== 'control' && (
-                  <button
-                    type="button"
-                    disabled={!item.steps || waiting}
-                    onClick={() => notify(apply(item))}
-                  >
-                    {x.threat ? 'Cargar acciones' : 'Cargar en formulario'}
-                  </button>
-                )}
-              </footer>
-            </article>
-          );
-        })}
-      </div>
-      {limit < matches.length && (
+                <th scope="col">Sector</th>
+                {columns.map((label) => (
+                  <th key={label} scope="col">
+                    {label}
+                  </th>
+                ))}
+                <th scope="col">Otras medidas y acciones</th>
+              </tr>
+            </thead>
+            <tbody>{rows}</tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="prev-grid">{rows}</div>
+      )}
+      {!matrix && limit < matches.length && (
         <button type="button" onClick={() => show(limit + 12)}>
           Ver más fichas
         </button>

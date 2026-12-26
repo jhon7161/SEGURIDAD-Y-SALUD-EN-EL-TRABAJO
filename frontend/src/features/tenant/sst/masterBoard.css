@@ -98,3 +98,104 @@
 .prev-grid article footer {
   margin-bottom: 0;
 }
+.prev-board[data-expanded='true'] {
+  position: fixed;
+  inset: 10px;
+  z-index: 10000;
+  background: var(--surface, Canvas);
+  color: var(--text, CanvasText);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 14px;
+  box-shadow: 0 0 0 20px #071629aa;
+}
+.prev-board[data-expanded='true'] > header {
+  display: none;
+}
+.prev-board[data-expanded='true'] > .prev-tools:first-of-type {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--surface, Canvas);
+  padding: 6px;
+}
+.prev-board .prev-matrix {
+  max-width: 100%;
+  overflow: auto;
+  max-height: 62vh;
+  isolation: isolate;
+  border: 1px solid #94a3b877;
+  border-radius: 12px;
+}
+.prev-board.compact .prev-matrix {
+  max-height: 46vh;
+}
+.prev-board[data-expanded='true'] .prev-matrix {
+  max-height: 72vh;
+}
+.prev-matrix table {
+  display: table;
+  width: 100%;
+  min-width: 1480px;
+  border-spacing: 0;
+  border-collapse: separate;
+  table-layout: fixed;
+}
+.prev-matrix :is(th, td) {
+  display: table-cell;
+  vertical-align: top;
+  padding: 12px;
+  white-space: pre-line;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  border: solid #94a3b848;
+  border-width: 0 1px 1px 0;
+  overflow-wrap: anywhere;
+}
+.prev-matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #212e59;
+  color: white;
+}
+.prev-matrix thead th:last-child {
+  width: 265px;
+}
+.prev-matrix tbody th {
+  background: #ecefff;
+  color: #222e59;
+}
+.prev-matrix tr[data-active='true'] th {
+  background: #d1faed;
+  color: #125447;
+}
+.prev-matrix tr:hover td {
+  background: #818cf818;
+}
+.prev-matrix textarea {
+  width: 100%;
+  height: auto;
+  margin: 8px 0;
+  resize: vertical;
+}
+.prev-matrix footer {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.prev-matrix footer button:last-child {
+  background: #4940b7;
+  color: white;
+}
+@media (min-width: 760px) {
+  .prev-matrix tr th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .prev-matrix thead tr th:first-child {
+    z-index: 3;
+  }
+}
