@@ -1,3 +1,4 @@
+import { CatalogPicker } from './sst/PreventionCatalog';
 import { EventCounts, EventNote, useEventIndex } from './sst/EventCounts';
 import { useMatrixFullscreen } from '../../components/MatrixFullscreen';
 import {
@@ -331,6 +332,15 @@ export function TenantRisksPage({
           </div>
           <div className="row-actions">
             {fullscreen.button}
+            <Link
+              className="button button--ghost button--small"
+              to={
+                '/app/sst/riesgos?seccion=catalogo' +
+                (/^[0-9]{4}$/.test(period) ? '&year=' + period : '')
+              }
+            >
+              Catálogo de prevención
+            </Link>
             {canManage && (
               <button
                 type="button"
@@ -356,6 +366,15 @@ export function TenantRisksPage({
           </div>
           <div className="row-actions">
             {fullscreen.button}
+            <Link
+              className="button button--ghost button--small"
+              to={
+                '/app/sst/riesgos?seccion=catalogo' +
+                (/^[0-9]{4}$/.test(period) ? '&year=' + period : '')
+              }
+            >
+              Catálogo de prevención
+            </Link>
             {canManage && (
               <>
                 <Link
@@ -744,6 +763,30 @@ export function TenantRisksPage({
             <h3>Ubicación y peligro</h3>
             <p>Asocia el peligro a la sede, área y cargo donde se presenta.</p>
           </div>
+          <CatalogPicker
+            matrix
+            site={form.site_id}
+            onUse={(text, hazard, risk) => {
+              if (hazard) setNeedle('');
+              setForm((f) =>
+                hazard
+                  ? {
+                      ...f,
+                      hazard_id: hazard,
+                      task: f.task || risk?.task || '',
+                      process: f.process || risk?.process || '',
+                    }
+                  : {
+                      ...f,
+                      notes: [
+                        ...new Set([...(f.notes || '').split('\n'), text]),
+                      ]
+                        .filter(Boolean)
+                        .join('\n'),
+                    },
+              );
+            }}
+          />
           <div className="form-grid form-grid--two">
             <label className="field">
               <span>Buscar en el catálogo</span>

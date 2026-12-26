@@ -1,3 +1,4 @@
+import { CatalogPicker } from '../sst/PreventionCatalog';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { queryErrorMessage } from '../../../lib/api';
@@ -104,7 +105,9 @@ function EvidenceCard({ item }: { item: AreaEvidenceItem }) {
       <div className="table-secondary">
         {formatBytes(item.size_bytes)} · {item.uploaded_by}
       </div>
-      {error && <div className="table-secondary">No se pudo generar el enlace.</div>}
+      {error && (
+        <div className="table-secondary">No se pudo generar el enlace.</div>
+      )}
       <div className="row-actions" style={{ marginTop: 6 }}>
         <OpenFileButton
           bucket="employee-documents"
@@ -120,10 +123,7 @@ function EvidenceCard({ item }: { item: AreaEvidenceItem }) {
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
 const EMPTY_LIST: never[] = [];
 
-export function AreasPanel({
-  canManage,
-  radiationEnabled,
-}: AreasPanelProps) {
+export function AreasPanel({ canManage, radiationEnabled }: AreasPanelProps) {
   const [siteFilter, setSiteFilter] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -152,7 +152,10 @@ export function AreasPanel({
   });
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSearchTerm(searchInput.trim()), 350);
+    const timer = window.setTimeout(
+      () => setSearchTerm(searchInput.trim()),
+      350,
+    );
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
@@ -262,10 +265,7 @@ export function AreasPanel({
         area_id: selectedArea.id,
         file_name: file.name,
         mime_type: file.type as
-          | 'application/pdf'
-          | 'image/png'
-          | 'image/jpeg'
-          | 'image/webp',
+          'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp',
         size_bytes: file.size,
       }).unwrap();
       const response = await fetch(signed.signed_url, {
@@ -296,7 +296,9 @@ export function AreasPanel({
       });
       setSuccess('Evidencia cargada correctamente.');
     } catch (err) {
-      setEvidenceError(queryErrorMessage(err, 'No se pudo guardar la evidencia.'));
+      setEvidenceError(
+        queryErrorMessage(err, 'No se pudo guardar la evidencia.'),
+      );
     }
   }
 
@@ -680,10 +682,27 @@ export function AreasPanel({
                 className="input"
                 value={charForm.work_schedule}
                 onChange={(event) =>
-                  setCharForm({ ...charForm, work_schedule: event.target.value })
+                  setCharForm({
+                    ...charForm,
+                    work_schedule: event.target.value,
+                  })
                 }
               />
             </label>
+            {characterizationOpen && (
+              <CatalogPicker
+                site={selectedArea?.site_id}
+                area={selectedArea?.id}
+                onUse={(text) =>
+                  setCharForm((f) => ({
+                    ...f,
+                    hazards: [...new Set([...f.hazards.split('\n'), text])]
+                      .filter(Boolean)
+                      .join('\n'),
+                  }))
+                }
+              />
+            )}
             <label className="field field--span-2">
               <span>Factores de riesgo identificados</span>
               <textarea
@@ -709,7 +728,9 @@ export function AreasPanel({
               className="button button--primary"
               disabled={savingCharacterization}
             >
-              {savingCharacterization ? 'Guardando…' : 'Guardar caracterización'}
+              {savingCharacterization
+                ? 'Guardando…'
+                : 'Guardar caracterización'}
             </button>
           </div>
         </form>
@@ -758,7 +779,10 @@ export function AreasPanel({
             <form className="form-section" onSubmit={saveEvidence}>
               <div className="form-section-heading">
                 <h3>Adjuntar evidencia</h3>
-                <p>Fotografías del estado del área, actas o informes de inspección.</p>
+                <p>
+                  Fotografías del estado del área, actas o informes de
+                  inspección.
+                </p>
               </div>
               <div className="form-grid form-grid--two">
                 <label className="field">
@@ -849,7 +873,11 @@ export function AreasPanel({
 
           <div className="form-section-heading">
             <h3>Repositorio</h3>
-            <p>{evidenceLoading ? 'Cargando evidencias…' : `${evidence.length} archivos`}</p>
+            <p>
+              {evidenceLoading
+                ? 'Cargando evidencias…'
+                : `${evidence.length} archivos`}
+            </p>
           </div>
           <div
             style={{
@@ -863,7 +891,9 @@ export function AreasPanel({
             ))}
           </div>
           {!evidenceLoading && evidence.length === 0 && (
-            <p className="table-secondary">Aún no hay evidencia para esta área.</p>
+            <p className="table-secondary">
+              Aún no hay evidencia para esta área.
+            </p>
           )}
         </div>
       </FullScreenView>
