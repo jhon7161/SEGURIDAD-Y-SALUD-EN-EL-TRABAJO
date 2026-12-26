@@ -1,6 +1,6 @@
+import { useEffect, useRef, useState } from 'react';
 import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
 import './masterBoard.css';
-import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import {
@@ -61,19 +61,51 @@ const normalize = (s: string) =>
     .toLowerCase();
 export function CatalogPicker(props: Props) {
   const [open, toggle] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const returnToForm = useRef(false);
+
+  useEffect(() => {
+    if (open || !returnToForm.current) return;
+    returnToForm.current = false;
+    rootRef.current
+      ?.querySelector<HTMLButtonElement>('[data-catalog-trigger]')
+      ?.focus({ preventScroll: true });
+    const section = rootRef.current?.closest('.form-section');
+    (section ?? rootRef.current)?.scrollIntoView({
+      block: 'start',
+      inline: 'nearest',
+    });
+  }, [open]);
+
+  function handleUse(
+    text: string,
+    hazard?: string,
+    risk?: SstRiskAssessment,
+  ) {
+    props.onUse?.(text, hazard, risk);
+    if (props.matrix && hazard) {
+      returnToForm.current = true;
+      toggle(false);
+    }
+  }
+
   return (
-    <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
+    <div
+      ref={rootRef}
+      style={{ gridColumn: '1 / -1', minWidth: 0 }}
+    >
       <button
         type="button"
         className="button button--ghost"
         aria-expanded={open}
+        data-catalog-trigger
         onClick={() => toggle(!open)}
       >
         {open
           ? 'Cerrar catálogo'
           : 'Abrir catálogo de peligros, riesgos y amenazas'}
       </button>
-      {open && <PreventionCatalog {...props} />}
+      {open && <PreventionCatalog {...props} onUse={handleUse} />}
     </div>
   );
 }

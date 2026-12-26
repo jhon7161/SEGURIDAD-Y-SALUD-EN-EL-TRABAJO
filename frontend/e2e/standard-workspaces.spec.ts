@@ -929,6 +929,53 @@ test('4.1.1 muestra la matriz GTC 45 integrada y una sola matriz', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('GTC 45: Usar peligro cierra el catálogo y mantiene el formulario de registro', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/riesgos?seccion=gtc45', {
+    waitUntil: 'domcontentloaded',
+  });
+  await page
+    .getByRole('button', { name: 'Nuevo peligro', exact: true })
+    .click();
+  const dialog = page.locator('.full-screen-view');
+  await dialog
+    .getByRole('button', { name: /Abrir catálogo de peligros/ })
+    .click();
+  await expect(
+    dialog.locator('[aria-label="Catálogo de prevención"]'),
+  ).toBeVisible({ timeout: 30_000 });
+  const hazardSelect = dialog
+    .locator('label')
+    .filter({ hasText: 'Peligro GTC 45' })
+    .locator('select');
+  await expect(hazardSelect).toHaveValue('');
+
+  await page.evaluate(() => {
+    const body = document.querySelector('.full-screen-view__body');
+    if (body) body.scrollTop = 420;
+  });
+  await dialog.getByRole('button', { name: 'Usar peligro' }).first().click();
+
+  await expect(
+    dialog.locator('[aria-label="Catálogo de prevención"]'),
+  ).toHaveCount(0);
+  await expect(
+    dialog.getByRole('button', { name: /Abrir catálogo de peligros/ }),
+  ).toBeVisible();
+  await expect(hazardSelect).not.toHaveValue('');
+  await expect(
+    dialog.getByRole('heading', { name: 'Ubicación y peligro' }),
+  ).toBeInViewport();
+  await expect(hazardSelect).toBeInViewport();
+  expect(
+    await page.evaluate(
+      () => document.querySelector('.full-screen-view__body')?.scrollTop ?? 0,
+    ),
+  ).toBeLessThan(80);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+
 test('4.1.3 muestra la matriz demo de sustancias carcinógenas', async ({
   page,
 }) => {
