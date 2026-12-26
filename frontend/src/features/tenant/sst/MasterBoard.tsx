@@ -1,3 +1,4 @@
+import { ControlCell } from './ControlCell';
 import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
 import { sectorReferences } from './sectorLibrary';
 import { useState } from 'react';
@@ -68,6 +69,7 @@ export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
   const [mine, toggle] = useState(false);
   const [message, notify] = useState('');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const draftKey = (code: string) => context?.tenant_id + '|' + code;
   const [limit, show] = useState(12);
   const code = tab === 2 ? 'CAT-020' : 'CAT-004';
   const refs = sectorReferences(sector);
@@ -129,6 +131,11 @@ export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
     try {
       if (old) await update({ id: old.id, body }).unwrap();
       else await create({ code, body }).unwrap();
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[draftKey(x.code)];
+        return next;
+      });
       notify(
         x.title +
           (active
@@ -143,9 +150,11 @@ export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
     const old = company.get(x.code);
     const saved =
       typeof old?.metadata?.steps === 'string' ? old.metadata.steps : x.steps;
-    const steps = drafts[x.code] ?? saved;
+    const steps = drafts[draftKey(x.code)] ?? saved;
     const active = old?.is_active;
     const item = { ...x, steps: steps.trim() };
+    const dirty = steps !== saved;
+    const tooLong = steps.length > (mode === 'threat' ? 500 : 1500);
     const sources = x.sector && !sector && (
       <details>
         <summary>Fuentes del sector</summary>
@@ -173,33 +182,64 @@ export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
           rows={7}
           maxLength={mode === 'threat' ? 500 : 1500}
           value={steps}
-          onChange={(e) => setDrafts({ ...drafts, [x.code]: e.target.value })}
+          onChange={(e) =>
+            setDrafts({ ...drafts, [draftKey(x.code)]: e.target.value })
+          }
         />
         <button
           type="button"
-          onClick={() => setDrafts({ ...drafts, [x.code]: x.steps })}
+          onClick={() => setDrafts({ ...drafts, [draftKey(x.code)]: x.steps })}
         >
           Recuperar propuesta base
         </button>
       </details>
     );
+    const saveActions = (
+      <>
+        {dirty && (
+          <small className="prev-draft">
+            {tooLong ? 'Supera el límite de caracteres' : 'Cambios sin guardar'}{' '}
+            · {steps.length}/{mode === 'threat' ? 500 : 1500}
+          </small>
+        )}
+        {manage && (
+          <>
+            <button
+              type="button"
+              className="prev-save"
+              disabled={
+                tooLong ||
+                waiting ||
+                !query.currentData ||
+                query.isError ||
+                !item.steps
+              }
+              onClick={() => void save(item, !active || steps !== saved)}
+            >
+              {!active
+                ? 'Aplica a mi empresa'
+                : steps !== saved
+                  ? 'Guardar ajustes'
+                  : 'Quitar de mi empresa'}
+            </button>
+            {dirty && (
+              <button
+                type="button"
+                disabled={waiting}
+                onClick={() =>
+                  setDrafts({ ...drafts, [draftKey(x.code)]: saved })
+                }
+              >
+                Deshacer cambios
+              </button>
+            )}
+          </>
+        )}
+      </>
+    );
     const actions = (
       <footer>
-        {manage && (
-          <button
-            type="button"
-            disabled={
-              waiting || !query.currentData || query.isError || !item.steps
-            }
-            onClick={() => void save(item, !active || steps !== saved)}
-          >
-            {!active
-              ? 'Aplica a mi empresa'
-              : steps !== saved
-                ? 'Guardar ajustes'
-                : 'Quitar de mi empresa'}
-          </button>
-        )}
+        {(!matrix || x.threat) && saveActions}
         {apply &&
           mode === 'control' &&
           item.steps
@@ -219,7 +259,7 @@ export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
         {apply && mode !== 'control' && (
           <button
             type="button"
-            disabled={!item.steps || waiting}
+            disabled={tooLong || !item.steps || waiting}
             onClick={() => notify(apply(item))}
           >
             {x.threat ? 'Cargar acciones' : 'Cargar en formulario'}
@@ -232,7 +272,7 @@ export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
       const other: string[] = [];
       for (const line of steps
         .split('\n')
-        .map((v) => v.trim())
+        .map((v) => v.trimStart())
         .filter(Boolean)) {
         const separator = line.indexOf(':');
         const index =
@@ -241,18 +281,33 @@ export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
             : columns.findIndex(
                 (label) =>
                   normalize(label) ===
-                  normalize(line.slice(0, separator).trim()),
+                  normalize(line.slice(0, separator).trim()).replace(
+                    /^administrativos$/,
+                    'administrativo',
+                  ),
               );
         if (index < 0) other.push(line);
-        else cells[index].push(line.slice(separator + 1).trim());
+        else cells[index].push(line.slice(separator + 1).replace(/^ /, ''));
+      }
+      function updateCell(index: number, value: string) {
+        const next = cells.flatMap((group, i) =>
+          (i === index ? (value ? value.split('\n') : []) : group).map(
+            (line) => columns[i] + ': ' + line,
+          ),
+        );
+        setDrafts({
+          ...drafts,
+          [draftKey(x.code)]: [...next, ...other].join('\n'),
+        });
       }
       return (
-        <tr key={x.code} data-active={!!active}>
+        <tr key={x.code} data-active={!!active} data-dirty={dirty}>
           <th scope="row">
             <small>{x.code}</small>
             <br />
             {tab === 1 ? x.risk : x.title}
             {active && <div>✓ Aplica</div>}
+            {!x.threat && saveActions}
           </th>
           {!x.threat && <td>{tab === 1 ? x.title : x.risk}</td>}
           <td>
@@ -260,7 +315,21 @@ export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
             {sources}
           </td>
           {cells.map((lines, i) => (
-            <td key={columns[i]}>{lines.length ? lines.join('\n') : '—'}</td>
+            <td key={columns[i]}>
+              {!x.threat && manage ? (
+                <ControlCell
+                  label={columns[i]}
+                  code={x.code}
+                  value={lines.join('\n')}
+                  disabled={waiting}
+                  change={(value) => updateCell(i, value)}
+                />
+              ) : lines.length ? (
+                lines.join('\n')
+              ) : (
+                '—'
+              )}
+            </td>
           ))}
           <td>
             {other.length > 0 && <p>{other.join('\n')}</p>}
@@ -319,8 +388,10 @@ export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
         {(matrix || fullscreen.expanded) && fullscreen.button}
         {matrix && (
           <small>
-            — Sin propuesta registrada · Desplaza la tabla para ver todas las
-            columnas
+            {manage && tab !== 2
+              ? 'Edita los controles y guarda en la primera columna. '
+              : ''}
+            Desplaza la tabla para ver todas las columnas.
           </small>
         )}
       </div>

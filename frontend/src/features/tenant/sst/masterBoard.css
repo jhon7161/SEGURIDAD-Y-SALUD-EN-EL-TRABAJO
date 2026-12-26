@@ -199,3 +199,41 @@
     z-index: 3;
   }
 }
+.prev-matrix table:has(.prev-control) {
+  min-width: 1990px;
+}
+.prev-matrix textarea.prev-control {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #8596bd88;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+}
+.prev-matrix textarea.prev-control:focus {
+  outline: 2px solid #697af1;
+  outline-offset: 1px;
+  background: #778aff0d;
+}
+.prev-matrix tr[data-dirty='true'] td {
+  background: #e6af200e;
+}
+.prev-matrix .prev-draft {
+  display: block;
+  margin: 6px 0;
+  color: #875000;
+  background: #fff0c3;
+  padding: 4px;
+  border-radius: 5px;
+}
+.prev-matrix th .prev-save {
+  background: #4338ac;
+  color: white;
+  margin-top: 8px;
+}

@@ -1,6 +1,10 @@
+import { ControlCell } from './ControlCell';
 import { useState } from 'react';
 import { useAppSelector } from '../../../app/hooks';
 import {
+  useGetSgsstCatalogItemsQuery,
+  useCreateSgsstCatalogItemMutation,
+  useUpdateSgsstCatalogItemMutation,
   useGetRiskMatrixQuery,
   type SstRiskAssessmentInput,
 } from '../../api/tenantApi';
@@ -44,6 +48,50 @@ export function OccupationPicker({
     {},
     { skip: !job || !manage },
   );
+  const catalog = useGetSgsstCatalogItemsQuery('CAT-004', { skip: !job });
+  const [create, adding] = useCreateSgsstCatalogItemMutation();
+  const [update, editing] = useUpdateSgsstCatalogItemMutation();
+  const [drafts, setDrafts] = useState<Record<string, string[]>>({});
+  const [feedback, report] = useState('');
+  const busy = catalog.isFetching || adding.isLoading || editing.isLoading;
+  const company = new Map(
+    (catalog.currentData?.items ?? [])
+      .filter((row) => row.tenant_id === context?.tenant_id)
+      .map((row) => [row.item_code, row]),
+  );
+  async function save(
+    key: string,
+    code: string,
+    title: string,
+    values: string[],
+    active: boolean,
+  ) {
+    const old = company.get(code);
+    const body = {
+      item_code: code,
+      label: title.slice(0, 200),
+      is_active: active,
+      metadata: {
+        ...old?.metadata,
+        version: 1,
+        controls: values.map((v) => v.trim()),
+      },
+    };
+    try {
+      if (old) await update({ id: old.id, body }).unwrap();
+      else await create({ code: 'CAT-004', body }).unwrap();
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      report(
+        title + (active ? ' · Medidas guardadas' : ' · Retirada de la empresa'),
+      );
+    } catch {
+      report('No se pudo guardar. Los cambios siguen en el borrador.');
+    }
+  }
   const list = exposures.filter((x) => all || job?.ids.includes(x.id));
   return (
     <section
@@ -112,6 +160,13 @@ export function OccupationPicker({
               No se pudieron consultar los peligros de la empresa.
             </p>
           )}
+          {catalog.isError && (
+            <p role="alert">
+              No se pudieron recuperar las medidas de la empresa. Se muestra la
+              base.
+            </p>
+          )}
+          {feedback && <p role="status">{feedback}</p>}
           <div
             className="prev-matrix"
             role="region"
@@ -140,6 +195,22 @@ export function OccupationPicker({
                   const hazard = currentData?.hazards.find(
                     (h) => h.code === x.base,
                   );
+                  const code = 'CUOC-' + job.code + '-' + x.id;
+                  const key = context?.tenant_id + '|' + code;
+                  const previous = company.get(code);
+                  const raw = previous?.metadata?.controls;
+                  const saved: string[] =
+                    Array.isArray(raw) &&
+                    raw.length === 5 &&
+                    raw.every((v) => typeof v === 'string')
+                      ? raw
+                      : x.controls;
+                  const values = drafts[key] ?? saved;
+                  const dirty = values.some((v, i) => v !== saved[i]);
+                  const active = previous?.is_active;
+                  const invalid =
+                    values.some((v) => !v.trim()) ||
+                    values.join('').length > 2400;
                   function load() {
                     if (!hazard || !job || !manage) return;
                     const notes = [
@@ -148,7 +219,10 @@ export function OccupationPicker({
                       'Evento: ' + x.event,
                       'Daño posible: ' + x.harm,
                       'Medidas propuestas por validar',
-                      ...labels.map((l, i) => l + ': ' + x.controls[i]),
+                      ...labels.map(
+                        (l, i) =>
+                          l + ': ' + values[i].trim().replace(/\n+/g, ' · '),
+                      ),
                     ].join('\n');
                     onPick({
                       hazard_id: hazard.id,
@@ -158,10 +232,58 @@ export function OccupationPicker({
                     });
                   }
                   return (
-                    <tr key={x.id}>
+                    <tr key={key} data-active={!!active} data-dirty={dirty}>
                       <th scope="row">
                         {x.id} · {x.task}
                         <br />
+                        {active && <div>✓ Aplica</div>}
+                        {manage && (
+                          <>
+                            {dirty && (
+                              <small className="prev-draft">
+                                {invalid
+                                  ? 'Completa los cinco controles o justifica si no aplican. Máximo 2400 caracteres en total.'
+                                  : 'Cambios sin guardar'}
+                              </small>
+                            )}
+                            <button
+                              type="button"
+                              className="prev-save"
+                              disabled={
+                                busy ||
+                                invalid ||
+                                !catalog.currentData ||
+                                catalog.isError
+                              }
+                              onClick={() =>
+                                void save(
+                                  key,
+                                  code,
+                                  job.code + ' · ' + x.task,
+                                  values,
+                                  !active || dirty,
+                                )
+                              }
+                            >
+                              {!active
+                                ? 'Aplica a mi empresa'
+                                : dirty
+                                  ? 'Guardar ajustes'
+                                  : 'Quitar de mi empresa'}
+                            </button>
+                            {dirty && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  setDrafts({ ...drafts, [key]: saved })
+                                }
+                              >
+                                Deshacer cambios
+                              </button>
+                            )}
+                          </>
+                        )}
                         {manage && (
                           <button
                             type="button"
@@ -171,7 +293,9 @@ export function OccupationPicker({
                               color: 'white',
                               marginTop: 10,
                             }}
-                            disabled={!hazard}
+                            disabled={
+                              !hazard || busy || invalid || catalog.isError
+                            }
                             onClick={load}
                           >
                             {embedded ? 'Cargar ficha' : 'Llevar a GTC 45'}
@@ -185,8 +309,27 @@ export function OccupationPicker({
                       </td>
                       <td>{x.event}</td>
                       <td>{x.harm}</td>
-                      {x.controls.map((v, i) => (
-                        <td key={labels[i]}>{v}</td>
+                      {values.map((v, i) => (
+                        <td key={labels[i]}>
+                          {manage ? (
+                            <ControlCell
+                              value={v}
+                              label={labels[i]}
+                              code={code}
+                              disabled={busy}
+                              change={(value) =>
+                                setDrafts({
+                                  ...drafts,
+                                  [key]: values.map((old, j) =>
+                                    i === j ? value : old,
+                                  ),
+                                })
+                              }
+                            />
+                          ) : (
+                            v
+                          )}
+                        </td>
                       ))}
                       <td>
                         {!manage ? (
