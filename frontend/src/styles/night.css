@@ -958,3 +958,487 @@
     }
   }
 }
+
+/* Comités y convivencia laboral (COPASST) ------------------------------- */
+@media screen {
+  #root .app-shell .committee-tab {
+    background: #122449;
+    border-color: #3d587f;
+    color: #dbe7ff;
+    box-shadow: inset 0 1px 0 #ffffff0a;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms ease;
+  }
+  #root .app-shell .committee-tab strong {
+    color: #f3f7ff;
+  }
+  #root .app-shell .committee-tab span {
+    color: #aec3e6;
+    font-size: 12px;
+  }
+  #root .app-shell .committee-tab:hover {
+    background: #1a3360;
+    border-color: #6f9bff;
+  }
+  #root .app-shell .committee-tab:hover span {
+    color: #d5e3ff;
+  }
+  #root .app-shell .committee-tab--active,
+  #root .app-shell .committee-tab--active:hover {
+    background:
+      linear-gradient(
+        135deg,
+        rgba(92, 231, 242, 0.22),
+        rgba(17, 36, 72, 0.96) 62%
+      ),
+      #112448;
+    border-color: var(--module, var(--sst));
+    box-shadow:
+      inset 0 0 0 1px rgba(92, 231, 242, 0.32),
+      inset 3px 0 0 var(--module, var(--sst)),
+      0 6px 18px rgba(2, 8, 26, 0.45);
+  }
+  #root .app-shell .committee-tab--active strong {
+    color: #ffffff;
+  }
+  #root .app-shell .committee-tab--active span {
+    color: #b6f2fb;
+  }
+
+  #root
+    .app-shell
+    :is(
+      .committee-create-card,
+      .committee-summary,
+      .committee-card,
+      .committee-readiness,
+      .committee-process,
+      .committee-standard-summary
+    ) {
+    background: linear-gradient(160deg, #102246, #0b1935);
+    border-color: #37527f;
+    color: var(--text);
+    box-shadow: var(--elevation);
+  }
+  #root .app-shell :is(.committee-create-card, .committee-summary) {
+    background:
+      radial-gradient(
+        420px 180px at 100% 0%,
+        rgba(92, 231, 242, 0.12),
+        transparent 70%
+      ),
+      #0e1e40;
+  }
+  #root .app-shell .committee-card {
+    background: #0e1f42;
+  }
+  #root .app-shell .committee-card--selected {
+    border-color: var(--module, var(--sst));
+    box-shadow:
+      0 0 0 1px var(--module, var(--sst)),
+      0 10px 26px rgba(2, 8, 26, 0.5);
+  }
+  #root .app-shell .committee-photo {
+    background:
+      radial-gradient(
+        220px 120px at 50% 0%,
+        rgba(92, 231, 242, 0.22),
+        transparent 70%
+      ),
+      #0a1833;
+    color: #cfe0ff;
+  }
+  #root .app-shell .committee-card-quote {
+    background: #0a1833;
+    border-left-color: var(--module, var(--sst));
+    color: #eaf2ff;
+  }
+  #root .app-shell .committee-create-card p,
+  #root .app-shell .committee-summary-main p,
+  #root .app-shell .committee-card-bio,
+  #root .app-shell .committee-card-head span:not(.badge),
+  #root .app-shell .committee-section-heading p,
+  #root .app-shell .committee-help,
+  #root .app-shell .committee-process__head p,
+  #root .app-shell .committee-process__status small,
+  #root .app-shell .committee-process__next-date > span:last-child,
+  #root .app-shell .committee-process__next p,
+  #root .app-shell .committee-process__metrics span:last-child:not(.stat-label),
+  #root .app-shell .committee-process__card p,
+  #root .app-shell .committee-process__card ul,
+  #root .app-shell .committee-process__empty p,
+  #root .app-shell .committee-process__step-body > span:last-child {
+    color: #bfd0ee;
+  }
+  #root .app-shell .committee-section-heading p {
+    font-size: 13px;
+  }
+  #root .app-shell .committee-section-heading h3,
+  #root .app-shell .committee-create-card h3,
+  #root .app-shell .committee-summary-title h3 {
+    color: #f5f8ff;
+  }
+  #root .app-shell .committee-summary .committee-legal-note {
+    color: #9fb6de;
+  }
+  #root .app-shell .committee-step {
+    background: #102142;
+    border-color: #3d587f;
+    color: #c6d6f2;
+  }
+  #root .app-shell .committee-step span {
+    background: #1d3660;
+  }
+  #root .app-shell .committee-step--done {
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #ecf4ff;
+  }
+  #root .app-shell .committee-step--done span {
+    background: #08483f;
+    color: #a2ffdc;
+  }
+  #root .app-shell .committee-step--current {
+    border-color: var(--module, var(--sst));
+    background: var(--module-soft, var(--sst-soft));
+  }
+  #root .app-shell .committee-vote-bar {
+    background:
+      linear-gradient(120deg, rgba(92, 231, 242, 0.12), #0e1f42 60%);
+    border-color: #37527f;
+  }
+  #root .app-shell .committee-vote-bar strong {
+    color: #f5f8ff;
+  }
+  #root .app-shell .committee-vote-bar p {
+    color: #bfd0ee;
+  }
+  #root .app-shell .committee-votes {
+    color: #c7d8f5;
+  }
+  #root .app-shell :is(.committee-result-list, .committee-member-list) li {
+    background: #0d1c3a;
+    border-color: #354b78;
+  }
+  #root .app-shell .committee-result-list li span,
+  #root .app-shell .committee-member-list li span:not(.badge) {
+    color: #a9bede;
+  }
+  #root .app-shell .committee-acta {
+    border-top-color: #354b78;
+  }
+  #root .app-shell .committee-act-text {
+    background: #07142c;
+    color: #e2ecff;
+    border-color: #354b78;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  #root .app-shell .committee-photo-preview {
+    background: #0a1833;
+    border-color: #486494;
+    color: #aec3e6;
+  }
+  #root .app-shell .committee-evidence-hash {
+    background: #0a1833;
+    border-color: #354b78;
+  }
+  #root .app-shell .committee-evidence-hash code {
+    color: #e9f2ff;
+  }
+  #root .app-shell .committee-evidence-hash p,
+  #root .app-shell .committee-ballot-note {
+    color: #bfd0ee;
+  }
+  #root .app-shell .committee-ballot-note {
+    background: #0a1833;
+    border-color: #3d587f;
+    font-size: 12px;
+  }
+  #root .app-shell .committee-readiness {
+    background: #0e1e40;
+  }
+  #root .app-shell .committee-readiness--warning {
+    border-color: rgba(251, 191, 36, 0.42);
+    background:
+      linear-gradient(120deg, rgba(251, 191, 36, 0.12), #0e1e40 62%);
+  }
+  #root .app-shell .committee-readiness--ok {
+    border-color: rgba(52, 211, 153, 0.36);
+    background:
+      linear-gradient(120deg, rgba(52, 211, 153, 0.12), #0e1e40 62%);
+  }
+  #root .app-shell .committee-readiness h4 {
+    color: #f5f8ff;
+  }
+  #root .app-shell .committee-readiness p {
+    color: #bfd0ee;
+  }
+  #root .app-shell .committee-readiness-list li {
+    background: #0b1935;
+    border-color: #486494;
+    color: #dbe7ff;
+  }
+
+  /* Evaluación de cumplimiento del comité */
+  #root .app-shell .committee-compliance__head h4 {
+    color: #f1f6ff;
+  }
+  #root .app-shell .committee-compliance-meter {
+    background:
+      linear-gradient(
+        155deg,
+        rgba(92, 231, 242, 0.1),
+        rgba(11, 25, 53, 0.96) 55%
+      ),
+      #0d1c3a;
+    border-color: #37527f;
+    color: var(--text);
+    box-shadow:
+      inset 0 1px 0 #ffffff0a,
+      var(--elevation);
+  }
+  #root .app-shell .committee-compliance-meter__head strong {
+    color: #f5f8ff;
+  }
+  #root .app-shell .committee-compliance-meter__head span {
+    color: #a9c6f5;
+    font-size: 12.5px;
+  }
+  #root .app-shell .committee-compliance-bar {
+    background: #1d3359;
+    box-shadow: inset 0 1px 2px #02081780;
+  }
+  #root .app-shell .committee-compliance-bar span {
+    background: linear-gradient(90deg, #5ce7f2, #8e8bff);
+  }
+  #root .app-shell .committee-compliance-facts {
+    color: #b8c9e8;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  #root .app-shell .committee-requirements li {
+    background: #0e1e40;
+    border-color: #354b78;
+  }
+  #root .app-shell .committee-requirements li:hover {
+    border-color: #5575ab;
+  }
+  #root .app-shell .committee-requirements strong {
+    color: #f3f7ff;
+    font-size: 13px;
+  }
+  #root .app-shell .committee-requirements span {
+    color: #bfd0ee;
+    font-size: 12px;
+  }
+  #root .app-shell .committee-requirements small {
+    color: #93a9cf;
+    font-size: 11px;
+  }
+
+  /* Ficha de conformación y ruta de elección */
+  #root .app-shell .committee-process {
+    background:
+      radial-gradient(
+        520px 200px at 0% 0%,
+        rgba(92, 231, 242, 0.08),
+        transparent 65%
+      ),
+      #0e1e40;
+  }
+  #root .app-shell .committee-process__head h3 {
+    color: #f5f8ff;
+  }
+  #root .app-shell .committee-process__next {
+    background: #112448;
+    border-color: #3b5885;
+  }
+  #root .app-shell .committee-process__next--ok {
+    background:
+      linear-gradient(120deg, rgba(52, 211, 153, 0.13), #0f2144 62%);
+    border-color: rgba(52, 211, 153, 0.45);
+  }
+  #root .app-shell .committee-process__next--warning {
+    background:
+      linear-gradient(120deg, rgba(251, 191, 36, 0.13), #0f2144 62%);
+    border-color: rgba(251, 191, 36, 0.45);
+  }
+  #root .app-shell .committee-process__next--danger {
+    background:
+      linear-gradient(120deg, rgba(251, 113, 133, 0.14), #0f2144 62%);
+    border-color: rgba(251, 113, 133, 0.45);
+  }
+  #root .app-shell .committee-process__next--info {
+    background:
+      linear-gradient(120deg, rgba(92, 231, 242, 0.13), #0f2144 62%);
+    border-color: rgba(92, 231, 242, 0.45);
+  }
+  #root .app-shell .committee-process__next-date strong,
+  #root .app-shell .committee-process__next h4,
+  #root .app-shell .committee-process__metrics strong,
+  #root .app-shell .committee-process__card h4,
+  #root .app-shell .committee-process__step-body strong,
+  #root .app-shell .committee-process__empty strong {
+    color: #f1f6ff;
+  }
+  #root .app-shell .committee-process__next-date > span:first-child,
+  #root .app-shell .committee-process__hint {
+    color: #9fb6de !important;
+  }
+  #root .app-shell .committee-process__step:not(:last-child)::before {
+    background: #37527f;
+  }
+  #root .app-shell .committee-process__marker {
+    background: #112448;
+    border-color: #5575ab;
+    color: #c9d8f2;
+  }
+  #root .app-shell .committee-process__step--done .committee-process__marker {
+    background: #0b7a63;
+    border-color: #34d399;
+    color: #ffffff;
+  }
+  #root .app-shell .committee-process__step--current .committee-process__marker {
+    border-color: var(--module, var(--sst));
+    background: var(--module-soft, var(--sst-soft));
+    color: #dffcff;
+  }
+  #root .app-shell .committee-process__step--warning .committee-process__marker {
+    border-color: #fbbf24;
+    background: #3f2f10;
+    color: #ffd88a;
+  }
+  #root .app-shell .committee-process__step--danger .committee-process__marker {
+    border-color: #fb7185;
+    background: #43192a;
+    color: #ffb4c4;
+  }
+  #root .app-shell .committee-process__step-date,
+  #root .app-shell .committee-process__subhead,
+  #root .app-shell .committee-process__card h4 {
+    color: #9fbde8;
+  }
+  #root .app-shell .committee-process__metrics > div,
+  #root .app-shell .committee-process__card,
+  #root .app-shell .committee-process__empty {
+    background: #0c1b38;
+    border-color: #354b78;
+  }
+  #root .app-shell .committee-process__card--note {
+    background: rgba(92, 231, 242, 0.08);
+    border-color: rgba(92, 231, 242, 0.32);
+  }
+  #root .app-shell .committee-process__note {
+    background: rgba(92, 231, 242, 0.09);
+    border-left-color: var(--module, var(--sst));
+    color: #c9d9f2;
+  }
+  #root .app-shell .committee-process__note strong {
+    color: #f5f8ff;
+  }
+  #root
+    .app-shell
+    .committee-standard-summary__parties
+    section {
+    background: #0c1b38;
+    border-color: #354b78;
+    box-shadow: none;
+  }
+  #root
+    .app-shell
+    .committee-standard-summary__parties
+    section:hover {
+    border-color: #5575ab;
+  }
+  #root .app-shell .committee-standard-summary__parties h4 {
+    color: #f1f6ff;
+  }
+  #root .app-shell .committee-standard-summary__table {
+    background: #0b1935;
+    border-color: #354b78;
+  }
+
+  /* Tablas de actividades del comité */
+  #root .app-shell .committee-activity .table-wrap {
+    background: #0b1935;
+    border-color: #354b78;
+  }
+  #root .app-shell .committee-activity .data-table {
+    min-width: 900px;
+  }
+  #root .app-shell .committee-activity .data-table .button {
+    white-space: nowrap;
+  }
+
+  /* Tonos de estado del comité (mismo lenguaje que los demás badges nocturnos) */
+  #root
+    .app-shell
+    :is(
+      .badge--self-compliant,
+      .badge--committee-conformed,
+      .badge--committee-approved
+    ) {
+    background: #08483f;
+    color: #a2ffdc;
+    border-color: #1b806c;
+  }
+  #root
+    .app-shell
+    :is(
+      .badge--self-partial,
+      .badge--committee-nominations,
+      .badge--committee-voting,
+      .badge--pending
+    ) {
+    background: #44310f;
+    color: #ffd88a;
+    border-color: #8a6420;
+  }
+  #root
+    .app-shell
+    :is(
+      .badge--self-pending,
+      .badge--committee-draft,
+      .badge--committee-closed,
+      .badge--committee-nominated,
+      .badge--none
+    ) {
+    background: #1c325a;
+    color: #dbe7ff;
+    border-color: #486494;
+  }
+  #root
+    .app-shell
+    :is(
+      .badge--committee-rejected,
+      .badge--committee-withdrawn,
+      .badge--committee-cancelled,
+      .badge--self-non-compliant
+    ) {
+    background: #43192a;
+    color: #ffb4c4;
+    border-color: #a44363;
+  }
+  #root
+    .app-shell
+    input[type='file']::file-selector-button {
+    margin-right: 10px;
+    padding: 6px 10px;
+    border: 1px solid #4a658f;
+    border-radius: 8px;
+    background: #1c325a;
+    color: #eef5ff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  #root
+    .app-shell
+    input[type='file']::file-selector-button:hover {
+    background: #274273;
+    border-color: #8cb3ff;
+  }
+}
