@@ -449,6 +449,39 @@ test('Comites: reunion, acta, capacitacion e inspeccion en un solo panel', async
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
+test('Comites: COPASST y Convivencia comparten botones en Comit. y elecciones', async ({
+  page,
+}) => {
+  for (const section of ['copasst', 'convivencia']) {
+    await page.goto(`/app/comites?seccion=${section}&vista=comite`, {
+      waitUntil: 'networkidle',
+    });
+    await expect(
+      page.getByRole('tab', { name: /Reuniones y actas/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('tab', { name: /Capacitaci.n/ }),
+    ).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Inspecciones/ })).toBeVisible();
+    await expect(
+      page.locator('.committee-operations-top').getByRole('button', {
+        name: /Registrar reuni.n/,
+      }),
+    ).toBeVisible();
+    const subnav = page.locator('.module-tabs').nth(1);
+    await expect(subnav.getByRole('button')).toHaveCount(2);
+    await expect(
+      subnav.getByRole('button', { name: /Comit. y elecciones/ }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(
+      page.locator('.panel-header').getByRole('button', {
+        name: 'Mostrar u ocultar conformación y elecciones',
+      }),
+    ).toBeVisible();
+    await expect(page.locator('.alert--error')).toHaveCount(0);
+  }
+});
+
 test('Induccion: lista de personas certificadas y su certificado', async ({
   page,
 }) => {

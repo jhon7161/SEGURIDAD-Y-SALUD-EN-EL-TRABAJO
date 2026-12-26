@@ -20,8 +20,16 @@ const CONVIVENCIA_TABS = [
   { id: 'gestion', label: 'Reuniones, actas, casos y canal' },
 ] as const;
 
+const COPASST_TABS = [
+  { id: 'comite', label: 'Comité y elecciones' },
+  {
+    id: 'gestion',
+    label: 'Reuniones, actas, capacitación e inspecciones',
+  },
+] as const;
+
 type MainTab = (typeof MAIN_TABS)[number]['id'];
-type ConvivenciaTab = (typeof CONVIVENCIA_TABS)[number]['id'];
+type SectionTab = (typeof CONVIVENCIA_TABS)[number]['id'];
 
 /**
  * Módulo único de comités y convivencia laboral:
@@ -39,14 +47,16 @@ export function ComitesConvivenciaPage() {
   const section: MainTab = MAIN_TABS.some((item) => item.id === rawSection)
     ? (rawSection as MainTab)
     : 'copasst';
-  const convivenciaView: ConvivenciaTab = CONVIVENCIA_TABS.some(
+  const convivenciaView: SectionTab = CONVIVENCIA_TABS.some(
     (item) => item.id === rawView,
   )
-    ? (rawView as ConvivenciaTab)
+    ? (rawView as SectionTab)
     : 'gestion';
+  const copasstView: SectionTab =
+    rawView === 'comite' || rawView === 'conformacion' ? 'comite' : 'gestion';
   const focusChannel = searchParams.get('canal') === '1';
   const effectiveSection: MainTab = focusChannel ? 'convivencia' : section;
-  const effectiveConvivenciaView: ConvivenciaTab = focusChannel
+  const effectiveConvivenciaView: SectionTab = focusChannel
     ? 'gestion'
     : convivenciaView;
 
@@ -63,7 +73,14 @@ export function ComitesConvivenciaPage() {
     });
   }
 
-  function handleConvivenciaViewChange(id: ConvivenciaTab) {
+  function handleCopasstViewChange(id: SectionTab) {
+    changeParams((next) => {
+      next.delete('canal');
+      next.set('vista', id);
+    });
+  }
+
+  function handleConvivenciaViewChange(id: SectionTab) {
     changeParams((next) => {
       next.delete('canal');
       next.set('vista', id);
@@ -80,7 +97,19 @@ export function ComitesConvivenciaPage() {
       />
 
       {effectiveSection === 'copasst' && (
-        <TenantCommitteesPage fixedType="copasst" />
+        <>
+          <ModuleTabs
+            label="Secciones del COPASST"
+            items={COPASST_TABS}
+            active={copasstView}
+            onChange={handleCopasstViewChange}
+            param="vista"
+          />
+          <TenantCommitteesPage
+            key={`copasst-${copasstView}`}
+            fixedType="copasst"
+          />
+        </>
       )}
 
       {effectiveSection === 'convivencia' && (
@@ -93,10 +122,7 @@ export function ComitesConvivenciaPage() {
             param="vista"
           />
           {effectiveConvivenciaView === 'comite' ? (
-            <TenantCommitteesPage
-              fixedType="convivencia"
-              hideActivityMeetings
-            />
+            <TenantCommitteesPage fixedType="convivencia" />
           ) : (
             <ConvivenciaPage />
           )}

@@ -176,9 +176,10 @@ export function TenantCommitteesPage({
   const [selectedCandidateId, setSelectedCandidateId] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [showConformation, setShowConformation] = useState(
-    () => searchParams.get('vista') === 'conformacion',
-  );
+  const [showConformation, setShowConformation] = useState(() => {
+    const view = searchParams.get('vista');
+    return view === 'conformacion' || view === 'comite';
+  });
 
   const { data, isLoading, isError, error, refetch } = useGetCommitteesQuery({
     year,
