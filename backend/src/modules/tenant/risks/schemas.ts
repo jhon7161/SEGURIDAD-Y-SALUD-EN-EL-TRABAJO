@@ -35,6 +35,14 @@ export const riskAssessmentQuerySchema = z.object({
 });
 
 const riskAssessmentBaseSchema = z.object({
+  catalog_link: z
+    .object({
+      id: z.string().uuid(),
+      proposal: z.string().trim().min(1).max(4000),
+      revision: z.number().int().nonnegative(),
+      expected_notes: z.string().nullable(),
+    })
+    .optional(),
   site_id: z.string().uuid().optional().nullable(),
   area_id: z.string().uuid().optional().nullable(),
   position_id: z.string().uuid().optional().nullable(),
@@ -86,15 +94,22 @@ export const createRiskControlSchema = z.object({
     .optional()
     .nullable(),
   status: z
-    .enum(['pendiente', 'en_ejecucion', 'verificado', 'cerrado'])
+    .enum([
+      'pendiente',
+      'en_ejecucion',
+      'implementado',
+      'verificado',
+      'cerrado',
+    ])
     .optional(),
   evidence_path: z.string().trim().max(600).optional().nullable(),
 });
 
-export const updateRiskControlSchema = createRiskControlSchema.partial().refine(
-  (value) => Object.keys(value).length > 0,
-  { message: 'Envía al menos un campo' },
-);
+export const updateRiskControlSchema = createRiskControlSchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: 'Envía al menos un campo',
+  });
 
 export type CreateRiskAssessmentInput = z.infer<
   typeof createRiskAssessmentSchema

@@ -1,9 +1,11 @@
+import type { OccupationalDraft } from './OccupationPicker';
 import { ControlCell } from './ControlCell';
 import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
 import { sectorReferences } from './sectorLibrary';
 import { useState } from 'react';
 import { useAppSelector } from '../../../app/hooks';
 import {
+  useGetRiskMatrixQuery,
   useGetSgsstCatalogItemsQuery,
   useCreateSgsstCatalogItemMutation,
   useUpdateSgsstCatalogItemMutation,
@@ -18,6 +20,7 @@ import {
 import './masterBoard.css';
 const tabs = ['Peligros', 'Riesgos', 'Amenazas'];
 type Props = {
+  onRisk?: (item: OccupationalDraft) => void;
   table?: boolean;
   changeTable?: (value: boolean) => void;
   mode?: 'plan' | 'matrix' | 'area' | 'threat' | 'control';
@@ -49,7 +52,14 @@ export function MasterPicker(props: Props) {
     </div>
   );
 }
-export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
+export function MasterBoard({
+  onRisk,
+  mode,
+  apply,
+  base,
+  table,
+  changeTable,
+}: Props) {
   const context = useAppSelector((s) => s.auth.context);
   const manage =
     context &&
@@ -74,6 +84,11 @@ export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
   const code = tab === 2 ? 'CAT-020' : 'CAT-004';
   const refs = sectorReferences(sector);
   const query = useGetSgsstCatalogItemsQuery(code);
+  const matrixData = useGetRiskMatrixQuery(
+    {},
+    { skip: !onRisk || !manage || tab === 2 },
+  );
+
   const [create, adding] = useCreateSgsstCatalogItemMutation();
   const [update, editing] = useUpdateSgsstCatalogItemMutation();
   const waiting = query.isFetching || adding.isLoading || editing.isLoading;
@@ -194,6 +209,10 @@ export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
         </button>
       </details>
     );
+    const matched =
+      onRisk && !x.threat && active
+        ? matrixData.currentData?.hazards.find((h) => h.code === hazardCode(x))
+        : undefined;
     const saveActions = (
       <>
         {dirty && (
@@ -222,6 +241,44 @@ export function MasterBoard({ mode, apply, base, table, changeTable }: Props) {
                   ? 'Guardar ajustes'
                   : 'Quitar de mi empresa'}
             </button>
+            {onRisk &&
+              active &&
+              !x.threat &&
+              context?.permissions.includes('sst.manage') && (
+                <button
+                  className="prev-save"
+                  type="button"
+                  disabled={dirty || waiting || !matched || query.isError}
+                  onClick={() => {
+                    if (!matched || !old) return;
+                    onRisk({
+                      hazard_id: matched.id,
+                      task: '',
+                      exposure_route: x.risk,
+                      notes: [
+                        '[' +
+                          x.code +
+                          '] ' +
+                          x.risk +
+                          ' · Propuestas por evaluar',
+                        saved,
+                      ].join('\n'),
+                      catalog_link: {
+                        id: old.id,
+                        proposal: saved.trim(),
+                        revision: 0,
+                        expected_notes: null,
+                      },
+                    });
+                  }}
+                >
+                  {dirty
+                    ? 'Guarda antes de vincular'
+                    : !matched
+                      ? 'Consultando peligro…'
+                      : 'Agregar a GTC 45'}
+                </button>
+              )}
             {dirty && (
               <button
                 type="button"

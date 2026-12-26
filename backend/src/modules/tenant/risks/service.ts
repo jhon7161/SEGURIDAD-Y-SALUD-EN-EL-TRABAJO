@@ -1,3 +1,4 @@
+import { recordProposal } from './catalog-sync.js';
 import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
@@ -42,6 +43,7 @@ interface AssessmentRow {
   status: string;
   notes: string | null;
   control_count: number;
+  catalog_history: { item_id: string; revision: number }[];
 }
 
 async function ctx(client: PoolClient, actor: RiskActor): Promise<void> {
@@ -56,6 +58,8 @@ const assessmentSelect = `
          r.probability, r.consequence, r.risk_score, r.risk_level::text,
          r.existing_controls, r.evaluation_date::text,
          r.review_date::text, r.status, r.notes,
+         COALESCE((SELECT jsonb_agg(jsonb_build_object('revision',v.revision,'item_id',v.item_id,'code',v.item_code,'proposal',v.proposal,'before',v.previous_notes,'after',v.accepted_notes,'at',v.recorded_at,'author',v.author_id) ORDER BY v.revision DESC)
+          FROM sst.risk_catalog_revisions v WHERE v.tenant_id=r.tenant_id AND v.assessment_id=r.id),'[]'::jsonb) AS catalog_history,
          (SELECT count(*)::int FROM sst.risk_controls c
             WHERE c.risk_assessment_id = r.id) AS control_count
     FROM sst.risk_assessments r
@@ -95,7 +99,11 @@ async function assertHazard(
     [hazardId],
   );
   if (result.rowCount === 0) {
-    throw new AppError('bad_request', 'El peligro no existe o está inactivo', 400);
+    throw new AppError(
+      'bad_request',
+      'El peligro no existe o está inactivo',
+      400,
+    );
   }
 }
 
@@ -113,7 +121,11 @@ async function assertScope(
       [areaId, tenantId],
     );
     if (area.rowCount === 0) {
-      throw new AppError('bad_request', 'El área no pertenece a la empresa', 400);
+      throw new AppError(
+        'bad_request',
+        'El área no pertenece a la empresa',
+        400,
+      );
     }
   }
   if (positionId) {
@@ -123,7 +135,11 @@ async function assertScope(
       [positionId, tenantId],
     );
     if (position.rowCount === 0) {
-      throw new AppError('bad_request', 'El cargo no pertenece a la empresa', 400);
+      throw new AppError(
+        'bad_request',
+        'El cargo no pertenece a la empresa',
+        400,
+      );
     }
   }
   if (siteId) {
@@ -133,7 +149,11 @@ async function assertScope(
       [siteId, tenantId],
     );
     if (site.rowCount === 0) {
-      throw new AppError('bad_request', 'La sede no pertenece a la empresa', 400);
+      throw new AppError(
+        'bad_request',
+        'La sede no pertenece a la empresa',
+        400,
+      );
     }
   }
 }
@@ -229,17 +249,16 @@ export async function listRiskMatrix(
         }),
       );
       const summaryByFactor = Object.values(
-        assessments.rows.reduce<Record<string, { factor: string; count: number }>>(
-          (accumulator, assessment) => {
-            accumulator[assessment.factor] ??= {
-              factor: assessment.factor,
-              count: 0,
-            };
-            accumulator[assessment.factor]!.count += 1;
-            return accumulator;
-          },
-          {},
-        ),
+        assessments.rows.reduce<
+          Record<string, { factor: string; count: number }>
+        >((accumulator, assessment) => {
+          accumulator[assessment.factor] ??= {
+            factor: assessment.factor,
+            count: 0,
+          };
+          accumulator[assessment.factor]!.count += 1;
+          return accumulator;
+        }, {}),
       );
 
       return {
@@ -306,6 +325,16 @@ export async function createRiskAssessment(
         ],
       );
 
+      if (input.catalog_link)
+        await recordProposal(
+          client,
+          actor,
+          result.rows[0]!.id,
+          input.hazard_id,
+          input.catalog_link,
+          null,
+          input.notes ?? null,
+        );
       await syncStandard412(client, actor.tenantId, actor.userId);
       return getAssessment(client, actor.tenantId, result.rows[0]!.id);
     });
@@ -323,9 +352,36 @@ export async function updateRiskAssessment(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      await client.query(
+        'SELECT id FROM sst.risk_assessments WHERE tenant_id=$1 AND id=$2 FOR UPDATE',
+        [actor.tenantId, id],
+      );
       const existing = await getAssessment(client, actor.tenantId, id);
-      const merged = { ...existing, ...input };
+      // La aceptación solo puede actualizar la propuesta. No reutilizar valores
+      // de exposición de una pestaña antigua ni aplicar defaults del esquema.
+      const merged = input.catalog_link
+        ? { ...existing, notes: input.notes ?? existing.notes }
+        : { ...existing, ...input };
 
+      if (
+        existing.catalog_history.length &&
+        merged.hazard_id !== existing.hazard_id
+      )
+        throw new AppError(
+          'conflict',
+          'Crea una nueva valoración para cambiar el peligro vinculado.',
+          409,
+        );
+      if (input.catalog_link)
+        await recordProposal(
+          client,
+          actor,
+          id,
+          merged.hazard_id,
+          input.catalog_link,
+          existing.notes,
+          merged.notes,
+        );
       await assertHazard(client, merged.hazard_id);
       await assertScope(
         client,
@@ -426,10 +482,7 @@ export async function listRiskControls(
   }
 }
 
-export async function listAllRiskControls(
-  pool: Pool,
-  actor: RiskActor,
-) {
+export async function listAllRiskControls(pool: Pool, actor: RiskActor) {
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);

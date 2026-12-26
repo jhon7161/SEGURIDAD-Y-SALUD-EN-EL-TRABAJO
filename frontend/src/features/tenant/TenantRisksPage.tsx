@@ -2,6 +2,13 @@ import {
   OccupationPicker,
   type OccupationalDraft,
 } from './sst/OccupationPicker';
+import { CatalogReview } from './sst/CatalogReview';
+import {
+  sourceOf,
+  isPending,
+  type CatalogLink,
+  type LinkedAssessment,
+} from './sst/catalogLink';
 import { MasterPicker } from './sst/MasterBoard';
 import { hazardCode as sourceCode } from './sst/masterData';
 import { CatalogPicker } from './sst/PreventionCatalog';
@@ -27,6 +34,7 @@ import {
   useGetAreasQuery,
   useGetPositionsQuery,
   useGetRiskControlsQuery,
+  useGetSgsstCatalogItemsQuery,
   useGetRiskMatrixQuery,
   useGetTenantSitesQuery,
   useUpdateRiskAssessmentMutation,
@@ -68,6 +76,7 @@ const CONTROL_LABELS: Record<GtcControlType, string> = {
 const CONTROL_STATUS_LABELS: Record<string, string> = {
   pendiente: 'Pendiente',
   en_ejecucion: 'En ejecución',
+  implementado: 'Implementado · por verificar',
   verificado: 'Verificado',
   cerrado: 'Cerrado',
 };
@@ -132,6 +141,18 @@ export function TenantRisksPage({
     (context?.permissions.includes('sst.manage') ?? false) &&
     !context?.read_only;
 
+  const catalog = useGetSgsstCatalogItemsQuery('CAT-004', {
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+    pollingInterval: 90000,
+  });
+  const items = (catalog.currentData?.items ?? []).filter(
+    (i) => i.tenant_id === context?.tenant_id,
+  );
+  const sources = new Map(
+    items.flatMap((i) => [[i.id, i] as const, [i.item_code, i] as const]),
+  );
+  const [activity, setActivity] = useState('');
   const [filters, setFilters] = useState({
     search: '',
     factor: '',
@@ -179,9 +200,11 @@ export function TenantRisksPage({
   const [picker, setPicker] = useState(false);
   const [pending, confirmChange] = useState<OccupationalDraft>();
   function applyOccupation(item: OccupationalDraft) {
+    setActivity('');
     setForm((f) => ({
       ...f,
       ...item,
+      catalog_link: item.catalog_link,
       probability: 0,
       consequence: 0,
       workers_exposed: 0,
@@ -192,7 +215,9 @@ export function TenantRisksPage({
     setPicker(false);
     setFormError(null);
   }
-  const [form, setForm] = useState<SstRiskAssessmentInput>(() =>
+  const [form, setForm] = useState<
+    SstRiskAssessmentInput & { catalog_link?: CatalogLink }
+  >(() =>
     initialDraft && canManage
       ? {
           ...emptyForm(),
@@ -243,6 +268,7 @@ export function TenantRisksPage({
   );
 
   function openCreate() {
+    setActivity('');
     setPicker(false);
     confirmChange(undefined);
     setNeedle('');
@@ -258,6 +284,7 @@ export function TenantRisksPage({
   }
 
   function openEdit(assessment: SstRiskAssessment) {
+    setActivity('');
     setPicker(false);
     confirmChange(undefined);
     setNeedle('');
@@ -305,7 +332,22 @@ export function TenantRisksPage({
       );
       return;
     }
-    if ((form.notes?.length ?? 0) > 4000) {
+    if (
+      form.catalog_link &&
+      (!form.site_id || !form.area_id || !form.position_id || !activity.trim())
+    ) {
+      setFormError(
+        'Completa sede, área, cargo y actividad para vincular la ficha.',
+      );
+      return;
+    }
+    const finalNotes = [
+      form.notes?.trim(),
+      activity.trim() ? 'Actividad: ' + activity.trim() : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    if (finalNotes.length > 4000) {
       setFormError('Las notas no pueden superar 4000 caracteres.');
       return;
     }
@@ -322,7 +364,7 @@ export function TenantRisksPage({
       exposure_route: form.exposure_route?.trim() || null,
       existing_controls: form.existing_controls?.trim() || null,
       review_date: form.review_date || null,
-      notes: form.notes?.trim() || null,
+      notes: finalNotes || null,
       workers_exposed: Number(form.workers_exposed) || 1,
       probability: Number(form.probability),
       consequence: Number(form.consequence),
@@ -773,6 +815,15 @@ export function TenantRisksPage({
                     </span>
                   </td>
                   <td data-label="Controles">
+                    {isPending(assessment, sourceOf(assessment, sources)) && (
+                      <button
+                        className="button button--ghost button--small"
+                        type="button"
+                        onClick={() => setDetail(assessment)}
+                      >
+                        Revisar propuesta
+                      </button>
+                    )}
                     <span className="table-secondary">
                       {controlsSummary(assessment)}
                     </span>
@@ -904,6 +955,21 @@ export function TenantRisksPage({
               </p>
             </div>
           )}
+          {form.catalog_link && (
+            <label className="field">
+              <span>Actividad * · Ficha vinculada a la empresa</span>
+              <input
+                className="input"
+                maxLength={250}
+                value={activity}
+                onChange={(e) => setActivity(e.target.value)}
+              />
+              <small>
+                Confirma sede, área, cargo y tarea. La valoración se guardará al
+                pulsar Guardar evaluación.
+              </small>
+            </label>
+          )}
           <MasterPicker
             mode="matrix"
             apply={(item) => {
@@ -925,7 +991,25 @@ export function TenantRisksPage({
               if (notes.length > 4000)
                 return 'No hay espacio en Notas. Reduce el texto antes de cargar.';
               setNeedle('');
-              setForm((f) => ({ ...f, hazard_id: h.id, notes }));
+              const linked = sources.get('PREV-' + item.code);
+              setForm((f) => ({
+                ...f,
+                hazard_id: h.id,
+                notes,
+                exposure_route: f.exposure_route || item.risk,
+                catalog_link:
+                  f.catalog_link ??
+                  (!editingId &&
+                  linked?.is_active &&
+                  linked.metadata.steps === item.steps
+                    ? {
+                        id: linked.id,
+                        proposal: item.steps,
+                        expected_notes: null,
+                        revision: 0,
+                      }
+                    : undefined),
+              }));
               return 'Peligro seleccionado. Edita las propuestas en Notas y completa la valoración.';
             }}
           />
@@ -933,6 +1017,12 @@ export function TenantRisksPage({
             matrix
             site={form.site_id}
             onUse={(text, hazard, risk) => {
+              if (hazard && form.catalog_link && hazard !== form.hazard_id) {
+                setFormError(
+                  'Usa otra valoración para cambiar el peligro vinculado.',
+                );
+                return;
+              }
               if (hazard) setNeedle('');
               setForm((f) =>
                 hazard
@@ -968,6 +1058,13 @@ export function TenantRisksPage({
               <span>Peligro GTC 45 *</span>
               <select
                 className="input"
+                disabled={
+                  !!form.catalog_link ||
+                  !!(
+                    assessments.find((r) => r.id === editingId) as
+                      LinkedAssessment | undefined
+                  )?.catalog_history?.length
+                }
                 value={form.hazard_id}
                 onChange={(event) =>
                   setForm((prev) => ({
@@ -1315,6 +1412,17 @@ export function TenantRisksPage({
                 <dd>{detail.review_date ?? 'Sin programar'}</dd>
               </div>
             </div>
+            <CatalogReview
+              key={
+                detail.id +
+                String(sourceOf(detail, sources)?.id) +
+                JSON.stringify(sourceOf(detail, sources)?.metadata)
+              }
+              row={detail}
+              item={sourceOf(detail, sources)}
+              manage={canManage && !catalog.isError}
+              onSaved={setDetail}
+            />
             {detail.notes && (
               <div className="form-section">
                 <h3>Notas y propuestas</h3>
@@ -1500,39 +1608,41 @@ function ControlForm({
 
   return (
     <div className="risk-control-form" data-assessment={assessmentId}>
-      {notes?.startsWith('[CUOC ') && (
-        <div>
-          <strong>Propuestas de la ocupación</strong>
-          {CONTROL_ORDER.map((type) => {
-            const prefix =
-              (type === 'administrativo'
-                ? 'Administrativos'
-                : CONTROL_LABELS[type]) + ': ';
-            const proposal = notes
-              .split('\n')
-              .find((v) => v.startsWith(prefix))
-              ?.slice(prefix.length)
-              .trim();
-            if (!proposal || proposal.startsWith('No aplica')) return null;
-            return (
-              <p key={type}>
-                <button
-                  className="button button--ghost button--small"
-                  type="button"
-                  disabled={!!description.trim()}
-                  onClick={() => {
-                    setControlType(type);
-                    setDescription(proposal);
-                  }}
-                >
-                  Usar {CONTROL_LABELS[type]}
-                </button>{' '}
-                {proposal}
-              </p>
-            );
-          })}
-        </div>
-      )}
+      {notes &&
+        (notes.includes('Propuestas por evaluar') ||
+          notes.startsWith('[CUOC ')) && (
+          <div>
+            <strong>Medidas propuestas · revisar antes de implementar</strong>
+            {CONTROL_ORDER.map((type) => {
+              const prefix =
+                (type === 'administrativo' && notes.includes('Administrativos:')
+                  ? 'Administrativos'
+                  : CONTROL_LABELS[type]) + ': ';
+              const proposal = notes
+                .split('\n')
+                .find((v) => v.startsWith(prefix))
+                ?.slice(prefix.length)
+                .trim();
+              if (!proposal || proposal.startsWith('No aplica')) return null;
+              return (
+                <p key={type}>
+                  <button
+                    className="button button--ghost button--small"
+                    type="button"
+                    disabled={!!description.trim()}
+                    onClick={() => {
+                      setControlType(type);
+                      setDescription(proposal);
+                    }}
+                  >
+                    Usar {CONTROL_LABELS[type]}
+                  </button>{' '}
+                  {proposal}
+                </p>
+              );
+            })}
+          </div>
+        )}
       {idea && (
         <MasterPicker
           mode="control"

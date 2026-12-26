@@ -73,7 +73,11 @@ export function RiesgosPage() {
               onPick={(item) => handleTabChange('gtc45', item)}
             />
           </details>
-          <MasterBoard table={showTable} changeTable={setTable} />
+          <MasterBoard
+            onRisk={(item) => handleTabChange('gtc45', item)}
+            table={showTable}
+            changeTable={setTable}
+          />
           <details>
             <summary>
               Consultar valoraciones, amenazas y eventos registrados en mi

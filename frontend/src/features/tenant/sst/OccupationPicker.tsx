@@ -1,3 +1,4 @@
+import { proposalOf, type CatalogLink } from './catalogLink';
 import { ControlCell } from './ControlCell';
 import { useState } from 'react';
 import { useAppSelector } from '../../../app/hooks';
@@ -23,7 +24,7 @@ const normalize = (s: string) =>
 export type OccupationalDraft = Pick<
   SstRiskAssessmentInput,
   'task' | 'hazard_id' | 'notes' | 'exposure_route'
->;
+> & { catalog_link?: CatalogLink };
 export function OccupationPicker({
   onPick,
   embedded = false,
@@ -73,6 +74,7 @@ export function OccupationPicker({
       is_active: active,
       metadata: {
         ...old?.metadata,
+        base: exposures.find((x) => code.endsWith('-' + x.id))?.base,
         version: 1,
         controls: values.map((v) => v.trim()),
       },
@@ -225,6 +227,16 @@ export function OccupationPicker({
                       ),
                     ].join('\n');
                     onPick({
+                      ...(active && !dirty && previous && proposalOf(previous)
+                        ? {
+                            catalog_link: {
+                              id: previous.id,
+                              proposal: proposalOf(previous),
+                              revision: 0,
+                              expected_notes: null,
+                            },
+                          }
+                        : {}),
                       hazard_id: hazard.id,
                       task: x.task,
                       exposure_route: x.event,
@@ -294,7 +306,11 @@ export function OccupationPicker({
                               marginTop: 10,
                             }}
                             disabled={
-                              !hazard || busy || invalid || catalog.isError
+                              !hazard ||
+                              busy ||
+                              invalid ||
+                              catalog.isError ||
+                              (active && dirty)
                             }
                             onClick={load}
                           >
