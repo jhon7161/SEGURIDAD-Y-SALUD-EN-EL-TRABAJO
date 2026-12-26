@@ -1,0 +1,960 @@
+@import './safety-art.css';
+@media screen {
+  :root,
+  body .app-shell,
+  body .auth-shell {
+    color-scheme: dark;
+    --bg: #040d23;
+    --bg-soft: #091633;
+    --surface: #0d1b3b;
+    --surface-2: #112448;
+    --line: #344b77;
+    --line-strong: #5575ab;
+    --text: #f5f7ff;
+    --muted: #bfceeb;
+    --muted-2: #adbee0;
+    --night: #ecf4ff;
+    --brand: #9654ec;
+    --brand-strong: #ccadff;
+    --brand-blue: #75ccff;
+    --brand-soft: #302357;
+    --sst: #5ce7f2;
+    --sst-soft: #103653;
+    --th: #83c6ff;
+    --th-soft: #11345c;
+    --nm: #d5b2ff;
+    --nm-soft: #35245f;
+    --jr: #ffca77;
+    --jr-soft: #422c20;
+    --shared: #abcaff;
+    --shared-soft: #1b3155;
+    --platform: #71e6ff;
+    --platform-soft: #12334c;
+    --elevation: 0 8px 24px #01061740;
+    --rainbow: linear-gradient(
+      90deg,
+      #ff267d,
+      #ff792b,
+      #ffe351,
+      #35f391,
+      #07d7ff,
+      #5164ff,
+      #d750ff
+    );
+  }
+  html body,
+  body .app-shell,
+  body .auth-shell,
+  body .auth-panel {
+    background:
+      radial-gradient(ellipse at top left, #101d45, transparent 60%), #030c21;
+    color: var(--text);
+  }
+  body .app-shell .app-header,
+  body .app-shell .workspace-sidebar,
+  body .app-shell .workspace-company,
+  body .app-shell .workspace-nav-tools,
+  body .app-shell .workspace-mobile-bar {
+    background: #081531 !important;
+    color: #fff;
+    border-color: var(--line);
+  }
+  body .app-shell .workspace {
+    background: transparent;
+  }
+  body .app-shell .workspace-main {
+    min-width: 0;
+  }
+  body .app-shell .app-header .brand-mark,
+  body .auth-shell .brand-mark {
+    background: linear-gradient(
+      135deg,
+      #00d6ff,
+      #7b37da 46%,
+      #ff3582 72%,
+      #ffb24b
+    );
+    color: white;
+  }
+  body
+    .app-shell
+    .app-header
+    :is(
+      .brand-word,
+      .header-surface,
+      .header-email,
+      .account-menu-toggle,
+      .header-link,
+      .brand-tagline
+    ),
+  body .auth-shell .brand-word {
+    color: #f6f7ff;
+  }
+  body .app-shell--enterprise .brand-word::after {
+    content: ' SST';
+    color: #35ddff;
+  }
+  body .app-shell .safety-nav {
+    display: flex;
+    position: relative;
+    align-items: stretch;
+    gap: 3px;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #475989 #08132d;
+    background:
+      linear-gradient(#08142e, #08142e) padding-box,
+      var(--rainbow) border-box;
+    border-bottom: 4px solid transparent;
+    padding: 5px clamp(6px, 1vw, 18px);
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  body .app-shell .safety-nav a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 0 auto;
+    gap: 4px;
+    flex-direction: column;
+    font-size: clamp(11px, 0.91vw, 15px);
+    font-weight: 600;
+    line-height: 1.3;
+    color: #f4f6ff;
+    padding: 6px 8px;
+    border-radius: 9px;
+    text-decoration: none;
+  }
+  body .app-shell .safety-nav a:hover,
+  body .app-shell .workspace-sidebar .workspace-link:hover {
+    background: #1c315b;
+  }
+  body .app-shell .safety-nav a[aria-current],
+  body .app-shell .workspace-sidebar .workspace-link[aria-current],
+  body .app-shell .module-tab.module-tab--active,
+  body
+    .app-shell
+    :is(.measure-groups, .record-views__tools, .metric-months)
+    button[aria-pressed='true'],
+  body .app-shell .eco-step[aria-current],
+  body .app-shell .eco-month--active,
+  body .app-shell .button--primary,
+  body .auth-card .button--primary {
+    background: linear-gradient(
+      120deg,
+      #422071,
+      #7922c6 72%,
+      #49319a
+    ) !important;
+    border-color: #b865fc !important;
+    box-shadow:
+      inset 0 0 0 1px #bc76ff,
+      inset 0 0 15px #d673ff40;
+    color: #fff !important;
+  }
+  body
+    .app-shell
+    .workspace-sidebar
+    :is(
+      .workspace-link,
+      .workspace-company__copy strong,
+      .workspace-group-toggle,
+      .workspace-nav-toggle-all,
+      .workspace-sidebar-hide,
+      .workspace-nav-tools-label,
+      .workspace-slug,
+      .workspace-group-label,
+      .workspace-group-chevron
+    ) {
+    color: #dbe7ff;
+  }
+  body .app-shell .workspace-group:nth-child(4n + 1) svg {
+    color: #4ce2f4;
+  }
+  body .app-shell .workspace-group:nth-child(4n + 2) svg {
+    color: #ff71ad;
+  }
+  body .app-shell .workspace-group:nth-child(4n + 3) svg {
+    color: #ffcc66;
+  }
+  body .app-shell .workspace-group:nth-child(4n) svg {
+    color: #af93ff;
+  }
+  body .app-shell .workspace-context,
+  body .app-shell .workspace-meta,
+  body .app-shell .workspace-nav-search,
+  body .app-shell .workspace-nav,
+  body .app-shell .workspace-group,
+  body .app-shell .workspace-group-items,
+  body .app-shell .module-tabs-shell {
+    background: transparent;
+    color: var(--muted);
+  }
+  body
+    .app-shell
+    :is(
+      .workspace-context a,
+      .workspace-context span,
+      .workspace-back,
+      .path-year,
+      .workspace-context strong
+    ) {
+    color: #cadaff;
+  }
+  body
+    .app-shell
+    :is(
+      .workspace-back,
+      .path-home,
+      .workspace-sidebar-hide,
+      .workspace-nav-toggle-all,
+      .workspace-sidebar-show,
+      .path-year
+    ) {
+    background: #16284b;
+    border-color: var(--line);
+  }
+  body
+    :is(.app-shell, .auth-shell, .modal, .full-screen-view)
+    :is(
+      .panel,
+      .stat-card,
+      .account-menu-list,
+      .module-tabs,
+      .eco-edit-item,
+      .eco-phase-card,
+      .eco-review-card,
+      .eco-flow-card,
+      .training-card,
+      .standard-audit-card,
+      .pon-card,
+      .inspection-area-card,
+      .communication-channel-card,
+      .standard-risk-card,
+      .dashboard-shortcut,
+      .flex-matrix,
+      .risk-matrix-live,
+      .grid-controls,
+      .measure-cards article,
+      .card,
+      .auth-card,
+      .modal-content,
+      .modal-body,
+      .modal-header,
+      .modal-footer,
+      .full-screen-view__header,
+      .full-screen-view__body,
+      .table-wrap,
+      .workspace-meta,
+      .metric-history,
+      .metric-links
+    ),
+  body :is(.modal, .full-screen-view, .auth-card) {
+    background: #0d1b3b !important;
+    color: var(--text);
+    border-color: var(--line) !important;
+    box-shadow: var(--elevation);
+  }
+  body
+    :is(.app-shell, .auth-shell, .modal, .full-screen-view)
+    :is(
+      .panel,
+      .auth-card,
+      .metric-history,
+      .metric-links,
+      .stat-card,
+      .measure-cards article,
+      .eco-edit-item,
+      .workspace-main,
+      .workspace-sidebar
+    )
+    :is(
+      h1,
+      h2,
+      h3,
+      h4,
+      .stat-value,
+      .panel-title,
+      .field > span,
+      .label,
+      .stat-label,
+      .measure-tools h2,
+      .module-tab strong
+    ) {
+    color: var(--text);
+  }
+  body
+    :is(.app-shell, .auth-shell, .modal, .full-screen-view)
+    :is(
+      .table-secondary,
+      .eyebrow,
+      .auth-subtitle,
+      .panel-header p,
+      .measure-cards small,
+      .measure-cards p,
+      .measure-year p,
+      .workspace-context,
+      .field-hint,
+      .stat-note,
+      .stat-hint,
+      .module-tab small,
+      .module-tab__copy span,
+      .eco-plan-summary,
+      .eco-step__copy,
+      .account-item-email,
+      .account-item-meta,
+      .account-menu-title
+    ) {
+    color: var(--muted);
+  }
+  body
+    :is(.app-shell, .auth-shell, .modal, .full-screen-view)
+    :is(
+      .input,
+      select,
+      textarea,
+      .input-action,
+      .account-menu-button,
+      .account-item,
+      .module-tab,
+      .eco-step,
+      .eco-month,
+      .button--ghost,
+      .measure-groups button,
+      .record-views__tools button,
+      .module-chip,
+      .tab-row button,
+      .view-switch button,
+      .grid-controls button,
+      .matrix-expand,
+      .metric-months button
+    ) {
+    background: #122449;
+    color: #eef4ff;
+    border-color: #486494;
+  }
+  body
+    :is(.app-shell, .auth-shell, .modal, .full-screen-view)
+    :is(.input, textarea)::placeholder {
+    color: #a2b5d6;
+  }
+  body
+    .app-shell
+    :is(
+      .record-views__tools [role='group'],
+      .tab-row,
+      .view-switch,
+      .eco-plan-summary,
+      .eco-months,
+      .eco-stepper,
+      .dashboard-views,
+      .eco-kpi-grid,
+      .eco-progress
+    ) {
+    background: #081534;
+    border-color: var(--line);
+  }
+  body
+    .app-shell
+    :is(
+      .button--ghost,
+      .module-tab,
+      .workspace-back,
+      .measure-groups button,
+      .record-views__tools button,
+      .account-item,
+      .account-menu-button,
+      .eco-month,
+      .metric-months button
+    ):hover {
+    background: #243d69;
+    border-color: #8cb3ff;
+    color: white;
+  }
+  body
+    .app-shell
+    :is(.panel, .stat-card, .measure-cards)
+    :is(summary, a:not([class]), .link-button),
+  body .auth-card .link-button {
+    color: #70e2ff;
+  }
+  body
+    .app-shell
+    :is(
+      .stat-card,
+      .measure-cards article,
+      .eco-phase-card,
+      .eco-edit-item,
+      .metric-links a
+    ):nth-child(6n + 1) {
+    --accent: #ff68ab;
+  }
+  body
+    .app-shell
+    :is(
+      .stat-card,
+      .measure-cards article,
+      .eco-phase-card,
+      .eco-edit-item,
+      .metric-links a
+    ):nth-child(6n + 2) {
+    --accent: #ffbc42;
+  }
+  body
+    .app-shell
+    :is(
+      .stat-card,
+      .measure-cards article,
+      .eco-phase-card,
+      .eco-edit-item,
+      .metric-links a
+    ):nth-child(6n + 3) {
+    --accent: #31e3cd;
+  }
+  body
+    .app-shell
+    :is(
+      .stat-card,
+      .measure-cards article,
+      .eco-phase-card,
+      .eco-edit-item
+    ):nth-child(6n + 4) {
+    --accent: #49cbff;
+  }
+  body
+    .app-shell
+    :is(
+      .stat-card,
+      .measure-cards article,
+      .eco-phase-card,
+      .eco-edit-item
+    ):nth-child(6n + 5) {
+    --accent: #ca86ff;
+  }
+  body
+    .app-shell
+    :is(
+      .stat-card,
+      .measure-cards article,
+      .eco-phase-card,
+      .eco-edit-item
+    ):nth-child(6n) {
+    --accent: #60e69e;
+  }
+  body
+    .app-shell
+    :is(
+      .stat-card,
+      .measure-cards article,
+      .eco-phase-card,
+      .eco-edit-item
+    ):nth-child(n) {
+    background: linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--accent) 13%, #080f28),
+      #091531
+    ) !important;
+    border: 1px solid color-mix(in srgb, var(--accent) 73%, #152448) !important;
+    border-radius: 15px;
+    --tone: var(--accent);
+    --tint: #172747;
+  }
+  body .app-shell .measure-cards article {
+    position: relative;
+    align-self: stretch;
+  }
+  body .app-shell .measure-cards article[data-indicator] > :not(details) {
+    margin-right: 29%;
+  }
+  body .app-shell .measure-cards article[data-indicator]::before {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    width: 29%;
+    max-width: 122px;
+    aspect-ratio: 1;
+    right: 3%;
+    top: 18px;
+    background-image: var(--safety-art);
+    background-size: 300% 200%;
+  }
+  [data-indicator='3.3.2']::before {
+    background-position: 50% 0;
+  }
+  [data-indicator='3.3.3']::before {
+    background-position: 100% 0;
+  }
+  [data-indicator='3.3.4']::before {
+    background-position: 0 100%;
+  }
+  [data-indicator='3.3.5']::before {
+    background-position: 50% 100%;
+  }
+  [data-indicator='3.3.6']::before {
+    background-position: 100% 100%;
+  }
+  body .app-shell .measure-cards article > strong {
+    color: white;
+    font-size: clamp(20px, 2vw, 32px);
+  }
+  body .app-shell .measure-cards article summary {
+    color: var(--accent);
+  }
+  body .app-shell .measure-cards article details {
+    align-self: end;
+  }
+  body .app-shell .measure-cards {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  }
+  .metric-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr);
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .metric-history,
+  .metric-links {
+    padding: 16px;
+    border-radius: 16px;
+    border: 1px solid;
+    min-width: 0;
+  }
+  .metric-overview h3 {
+    margin: 0 0 12px;
+  }
+  .metric-history svg {
+    width: 100%;
+    height: 130px;
+    color: #26eaff;
+  }
+  .metric-months {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 1px;
+  }
+  .metric-months button {
+    border: 0;
+    padding: 5px 0;
+    font-size: 12px;
+    text-transform: capitalize;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  .metric-months span {
+    display: block;
+    font-size: 10px;
+  }
+  .metric-links a {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    align-items: center;
+    margin: 8px 0;
+    padding: 12px;
+    background: #16284c;
+    border-radius: 8px;
+    border-left: 4px solid var(--accent);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  body .app-shell .metric-links a:not([class]) {
+    color: #fff;
+  }
+  .metric-links a:hover {
+    background: #284171;
+  }
+  body
+    .app-shell
+    :is(
+      .measure-scroll,
+      .record-views__scroll,
+      .flex-matrix__scroll,
+      .table-wrap,
+      .data-table
+    ) {
+    border-color: #354b78;
+    background: #0b1935;
+    color: #eef4ff;
+  }
+  body
+    .app-shell
+    :is(
+      .measure-scroll,
+      .record-views__scroll,
+      .flex-matrix,
+      .data-table,
+      .risk-matrix-live
+    )
+    table,
+  body .app-shell table.data-table {
+    background: #0d1b3b;
+  }
+  body
+    .app-shell
+    :is(
+      .measure-scroll,
+      .record-views__scroll,
+      .flex-matrix,
+      .data-table,
+      .risk-matrix-live
+    )
+    :is(th, td):not([style]) {
+    background-color: #0f2042;
+    color: #e4edff;
+    border-color: #2d436a;
+  }
+  body
+    .app-shell
+    :is(
+      .measure-scroll,
+      .record-views__scroll,
+      .flex-matrix,
+      .data-table,
+      .risk-matrix-live
+    )
+    thead
+    tr
+    th:not([style]),
+  body .app-shell .measure-scroll tfoot tr :is(td, th) {
+    background: #213961;
+    color: white;
+  }
+  body
+    .app-shell
+    :is(.measure-scroll, .record-views__scroll, .flex-matrix, .data-table)
+    tbody
+    tr:is(:hover, :focus-within)
+    td:not([style]) {
+    background: #1c335e;
+    color: white;
+  }
+  @media (max-width: 1050px) {
+    .metric-overview {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 740px) {
+    .metric-history {
+      overflow: auto;
+    }
+    .metric-history :is(svg, .metric-months) {
+      min-width: 560px;
+    }
+    body .app-shell .safety-nav a {
+      font-size: 11px;
+      padding: 4px 9px;
+    }
+    body .app-shell .safety-nav svg {
+      width: 19px;
+      height: 19px;
+    }
+  }
+}
+@media print {
+  .safety-nav {
+    display: none;
+  }
+}
+@media screen {
+  #root
+    :is(.app-shell, .auth-shell)
+    :is(
+      .input,
+      .input:focus,
+      .input-action,
+      .button--ghost,
+      .account-menu-toggle,
+      .account-menu-list,
+      .account-menu-button,
+      .header-surface,
+      .sst-assistant-launcher,
+      .company-jumps a,
+      .cycle-index button,
+      .dashboard-views button,
+      .workspace-mobile-bar button,
+      .flex-matrix__icon,
+      .flex-matrix__add-row,
+      .record-views__tools button:not([aria-pressed='true']),
+      .sst-pinned-standards__list a,
+      .eco-month:not(.eco-month--active),
+      .eco-step:not([aria-current]),
+      .module-tab:not(.module-tab--active)
+    ) {
+    background: #14294e !important;
+    color: #eef5ff !important;
+    border-color: #4a658f !important;
+  }
+  #root
+    :is(.app-shell, .auth-shell)
+    :is(
+      .input:focus,
+      .button--ghost:hover,
+      .input-action:hover,
+      .account-menu-toggle:hover,
+      .company-jumps a:hover,
+      .cycle-index button:hover,
+      .dashboard-views button[aria-pressed='true'],
+      .eco-month:hover,
+      .module-tab:hover
+    ) {
+    background: #253969 !important;
+    box-shadow: inset 0 0 0 1px #a392ff !important;
+  }
+  #root
+    .app-shell
+    :is(
+      .account-menu-caret,
+      .avatar-initial,
+      .table-primary,
+      .sst-pinned-standards__empty,
+      .cycle-index button,
+      .company-jumps a span,
+      .risk-heading p,
+      .flex-matrix__toolbar-info,
+      .home-campaign p,
+      .dashboard-message p,
+      .form-section .label,
+      .eco-step__copy strong,
+      .header-email,
+      .eco-edit-item__head strong,
+      .eco-inline-field span,
+      .record-views__tools strong
+    ) {
+    color: #dae6ff !important;
+  }
+  #root
+    .app-shell
+    :is(.avatar, .workspace-company__avatar, .sst-assistant-launcher__icon) {
+    background: #56259c !important;
+    color: #fff !important;
+  }
+  #root
+    .app-shell
+    :is(
+      .home-campaign,
+      .dashboard-message,
+      .form-section,
+      .sst-pinned-standards,
+      .flex-matrix__toolbar,
+      .grid-controls,
+      .dashboard-views,
+      .risk-heading,
+      .record-views__tools [role='group'],
+      .record-views__scroll,
+      .eco-plan-summary,
+      .eco-phase-card__head,
+      .eco-edit-item__head,
+      .module-tabs,
+      .module-tabs-shell .module-tabs,
+      .eco-stepper,
+      .eco-months,
+      .eco-months-field,
+      .eco-form-grid,
+      .modal-content,
+      .modal-header,
+      .modal-footer,
+      .modal-body,
+      .panel-header,
+      .table-wrap,
+      .table-container,
+      .measure-scroll,
+      .matrix-list,
+      .flex-matrix__scroll,
+      .risk-matrix-live__toolbar,
+      .full-screen-view
+    ) {
+    background: #0e1d3f !important;
+    color: #eef3ff !important;
+    border-color: #37527f !important;
+  }
+  #root
+    .app-shell
+    :is(
+      .form-section,
+      .home-campaign,
+      .panel-header,
+      .sst-pinned-standards,
+      .module-tab,
+      .eco-step,
+      .record-views__scroll
+    )
+    :is(
+      h2,
+      h3,
+      h4,
+      .stat-label,
+      .table-secondary,
+      .field > span,
+      .module-tab__copy strong
+    ) {
+    color: #e9f0ff !important;
+  }
+  #root
+    .app-shell
+    :is(
+      .flex-matrix__table,
+      .data-table,
+      .record-views__scroll,
+      .measure-scroll
+    )
+    tbody
+    tr
+    :is(td, th):not([style]) {
+    background: #0e1d3c !important;
+    color: #ebf2ff !important;
+    border-color: #304568 !important;
+  }
+  #root
+    .app-shell
+    :is(
+      .flex-matrix__table,
+      .data-table,
+      .record-views__scroll,
+      .measure-scroll
+    )
+    tbody
+    tr:nth-child(even)
+    :is(td, th):not([style]) {
+    background: #132648 !important;
+  }
+  #root
+    .app-shell
+    :is(
+      .flex-matrix__table,
+      .data-table,
+      .record-views__scroll,
+      .measure-scroll
+    )
+    tbody
+    tr:is(:hover, :focus-within)
+    td:not([style]) {
+    background: #21385c !important;
+  }
+  #root .app-shell .flex-matrix__table thead th {
+    background: #1c345b !important;
+    color: white !important;
+  }
+  #root .app-shell .flex-matrix__input:not([class*='--']) {
+    color: #f3f6ff !important;
+    background: #102141 !important;
+  }
+  #root .app-shell .badge--none {
+    background: #253962;
+    color: #e2edff;
+  }
+  #root .app-shell .badge--active {
+    background: #08483f;
+    color: #a2ffdc;
+  }
+  #root .app-shell .measure-cards article[data-indicator] details {
+    margin-top: 10px;
+  }
+  #root .app-shell .measure-cards article[data-indicator]::before {
+    max-width: 92px;
+    top: 12px;
+  }
+  #root .auth-shell .auth-hero,
+  #root .app-shell .company-overview {
+    background:
+      radial-gradient(circle at 90% 60%, #163873, transparent 60%),
+      linear-gradient(120deg, #06132f, #271854) !important;
+  }
+  #root .auth-shell .auth-card {
+    border: 1px solid #434678 !important;
+  }
+  #root .auth-shell .auth-card::before {
+    content: '';
+    display: block;
+    height: 3px;
+    background: var(--rainbow);
+    margin-bottom: 16px;
+  }
+}
+@media screen {
+  #root .app-shell .header-surface {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: min(18vw, 260px);
+  }
+  #root
+    .app-shell
+    :is(
+      .eco-section > p,
+      .dashboard-message summary,
+      .badge.risk-badge,
+      .record-views__tools strong,
+      .eco-step-check,
+      .record-views__scroll .field > span
+    ) {
+    color: #deebff !important;
+  }
+  #root .app-shell .risk-levels button[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 2px #c490ff !important;
+  }
+  #root .app-shell .measure-tools h2 {
+    font-size: clamp(22px, 2.1vw, 32px);
+    letter-spacing: -0.03em;
+  }
+  #root .app-shell .measure-tools h2::before {
+    content: '';
+    display: inline-block;
+    width: 26px;
+    height: 24px;
+    background: linear-gradient(120deg, #fa8ffe, #743cff);
+    clip-path: polygon(
+      0 100%,
+      0 65%,
+      24% 65%,
+      24% 100%,
+      37% 100%,
+      37% 35%,
+      62% 35%,
+      62% 100%,
+      75% 100%,
+      75% 0,
+      100% 0,
+      100% 100%
+    );
+    margin-right: 10px;
+  }
+  #root .app-shell .measure-tools button.button--primary {
+    background: linear-gradient(120deg, #432181, #731db5) !important;
+    color: #fff !important;
+  }
+  #root .app-shell .measure-cards article[data-indicator='3.3.1'] {
+    --accent: #ffc652;
+  }
+  #root .app-shell .measure-cards article[data-indicator='3.3.2'] {
+    --accent: #23e4d9;
+  }
+  #root .app-shell .measure-cards article[data-indicator='3.3.3'] {
+    --accent: #ff657b;
+  }
+  #root .app-shell .measure-cards article[data-indicator='3.3.4'] {
+    --accent: #c599ff;
+  }
+  #root .app-shell .measure-cards article[data-indicator='3.3.5'] {
+    --accent: #ff73af;
+  }
+  #root .app-shell .measure-cards article[data-indicator='3.3.6'] {
+    --accent: #39d5ff;
+  }
+  #root .app-shell .measure-cards article details {
+    border-color: #425479;
+  }
+  #root .app-shell .measure-cards article summary {
+    color: var(--accent);
+  }
+  #root .app-shell .measure-cards article[data-indicator] details p {
+    color: #d2dff4;
+  }
+  #root .app-shell .metric-history {
+    container-type: inline-size;
+  }
+  @container (max-width:530px) {
+    .metric-months span {
+      font-size: 9px;
+    }
+  }
+}

@@ -16,6 +16,7 @@ import './styles/sst-standard-compact.css';
 import './styles/product.css';
 import './styles/workspaces.css';
 import './styles/records.css';
+import './styles/night.css';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

@@ -355,6 +355,25 @@ export function TenantSstMeasurementsPage() {
     setSearchParams(next, { replace: true });
   }
 
+  const series = useMemo(
+    () =>
+      Array.from({ length: 12 }, (_, index) => {
+        const key = year + '-' + String(index + 1).padStart(2, '0');
+        const value = buildIndicatorMonthSnapshot(indicators, key).absenteeism;
+        return {
+          key,
+          value,
+          label: new Date(year, index, 1)
+            .toLocaleString('es-CO', { month: 'short' })
+            .slice(0, 3),
+        };
+      }),
+    [indicators, year],
+  );
+  const ceiling = Math.max(
+    1,
+    ...series.map((point) => Math.ceil(point.value ?? 0)),
+  );
   const groups = [
     ['estructura', 'Estructura'],
     ['proceso', 'Proceso'],
@@ -423,7 +442,7 @@ export function TenantSstMeasurementsPage() {
         )}
         <button
           type="button"
-          className="button button--small"
+          className="button button--primary button--small"
           onClick={() => setAnnual(!annual)}
         >
           {annual ? 'Ver tarjetas' : 'Matriz anual'}
@@ -629,7 +648,7 @@ export function TenantSstMeasurementsPage() {
           <div className="measure-cards" key={group + year + monthKey + start}>
             {group === 'resultado'
               ? INDICATORS.map((item) => (
-                  <article key={item.code}>
+                  <article key={item.code} data-indicator={item.code}>
                     <small>
                       {item.code} ·{' '}
                       {item.monthly
@@ -742,6 +761,83 @@ export function TenantSstMeasurementsPage() {
                   ))}
             {!total && <p>Sin indicadores disponibles para esta vigencia.</p>}
           </div>
+          {group === 'resultado' && (
+            <div className="metric-overview">
+              <section className="metric-history">
+                <h3>Ausentismo médico · {year}</h3>
+                {series.some((point) => point.value != null) ? (
+                  <>
+                    <svg
+                      viewBox="0 0 600 130"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      {[10, 65, 120].map((y) => (
+                        <path key={y} d={'M0 ' + y + 'h600'} stroke="#384970" />
+                      ))}
+                      {series.map(({ value, key }, index) => {
+                        if (value == null) return null;
+                        const x = 25 + 50 * index,
+                          y = 120 - (110 * value) / ceiling;
+                        const previous = series[index - 1]?.value;
+                        return (
+                          <g key={key}>
+                            {previous != null && (
+                              <line
+                                x1={x - 50}
+                                y1={120 - (110 * previous) / ceiling}
+                                x2={x}
+                                y2={y}
+                                stroke="currentColor"
+                                strokeWidth={3}
+                              />
+                            )}
+                            <circle
+                              cx={x}
+                              cy={y}
+                              r={key === monthKey ? 7 : 4}
+                              fill="currentColor"
+                              stroke="white"
+                            />
+                          </g>
+                        );
+                      })}
+                    </svg>
+                    <div className="metric-months">
+                      {series.map((point) => (
+                        <button
+                          type="button"
+                          key={point.key}
+                          onClick={() => changeMonth(point.key)}
+                          aria-pressed={monthKey === point.key}
+                          title={monthLabel(point.key)}
+                        >
+                          {point.label}
+                          <span>{percentText(point.value)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p>
+                    Sin registros mensuales de ausentismo para esta vigencia.
+                  </p>
+                )}
+              </section>
+              <section className="metric-links">
+                <h3>Seguimiento</h3>
+                <Link to={'/app/sst/eventos?year=' + year}>
+                  Accidentes y enfermedades laborales<span>›</span>
+                </Link>
+                <Link to={'/app/sst/inspecciones?year=' + year}>
+                  Inspecciones<span>›</span>
+                </Link>
+                <Link to={'/app/sst?seccion=mapa&year=' + year}>
+                  Revisar estándares<span>›</span>
+                </Link>
+              </section>
+            </div>
+          )}
           {total > size && (
             <footer className="measure-tools">
               <button

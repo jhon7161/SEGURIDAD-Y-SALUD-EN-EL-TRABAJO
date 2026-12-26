@@ -1,3 +1,4 @@
+import { SafetyNav } from './SafetyNav';
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -618,7 +619,7 @@ interface NavGroup {
   return (
     <div className="app-shell app-shell--enterprise">
       <a className="skip-link" href="#workspace-content">Saltar al contenido</a>
-      <AppHeader surface="tenant" tools={(
+      <AppHeader surface="tenant" companyName={companyName} tools={(
           <button
             type="button"
             className={`sst-assistant-launcher${
@@ -641,6 +642,9 @@ interface NavGroup {
             </span>
           </button>
         )} />
+      {navigation.some(group => group.id === 'sst') && hasPermission('sst.read') && (
+        <SafetyNav year={year} settings={canReadSettings} />
+      )}
       <div
         className={`workspace ${moduleClass}${
           sidebarVisible ? '' : ' workspace--sidebar-hidden'

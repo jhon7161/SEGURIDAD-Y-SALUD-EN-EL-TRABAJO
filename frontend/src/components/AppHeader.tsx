@@ -17,9 +17,10 @@ import { PrimeClaim } from './PrimeClaim';
 interface AppHeaderProps {
   surface: 'platform' | 'tenant';
   tools?: ReactNode;
+  companyName?: string;
 }
 
-export function AppHeader({ surface, tools }: AppHeaderProps) {
+export function AppHeader({ surface, tools, companyName }: AppHeaderProps) {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -107,7 +108,7 @@ export function AppHeader({ surface, tools }: AppHeaderProps) {
         <div className="app-header-brand">
           <Brand compact />
           <span className="header-divider" aria-hidden="true" />
-          <span className="header-surface">{surfaceLabel}</span>
+          <span className="header-surface" title={companyName}>{companyName || surfaceLabel}</span>
           <PrimeClaim compact />
         </div>
 
