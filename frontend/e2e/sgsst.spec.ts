@@ -171,14 +171,42 @@ test('las redirecciones de comunicación, casos y rendición siguen vigentes y E
     page.getByRole('heading', { name: 'Canales de comunicación y casos' }),
   ).toBeVisible({ timeout: 30_000 });
   await expect(
+    page.getByRole('link', { name: 'Canales', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Casos', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Canales de comunicación y auto reporte',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Reportes SST' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Casos por áreas' }),
+  ).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Casos', exact: true }).click();
+  await expect(page).toHaveURL(
+    /\/app\/sst\/comunicacion\?.*vista=casos/,
+  );
+  await expect(
     page.getByRole('heading', { name: 'Casos por áreas' }).first(),
   ).toBeVisible();
   await expect(page.locator('.sst-cases-toolbar')).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Canales de comunicación y auto reporte',
+    }),
+  ).toHaveCount(0);
 
   await page.goto('/app/sst/casos?area=sst', { waitUntil: 'networkidle' });
   await expect(page).toHaveURL(
-    /\/app\/sst\/comunicacion\?area=sst#casos/,
+    /\/app\/sst\/comunicacion\?.*vista=casos/,
   );
+  await expect(page).toHaveURL(/area=sst/);
   await expect(
     page.getByRole('heading', { name: 'Casos por áreas' }).first(),
   ).toBeVisible();

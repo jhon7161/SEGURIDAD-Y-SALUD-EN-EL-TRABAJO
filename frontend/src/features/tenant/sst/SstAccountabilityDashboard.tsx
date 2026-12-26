@@ -647,7 +647,7 @@ export function SstAccountabilityDashboard({
             </p>
           </div>
           <Link
-            to="/app/sst/comunicacion#casos"
+            to="/app/sst/comunicacion?vista=casos"
             className="button button--primary button--small"
           >
             Abrir bandeja de casos
@@ -657,7 +657,7 @@ export function SstAccountabilityDashboard({
           {cases.by_area.map((area) => (
             <Link
               key={area.area}
-              to={`/app/sst/comunicacion?area=${area.area}#casos`}
+              to={`/app/sst/comunicacion?vista=casos&area=${area.area}`}
               className={`sst-case-area-card sst-case-area-card--${area.area}`}
             >
               <span>{areaLabel(area.area)}</span>

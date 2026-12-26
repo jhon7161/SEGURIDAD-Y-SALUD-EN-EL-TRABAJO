@@ -97,11 +97,11 @@ export function buildNavigation({
   sst(
     'Comunicación',
     [
-      'Canales y reportes',
+      'Canales',
       read ? '/sst/comunicacion' : '/sst/comunicacion?caso=nuevo',
       read || employee,
     ],
-    ['Casos', '/sst/casos', read],
+    ['Casos', '/sst/comunicacion?vista=casos', read],
   );
   if (read) {
     sst('Indicadores', ['Indicadores', hub + 'mediciones']);

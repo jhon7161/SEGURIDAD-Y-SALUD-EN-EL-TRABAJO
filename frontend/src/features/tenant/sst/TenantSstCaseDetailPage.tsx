@@ -179,7 +179,7 @@ export function TenantSstCaseDetailPage({
         <Alert tone="error" title="Caso no identificado">
           La dirección no contiene un identificador de caso.
         </Alert>
-        <Link to="/app/sst/comunicacion#casos" className="button button--ghost">
+        <Link to="/app/sst/comunicacion?vista=casos" className="button button--ghost">
           Volver a la bandeja
         </Link>
       </section>
@@ -220,7 +220,7 @@ export function TenantSstCaseDetailPage({
             Reintentar
           </button>
         </Alert>
-        <Link to="/app/sst/comunicacion#casos" className="button button--ghost">
+        <Link to="/app/sst/comunicacion?vista=casos" className="button button--ghost">
           Volver a la bandeja
         </Link>
       </section>
@@ -262,7 +262,7 @@ export function TenantSstCaseDetailPage({
         </div>
         <div className="row-actions">
           <Link
-            to="/app/sst/comunicacion#casos"
+            to="/app/sst/comunicacion?vista=casos"
             className="button button--ghost button--small"
           >
             Volver a la bandeja

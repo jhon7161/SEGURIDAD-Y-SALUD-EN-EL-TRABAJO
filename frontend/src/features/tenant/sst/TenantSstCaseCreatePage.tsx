@@ -48,7 +48,7 @@ export function TenantSstCaseCreatePage() {
       navigate(-1);
       return;
     }
-    navigate('/app/sst/comunicacion#casos');
+    navigate('/app/sst/comunicacion?vista=casos');
   }
 
   async function submit(event: React.FormEvent) {
@@ -112,7 +112,7 @@ export function TenantSstCaseCreatePage() {
             revisar toda la información sin ventanas emergentes.
           </p>
         </div>
-        <Link to="/app/sst/comunicacion#casos" className="button button--ghost button--small">
+        <Link to="/app/sst/comunicacion?vista=casos" className="button button--ghost button--small">
           Volver a la bandeja
         </Link>
       </div>

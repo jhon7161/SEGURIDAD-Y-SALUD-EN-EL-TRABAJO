@@ -41,7 +41,7 @@ export const SST_DOMAINS: SstDomain[] = [
         to: '/app/sst?seccion=estandares&estandar=2.6.1&tab=registro',
         label: 'Rendición de cuentas',
       },
-      { to: '/app/sst/comunicacion#casos', label: 'Casos por áreas' },
+      { to: '/app/sst/comunicacion?vista=casos', label: 'Casos por áreas' },
       {
         to: '/app/sst/direccion?seccion=actividad-economica',
         label: 'Actividad económica',
@@ -89,7 +89,7 @@ export const SST_DOMAINS: SstDomain[] = [
         to: '/app/sst?seccion=estandares&estandar=1.2.1&tab=registro',
         label: 'Programa de capacitación',
       },
-      { to: '/app/sst/comunicacion#casos', label: 'Casos por áreas' },
+      { to: '/app/sst/comunicacion?vista=casos', label: 'Casos por áreas' },
     ],
     standards: [
       '1.1.6',

@@ -560,15 +560,14 @@ test('2.8.1 configura canales y recibe reportes internos', async ({ page }) => {
       })
       .first(),
   ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('tab', { name: /Canales/ })).toBeVisible();
   await expect(
     page.getByText('Canal SST · Reporta y protege').first(),
   ).toBeVisible();
-  await expect(
-    page.getByRole('tab', { name: /Reportes SST/ }),
-  ).toBeVisible();
-  await page.getByRole('tab', { name: /Reportes SST/ }).click();
+  await expect(page.getByRole('tab', { name: /Reportes SST/ })).toHaveCount(0);
   await expect(page.locator('.communication-reports')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Reportes SST' }),
+  ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

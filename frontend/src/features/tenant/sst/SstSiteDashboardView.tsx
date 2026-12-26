@@ -236,7 +236,7 @@ export function SstSiteDashboardView({
                 </p>
               </div>
               <Link
-                to={`/app/sst/comunicacion?site=${site.id}#casos`}
+                to={`/app/sst/comunicacion?site=${site.id}&vista=casos`}
                 className="button button--ghost button--small"
               >
                 Ver casos

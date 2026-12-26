@@ -97,11 +97,11 @@ export function SstCasesPanel({
 
   function openCreate() {
     const area = filters.area ? `&area=${filters.area}` : '';
-    navigate(`/app/sst/comunicacion?caso=nuevo${area}`);
+    navigate(`/app/sst/comunicacion?vista=casos&caso=nuevo${area}`);
   }
 
   function openCase(id: string) {
-    navigate(`/app/sst/comunicacion?caso=${id}`);
+    navigate(`/app/sst/comunicacion?vista=casos&caso=${id}`);
   }
 
   function applySearch(event: React.FormEvent) {
@@ -134,7 +134,7 @@ export function SstCasesPanel({
               {activeCases.length} abierto(s)
             </span>
             <Link
-              to="/app/sst/comunicacion#casos"
+              to="/app/sst/comunicacion?vista=casos"
               className="button button--primary button--small"
             >
               Abrir bandeja
@@ -145,7 +145,7 @@ export function SstCasesPanel({
           {areaCounts.map((item) => (
             <Link
               key={item.area}
-              to={`/app/sst/comunicacion?area=${item.area}#casos`}
+              to={`/app/sst/comunicacion?vista=casos&area=${item.area}`}
               className={`sst-cases-area-chip sst-cases-area-chip--${item.area}`}
             >
               <span>{areaLabel(item.area)}</span>
@@ -170,7 +170,7 @@ export function SstCasesPanel({
             {activeCases.slice(0, 4).map((item) => (
               <li key={item.id} className="sst-cases-compact-row">
                 <Link
-                  to={`/app/sst/comunicacion?caso=${item.id}`}
+                  to={`/app/sst/comunicacion?vista=casos&caso=${item.id}`}
                   className="sst-cases-compact-item"
                 >
                   <span

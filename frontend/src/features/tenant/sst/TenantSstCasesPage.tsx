@@ -6,9 +6,11 @@ import { Navigate, useLocation } from 'react-router-dom';
  */
 export function TenantSstCasesPage() {
   const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  params.set('vista', 'casos');
   return (
     <Navigate
-      to={`/app/sst/comunicacion${location.search}#casos`}
+      to={`/app/sst/comunicacion?${params.toString()}`}
       replace
     />
   );

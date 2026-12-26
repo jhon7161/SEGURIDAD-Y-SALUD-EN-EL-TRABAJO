@@ -1,4 +1,3 @@
-import { Subnav } from '../../../components/Subnav';
 import { RecordViews } from '../RecordViews';
 import { confirmAction } from '../../../lib/confirm';
 import { useState } from 'react';
@@ -75,7 +74,6 @@ export function SstCommunicationPanel({
   const [updateReport, updateReportState] =
     useUpdateSstCommunicationReportMutation();
 
-  const [tab, setTab] = useState<'channels' | 'reports'>('channels');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<{
     kind: SstCommunicationChannelKind;
@@ -111,7 +109,6 @@ export function SstCommunicationPanel({
       value: channel.value,
       description: channel.description ?? '',
     });
-    setTab('channels');
     setNotice(null);
     setError(null);
   }
@@ -213,39 +210,8 @@ export function SstCommunicationPanel({
         </Alert>
       )}
 
-      <Subnav>
-        <div className="tab-row" role="tablist" aria-label="Comunicación SST">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'channels'}
-            className={`tab${tab === 'channels' ? ' tab--active' : ''}`}
-            onClick={() => setTab('channels')}
-          >
-            Canales
-            <span className="tab-count">{channels.length}</span>
-          </button>
-          {canManage && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'reports'}
-              className={`tab${tab === 'reports' ? ' tab--active' : ''}`}
-              onClick={() => setTab('reports')}
-            >
-              Reportes SST
-              {activeReports > 0 && (
-                <span className="tab-count">{activeReports}</span>
-              )}
-            </button>
-          )}
-        </div>
-      </Subnav>
-
-      {tab === 'channels' && (
-        <>
-          {canManage && (
-            <form className="communication-channel-form" onSubmit={saveChannel}>
+      {canManage && (
+        <form className="communication-channel-form" onSubmit={saveChannel}>
               <div className="form-grid form-grid--two">
                 <label className="field">
                   <span>Tipo de canal</span>
@@ -435,16 +401,22 @@ export function SstCommunicationPanel({
               }
             </RecordViews>
           )}
-        </>
-      )}
 
-      {tab === 'reports' && canManage && (
+      {canManage && (
         <div className="communication-reports">
-          <p className="table-secondary">
-            Estos reportes son de SST. Si la situación debe pasar a TIC,
-            Mantenimiento, Activos fijos o Compras, usa el canal de casos por
-            áreas.
-          </p>
+          <div className="form-section-heading">
+            <div>
+              <span className="eyebrow">Bandeja interna</span>
+              <h3>Reportes SST</h3>
+              <p>
+                Estos reportes son de SST. Si la situación debe pasar a TIC,
+                Mantenimiento, Activos fijos o Compras, usa la sección Casos.
+              </p>
+            </div>
+            <span className="badge badge--none">
+              {activeReports} abierto(s)
+            </span>
+          </div>
           <div className="row-actions">
             <label className="field field--compact">
               <span>Estado</span>

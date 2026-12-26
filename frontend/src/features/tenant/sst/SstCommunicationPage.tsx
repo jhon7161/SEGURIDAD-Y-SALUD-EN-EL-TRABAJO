@@ -17,20 +17,23 @@ const AREAS: SstCaseArea[] = [
 
 export function SstCommunicationPage() {
   const context = useAppSelector((state) => state.auth.context);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const canManage = Boolean(
     context?.permissions.includes('sst.manage') && !context.read_only,
   );
+  const isCasesView =
+    searchParams.get('vista') === 'casos' || location.hash === '#casos';
+
   useEffect(() => {
-    if (location.hash !== '#casos') return;
-    const first = window.setTimeout(() => {
-      document
-        .getElementById('casos')
-        ?.scrollIntoView({ block: 'start' });
-    }, 120);
-    return () => window.clearTimeout(first);
-  }, [location.hash, location.key]);
+    if (location.hash !== '#casos' || searchParams.get('vista') === 'casos') {
+      return;
+    }
+    const next = new URLSearchParams(searchParams);
+    next.set('vista', 'casos');
+    setSearchParams(next, { replace: true });
+  }, [location.hash, searchParams, setSearchParams]);
+
   const requestedArea = searchParams.get('area');
   const initialArea = AREAS.includes(requestedArea as SstCaseArea)
     ? (requestedArea as SstCaseArea)
@@ -65,14 +68,18 @@ export function SstCommunicationPage() {
           </Link>
         </div>
       </div>
-      <SstCommunicationPanel canManage={canManage} />
-      <div id="casos" className="sst-communication-cases">
-        <SstCasesPanel
-          title="Casos por áreas"
-          initialArea={initialArea}
-          initialSiteId={initialSiteId}
-        />
-      </div>
+
+      {isCasesView ? (
+        <div id="casos" className="sst-communication-cases">
+          <SstCasesPanel
+            title="Casos por áreas"
+            initialArea={initialArea}
+            initialSiteId={initialSiteId}
+          />
+        </div>
+      ) : (
+        <SstCommunicationPanel canManage={canManage} />
+      )}
     </section>
   );
 }
