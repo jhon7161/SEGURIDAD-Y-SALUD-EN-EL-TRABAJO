@@ -166,6 +166,17 @@ try {
       return r.abort();
     }
     reads.push(path);
+    if (path.includes('emergency-indicators/'))
+      return r.fulfill({
+        json: {
+          sites: 4,
+          covered: 3,
+          months: [
+            { month: 1, eligible: 1, linked: 1, actions: 1, effective: 1 },
+            { month: 2, eligible: 3, linked: 1, actions: 1, effective: 0 },
+          ],
+        },
+      });
     if (path.includes('emergency-readiness/')) {
       const empty = {
         id: 'b',
@@ -1266,6 +1277,15 @@ try {
       await p.getByText('Inundación', { exact: true }).waitFor();
       assert.equal(await btn('Programar simulacro').count(), 0);
       assert(!reads.some((x) => x.includes('/employees')));
+      await p.goto(base + '/scripts/guide-fixture.html?module=9');
+      await p.getByText(/75\s*% · 3 de 4/).waitFor();
+      await p.getByText(/50\s*% · 2 de 4/).waitFor();
+      await p.getByText(/^0\s*% · 0 de 1/).waitFor();
+      assert.equal(await p.locator('table td').count(), 12);
+      assert.equal(
+        reads.filter((x) => x.includes('emergency-indicators/2027')).length,
+        1,
+      );
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

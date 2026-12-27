@@ -1,3 +1,4 @@
+import { EmergencyIndicators } from '../src/features/tenant/sst/EmergencyIndicators';
 import { TenantEmergencyPage } from '../src/features/tenant/emergency/TenantEmergencyPage';
 import { RiesgosPage } from '../src/features/tenant/RiesgosPage';
 import React from 'react';
@@ -51,6 +52,7 @@ const Screen = [
   RiesgosPage,
   ImprovementFixture,
   TenantEmergencyPage,
+  () => <><EmergencyIndicators year={2027} group="estructura"/><EmergencyIndicators year={2027} group="proceso" annual/><EmergencyIndicators year={2027} group="resultado" month="2027-02"/></>,
 ][+new URLSearchParams(location.search).get('module')];
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>

@@ -1,3 +1,4 @@
+import { emergencyIndicators } from '../../modules/tenant/risks/emergency-indicators.js';
 import { emergencyReadiness, drillAction } from '../../modules/tenant/risks/emergency-readiness.js';
 import { eppCoverage } from '../../modules/tenant/risks/epp-coverage.js';
 import { surveillance } from '../../modules/tenant/risks/surveillance.js';
@@ -59,6 +60,11 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
   app.get('/sst/epp-coverage/:year', tenantDbGuard('sst.read'), async (request, reply) => {
     const { year } = guideParams.parse(request.params);
     const data = await eppCoverage(app.db, tenantContext(request), year);
+    return reply.header('Cache-Control', 'no-store').send(data);
+  });
+  app.get('/sst/emergency-indicators/:year', tenantDbGuard('sst.read'), async (request, reply) => {
+    const { year } = guideParams.parse(request.params);
+    const data = await emergencyIndicators(app.db, tenantContext(request), year);
     return reply.header('Cache-Control', 'no-store').send(data);
   });
   app.get('/sst/emergency-readiness/:year', tenantDbGuard('sst.read'), async (request, reply) => {

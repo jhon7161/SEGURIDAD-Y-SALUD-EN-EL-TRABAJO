@@ -1,3 +1,4 @@
+import { EmergencyIndicators } from './EmergencyIndicators';
 import { Subnav } from '../../../components/Subnav';
 import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
 import { useMemo, useState } from 'react';
@@ -493,6 +494,7 @@ export function TenantSstMeasurementsPage() {
             <h3>Matriz anual · {year}</h3>
             {full.button}
           </div>
+          <EmergencyIndicators year={year} group={group} annual />
           {group === 'estructura' ? (
             <>
               <p>Evaluación anual sin historial mensual.</p>
@@ -644,6 +646,7 @@ export function TenantSstMeasurementsPage() {
         </div>
       ) : (
         <>
+          <EmergencyIndicators year={year} group={group} month={monthKey} />
           <div className="measure-cards" key={group + year + monthKey + start}>
             {group === 'resultado'
               ? INDICATORS.map((item) => (
