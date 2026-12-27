@@ -36,6 +36,7 @@ interface EmployeeSearchPickerProps {
   disabled?: boolean;
   label?: string;
   placeholder?: string;
+  includeOnLeave?: boolean;
 }
 
 export function EmployeeSearchPicker({
@@ -44,6 +45,7 @@ export function EmployeeSearchPicker({
   disabled = false,
   label = 'Colaborador',
   placeholder = 'Buscar por nombre o cédula…',
+  includeOnLeave = false,
 }: EmployeeSearchPickerProps) {
   const [search, setSearch] = useState('');
   const [focused, setFocused] = useState(false);
@@ -53,7 +55,11 @@ export function EmployeeSearchPicker({
     { skip: term.length < 2 },
   );
   const results = (data?.items ?? [])
-    .filter((employee) => employee.employment_status === 'active')
+    .filter(
+      (employee) =>
+        employee.employment_status === 'active' ||
+        (includeOnLeave && employee.employment_status === 'on_leave'),
+    )
     .slice(0, 8);
 
   return (

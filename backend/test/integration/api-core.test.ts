@@ -1371,6 +1371,99 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
     expect(readAll.body.updated).toBeGreaterThanOrEqual(0);
   });
 
+  it('SST registra novedades a nombre del colaborador y sincroniza eventos AT/EL con turnos', async () => {
+    const start = dateOffset(400);
+    const end = dateOffset(401);
+    const onBehalf = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/employee-requests',
+      201,
+      {
+        token: adminToken,
+        body: {
+          employee_id: employeeId,
+          request_type: 'incapacidad',
+          subject: 'Incapacidad registrada por SST',
+          description: 'Registro directo sin documento del colaborador',
+          start_date: start,
+          end_date: end,
+          incapacity_origin: 'arl',
+        },
+      },
+    );
+    expect(onBehalf.body.status).toBe('approved');
+    expect(onBehalf.body.payment_rule).toBe('arl_100');
+    expect(onBehalf.body.payment_percentage).toBeGreaterThan(0);
+    expect(onBehalf.body.document_path).toBeNull();
+
+    const eventStart = dateOffset(402);
+    const event = await expectStatus(
+      h,
+      'POST',
+      '/v1/tenant/sst/management-records',
+      201,
+      {
+        token: adminToken,
+        body: {
+          record_type: 'atel',
+          standard_codes: ['3.2.1'],
+          title: 'Evento sincronizado con turnos',
+          responsible_employee_id: employeeId,
+          start_date: eventStart,
+          status: 'planned',
+          metadata: {
+            event_type: 'AT',
+            lost_days: 2,
+            report_date: eventStart,
+            causes: 'Prueba de integración',
+            actions: 'Prueba de integración',
+          },
+        },
+      },
+    );
+
+    const inbox = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/employee-requests/inbox',
+      200,
+      { token: adminToken },
+    );
+    const generated = inbox.body.items.find(
+      (item: { sst_event_id: string | null }) =>
+        item.sst_event_id === event.body.id,
+    );
+    expect(generated).toBeTruthy();
+    expect(generated.request_type).toBe('incapacidad');
+    expect(generated.status).toBe('approved');
+    expect(generated.incapacity_origin).toBe('arl');
+    expect(generated.payment_rule).toBe('arl_100');
+    expect(generated.start_date).toBe(eventStart);
+    expect(generated.end_date).toBe(dateOffset(403));
+
+    await expectStatus(
+      h,
+      'DELETE',
+      `/v1/tenant/sst/management-records/${event.body.id}`,
+      200,
+      { token: adminToken },
+    );
+    const inboxAfter = await expectStatus(
+      h,
+      'GET',
+      '/v1/tenant/employee-requests/inbox',
+      200,
+      { token: adminToken },
+    );
+    expect(
+      inboxAfter.body.items.some(
+        (item: { sst_event_id: string | null }) =>
+          item.sst_event_id === event.body.id,
+      ),
+    ).toBe(false);
+  });
+
   it('programa turno administrativo y liquida licencias no remuneradas', async () => {
     // Lejos de los meses usados por las pruebas de turnos superpuestos y licencias.
     const adminMonth = dateOffset(300).slice(0, 7);

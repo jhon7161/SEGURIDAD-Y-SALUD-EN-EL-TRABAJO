@@ -19,6 +19,7 @@ import {
 import {
   tenantContext,
   tenantDbGuard,
+  tenantEmployeeRequestListGuard,
   tenantReviewGuard,
   tenantSessionGuard,
 } from './guards.js';
@@ -56,7 +57,7 @@ const tenantEmployeeRequestRoutes: FastifyPluginAsync = async (app) => {
 
   app.get(
     '/employee-requests/inbox',
-    tenantReviewGuard(),
+    tenantEmployeeRequestListGuard(),
     async (request, reply) => {
       const query = listEmployeeRequestsQuerySchema.parse(request.query);
       const context = tenantContext(request);

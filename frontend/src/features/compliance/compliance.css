@@ -2028,12 +2028,39 @@
 }
 
 /* AT / EL ----------------------------------------------------------------- */
+.atel-table {
+  min-width: 1120px;
+}
+
 .atel-table td {
   vertical-align: top;
 }
 
 .atel-table td > div + div {
   margin-top: 3px;
+}
+
+.atel-table .button,
+.atel-requests-panel .button {
+  flex: 0 0 auto;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  white-space: nowrap !important;
+}
+
+.atel-table .row-actions {
+  flex-direction: column;
+  align-items: flex-end;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.atel-requests-panel .row-actions {
+  flex-wrap: nowrap;
+}
+
+.atel-requests-panel .data-table {
+  min-width: 1120px;
 }
 
 .atel-investigation-form {

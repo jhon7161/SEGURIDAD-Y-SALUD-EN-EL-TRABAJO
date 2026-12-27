@@ -258,6 +258,45 @@ export function tenantReviewGuard() {
   };
 }
 
+/**
+ * Bandeja de novedades: revisores y SST (sst.manage) pueden consultar las
+ * novedades de la empresa para sincronizarlas con turnos e indicadores.
+ * Aprobar o rechazar sigue exigiendo tenantReviewGuard.
+ */
+export function tenantEmployeeRequestListGuard() {
+  return {
+    preHandler: async (request: FastifyRequest): Promise<void> => {
+      await authenticate(request);
+      const tenantId = requireTenant(request);
+      if (!request.auth) {
+        throw new AppError('unauthorized', 'No autenticado', 401);
+      }
+
+      const allowed = await withTransaction(request.server.db, async (client) => {
+        await setTenantContext(
+          client,
+          tenantId,
+          request.auth!.userId,
+          request.id,
+        );
+        const result = await client.query<{ allowed: boolean }>(
+          `SELECT (app.can_review_employee_requests()
+                   OR app.has_permission('sst.manage')) AS allowed`,
+        );
+        return Boolean(result.rows[0]?.allowed);
+      });
+
+      if (!allowed) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para consultar novedades',
+          403,
+        );
+      }
+    },
+  };
+}
+
 export function tenantContext(request: FastifyRequest): TenantRequestContext {
   if (!request.auth) {
     throw new AppError('unauthorized', 'No autenticado', 401);

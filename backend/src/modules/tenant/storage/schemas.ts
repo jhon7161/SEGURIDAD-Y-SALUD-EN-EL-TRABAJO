@@ -33,6 +33,7 @@ export const createUploadUrlSchema = z.discriminatedUnion('purpose', [
   }),
   fileSchema.extend({
     purpose: z.literal('employee_request'),
+    employee_id: z.string().uuid().optional(),
   }),
   fileSchema.extend({
     purpose: z.literal('affiliation_certificate'),

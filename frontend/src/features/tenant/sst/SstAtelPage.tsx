@@ -1,6 +1,7 @@
 import { CausePicker } from './CausePicker';
 import { linksOf, type CauseLink } from './eventIndex';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
@@ -13,14 +14,22 @@ import {
   useCreateUploadUrlMutation,
   useDeleteSstManagementRecordMutation,
   useGetEmployeesQuery,
+  useGetEmployeeRequestInboxQuery,
   useGetSstManagementRecordsQuery,
   useGetTenantSitesQuery,
   useUpdateSstManagementRecordMutation,
   type SstManagementRecord,
   type SstManagementRecordStatus,
+  type TenantEmployeeRequest,
 } from '../../api/tenantApi';
 import { uploadFileToSignedUrl } from '../files';
 import { OpenFileButton } from '../OpenFileButton';
+import { EmployeeRequestDialog } from '../EmployeeRequestDialog';
+import {
+  badgeClass,
+  employeeRequestStatusLabels,
+  employeeRequestTypeLabels,
+} from '../labels';
 import {
   EmployeeSearchPicker,
   employeeOptionFromTenant,
@@ -88,6 +97,22 @@ interface AtelForm {
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+function inclusiveDays(start: string, end: string | null): number {
+  const from = Date.parse(`${start}T00:00:00Z`);
+  const to = Date.parse(`${end ?? start}T00:00:00Z`);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) return 1;
+  return Math.floor((to - from) / 86_400_000) + 1;
+}
+
+function formatRequestRange(
+  start: string,
+  end: string | null,
+  formatDate: (value: string | null | undefined) => string,
+): string {
+  if (!end || end === start) return formatDate(start);
+  return `${formatDate(start)} al ${formatDate(end)}`;
 }
 
 function emptyForm(): AtelForm {
@@ -207,8 +232,28 @@ export function SstAtelPage() {
     !context?.read_only &&
     (permissions.includes('sst.manage') ||
       permissions.includes('compliance.manage'));
+  const canReviewRequests =
+    Boolean(context?.can_review_requests) ||
+    permissions.includes('employee_request.review');
+  const canViewRequests =
+    !context?.read_only &&
+    (canReviewRequests || permissions.includes('sst.manage'));
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const yearParam = searchParams.get('year');
+  const yearFilter =
+    yearParam && /^\d{4}$/.test(yearParam) ? yearParam : '';
+  function changeYearFilter(value: string) {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set('year', value);
+    else next.delete('year');
+    setSearchParams(next, { replace: true });
+  }
 
   const recordsQuery = useGetSstManagementRecordsQuery({ record_type: 'atel' });
+  const requestsQuery = useGetEmployeeRequestInboxQuery(undefined, {
+    skip: !canViewRequests,
+  });
   const { data: employeesData } = useGetEmployeesQuery(
     {},
     { skip: !canManage },
@@ -223,14 +268,23 @@ export function SstAtelPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [severityFilter, setSeverityFilter] = useState('');
-  const [yearFilter, setYearFilter] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [requestDialogOpen, setRequestDialogOpen] = useState(false);
   const [editing, setEditing] = useState<SstManagementRecord | null>(null);
+  const [sourceRequest, setSourceRequest] =
+    useState<TenantEmployeeRequest | null>(null);
   const [form, setForm] = useState<AtelForm>(() => emptyForm());
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const records = recordsQuery.data?.items ?? [];
+  const records = useMemo(
+    () => recordsQuery.data?.items ?? [],
+    [recordsQuery.data?.items],
+  );
+  const requests = useMemo(
+    () => requestsQuery.data?.items ?? [],
+    [requestsQuery.data?.items],
+  );
   const sites = sitesData?.items ?? [];
   const employees = useMemo(
     () =>
@@ -245,14 +299,44 @@ export function SstAtelPage() {
     const employee = employees.find(
       (item) => item.id === form.responsible_employee_id,
     );
-    return employee ? employeeOptionFromTenant(employee) : null;
-  }, [employees, form.responsible_employee_id]);
-
-  useEffect(() => {
-    if (form.responsible_employee_id && !selectedEmployee && employeesData) {
-      // El colaborador pudo ser retirado; se conserva el id en el registro.
+    if (employee) return employeeOptionFromTenant(employee);
+    if (sourceRequest && sourceRequest.employee_id === form.responsible_employee_id) {
+      return {
+        id: sourceRequest.employee_id,
+        full_name: sourceRequest.employee_name,
+        document_number: sourceRequest.employee_document_number,
+        position_id: null,
+        position_name: sourceRequest.job_profile_name,
+        area_id: null,
+        area_name: null,
+        site_name: sourceRequest.site_name,
+      };
     }
-  }, [employeesData, form.responsible_employee_id, selectedEmployee]);
+    return null;
+  }, [employees, form.responsible_employee_id, sourceRequest]);
+
+  const linkedEventsById = useMemo(
+    () => new Map(records.map((record) => [record.id, record])),
+    [records],
+  );
+  const requestByEventId = useMemo(() => {
+    const map = new Map<string, TenantEmployeeRequest>();
+    for (const request of requests) {
+      if (request.sst_event_id) map.set(request.sst_event_id, request);
+    }
+    return map;
+  }, [requests]);
+
+  const filteredRequests = useMemo(() => {
+    const list = requests.filter((request) => {
+      if (!yearFilter) return true;
+      const yearStart = `${yearFilter}-01-01`;
+      const yearEnd = `${yearFilter}-12-31`;
+      const end = request.end_date ?? request.start_date;
+      return request.start_date <= yearEnd && end >= yearStart;
+    });
+    return [...list].sort((a, b) => b.start_date.localeCompare(a.start_date));
+  }, [requests, yearFilter]);
 
   const years = useMemo(
     () =>
@@ -311,6 +395,7 @@ export function SstAtelPage() {
 
   function openCreate() {
     setEditing(null);
+    setSourceRequest(null);
     setForm(emptyForm());
     setError(null);
     setNotice(null);
@@ -319,9 +404,32 @@ export function SstAtelPage() {
 
   function openEdit(record: SstManagementRecord) {
     setEditing(record);
+    setSourceRequest(null);
     setForm(formFromRecord(record));
     setError(null);
     setNotice(null);
+    setModalOpen(true);
+  }
+
+  function openCreateFromRequest(request: TenantEmployeeRequest) {
+    const days = inclusiveDays(request.start_date, request.end_date);
+    const detail = [request.subject, request.description]
+      .filter(Boolean)
+      .join(' · ');
+    setEditing(null);
+    setSourceRequest(request);
+    setError(null);
+    setNotice(null);
+    setForm({
+      ...emptyForm(),
+      event_type: 'AT',
+      description: detail,
+      site_id: request.site_id,
+      responsible_employee_id: request.employee_id,
+      start_date: request.start_date,
+      report_date: todayIso(),
+      lost_days: String(days),
+    });
     setModalOpen(true);
   }
 
@@ -391,6 +499,7 @@ export function SstAtelPage() {
 
       const metadata = {
         ...(editing?.metadata ?? {}),
+        ...(sourceRequest ? { source_request_id: sourceRequest.id } : {}),
         event_type: form.event_type || 'AT',
         report_date: form.report_date || null,
         arl_report_number: form.arl_report_number.trim(),
@@ -440,17 +549,22 @@ export function SstAtelPage() {
       if (editing) {
         await updateRecord({ id: editing.id, body }).unwrap();
         setNotice(
-          'Evento AT/EL actualizado. El estándar 3.2 quedó actualizado.',
+          'Evento AT/EL actualizado. El estándar 3.2 y el cuadro de turnos quedaron sincronizados.',
         );
       } else {
         await createRecord(body).unwrap();
         setNotice(
-          'Evento AT/EL registrado. El estándar 3.2 quedó actualizado.',
+          sourceRequest
+            ? 'Evento AT/EL registrado y vinculado a la novedad del colaborador.'
+            : 'Evento AT/EL registrado. El estándar 3.2 y el cuadro de turnos quedaron sincronizados.',
         );
       }
       setModalOpen(false);
       setEditing(null);
+      setSourceRequest(null);
       setForm(emptyForm());
+      void recordsQuery.refetch();
+      if (canViewRequests) void requestsQuery.refetch();
     } catch (submitError) {
       setError(
         queryErrorMessage(submitError, 'No se pudo guardar el evento AT/EL.'),
@@ -488,6 +602,7 @@ export function SstAtelPage() {
     try {
       await deleteRecord(record.id).unwrap();
       setNotice('Evento eliminado.');
+      if (canViewRequests) void requestsQuery.refetch();
     } catch (deleteError) {
       setError(
         queryErrorMessage(deleteError, 'No se pudo eliminar el evento.'),
@@ -681,7 +796,7 @@ export function SstAtelPage() {
             <select
               className="input input--compact"
               value={yearFilter}
-              onChange={(event) => setYearFilter(event.target.value)}
+              onChange={(event) => changeYearFilter(event.target.value)}
             >
               <option value="">Todos los años</option>
               {years.map((value) => (
@@ -699,7 +814,7 @@ export function SstAtelPage() {
                 setSearch('');
                 setStatusFilter('');
                 setSeverityFilter('');
-                setYearFilter('');
+                changeYearFilter('');
               }}
             >
               Limpiar filtros
@@ -770,6 +885,7 @@ export function SstAtelPage() {
                     metadata,
                     'mintrabajo_notice_number',
                   );
+                  const linkedRequest = requestByEventId.get(record.id) ?? null;
                   return (
                     <tr key={record.id}>
                       <td>
@@ -838,6 +954,15 @@ export function SstAtelPage() {
                           Incapacidad: {metaNumber(metadata, 'lost_days') || 0}{' '}
                           días
                         </div>
+                        {linkedRequest && (
+                          <div className="table-secondary">
+                            Turnos: {formatRequestRange(
+                              linkedRequest.start_date,
+                              linkedRequest.end_date,
+                              formatDateOnly,
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td>
                         {severe ? (
@@ -934,6 +1059,254 @@ export function SstAtelPage() {
         )}
       </section>
 
+      {canViewRequests && (
+        <section
+          className="panel compliance-panel atel-requests-panel"
+          aria-labelledby="atel-requests-title"
+        >
+          <div className="panel-header panel-header--stack">
+            <div>
+              <span className="module-chip">SST · Turnos y novedades</span>
+              <h2 id="atel-requests-title">
+                Novedades del colaborador y cuadro de turnos
+              </h2>
+              <p>
+                Las novedades aprobadas (incapacidad, licencia, permiso,
+                vacaciones, caso SOAT y calamidad) se reflejan en el cuadro de
+                turnos. Los eventos AT/EL con días de incapacidad generan la
+                ausencia equivalente. SST también puede registrar novedades a
+                nombre del trabajador sin que él deba iniciarlas desde su
+                perfil.
+              </p>
+            </div>
+            <div className="row-actions">
+              <Link
+                to="/app/turnos"
+                className="button button--ghost button--small"
+              >
+                Abrir cuadro de turnos
+              </Link>
+              {canManage && (
+                <button
+                  type="button"
+                  className="button button--primary button--small"
+                  onClick={() => setRequestDialogOpen(true)}
+                >
+                  Registrar novedad
+                </button>
+              )}
+            </div>
+          </div>
+
+          {requestsQuery.isError ? (
+            <div style={{ padding: '12px 16px' }}>
+              <Alert tone="error" title="No se pudieron cargar las novedades">
+                {queryErrorMessage(
+                  requestsQuery.error,
+                  'No se pudieron cargar las novedades del colaborador.',
+                )}
+              </Alert>
+            </div>
+          ) : requestsQuery.isLoading ? (
+            <div className="compliance-loading" role="status">
+              <span className="spinner" aria-hidden="true" />
+              Cargando novedades…
+            </div>
+          ) : filteredRequests.length === 0 ? (
+            <p
+              className="table-secondary"
+              style={{ padding: '0 16px 16px' }}
+            >
+              No hay novedades registradas para la vigencia seleccionada.
+            </p>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Colaborador</th>
+                    <th>Novedad</th>
+                    <th>Fechas</th>
+                    <th>Origen / pago</th>
+                    <th>Estado</th>
+                    <th>Turnos</th>
+                    <th>Soporte</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRequests.map((request) => {
+                    const linkedEvent = request.sst_event_id
+                      ? linkedEventsById.get(request.sst_event_id) ?? null
+                      : null;
+                    const days = inclusiveDays(
+                      request.start_date,
+                      request.end_date,
+                    );
+                    const isAbsence = [
+                      'incapacidad',
+                      'licencia',
+                      'permiso',
+                      'vacaciones',
+                      'soat',
+                      'calamidad',
+                    ].includes(request.request_type);
+                    const canCreateEvent =
+                      request.status === 'approved' &&
+                      !request.sst_event_id &&
+                      (request.request_type === 'soat' ||
+                        (request.request_type === 'incapacidad' &&
+                          request.incapacity_origin === 'arl'));
+                    const paymentLabels: Record<string, string> = {
+                      arl_100: 'ARL 100%',
+                      eps_66: 'EPS 66%',
+                      eps_50: 'EPS 50%',
+                      license_100: 'Licencia 100%',
+                      license_unpaid: 'No remunerada',
+                    };
+                    const paymentText = request.payment_rule
+                      ? paymentLabels[request.payment_rule] ??
+                        request.payment_rule
+                      : request.request_type === 'incapacidad'
+                        ? 'Pendiente de regla de pago'
+                        : request.request_type === 'soat' ||
+                            request.request_type === 'calamidad'
+                          ? 'Pago definido en nómina'
+                          : 'Sin regla de pago';
+                    return (
+                      <tr key={request.id}>
+                        <td>
+                          <div className="table-primary">
+                            {request.employee_name}
+                          </div>
+                          <div className="table-secondary">
+                            {request.employee_document_number}
+                            {request.site_name ? ` · ${request.site_name}` : ''}
+                          </div>
+                        </td>
+                        <td>
+                          <div className="table-primary">
+                            {employeeRequestTypeLabels[request.request_type] ??
+                              request.request_type}
+                          </div>
+                          {request.subject && (
+                            <div className="table-secondary">
+                              {request.subject}
+                            </div>
+                          )}
+                          {linkedEvent && (
+                            <div className="table-secondary">
+                              Evento AT/EL vinculado
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          {formatRequestRange(
+                            request.start_date,
+                            request.end_date,
+                            formatDateOnly,
+                          )}
+                          <div className="table-secondary">
+                            {days} {days === 1 ? 'día' : 'días'}
+                          </div>
+                        </td>
+                        <td>
+                          {request.incapacity_origin && (
+                            <div className="table-primary">
+                              Origen{' '}
+                              {request.incapacity_origin === 'arl'
+                                ? 'ARL'
+                                : 'EPS'}
+                            </div>
+                          )}
+                          <div className="table-secondary">{paymentText}</div>
+                        </td>
+                        <td>
+                          <span className={badgeClass(request.status)}>
+                            {employeeRequestStatusLabels[request.status] ??
+                              request.status}
+                          </span>
+                        </td>
+                        <td>
+                          {request.status === 'approved' && isAbsence ? (
+                            <span className="badge badge--self-compliant">
+                              En cuadro de turnos
+                            </span>
+                          ) : request.status === 'approved' ? (
+                            <span className="table-secondary">
+                              No afecta turnos
+                            </span>
+                          ) : request.status === 'pending' ? (
+                            <span className="badge badge--self-partial">
+                              Pendiente de revisión
+                            </span>
+                          ) : (
+                            <span className="table-secondary">No aplica</span>
+                          )}
+                        </td>
+                        <td>
+                          {request.document_path && request.document_name ? (
+                            <OpenFileButton
+                              bucket="employee-documents"
+                              path={request.document_path}
+                              label={request.document_name}
+                              onError={setError}
+                            />
+                          ) : (
+                            <span className="table-secondary">
+                              Sin documento
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <div className="row-actions">
+                            {canCreateEvent && canManage && (
+                              <button
+                                type="button"
+                                className="button button--primary button--small"
+                                onClick={() => openCreateFromRequest(request)}
+                              >
+                                Registrar AT/EL
+                              </button>
+                            )}
+                            {linkedEvent && (
+                              <button
+                                type="button"
+                                className="button button--ghost button--small"
+                                onClick={() => openEdit(linkedEvent)}
+                              >
+                                Ver evento
+                              </button>
+                            )}
+                            {request.status === 'pending' &&
+                              canReviewRequests && (
+                                <Link
+                                  to="/app/novedades"
+                                  className="button button--ghost button--small"
+                                >
+                                  Revisar
+                                </Link>
+                              )}
+                            {!canCreateEvent &&
+                              !linkedEvent &&
+                              !(
+                                request.status === 'pending' &&
+                                canReviewRequests
+                              ) && (
+                                <span className="table-secondary">—</span>
+                              )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
       <FullScreenView
         open={modalOpen}
         title={editing ? 'Editar evento AT/EL' : 'Reportar evento AT/EL'}
@@ -941,6 +1314,7 @@ export function SstAtelPage() {
         onClose={() => {
           setModalOpen(false);
           setEditing(null);
+          setSourceRequest(null);
         }}
       >
         <form className="form-section atel-form" onSubmit={handleSubmit}>
@@ -962,6 +1336,18 @@ export function SstAtelPage() {
               </p>
             </div>
           </div>
+
+          {sourceRequest && (
+            <Alert tone="info" title="Vinculado a una novedad del colaborador">
+              Se vinculará la novedad de {sourceRequest.employee_name} (
+              {employeeRequestTypeLabels[sourceRequest.request_type] ??
+                sourceRequest.request_type}
+              ) al evento AT/EL. Ajusta los días de incapacidad si el evento
+              difiere del periodo reportado; el cuadro de turnos conserva la
+              novedad aprobada y el evento alimenta los estándares 3.2.1 a
+              3.2.3.
+            </Alert>
+          )}
 
           {error && modalOpen && (
             <Alert tone="error" onClose={() => setError(null)}>
@@ -1054,12 +1440,18 @@ export function SstAtelPage() {
             <div style={{ gridColumn: '1 / -1' }}>
               <EmployeeSearchPicker
                 selected={selectedEmployee}
-                onSelect={(employee) =>
+                onSelect={(employee) => {
                   setForm((prev) => ({
                     ...prev,
                     responsible_employee_id: employee?.id ?? '',
-                  }))
-                }
+                  }));
+                  if (
+                    !employee ||
+                    (sourceRequest && employee.id !== sourceRequest.employee_id)
+                  ) {
+                    setSourceRequest(null);
+                  }
+                }}
                 disabled={!canManage || saving}
                 label="Trabajador afectado *"
                 placeholder="Buscar por nombre o cédula…"
@@ -1346,6 +1738,7 @@ export function SstAtelPage() {
                 onClick={() => {
                   setModalOpen(false);
                   setEditing(null);
+                  setSourceRequest(null);
                 }}
               >
                 Cancelar
@@ -1365,6 +1758,19 @@ export function SstAtelPage() {
           </div>
         </form>
       </FullScreenView>
+
+      <EmployeeRequestDialog
+        open={requestDialogOpen}
+        mode="on_behalf"
+        onClose={() => setRequestDialogOpen(false)}
+        onCreated={() => {
+          setRequestDialogOpen(false);
+          setNotice(
+            'Novedad registrada y sincronizada con el cuadro de turnos.',
+          );
+          void requestsQuery.refetch();
+        }}
+      />
     </section>
   );
 }

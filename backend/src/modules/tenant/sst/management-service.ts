@@ -164,6 +164,282 @@ function normalizedProgress(
   return progress ?? 0;
 }
 
+function addDaysIso(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+async function clearAbsenceShifts(
+  client: PoolClient,
+  tenantId: string,
+  requestId: string,
+): Promise<void> {
+  await client.query(
+    `UPDATE nm.shift_assignments
+        SET status = 'scheduled',
+            absence_request_id = NULL,
+            absence_type = NULL,
+            updated_at = now()
+      WHERE tenant_id = $1
+        AND absence_request_id = $2
+        AND deleted_at IS NULL`,
+    [tenantId, requestId],
+  );
+}
+
+interface AtelSyncRecord {
+  id: string;
+  recordType: string;
+  title: string;
+  metadata: Record<string, unknown>;
+  startDate: string | null;
+  employeeId: string | null;
+  siteId: string | null;
+  evidencePath: string | null;
+  evidenceName: string | null;
+  deleted?: boolean;
+}
+
+/**
+ * Mantiene sincronizados los eventos AT/EL con el cuadro de turnos:
+ * - Si el evento proviene de una novedad del colaborador, solo se vincula.
+ * - Si SST registra un AT/EL con días de incapacidad, se crea/actualiza una
+ *   incapacidad aprobada de origen ARL y se marcan los turnos del rango.
+ * - Si se eliminan los días o el evento, se revierte la ausencia generada.
+ */
+async function syncAtelAbsence(
+  client: PoolClient,
+  actor: ManagementActor,
+  record: AtelSyncRecord,
+): Promise<void> {
+  if (record.recordType !== 'atel') {
+    // Otros registros de gestión no administran ausencias del cuadro.
+    const linkedOther = await client.query<{ id: string }>(
+      `SELECT id FROM hr.employee_requests
+        WHERE tenant_id = $1 AND sst_event_id = $2 AND deleted_at IS NULL
+        LIMIT 1`,
+      [actor.tenantId, record.id],
+    );
+    if (!linkedOther.rows[0]) return;
+    await clearAbsenceShifts(client, actor.tenantId, linkedOther.rows[0].id);
+    await client.query(
+      `UPDATE hr.employee_requests
+          SET deleted_at = now(), updated_at = now()
+        WHERE id = $1 AND tenant_id = $2`,
+      [linkedOther.rows[0].id, actor.tenantId],
+    );
+    return;
+  }
+
+  const metadata = record.metadata ?? {};
+  const sourceRequestId =
+    typeof metadata.source_request_id === 'string'
+      ? metadata.source_request_id
+      : null;
+  if (sourceRequestId && !record.deleted) {
+    const source = await client.query(
+      `UPDATE hr.employee_requests
+          SET sst_event_id = $3, updated_at = now()
+        WHERE id = $1
+          AND tenant_id = $2
+          AND deleted_at IS NULL
+          AND status = 'approved'
+          AND (sst_event_id IS NULL OR sst_event_id = $3)
+        RETURNING id`,
+      [sourceRequestId, actor.tenantId, record.id],
+    );
+    if ((source.rowCount ?? 0) > 0) return;
+  }
+
+  const linkedResult = await client.query<{
+    id: string;
+    employee_id: string;
+    start_date: string | null;
+    end_date: string | null;
+  }>(
+    `SELECT id, employee_id, start_date::text, end_date::text
+       FROM hr.employee_requests
+      WHERE tenant_id = $1
+        AND sst_event_id = $2
+        AND deleted_at IS NULL
+      ORDER BY created_at DESC
+      LIMIT 1`,
+    [actor.tenantId, record.id],
+  );
+  const linked = linkedResult.rows[0] ?? null;
+
+  const lostDays = Math.max(
+    0,
+    Math.floor(Number(metadata.lost_days ?? 0) || 0),
+  );
+  const eligible =
+    !record.deleted &&
+    record.recordType === 'atel' &&
+    Boolean(record.employeeId) &&
+    Boolean(record.startDate) &&
+    lostDays > 0;
+
+  if (!eligible) {
+    if (!linked) return;
+    if (sourceRequestId && linked.id === sourceRequestId) {
+      await client.query(
+        `UPDATE hr.employee_requests
+            SET sst_event_id = NULL, updated_at = now()
+          WHERE id = $1 AND tenant_id = $2`,
+        [linked.id, actor.tenantId],
+      );
+      return;
+    }
+    await clearAbsenceShifts(client, actor.tenantId, linked.id);
+    await client.query(
+      `UPDATE hr.employee_requests
+          SET deleted_at = now(), updated_at = now()
+        WHERE id = $1 AND tenant_id = $2`,
+      [linked.id, actor.tenantId],
+    );
+    return;
+  }
+
+  const employeeResult = await client.query<{ site_id: string }>(
+    `SELECT site_id FROM hr.employees
+      WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+    [record.employeeId, actor.tenantId],
+  );
+  const employee = employeeResult.rows[0];
+  if (!employee) {
+    if (linked) {
+      await clearAbsenceShifts(client, actor.tenantId, linked.id);
+      await client.query(
+        `UPDATE hr.employee_requests
+            SET deleted_at = now(), updated_at = now()
+          WHERE id = $1 AND tenant_id = $2`,
+        [linked.id, actor.tenantId],
+      );
+    }
+    return;
+  }
+
+  const startDate = record.startDate!;
+  const endDate = addDaysIso(startDate, lostDays - 1);
+  const eventType =
+    typeof metadata.event_type === 'string' && metadata.event_type
+      ? metadata.event_type === 'EL'
+        ? 'Enfermedad laboral'
+        : metadata.event_type === 'Incidente'
+          ? 'Incidente'
+          : 'Accidente de trabajo'
+      : 'Evento AT/EL';
+  const subject =
+    eventType === 'Enfermedad laboral'
+      ? 'Incapacidad por enfermedad laboral'
+      : eventType === 'Incidente'
+        ? 'Incapacidad por incidente'
+        : 'Incapacidad por accidente de trabajo';
+  const description = record.title;
+  const documentPath = record.evidencePath ?? null;
+  const documentName = record.evidenceName ?? null;
+
+  let settingsResult: { rows: Array<{ arl_pct: number | null }> };
+  try {
+    settingsResult = await client.query<{ arl_pct: number | null }>(
+      `SELECT arl_pct::float8 FROM nm.shift_settings WHERE tenant_id = $1`,
+      [actor.tenantId],
+    );
+  } catch {
+    settingsResult = { rows: [] };
+  }
+  const arlPct = settingsResult.rows[0]?.arl_pct ?? 100;
+
+  let requestId: string;
+  if (linked) {
+    await clearAbsenceShifts(client, actor.tenantId, linked.id);
+    await client.query(
+      `UPDATE hr.employee_requests
+          SET employee_id = $3,
+              site_id = $4,
+              subject = $5,
+              description = $6,
+              start_date = $7::date,
+              end_date = $8::date,
+              document_path = COALESCE($9, document_path),
+              document_name = COALESCE($10, document_name),
+              document_mime = CASE WHEN $9::text IS NOT NULL THEN 'application/pdf'
+                                   ELSE document_mime END,
+              status = 'approved',
+              reviewed_by = $11,
+              reviewed_at = COALESCE(reviewed_at, now()),
+              review_notes = 'Generada automáticamente desde el evento AT/EL.',
+              incapacity_origin = 'arl',
+              payment_rule = 'arl_100',
+              payment_percentage = $12,
+              deleted_at = NULL,
+              updated_at = now()
+        WHERE id = $1 AND tenant_id = $2`,
+      [
+        linked.id,
+        actor.tenantId,
+        record.employeeId,
+        employee.site_id,
+        subject,
+        description,
+        startDate,
+        endDate,
+        documentPath,
+        documentName,
+        actor.userId,
+        arlPct,
+      ],
+    );
+    requestId = linked.id;
+  } else {
+    const inserted = await client.query<{ id: string }>(
+      `INSERT INTO hr.employee_requests
+         (tenant_id, employee_id, site_id, request_type, subject, description,
+          start_date, end_date, document_path, document_name, document_mime,
+          document_size, status, reviewed_by, reviewed_at, review_notes,
+          incapacity_origin, payment_rule, payment_percentage, sst_event_id)
+       VALUES (
+         $1, $2, $3, 'incapacidad'::app.employee_request_type, $4, $5,
+         $6::date, $7::date, $8, $9,
+         CASE WHEN $8::text IS NOT NULL THEN 'application/pdf' ELSE NULL END,
+         NULL, 'approved', $10, now(),
+         'Generada automáticamente desde el evento AT/EL.',
+         'arl', 'arl_100', $11, $12
+       )
+       RETURNING id`,
+      [
+        actor.tenantId,
+        record.employeeId,
+        employee.site_id,
+        subject,
+        description,
+        startDate,
+        endDate,
+        documentPath,
+        documentName,
+        actor.userId,
+        arlPct,
+        record.id,
+      ],
+    );
+    requestId = inserted.rows[0]!.id;
+  }
+
+  await client.query(
+    `UPDATE nm.shift_assignments
+        SET status = 'incapacidad',
+            absence_type = 'incapacidad',
+            absence_request_id = $3,
+            updated_at = now()
+      WHERE tenant_id = $1
+        AND employee_id = $2
+        AND deleted_at IS NULL
+        AND shift_date BETWEEN $4::date AND $5::date`,
+    [actor.tenantId, record.employeeId, requestId, startDate, endDate],
+  );
+}
+
 export async function listManagementRecords(
   pool: Pool,
   actor: ManagementActor,
@@ -280,7 +556,19 @@ export async function createManagementRecord(
           input.metadata ?? {},
         ],
       );
-      return { id: result.rows[0]!.id };
+      const recordId = result.rows[0]!.id;
+      await syncAtelAbsence(client, actor, {
+        id: recordId,
+        recordType: input.record_type,
+        title: input.title,
+        metadata: input.metadata ?? {},
+        startDate: input.start_date ?? null,
+        employeeId: input.responsible_employee_id ?? null,
+        siteId: input.site_id ?? null,
+        evidencePath: input.evidence_path ?? null,
+        evidenceName: input.evidence_name ?? null,
+      });
+      return { id: recordId };
     });
   } catch (error) {
     throw mapPostgresError(error);
@@ -393,6 +681,17 @@ export async function updateManagementRecord(
           merged.metadata ?? {},
         ],
       );
+      await syncAtelAbsence(client, actor, {
+        id,
+        recordType: merged.record_type ?? current.record_type,
+        title: merged.title ?? current.title,
+        metadata: merged.metadata ?? {},
+        startDate: merged.start_date ?? null,
+        employeeId: merged.responsible_employee_id ?? null,
+        siteId: merged.site_id ?? null,
+        evidencePath: merged.evidence_path ?? null,
+        evidenceName: merged.evidence_name ?? null,
+      });
       return { id };
     });
   } catch (error) {
@@ -410,9 +709,16 @@ export async function deleteManagementRecord(
       await ctx(client, actor);
       const existing = await client.query<{
         record_type: string;
+        title: string;
         metadata: Record<string, unknown>;
+        start_date: string | null;
+        responsible_employee_id: string | null;
+        site_id: string | null;
+        evidence_path: string | null;
+        evidence_name: string | null;
       }>(
-        `SELECT record_type, metadata
+        `SELECT record_type, title, metadata, start_date::text,
+                responsible_employee_id, site_id, evidence_path, evidence_name
            FROM sst.management_records
           WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
         [id, actor.tenantId],
@@ -435,6 +741,18 @@ export async function deleteManagementRecord(
       if (result.rowCount === 0) {
         throw new AppError('not_found', 'Registro de gestión no encontrado', 404);
       }
+      await syncAtelAbsence(client, actor, {
+        id,
+        recordType: current.record_type,
+        title: current.title,
+        metadata: current.metadata ?? {},
+        startDate: current.start_date,
+        employeeId: current.responsible_employee_id,
+        siteId: current.site_id,
+        evidencePath: current.evidence_path,
+        evidenceName: current.evidence_name,
+        deleted: true,
+      });
       return { ok: true };
     });
   } catch (error) {

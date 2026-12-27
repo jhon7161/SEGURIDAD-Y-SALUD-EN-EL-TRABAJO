@@ -57,8 +57,15 @@ export function EmployeeRequestsPage() {
     (Boolean(context?.can_review_requests) ||
       permissions.includes('employee_request.review')) &&
     !readOnly;
-  const canCreate =
+  const canCreateOwn =
     permissions.includes('employee_request.create') && !readOnly && hasEmployee;
+  const canCreateOnBehalf =
+    permissions.includes('employee_request.create') &&
+    !readOnly &&
+    (permissions.includes('employee_request.review') ||
+      permissions.includes('sst.manage'));
+  const canCreate = canCreateOwn || canCreateOnBehalf;
+  const [createMode, setCreateMode] = useState<'self' | 'on_behalf'>('self');
   const canSeeMine =
     hasEmployee && permissions.includes('employee_request.read');
 
@@ -134,9 +141,12 @@ export function EmployeeRequestsPage() {
           <button
             type="button"
             className="button button--primary"
-            onClick={() => setCreateOpen(true)}
+            onClick={() => {
+              setCreateMode(canCreateOnBehalf ? 'on_behalf' : 'self');
+              setCreateOpen(true);
+            }}
           >
-            Nueva novedad
+            {canCreateOnBehalf ? 'Registrar novedad' : 'Nueva novedad'}
           </button>
         )}
       </div>
@@ -260,7 +270,10 @@ export function EmployeeRequestsPage() {
                   <button
                     type="button"
                     className="button button--primary"
-                    onClick={() => setCreateOpen(true)}
+                    onClick={() => {
+                      setCreateMode(canCreateOnBehalf ? 'on_behalf' : 'self');
+                      setCreateOpen(true);
+                    }}
                   >
                     Reportar novedad
                   </button>
@@ -333,12 +346,18 @@ export function EmployeeRequestsPage() {
                           {formatDateTime(request.created_at)}
                         </td>
                         <td>
-                          <OpenFileButton
-                            bucket="employee-documents"
-                            path={request.document_path}
-                            label={request.document_name}
-                            onError={setActionError}
-                          />
+                          {request.document_path && request.document_name ? (
+                            <OpenFileButton
+                              bucket="employee-documents"
+                              path={request.document_path}
+                              label={request.document_name}
+                              onError={setActionError}
+                            />
+                          ) : (
+                            <span className="table-secondary">
+                              Sin documento
+                            </span>
+                          )}
                         </td>
                         <td>
                           <span className={badgeClass(request.status)}>
@@ -399,9 +418,11 @@ export function EmployeeRequestsPage() {
 
       <EmployeeRequestDialog
         open={createOpen}
+        mode={createMode}
         onClose={() => setCreateOpen(false)}
         onCreated={() => {
-          setTab('mine');
+          if (createMode === 'self' && canSeeMine) setTab('mine');
+          else if (canReview) setTab('inbox');
           refresh();
         }}
       />

@@ -36,20 +36,26 @@ export const notificationParamsSchema = z.object({
 
 export const createEmployeeRequestSchema = z
   .object({
+    employee_id: z.string().uuid().optional(),
     request_type: employeeRequestTypeSchema,
     subject: z.string().trim().max(180).optional(),
     description: z.string().trim().max(1500).optional(),
     start_date: dateSchema,
     end_date: dateSchema.optional().nullable(),
-    document_path: z.string().trim().min(1).max(600),
-    document_name: z.string().trim().min(1).max(255),
-    document_mime: z.enum([
-      'application/pdf',
-      'image/png',
-      'image/jpeg',
-      'image/webp',
-    ]),
-    document_size: z.number().int().nonnegative().max(10_485_760),
+    document_path: z.string().trim().min(1).max(600).optional().nullable(),
+    document_name: z.string().trim().min(1).max(255).optional().nullable(),
+    document_mime: z
+      .enum(['application/pdf', 'image/png', 'image/jpeg', 'image/webp'])
+      .optional()
+      .nullable(),
+    document_size: z
+      .number()
+      .int()
+      .nonnegative()
+      .max(10_485_760)
+      .optional()
+      .nullable(),
+    incapacity_origin: z.enum(['eps', 'arl']).optional(),
   })
   .refine(
     (value) => !value.end_date || value.end_date >= value.start_date,

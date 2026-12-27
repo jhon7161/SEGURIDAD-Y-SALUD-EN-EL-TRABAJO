@@ -158,12 +158,16 @@ export function EmployeeRequestReviewDialog({
           <div>
             <dt>Documento de soporte</dt>
             <dd>
-              <OpenFileButton
-                bucket="employee-documents"
-                path={request.document_path}
-                label={request.document_name}
-                onError={setError}
-              />
+              {request.document_path && request.document_name ? (
+                <OpenFileButton
+                  bucket="employee-documents"
+                  path={request.document_path}
+                  label={request.document_name}
+                  onError={setError}
+                />
+              ) : (
+                <span className="table-secondary">Sin documento adjunto</span>
+              )}
             </dd>
           </div>
           {request.payment_rule && (

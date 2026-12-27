@@ -802,6 +802,56 @@ async function planUpload(
       return buildPlan(actor.tenantId, input, null);
     }
 
+    if (input.purpose === 'employee_request') {
+      const canCreate = await hasPermission(client, 'employee_request.create');
+      if (!canCreate) {
+        throw new AppError(
+          'forbidden',
+          'No tienes permiso para reportar novedades',
+          403,
+        );
+      }
+      let employee: EmployeeStorageRow;
+      if (input.employee_id) {
+        const own = await findOwnEmployee(client, actor);
+        if (own && own.id === input.employee_id) {
+          employee = own;
+        } else {
+          const canOnBehalf =
+            (await hasPermission(client, 'sst.manage')) ||
+            (await hasPermission(client, 'employee_request.review'));
+          if (!canOnBehalf) {
+            throw new AppError(
+              'forbidden',
+              'No tienes permiso para cargar documentos de otro colaborador',
+              403,
+            );
+          }
+          employee = await resolveEmployeeForUpload(
+            client,
+            actor,
+            input.employee_id,
+            'sst.manage',
+          );
+          const access = await client.query<{ allowed: boolean }>(
+            `SELECT (app.has_tenant_wide_access()
+                     OR app.is_site_accessible($1)) AS allowed`,
+            [employee.site_id],
+          );
+          if (!access.rows[0]?.allowed) {
+            throw new AppError(
+              'forbidden',
+              'No tienes acceso a la sede del colaborador',
+              403,
+            );
+          }
+        }
+      } else {
+        employee = await resolveOwnEmployee(client, actor);
+      }
+      return buildPlan(actor.tenantId, input, employee);
+    }
+
     const canCreate = await hasPermission(client, 'employee_request.create');
     if (!canCreate) {
       throw new AppError(

@@ -26,8 +26,8 @@ export interface EmployeeRequestRecord {
   description: string | null;
   start_date: string;
   end_date: string | null;
-  document_path: string;
-  document_name: string;
+  document_path: string | null;
+  document_name: string | null;
   document_mime: string | null;
   document_size: number | null;
   status: EmployeeRequestStatus;
@@ -42,6 +42,7 @@ export interface EmployeeRequestRecord {
   employee_document_number: string;
   site_name: string | null;
   job_profile_name: string | null;
+  sst_event_id: string | null;
   is_own: boolean;
   created_at: Date;
   updated_at: Date;
@@ -113,6 +114,7 @@ const REQUEST_SELECT = `er.id, er.tenant_id, er.employee_id, er.site_id,
   e.document_number AS employee_document_number,
   s.name AS site_name,
   jp.name AS job_profile_name,
+  er.sst_event_id,
   (e.user_id = $2) AS is_own`;
 
 const REQUEST_FROM = `FROM hr.employee_requests er
@@ -172,6 +174,123 @@ async function fetchRequest(
 function formatDateRange(startDate: string, endDate: string | null): string {
   if (!endDate || endDate === startDate) return startDate;
   return `${startDate} al ${endDate}`;
+}
+
+const ABSENCE_SHIFT_TYPES: EmployeeRequestType[] = [
+  'incapacidad',
+  'licencia',
+  'vacaciones',
+  'permiso',
+];
+
+interface AbsencePaymentSettings {
+  epsIncapacityPct: number;
+  arlPct: number;
+  licensePct: number;
+  firstIncapacityPct: number;
+}
+
+async function loadAbsencePaymentSettings(
+  client: PoolClient,
+  tenantId: string,
+): Promise<AbsencePaymentSettings> {
+  const settingsResult = await client.query<{
+    eps_incapacity_pct: number;
+    arl_pct: number | null;
+    license_pct: number | null;
+    incapacity_rules: Array<{
+      from_day: number;
+      to_day: number | null;
+      percentage: number;
+    }>;
+  }>(
+    `SELECT eps_incapacity_pct::float8, arl_pct::float8, license_pct::float8,
+            incapacity_rules
+       FROM nm.shift_settings
+      WHERE tenant_id = $1`,
+    [tenantId],
+  );
+  const row = settingsResult.rows[0];
+  const firstRule = row?.incapacity_rules?.find(
+    (rule) => rule.from_day === 1,
+  );
+  return {
+    epsIncapacityPct: row?.eps_incapacity_pct ?? 66.67,
+    arlPct: row?.arl_pct ?? 100,
+    licensePct: row?.license_pct ?? 100,
+    firstIncapacityPct: firstRule?.percentage ?? row?.eps_incapacity_pct ?? 66.67,
+  };
+}
+
+function resolveApprovedPaymentPolicy(
+  requestType: EmployeeRequestType,
+  origin: 'eps' | 'arl' | undefined,
+  settings: AbsencePaymentSettings,
+): {
+  paymentRule: string | null;
+  paymentPercentage: number | null;
+  incapacityOrigin: string | null;
+} {
+  if (requestType === 'incapacidad') {
+    const paymentRule = origin === 'arl' ? 'arl_100' : 'eps_66';
+    return {
+      paymentRule,
+      paymentPercentage:
+        paymentRule === 'arl_100'
+          ? settings.arlPct
+          : settings.firstIncapacityPct,
+      incapacityOrigin: paymentRule === 'arl_100' ? 'arl' : 'eps',
+    };
+  }
+  if (requestType === 'licencia' || requestType === 'permiso') {
+    return {
+      paymentRule: 'license_100',
+      paymentPercentage: settings.licensePct,
+      incapacityOrigin: null,
+    };
+  }
+  if (requestType === 'vacaciones') {
+    return {
+      paymentRule: 'license_100',
+      paymentPercentage: settings.licensePct,
+      incapacityOrigin: null,
+    };
+  }
+  return { paymentRule: null, paymentPercentage: null, incapacityOrigin: null };
+}
+
+async function applyApprovedRequestToShifts(
+  client: PoolClient,
+  tenantId: string,
+  request: {
+    id: string;
+    employee_id: string;
+    request_type: EmployeeRequestType;
+    start_date: string;
+    end_date: string | null;
+  },
+): Promise<void> {
+  if (!ABSENCE_SHIFT_TYPES.includes(request.request_type)) return;
+  await client.query(
+    `UPDATE nm.shift_assignments
+        SET status = $3,
+            absence_request_id = $4,
+            absence_type = $5,
+            updated_at = now()
+      WHERE tenant_id = $1
+        AND employee_id = $2
+        AND deleted_at IS NULL
+        AND shift_date BETWEEN $6::date AND COALESCE($7::date, $6::date)`,
+    [
+      tenantId,
+      request.employee_id,
+      request.request_type,
+      request.id,
+      request.request_type,
+      request.start_date,
+      request.end_date,
+    ],
+  );
 }
 
 async function notifyRequestCreated(
@@ -241,24 +360,111 @@ export async function createEmployeeRequest(
         actor.requestId,
       );
 
-      const employee = await resolveOwnEmployee(client, actor);
+      const onBehalf = Boolean(input.employee_id);
+      let employee: OwnEmployeeRow;
+      if (onBehalf) {
+        const permissions = await client.query<{
+          can_review: boolean;
+          can_sst: boolean;
+        }>(
+          `SELECT app.has_permission('employee_request.review') AS can_review,
+                  app.has_permission('sst.manage') AS can_sst`,
+        );
+        if (!permissions.rows[0]?.can_review && !permissions.rows[0]?.can_sst) {
+          throw new AppError(
+            'forbidden',
+            'No tienes permiso para registrar novedades a nombre de otro colaborador',
+            403,
+          );
+        }
+        const target = await client.query<OwnEmployeeRow>(
+          `SELECT e.id, e.site_id, e.first_name, e.last_name, e.user_id
+             FROM hr.employees e
+            WHERE e.id = $1
+              AND e.tenant_id = $2
+              AND e.deleted_at IS NULL
+            LIMIT 1`,
+          [input.employee_id, actor.tenantId],
+        );
+        const found = target.rows[0];
+        if (!found) {
+          throw new AppError(
+            'not_found',
+            'Colaborador no encontrado en la empresa',
+            404,
+          );
+        }
+        const access = await client.query<{ allowed: boolean }>(
+          `SELECT (app.has_tenant_wide_access()
+                   OR app.is_site_accessible($1)) AS allowed`,
+          [found.site_id],
+        );
+        if (!access.rows[0]?.allowed) {
+          throw new AppError(
+            'forbidden',
+            'No tienes acceso a la sede del colaborador',
+            403,
+          );
+        }
+        employee = found;
+      } else {
+        if (
+          !input.document_path ||
+          !input.document_name ||
+          !input.document_mime ||
+          input.document_size === undefined ||
+          input.document_size === null
+        ) {
+          throw new AppError(
+            'bad_request',
+            'Adjunta el documento de soporte de la novedad.',
+            400,
+          );
+        }
+        employee = await resolveOwnEmployee(client, actor);
+      }
+
       const expectedPrefix = `${actor.tenantId}/${employee.site_id}/${employee.id}/requests/`;
-      if (!input.document_path.startsWith(expectedPrefix)) {
+      if (input.document_path && !input.document_path.startsWith(expectedPrefix)) {
         throw new AppError(
           'bad_request',
           'La ruta del documento no corresponde al colaborador',
           400,
         );
       }
+      if (Boolean(input.document_path) !== Boolean(input.document_name)) {
+        throw new AppError(
+          'bad_request',
+          'Completa los datos del documento de soporte.',
+          400,
+        );
+      }
+
+      let paymentRule: string | null = null;
+      let paymentPercentage: number | null = null;
+      let incapacityOrigin: string | null = null;
+      if (onBehalf) {
+        const settings = await loadAbsencePaymentSettings(client, actor.tenantId);
+        const policy = resolveApprovedPaymentPolicy(
+          input.request_type,
+          input.incapacity_origin,
+          settings,
+        );
+        paymentRule = policy.paymentRule;
+        paymentPercentage = policy.paymentPercentage;
+        incapacityOrigin = policy.incapacityOrigin;
+      }
 
       const inserted = await client.query<{ id: string }>(
         `INSERT INTO hr.employee_requests
            (tenant_id, employee_id, site_id, request_type, subject, description,
             start_date, end_date, document_path, document_name, document_mime,
-            document_size, status)
+            document_size, status, reviewed_by, reviewed_at, review_notes,
+            incapacity_origin, payment_rule, payment_percentage)
          VALUES (
            $1, $2, $3, $4::app.employee_request_type, $5, $6, $7, $8, $9, $10,
-           $11, $12, 'pending'
+           $11, $12, $13::app.employee_request_status, $14, $15, $16, $17, $18,
+           $19
          )
          RETURNING id`,
         [
@@ -270,15 +476,55 @@ export async function createEmployeeRequest(
           input.description ?? null,
           input.start_date,
           input.end_date ?? null,
-          input.document_path,
-          input.document_name,
-          input.document_mime,
-          input.document_size,
+          input.document_path ?? null,
+          input.document_name ?? null,
+          input.document_mime ?? null,
+          input.document_size ?? null,
+          onBehalf ? 'approved' : 'pending',
+          onBehalf ? actor.userId : null,
+          onBehalf ? new Date().toISOString() : null,
+          onBehalf
+            ? 'Registrada directamente por SST/TH a nombre del colaborador.'
+            : null,
+          incapacityOrigin,
+          paymentRule,
+          paymentPercentage,
         ],
       );
 
       const requestId = inserted.rows[0]!.id;
-      await notifyRequestCreated(client, actor, employee, input, requestId);
+      if (onBehalf) {
+        await applyApprovedRequestToShifts(client, actor.tenantId, {
+          id: requestId,
+          employee_id: employee.id,
+          request_type: input.request_type,
+          start_date: input.start_date,
+          end_date: input.end_date ?? null,
+        });
+        if (employee.user_id) {
+          const label = REQUEST_TYPE_LABELS[input.request_type];
+          const subject = input.subject ? ` · ${input.subject}` : '';
+          await client.query(
+            `INSERT INTO hr.notifications
+               (tenant_id, recipient_user_id, kind, title, message,
+                entity_type, entity_id)
+             VALUES ($1, $2, 'employee_request.approved', $3, $4,
+                     'employee_request', $5)`,
+            [
+              actor.tenantId,
+              employee.user_id,
+              `${label} registrada por SST/TH`,
+              `Tu ${label.toLowerCase()}${subject} del ${formatDateRange(
+                input.start_date,
+                input.end_date ?? null,
+              )} quedó registrada y aprobada.`,
+              requestId,
+            ],
+          );
+        }
+      } else {
+        await notifyRequestCreated(client, actor, employee, input, requestId);
+      }
 
       return fetchRequest(client, actor.tenantId, requestId, actor.userId);
     });

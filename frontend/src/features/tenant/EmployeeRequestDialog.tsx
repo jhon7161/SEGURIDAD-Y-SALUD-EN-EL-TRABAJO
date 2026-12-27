@@ -4,15 +4,21 @@ import { queryErrorMessage } from '../../lib/api';
 import {
   useCreateEmployeeRequestMutation,
   useCreateUploadUrlMutation,
+  type CreateEmployeeRequestInput,
   type EmployeeRequestType,
 } from '../api/tenantApi';
 import { allowedMime, uploadFileToSignedUrl } from './files';
 import { employeeRequestTypeLabels } from './labels';
+import {
+  EmployeeSearchPicker,
+  type EmployeeOption,
+} from './sst/EmployeeSearchPicker';
 
 interface EmployeeRequestDialogProps {
   open: boolean;
   onClose: () => void;
   onCreated: () => void;
+  mode?: 'self' | 'on_behalf';
 }
 
 const REQUEST_TYPES: EmployeeRequestType[] = [
@@ -37,14 +43,20 @@ export function EmployeeRequestDialog({
   open,
   onClose,
   onCreated,
+  mode = 'self',
 }: EmployeeRequestDialogProps) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const onBehalf = mode === 'on_behalf';
   const [createUploadUrl] = useCreateUploadUrlMutation();
   const [createEmployeeRequest, { isLoading: creating }] =
     useCreateEmployeeRequestMutation();
 
+  const [selectedEmployee, setSelectedEmployee] = useState<EmployeeOption | null>(
+    null,
+  );
   const [requestType, setRequestType] =
     useState<EmployeeRequestType>('incapacidad');
+  const [incapacityOrigin, setIncapacityOrigin] = useState<'eps' | 'arl'>('eps');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [startDate, setStartDate] = useState(today);
@@ -55,7 +67,9 @@ export function EmployeeRequestDialog({
 
   useEffect(() => {
     if (!open) return;
+    setSelectedEmployee(null);
     setRequestType('incapacidad');
+    setIncapacityOrigin('eps');
     setSubject('');
     setDescription('');
     setStartDate(today());
@@ -72,6 +86,10 @@ export function EmployeeRequestDialog({
     event.preventDefault();
     if (busy) return;
 
+    if (onBehalf && !selectedEmployee) {
+      setError('Selecciona el colaborador a nombre de quien registrarás la novedad.');
+      return;
+    }
     if (!startDate) {
       setError('Indica la fecha de inicio de la novedad.');
       return;
@@ -80,43 +98,58 @@ export function EmployeeRequestDialog({
       setError('La fecha final no puede ser anterior a la fecha inicial.');
       return;
     }
-    if (!file) {
+    if (!file && !onBehalf) {
       setError('Adjunta el documento de soporte de la novedad.');
       return;
     }
 
-    const mime = allowedMime(file);
-    if (!mime) {
+    const mime = file ? allowedMime(file) : null;
+    if (file && !mime) {
       setError('Solo se permiten archivos PDF, PNG, JPG o WEBP.');
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
+    if (file && file.size > 10 * 1024 * 1024) {
       setError('El documento supera el límite de 10 MB.');
       return;
     }
 
     setError(null);
-    setUploading(true);
+    setUploading(Boolean(file));
     try {
-      const upload = await createUploadUrl({
-        purpose: 'employee_request',
-        file_name: file.name,
-        mime_type: mime,
-        size_bytes: file.size,
-      }).unwrap();
+      let documentFields: Partial<CreateEmployeeRequestInput> = {};
+      if (file && mime) {
+        const upload = await createUploadUrl({
+          purpose: 'employee_request',
+          file_name: file.name,
+          mime_type: mime,
+          size_bytes: file.size,
+          ...(onBehalf && selectedEmployee
+            ? { employee_id: selectedEmployee.id }
+            : {}),
+        }).unwrap();
 
-      await uploadFileToSignedUrl(upload, file);
+        await uploadFileToSignedUrl(upload, file);
+        documentFields = {
+          document_path: upload.path,
+          document_name: file.name,
+          document_mime: mime,
+          document_size: file.size,
+        };
+      }
 
       await createEmployeeRequest({
+        ...(onBehalf && selectedEmployee
+          ? { employee_id: selectedEmployee.id }
+          : {}),
         request_type: requestType,
         subject: subject.trim() || undefined,
         description: description.trim() || undefined,
         start_date: startDate,
         end_date: endDate || null,
-        document_path: upload.path,
-        document_name: file.name,
-        document_mime: mime,
-        document_size: file.size,
+        ...(onBehalf && requestType === 'incapacidad'
+          ? { incapacity_origin: incapacityOrigin }
+          : {}),
+        ...documentFields,
       }).unwrap();
 
       onCreated();
@@ -136,15 +169,16 @@ export function EmployeeRequestDialog({
   return (
     <FullScreenView
       open={open}
-      title="Reportar una novedad"
-      eyebrow="Novedades"
+      title={onBehalf ? 'Registrar novedad de colaborador' : 'Reportar una novedad'}
+      eyebrow={onBehalf ? 'SST · Novedades' : 'Novedades'}
       wide
       onClose={onClose}
     >
       <form className="form" onSubmit={handleSubmit}>
         <p className="invitation-copy">
-          Tu coordinador recibirá una alerta con el documento adjunto y podrá
-          aprobar o rechazar la novedad. Verás su respuesta en esta página.
+          {onBehalf
+            ? 'Registra incapacidades, licencias, permisos, vacaciones, casos SOAT o calamidad a nombre de un colaborador. La novedad queda aprobada y sincronizada con el cuadro de turnos e indicadores sin que el trabajador deba iniciarla desde su perfil.'
+            : 'Tu coordinador recibirá una alerta con el documento adjunto y podrá aprobar o rechazar la novedad. Verás su respuesta en esta página.'}
         </p>
 
         {error && (
@@ -157,12 +191,25 @@ export function EmployeeRequestDialog({
           <div className="form-section-heading">
             <h3>Detalle de la novedad</h3>
             <p>
-              Registra incapacidades, licencias, permisos, vacaciones, casos
-              SOAT o calamidad. La fecha de inicio es obligatoria.
+              {onBehalf
+                ? 'Selecciona al colaborador y registra la novedad con sus fechas. El cuadro de turnos se actualiza automáticamente al guardar.'
+                : 'Registra incapacidades, licencias, permisos, vacaciones, casos SOAT o calamidad. La fecha de inicio es obligatoria.'}
             </p>
           </div>
 
           <div className="form-grid form-grid--two">
+            {onBehalf && (
+              <div style={{ gridColumn: '1 / -1' }}>
+                <EmployeeSearchPicker
+                  selected={selectedEmployee}
+                  onSelect={setSelectedEmployee}
+                  disabled={busy}
+                  label="Colaborador *"
+                  placeholder="Buscar por nombre o cédula…"
+                  includeOnLeave
+                />
+              </div>
+            )}
             <label className="field">
               <span>Tipo de novedad *</span>
               <select
@@ -209,13 +256,39 @@ export function EmployeeRequestDialog({
                 onChange={(event) => setEndDate(event.target.value)}
               />
             </label>
+            {onBehalf && requestType === 'incapacidad' && (
+              <label className="field">
+                <span>Origen de la incapacidad</span>
+                <select
+                  className="input select"
+                  value={incapacityOrigin}
+                  onChange={(event) =>
+                    setIncapacityOrigin(event.target.value as 'eps' | 'arl')
+                  }
+                >
+                  <option value="eps">EPS · incapacidad común</option>
+                  <option value="arl">
+                    ARL · accidente o enfermedad laboral
+                  </option>
+                </select>
+                <span className="field-hint">
+                  ARL se paga al 100% y crea la ausencia laboral del cuadro de
+                  turnos. Si el caso ya tiene evento AT/EL, al registrarlo aquí
+                  podrás vincularlo.
+                </span>
+              </label>
+            )}
             <label className="field field--span-2">
               <span>Descripción</span>
               <textarea
                 className="input textarea"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="Contexto adicional para tu coordinador (opcional)."
+                placeholder={
+                  onBehalf
+                    ? 'Contexto de la novedad, soporte recibido o número de radicado (opcional).'
+                    : 'Contexto adicional para tu coordinador (opcional).'
+                }
                 maxLength={1500}
               />
             </label>
@@ -224,10 +297,11 @@ export function EmployeeRequestDialog({
 
         <fieldset className="form-section" disabled={busy}>
           <div className="form-section-heading">
-            <h3>Documento de soporte *</h3>
+            <h3>Documento de soporte{onBehalf ? ' (opcional)' : ' *'}</h3>
             <p>
-              Adjunta el certificado de incapacidad, la licencia o el soporte
-              correspondiente. Formatos PDF, PNG, JPG o WEBP, máximo 10 MB.
+              {onBehalf
+                ? 'Puedes adjuntar el certificado de incapacidad, la licencia o el soporte correspondiente. Formatos PDF, PNG, JPG o WEBP, máximo 10 MB.'
+                : 'Adjunta el certificado de incapacidad, la licencia o el soporte correspondiente. Formatos PDF, PNG, JPG o WEBP, máximo 10 MB.'}
             </p>
           </div>
 
@@ -238,15 +312,15 @@ export function EmployeeRequestDialog({
               className="input"
               type="file"
               accept="application/pdf,image/png,image/jpeg,image/webp"
-              onChange={(event) =>
-                setFile(event.target.files?.[0] ?? null)
-              }
-              required
+              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              required={!onBehalf}
             />
             <span className="field-hint">
               {file
                 ? `Seleccionado: ${file.name}`
-                : 'El documento es obligatorio para radicar la novedad.'}
+                : onBehalf
+                  ? 'Opcional: puedes registrar la novedad sin documento.'
+                  : 'El documento es obligatorio para radicar la novedad.'}
             </span>
           </label>
         </fieldset>
@@ -257,7 +331,11 @@ export function EmployeeRequestDialog({
             className="button button--primary"
             disabled={busy}
           >
-            {uploading || creating ? 'Radicando…' : 'Radicar novedad'}
+            {uploading || creating
+              ? 'Radicando…'
+              : onBehalf
+                ? 'Registrar y aprobar novedad'
+                : 'Radicar novedad'}
           </button>
           <button
             type="button"

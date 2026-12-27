@@ -744,3 +744,41 @@ test('Extintores y especiales usan formularios propios', async ({ page }) => {
   await specialDialog.getByRole('button', { name: 'Cancelar' }).click();
 });
 
+test('Eventos AT/EL sincroniza novedades con turnos y SST registra a nombre del colaborador', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/eventos?year=2026', { waitUntil: 'networkidle' });
+  await expect(
+    page.getByRole('heading', {
+      name: 'Novedades del colaborador y cuadro de turnos',
+    }),
+  ).toBeVisible({ timeout: 30_000 });
+  const yearSelect = page
+    .locator('.compliance-filter-grid label.field')
+    .filter({ hasText: 'Año' })
+    .locator('select');
+  await expect(yearSelect).toHaveValue('2026');
+  const panel = page.locator('.atel-requests-panel');
+  await expect(panel.getByText('En cuadro de turnos').first()).toBeVisible();
+  await expect(
+    panel.getByRole('link', { name: 'Abrir cuadro de turnos' }),
+  ).toHaveAttribute('href', '/app/turnos');
+  await expect(
+    panel.getByRole('button', { name: 'Registrar novedad' }),
+  ).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Registrar novedad' }).click();
+  const dialog = page.locator('.full-screen-view');
+  await expect(
+    dialog.getByRole('heading', { name: 'Registrar novedad de colaborador' }),
+  ).toBeVisible();
+  await expect(dialog.getByText('Colaborador *')).toBeVisible();
+  await expect(dialog.getByText('Origen de la incapacidad')).toBeVisible();
+  await expect(
+    dialog.getByText('Documento de soporte (opcional)'),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.alert--error')).toHaveCount(0);
+});
+

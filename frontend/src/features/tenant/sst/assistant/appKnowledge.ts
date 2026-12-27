@@ -1755,10 +1755,11 @@ export const APP_MODULES: AppModuleGuide[] = [
       'Permite a los colaboradores reportar incapacidades, licencias, casos SOAT, calamidad y permisos con soporte, y a los coordinadores revisarlos y responderlos. Las novedades aprobadas alimentan turnos, nómina e indicadores.',
     steps: [
       'Abre /app/novedades.',
-      'Pulsa «Nueva novedad», elige el tipo, completa título, descripción, fechas y adjunta el documento de soporte (obligatorio).',
+      'Pulsa «Nueva novedad», elige el tipo, completa título, descripción, fechas y adjunta el documento de soporte (obligatorio en autoservicio).',
       'Envía la solicitud; tu coordinador recibe la alerta y la revisa en la pestaña «Por revisar».',
       'Consulta el estado y la respuesta en «Mis novedades».',
-      'El revisor aprueba o rechaza con observaciones; las ausencias aprobadas afectan el cuadro de turnos.',
+      'Si el colaborador no puede radicarla desde su perfil, SST/TH con permiso puede pulsar «Registrar novedad» o hacerlo desde «Novedades del colaborador y cuadro de turnos» en Eventos laborales: elige el colaborador, completa fechas y origen; queda aprobada y sincronizada con el cuadro de turnos.',
+      'El revisor aprueba o rechaza con observaciones; las ausencias aprobadas afectan el cuadro de turnos. Los eventos AT/EL con días de incapacidad también generan su ausencia ARL en turnos.',
     ],
     permissions:
       'Los colaboradores gestionan sus novedades; revisar requiere permiso de revisión (can_review_requests o permisos de nómina).',
@@ -2111,10 +2112,11 @@ export const APP_MODULES: AppModuleGuide[] = [
       'Registra, reporta e investiga accidentes de trabajo, enfermedades laborales e incidentes; controla el reporte a la ARL y el aviso de eventos graves o mortales a la Dirección Territorial del Ministerio de Trabajo, con evidencia PDF.',
     steps: [
       'Abre /app/sst/eventos y revisa los contadores de eventos, reportados, investigados, graves/mortales y avisos pendientes.',
-      'Pulsa «Reportar evento AT/EL», elige el trabajador afectado, la fecha, severidad y tipo de evento.',
+      'En «Novedades del colaborador y cuadro de turnos» consulta las incapacidades, licencias, permisos, SOAT y calamidades sincronizadas con turnos. Puedes registrar una novedad a nombre del trabajador o convertir una incapacidad ARL/SOAT en evento AT/EL.',
+      'Pulsa «Reportar evento AT/EL», elige el trabajador afectado, la fecha, severidad, tipo de evento y días de incapacidad; los días generan la ausencia ARL en el cuadro de turnos.',
       'Registra el reporte a la ARL, la investigación, causas, acciones y participación del COPASST.',
       'Si el evento es grave, muy grave o mortal, registra la fecha y radicado del aviso al Ministerio de Trabajo.',
-      'Adjunta la evidencia PDF y guarda; el registro alimenta los estándares 3.2.1 a 3.2.3.',
+      'Adjunta la evidencia PDF y guarda; el registro alimenta los estándares 3.2.1 a 3.2.3 y el cuadro de turnos.',
     ],
     permissions: 'sst.manage para crear o editar; sst.read para consultar.',
     relatedRoutes: [

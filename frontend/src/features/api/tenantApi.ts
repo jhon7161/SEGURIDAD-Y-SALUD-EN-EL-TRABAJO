@@ -3524,8 +3524,8 @@ export interface TenantEmployeeRequest {
   description: string | null;
   start_date: string;
   end_date: string | null;
-  document_path: string;
-  document_name: string;
+  document_path: string | null;
+  document_name: string | null;
   document_mime: string | null;
   document_size: number | null;
   status: EmployeeRequestStatus;
@@ -3546,6 +3546,7 @@ export interface TenantEmployeeRequest {
   employee_document_number: string;
   site_name: string | null;
   job_profile_name: string | null;
+  sst_event_id: string | null;
   is_own: boolean;
   created_at: string;
   updated_at: string;
@@ -3564,15 +3565,17 @@ export interface ListEmployeeRequestsArgs {
 }
 
 export interface CreateEmployeeRequestInput {
+  employee_id?: string;
   request_type: EmployeeRequestType;
   subject?: string;
   description?: string;
   start_date: string;
   end_date?: string | null;
-  document_path: string;
-  document_name: string;
-  document_mime: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp';
-  document_size: number;
+  document_path?: string | null;
+  document_name?: string | null;
+  document_mime?: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp' | null;
+  document_size?: number | null;
+  incapacity_origin?: 'eps' | 'arl';
 }
 
 export interface ReviewEmployeeRequestInput {
@@ -7872,6 +7875,9 @@ export const tenantApi = createApi({
         'SstManagement',
         'SstSelfAssessment',
         'SstCampaign',
+        'EmployeeRequestInbox',
+        'EmployeeRequests',
+        'Shifts',
       ],
     }),
     updateSstManagementRecord: builder.mutation<
@@ -7906,6 +7912,9 @@ export const tenantApi = createApi({
         'SstManagement',
         'SstSelfAssessment',
         'SstCampaign',
+        'EmployeeRequestInbox',
+        'EmployeeRequests',
+        'Shifts',
       ],
     }),
     deleteSstManagementRecord: builder.mutation<{ ok: boolean }, string>({
@@ -7917,6 +7926,9 @@ export const tenantApi = createApi({
         'SstManagement',
         'SstSelfAssessment',
         'SstCampaign',
+        'EmployeeRequestInbox',
+        'EmployeeRequests',
+        'Shifts',
       ],
     }),
     getSstEquipment: builder.query<
