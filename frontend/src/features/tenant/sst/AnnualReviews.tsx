@@ -98,7 +98,6 @@ const factors = {
   psicosocial: 'Psicosocial',
   biomecanico: 'Biomecánico',
   seguridad: 'Condiciones de seguridad',
-  fenomenos_naturales: 'Fenómenos naturales',
 };
 const labels: Record<string, string> = {
   title: 'Registro',
@@ -542,7 +541,20 @@ function Register({
     const control = controls?.items.find((c) => c.id === fields.control);
     const hazard = kind === 'hazard';
     const body = hazard
-      ? fields
+      ? {
+          name: fields.name,
+          factor: fields.factor,
+          description: [
+            'Riesgo',
+            'Eliminación',
+            'Sustitución',
+            'Ingeniería',
+            'Administrativo',
+            'EPP',
+          ]
+            .map((k) => k + ': ' + String(fields[k]).trim())
+            .join('\n'),
+        }
       : {
           year,
           id: editing?.id,
@@ -756,7 +768,30 @@ function Register({
             <>
               {field('name', 'Peligro')}
               {select('factor', 'Clasificación', factors)}
-              {field('description', 'Descripción y controles propuestos')}
+              {[
+                'Riesgo',
+                'Eliminación',
+                'Sustitución',
+                'Ingeniería',
+                'Administrativo',
+                'EPP',
+              ].map((k) => (
+                <label key={k}>
+                  {k}
+                  <input
+                    required
+                    name={k}
+                    minLength={3}
+                    maxLength={68}
+                    pattern=".*\S.*"
+                    placeholder={
+                      k === 'Riesgo'
+                        ? 'Evento y consecuencia'
+                        : 'Medida o justificación si no aplica'
+                    }
+                  />
+                </label>
+              ))}
             </>
           ) : (
             <>

@@ -2,6 +2,7 @@ import { useMemo, useState, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useGetSstManagementRecordsQuery } from '../../api/tenantApi';
 import {
+  linksOf,
   buildIndex,
   dateOf,
   dimensions,
@@ -69,6 +70,12 @@ export function EventCounts({ events, id }: { events: Index; id: string }) {
           </button>
         );
       })}
+      {!!rows.length && (
+        <small>
+          {rows.reduce((n, e) => n + (Number(e.metadata.lost_days) || 0), 0)}{' '}
+          días perdidos reportados
+        </small>
+      )}
       <dialog
         ref={dialog}
         aria-label="Historial de eventos"
@@ -106,7 +113,14 @@ export function EventCounts({ events, id }: { events: Index; id: string }) {
                 </strong>{' '}
                 · {e.site_name || 'Sin sede'} ·{' '}
                 {String(e.metadata.severity || 'Sin clasificar')} · #
-                {e.id.slice(0, 8)}
+                {e.id.slice(0, 8)} ·{' '}
+                {String(
+                  (
+                    linksOf(e.metadata).find(
+                      (l) => l.key === id || 'hazard:' + l.hazardId === id,
+                    ) as { association?: string } | undefined
+                  )?.association ?? 'Sin confirmar',
+                )}
               </p>
             ))}
       </dialog>

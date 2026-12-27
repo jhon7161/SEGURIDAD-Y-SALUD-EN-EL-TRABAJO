@@ -1,3 +1,4 @@
+import { EventCounts, useEventIndex } from './EventCounts';
 import type { OccupationalDraft } from './OccupationPicker';
 import { ControlCell } from './ControlCell';
 import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
@@ -84,10 +85,7 @@ export function MasterBoard({
   const code = tab === 2 ? 'CAT-020' : 'CAT-004';
   const refs = sectorReferences(sector);
   const query = useGetSgsstCatalogItemsQuery(code);
-  const matrixData = useGetRiskMatrixQuery(
-    {},
-    { skip: !onRisk || !manage || tab === 2 },
-  );
+  const matrixData = useGetRiskMatrixQuery({}, { skip: tab === 2 });
 
   const [create, adding] = useCreateSgsstCatalogItemMutation();
   const [update, editing] = useUpdateSgsstCatalogItemMutation();
@@ -101,9 +99,31 @@ export function MasterBoard({
       )
       .map((row) => [row.item_code.slice(5), row]),
   );
-  const shared = library.filter(
+  const events = useEventIndex(
+    new URLSearchParams(window.location.search).get('year') ?? '',
+    !onRisk || tab === 2,
+  );
+  const own: Blueprint[] = (matrixData.currentData?.hazards ?? [])
+    .filter(
+      (h) => h.code.startsWith('LOCAL-') && h.factor !== 'fenomenos_naturales',
+    )
+    .map((h) => {
+      const lines = (h.description ?? '').split('\n');
+      const risk = lines[0]?.startsWith('Riesgo: ')
+        ? lines.shift()!.slice(8)
+        : 'Por precisar';
+      return {
+        code: h.code,
+        title: h.name,
+        risk,
+        steps: lines.join('\n'),
+        threat: false,
+        origin: 'Propio',
+      };
+    });
+  const shared = [...own, ...library].filter(
     (x) =>
-      relevant(x, sector) &&
+      (x.origin === 'Propio' || relevant(x, sector)) &&
       (!base || base === hazardCode(x)) &&
       normalize(
         [
@@ -209,6 +229,16 @@ export function MasterBoard({
         </button>
       </details>
     );
+    const hazard = matrixData.currentData?.hazards.find(
+      (h) => h.code === hazardCode(x),
+    );
+    const counters =
+      onRisk && hazard && !x.threat ? (
+        <div>
+          <small>Eventos del peligro base · {hazard.name}</small>
+          <EventCounts id={'hazard:' + hazard.id} events={events} />
+        </div>
+      ) : null;
     const matched =
       onRisk && !x.threat && active
         ? matrixData.currentData?.hazards.find((h) => h.code === hazardCode(x))
@@ -360,7 +390,10 @@ export function MasterBoard({
       return (
         <tr key={x.code} data-active={!!active} data-dirty={dirty}>
           <th scope="row">
-            <small>{x.code}</small>
+            <small>
+              {x.origin === 'Propio' ? 'Propio de la empresa' : x.code}
+            </small>
+            {counters}
             <br />
             {tab === 1 ? x.risk : x.title}
             {active && <div>✓ Aplica</div>}
@@ -399,8 +432,10 @@ export function MasterBoard({
     return (
       <article key={x.code} data-active={active || false}>
         <small>
-          {x.sector || x.code} {active ? ' · ✓ Aplica' : ''}
+          {x.origin === 'Propio' ? 'Propio de la empresa' : x.sector || x.code}{' '}
+          {active ? ' · ✓ Aplica' : ''}
         </small>
+        {counters}
         <h3>{tab === 1 ? x.risk : x.title}</h3>
         {!x.threat && (
           <p>{tab === 1 ? 'Peligro · ' + x.title : 'Riesgo · ' + x.risk}</p>

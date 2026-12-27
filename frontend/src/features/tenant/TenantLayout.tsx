@@ -306,6 +306,8 @@ export function TenantLayout() {
     sedes: 'Sedes',
     perfiles: 'Perfiles de cargo',
     gtc45: 'Matriz de peligros',
+    intervencion: 'Intervención',
+    seguimiento: 'Seguimiento de riesgos',
     residual: 'Riesgo residual',
     hazard: 'Peligro propio',
     threat: 'Amenazas',

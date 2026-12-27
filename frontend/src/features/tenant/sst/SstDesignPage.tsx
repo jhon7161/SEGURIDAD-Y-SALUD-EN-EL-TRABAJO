@@ -1,3 +1,4 @@
+import { RiskPlanPicker } from './RiskPlanPicker';
 import { Subnav } from '../../../components/Subnav';
 import { RecordViews } from '../RecordViews';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -1395,6 +1396,14 @@ export function SstDesignPage() {
             )}
           </div>
 
+          {!readOnly && (
+            <RiskPlanPicker
+              training={false}
+              year={year}
+              design={currentDesign}
+              mutate={mutate}
+            />
+          )}
           <div className="eco-plan-summary">
             <span className="badge badge--none">
               {currentDesign.plan.length} actividad(es)
@@ -1685,6 +1694,14 @@ export function SstDesignPage() {
             )}
           </div>
 
+          {!readOnly && (
+            <RiskPlanPicker
+              training={true}
+              year={year}
+              design={currentDesign}
+              mutate={mutate}
+            />
+          )}
           <div className="eco-plan-summary">
             <span className="badge badge--none">
               {currentDesign.training.length} tema(s)

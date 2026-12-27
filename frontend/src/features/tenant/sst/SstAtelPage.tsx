@@ -508,7 +508,7 @@ export function SstAtelPage() {
         lost_days: form.lost_days === '' ? 0 : Number(form.lost_days),
         charged_days: form.charged_days === '' ? 0 : Number(form.charged_days),
         diagnosis: form.diagnosis.trim(),
-        event_links: form.links,
+        event_links: form.links.map((l) => ({ association: 'Presunta', ...l })),
         causes: form.causes.trim(),
         actions: form.actions.trim(),
         copasst: form.copasst,
@@ -1685,6 +1685,31 @@ export function SstAtelPage() {
                 placeholder="Causas inmediatas y básicas: condiciones, actos inseguros y fallas del sistema de gestión."
               />
             </label>
+            {form.links.map((link) => (
+              <label key={link.key} className="field">
+                Asociación · {link.label}
+                <select
+                  className="input"
+                  value={
+                    (link as CauseLink & { association?: string })
+                      .association ?? 'Presunta'
+                  }
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      links: form.links.map((l) =>
+                        l.key === link.key
+                          ? { ...l, association: e.target.value }
+                          : l,
+                      ),
+                    })
+                  }
+                >
+                  <option>Presunta</option>
+                  <option>Confirmada</option>
+                </select>
+              </label>
+            ))}
             <CausePicker
               tenant={context?.tenant_id ?? ''}
               date={form.start_date}

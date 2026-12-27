@@ -1,3 +1,5 @@
+import { GtcEvaluation, timeline } from './sst/GtcEvaluation';
+import { useGetAllRiskControlsQuery } from '../api/tenantApi';
 import {
   OccupationPicker,
   type OccupationalDraft,
@@ -127,10 +129,12 @@ function controlsSummary(assessment: SstRiskAssessment): string {
 }
 
 export function TenantRisksPage({
+  section = 'gtc45',
   embedded = false,
   initialDraft,
   clearDraft,
 }: {
+  section?: string;
   embedded?: boolean;
   initialDraft?: OccupationalDraft;
   clearDraft?: () => void;
@@ -250,9 +254,47 @@ export function TenantRisksPage({
       : '',
   );
   const events = useEventIndex(/^[0-9]{4}$/.test(period) ? period : '');
-  const assessments = (data?.assessments ?? []).filter((row) =>
-    inPeriod(row, period),
-  );
+  const controlList = useGetAllRiskControlsQuery();
+  const [view, choose] = useState('Completa');
+  const [inherit, carry] = useState(false);
+  const year = /^\d{4}$/.test(period) ? Number(period) : currentYear;
+  const mode =
+    section === 'intervencion'
+      ? 'Controles'
+      : section === 'seguimiento'
+        ? 'Seguimiento'
+        : view;
+  const today = todayLocal();
+  const assessments = (data?.assessments ?? []).filter((row) => {
+    const track = timeline(row);
+    const history = track.filter((x) => x.year === year);
+    const linked = events.groups.get('risk:' + row.id)?.records.length;
+    if (
+      !inPeriod(row, period) &&
+      !(
+        period === String(year) &&
+        (history.length ||
+          (inherit &&
+            row.status !== 'cerrado' &&
+            Number(row.evaluation_date.slice(0, 4)) < year))
+      )
+    )
+      return false;
+    if (mode === 'Historial') return !!track.length;
+    if (mode === 'Siniestralidad') return !!linked;
+    if (mode === 'Seguimiento')
+      return (
+        !!linked ||
+        !history.length ||
+        !!(row.review_date && row.review_date <= today) ||
+        controlList.data?.items.some(
+          (c) =>
+            c.risk_assessment_id === row.id &&
+            !['cerrado', 'verificado'].includes(c.status),
+        )
+      );
+    return true;
+  });
   const areas = areasData?.items ?? [];
   const positions = positionsData?.items ?? [];
   const sites = sitesData?.items ?? [];
@@ -718,6 +760,60 @@ export function TenantRisksPage({
         </div>
       )}
 
+      <div className="row-actions" style={{ flexWrap: 'wrap' }}>
+        {section === 'gtc45' ? (
+          [
+            'Completa',
+            'Inicial',
+            'Residual',
+            'Controles',
+            'Siniestralidad',
+            'Historial',
+          ].map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={v === view}
+              className={
+                'button button--small ' +
+                (v === view ? 'button--primary' : 'button--ghost')
+              }
+              onClick={() => choose(v)}
+            >
+              {v}
+            </button>
+          ))
+        ) : (
+          <strong>
+            {mode} · {assessments.length} registros
+          </strong>
+        )}
+        {period === String(year) && (
+          <label>
+            <input
+              type="checkbox"
+              checked={inherit}
+              onChange={(e) => carry(e.target.checked)}
+            />{' '}
+            Incluir abiertos de años anteriores
+          </label>
+        )}
+      </div>
+      {section === 'intervencion' && (
+        <div className="row-actions">
+          <Link to={'/app/sst?seccion=diseno&paso=plan&year=' + year}>
+            Plan de trabajo
+          </Link>
+          <Link to={'/app/sst?seccion=diseno&paso=capacitacion&year=' + year}>
+            Plan de capacitación
+          </Link>
+        </div>
+      )}
+      <p>
+        Valoración GTC 45 · {year}. Selecciona la vigencia para reevaluar
+        registros anteriores. P × C es la escala interna independiente.
+      </p>
+      {controlList.isError && <p role="alert">Controles no disponibles.</p>}
       <EventNote events={events} />
       <div
         className="table-wrap risk-register"
@@ -731,8 +827,13 @@ export function TenantRisksPage({
               <th>Peligro</th>
               <th>Área / cargo</th>
               <th>Tarea y exposición</th>
-              <th>Valoración</th>
-              <th>Nivel</th>
+              <th>GTC 45 · {year}</th>
+              {mode === 'Completa' && (
+                <>
+                  <th>P × C interna</th>
+                  <th>Nivel interno</th>
+                </>
+              )}
               <th>Controles</th>
               <th>Acciones</th>
             </tr>
@@ -740,14 +841,14 @@ export function TenantRisksPage({
           <tbody>
             {isLoading && (
               <tr>
-                <td colSpan={7}>
+                <td colSpan={mode === 'Completa' ? 8 : 6}>
                   <span className="table-secondary">Cargando matriz…</span>
                 </td>
               </tr>
             )}
             {!isError && !isLoading && assessments.length === 0 && (
               <tr>
-                <td colSpan={7}>
+                <td colSpan={mode === 'Completa' ? 8 : 6}>
                   <span className="table-secondary">
                     {period || Object.values(filters).some(Boolean)
                       ? 'No hay peligros con los filtros seleccionados.'
@@ -757,6 +858,11 @@ export function TenantRisksPage({
               </tr>
             )}
             {assessments.map((assessment) => {
+              const assigned = (controlList.data?.items ?? []).filter(
+                (c) => c.risk_assessment_id === assessment.id,
+              );
+              const linked = events.groups.get('risk:' + assessment.id)?.records
+                .length;
               const band = levels.find(
                 (level) => level.level === assessment.risk_level,
               );
@@ -794,27 +900,62 @@ export function TenantRisksPage({
                       {assessment.workers_exposed === 1 ? '' : 's'}
                     </div>
                   </td>
-                  <td data-label="Valoración">
-                    <div className="table-primary">
-                      {assessment.probability} × {assessment.consequence} ={' '}
-                      {assessment.risk_score}
-                    </div>
-                    <div className="table-secondary">
-                      P × C · {assessment.evaluation_date}
-                    </div>
+                  <td data-label="GTC 45">
+                    <GtcEvaluation
+                      key={year}
+                      row={assessment}
+                      year={year}
+                      manage={
+                        canManage &&
+                        year >= Number(assessment.evaluation_date.slice(0, 4))
+                      }
+                      controls={assigned}
+                      review={() => setDetail(assessment)}
+                      mode={mode}
+                    />
+                    {!!linked && <strong>Revisar eventos vinculados</strong>}
+                    {assessment.review_date && (
+                      <div>Revisión {assessment.review_date}</div>
+                    )}
                   </td>
-                  <td data-label="Nivel">
-                    <span
-                      className="badge risk-badge"
-                      style={{
-                        borderColor: band?.color,
-                        background: `${band?.color ?? '#64748b'}1f`,
-                      }}
-                    >
-                      {LEVEL_LABELS[assessment.risk_level]}
-                    </span>
-                  </td>
+                  {mode === 'Completa' && (
+                    <>
+                      <td data-label="Valoración">
+                        <div className="table-primary">
+                          {assessment.probability} × {assessment.consequence} ={' '}
+                          {assessment.risk_score}
+                        </div>
+                        <div className="table-secondary">
+                          P × C · {assessment.evaluation_date}
+                        </div>
+                      </td>
+                      <td data-label="Nivel">
+                        <span
+                          className="badge risk-badge"
+                          style={{
+                            borderColor: band?.color,
+                            background: `${band?.color ?? '#64748b'}1f`,
+                          }}
+                        >
+                          {LEVEL_LABELS[assessment.risk_level]}
+                        </span>
+                      </td>
+                    </>
+                  )}
                   <td data-label="Controles">
+                    {['Seguimiento', 'Controles', 'Residual'].includes(mode) &&
+                      assigned.map((c) => (
+                        <p key={c.id}>
+                          {c.description} · {c.status} ·{' '}
+                          {c.responsible || 'Por asignar'} ·{' '}
+                          {c.due_date || 'Sin fecha'}{' '}
+                          {c.due_date &&
+                            c.due_date < today &&
+                            !['verificado', 'cerrado'].includes(c.status) && (
+                              <strong>Vencido</strong>
+                            )}
+                        </p>
+                      ))}
                     {isPending(assessment, sourceOf(assessment, sources)) && (
                       <button
                         className="button button--ghost button--small"

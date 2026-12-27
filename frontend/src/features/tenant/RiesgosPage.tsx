@@ -26,13 +26,15 @@ type RiesgosTab =
   | 'eventos'
   | 'catalogo'
   | 'residual'
-  | 'hazard';
+  | 'hazard'
+  | 'intervencion'
+  | 'seguimiento';
 
 const TABS: Array<ModuleTabItem<RiesgosTab>> = [
   { id: 'catalogo', label: 'Tablero maestro' },
   { id: 'gtc45', label: 'GTC 45' },
-  { id: 'residual', label: 'Riesgo residual' },
-  { id: 'hazard', label: 'Peligro propio' },
+  { id: 'intervencion', label: 'Intervención' },
+  { id: 'seguimiento', label: 'Seguimiento' },
   { id: 'eventos', label: 'Siniestralidad' },
   { id: 'matrices', label: 'Matrices flexibles' },
   { id: 'higiene', label: 'Higiene ocupacional' },
@@ -46,7 +48,14 @@ const TABS: Array<ModuleTabItem<RiesgosTab>> = [
 export function RiesgosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [draft, setDraft] = useState<OccupationalDraft>();
-  const [tab] = useModuleTab<RiesgosTab>(TABS, 'gtc45', 'seccion');
+  const [selected] = useModuleTab<RiesgosTab>(TABS, 'gtc45', 'seccion');
+  const legacy = searchParams.get('seccion');
+  const tab =
+    legacy === 'hazard'
+      ? 'catalogo'
+      : legacy === 'residual'
+        ? 'gtc45'
+        : selected;
   const showTable = searchParams.get('vista') !== 'tarjetas';
   function setTable(value: boolean) {
     const next = new URLSearchParams(searchParams);
@@ -68,11 +77,31 @@ export function RiesgosPage() {
     <ModuleTabsShell className="module-page riesgos-page">
       <ModuleTabs
         label="Secciones de gestión de riesgos"
-        items={TABS}
+        items={TABS.filter((t) => !['matrices', 'higiene'].includes(t.id))}
         active={tab}
         onChange={(id) => handleTabChange(id)}
       />
-      {(tab === 'residual' || tab === 'hazard') && <AnnualReviews kind={tab} />}
+
+      <details open={tab === 'matrices' || tab === 'higiene'}>
+        <summary style={{ cursor: 'pointer' }}>
+          Herramientas complementarias
+        </summary>
+        <div className="row-actions">
+          {TABS.filter((t) => ['matrices', 'higiene'].includes(t.id)).map(
+            (t) => (
+              <button
+                className="button button--ghost"
+                type="button"
+                key={t.id}
+                aria-pressed={tab === t.id}
+                onClick={() => handleTabChange(t.id)}
+              >
+                {t.label}
+              </button>
+            ),
+          )}
+        </div>
+      </details>
       {tab === 'eventos' && <EventSummary />}
       {tab === 'catalogo' && (
         <>
@@ -83,6 +112,16 @@ export function RiesgosPage() {
             <OccupationPicker
               onPick={(item) => handleTabChange('gtc45', item)}
             />
+          </details>
+          <details
+            className="card"
+            open={legacy === 'hazard'}
+            style={{ padding: 14 }}
+          >
+            <summary style={{ cursor: 'pointer' }}>
+              + Crear peligro propio
+            </summary>
+            <AnnualReviews kind="hazard" />
           </details>
           <MasterBoard
             onRisk={(item) => handleTabChange('gtc45', item)}
@@ -99,7 +138,14 @@ export function RiesgosPage() {
         </>
       )}
       {tab === 'gtc45' && (
+        <details open={legacy === 'residual'}>
+          <summary>Consultar registro residual anterior · escala 1 a 5</summary>
+          <AnnualReviews kind="residual" />
+        </details>
+      )}
+      {['gtc45', 'intervencion', 'seguimiento'].includes(tab) && (
         <TenantRisksPage
+          section={tab}
           initialDraft={draft}
           clearDraft={() => setDraft(undefined)}
         />

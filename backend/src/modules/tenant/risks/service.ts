@@ -43,6 +43,7 @@ interface AssessmentRow {
   status: string;
   notes: string | null;
   control_count: number;
+  evaluations: { year: number; revision: number }[];
   catalog_history: { item_id: string; revision: number }[];
 }
 
@@ -58,6 +59,8 @@ const assessmentSelect = `
          r.probability, r.consequence, r.risk_score, r.risk_level::text,
          r.existing_controls, r.evaluation_date::text,
          r.review_date::text, r.status, r.notes,
+         COALESCE((SELECT jsonb_agg(e.data || jsonb_build_object('year',e.year,'revision',e.revision,'at',e.recorded_at,'author',e.author_id) ORDER BY e.year DESC,e.revision DESC)
+         FROM sst.gtc_evaluations e WHERE e.tenant_id=r.tenant_id AND e.assessment_id=r.id),'[]'::jsonb) AS evaluations,
          COALESCE((SELECT jsonb_agg(jsonb_build_object('revision',v.revision,'item_id',v.item_id,'code',v.item_code,'proposal',v.proposal,'before',v.previous_notes,'after',v.accepted_notes,'at',v.recorded_at,'author',v.author_id) ORDER BY v.revision DESC)
           FROM sst.risk_catalog_revisions v WHERE v.tenant_id=r.tenant_id AND v.assessment_id=r.id),'[]'::jsonb) AS catalog_history,
          (SELECT count(*)::int FROM sst.risk_controls c
@@ -203,7 +206,7 @@ export async function listRiskMatrix(
       }>(
         `SELECT id, code, name, factor::text, description
            FROM sst.hazard_catalog
-          WHERE is_active
+          WHERE is_active AND (owner_tenant_id IS NULL OR owner_tenant_id=app.current_tenant_id())
           ORDER BY factor, code`,
       );
 
@@ -357,6 +360,68 @@ export async function updateRiskAssessment(
         [actor.tenantId, id],
       );
       const existing = await getAssessment(client, actor.tenantId, id);
+      if (input.evaluation) {
+        const e = input.evaluation;
+        const last = existing.evaluations.find((x) => x.year === e.year);
+        const cycle = await client.query(
+          'SELECT status FROM sst.cycles WHERE tenant_id=$1 AND year=$2 FOR SHARE',
+          [actor.tenantId, e.year],
+        );
+        if (
+          !['active', 'draft'].includes(cycle.rows[0]?.status) ||
+          e.year < Number(existing.evaluation_date.slice(0, 4)) ||
+          existing.status === 'cerrado'
+        )
+          throw new AppError(
+            'conflict',
+            'Revisa la vigencia y el estado de la valoración.',
+            409,
+          );
+        if (
+          (last?.revision ?? 0) !== e.revision ||
+          Object.keys(input).some(
+            (k) => k !== 'evaluation' && !['workers_exposed'].includes(k),
+          )
+        )
+          throw new AppError(
+            'conflict',
+            'Recarga la matriz antes de guardar.',
+            409,
+          );
+        const controls = await client.query(
+          `SELECT id,description,status,control_type,responsible,due_date,evidence_path FROM sst.risk_controls
+          WHERE tenant_id=$1 AND risk_assessment_id=$2 AND id=ANY($3::uuid[]) AND status IN ('implementado','verificado','cerrado') FOR SHARE`,
+          [actor.tenantId, id, e.controls],
+        );
+        if (
+          controls.rows.length !== e.controls.length ||
+          Boolean(last) !== Boolean(e.controls.length)
+        )
+          throw new AppError(
+            'conflict',
+            'La valoración residual requiere controles implementados de este registro.',
+            409,
+          );
+        const { np, nr, level } = scoreGtc(e);
+        const snapshot = {
+          ...e,
+          np,
+          nr,
+          level,
+          controls: controls.rows,
+          hazard: existing.hazard_name,
+          task: existing.task,
+          area: existing.area_name,
+          position: existing.position_name,
+          site: existing.site_name,
+          existing: existing.existing_controls,
+        };
+        await client.query(
+          'INSERT INTO sst.gtc_evaluations(tenant_id,assessment_id,year,revision,author_id,data) VALUES($1,$2,$3,$4,$5,$6)',
+          [actor.tenantId, id, e.year, e.revision + 1, actor.userId, snapshot],
+        );
+        return getAssessment(client, actor.tenantId, id);
+      }
       // La aceptación solo puede actualizar la propuesta. No reutilizar valores
       // de exposición de una pestaña antigua ni aplicar defaults del esquema.
       const merged = input.catalog_link
@@ -364,7 +429,7 @@ export async function updateRiskAssessment(
         : { ...existing, ...input };
 
       if (
-        existing.catalog_history.length &&
+        (existing.catalog_history.length || existing.evaluations.length) &&
         merged.hazard_id !== existing.hazard_id
       )
         throw new AppError(
@@ -613,4 +678,22 @@ export async function updateRiskControl(
   } catch (error) {
     throw mapPostgresError(error);
   }
+}
+
+export function scoreGtc(
+  e: NonNullable<UpdateRiskAssessmentInput['evaluation']>,
+) {
+  const np = e.nd === 'B' ? null : e.nd * e.ne;
+  const nr = np === null ? null : np * e.nc;
+  const level =
+    nr === null
+      ? 'IV'
+      : nr >= 600
+        ? 'I'
+        : nr >= 150
+          ? 'II'
+          : nr >= 40
+            ? 'III'
+            : 'IV';
+  return { np, nr, level };
 }

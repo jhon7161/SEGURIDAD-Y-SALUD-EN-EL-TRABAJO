@@ -75,7 +75,17 @@ export const createRiskAssessmentSchema = riskAssessmentBaseSchema.refine(
   },
 );
 
+export const evaluation = z.object({
+  year: z.number().int().min(2000).max(2200),
+  revision: z.number().int().nonnegative(),
+  nd: z.union([z.literal(10), z.literal(6), z.literal(2), z.literal('B')]),
+  ne: z.number().int().min(1).max(4),
+  nc: z.union([z.literal(100), z.literal(60), z.literal(25), z.literal(10)]),
+  reason: z.string().trim().min(5).max(1000),
+  controls: z.array(z.string().uuid()).max(100),
+});
 export const updateRiskAssessmentSchema = riskAssessmentBaseSchema
+  .extend({ evaluation })
   .partial()
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Envía al menos un campo',
