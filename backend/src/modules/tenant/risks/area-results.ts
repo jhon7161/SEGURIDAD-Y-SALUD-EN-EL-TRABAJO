@@ -31,9 +31,13 @@ WITH areas AS (
 export const areaPendingSql = `${scopeSql}
  SELECT c.id,c.description,c.responsible,c.due_date::text AS due_date,c.status,
    c.due_date < (now() AT TIME ZONE 'America/Bogota')::date AS overdue,
-   r.task
+   r.task,r.workers_exposed,h.name AS hazard_name,a.name AS area_name,
+   p.name AS position_name,x.latest_nr AS annual_nr
  FROM scope x JOIN sst.risk_assessments r ON r.id=x.id AND r.tenant_id=$1
  JOIN sst.risk_controls c ON c.risk_assessment_id=x.id AND c.tenant_id=$1
+ LEFT JOIN areas a ON a.id=x.area_id
+ LEFT JOIN core.positions p ON p.id=r.position_id AND p.tenant_id=$1
+ LEFT JOIN sst.hazard_catalog h ON h.id=r.hazard_id AND (h.owner_tenant_id IS NULL OR h.owner_tenant_id=$1)
  WHERE x.area_id IS NOT DISTINCT FROM $3::uuid
  AND c.status NOT IN ('verificado','cerrado')
  ORDER BY c.due_date ASC NULLS LAST,c.id`;

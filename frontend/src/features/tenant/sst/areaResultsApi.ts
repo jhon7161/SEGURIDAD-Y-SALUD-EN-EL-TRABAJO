@@ -17,6 +17,11 @@ export type Row = {
 type Pending = {
   id: string;
   task: string;
+  hazard_name: string | null;
+  area_name: string | null;
+  position_name: string | null;
+  workers_exposed: number | null;
+  annual_nr: string | null;
   description: string;
   responsible: string | null;
   due_date: string | null;

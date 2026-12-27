@@ -308,22 +308,26 @@ function PendingList({
                   : c.status.replaceAll('_', ' ')}
               </div>
               {manage && <ControlAssignment control={c} />}
-              {manage && (
-                <Link
-                  to={
-                    '/app/sst?' +
-                    new URLSearchParams({
-                      seccion: 'diseno',
-                      paso: 'plan',
-                      year: String(year),
-                      areaControl: area,
-                      control: c.id,
-                    })
-                  }
-                >
-                  Ver en el plan anual
-                </Link>
-              )}
+              {manage &&
+                (['plan', 'capacitacion'] as const).map((paso) => (
+                  <Link
+                    key={paso}
+                    to={
+                      '/app/sst?' +
+                      new URLSearchParams({
+                        seccion: 'diseno',
+                        paso,
+                        year: String(year),
+                        areaControl: area,
+                        control: c.id,
+                      })
+                    }
+                  >
+                    {paso === 'plan'
+                      ? 'Ver en el plan anual'
+                      : 'Ver en el plan de capacitación'}
+                  </Link>
+                ))}
             </article>
           ))}
         </>

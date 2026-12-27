@@ -127,6 +127,11 @@ try {
             {
               id: 'carry',
               task: 'Curación',
+              hazard_name: 'Fluidos biológicos',
+              area_name: 'Cirugía',
+              position_name: 'Enfermería',
+              workers_exposed: 7,
+              annual_nr: '120',
               description: 'Cambiar guantes',
               status: 'implementado',
               overdue: true,
@@ -616,6 +621,12 @@ try {
       await detail.getByRole('button', { name: 'Guardar asignación' }).click();
       await detail.getByText(/Equipo quirúrgico · 07/).waitFor();
       assert.equal(assigned.responsible, 'Equipo quirúrgico');
+      const trainingUrl = new URL(
+        await detail
+          .getByRole('link', { name: 'Ver en el plan de capacitación' })
+          .getAttribute('href'),
+        base,
+      );
       const planUrl = new URL(
         await detail
           .getByRole('link', { name: 'Ver en el plan anual' })
@@ -657,6 +668,31 @@ try {
       planUrl.searchParams.set('control', 'retirado');
       await openPlan();
       await panel.getByText(/ya no está pendiente/).waitFor();
+      trainingUrl.searchParams.set('module', '5');
+      assert.equal(trainingUrl.searchParams.get('paso'), 'capacitacion');
+      reads.length = 0;
+      await p.goto(base + '/scripts/guide-fixture.html' + trainingUrl.search);
+      await panel
+        .getByText(/Expuestos: 7 · Cirugía · Enfermería · NR 2027 · 120/)
+        .waitFor();
+      const addTraining = panel.getByRole('button', {
+        name: 'Agregar capacitación al borrador',
+      });
+      await addTraining.click();
+      await panel
+        .getByText(/Ya incluido · Fluidos biológicos · Cambiar guantes/)
+        .waitFor();
+      assert.equal(await addTraining.count(), 0);
+      const values = await p
+        .locator('input,textarea')
+        .evaluateAll((nodes) => nodes.map((n) => n.value));
+      assert(values.includes('Expuestos: 7 · Cirugía · Enfermería'));
+      assert(values.includes('Equipo quirúrgico'));
+      assert(
+        !reads.some(
+          (x) => x.includes('risk-controls') || x.includes('prevention-guides'),
+        ),
+      );
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

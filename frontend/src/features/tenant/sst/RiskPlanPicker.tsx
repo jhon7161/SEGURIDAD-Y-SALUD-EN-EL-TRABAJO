@@ -21,7 +21,7 @@ export function RiskPlanPicker(props: Props) {
   const [params, setParams] = useSearchParams();
   const area = params.get('areaControl');
   const control = params.get('control');
-  if (!props.training && area && control) {
+  if (area && control) {
     return (
       <PlanControl
         {...props}
@@ -40,6 +40,7 @@ export function RiskPlanPicker(props: Props) {
 }
 
 function PlanControl({
+  training,
   year,
   design,
   mutate,
@@ -48,8 +49,10 @@ function PlanControl({
   clear,
 }: Props & { area: string; control: string; clear: () => void }) {
   const tenant = useAppSelector((s) => s.auth.context?.tenant_id) ?? '';
-  const id = 'plan-control-' + control;
-  const existing = design.plan.find((item) => item.id === id);
+  const id = (training ? 'training-control-' : 'plan-control-') + control;
+  const existing = training
+    ? design.training.find((item) => item.id === id)
+    : design.plan.find((item) => item.id === id);
   const q = areaResultsApi.useAreaPendingQuery(
     { tenant, year, area },
     {
@@ -60,15 +63,32 @@ function PlanControl({
   const item = q.currentData?.items.find((c) => c.id === control);
   const due = item?.due_date;
   const future = !!due && Number(due.slice(0, 4)) > year;
-  const scheduled = due?.startsWith(year + '-');
+  const months = due?.startsWith(year + '-') ? [Number(due.slice(5, 7))] : [];
+  const population = [
+    item?.workers_exposed != null ? 'Expuestos: ' + item.workers_exposed : '',
+    item?.area_name,
+    item?.position_name,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+    .slice(0, 200);
+  const topic = [item?.hazard_name, item?.description]
+    .filter(Boolean)
+    .join(' · ')
+    .slice(0, 260);
   return (
     <section className="eco-plan-summary" aria-label="Control seleccionado">
       <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
         <strong>Control de riesgos · {year}</strong>
         {existing ? (
           <p role="status">
-            Ya incluido · {existing.activity} · {existing.progress}% de avance.
-            Guarda el plan si tienes cambios pendientes.
+            Ya incluido ·{' '}
+            {'topic' in existing
+              ? existing.topic +
+                ' · ' +
+                (existing.status === 'executed' ? 'Ejecutada' : 'Programada')
+              : existing.activity + ' · ' + existing.progress + '% de avance'}
+            . Guarda el plan si tienes cambios pendientes.
           </p>
         ) : q.isError ? (
           <p role="alert">
@@ -86,7 +106,22 @@ function PlanControl({
           </p>
         ) : (
           <>
-            <h3>{item.description}</h3>
+            <h3>{training ? topic : item.description}</h3>
+            {training && (
+              <>
+                <p>
+                  {population || 'Población por definir'} ·{' '}
+                  {item.annual_nr == null
+                    ? 'Sin NR anual'
+                    : 'NR ' + year + ' · ' + item.annual_nr}
+                </p>
+                <small>
+                  El número de expuestos corresponde a esta tarea. Revisa la
+                  población y confirma si el responsable del control será el
+                  facilitador.
+                </small>
+              </>
+            )}
             <p>
               {item.task} · {item.responsible || 'Sin responsable'} ·{' '}
               {due?.split('-').reverse().join('/') || 'Sin fecha'}
@@ -94,7 +129,7 @@ function PlanControl({
             <p>
               {future
                 ? 'El vencimiento pertenece a una vigencia posterior.'
-                : scheduled
+                : months.length
                   ? 'Se propone el mes del vencimiento.'
                   : 'Elige el mes de ejecución en el plan de esta vigencia.'}
             </p>
@@ -104,34 +139,51 @@ function PlanControl({
                 className="button button--primary"
                 onClick={() =>
                   mutate((d) =>
-                    d.plan.some((x) => x.id === id)
-                      ? d
-                      : {
-                          ...d,
-                          plan: [
-                            ...d.plan,
-                            {
-                              id,
-                              activity: [item.description, item.task]
-                                .filter(Boolean)
-                                .join(' · ')
-                                .slice(0, 260),
-                              responsible: item.responsible ?? '',
-                              resource: '',
-                              months:
-                                scheduled && due
-                                  ? [Number(due.slice(5, 7))]
-                                  : [],
-                              standards: [],
-                              progress: 0,
-                              status: 'planned',
-                            },
-                          ],
-                        },
+                    training
+                      ? d.training.some((x) => x.id === id)
+                        ? d
+                        : {
+                            ...d,
+                            training: [
+                              ...d.training,
+                              {
+                                id,
+                                topic,
+                                population,
+                                facilitator: item.responsible ?? '',
+                                standards: [],
+                                months,
+                                status: 'planned',
+                              },
+                            ],
+                          }
+                      : d.plan.some((x) => x.id === id)
+                        ? d
+                        : {
+                            ...d,
+                            plan: [
+                              ...d.plan,
+                              {
+                                id,
+                                activity: [item.description, item.task]
+                                  .filter(Boolean)
+                                  .join(' · ')
+                                  .slice(0, 260),
+                                responsible: item.responsible ?? '',
+                                resource: '',
+                                months,
+                                standards: [],
+                                progress: 0,
+                                status: 'planned',
+                              },
+                            ],
+                          },
                   )
                 }
               >
-                Agregar al borrador del plan
+                {training
+                  ? 'Agregar capacitación al borrador'
+                  : 'Agregar al borrador del plan'}
               </button>
             )}
           </>
