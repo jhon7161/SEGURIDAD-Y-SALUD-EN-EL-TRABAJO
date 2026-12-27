@@ -28,10 +28,10 @@ export function useEventIndex(year: string, skip = false, filters?: Filters) {
 }
 type Index = ReturnType<typeof useEventIndex>;
 const metrics = [
-  ['AT', 'Accidentes de trabajo', '#984100', '#fff1d6'],
-  ['EL', 'Enfermedades laborales', '#115197', '#e1efff'],
-  ['Incidente', 'Incidentes', '#574392', '#eeeaff'],
-  ['Mortal', 'Eventos mortales', '#a21239', '#ffe5ed'],
+  ['AT', 'Accidentes de trabajo', '#ffd88a', '#44310f'],
+  ['EL', 'Enfermedades laborales', '#9fe0ff', '#12395c'],
+  ['Incidente', 'Incidentes', '#d9ccff', '#2c1f5c'],
+  ['Mortal', 'Eventos mortales', '#ffb4c4', '#43192a'],
 ];
 export function EventCounts({ events, id }: { events: Index; id: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -79,6 +79,7 @@ export function EventCounts({ events, id }: { events: Index; id: string }) {
       <dialog
         ref={dialog}
         aria-label="Historial de eventos"
+        className="event-counts-dialog"
         style={{
           width: 'min(450px,90vw)',
           maxHeight: '75vh',

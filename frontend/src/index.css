@@ -21092,11 +21092,13 @@ button.sst-site-card:focus-visible {
 
 .emo-evidence-menu {
   position: relative;
+  flex: 0 0 auto;
 }
 
 .emo-evidence-menu > summary {
   list-style: none;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .emo-evidence-menu > summary::-webkit-details-marker {
