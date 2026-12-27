@@ -3319,3 +3319,436 @@
     color: #c6d5ff;
   }
 }
+
+/* Nuevos modulos SST: resultados por area, catalogo y tablero de higiene */
+@media screen {
+  #root .app-shell .button:not(.button--primary):not(.button--ghost):not(.button--danger):not(.button--secondary):not(.button--status-ok):not(.button--status-warn):not(.button--status-danger):not(.button--status-na) {
+    background: #14294e;
+    border-color: #4a658f;
+    color: #eef5ff;
+    box-shadow: none;
+  }
+  #root .app-shell .button:not(.button--primary):not(.button--ghost):not(.button--danger):not(.button--secondary):not(.button--status-ok):not(.button--status-warn):not(.button--status-danger):not(.button--status-na):hover:not(:disabled) {
+    background: #213d6d;
+    border-color: #6f9bff;
+    color: #ffffff;
+  }
+  #root .app-shell .matrix-list__title .badge {
+    background: #302357;
+    border-color: #6d5bd0;
+    color: #d9ccff;
+  }
+  #root .app-shell .hygiene-chart-card {
+    background: #0c1b38 !important;
+    border-color: #354b78 !important;
+    color: #eef4ff;
+    box-shadow: var(--elevation);
+  }
+  #root .app-shell .hygiene-chart-card .panel {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  #root .app-shell .hygiene-chart__title {
+    color: #f5f8ff;
+  }
+  #root .app-shell .hygiene-chart__subtitle {
+    color: #bfd0ee;
+  }
+  #root .app-shell .hygiene-chart__open {
+    background: #302357;
+    border-color: #6d5bd0;
+    color: #d9ccff;
+  }
+  #root .app-shell :is(.hygiene-chart__summary span, .hygiene-chart-detail__summary span) {
+    background: #122449;
+    border-color: #486494;
+    color: #dbe7ff;
+  }
+  #root .app-shell .sst-area-results {
+    background: #0c1b38 !important;
+    border-color: #354b78 !important;
+    color: #eef4ff;
+  }
+  #root .app-shell .sst-area-results :is(h2, h3, strong) {
+    color: #f5f8ff;
+  }
+  #root .app-shell .sst-area-results :is(p, small) {
+    color: #bfd0ee;
+  }
+  #root .app-shell .sst-area-results a {
+    color: #9fe0ff;
+  }
+  #root .app-shell .sst-area-results :is(input, select) {
+    background: #102343;
+    border-color: #3d587f;
+    color: #eef4ff;
+  }
+  #root .app-shell .area-metrics button {
+    background: #102343;
+    border-color: #3d587f;
+    color: #eef4ff;
+  }
+  #root .app-shell .area-metrics button:hover,
+  #root .app-shell .area-metrics button:focus-visible {
+    border-color: #6f9bff;
+    background: #17305a;
+  }
+  #root .app-shell .area-metrics button[aria-pressed='true'] {
+    background: linear-gradient(120deg, #422071, #7922c6 72%, #49319a);
+    border-color: #b865fc;
+    color: #ffffff;
+  }
+  #root .app-shell .sst-area-results .area-scroll {
+    border-color: #354b78;
+    background: #0e1e40;
+  }
+  #root .app-shell .sst-area-results :is(th, td) {
+    border-color: #354b78;
+  }
+  #root .app-shell .sst-area-results thead th {
+    background: #102343;
+    color: #f5f8ff;
+  }
+  #root .app-shell .sst-area-results tbody tr:nth-child(even) {
+    background: #102343;
+  }
+  #root .app-shell .sst-area-results tbody tr:hover {
+    background: #17305a;
+  }
+  #root .app-shell .sst-area-results td[data-alert='true'] {
+    background: #43192a;
+    color: #ffb4c4;
+  }
+  #root .app-shell .area-pending article {
+    background: #0e1e40;
+    border-color: #354b78;
+    border-left-color: #b865fc;
+    color: #eef4ff;
+  }
+  #root .app-shell .area-pending b {
+    color: #ffb4c4;
+  }
+  #root .app-shell .prev-matrix tbody th {
+    background: #102343 !important;
+    color: #eef4ff !important;
+  }
+  #root .app-shell .prev-matrix tr[data-active='true'] th {
+    background: #0d3f35 !important;
+    color: #a2ffdc !important;
+  }
+  #root .app-shell .prev-matrix tr:hover td {
+    background: #17305a;
+  }
+  #root .app-shell .prev-matrix textarea.prev-control {
+    background: #102343;
+    border-color: #3d587f;
+    color: #eef4ff;
+  }
+  #root .app-shell .prev-matrix .prev-draft {
+    background: #44310f;
+    color: #ffd88a;
+  }
+  #root .app-shell .prev-grid article[data-active='true'] {
+    background: #0d3f35;
+    border-color: #1b806c;
+  }
+  #root .app-shell .prev-board[data-expanded='true'] > .prev-tools:first-of-type {
+    background: #0c1b38;
+  }
+}
+
+/* Boton primario: conservar contraste tambien en hover */
+@media screen {
+  #root .app-shell .button.button--primary {
+    background: linear-gradient(120deg, #422071, #7922c6 72%, #49319a) !important;
+    border-color: #b865fc !important;
+    color: #ffffff !important;
+  }
+  #root .app-shell .button.button--primary:hover:not(:disabled) {
+    background: linear-gradient(120deg, #4b2385, #8530d6 72%, #5237a8) !important;
+    border-color: #c77dff !important;
+    color: #ffffff !important;
+  }
+}
+
+/* Mapa PHVA: ciclos, Mi dia SST, sedes y evaluacion */
+@media screen {
+  #root .app-shell :is(.sst-phva-cycle, .sst-phva-group, .sst-my-day, .sst-sites-strip) {
+    background: #0c1b38 !important;
+    border-color: #354b78 !important;
+    color: #eef4ff;
+  }
+  #root .app-shell .sst-phva-cycle__head {
+    background: linear-gradient(110deg, #102343, #123353 70%, #1c2a5c) !important;
+    border-bottom-color: #354b78 !important;
+    color: #f5f8ff;
+  }
+  #root .app-shell .sst-phva-cycle__head :is(h2, h3, h4, .eyebrow) {
+    color: #f5f8ff !important;
+  }
+  #root .app-shell .sst-phva-cycle__head p {
+    color: #bfd0ee !important;
+  }
+  #root .app-shell .sst-phva-cycle__count {
+    background: #1e2f5c;
+    color: #c6d5ff;
+  }
+  #root .app-shell .sst-phva-group__head {
+    background: #102343;
+    border-color: #354b78;
+    color: #eef4ff;
+  }
+  #root .app-shell .sst-phva-group__head :is(h4, span) {
+    color: #dbe7ff;
+  }
+  #root .app-shell .sst-phva-table {
+    border-color: #354b78;
+  }
+  #root .app-shell .sst-phva-table :is(th, td) {
+    border-color: #354b78;
+  }
+  #root .app-shell .sst-phva-table thead th {
+    background: #102343;
+    color: #f5f8ff;
+  }
+  #root .app-shell .sst-phva-table tbody tr:nth-child(even) {
+    background: #102343;
+  }
+  #root .app-shell .sst-phva-table .table-primary {
+    color: #d9ccff;
+  }
+  #root .app-shell .sst-phva-evaluation {
+    background: #0c1b38 !important;
+    border-color: #354b78 !important;
+    color: #eef4ff;
+  }
+  #root .app-shell .sst-phva-evaluation > summary {
+    color: #dbe7ff;
+  }
+  #root .app-shell .sst-phva-summary__item {
+    background: #0e1e40 !important;
+    border-color: #3d587f !important;
+    color: #eef4ff;
+  }
+  #root .app-shell .sst-phva-map .sst-phva-summary__item:nth-child(1) {
+    border-top-color: #a780ff;
+  }
+  #root .app-shell .sst-phva-map .sst-phva-summary__item:nth-child(2) {
+    border-top-color: #7aa2ff;
+  }
+  #root .app-shell .sst-phva-map .sst-phva-summary__item:nth-child(3) {
+    border-top-color: #6fd3ff;
+  }
+  #root .app-shell .sst-phva-map .sst-phva-summary__item:nth-child(4) {
+    border-top-color: #ffb86b;
+  }
+  #root .app-shell .sst-phva-summary__item :is(strong, .stat-label) {
+    color: #f5f8ff;
+  }
+  #root .app-shell .sst-my-day__head strong,
+  #root .app-shell .sst-sites-strip__head strong {
+    color: #f5f8ff;
+  }
+  #root .app-shell .sst-my-day__head .eyebrow,
+  #root .app-shell .sst-sites-strip__head .eyebrow {
+    color: #7fe9f5;
+  }
+  #root .app-shell .sst-my-day__card {
+    background: #0e1e40 !important;
+    border-color: #354b78 !important;
+    color: #eef4ff;
+  }
+  #root .app-shell .sst-my-day__card.sst-my-day__card--danger {
+    background: #43192a !important;
+    border-color: #a44363 !important;
+  }
+  #root .app-shell .sst-my-day__card > strong {
+    color: #f5f8ff;
+  }
+  #root .app-shell .sst-my-day__card li a {
+    color: #e6efff;
+  }
+  #root .app-shell .sst-my-day__card li span,
+  #root .app-shell .sst-my-day__card .table-secondary {
+    color: #bfd0ee;
+  }
+  #root .app-shell .sst-site-card {
+    background: #102343;
+    border-color: #3d587f;
+    color: #eef4ff;
+  }
+  #root .app-shell .sst-site-card:hover,
+  #root .app-shell .sst-site-card:focus-visible {
+    border-color: #6f9bff;
+    background: #17305a;
+  }
+  #root .app-shell .sst-site-card .table-secondary {
+    color: #bfd0ee;
+  }
+  #root .app-shell .self-assessment-article28 {
+    background: #0c1b38 !important;
+    border-color: #354b78 !important;
+    border-left-color: var(--ok);
+    color: #eef4ff;
+  }
+  #root .app-shell .self-assessment-article28--critical {
+    border-left-color: var(--danger);
+  }
+  #root .app-shell .self-assessment-article28--moderate {
+    border-left-color: var(--warn);
+  }
+  #root .app-shell .self-assessment-article28 :is(h3, strong) {
+    color: #f5f8ff;
+  }
+  #root .app-shell .self-assessment-article28 p {
+    color: #bfd0ee;
+  }
+  #root .app-shell .self-assessment-article28 .eyebrow {
+    color: #7fe9f5;
+  }
+  #root .app-shell .sst-phva-overview {
+    background: #0c1b38;
+    border-color: #354b78;
+    color: #eef4ff;
+  }
+  #root .app-shell .sst-phva-overview__card {
+    background: #0e1e40;
+    border-color: #354b78;
+    color: #eef4ff;
+  }
+  #root .app-shell .sst-phva-overview__card:hover,
+  #root .app-shell .sst-phva-overview__card:focus-visible {
+    background: #17305a;
+    border-color: #6f9bff;
+  }
+  #root .app-shell .sst-phva-overview__card :is(strong, .stat-label) {
+    color: #f5f8ff;
+  }
+  #root .app-shell .sst-phva-overview__card .table-secondary {
+    color: #bfd0ee;
+  }
+  #root .app-shell .sst-phva-overview__card progress {
+    background: #1d3359;
+  }
+  #root .app-shell .sst-phva-overview__card progress::-webkit-progress-bar {
+    background: #1d3359;
+  }
+  #root .app-shell .sst-pin-button {
+    background: #122449;
+    border-color: #486494;
+    color: #dbe7ff;
+  }
+  #root .app-shell .sst-pin-button:hover {
+    background: #17305a;
+    border-color: #6f9bff;
+    color: #ffffff;
+  }
+  #root .app-shell .sst-pin-button--active {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+    color: var(--brand-strong);
+  }
+}
+
+/* Perfil del colaborador: cabecera de perfil de cargo */
+@media screen {
+  #root .app-shell .profile-hero {
+    background:
+      radial-gradient(420px 180px at 100% 0%, rgba(82, 52, 180, 0.22), transparent 70%),
+      #0c1b38 !important;
+    border-color: #354b78 !important;
+    color: #eef4ff;
+  }
+  #root .app-shell .profile-hero-main h2 {
+    color: #f5f8ff;
+  }
+  #root .app-shell .profile-hero-main p {
+    color: #bfd0ee;
+  }
+  #root .app-shell .profile-progress .progress-track {
+    background: #1d3359;
+  }
+  #root .app-shell .profile-progress-top span {
+    color: #dbe7ff;
+  }
+  #root .app-shell .profile-progress p {
+    color: #bfd0ee;
+  }
+}
+
+/* Dialogos SST: guia de prevencion, trazabilidad y exposicion */
+@media screen {
+  dialog.risk-guide,
+  dialog.risk-trace,
+  dialog.exposure-dialog {
+    background: #0c1b38;
+    color: #eef4ff;
+    border: 1px solid #354b78;
+  }
+  dialog.risk-guide::backdrop,
+  dialog.risk-trace::backdrop,
+  dialog.exposure-dialog::backdrop {
+    background: rgba(2, 6, 23, 0.74);
+  }
+  dialog.risk-guide header,
+  dialog.risk-trace header {
+    background: linear-gradient(110deg, #102343, #163b5c 68%, #0d3f4a);
+    color: #f5f8ff;
+  }
+  dialog.risk-guide :is(strong, h2, h3, h4, label),
+  dialog.risk-trace :is(strong, h2, h3, h4, label) {
+    color: #f5f8ff;
+  }
+  dialog.risk-guide p,
+  dialog.risk-guide small,
+  dialog.risk-trace p,
+  dialog.risk-trace small {
+    color: #bfd0ee;
+  }
+  dialog.risk-guide :is(select, textarea, input),
+  dialog.risk-trace select {
+    background: #102343;
+    border-color: #3d587f;
+    color: #eef4ff;
+  }
+  dialog.risk-guide button,
+  dialog.risk-guide a {
+    background: #14294e;
+    border: 1px solid #4a658f;
+    color: #e6efff;
+  }
+  dialog.risk-guide button:hover,
+  dialog.risk-guide a:hover {
+    background: #213d6d;
+    border-color: #6f9bff;
+    color: #ffffff;
+  }
+  dialog.risk-guide .primary {
+    background: linear-gradient(120deg, #422071, #7922c6 72%, #49319a);
+    border-color: #b865fc;
+    color: #ffffff;
+  }
+  dialog.risk-guide .guide-import {
+    background: #0e2f38;
+    border-left-color: #2dd4bf;
+    color: #e6efff;
+  }
+  dialog.risk-trace :is(button, select) {
+    background: #14294e;
+    border-color: #4a658f;
+    color: #eef4ff;
+  }
+  dialog.risk-trace article,
+  dialog.risk-trace .rt-action {
+    background: #10353a;
+    border-color: #1b806c;
+    color: #eef4ff;
+  }
+  dialog.risk-trace .rt-line {
+    border-color: #354b78;
+  }
+  #root .app-shell .sst-phva-table td::before {
+    color: #bfd0ee;
+  }
+}
