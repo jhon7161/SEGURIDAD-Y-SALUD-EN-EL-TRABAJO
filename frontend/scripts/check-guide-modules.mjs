@@ -185,6 +185,47 @@ try {
           ],
         },
       });
+    if (path.includes('/epp-coverage/')) {
+      const row = {
+        assessment: 'link',
+        task: 'Auditoría',
+        site: 'Centro',
+        area: 'Planta',
+        position: 'Operario',
+        hazard: 'Ruido',
+        equipment: 'Protector auditivo',
+        epp_id: 'e',
+        quantity: 1,
+        is_required: true,
+        replacement_frequency_days: 90,
+        available: 4,
+        exposed: 4,
+        delivered: 3,
+        due: 1,
+        review: 0,
+        cutoff: '2026-12-26',
+      };
+      return r.fulfill({
+        json: {
+          items: path.endsWith('2027')
+            ? [
+                row,
+                {
+                  ...row,
+                  assessment: 'two',
+                  task: 'Trabajo auxiliar',
+                  equipment: null,
+                  epp_id: null,
+                  available: null,
+                  is_required: null,
+                  due: 0,
+                  delivered: 0,
+                },
+              ]
+            : [],
+        },
+      });
+    }
     if (path.includes('/surveillance-coverage/')) {
       const task = {
         id: 'link',
@@ -532,6 +573,35 @@ try {
         .evaluateAll((els) => els.map((e) => e.value));
 
       for (const v of ['p', 'a', 'e', 'link']) assert(vals.includes(v));
+      reads.length = 0;
+      await p.getByRole('link', { name: 'Cobertura y reposiciones' }).click();
+      const ep = p.getByRole('region', { name: 'Cobertura de EPP' });
+      await ep.getByText('75 %').waitFor();
+      assert.equal(await ep.locator('tbody tr').count(), 2);
+      await p.getByRole('button', { name: /Faltan entregas/ }).click();
+      assert.equal(await ep.locator('tbody tr').count(), 1);
+      await p.getByRole('button', { name: /Sin EPP vinculado/ }).click();
+      await ep.getByText('Trabajo auxiliar').waitFor();
+      assert.equal(await ep.locator('tbody tr').count(), 1);
+      await p.getByRole('button', { name: /Reposición/ }).click();
+      await ep.getByText('Protector auditivo').waitFor();
+      assert(
+        await p
+          .locator('.sst-area-results')
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      );
+      await p.getByLabel('Vigencia de EPP').selectOption('2026');
+      await p.getByText(/No hay exposiciones individuales/).waitFor();
+      assert(
+        !reads.some(
+          (x) => x.includes('risk-matrix') || x.includes('epp/deliveries'),
+        ),
+      );
+      await p.getByRole('link', { name: 'Entregas', exact: true }).click();
+      assert.equal(
+        await p.getByLabel('Año de entregas', { exact: true }).first().inputValue(),
+        '2026',
+      );
     }
     if (i === 1) {
       await p.getByText(/La inscripción automática está pausada/).waitFor();
@@ -593,7 +663,10 @@ try {
       assert.equal(enrollment.length, 1);
       assert.equal(enrollment[0].metadata.sve_program, 'auditivo');
       assert.equal(enrollment[0].metadata.sve_year, 2027);
-      await p.goto(base + '/scripts/guide-fixture.html?module=1&program=auditivo&year=2026');
+      await p.goto(
+        base +
+          '/scripts/guide-fixture.html?module=1&program=auditivo&year=2026',
+      );
       await p.getByText(/La vigencia 2026 está en consulta/).waitFor();
       await p.getByText(/Revisar candidatos · 1 · 2026/).waitFor();
       assert.equal(await btn('Incluir en el programa').count(), 0);

@@ -1,3 +1,4 @@
+import { eppCoverage } from '../../modules/tenant/risks/epp-coverage.js';
 import { surveillance } from '../../modules/tenant/risks/surveillance.js';
 import { z } from 'zod';
 import { areaResults } from '../../modules/tenant/risks/area-results.js';
@@ -52,6 +53,11 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
   app.get('/sst/surveillance-coverage/:year', tenantDbGuard('sst.read'), async (request, reply) => {
     const { year } = guideParams.parse(request.params);
     const data = await surveillance(app.db, tenantContext(request), year);
+    return reply.header('Cache-Control', 'no-store').send(data);
+  });
+  app.get('/sst/epp-coverage/:year', tenantDbGuard('sst.read'), async (request, reply) => {
+    const { year } = guideParams.parse(request.params);
+    const data = await eppCoverage(app.db, tenantContext(request), year);
     return reply.header('Cache-Control', 'no-store').send(data);
   });
   const guidePath = '/sst/prevention-guides/:year';

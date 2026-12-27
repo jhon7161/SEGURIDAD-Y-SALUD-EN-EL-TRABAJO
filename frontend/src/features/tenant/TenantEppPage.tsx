@@ -1,3 +1,5 @@
+import { EppCoverage } from './sst/EppCoverage';
+import { readYear, years } from './sst/prevention';
 import { GuideSuggestions } from './sst/GuideSuggestions';
 import { Subnav } from '../../components/Subnav';
 import { useEffect, useMemo, useState } from 'react';
@@ -155,6 +157,11 @@ const CURRENT_YEAR = new Date().getFullYear();
 const EMPTY_LIST: never[] = [];
 
 export function TenantEppPage() {
+  const [params] = useSearchParams();
+  return params.get('tab') === 'coverage' ? <EppCoverage /> : <EppOperations />;
+}
+
+function EppOperations() {
   const context = useAppSelector((state) => state.auth.context);
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) &&
@@ -189,7 +196,7 @@ export function TenantEppPage() {
   }, [requestedTab]);
   const [siteFilter, setSiteFilter] = useState('');
   const [deliveryMonth, setDeliveryMonth] = useState('');
-  const [deliveryYear, setDeliveryYear] = useState(String(CURRENT_YEAR));
+  const [deliveryYear, setDeliveryYear] = useState(() => String(readYear(searchParams.toString())));
   const [deliveryArea, setDeliveryArea] = useState('');
   const [deliveryPosition, setDeliveryPosition] = useState('');
   const [deliverySearch, setDeliverySearch] = useState('');
@@ -784,6 +791,12 @@ export function TenantEppPage() {
           className="row-actions"
           style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}
         >
+          {canSeeEmployeeProfile && (
+            <Link className="button button--ghost button--small"
+              to={'?' + new URLSearchParams({ ...Object.fromEntries(searchParams), tab: 'coverage', year: String(readYear(searchParams.toString())) })}>
+              Cobertura y reposiciones
+            </Link>
+          )}
           <Link
             to="/app/sst/operacion/epp?tab=deliver"
             className="button button--primary button--small"
@@ -1072,10 +1085,11 @@ export function TenantEppPage() {
                 <span>Año</span>
                 <select
                   className="input"
+                  aria-label="Año de entregas"
                   value={deliveryYear}
                   onChange={(event) => setDeliveryYear(event.target.value)}
                 >
-                  {[CURRENT_YEAR, CURRENT_YEAR - 1, CURRENT_YEAR - 2].map(
+                  {years.map(
                     (year) => (
                       <option key={year} value={year}>
                         {year}
