@@ -25,7 +25,7 @@ export function AreaStaff({
   });
   const [create, status] = useCreateRequisitionMutation();
   const [message, notify] = useState('');
-  const [created, setCreated] = useState<string[]>([]);
+
   const summary = totals(needs);
   const chosenNeed = needs.find((n) => n.id === chosen);
   function available(n: PlantNeed) {
@@ -83,7 +83,6 @@ export function AreaStaff({
                     drafts.isFetching ||
                     drafts.isError ||
                     !available(n) ||
-                    created.includes(n.id) ||
                     status.isLoading
                   }
                   onClick={() => {
@@ -91,9 +90,7 @@ export function AreaStaff({
                     notify('');
                   }}
                 >
-                  {created.includes(n.id) || !available(n)
-                    ? 'Solicitado'
-                    : 'Solicitar personal'}
+                  {!available(n) ? 'Solicitado' : 'Solicitar personal'}
                 </button>
               ) : (
                 '—'
@@ -122,6 +119,7 @@ export function AreaStaff({
       </RecordViews>
       {chosenNeed && (
         <form
+          key={chosen}
           className="area-editor"
           onSubmit={async (e) => {
             e.preventDefault();
@@ -147,7 +145,7 @@ export function AreaStaff({
                 need_type: 'vacante',
                 justification: String(fields.get('reason')),
               }).unwrap();
-              setCreated([...created, chosen]);
+
               select('');
               notify(
                 'Requisición creada. Continúa la gestión en Reclutamiento.',
@@ -160,6 +158,9 @@ export function AreaStaff({
           }}
         >
           <strong>Nueva requisición · {chosenNeed.position_name}</strong>
+          <small>
+            Faltantes sin requisición en borrador · {available(chosenNeed)}
+          </small>
           <label>
             Cantidad
             <input
@@ -184,7 +185,12 @@ export function AreaStaff({
           </label>
           <button
             className="button button--primary"
-            disabled={status.isLoading || drafts.isFetching || drafts.isError}
+            disabled={
+              status.isLoading ||
+              drafts.isFetching ||
+              drafts.isError ||
+              !available(chosenNeed)
+            }
           >
             Crear requisición
           </button>

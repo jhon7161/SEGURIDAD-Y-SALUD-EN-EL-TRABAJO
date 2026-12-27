@@ -66,3 +66,46 @@
   white-space: normal;
   min-width: 118px;
 }
+.area-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 10px;
+}
+.area-stats button {
+  --tone: #19b5a2;
+  display: grid;
+  text-align: left;
+  align-content: start;
+  color: inherit;
+  font: inherit;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
+  cursor: pointer;
+  gap: 4px;
+}
+.area-stats button:nth-child(2) {
+  --tone: #e58d32;
+}
+.area-stats button:nth-child(3) {
+  --tone: #538bfc;
+}
+.area-stats button:nth-child(4) {
+  --tone: #a970eb;
+}
+.area-stats button:hover,
+.area-stats button:focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 1px;
+}
+.area-stats strong {
+  font-size: 1.65rem;
+  font-variant-numeric: tabular-nums;
+}
+.area-profile .record-views__scroll td {
+  overflow-wrap: anywhere;
+}
+.area-profile .record-views__scroll details[open] {
+  min-width: min(320px, 65vw);
+}

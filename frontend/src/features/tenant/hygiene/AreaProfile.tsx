@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import { queryErrorMessage } from '../../../lib/api';
 import {
@@ -36,7 +36,13 @@ type Props = {
   children: ReactNode;
 };
 export function AreaProfile(props: Props) {
-  const [year, setYear] = useState(() => readYear(window.location.search));
+  const [params, setParams] = useSearchParams();
+  const year = readYear(params.toString());
+  function setYear(value: number) {
+    const next = new URLSearchParams(params);
+    next.set('year', String(value));
+    setParams(next, { replace: true });
+  }
   return (
     <section className="area-profile">
       <div className="area-kpi">
@@ -59,17 +65,23 @@ export function AreaProfile(props: Props) {
           Personal y datos generales actuales · Actividades por vigencia
         </small>
       </div>
-      <Workspace key={props.area.id + year} year={year} {...props} />
+      <Workspace
+        key={props.area.id + year}
+        year={year}
+        setYear={setYear}
+        {...props}
+      />
     </section>
   );
 }
 function Workspace({
   area,
   year,
+  setYear,
   manage,
   onRisk,
   children,
-}: Props & { year: number }) {
+}: Props & { year: number; setYear: (year: number) => void }) {
   const context = useAppSelector((s) => s.auth.context);
   const has = (p: string) => !!context?.permissions.includes(p);
   const scope = { tenant: context?.tenant_id ?? '', areaId: area.id, year };
@@ -79,6 +91,7 @@ function Workspace({
   const [save, saving] = areaApi.useSaveAreaProfileMutation();
   const [tab, choose] = useState(0);
   const [edit, setEdit] = useState<Task>();
+  const [onlyGaps, setOnlyGaps] = useState(false);
   const [pick, setPick] = useState<{ task: Task; position: string }>();
   const [message, notify] = useState('');
   const org = useGetAreasQuery(undefined, { skip: !has('area.read') });
@@ -130,6 +143,7 @@ function Workspace({
       }).unwrap();
       setEdit(undefined);
       setPick(undefined);
+      setOnlyGaps(false);
       notify(
         'Ficha guardada · ' +
           year +
@@ -150,6 +164,35 @@ function Workspace({
     choose(3);
     notify('');
   }
+  const activeYear = q.currentData?.activeYear;
+  const links = new Map<string, number>();
+  for (const r of rows) {
+    if (r.status === 'cerrado') continue;
+    const { area_task_id, area_profile_id } = r as typeof r & {
+      area_task_id?: string;
+      area_profile_id?: string;
+    };
+    const snapshot = q.currentData?.history
+      .find((v) => v.id === area_profile_id)
+      ?.data.tasks.find((t) => t.id === area_task_id);
+    const task = data.tasks.find((t) => t.id === area_task_id);
+    if (
+      !snapshot ||
+      !task ||
+      !r.position_id ||
+      task.activity !== snapshot.activity ||
+      task.process !== snapshot.process ||
+      task.routine !== snapshot.routine ||
+      task.task !== snapshot.task
+    )
+      continue;
+    const key = task.id + '/' + r.position_id;
+    links.set(key, (links.get(key) ?? 0) + 1);
+  }
+  const pairs = data.tasks.flatMap((t) =>
+    t.positions.map((p) => t.id + '/' + p),
+  );
+  const unlinked = pairs.filter((key) => !links.has(key)).length;
   const prior = q.currentData?.previous;
   return (
     <>
@@ -184,7 +227,30 @@ function Workspace({
       ) : q.isLoading ? (
         <p>Cargando vigencia…</p>
       ) : !q.currentData?.editable ? (
-        <p>Vigencia cerrada o sin crear · Solo consulta</p>
+        <div className="area-kpi" role="status">
+          <strong>
+            {q.currentData?.cycleStatus === 'closed'
+              ? 'Vigencia cerrada'
+              : q.currentData?.cycleStatus === null
+                ? 'Vigencia sin crear'
+                : 'Vigencia no editable'}{' '}
+            · {year}
+          </strong>
+          <span>Ficha anual de solo consulta</span>
+          {activeYear && years.includes(activeYear) ? (
+            <button
+              type="button"
+              className="button button--primary button--small"
+              onClick={() => setYear(activeYear)}
+            >
+              Ir a la vigencia activa · {activeYear}
+            </button>
+          ) : (
+            <Link to={'/app/sst?seccion=ciclo&year=' + year}>
+              Consultar ciclo anual
+            </Link>
+          )}
+        </div>
       ) : null}
       {tab === 0 && (
         <>
@@ -192,6 +258,36 @@ function Workspace({
             Responsable del área ·{' '}
             {details?.manager_name ?? 'Sin información disponible'}
           </p>
+          <div className="area-stats">
+            {[
+              [2, 'Tareas', q.currentData ? data.tasks.length : '—'],
+              [
+                2,
+                'Tareas por cargo sin vínculo GTC 45',
+                q.currentData && matrix.currentData && !matrix.isError
+                  ? unlinked
+                  : '—',
+              ],
+              [
+                3,
+                'Valoraciones',
+                matrix.currentData && !matrix.isError ? rows.length : '—',
+              ],
+              [5, 'Amenazas', q.currentData ? data.threats.length : '—'],
+            ].map(([i, name, n]) => (
+              <button
+                type="button"
+                key={name}
+                onClick={() => {
+                  setOnlyGaps(i === 2 && name !== 'Tareas');
+                  choose(Number(i));
+                }}
+              >
+                <strong>{n}</strong>
+                {name}
+              </button>
+            ))}
+          </div>
           {prior && editable && !current && (
             <button
               className="button button--ghost"
@@ -360,6 +456,19 @@ function Workspace({
             </form>
           )}
           {!data.tasks.length && <p>Sin tareas guardadas en {year}.</p>}
+          {!!pairs.length && matrix.currentData && !matrix.isError && (
+            <label>
+              <input
+                type="checkbox"
+                checked={onlyGaps}
+                onChange={(e) => setOnlyGaps(e.target.checked)}
+              />{' '}
+              Mostrar solo tareas y cargos sin vínculo GTC 45 ({unlinked})
+            </label>
+          )}
+          {onlyGaps && !unlinked && (
+            <p>Todas las tareas por cargo tienen una valoración vinculada.</p>
+          )}
           <RecordViews
             title="Actividades por cargo"
             columns={[
@@ -374,9 +483,20 @@ function Workspace({
           >
             {(table) =>
               data.tasks.map((t) => {
-                const roles = t.positions.map((id) => (
+                const visible = t.positions.filter(
+                  (id) => !onlyGaps || !links.has(t.id + '/' + id),
+                );
+                if (!visible.length) return null;
+                const roles = visible.map((id) => (
                   <p key={id}>
                     {names.get(id) ?? 'Cargo histórico'}{' '}
+                    {matrix.currentData && !matrix.isError && (
+                      <small>
+                        {links.has(t.id + '/' + id)
+                          ? links.get(t.id + '/' + id) + ' en GTC 45'
+                          : 'Sin vínculo con GTC 45'}
+                      </small>
+                    )}{' '}
                     {editable && onRisk && area.site_id && (
                       <button
                         type="button"
@@ -489,20 +609,51 @@ function Workspace({
             {controls.isError ? (
               <p role="alert">Controles no disponibles.</p>
             ) : (
-              <div className="area-cards">
-                {measures.map((c) => (
-                  <article key={c.id}>
-                    <strong>
-                      {c.hazard_name} · {c.control_type}
-                    </strong>
-                    <p>{c.description}</p>
-                    <p>
-                      {c.responsible || 'Por asignar'} · {c.status} ·{' '}
-                      {c.due_date || 'Sin fecha'}
-                    </p>
-                  </article>
-                ))}
-              </div>
+              <RecordViews
+                title="Controles del área"
+                grid="area-cards"
+                columns={[
+                  'Peligro',
+                  'Cargo y tarea',
+                  'Tipo',
+                  'Control',
+                  'Responsable',
+                  'Estado',
+                  'Vencimiento',
+                ]}
+              >
+                {(table) =>
+                  measures.map((c) =>
+                    table ? (
+                      <tr key={c.id}>
+                        <th scope="row">{c.hazard_name}</th>
+                        <td>
+                          {c.position_name} · {c.task}
+                        </td>
+                        <td>{c.control_type}</td>
+                        <td>{c.description}</td>
+                        <td>{c.responsible || 'Por asignar'}</td>
+                        <td>{c.status}</td>
+                        <td>{c.due_date || 'Sin fecha'}</td>
+                      </tr>
+                    ) : (
+                      <article key={c.id}>
+                        <strong>
+                          {c.hazard_name} · {c.control_type}
+                        </strong>
+                        <p>
+                          {c.position_name} · {c.task}
+                        </p>
+                        <p>{c.description}</p>
+                        <p>
+                          {c.responsible || 'Por asignar'} · {c.status} ·{' '}
+                          {c.due_date || 'Sin fecha'}
+                        </p>
+                      </article>
+                    ),
+                  )
+                }
+              </RecordViews>
             )}
             {!controls.isFetching && !controls.isError && !measures.length && (
               <p>Sin controles registrados.</p>
@@ -519,45 +670,76 @@ function Workspace({
             </Link>
           </>
         ) : (
-          <div className="area-cards">
-            {rows.map((r) => {
-              const result = timeline(r).find((x) => x.year === year);
-              const linked = r as typeof r & {
-                area_task_id?: string;
-                area_profile_id?: string;
-              };
-              const source = q.currentData?.history.find(
-                (v) => v.id === linked.area_profile_id,
-              );
-              const task = source?.data.tasks.find(
-                (t) => t.id === linked.area_task_id,
-              );
-              return (
-                <article key={r.id}>
-                  <strong>
-                    {r.hazard_name} · {r.position_name}
-                  </strong>
-                  <p>
-                    {task?.activity} · {r.task}
-                  </p>
-                  {source && (
-                    <small>
-                      Ficha v{source.revision} ·{' '}
-                      {task?.routine ? 'Rutinaria' : 'No rutinaria'}
-                    </small>
-                  )}
-                  <p>
-                    {result
-                      ? 'NR ' + (result.nr ?? '—') + ' · Nivel ' + result.level
-                      : 'Pendiente de valoración detallada'}
-                  </p>
-                  {tab === 7 && (
+          <RecordViews
+            key={tab}
+            title={tab === 7 ? 'Eventos por valoración' : 'Riesgos del área'}
+            columns={[
+              'Peligro',
+              'Cargo',
+              'Actividad y tarea',
+              'Ficha de origen',
+              'Valoración GTC 45',
+              ...(tab === 7 ? ['Eventos vinculados'] : []),
+            ]}
+            grid="area-cards"
+          >
+            {(table) =>
+              rows.map((r) => {
+                const result = timeline(r).find((x) => x.year === year);
+                const linked = r as typeof r & {
+                  area_task_id?: string;
+                  area_profile_id?: string;
+                };
+                const source = q.currentData?.history.find(
+                  (v) => v.id === linked.area_profile_id,
+                );
+                const task = source?.data.tasks.find(
+                  (t) => t.id === linked.area_task_id,
+                );
+                const origin = source
+                  ? 'Ficha v' +
+                    source.revision +
+                    (task
+                      ? task.routine
+                        ? ' · Rutinaria'
+                        : ' · No rutinaria'
+                      : '')
+                  : linked.area_profile_id
+                    ? 'Otra vigencia'
+                    : 'Sin ficha vinculada';
+                const work = [task?.activity, r.task]
+                  .filter(Boolean)
+                  .join(' · ');
+                const score = result
+                  ? 'NR ' + (result.nr ?? '—') + ' · Nivel ' + result.level
+                  : 'Pendiente de valoración detallada';
+                const counts =
+                  tab === 7 ? (
                     <EventCounts id={'risk:' + r.id} events={events} />
-                  )}
-                </article>
-              );
-            })}
-          </div>
+                  ) : null;
+                return table ? (
+                  <tr key={r.id}>
+                    <th scope="row">{r.hazard_name}</th>
+                    <td>{r.position_name ?? 'Sin cargo'}</td>
+                    <td>{work}</td>
+                    <td>{origin}</td>
+                    <td>{score}</td>
+                    {tab === 7 && <td>{counts}</td>}
+                  </tr>
+                ) : (
+                  <article key={r.id}>
+                    <strong>
+                      {r.hazard_name} · {r.position_name ?? 'Sin cargo'}
+                    </strong>
+                    <p>{work}</p>
+                    <small>{origin}</small>
+                    <p>{score}</p>
+                    {counts}
+                  </article>
+                );
+              })
+            }
+          </RecordViews>
         ))}
       {tab === 4 && (
         <form
@@ -649,41 +831,79 @@ function Workspace({
       {tab === 8 && (
         <>
           {!current && <p>Sin versiones guardadas.</p>}
-          {q.currentData?.history.map((v) => (
-            <details key={v.id}>
-              <summary>
-                Versión {v.revision} ·{' '}
-                {new Date(v.recorded_at).toLocaleString('es-CO', {
-                  timeZone: 'America/Bogota',
-                })}
-              </summary>
-              {v.data.general && (
-                <p>
-                  {v.data.general.process_description} ·{' '}
-                  {v.data.general.work_schedule} · Expuestos{' '}
-                  {v.data.general.worker_count ?? '—'} ·{' '}
-                  {v.data.general.hazards}
-                </p>
-              )}
-              {v.data.tasks.map((t) => (
-                <p key={t.id}>
-                  {t.process} · {t.activity} · {t.task} ·{' '}
-                  {t.routine ? 'Rutinaria' : 'No rutinaria'} ·{' '}
-                  {t.positions
-                    .map(
-                      (id) => v.data.positions.find((p) => p.id === id)?.name,
-                    )
-                    .join(', ')}
-                </p>
-              ))}
-              <p>{v.data.resources}</p>
-              {v.data.threats.map((t) => (
-                <p key={t.code}>
-                  {t.title} · {t.steps}
-                </p>
-              ))}
-            </details>
-          ))}
+          <RecordViews
+            title="Versiones de la ficha"
+            columns={[
+              'Versión',
+              'Fecha en Colombia',
+              'Tareas',
+              'Amenazas',
+              'Detalle guardado',
+            ]}
+            grid="area-cards"
+          >
+            {(table) =>
+              q.currentData?.history.map((v) => {
+                const detail = (
+                  <details key={v.id}>
+                    <summary>
+                      Versión {v.revision} ·{' '}
+                      {new Date(v.recorded_at).toLocaleString('es-CO', {
+                        timeZone: 'America/Bogota',
+                      })}
+                    </summary>
+                    {v.data.general && (
+                      <p>
+                        {v.data.general.process_description} ·{' '}
+                        {v.data.general.work_schedule} · Expuestos{' '}
+                        {v.data.general.worker_count ?? '—'} ·{' '}
+                        {v.data.general.hazards}
+                      </p>
+                    )}
+                    {v.data.tasks.map((t) => (
+                      <p key={t.id}>
+                        {t.process} · {t.activity} · {t.task} ·{' '}
+                        {t.routine ? 'Rutinaria' : 'No rutinaria'} ·{' '}
+                        {t.positions
+                          .map(
+                            (id) =>
+                              v.data.positions.find((p) => p.id === id)?.name,
+                          )
+                          .join(', ')}
+                      </p>
+                    ))}
+                    <p>{v.data.resources}</p>
+                    {v.data.threats.map((t) => (
+                      <p key={t.code}>
+                        {t.title} · {t.steps}
+                      </p>
+                    ))}
+                  </details>
+                );
+                return table ? (
+                  <tr key={v.id}>
+                    <th scope="row">v{v.revision}</th>
+                    <td>
+                      {new Date(v.recorded_at).toLocaleString('es-CO', {
+                        timeZone: 'America/Bogota',
+                      })}
+                    </td>
+                    <td>{v.data.tasks.length}</td>
+                    <td>{v.data.threats.length}</td>
+                    <td>{detail}</td>
+                  </tr>
+                ) : (
+                  <article key={v.id}>
+                    {detail}
+                    <small>
+                      {v.data.tasks.length} tareas · {v.data.threats.length}{' '}
+                      amenazas
+                    </small>
+                  </article>
+                );
+              })
+            }
+          </RecordViews>
         </>
       )}
     </>

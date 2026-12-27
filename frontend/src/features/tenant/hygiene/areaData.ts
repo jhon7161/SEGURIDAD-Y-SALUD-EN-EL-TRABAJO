@@ -40,6 +40,8 @@ export type Revision = {
 };
 type Result = {
   editable: boolean;
+  cycleStatus?: string | null;
+  activeYear?: number | null;
   history: Revision[];
   previous?: { year: number; data: Profile };
 };

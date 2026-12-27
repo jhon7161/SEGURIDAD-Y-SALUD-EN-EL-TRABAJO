@@ -118,7 +118,21 @@ export async function areaProfile(
               args,
             )
           ).rows[0];
-      return { editable, history: history.rows, previous };
+      const activeYear = editable
+        ? null
+        : ((
+            await c.query(
+              "SELECT year FROM sst.cycles WHERE tenant_id=$1 AND status='active' ORDER BY year DESC LIMIT 1",
+              [a.tenantId],
+            )
+          ).rows[0]?.year ?? null);
+      return {
+        editable,
+        cycleStatus: cycle.rows[0]?.status ?? null,
+        activeYear,
+        history: history.rows,
+        previous,
+      };
     });
   } catch (e) {
     throw mapPostgresError(e);
