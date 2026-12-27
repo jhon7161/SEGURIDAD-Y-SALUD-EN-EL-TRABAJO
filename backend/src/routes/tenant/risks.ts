@@ -1,3 +1,4 @@
+import { surveillance } from '../../modules/tenant/risks/surveillance.js';
 import { z } from 'zod';
 import { areaResults } from '../../modules/tenant/risks/area-results.js';
 import {
@@ -46,6 +47,11 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
   app.get('/sst/risk-area-results/:year/effectiveness', tenantDbGuard('sst.read'), async (request, reply) => {
     const { year } = guideParams.parse(request.params);
     const data = await areaResults(app.db, tenantContext(request), year, undefined, true);
+    return reply.header('Cache-Control', 'no-store').send(data);
+  });
+  app.get('/sst/surveillance-coverage/:year', tenantDbGuard('sst.read'), async (request, reply) => {
+    const { year } = guideParams.parse(request.params);
+    const data = await surveillance(app.db, tenantContext(request), year);
     return reply.header('Cache-Control', 'no-store').send(data);
   });
   const guidePath = '/sst/prevention-guides/:year';

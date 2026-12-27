@@ -31,6 +31,7 @@ try {
       JSON.stringify({
         tenant: 'demo',
         grants: [
+          'employee.read',
           'sst.manage',
           'sst.read',
           'area.read',
@@ -178,6 +179,38 @@ try {
           ],
         },
       });
+    if (path.includes('/surveillance-coverage/')) {
+      const task = {
+        id: 'link',
+        hazard: 'Iluminación',
+        task: 'Lectura',
+        site: 'Sede',
+        area: 'Cirugía',
+        position: 'Auxiliar',
+        workers_exposed: 5,
+        confirmed: 4,
+        examined: 3,
+        programs: ['visual'],
+        factors: { illumination: 0 },
+      };
+      const items = path.endsWith('/2027')
+        ? [
+            task,
+            {
+              ...task,
+              id: 'previous',
+              area: 'Archivo',
+              confirmed: 0,
+              examined: 0,
+              programs: [],
+              factors: {},
+            },
+          ]
+        : [{ ...task, confirmed: null, examined: null }];
+      return r.fulfill({
+        json: { items, labels: { illumination: 'Iluminación' } },
+      });
+    }
     if (path.endsWith('/effectiveness')) {
       const c = {
         id: 'carry',
@@ -478,6 +511,37 @@ try {
         .filter({ hasText: 'Visual' })
         .first()
         .waitFor();
+      reads.length = 0;
+      await p.getByRole('link', { name: 'Matriz de cobertura' }).click();
+      const matrix = p.getByRole('region', { name: 'Matriz de cobertura' });
+      await matrix.getByText('75 %').waitFor();
+      assert.equal(await matrix.locator('tbody tr').count(), 2);
+      await p.getByRole('button', { name: /Sin medición/ }).click();
+      assert.equal(await matrix.locator('tbody tr').count(), 1);
+      await matrix.getByText('Iluminación · 0').waitFor();
+      assert.match(
+        await matrix.getByRole('link').getAttribute('href'),
+        /revisionRiesgo=link/,
+      );
+      await p.getByLabel('Programa de vigilancia').selectOption('visual');
+      assert.equal(await matrix.locator('tbody tr').count(), 1);
+      await p.getByLabel('Año de cobertura').selectOption('2026');
+      await matrix.getByText('Restringido').first().waitFor();
+      assert(
+        await p.getByRole('button', { name: /EMO sin registro/ }).isDisabled(),
+      );
+      assert(
+        !reads.some(
+          (x) =>
+            x.includes('occupational-exams') ||
+            x.includes('management-records'),
+        ),
+      );
+      assert(
+        await p
+          .locator('.sst-area-results')
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      );
     }
     if (i === 2) {
       await btn('Crear profesiograma').click();

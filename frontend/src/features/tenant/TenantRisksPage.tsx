@@ -875,7 +875,7 @@ export function TenantRisksPage({
       </div>
       {target && (
         <div className="row-actions">
-          <strong>Revisión desde el plan de mejoramiento</strong>
+          <strong>{riskParams.has('controlMejora') ? 'Revisión desde el plan de mejoramiento' : 'Tarea seleccionada en vigilancia epidemiológica'}</strong>
           <button type="button" className="button button--ghost" onClick={() => {
             const next = new URLSearchParams(riskParams);
             next.delete('revisionRiesgo');

@@ -1,3 +1,4 @@
+import { SurveillanceCoverage } from './sst/SurveillanceCoverage';
 import { useGuideContext } from './sst/useGuideContext';
 import { GuideSuggestions } from './sst/GuideSuggestions';
 import { confirmAction } from '../../lib/confirm';
@@ -141,6 +142,13 @@ function emptyForm(): SveForm {
 }
 
 export function TenantSvePage() {
+  const [params] = useSearchParams();
+  return params.get('vista') === 'cobertura'
+    ? <SurveillanceCoverage programs={PROGRAMS} />
+    : <SvePrograms />;
+}
+
+function SvePrograms() {
   const context = useAppSelector((state) => state.auth.context);
   const [searchParams, setSearchParams] = useSearchParams();
   const guide = useGuideContext();
@@ -668,6 +676,10 @@ export function TenantSvePage() {
           </p>
         </div>
         <div className="row-actions">
+          <Link className="button button--primary button--small"
+            to={'?' + new URLSearchParams({...Object.fromEntries(searchParams), vista: 'cobertura', year: String(guide.year)})}>
+            Matriz de cobertura
+          </Link>
           <Link
             to="/app/sst?seccion=ciclo"
             className="button button--ghost button--small"
@@ -687,7 +699,7 @@ export function TenantSvePage() {
           </button>}
       </div>}
       <SstEpidemiologicalOverview
-        year={review ? guide.year : new Date().getFullYear()}
+        year={guide.year}
         programs={PROGRAMS.map((item) => ({
           key: item.key,
           label: item.label,
