@@ -1,3 +1,4 @@
+import { AppError } from '../../../lib/errors.js';
 import type { Pool } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
@@ -35,6 +36,18 @@ WITH latest AS (
  FROM sst.emergency_drills WHERE tenant_id=$1 AND deleted_at IS NULL AND drill_type='simulacro'
  AND extract(year FROM CASE WHEN status='executed' THEN (executed_at AT TIME ZONE 'America/Bogota')::date ELSE scheduled_date END)=$2
  GROUP BY site_id
+), results AS (
+ SELECT d.site_id,jsonb_agg(jsonb_build_object('id',d.id,'title',d.title,
+ 'date',(d.executed_at AT TIME ZONE 'America/Bogota')::date,
+ 'participants',d.participants_count,'findings',d.findings,'actions',d.actions,
+ 'actionId',m.id,'status',m.status,'due',m.due_date,'responsible',m.metadata->>'responsible',
+ 'effectiveness',m.metadata->>'effectiveness') ORDER BY d.executed_at DESC,d.id) AS items
+ FROM sst.emergency_drills d
+ LEFT JOIN sst.management_records m ON m.tenant_id=d.tenant_id AND m.site_id=d.site_id
+ AND m.record_type='mejora' AND m.deleted_at IS NULL AND m.status<>'cancelled'
+ AND m.metadata->>'source'='emergency_drill' AND m.metadata->>'drill_id'=d.id::text
+ WHERE d.tenant_id=$1 AND d.deleted_at IS NULL AND d.drill_type='simulacro' AND d.status='executed'
+ AND extract(year FROM d.executed_at AT TIME ZONE 'America/Bogota')=$2 GROUP BY d.site_id
 ), improvements AS (
  SELECT m.site_id,m.metadata->>'equipment_id' AS equipment,
  jsonb_agg(jsonb_build_object('id',m.id,'title',m.title,'start',m.start_date,
@@ -67,11 +80,11 @@ WITH latest AS (
  AND concat_ws(' ',name,category) ~* '(extintor|botiqu|camilla|gabinete|hidrante|derrame|detector|desfibrilador|\\mdea\\M|emergencia|rescate)'
  GROUP BY e.site_id
 )
-SELECT s.id,s.name,EXISTS(SELECT 1 FROM sst.cycles WHERE tenant_id=$1 AND year=$2 AND status='active') AS editable,coalesce(t.items,'[]'::jsonb) AS threats,coalesce(p.items,'[]'::jsonb) AS plans,
+SELECT s.id,s.name,coalesce(r.items,'[]'::jsonb) AS results,EXISTS(SELECT 1 FROM sst.cycles WHERE tenant_id=$1 AND year=$2 AND status='active') AS editable,coalesce(t.items,'[]'::jsonb) AS threats,coalesce(p.items,'[]'::jsonb) AS plans,
  coalesce(b.items,'[]'::jsonb) AS brigades,coalesce(b.members,0) AS members,
  coalesce(d.executed,0) AS executed,coalesce(d.planned,0) AS planned,
  coalesce(e.inspections,'[]'::jsonb) AS inspections,coalesce(e.active,0) AS active,coalesce(e.maintenance,0) AS maintenance
- FROM core.sites s LEFT JOIN threats t ON t.site=s.id::text LEFT JOIN plans p ON p.site_id=s.id
+ FROM core.sites s LEFT JOIN results r ON r.site_id=s.id LEFT JOIN threats t ON t.site=s.id::text LEFT JOIN plans p ON p.site_id=s.id
  LEFT JOIN brigades b ON b.site_id=s.id LEFT JOIN drills d ON d.site_id=s.id LEFT JOIN equipment e ON e.site_id=s.id
  WHERE s.tenant_id=$1 AND s.deleted_at IS NULL AND (app.has_tenant_wide_access() OR app.is_site_accessible(s.id))
  ORDER BY s.name,s.id`;
@@ -95,4 +108,72 @@ export async function emergencyReadiness(
   } catch (error) {
     throw mapPostgresError(error);
   }
+}
+
+// Serialize submissions on the drill, including retries after a lost response.
+export async function drillAction(
+  pool: Pool,
+  actor: RiskActor,
+  year: number,
+  input: {
+    id: string;
+    site: string;
+    due: string;
+    responsible: string;
+    action: string;
+  },
+) {
+  return withTransaction(pool, async (client) => {
+    await setTenantContext(
+      client,
+      actor.tenantId,
+      actor.userId,
+      actor.requestId,
+    );
+    const lock = await client.query(
+      `SELECT d.id FROM sst.emergency_drills d
+ JOIN sst.cycles c ON c.tenant_id=d.tenant_id AND c.year=$2 AND c.status='active'
+ WHERE d.tenant_id=$1 AND d.id=$3 AND d.site_id=$4 AND d.deleted_at IS NULL
+ AND (app.has_tenant_wide_access() OR app.is_site_accessible(d.site_id))
+ AND d.drill_type='simulacro' AND d.status='executed'
+ AND (nullif(trim(d.findings),'') IS NOT NULL OR nullif(trim(d.actions),'') IS NOT NULL)
+ AND extract(year FROM d.executed_at AT TIME ZONE 'America/Bogota')=$2
+ AND (d.executed_at AT TIME ZONE 'America/Bogota')::date <= $5::date
+ FOR UPDATE OF d FOR SHARE OF c`,
+      [actor.tenantId, year, input.id, input.site, input.due],
+    );
+    if (!lock.rowCount)
+      throw new AppError(
+        'bad_request',
+        'Revisa la sede, el simulacro, el plazo y la vigencia activa.',
+        400,
+      );
+    const existing = await client.query(
+      `SELECT id FROM sst.management_records
+ WHERE tenant_id=$1 AND site_id=$2 AND record_type='mejora' AND deleted_at IS NULL
+ AND status<>'cancelled' AND metadata->>'source'='emergency_drill' AND metadata->>'drill_id'=$3`,
+      [actor.tenantId, input.site, input.id],
+    );
+    if (existing.rows.length)
+      return { id: existing.rows[0].id, created: false };
+    const inserted = await client.query(
+      `INSERT INTO sst.management_records
+ (tenant_id,site_id,record_type,standard_codes,title,description,start_date,due_date,status,progress,created_by,metadata)
+ SELECT tenant_id,site_id,'mejora',ARRAY['7.1.1','7.1.4'],left('Simulacro · '||title,150),
+ $4,(executed_at AT TIME ZONE 'America/Bogota')::date,$5::date,'planned',0,$6,
+ jsonb_build_object('source','emergency_drill','drill_id',id,'findings',findings,
+ 'responsible',$7::text,'effectiveness','Pendiente')
+ FROM sst.emergency_drills WHERE tenant_id=$1 AND id=$2 AND site_id=$3 RETURNING id`,
+      [
+        actor.tenantId,
+        input.id,
+        input.site,
+        input.action,
+        input.due,
+        actor.userId,
+        input.responsible,
+      ],
+    );
+    return { id: inserted.rows[0].id, created: true };
+  });
 }

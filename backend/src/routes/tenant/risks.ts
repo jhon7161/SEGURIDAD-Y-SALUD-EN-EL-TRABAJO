@@ -1,4 +1,4 @@
-import { emergencyReadiness } from '../../modules/tenant/risks/emergency-readiness.js';
+import { emergencyReadiness, drillAction } from '../../modules/tenant/risks/emergency-readiness.js';
 import { eppCoverage } from '../../modules/tenant/risks/epp-coverage.js';
 import { surveillance } from '../../modules/tenant/risks/surveillance.js';
 import { z } from 'zod';
@@ -65,6 +65,14 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
     const { year } = guideParams.parse(request.params);
     const data = await emergencyReadiness(app.db, tenantContext(request), year);
     return reply.header('Cache-Control', 'no-store').send(data);
+  });
+  app.post('/sst/emergency-readiness/:year/actions', tenantDbGuard('sst.manage'), async (request, reply) => {
+    const { year } = guideParams.parse(request.params);
+    const body = z.object({
+      id: z.string().uuid(), site: z.string().uuid(), due: z.string().date(),
+      responsible: z.string().trim().min(1).max(150), action: z.string().trim().min(3).max(2000),
+    }).parse(request.body);
+    return reply.send(await drillAction(app.db, tenantContext(request), year, body));
   });
   const guidePath = '/sst/prevention-guides/:year';
   app.get(guidePath, tenantDbGuard('sst.read'), async (request, reply) =>

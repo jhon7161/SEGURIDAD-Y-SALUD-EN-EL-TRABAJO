@@ -137,6 +137,7 @@ function progressFromStatus(
 
 function sourceLabel(source: string): string {
   if (source === 'area_inspection') return 'Inspección de área';
+  if (source === 'emergency_drill') return 'Simulacro de emergencia';
   if (source === 'equipment_inspection') return 'Inspección de equipos';
   if (source === 'equipment_maintenance') return 'Mantenimiento de equipos';
   if (source === 'improvement_plan') return 'Plan de mejoramiento';
@@ -413,7 +414,7 @@ export function SstImprovementPlan({
   }, [auditsData?.items, improvementsData?.items]);
 
   const [params, setParams] = useSearchParams();
-  const focused = params.get('accionEquipo');
+  const focused = params.get('accionSimulacro') || params.get('accionEquipo');
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (focused) return actions.filter(action => action.recordId === focused);
@@ -487,7 +488,7 @@ export function SstImprovementPlan({
   const original = improvementsData?.items.find(item => item.id === editingId);
   const linkedControl = metaText(original?.metadata, 'risk_control_id');
 
-  const equipmentAction = metaText(original?.metadata, 'source') === 'equipment_inspection';
+  const inspectionOrDrill = ['equipment_inspection', 'emergency_drill'].includes(metaText(original?.metadata, 'source'));
   async function saveAction() {
     setError(null);
     setNotice(null);
@@ -495,11 +496,11 @@ export function SstImprovementPlan({
       setError('La acción ya no está disponible. Actualiza el plan.');
       return;
     }
-    if ((linkedControl || equipmentAction) && draft.status === 'verified' && draft.effectiveness !== 'Eficaz') {
+    if ((linkedControl || inspectionOrDrill) && draft.status === 'verified' && draft.effectiveness !== 'Eficaz') {
       setError('Para verificar el cierre, confirma la eficacia. Si el control falló, continúa el seguimiento.');
       return;
     }
-    if ((linkedControl || equipmentAction) && draft.effectiveness !== 'Pendiente' && !draft.followUp.trim()) {
+    if ((linkedControl || inspectionOrDrill) && draft.effectiveness !== 'Pendiente' && !draft.followUp.trim()) {
       setError('Describe cómo comprobaste la eficacia y qué resultado obtuviste.');
       return;
     }
@@ -521,7 +522,7 @@ export function SstImprovementPlan({
       const status = draft.status;
       const body = {
         record_type: 'mejora' as const,
-        ...(equipmentAction && original ? { site_id: original.site_id } : {}),
+        ...(inspectionOrDrill && original ? { site_id: original.site_id } : {}),
         standard_codes: draft.standards,
         title: draft.title.trim(),
         description: draft.description.trim() || null,
@@ -775,6 +776,7 @@ export function SstImprovementPlan({
             <button type="button" className="button button--secondary" onClick={() => {
               const next = new URLSearchParams(params);
               next.delete('accionEquipo');
+              next.delete('accionSimulacro');
               setParams(next, { replace: true });
             }}>Ver todo el plan</button>
           </Alert>
@@ -1112,9 +1114,9 @@ export function SstImprovementPlan({
         onClose={() => setModalOpen(false)}
       >
         {error && <Alert tone="error" onClose={() => setError(null)}>{error}</Alert>}
-        {equipmentAction && (
+        {inspectionOrDrill && (
           <Alert tone="info">
-            {metaText(original?.metadata, 'equipment_name')} · {metaText(original?.metadata, 'findings') || original?.description}
+            {metaText(original?.metadata, 'equipment_name') || 'Simulacro'} · {metaText(original?.metadata, 'findings') || original?.description}
           </Alert>
         )}
         {linkedControl && (

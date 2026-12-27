@@ -72,7 +72,7 @@ try {
   let updated;
   let lostResponse = false;
   const reads = [];
-  let drill;
+  let drill, follow;
   let uploads = 0;
   let attempts = 0;
   await p.route(base + '/mock-upload', (r) => {
@@ -154,6 +154,13 @@ try {
       drill = req.postDataJSON();
       return r.fulfill({ json: { id: 'test' } });
     }
+    if (
+      req.method() === 'POST' &&
+      path.endsWith('/emergency-readiness/2027/actions')
+    ) {
+      follow = req.postDataJSON();
+      return r.fulfill({ json: { id: 'follow', created: true } });
+    }
     if (req.method() !== 'GET') {
       errors.push(req.method() + ' ' + path);
       return r.abort();
@@ -181,6 +188,18 @@ try {
               ...empty,
               id: 's',
               name: 'Centro',
+              executed: 1,
+              results: [
+                {
+                  id: 'test',
+                  title: 'Evacuación',
+                  date: '2027-01-02',
+                  findings: 'Demora',
+                  actions: 'Revisar ruta',
+                  actionId: follow ? 'follow' : null,
+                  responsible: follow?.responsible,
+                },
+              ],
               active: 2,
               inspections: [
                 {
@@ -1191,6 +1210,15 @@ try {
         name: 'Matriz de emergencias',
       });
       await readiness.getByText('Centro').waitFor();
+      await p.getByText('Resultados de simulacros · 2027 (1)').click();
+      await p.getByText('Preparar acción de mejora').click();
+      await p.getByLabel('Responsable del seguimiento').fill('Equipo SST');
+      await p.getByLabel('Fecha límite de mejora').fill('2027-02-03');
+      await btn('Crear acción en el plan').click();
+      await p.getByText('Ver acción del simulacro').waitFor();
+      assert.equal(follow.action, 'Revisar ruta');
+      assert.equal(follow.site, 's');
+      await p.getByText('1 de 1 · 100 %').waitFor();
       const overdue = p.getByRole('button', { name: /Inspecciones vencidas/ });
       await overdue.click();
       assert.equal(await readiness.locator('tbody tr').count(), 1);

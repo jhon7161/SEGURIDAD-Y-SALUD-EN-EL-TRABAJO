@@ -35,6 +35,19 @@ type Site = {
   }[];
   members: number;
   executed: number;
+  results?: {
+    id: string;
+    title: string;
+    date: string;
+    participants: number | null;
+    findings: string | null;
+    actions: string | null;
+    actionId: string | null;
+    status: string | null;
+    due: string | null;
+    responsible: string | null;
+    effectiveness: string | null;
+  }[];
   planned: number;
   active: number;
   maintenance: number;
@@ -70,6 +83,24 @@ const origins: Record<string, string> = {
 };
 const api = tenantApi.injectEndpoints({
   endpoints: (b) => ({
+    drillImprovement: b.mutation<
+      { id: string; created: boolean },
+      {
+        year: number;
+        site: string;
+        id: string;
+        due: string;
+        responsible: string;
+        action: string;
+      }
+    >({
+      query: ({ year, ...body }) => ({
+        url: '/v1/tenant/sst/emergency-readiness/' + year + '/actions',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SstManagement'],
+    }),
     emergencyReadiness: b.query<
       { items: Site[] },
       { tenant: string; year: number }
@@ -86,11 +117,21 @@ const api = tenantApi.injectEndpoints({
     }),
   }),
 });
+function followUp(s: Site) {
+  const eligible = (s.results ?? []).filter(
+    (d) => d.findings?.trim() || d.actions?.trim(),
+  );
+  return {
+    total: eligible.length,
+    linked: eligible.filter((d) => d.actionId).length,
+  };
+}
 const cards: [string, (s: Site) => boolean][] = [
   ['Sedes', () => true],
   ['Sin amenazas registradas', (s) => !s.threats.length],
   ['Sin plan activo', (s) => !s.plans.length],
   ['Sin brigadistas', (s) => !s.members],
+  ['Simulacros sin acción', (s) => followUp(s).total > followUp(s).linked],
   ['Sin simulacro ejecutado', (s) => !s.executed],
   ['Inspecciones vencidas', (s) => !!s.inspections?.some((e) => e.overdue)],
   ['Sin inspección', (s) => !!s.inspections?.some((e) => !e.last)],
@@ -123,6 +164,7 @@ export function EmergencyReadiness() {
     { tenant, year },
     { skip: !tenant, refetchOnMountOrArgChange: true },
   );
+  const [createAction, creating] = api.useDrillImprovementMutation();
   const [term, search] = useState('');
   const [filter, pick] = useState(0);
   const [notice, notify] = useState('');
@@ -263,6 +305,7 @@ export function EmergencyReadiness() {
                         'Integrantes únicos',
                         'Programados',
                         'Ejecutados',
+                        'Simulacros con seguimiento',
                         'Equipos activos',
                         'En mantenimiento',
                         'Sin inspección',
@@ -289,6 +332,18 @@ export function EmergencyReadiness() {
                         <td data-alert={!s.members}>{s.members}</td>
                         <td>{s.planned}</td>
                         <td data-alert={!s.executed}>{s.executed}</td>
+                        <td data-alert={followUp(s).linked < followUp(s).total}>
+                          {followUp(s).total
+                            ? followUp(s).linked +
+                              ' de ' +
+                              followUp(s).total +
+                              ' · ' +
+                              Math.round(
+                                (100 * followUp(s).linked) / followUp(s).total,
+                              ) +
+                              ' %'
+                            : '—'}
+                        </td>
                         <td data-alert={!s.active}>{s.active}</td>
                         <td>{s.maintenance}</td>
                         {[
@@ -322,6 +377,133 @@ export function EmergencyReadiness() {
                   style={{ overflowWrap: 'anywhere' }}
                 >
                   <h3>{s.name}</h3>
+                  {!!s.results?.length && (
+                    <details key={tenant + year + s.id}>
+                      <summary>
+                        Resultados de simulacros · {year} ({s.results.length})
+                      </summary>
+                      <p>
+                        El porcentaje mide cuántos simulacros con hallazgos o
+                        propuestas tienen una acción vinculada. La eficacia se
+                        verifica por separado.
+                      </p>
+                      {s.results.map((d) => (
+                        <article key={d.id}>
+                          <h4>
+                            {d.title} · {d.date}
+                          </h4>
+                          <p>Participantes · {d.participants ?? 'Sin dato'}</p>
+                          <p>Hallazgos · {d.findings || 'Sin registro'}</p>
+                          <p>Propuesta · {d.actions || 'Sin registro'}</p>
+                          {d.actionId ? (
+                            <p>
+                              {d.responsible || 'Sin responsable'} ·{' '}
+                              {d.due || 'Sin plazo'} ·{' '}
+                              {(
+                                {
+                                  planned: 'Abierta',
+                                  in_progress: 'En ejecución',
+                                  completed: 'Cerrada',
+                                  verified: 'Verificada',
+                                } as Record<string, string>
+                              )[d.status ?? ''] || 'Sin estado'}{' '}
+                              · Eficacia · {d.effectiveness || 'Pendiente'}{' '}
+                              <Link
+                                to={
+                                  '/app/sst?' +
+                                  new URLSearchParams({
+                                    seccion: 'estandares',
+                                    estandar: '7.1.1',
+                                    tab: 'registro',
+                                    year: String(year),
+                                    accionSimulacro: d.actionId,
+                                  })
+                                }
+                              >
+                                Ver acción del simulacro
+                              </Link>
+                            </p>
+                          ) : (
+                            (d.findings?.trim() || d.actions?.trim()) &&
+                            (manage && s.editable ? (
+                              <details>
+                                <summary>Preparar acción de mejora</summary>
+                                <form
+                                  className="form-grid"
+                                  onSubmit={async (ev) => {
+                                    ev.preventDefault();
+                                    const data = new FormData(ev.currentTarget);
+                                    try {
+                                      const result = await createAction({
+                                        year,
+                                        site: s.id,
+                                        id: d.id,
+                                        action: String(
+                                          data.get('action'),
+                                        ).trim(),
+                                        responsible: String(
+                                          data.get('responsible'),
+                                        ).trim(),
+                                        due: String(data.get('due')),
+                                      }).unwrap();
+                                      notify(
+                                        result.created
+                                          ? 'Acción creada en el plan de mejoramiento.'
+                                          : 'Ya existe una acción para este simulacro.',
+                                      );
+                                    } catch {
+                                      notify(
+                                        'No se pudo vincular la acción. Revisa los datos y la vigencia.',
+                                      );
+                                    }
+                                  }}
+                                >
+                                  <label className="field">
+                                    Acción propuesta
+                                    <textarea
+                                      name="action"
+                                      required
+                                      minLength={3}
+                                      maxLength={2000}
+                                      defaultValue={
+                                        d.actions?.slice(0, 2000) ?? ''
+                                      }
+                                    />
+                                  </label>
+                                  <label className="field">
+                                    Responsable del seguimiento
+                                    <input
+                                      name="responsible"
+                                      required
+                                      maxLength={150}
+                                    />
+                                  </label>
+                                  <label className="field">
+                                    Fecha límite de mejora
+                                    <input
+                                      type="date"
+                                      name="due"
+                                      min={d.date}
+                                      required
+                                    />
+                                  </label>
+                                  <button
+                                    className="button button--primary"
+                                    disabled={creating.isLoading}
+                                    type="submit"
+                                  >
+                                    Crear acción en el plan
+                                  </button>
+                                </form>
+                              </details>
+                            ) : (
+                              <p>Sin acción vinculada</p>
+                            ))
+                          )}
+                        </article>
+                      ))}
+                    </details>
+                  )}
                   {!!s.inspections?.length && (
                     <details>
                       <summary>
