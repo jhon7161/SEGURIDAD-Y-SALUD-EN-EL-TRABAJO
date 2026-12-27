@@ -57,6 +57,7 @@ export function AreaResults() {
         <Link to={'/app/sst/riesgos?seccion=seguimiento&year=' + year}>
           Seguimiento por tarea
         </Link>
+        <Link to={'/app/sst/riesgos?seccion=seguimiento&vista=eficacia&year=' + year}>Eficacia de controles</Link>
         {full.button}
       </header>
       {q.isError ? (

@@ -178,6 +178,49 @@ try {
           ],
         },
       });
+    if (path.endsWith('/effectiveness')) {
+      const c = {
+        id: 'carry',
+        assessment: 'previous',
+        description: 'Guantes',
+        status: 'implementado',
+        area: 'Cirugía',
+        task: 'Curación',
+        initial_nr: '100',
+        latest_nr: '20',
+        reviewed: true,
+        effective: 1,
+        failed: 0,
+        overdue: 0,
+        total: 1,
+      };
+      return r.fulfill({
+        json: {
+          items: [
+            c,
+            { ...c, id: 'b', effective: 0, total: 0 },
+            {
+              ...c,
+              id: 'c',
+              assessment: 'second',
+              area: 'Bodega',
+              latest_nr: '120',
+              effective: 0,
+              failed: 1,
+              overdue: 1,
+            },
+            {
+              ...c,
+              id: 'd',
+              assessment: 'third',
+              latest_nr: null,
+              effective: 0,
+              total: 0,
+            },
+          ],
+        },
+      });
+    }
     if (path.includes('risk-area-results/')) {
       const empty = {
         area_id: 'b',
@@ -814,6 +857,40 @@ try {
       await p.getByText(/Control de la acción · Control anterior/).waitFor();
       await p.keyboard.press('Escape');
       await btn('Ver toda la matriz').click();
+      reads.length = 0;
+      await p.goto(
+        base +
+          '/scripts/guide-fixture.html?module=6&seccion=seguimiento&year=2027&vista=eficacia',
+      );
+      const dashboard = p.locator('.sst-area-results');
+      await dashboard.getByText('1 de 2 comparables').waitFor();
+      assert.equal(await dashboard.getByText('50 %').count(), 2);
+      await dashboard
+        .getByRole('button', { name: /Requieren revisión/ })
+        .click();
+      assert.equal(await dashboard.locator('tbody tr').count(), 1);
+      await dashboard.getByText('Bodega').waitFor();
+      await dashboard
+        .getByRole('button', { name: /Todos los controles/ })
+        .click();
+      await dashboard.getByRole('searchbox').fill('cirugia');
+      assert.equal(await dashboard.locator('tbody tr').count(), 3);
+      await dashboard.getByText('1 de 1 comparables').waitFor();
+      assert(
+        await dashboard.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      );
+      assert(
+        !reads.some(
+          (x) => x.includes('risk-matrix') || x.includes('management-records'),
+        ),
+      );
+      assert.match(
+        await dashboard
+          .getByRole('link', { name: 'Guantes' })
+          .first()
+          .getAttribute('href'),
+        /revisionRiesgo=previous&controlMejora=carry/,
+      );
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

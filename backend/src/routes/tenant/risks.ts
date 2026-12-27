@@ -43,6 +43,11 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
     const data = await areaResults(app.db, tenantContext(request), year, area);
     return reply.header('Cache-Control', 'no-store').send(data);
   });
+  app.get('/sst/risk-area-results/:year/effectiveness', tenantDbGuard('sst.read'), async (request, reply) => {
+    const { year } = guideParams.parse(request.params);
+    const data = await areaResults(app.db, tenantContext(request), year, undefined, true);
+    return reply.header('Cache-Control', 'no-store').send(data);
+  });
   const guidePath = '/sst/prevention-guides/:year';
   app.get(guidePath, tenantDbGuard('sst.read'), async (request, reply) =>
     reply

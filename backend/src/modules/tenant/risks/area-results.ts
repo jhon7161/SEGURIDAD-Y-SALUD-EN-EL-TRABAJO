@@ -64,11 +64,45 @@ SELECT a.id AS area_id,coalesce(a.name,'Sin área activa') AS area,a.site,
  GROUP BY a.id,a.name,a.site
  ORDER BY overdue DESC,increased DESC,a.site,a.name,a.id`;
 
+// Aggregate actions before joining controls. A review belongs to the task,
+// and only controls present in the latest annual snapshot share its result.
+export const effectivenessSql = `${scopeSql}, actions AS (
+ SELECT m.metadata->>'risk_control_id' AS control_id,
+   m.metadata->>'risk_assessment_id' AS assessment_id,
+   count(*) FILTER (WHERE m.metadata->>'effectiveness'='Eficaz')::int AS effective,
+   count(*) FILTER (WHERE m.metadata->>'effectiveness'='No eficaz')::int AS failed,
+   count(*) FILTER (WHERE m.status NOT IN ('verified','completed')
+     AND m.due_date < (now() AT TIME ZONE 'America/Bogota')::date)::int AS overdue,
+   count(*)::int AS total
+ FROM sst.management_records m
+ WHERE m.tenant_id=$1 AND m.record_type='mejora' AND m.deleted_at IS NULL
+   AND m.status <> 'cancelled' AND m.metadata->>'risk_control_id' IS NOT NULL
+   AND (app.has_tenant_wide_access() OR app.is_site_accessible(m.site_id))
+   AND (m.metadata->>'risk_year' = ($2::int)::text OR
+     (m.start_date < make_date($2,1,1) AND m.status NOT IN ('verified','completed')))
+ GROUP BY 1,2
+)
+SELECT c.id, x.id AS assessment, c.description, r.task, h.name AS hazard,
+ a.name AS area,a.site,c.responsible,c.status,
+ x.initial_nr, x.latest_nr,
+ coalesce(g.data::jsonb->'controls' @> jsonb_build_array(jsonb_build_object('id',c.id)),false)
+   AND coalesce(x.revision>1,false) AS reviewed,
+ coalesce(m.effective,0) AS effective,coalesce(m.failed,0) AS failed,
+ coalesce(m.overdue,0) AS overdue,coalesce(m.total,0) AS total
+ FROM scope x JOIN sst.risk_assessments r ON r.id=x.id AND r.tenant_id=$1
+ JOIN sst.risk_controls c ON c.risk_assessment_id=x.id AND c.tenant_id=$1
+ LEFT JOIN areas a ON a.id=x.area_id
+ LEFT JOIN sst.hazard_catalog h ON h.id=r.hazard_id AND (h.owner_tenant_id IS NULL OR h.owner_tenant_id=$1)
+ LEFT JOIN sst.gtc_evaluations g ON g.tenant_id=$1 AND g.assessment_id=x.id AND g.year=$2 AND g.revision=x.revision
+ LEFT JOIN actions m ON m.control_id=c.id::text AND m.assessment_id=x.id::text
+ ORDER BY overdue DESC,failed DESC,a.name,r.task,c.id`;
+
 export async function areaResults(
   pool: Pool,
   actor: RiskActor,
   year: number,
   area?: string,
+  effectiveness = false,
 ) {
   try {
     return await withTransaction(pool, async (client) => {
@@ -80,7 +114,7 @@ export async function areaResults(
       );
       const { rows } =
         area === undefined
-          ? await client.query(areaResultsSql, [actor.tenantId, year])
+          ? await client.query(effectiveness ? effectivenessSql : areaResultsSql, [actor.tenantId, year])
           : await client.query(areaPendingSql, [
               actor.tenantId,
               year,

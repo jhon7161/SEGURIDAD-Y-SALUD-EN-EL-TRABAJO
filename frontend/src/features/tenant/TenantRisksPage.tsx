@@ -859,7 +859,8 @@ export function TenantRisksPage({
           </strong>
         )}
         {mode === 'Seguimiento' && (
-          <Link className="button" to={'/app/sst/riesgos?seccion=seguimiento&vista=areas&year=' + year}>Resultados por área</Link>
+          <><Link className="button" to={'/app/sst/riesgos?seccion=seguimiento&vista=eficacia&year=' + year}>Eficacia de controles</Link>
+          <Link className="button" to={'/app/sst/riesgos?seccion=seguimiento&vista=areas&year=' + year}>Resultados por área</Link></>
         )}
         {period === String(year) && (
           <label>
