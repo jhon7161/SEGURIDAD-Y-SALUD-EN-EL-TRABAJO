@@ -1,56 +1,11 @@
 import { ControlAssignment } from './ControlAssignment';
 import { Fragment, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { tenantApi } from '../../api/tenantApi';
+import { areaResultsApi as api, type Row } from './areaResultsApi';
 import { useAppSelector } from '../../../app/hooks';
 import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
 import { years, readYear } from './prevention';
 import './AreaResults.css';
-type Row = {
-  area_id: string | null;
-  area: string;
-  site: string | null;
-  assessments: number;
-  evaluated: number;
-  residual: number;
-  reduced: number;
-  increased: number;
-  unchanged: number;
-  controls: number;
-  verified: number;
-  waiting: number;
-  overdue: number;
-};
-type Pending = {
-  id: string;
-  task: string;
-  description: string;
-  responsible: string | null;
-  due_date: string | null;
-  status: string;
-  overdue: boolean | null;
-};
-const api = tenantApi.injectEndpoints({
-  endpoints: (b) => ({
-    areaPending: b.query<
-      { items: Pending[] },
-      { tenant: string; year: number; area: string }
-    >({
-      query: ({ year, area }) =>
-        '/v1/tenant/sst/risk-area-results/' + year + '/pending/' + area,
-      keepUnusedDataFor: 0,
-      providesTags: ['RiskMatrix', 'Areas', 'TenantSites'],
-    }),
-    riskAreaResults: b.query<
-      { year: number; items: Row[] },
-      { tenant: string; year: number }
-    >({
-      query: ({ year }) => '/v1/tenant/sst/risk-area-results/' + year,
-      keepUnusedDataFor: 0,
-      providesTags: ['RiskMatrix', 'Areas', 'TenantSites'],
-    }),
-  }),
-});
 const metrics: [string, (r: Row) => number][] = [
   ['Registros', (r) => r.assessments],
   ['Sin valorar', (r) => r.assessments - r.evaluated],
@@ -353,6 +308,22 @@ function PendingList({
                   : c.status.replaceAll('_', ' ')}
               </div>
               {manage && <ControlAssignment control={c} />}
+              {manage && (
+                <Link
+                  to={
+                    '/app/sst?' +
+                    new URLSearchParams({
+                      seccion: 'diseno',
+                      paso: 'plan',
+                      year: String(year),
+                      areaControl: area,
+                      control: c.id,
+                    })
+                  }
+                >
+                  Ver en el plan anual
+                </Link>
+              )}
             </article>
           ))}
         </>

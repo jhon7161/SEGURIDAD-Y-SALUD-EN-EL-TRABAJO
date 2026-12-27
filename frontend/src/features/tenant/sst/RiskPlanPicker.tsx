@@ -1,3 +1,6 @@
+import { areaResultsApi } from './areaResultsApi';
+import { useAppSelector } from '../../../app/hooks';
+import { openControl } from './followUp';
 import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useGuideContext } from './useGuideContext';
@@ -14,7 +17,134 @@ type Props = {
   design: SstEcosystemDesign;
   mutate: (update: (d: SstEcosystemDesign) => SstEcosystemDesign) => void;
 };
-export function RiskPlanPicker({ year, training, design, mutate }: Props) {
+export function RiskPlanPicker(props: Props) {
+  const [params, setParams] = useSearchParams();
+  const area = params.get('areaControl');
+  const control = params.get('control');
+  if (!props.training && area && control) {
+    return (
+      <PlanControl
+        {...props}
+        area={area}
+        control={control}
+        clear={() => {
+          const next = new URLSearchParams(params);
+          next.delete('areaControl');
+          next.delete('control');
+          setParams(next);
+        }}
+      />
+    );
+  }
+  return <AllSources {...props} />;
+}
+
+function PlanControl({
+  year,
+  design,
+  mutate,
+  area,
+  control,
+  clear,
+}: Props & { area: string; control: string; clear: () => void }) {
+  const tenant = useAppSelector((s) => s.auth.context?.tenant_id) ?? '';
+  const id = 'plan-control-' + control;
+  const existing = design.plan.find((item) => item.id === id);
+  const q = areaResultsApi.useAreaPendingQuery(
+    { tenant, year, area },
+    {
+      skip: !tenant || !!existing || !/^[a-z0-9-]+$/i.test(area),
+      refetchOnMountOrArgChange: true,
+    },
+  );
+  const item = q.currentData?.items.find((c) => c.id === control);
+  const due = item?.due_date;
+  const future = !!due && Number(due.slice(0, 4)) > year;
+  const scheduled = due?.startsWith(year + '-');
+  return (
+    <section className="eco-plan-summary" aria-label="Control seleccionado">
+      <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+        <strong>Control de riesgos · {year}</strong>
+        {existing ? (
+          <p role="status">
+            Ya incluido · {existing.activity} · {existing.progress}% de avance.
+            Guarda el plan si tienes cambios pendientes.
+          </p>
+        ) : q.isError ? (
+          <p role="alert">
+            No se pudo consultar el control.{' '}
+            <button type="button" onClick={() => q.refetch()}>
+              Reintentar
+            </button>
+          </p>
+        ) : q.isFetching ? (
+          <p role="status">Consultando control…</p>
+        ) : !item ? (
+          <p role="status">
+            Este control ya no está pendiente o no está disponible en esta área
+            y vigencia.
+          </p>
+        ) : (
+          <>
+            <h3>{item.description}</h3>
+            <p>
+              {item.task} · {item.responsible || 'Sin responsable'} ·{' '}
+              {due?.split('-').reverse().join('/') || 'Sin fecha'}
+            </p>
+            <p>
+              {future
+                ? 'El vencimiento pertenece a una vigencia posterior.'
+                : scheduled
+                  ? 'Se propone el mes del vencimiento.'
+                  : 'Elige el mes de ejecución en el plan de esta vigencia.'}
+            </p>
+            {!future && (
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={() =>
+                  mutate((d) =>
+                    d.plan.some((x) => x.id === id)
+                      ? d
+                      : {
+                          ...d,
+                          plan: [
+                            ...d.plan,
+                            {
+                              id,
+                              activity: [item.description, item.task]
+                                .filter(Boolean)
+                                .join(' · ')
+                                .slice(0, 260),
+                              responsible: item.responsible ?? '',
+                              resource: '',
+                              months:
+                                scheduled && due
+                                  ? [Number(due.slice(5, 7))]
+                                  : [],
+                              standards: [],
+                              progress: 0,
+                              status: 'planned',
+                            },
+                          ],
+                        },
+                  )
+                }
+              >
+                Agregar al borrador del plan
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      <button className="button button--ghost" type="button" onClick={clear}>
+        Ver todas las fuentes
+      </button>
+    </section>
+  );
+}
+
+function AllSources({ year, training, design, mutate }: Props) {
   const controls = useGetAllRiskControlsQuery();
   const events = useGetSstManagementRecordsQuery({ record_type: 'atel' });
   const guides = useGuides(year);
@@ -58,7 +188,7 @@ export function RiskPlanPicker({ year, training, design, mutate }: Props) {
         (c) =>
           (!focused || c.risk_assessment_id === risk) &&
           Number(c.evaluation_date.slice(0, 4)) <= year &&
-          c.status !== 'cerrado' &&
+          openControl(c) &&
           (!c.due_date || Number(c.due_date.slice(0, 4)) <= year),
       )
       .map((c) => ({

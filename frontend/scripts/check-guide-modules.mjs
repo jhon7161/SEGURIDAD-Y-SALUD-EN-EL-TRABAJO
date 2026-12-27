@@ -616,9 +616,47 @@ try {
       await detail.getByRole('button', { name: 'Guardar asignación' }).click();
       await detail.getByText(/Equipo quirúrgico · 07/).waitFor();
       assert.equal(assigned.responsible, 'Equipo quirúrgico');
+      const planUrl = new URL(
+        await detail
+          .getByRole('link', { name: 'Ver en el plan anual' })
+          .getAttribute('href'),
+        base,
+      );
+      assert.equal(planUrl.searchParams.get('control'), 'carry');
+      assert.equal(planUrl.searchParams.get('year'), '2027');
+      assert.equal(planUrl.searchParams.get('paso'), 'plan');
       await detail.getByRole('button', { name: 'Cerrar detalle' }).click();
       await results.getByRole('searchbox').fill('archivo');
       await results.getByText(/Sin coincidencias/).waitFor();
+      reads.length = 0;
+      planUrl.searchParams.set('module', '5');
+      const openPlan = () =>
+        p.goto(base + '/scripts/guide-fixture.html' + planUrl.search);
+      await openPlan();
+      const panel = p.getByRole('region', { name: 'Control seleccionado' });
+      await panel.getByText('Cambiar guantes').waitFor();
+      await panel.getByText(/Elige el mes/).waitFor();
+      assert(
+        !reads.some(
+          (x) => x.includes('risk-controls') || x.includes('prevention-guides'),
+        ),
+      );
+      await panel
+        .getByRole('button', { name: 'Agregar al borrador del plan' })
+        .click();
+      await panel.getByText(/Ya incluido · Cambiar guantes/).waitFor();
+      assert.equal(
+        await panel
+          .getByRole('button', { name: 'Agregar al borrador del plan' })
+          .count(),
+        0,
+      );
+      planUrl.searchParams.set('control', 'ctrl');
+      await openPlan();
+      await panel.getByText(/Seguimiento demo · 45%/).waitFor();
+      planUrl.searchParams.set('control', 'retirado');
+      await openPlan();
+      await panel.getByText(/ya no está pendiente/).waitFor();
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);
