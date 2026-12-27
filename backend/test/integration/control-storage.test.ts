@@ -1,11 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { expect, it } from 'vitest';
-import { getSupabaseAdmin } from '../../src/lib/supabase.js';
-import {
-  createUploadUrl,
-  createDownloadUrl,
-} from '../../src/modules/tenant/storage/service.js';
 import { validateControlEvidence } from '../../src/modules/tenant/risks/control-evidence.js';
 import { loadDbUrls, newClient } from './helpers.js';
 
@@ -36,14 +31,27 @@ function blankPdf() {
 
 const project = 'rsvxxzleljbnczsmplrw';
 const origin = 'https://' + project + '.supabase.co';
-const enabled =
-  process.env.RUN_DB_INTEGRATION === '1' &&
-  process.env.SUPABASE_URL?.replace(/\/+$/, '') === origin &&
-  Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+const integration = process.env.RUN_DB_INTEGRATION === '1';
+const url = process.env.SUPABASE_URL?.replace(/\/+$/, '');
+const otherProject = url && url !== origin;
 
-it.skipIf(!enabled)(
+it.skipIf(!integration || Boolean(otherProject))(
   'Clínica Demo Integral · carga, lectura y retiro de PDF privado de controles',
   async () => {
+    const missing = [
+      'SUPABASE_URL',
+      'SUPABASE_SERVICE_ROLE_KEY',
+      'DATABASE_URL_APP_BACKEND',
+      'SUPABASE_DB_PASSWORD',
+    ].filter((key) => !process.env[key]?.trim());
+    if (missing.length)
+      throw new Error(
+        'Prueba PDF sin iniciar. Faltan variables de integración: ' +
+          missing.join(', '),
+      );
+    const { getSupabaseAdmin } = await import('../../src/lib/supabase.js');
+    const { createUploadUrl, createDownloadUrl } =
+      await import('../../src/modules/tenant/storage/service.js');
     const urls = loadDbUrls();
     if (!urls.backend.startsWith('postgresql://app_backend.' + project + ':'))
       throw new Error('La base de prueba no corresponde al proyecto demo');
@@ -127,7 +135,7 @@ it.skipIf(!enabled)(
         await pool.end();
       }
     }
-    console.info("SST demo: PDF transferido, comparado y retirado");
+    console.info('SST demo: PDF transferido, comparado y retirado');
   },
   60000,
 );

@@ -63,8 +63,12 @@ try {
   );
   let assigned = null;
   const proof = 'demo/standards/36c052f8-90b0-43ad-838c-79550775fc21.pdf';
+  let download;
   let uploaded = false;
+  let uploads = 0;
+  let attempts = 0;
   await p.route(base + '/mock-upload', (r) => {
+    uploads++;
     uploaded =
       r.request().method() === 'PUT' &&
       r.request().headers()['content-type'] === 'application/pdf';
@@ -78,6 +82,18 @@ try {
       path === base + '/v1/tenant/sst/risk-controls/carry'
     ) {
       const changes = req.postDataJSON();
+      if (changes.evidence_path && ++attempts === 1) {
+        assigned = { ...assigned, status: 'implementado' };
+        return r.fulfill({
+          status: 409,
+          json: { error: { message: 'Control actualizado' } },
+        });
+      }
+      if (changes.evidence_path && attempts === 2)
+        return r.fulfill({
+          status: 503,
+          json: { error: { message: 'Error temporal' } },
+        });
       if (changes.status === 'verificado')
         changes.verified_at = '2026-12-26T16:30:00Z';
       assigned = { ...assigned, ...changes };
@@ -91,6 +107,13 @@ try {
       return r.fulfill({
         json: { signed_url: base + '/mock-upload', path: proof },
       });
+    if (
+      req.method() === 'POST' &&
+      path === base + '/v1/tenant/storage/download-url'
+    ) {
+      download = req.postDataJSON();
+      return r.fulfill({ json: { signed_url: base + '/mock-download' } });
+    }
     if (req.method() !== 'GET') {
       errors.push(req.method() + ' ' + path);
       return r.abort();
@@ -434,20 +457,36 @@ try {
       await p.getByText(/entre 1 byte y 10 MB/).waitFor();
       assert.equal(uploaded, false);
       await file.setInputFiles({
+        name: 'texto.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('Texto sin formato'),
+      });
+      await btn('Guardar evidencia').click();
+      await p.getByText(/No se reconoce el encabezado PDF/).waitFor();
+      assert.equal(uploads, 0);
+      await file.setInputFiles({
         name: 'control.pdf',
         mimeType: 'application/pdf',
         buffer: Buffer.from('%PDF-1.4'),
       });
       await btn('Guardar evidencia').click();
+      await btn('Usar la versión actual').waitFor();
+      assert(await btn('Reintentar vinculación').isDisabled());
+      await btn('Usar la versión actual').click();
+      await btn('Reintentar vinculación').click();
+      await p.getByText('Error temporal').waitFor();
+      await btn('Reintentar vinculación').click();
       await btn('Ver evidencia PDF').waitFor();
+      assert.equal(uploads, 1);
+      assert.equal(attempts, 3);
       assert.equal(uploaded, true);
       assert.equal(assigned.evidence_path, proof);
       assert.equal(assigned.expected_evidence_path, null);
-      assert.equal(assigned.status, undefined);
+      assert.equal(assigned.status, 'implementado');
       const status = p.getByLabel('Estado del control Control anterior');
       p.once('dialog', (d) => d.dismiss());
       await status.selectOption('verificado');
-      assert.equal(assigned.status, undefined);
+      assert.equal(assigned.status, 'implementado');
       p.once('dialog', (d) => d.accept());
       await status.selectOption('verificado');
       await p
@@ -455,7 +494,18 @@ try {
         .first()
         .waitFor();
       assert.equal(assigned.expected_evidence_path, proof);
-      assert.equal(assigned.expected_status, 'pendiente');
+      const popupPromise = p.waitForEvent('popup');
+      await p
+        .context()
+        .route(base + '/mock-download', (r) =>
+          r.fulfill({ body: 'PDF de prueba' }),
+        );
+      await btn('Ver evidencia PDF').click();
+      const popup = await popupPromise;
+      await popup.waitForURL(base + '/mock-download');
+      assert.deepEqual(download, { bucket: 'sst-evidence', path: proof });
+      await popup.close();
+      assert.equal(assigned.expected_status, 'implementado');
       assert.equal(assigned.status, 'verificado');
     }
     assert.deepEqual(errors, []);

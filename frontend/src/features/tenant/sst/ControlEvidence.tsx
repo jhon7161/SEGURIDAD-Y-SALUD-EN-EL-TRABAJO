@@ -42,9 +42,28 @@ export function ControlEvidence({ control }: { control: SstRiskControl }) {
   const [uploaded, remember] = useState('');
   const [error, fail] = useState('');
   const [saved, confirmSaved] = useState(false);
-  const [open, toggle] = useState(false);
+  const [baseline, setBaseline] = useState<{
+    path: string | null;
+    status: string;
+  }>();
+  const [phase, setPhase] = useState('');
+  const current = {
+    path: control.evidence_path ?? null,
+    status: control.status,
+  };
+  const changed =
+    baseline &&
+    (baseline.path !== current.path || baseline.status !== current.status);
+  const attached = !!uploaded && current.path === uploaded;
+  function reset() {
+    setBaseline(undefined);
+    select(undefined);
+    remember('');
+    fail('');
+    setPhase('');
+  }
   async function submit() {
-    if (!file || busy) return;
+    if (!file || busy || !baseline || changed || attached) return;
     if (
       file.type !== 'application/pdf' ||
       file.size === 0 ||
@@ -56,17 +75,23 @@ export function ControlEvidence({ control }: { control: SstRiskControl }) {
     setBusy(true);
     fail('');
     try {
+      if (!uploaded && !(await file.slice(0, 5).text()).startsWith('%PDF-')) {
+        fail(
+          'No se reconoce el encabezado PDF. Selecciona el documento original.',
+        );
+        return;
+      }
+      if (!uploaded) setPhase('Subiendo PDF…');
       const path = uploaded || (await uploadPdf(file));
       remember(path);
+      setPhase('Vinculando al control…');
       const body = {
         evidence_path: path,
-        expected_evidence_path: control.evidence_path ?? null,
-        expected_status: control.status,
+        expected_evidence_path: baseline.path,
+        expected_status: baseline.status,
       };
       await patch({ id: control.id, body }).unwrap();
-      remember('');
-      select(undefined);
-      toggle(false);
+      reset();
       confirmSaved(true);
     } catch (err) {
       fail(
@@ -80,12 +105,12 @@ export function ControlEvidence({ control }: { control: SstRiskControl }) {
   }
   return (
     <div style={{ whiteSpace: 'normal', marginTop: 6 }}>
-      {!open ? (
+      {!baseline ? (
         <button
           type="button"
           className="button button--ghost button--small"
           onClick={() => {
-            toggle(true);
+            setBaseline(current);
             confirmSaved(false);
           }}
         >
@@ -96,11 +121,32 @@ export function ControlEvidence({ control }: { control: SstRiskControl }) {
           disabled={busy}
           style={{ minWidth: 205, maxWidth: 290, padding: 6, border: 0 }}
         >
+          {attached ? (
+            <p role="status">
+              El PDF ya está vinculado. No necesitas volver a subirlo.
+            </p>
+          ) : changed ? (
+            <div role="alert">
+              El estado o la evidencia cambiaron. Revisa los datos actuales
+              antes de continuar.
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => {
+                  setBaseline(current);
+                  fail('');
+                }}
+              >
+                Usar la versión actual
+              </button>
+            </div>
+          ) : null}
           <label className="field">
             Evidencia del control · PDF hasta 10 MB
             <input
               style={{ maxWidth: '100%' }}
               type="file"
+              disabled={!!uploaded}
               accept="application/pdf,.pdf"
               onChange={(e) => {
                 select(e.target.files?.[0]);
@@ -116,28 +162,31 @@ export function ControlEvidence({ control }: { control: SstRiskControl }) {
           <button
             type="button"
             className="button button--primary button--small"
-            disabled={!file}
+            disabled={!file || changed || attached}
             onClick={() => void submit()}
           >
             {busy
-              ? 'Guardando…'
-              : control.evidence_path
-                ? 'Reemplazar evidencia'
-                : 'Guardar evidencia'}
+              ? phase || 'Validando…'
+              : uploaded
+                ? 'Reintentar vinculación'
+                : control.evidence_path
+                  ? 'Reemplazar evidencia'
+                  : 'Guardar evidencia'}
           </button>
           <button
             type="button"
             className="button button--ghost button--small"
-            onClick={() => {
-              toggle(false);
-              remember('');
-              fail('');
-              select(undefined);
-            }}
+            onClick={reset}
           >
-            Cancelar
+            {attached ? 'Cerrar' : 'Cancelar'}
           </button>
-          {error && <p role="alert">{error}</p>}
+          {!busy && uploaded && !attached && (
+            <small>
+              El PDF se subió. Reintenta la vinculación aquí para evitar otra
+              carga.
+            </small>
+          )}
+          {!attached && !changed && error && <p role="alert">{error}</p>}
         </fieldset>
       )}
       {saved && <small role="status">Evidencia guardada.</small>}
