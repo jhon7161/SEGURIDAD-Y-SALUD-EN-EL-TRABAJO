@@ -1,4 +1,5 @@
 import { AnnualReviews } from '../sst/AnnualReviews';
+import { Subnav } from '../../../components/Subnav';
 import { ModuleTabs, ModuleTabsShell, useModuleTab } from '../../../components/ModuleTabs';
 import { confirmAction } from '../../../lib/confirm';
 import { useState } from 'react';
@@ -423,6 +424,58 @@ function EmergencyPlanContent() {
 
   return (
     <section className="panel panel--module">
+      {canManage && (
+        <Subnav>
+          <div
+            className="emergency-top-actions"
+            role="group"
+            aria-label="Acciones de emergencias"
+          >
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() =>
+                setBrigadeDialog({ open: true, brigade: null })
+              }
+            >
+              Nueva brigada
+            </button>
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() =>
+                setDrillDialog({
+                  open: true,
+                  drill: null,
+                  initialType: 'simulacro',
+                })
+              }
+            >
+              Registrar simulacro
+            </button>
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() =>
+                setDrillDialog({
+                  open: true,
+                  drill: null,
+                  initialType: 'emergencia_real',
+                })
+              }
+            >
+              Registrar evento real
+            </button>
+            <button
+              type="button"
+              className="button button--primary button--small"
+              onClick={() => setPlanDialog({ open: true, plan: null })}
+            >
+              Nuevo plan
+            </button>
+          </div>
+        </Subnav>
+      )}
       <div className="panel-header">
         <div>
           <span className="module-chip">SST · Emergencias</span>
@@ -522,22 +575,11 @@ function EmergencyPlanContent() {
       </div>
 
       <div className="form-section" id="planes-emergencias">
-        <div className="form-section-heading emergency-section-heading">
-          <div>
-            <h3>Planes de emergencias</h3>
-            <p>
-              Documento, alcance, responsables y próxima revisión por sede.
-            </p>
-          </div>
-          {canManage && (
-            <button
-              type="button"
-              className="button button--primary button--small"
-              onClick={() => setPlanDialog({ open: true, plan: null })}
-            >
-              Nuevo plan
-            </button>
-          )}
+        <div className="form-section-heading">
+          <h3>Planes de emergencias</h3>
+          <p>
+            Documento, alcance, responsables y próxima revisión por sede.
+          </p>
         </div>
         <div className="table-wrap">
           <table className="data-table">
@@ -636,41 +678,19 @@ function EmergencyPlanContent() {
       </div>
 
       <div className="form-section" id="brigadas">
-        <div className="form-section-heading emergency-section-heading">
-          <div>
-            <h3>Brigadas y conformación jerárquica</h3>
-            <p>
-              Jefe, subjefe, coordinadores y brigadistas. Abre una brigada para
-              administrar su conformación, actas y certificados.
-            </p>
-          </div>
-          {canManage && (
-            <button
-              type="button"
-              className="button button--primary button--small"
-              onClick={() => setBrigadeDialog({ open: true, brigade: null })}
-            >
-              Nueva brigada
-            </button>
-          )}
+        <div className="form-section-heading">
+          <h3>Brigadas y conformación jerárquica</h3>
+          <p>
+            Jefe, subjefe, coordinadores y brigadistas. Abre una brigada para
+            administrar su conformación, actas y certificados.
+          </p>
         </div>
         {brigades.length === 0 ? (
           <div className="emergency-empty-state">
             <p className="table-secondary">
-              No hay brigadas registradas. Crea la primera brigada para
+              No hay brigadas registradas. Usa «Nueva brigada» arriba para
               conformar su jerarquía y cargar actas.
             </p>
-            {canManage && (
-              <button
-                type="button"
-                className="button button--primary button--small"
-                onClick={() =>
-                  setBrigadeDialog({ open: true, brigade: null })
-                }
-              >
-                Crear primera brigada
-              </button>
-            )}
           </div>
         ) : (
           <div className="emergency-brigade-grid">
@@ -738,57 +758,23 @@ function EmergencyPlanContent() {
       </div>
 
       <div className="form-section" id="simulacros">
-        <div className="form-section-heading emergency-section-heading">
-          <div>
-            <h3>Simulacros</h3>
-            <p>
-              Programación, ejecución, participantes, hallazgos y evidencia
-              fotográfica o documental.
-            </p>
-          </div>
-          {canManage && (
-            <button
-              type="button"
-              className="button button--primary button--small"
-              onClick={() =>
-                setDrillDialog({
-                  open: true,
-                  drill: null,
-                  initialType: 'simulacro',
-                })
-              }
-            >
-              Registrar simulacro
-            </button>
-          )}
+        <div className="form-section-heading">
+          <h3>Simulacros</h3>
+          <p>
+            Programación, ejecución, participantes, hallazgos y evidencia
+            fotográfica o documental.
+          </p>
         </div>
         {renderDrillTable(simulacros, 'No hay simulacros registrados.')}
       </div>
 
       <div className="form-section" id="emergencias-reales">
-        <div className="form-section-heading emergency-section-heading">
-          <div>
-            <h3>Emergencias reales</h3>
-            <p>
-              Eventos ocurridos, participantes, hallazgos, acciones y soportes
-              de atención.
-            </p>
-          </div>
-          {canManage && (
-            <button
-              type="button"
-              className="button button--primary button--small"
-              onClick={() =>
-                setDrillDialog({
-                  open: true,
-                  drill: null,
-                  initialType: 'emergencia_real',
-                })
-              }
-            >
-              Registrar evento real
-            </button>
-          )}
+        <div className="form-section-heading">
+          <h3>Emergencias reales</h3>
+          <p>
+            Eventos ocurridos, participantes, hallazgos, acciones y soportes
+            de atención.
+          </p>
         </div>
         {renderDrillTable(realDrills, 'No hay emergencias reales registradas.')}
       </div>

@@ -565,30 +565,26 @@ test('Emergencias: organiza planes, brigadas, simulacros y emergencias reales po
   page,
 }) => {
   await page.goto('/app/sst/emergencias', { waitUntil: 'networkidle' });
-  const section = (heading: string) =>
-    page.locator('.form-section').filter({
-      has: page.getByRole('heading', { name: heading, exact: true }),
-    });
+  const topActions = page.locator('.emergency-top-actions');
   await expect(
-    section('Planes de emergencias').getByRole('button', {
-      name: 'Nuevo plan',
-    }),
+    topActions.getByRole('button', { name: 'Nuevo plan' }),
   ).toBeVisible({ timeout: 30_000 });
   await expect(
-    section('Brigadas y conformación jerárquica').getByRole('button', {
-      name: 'Nueva brigada',
-    }),
+    topActions.getByRole('button', { name: 'Nueva brigada' }),
   ).toBeVisible();
   await expect(
-    section('Simulacros').getByRole('button', {
-      name: 'Registrar simulacro',
-    }),
+    topActions.getByRole('button', { name: 'Registrar simulacro' }),
   ).toBeVisible();
   await expect(
-    section('Emergencias reales').getByRole('button', {
-      name: 'Registrar evento real',
-    }),
+    topActions.getByRole('button', { name: 'Registrar evento real' }),
   ).toBeVisible();
+  // Las acciones viven en la barra superior junto a las pestañas, no repetidas
+  // dentro de cada sección.
+  await expect(
+    page
+      .locator('.form-section')
+      .getByRole('button', { name: 'Nuevo plan' }),
+  ).toHaveCount(0);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

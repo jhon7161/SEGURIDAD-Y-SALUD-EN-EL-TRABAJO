@@ -27509,23 +27509,17 @@ a.annual-plan-context__item:focus-visible {
 }
 
 /* ==========================================================================
-   Emergencias: secciones y vista de brigada en pantalla completa
+   Emergencias: acciones superiores, secciones y vista de brigada
    ========================================================================== */
-.emergency-section-heading {
+.emergency-top-actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.emergency-section-heading > div:first-child {
-  flex: 1 1 420px;
-  min-width: 0;
-}
-
-.emergency-section-heading > .button {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
   flex: none;
+  margin-left: 2px;
+  padding-left: 8px;
+  border-left: 1px solid #455789;
 }
 
 .emergency-brigade-grid {
@@ -27659,13 +27653,9 @@ a.annual-plan-context__item:focus-visible {
 }
 
 @media (max-width: 640px) {
-  .emergency-section-heading {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .emergency-section-heading > .button {
-    align-self: flex-start;
+  .emergency-top-actions {
+    padding-left: 6px;
+    margin-left: 0;
   }
 
   .emergency-brigade-grid {
