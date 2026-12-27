@@ -38,6 +38,16 @@ type Site = {
   planned: number;
   active: number;
   maintenance: number;
+  inspections?: {
+    id: string;
+    name: string;
+    code: string | null;
+    status: string;
+    last: string | null;
+    next: string | null;
+    result: 'ok' | 'critical' | 'with_findings' | 'not_applicable' | null;
+    overdue: boolean;
+  }[];
 };
 const origins: Record<string, string> = {
   natural: 'Natural',
@@ -69,6 +79,15 @@ const cards: [string, (s: Site) => boolean][] = [
   ['Sin plan activo', (s) => !s.plans.length],
   ['Sin brigadistas', (s) => !s.members],
   ['Sin simulacro ejecutado', (s) => !s.executed],
+  ['Inspecciones vencidas', (s) => !!s.inspections?.some((e) => e.overdue)],
+  ['Sin inspección', (s) => !!s.inspections?.some((e) => !e.last)],
+  [
+    'Con hallazgos',
+    (s) =>
+      !!s.inspections?.some(
+        (e) => e.result === 'critical' || e.result === 'with_findings',
+      ),
+  ],
   ['Sin equipos activos', (s) => !s.active],
 ];
 const norm = (s: string) =>
@@ -229,6 +248,9 @@ export function EmergencyReadiness() {
                         'Ejecutados',
                         'Equipos activos',
                         'En mantenimiento',
+                        'Sin inspección',
+                        'Vencidas',
+                        'Con hallazgos',
                       ].map((h) => (
                         <th key={h} scope="col">
                           {h}
@@ -252,15 +274,29 @@ export function EmergencyReadiness() {
                         <td data-alert={!s.executed}>{s.executed}</td>
                         <td data-alert={!s.active}>{s.active}</td>
                         <td>{s.maintenance}</td>
+                        {[
+                          s.inspections?.filter((e) => !e.last).length,
+                          s.inspections?.filter((e) => e.overdue).length,
+                          s.inspections?.filter(
+                            (e) =>
+                              e.result === 'critical' ||
+                              e.result === 'with_findings',
+                          ).length,
+                        ].map((n, i) => (
+                          <td key={i} data-alert={!!n}>
+                            {n ?? '—'}
+                          </td>
+                        ))}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
               <small>
-                Los equipos se identifican por nombre o categoría del
-                inventario. El estado activo no acredita la vigencia de sus
-                inspecciones.
+                Inventario actual identificado por nombre o categoría,
+                independiente del año seleccionado. Se muestra la última
+                inspección registrada hasta hoy. Un equipo puede tener hallazgos
+                y revisión vencida.
               </small>
               {visible.map((s) => (
                 <section
@@ -269,6 +305,50 @@ export function EmergencyReadiness() {
                   style={{ overflowWrap: 'anywhere' }}
                 >
                   <h3>{s.name}</h3>
+                  {!!s.inspections?.length && (
+                    <details>
+                      <summary>
+                        Inspecciones de equipos ({s.inspections.length})
+                      </summary>
+                      <ul>
+                        {s.inspections.map((e) => (
+                          <li key={e.id}>
+                            <strong>
+                              {e.code} · {e.name}
+                            </strong>{' '}
+                            ·{' '}
+                            {e.status === 'active'
+                              ? 'Activo'
+                              : 'En mantenimiento'}
+                            <br />
+                            {e.last ? (
+                              <>
+                                Última inspección · {e.last} ·{' '}
+                                {e.result
+                                  ? {
+                                      ok: 'Sin hallazgos',
+                                      critical: 'Crítico',
+                                      with_findings: 'Con hallazgos',
+                                      not_applicable: 'No aplica',
+                                    }[e.result]
+                                  : 'Sin resultado'}
+                                <br />
+                                {e.overdue ? (
+                                  <strong>Revisión vencida · {e.next}</strong>
+                                ) : e.next ? (
+                                  'Próxima revisión · ' + e.next
+                                ) : (
+                                  'Sin próxima fecha'
+                                )}
+                              </>
+                            ) : (
+                              'Sin inspección registrada'
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                   <p>
                     Planes ·{' '}
                     {s.plans

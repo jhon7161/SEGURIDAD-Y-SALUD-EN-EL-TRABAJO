@@ -37,15 +37,26 @@ WITH latest AS (
  GROUP BY site_id
 ), equipment AS (
  SELECT site_id,count(*) FILTER (WHERE status='active')::int AS active,
- count(*) FILTER (WHERE status='in_maintenance')::int AS maintenance
- FROM sst.equipment WHERE tenant_id=$1 AND deleted_at IS NULL
+ count(*) FILTER (WHERE status='in_maintenance')::int AS maintenance,
+ jsonb_agg(jsonb_build_object('id',e.id,'name',e.name,'code',e.code,'status',e.status,
+ 'last',i.event_date,'next',i.next_date,'result',i.result,'overdue',coalesce(i.next_date<today,false))
+ ORDER BY i.next_date,e.name,e.id) AS inspections
+ FROM sst.equipment e
+ CROSS JOIN (SELECT (now() AT TIME ZONE 'America/Bogota')::date AS today) clock
+ LEFT JOIN LATERAL (
+   SELECT event_date,next_date,result FROM sst.equipment_events ev
+   WHERE ev.tenant_id=e.tenant_id AND ev.equipment_id=e.id AND ev.deleted_at IS NULL
+   AND ev.kind='inspection' AND ev.event_date<=today
+   ORDER BY event_date DESC,created_at DESC,id DESC LIMIT 1
+ ) i ON true
+ WHERE e.tenant_id=$1 AND e.deleted_at IS NULL AND e.status IN ('active','in_maintenance')
  AND concat_ws(' ',name,category) ~* '(extintor|botiqu|camilla|gabinete|hidrante|derrame|detector|desfibrilador|\\mdea\\M|emergencia|rescate)'
  GROUP BY site_id
 )
 SELECT s.id,s.name,EXISTS(SELECT 1 FROM sst.cycles WHERE tenant_id=$1 AND year=$2 AND status='active') AS editable,coalesce(t.items,'[]'::jsonb) AS threats,coalesce(p.items,'[]'::jsonb) AS plans,
  coalesce(b.items,'[]'::jsonb) AS brigades,coalesce(b.members,0) AS members,
  coalesce(d.executed,0) AS executed,coalesce(d.planned,0) AS planned,
- coalesce(e.active,0) AS active,coalesce(e.maintenance,0) AS maintenance
+ coalesce(e.inspections,'[]'::jsonb) AS inspections,coalesce(e.active,0) AS active,coalesce(e.maintenance,0) AS maintenance
  FROM core.sites s LEFT JOIN threats t ON t.site=s.id::text LEFT JOIN plans p ON p.site_id=s.id
  LEFT JOIN brigades b ON b.site_id=s.id LEFT JOIN drills d ON d.site_id=s.id LEFT JOIN equipment e ON e.site_id=s.id
  WHERE s.tenant_id=$1 AND s.deleted_at IS NULL AND (app.has_tenant_wide_access() OR app.is_site_accessible(s.id))

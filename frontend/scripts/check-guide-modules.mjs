@@ -181,6 +181,20 @@ try {
               ...empty,
               id: 's',
               name: 'Centro',
+              active: 2,
+              inspections: [
+                {
+                  id: 'x',
+                  name: 'Extintor',
+                  code: 'E1',
+                  status: 'active',
+                  last: '2025-02-01',
+                  next: '2025-08-01',
+                  overdue: true,
+                  result: 'critical',
+                },
+                { id: 'y', name: 'Camilla', status: 'active', last: null },
+              ],
               plans: [
                 {
                   id: 'plan',
@@ -1159,6 +1173,13 @@ try {
         name: 'Matriz de emergencias',
       });
       await readiness.getByText('Centro').waitFor();
+      const overdue = p.getByRole('button', { name: /Inspecciones vencidas/ });
+      await overdue.click();
+      assert.equal(await readiness.locator('tbody tr').count(), 1);
+      await p.getByText('Inspecciones de equipos (2)').click();
+      await p.getByText('Revisión vencida · 2025-08-01').waitFor();
+      await p.getByText(/Sin inspección registrada/).waitFor();
+      await overdue.click();
       await p.getByRole('button', { name: /Sin brigadistas/ }).click();
       assert.equal(await readiness.locator('tbody tr').count(), 1);
       await readiness.getByText('Norte').waitFor();
