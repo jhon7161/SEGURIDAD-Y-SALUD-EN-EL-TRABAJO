@@ -68,6 +68,8 @@ interface PlanAction {
   evidenceName: string | null;
   readOnly: boolean;
   originLink: string | null;
+  riskLink?: string;
+  riskLabel?: string;
 }
 
 interface ActionDraft {
@@ -134,6 +136,7 @@ function progressFromStatus(
 }
 
 function sourceLabel(source: string): string {
+  if (source === 'area_inspection') return 'Inspección de área';
   if (source === 'equipment_inspection') return 'Inspección de equipos';
   if (source === 'equipment_maintenance') return 'Mantenimiento de equipos';
   if (source === 'improvement_plan') return 'Plan de mejoramiento';
@@ -149,9 +152,20 @@ function improvementStandards(record: SstManagementRecord): string[] {
 }
 
 function recordToAction(record: SstManagementRecord): PlanAction {
+  const assessment = metaText(record.metadata, 'risk_assessment_id');
+  const control = metaText(record.metadata, 'risk_control_id');
+  const year = String(record.metadata?.risk_year ?? record.start_date?.slice(0, 4) ?? '');
+  const riskLink = assessment && control && /^20[0-9]{2}$/.test(year)
+    ? '/app/sst/riesgos?' + new URLSearchParams({
+        seccion: 'gtc45', year, anteriores: '1', revisionRiesgo: assessment,
+        controlMejora: control,
+      })
+    : undefined;
   const status = STATUS_LABELS[record.status] ?? 'Abierta';
   return {
     id: `record-${record.id}`,
+    riskLink,
+    riskLabel: [metaText(record.metadata, 'hazard_name'), metaText(record.metadata, 'control_description')].filter(Boolean).join(' · '),
     recordId: record.id,
     title: record.title,
     description: record.description ?? '',
@@ -467,9 +481,24 @@ export function SstImprovementPlan({
     setModalOpen(true);
   }
 
+  const original = improvementsData?.items.find(item => item.id === editingId);
+  const linkedControl = metaText(original?.metadata, 'risk_control_id');
+
   async function saveAction() {
     setError(null);
     setNotice(null);
+    if (editingId && !original) {
+      setError('La acción ya no está disponible. Actualiza el plan.');
+      return;
+    }
+    if (linkedControl && draft.status === 'verified' && draft.effectiveness !== 'Eficaz') {
+      setError('Para verificar el cierre, confirma la eficacia. Si el control falló, continúa el seguimiento.');
+      return;
+    }
+    if (linkedControl && draft.effectiveness !== 'Pendiente' && !draft.followUp.trim()) {
+      setError('Describe cómo comprobaste la eficacia y qué resultado obtuviste.');
+      return;
+    }
     if (draft.title.trim().length < 3) {
       setError('Escribe una acción de al menos 3 caracteres.');
       return;
@@ -500,7 +529,9 @@ export function SstImprovementPlan({
         evidence_path: evidencePath,
         evidence_name: evidenceName,
         metadata: {
-          source: 'improvement_plan',
+          ...original?.metadata,
+          source: metaText(original?.metadata, 'source') || 'improvement_plan',
+          responsible: draft.responsible.trim(),
           source_label: draft.source.trim() || 'Plan de mejoramiento',
           effectiveness: draft.effectiveness,
           follow_up: draft.followUp.trim(),
@@ -738,7 +769,7 @@ export function SstImprovementPlan({
             {notice}
           </Alert>
         )}
-        {error && (
+        {error && !modalOpen && (
           <Alert tone="error" onClose={() => setError(null)}>
             {error}
           </Alert>
@@ -972,6 +1003,12 @@ export function SstImprovementPlan({
                         >
                           {action.effectiveness}
                         </span>
+                        {action.riskLink && (
+                          <div className="table-secondary">
+                            <div>{action.riskLabel}</div>
+                            <Link to={action.riskLink}>Revisar riesgo en GTC 45</Link>
+                          </div>
+                        )}
                         {action.followUp && (
                           <div className="table-secondary">
                             {action.followUp}
@@ -1059,6 +1096,13 @@ export function SstImprovementPlan({
         eyebrow="SST · Plan de mejoramiento"
         onClose={() => setModalOpen(false)}
       >
+        {error && <Alert tone="error" onClose={() => setError(null)}>{error}</Alert>}
+        {linkedControl && (
+          <Alert tone="info">
+            {metaText(original?.metadata, 'control_description')} · NR al inspeccionar {String(original?.metadata?.annual_nr ?? 'sin valorar')}.
+            Registra el resultado de la verificación. La reevaluación del riesgo se realiza en GTC 45.
+          </Alert>
+        )}
         <div className="form-grid form-grid--three">
           <label className="field improvement-plan__notes">
             <span>Acción de mejora</span>

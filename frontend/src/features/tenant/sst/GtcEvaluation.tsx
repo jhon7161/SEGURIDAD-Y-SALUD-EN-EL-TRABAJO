@@ -32,6 +32,7 @@ export function GtcEvaluation({
   year,
   manage,
   controls,
+  linkedControl,
   review,
   mode,
 }: {
@@ -40,6 +41,7 @@ export function GtcEvaluation({
   year: number;
   manage: boolean;
   controls: SstRiskControl[];
+  linkedControl?: string | null;
   review: () => void;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
@@ -52,6 +54,7 @@ export function GtcEvaluation({
   const valid = controls.filter((c) =>
     ['verificado', 'implementado', 'cerrado'].includes(c.status),
   );
+  const linked = controls.find(c => c.id === linkedControl);
   const reduction =
     initial?.nr && last?.nr && last.revision > 1
       ? (((initial.nr - last.nr) * 100) / initial.nr).toFixed(1)
@@ -121,6 +124,10 @@ export function GtcEvaluation({
         <p>
           {row.task} · {row.area_name}
         </p>
+        {linkedControl && <p role="status">
+          {linked ? 'Control de la acción · ' + linked.description + ' · ' + linked.status : 'El control vinculado no está disponible.'}
+          {initial && linked && !valid.includes(linked) && ' Revisa su implementación antes de incluirlo en la reevaluación.'}
+        </p>}
         {manage &&
           row.status !== 'cerrado' &&
           (initial && !valid.length ? (
@@ -188,6 +195,7 @@ export function GtcEvaluation({
                 valid.map((c) => (
                   <label key={c.id}>
                     <input type="checkbox" name="controls" value={c.id} />{' '}
+                    {c.id === linkedControl && <strong>Acción de mejora · </strong>}
                     {c.description} · {c.status} · {c.evidence_path ? 'Con PDF' : 'Sin PDF'}
                   </label>
                 ))}

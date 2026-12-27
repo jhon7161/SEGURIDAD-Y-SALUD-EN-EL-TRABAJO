@@ -29,6 +29,17 @@ import { TenantProfesiogramPage } from '../src/features/tenant/TenantProfesiogra
 import { SstInspectionsPage } from '../src/features/tenant/sst/SstInspectionsPage';
 import { MeasurementsPanel } from '../src/features/tenant/hygiene/MeasurementsPanel';
 import { SstDesignPage } from '../src/features/tenant/sst/SstDesignPage';
+import { SstImprovementPlan } from '../src/features/tenant/sst/SstImprovementPlan';
+function ImprovementFixture() {
+  return (
+    <SstImprovementPlan
+      canManage
+      workspace={{ year: 2027, can_edit: true }}
+      onChanged={() => {}}
+      standardCode="7.1.1"
+    />
+  );
+}
 const Screen = [
   TenantEppPage,
   TenantSvePage,
@@ -37,6 +48,7 @@ const Screen = [
   MeasurementsPanel,
   SstDesignPage,
   RiesgosPage,
+  ImprovementFixture,
 ][+new URLSearchParams(location.search).get('module')];
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>

@@ -66,6 +66,7 @@ try {
   let download;
   let uploaded = false;
   const writes = [];
+  let updated;
   let lostResponse = false;
   const reads = [];
   let uploads = 0;
@@ -133,6 +134,13 @@ try {
           json: { error: { message: 'Temporal' } },
         });
       return r.fulfill({ json: { id: body.record_type + '-demo' } });
+    }
+    if (
+      req.method() === 'PATCH' &&
+      path.endsWith('/management-records/action-demo')
+    ) {
+      updated = req.postDataJSON();
+      return r.fulfill({ json: { id: 'action-demo' } });
     }
     if (req.method() !== 'GET') {
       errors.push(req.method() + ' ' + path);
@@ -248,7 +256,11 @@ try {
   });
   function fixture(path) {
     if (path.includes('management-records') && path.includes('mejora'))
-      return { items: lostResponse ? [writes[2]] : [] };
+      return {
+        items: lostResponse
+          ? [{ id: 'action-demo', ...writes[2], ...updated }]
+          : [],
+      };
     const area = {
       id: 'a',
       name: 'Demo',
@@ -763,6 +775,45 @@ try {
           'inspeccion-demo',
         );
       }
+      await p.goto(base + '/scripts/guide-fixture.html?module=7&year=2027');
+      await btn('Seguimiento').click();
+      const edit = p.locator('.full-screen-view');
+      await edit
+        .getByRole('combobox', { name: 'Estado' })
+        .selectOption('verified');
+      await btn('Actualizar acción').click();
+      await p.getByText(/Para verificar el cierre/).waitFor();
+      assert(!updated);
+      await edit
+        .getByRole('combobox', { name: 'Eficacia' })
+        .selectOption('Eficaz');
+      await btn('Actualizar acción').click();
+      await p.getByText(/Describe cómo comprobaste/).waitFor();
+      await edit
+        .getByLabel('Seguimiento y verificación de eficacia')
+        .fill('Verificación en campo');
+      await btn('Actualizar acción').click();
+      await p.getByText(/Acción actualizada con su seguimiento/).waitFor();
+      assert.equal(updated.metadata.inspection_record_id, 'inspeccion-demo');
+      assert.equal(updated.metadata.risk_control_id, 'carry');
+      assert.equal(updated.metadata.source, 'area_inspection');
+      assert.equal(updated.metadata.responsible, 'Equipo quirúrgico');
+      const riskUrl = new URL(
+        await p
+          .getByRole('link', { name: 'Revisar riesgo en GTC 45' })
+          .getAttribute('href'),
+        base,
+      );
+      assert.equal(riskUrl.searchParams.get('revisionRiesgo'), 'previous');
+      riskUrl.searchParams.set('module', '6');
+      await p.goto(base + '/scripts/guide-fixture.html' + riskUrl.search);
+      const linkedRow = p
+        .getByRole('row')
+        .filter({ hasText: 'Tarea anterior' });
+      await linkedRow.getByRole('button', { name: /Historial/ }).click();
+      await p.getByText(/Control de la acción · Control anterior/).waitFor();
+      await p.keyboard.press('Escape');
+      await btn('Ver toda la matriz').click();
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

@@ -30,7 +30,7 @@ import {
   currentYear,
 } from './sst/prevention';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { FullScreenView } from '../../components/FullScreenView';
@@ -283,7 +283,9 @@ export function TenantRisksPage({
   );
   const events = useEventIndex(/^[0-9]{4}$/.test(period) ? period : '');
   const controlList = useGetAllRiskControlsQuery();
-  const [view, choose] = useState('Completa');
+  const [riskParams, setRiskParams] = useSearchParams();
+  const target = section === 'gtc45' ? riskParams.get('revisionRiesgo') : null;
+  const [view, choose] = useState(target ? 'Residual' : 'Completa');
   const [inherit, carry] = useState(() => new URLSearchParams(window.location.search).get('anteriores') === '1');
   const year = /^\d{4}$/.test(period) ? Number(period) : currentYear;
   const catalogYear = !editingId && form.catalog_link && /^\d{4}$/.test(period) ? year : null;
@@ -299,6 +301,7 @@ export function TenantRisksPage({
   const tags = new Map<string, Set<Priority>>();
   const end = weekEnd(today);
   const scoped = (data?.assessments ?? []).filter((row) => {
+    if (target && row.id !== target) return false;
     const track = timeline(row);
     const history = track.filter((x) => x.year === year);
     const linked = events.groups.get('risk:' + row.id)?.records.length;
@@ -869,6 +872,18 @@ export function TenantRisksPage({
           </label>
         )}
       </div>
+      {target && (
+        <div className="row-actions">
+          <strong>Revisión desde el plan de mejoramiento</strong>
+          <button type="button" className="button button--ghost" onClick={() => {
+            const next = new URLSearchParams(riskParams);
+            next.delete('revisionRiesgo');
+            next.delete('controlMejora');
+            setRiskParams(next);
+            choose('Completa');
+          }}>Ver toda la matriz</button>
+        </div>
+      )}
       {mode === 'Seguimiento' && <>
         <div className="risk-followup" role="group" aria-label="Prioridades de seguimiento">
           {(Object.keys(priorities) as Priority[]).map(k=>
@@ -990,6 +1005,7 @@ export function TenantRisksPage({
                         year >= Number(assessment.evaluation_date.slice(0, 4))
                       }
                       controls={assigned}
+                      linkedControl={target ? riskParams.get('controlMejora') : null}
                       review={() => setDetail(assessment)}
                       mode={mode}
                     />
