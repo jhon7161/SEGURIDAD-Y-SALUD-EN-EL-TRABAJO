@@ -1,3 +1,4 @@
+import { inspectionPlanUrl } from './InspectionPlan';
 import { confirmAction } from '../../../lib/confirm';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -415,7 +416,7 @@ export function SstImprovementPlan({
   }, [auditsData?.items, improvementsData?.items]);
 
   const [params, setParams] = useSearchParams();
-  const focused = params.get('accionComite') || params.get('accionSimulacro') || params.get('accionEquipo');
+  const focused = params.get('accionInspeccion') || params.get('accionComite') || params.get('accionSimulacro') || params.get('accionEquipo');
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (focused) return actions.filter(action => action.recordId === focused);
@@ -774,12 +775,13 @@ export function SstImprovementPlan({
 
         {focused && (
           <Alert tone="info">
-            {loadingImprovements ? 'Consultando acción…' : filtered.length ? (params.has('accionComite') ? 'Compromiso seleccionado desde Comités.' : 'Acción seleccionada desde Emergencias.') : 'Acción no disponible para esta empresa o usuario.'}
+            {loadingImprovements ? 'Consultando acción…' : filtered.length ? (params.has('accionInspeccion') ? 'Acción seleccionada desde Inspecciones.' : params.has('accionComite') ? 'Compromiso seleccionado desde Comités.' : 'Acción seleccionada desde Emergencias.') : 'Acción no disponible para esta empresa o usuario.'}
             <button type="button" className="button button--secondary" onClick={() => {
               const next = new URLSearchParams(params);
               next.delete('accionEquipo');
               next.delete('accionSimulacro');
               next.delete('accionComite');
+              next.delete('accionInspeccion');
               setParams(next, { replace: true });
             }}>Ver todo el plan</button>
           </Alert>
@@ -1023,6 +1025,14 @@ export function SstImprovementPlan({
                         >
                           {action.effectiveness}
                         </span>
+                        {action.source === 'Inspección de área' && action.recordId && canEdit &&
+                          (action.statusKey === 'open' || action.statusKey === 'in_progress') && (
+                          <div>
+                            <Link to={inspectionPlanUrl(action.recordId, Math.max(workspace.year, Number((action.dueDate || action.startDate)?.slice(0, 4)) || workspace.year))}>
+                              Programar corrección en el plan anual
+                            </Link>
+                          </div>
+                        )}
                         {action.riskLink && (
                           <div className="table-secondary">
                             <div>{action.riskLabel}</div>

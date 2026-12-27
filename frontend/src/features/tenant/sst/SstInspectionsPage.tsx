@@ -1,3 +1,4 @@
+import { inspectionPlanUrl } from './InspectionPlan';
 import { areaResultsApi } from './areaResultsApi';
 import { useGuideContext } from './useGuideContext';
 import { useGuides } from './guideApi';
@@ -282,6 +283,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
   const [responsible, setResponsible] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [planUrl, setPlanUrl] = useState<string>();
   const [notice, setNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const areas = useMemo(() => data?.items ?? [], [data?.items]);
@@ -314,6 +316,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
     setResponsible(control?.responsible ?? '');
     setFile(null);
     setError(null);
+    setPlanUrl(undefined);
     setNotice(null);
   }
 
@@ -369,6 +372,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
     )
       return setError('El control no está disponible en esta área y vigencia.');
     setError(null);
+    setPlanUrl(undefined);
     setNotice(null);
     if (
       !inspectionDate ||
@@ -508,12 +512,11 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
                 },
                 false,
               ).unwrap()
-            ).items.some(
+            ).items.find(
               (row) => row.metadata?.inspection_record_id === inspection.id,
             );
           actionAttempted = true;
-          if (!alreadyCreated)
-            await createRecord({
+          const correction = alreadyCreated || await createRecord({
               record_type: 'mejora',
               standard_codes: ['7.1.1', '7.1.2'],
               title: `Acción correctiva · ${selected.name}`,
@@ -529,10 +532,14 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
                 source: 'area_inspection',
                 ...(checklist[controlKey] === 'finding' ? origin : {}),
                 inspection_record_id: inspection.id,
+                corrective_action: actions.trim(),
+                area_name: selected.name,
                 area_id: selected.id,
                 responsible: responsible.trim() || null,
               },
             }).unwrap();
+          const due = nextDate || addMonthLocal(inspectionDate);
+          setPlanUrl(inspectionPlanUrl(correction.id, Number(due.slice(0, 4))));
         }
 
         setRetry(null);
@@ -595,6 +602,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
       {notice && (
         <Alert tone="success" onClose={() => setNotice(null)}>
           {notice}
+          {planUrl && <p><Link to={planUrl}>Programar corrección en el plan anual</Link></p>}
         </Alert>
       )}
       <div className="inspection-areas__summary">

@@ -1171,6 +1171,55 @@ try {
           'inspeccion-demo',
         );
       }
+      const actionPlan = new URL(
+        await p
+          .getByRole('link', { name: 'Programar corrección en el plan anual' })
+          .getAttribute('href'),
+        base,
+      );
+      assert.equal(
+        actionPlan.searchParams.get('accionInspeccion'),
+        'action-demo',
+      );
+      assert.equal(actionPlan.searchParams.get('year'), '2027');
+      actionPlan.searchParams.set('module', '5');
+      await p.goto(base + '/scripts/guide-fixture.html' + actionPlan.search);
+      const correction = p.getByRole('region', {
+        name: 'Hallazgo seleccionado',
+      });
+      await correction
+        .getByText(/Reponer inventario/)
+        .first()
+        .waitFor();
+      assert.match(
+        await correction
+          .getByRole('link', { name: 'Revisar control en GTC 45' })
+          .getAttribute('href'),
+        /controlMejora=carry/,
+      );
+      await btn('Agregar corrección al borrador').click();
+      await correction.getByText(/Ya incluida/).waitFor();
+      assert.equal(await btn('Agregar corrección al borrador').count(), 0);
+      const linkedActivity = p
+        .getByRole('link', { name: 'Ver hallazgo de inspección' })
+        .first();
+      await linkedActivity.waitFor();
+      assert.match(
+        await linkedActivity.getAttribute('href'),
+        /accionInspeccion=action-demo/,
+      );
+      const correctionUrl = new URL(
+        await correction
+          .getByRole('link', { name: 'Ver acción correctiva' })
+          .getAttribute('href'),
+        base,
+      );
+      correctionUrl.searchParams.set('module', '7');
+      await p.goto(base + '/scripts/guide-fixture.html' + correctionUrl.search);
+      await p.getByText(/Acción seleccionada desde Inspecciones/).waitFor();
+      await p
+        .getByRole('link', { name: 'Programar corrección en el plan anual' })
+        .waitFor();
       await p.goto(
         base +
           '/scripts/guide-fixture.html?module=7&year=2027&accionEquipo=action-demo',

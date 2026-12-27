@@ -1,3 +1,4 @@
+import { InspectionPlan } from './InspectionPlan';
 import { areaResultsApi } from './areaResultsApi';
 import { useAppSelector } from '../../../app/hooks';
 import { openControl } from './followUp';
@@ -21,6 +22,14 @@ export function RiskPlanPicker(props: Props) {
   const [params, setParams] = useSearchParams();
   const area = params.get('areaControl');
   const control = params.get('control');
+  const action = params.get('accionInspeccion');
+  if (!props.training && action) {
+    return <InspectionPlan {...props} action={action} clear={() => {
+      const next = new URLSearchParams(params);
+      next.delete('accionInspeccion');
+      setParams(next);
+    }} />;
+  }
   if (area && control) {
     return (
       <PlanControl

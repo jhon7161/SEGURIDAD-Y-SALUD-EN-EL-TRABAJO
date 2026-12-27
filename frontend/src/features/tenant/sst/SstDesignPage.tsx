@@ -2,7 +2,7 @@ import { RiskPlanPicker } from './RiskPlanPicker';
 import { Subnav } from '../../../components/Subnav';
 import { RecordViews } from '../RecordViews';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
 import { queryErrorMessage } from '../../../lib/api';
@@ -1435,6 +1435,16 @@ export function SstDesignPage() {
                   <div className="eco-edit-item__head">
                     <div>
                       <strong>Actividad {index + 1}</strong>
+                      {item.id.startsWith('plan-inspection-') && (
+                        <div>
+                          <Link to={'/app/sst?' + new URLSearchParams({
+                            seccion: 'estandares', estandar: '7.1.1', tab: 'registro',
+                            year: String(year), accionInspeccion: item.id.slice('plan-inspection-'.length),
+                          })}>
+                            Ver hallazgo de inspección
+                          </Link>
+                        </div>
+                      )}
                       {item.standards.length > 0 && (
                         <span className="table-secondary">
                           {' '}
