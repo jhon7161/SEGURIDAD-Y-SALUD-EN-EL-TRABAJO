@@ -1,3 +1,4 @@
+import { ControlProof } from './ControlEvidence';
 import { useEffect, useRef, useState } from 'react';
 import {
   useGetAllRiskControlsQuery,
@@ -117,11 +118,14 @@ export function RiskTrace({
               <p key={v.revision}>
                 {v.at.slice(0, 10)} · NR {v.nr ?? '—'} · {v.reason}
                 <br />
-                {v.controls
-                  .map((c) => c.description + ' · ' + c.status)
-                  .join(' / ') ||
-                  v.existing ||
-                  'Sin controles registrados en esta versión'}
+                {v.controls.length
+                  ? v.controls.map((c) => (
+                      <span key={c.id}>
+                        {c.description} · {c.status}
+                        <ControlProof control={c} />
+                      </span>
+                    ))
+                  : v.existing || 'Sin controles registrados en esta versión'}
               </p>
             ))}
           </details>
@@ -183,6 +187,7 @@ export function RiskTrace({
                     <b> · Vencido</b>
                   )}
               </div>
+              <ControlProof control={c} />
               {action('control-' + c.id)}
             </div>
           ))

@@ -1,3 +1,4 @@
+import { checkControlVersion, validateControlEvidence } from './control-evidence.js';
 import { recordProposal } from './catalog-sync.js';
 import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
@@ -421,7 +422,7 @@ export async function updateRiskAssessment(
             409,
           );
         const controls = await client.query(
-          `SELECT id,description,status,control_type,responsible,due_date,evidence_path FROM sst.risk_controls
+          `SELECT id,description,status,control_type,responsible,due_date::text,evidence_path,verified_at FROM sst.risk_controls
           WHERE tenant_id=$1 AND risk_assessment_id=$2 AND id=ANY($3::uuid[]) AND status IN ('implementado','verificado','cerrado') FOR SHARE`,
           [actor.tenantId, id, e.controls],
         );
@@ -633,6 +634,7 @@ export async function createRiskControl(
   assessmentId: string,
   input: CreateRiskControlInput,
 ) {
+  validateControlEvidence(actor.tenantId, input.evidence_path);
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
@@ -670,6 +672,7 @@ export async function updateRiskControl(
   controlId: string,
   input: UpdateRiskControlInput,
 ) {
+  validateControlEvidence(actor.tenantId, input.evidence_path);
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
@@ -687,13 +690,14 @@ export async function updateRiskControl(
         `SELECT id, risk_assessment_id, control_type::text, description,
                 hierarchy_order, responsible, due_date::text, status, evidence_path
            FROM sst.risk_controls
-          WHERE id = $1 AND tenant_id = $2`,
+          WHERE id = $1 AND tenant_id = $2 FOR UPDATE`,
         [controlId, actor.tenantId],
       );
       const row = existing.rows[0];
       if (!row) {
         throw new AppError('not_found', 'Control no encontrado', 404);
       }
+      checkControlVersion(row, input);
       const merged = { ...row, ...input };
       await client.query(
         `UPDATE sst.risk_controls SET

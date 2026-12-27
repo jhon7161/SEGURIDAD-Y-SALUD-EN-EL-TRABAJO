@@ -62,6 +62,14 @@ try {
       : r.abort(),
   );
   let assigned = null;
+  const proof = 'demo/standards/36c052f8-90b0-43ad-838c-79550775fc21.pdf';
+  let uploaded = false;
+  await p.route(base + '/mock-upload', (r) => {
+    uploaded =
+      r.request().method() === 'PUT' &&
+      r.request().headers()['content-type'] === 'application/pdf';
+    return r.fulfill({ status: 200, body: '' });
+  });
   await p.route('**/v1/**', (r) => {
     const req = r.request(),
       path = req.url();
@@ -69,9 +77,20 @@ try {
       req.method() === 'PATCH' &&
       path === base + '/v1/tenant/sst/risk-controls/carry'
     ) {
-      assigned = req.postDataJSON();
+      const changes = req.postDataJSON();
+      if (changes.status === 'verificado')
+        changes.verified_at = '2026-12-26T16:30:00Z';
+      assigned = { ...assigned, ...changes };
       return r.fulfill({ json: { id: 'carry' } });
     }
+    if (
+      req.method() === 'POST' &&
+      path === base + '/v1/tenant/storage/upload-url' &&
+      req.postDataJSON().purpose === 'standard_evidence'
+    )
+      return r.fulfill({
+        json: { signed_url: base + '/mock-upload', path: proof },
+      });
     if (req.method() !== 'GET') {
       errors.push(req.method() + ' ' + path);
       return r.abort();
@@ -404,6 +423,40 @@ try {
             ?.textContent === '1',
       );
       assert.equal(await expired.locator('strong').textContent(), '0');
+      await btn('Adjuntar PDF').click();
+      const file = p.getByLabel(/Evidencia del control/);
+      await file.setInputFiles({
+        name: 'vacio.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.alloc(0),
+      });
+      await btn('Guardar evidencia').click();
+      await p.getByText(/entre 1 byte y 10 MB/).waitFor();
+      assert.equal(uploaded, false);
+      await file.setInputFiles({
+        name: 'control.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4'),
+      });
+      await btn('Guardar evidencia').click();
+      await btn('Ver evidencia PDF').waitFor();
+      assert.equal(uploaded, true);
+      assert.equal(assigned.evidence_path, proof);
+      assert.equal(assigned.expected_evidence_path, null);
+      assert.equal(assigned.status, undefined);
+      const status = p.getByLabel('Estado del control Control anterior');
+      p.once('dialog', (d) => d.dismiss());
+      await status.selectOption('verificado');
+      assert.equal(assigned.status, undefined);
+      p.once('dialog', (d) => d.accept());
+      await status.selectOption('verificado');
+      await p
+        .getByText(/Verificación · 26/)
+        .first()
+        .waitFor();
+      assert.equal(assigned.expected_evidence_path, proof);
+      assert.equal(assigned.expected_status, 'pendiente');
+      assert.equal(assigned.status, 'verificado');
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

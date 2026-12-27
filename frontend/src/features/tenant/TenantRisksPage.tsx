@@ -1,3 +1,4 @@
+import { ControlEvidence, ControlProof } from './sst/ControlEvidence';
 import { ControlAssignment } from './sst/ControlAssignment';
 import { followUp, groupControls, openControl, priorities, weekEnd, type Priority } from './sst/followUp';
 import './sst/followUp.css';
@@ -510,12 +511,16 @@ export function TenantRisksPage({
   }
 
   async function changeControlStatus(control: SstRiskControl, status: string) {
+    if (status === 'verificado' && !window.confirm('¿Confirmas que revisaste el control «' + control.description + '»? Se registrará la fecha de verificación.')) return;
+    if (status === 'cerrado' && !control.verified_at && !window.confirm('Este control no tiene fecha de verificación. ¿Cerrar sin registrar verificación?')) return;
+    if (control.verified_at && !['verificado','cerrado'].includes(status) && !window.confirm('Al reabrir el control se quitará la fecha de verificación actual. ¿Continuar?')) return;
     setActionError(null);
     setSuccess(null);
     try {
+      const body = {status, expected_status: control.status, expected_evidence_path: control.evidence_path ?? null};
       await updateControl({
         id: control.id,
-        body: { status },
+        body,
       }).unwrap();
       await controlsQuery.refetch();
       setSuccess(
@@ -1606,6 +1611,7 @@ export function TenantRisksPage({
       >
         {detail && (
           <>
+            {actionError && <Alert tone="error" onClose={() => setActionError(null)}>{actionError}</Alert>}
             <div className="detail-grid">
               <div>
                 <dt>Valoración</dt>
@@ -1697,6 +1703,8 @@ export function TenantRisksPage({
                       <tr key={control.id}>
                         <td>{CONTROL_LABELS[control.control_type]}</td>
                         <td>{control.description}
+                          <ControlProof control={control} />
+                          {canManage && <ControlEvidence control={control} key={control.id} />}
                           {canManage && openControl(control) && <div><ControlAssignment control={control} /></div>}
                         </td>
                         <td>{control.responsible ?? '—'}</td>

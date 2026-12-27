@@ -1,3 +1,4 @@
+import { ControlProof } from './ControlEvidence';
 import { useState, useRef } from 'react';
 import {
   useUpdateRiskAssessmentMutation,
@@ -187,7 +188,7 @@ export function GtcEvaluation({
                 valid.map((c) => (
                   <label key={c.id}>
                     <input type="checkbox" name="controls" value={c.id} />{' '}
-                    {c.description} · {c.status}
+                    {c.description} · {c.status} · {c.evidence_path ? 'Con PDF' : 'Sin PDF'}
                   </label>
                 ))}
               {Object.entries({
@@ -268,6 +269,7 @@ export function GtcEvaluation({
             {x.controls.map((c) => (
               <p key={c.id}>
                 {c.description} · {c.status}
+                <ControlProof control={c} />
               </p>
             ))}
             <p>{x.reason}</p>

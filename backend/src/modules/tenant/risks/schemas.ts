@@ -120,7 +120,11 @@ export const createRiskControlSchema = z.object({
 
 export const updateRiskControlSchema = createRiskControlSchema
   .partial()
-  .refine((value) => Object.keys(value).length > 0, {
+  .extend({
+    expected_status: createRiskControlSchema.shape.status,
+    expected_evidence_path: z.string().max(600).nullable().optional(),
+  })
+  .refine((value) => Object.keys(value).some(key=>!key.startsWith('expected_')), {
     message: 'Envía al menos un campo',
   });
 
