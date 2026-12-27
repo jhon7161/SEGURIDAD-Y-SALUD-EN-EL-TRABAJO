@@ -67,6 +67,8 @@ try {
   let download;
   let uploaded = false;
   const writes = [];
+  let checkingSve = false;
+  const enrollment = [];
   let updated;
   let lostResponse = false;
   const reads = [];
@@ -128,6 +130,10 @@ try {
     }
     if (req.method() === 'POST' && path.endsWith('/sst/management-records')) {
       const body = req.postDataJSON();
+      if (checkingSve && body.metadata?.sve) {
+        enrollment.push({ ...body, id: 'sve-1' });
+        return r.fulfill({ json: { id: 'sve-1' } });
+      }
       writes.push(body);
       if (body.record_type === 'mejora' && writes.length === 3)
         return r.fulfill({
@@ -301,7 +307,9 @@ try {
                 steps:
                   'Ingeniería: Control demo\nAdministrativo: Capacitación demo',
                 year: input ? 2027 : null,
-                data: input?.data,
+                data: checkingSve
+                  ? { ...input.data, programs: ['auditivo'] }
+                  : input?.data,
                 revision: 1,
               },
             ],
@@ -323,6 +331,7 @@ try {
               measurement: [{ id: 'noise', name: 'Ruido' }],
               programs: [
                 { id: 'visual', name: 'Visual' },
+                { id: 'auditivo', name: 'Conservación auditiva' },
                 { id: 'psicosocial', name: 'Psicosocial' },
               ],
             },
@@ -331,6 +340,8 @@ try {
     });
   });
   function fixture(path) {
+    if (checkingSve && path.includes('management-records'))
+      return { items: enrollment };
     if (path.includes('management-records') && path.includes('mejora'))
       return {
         items: lostResponse
@@ -476,8 +487,27 @@ try {
         },
       ],
       paraclinicals: [{ id: 'm', name: 'M' }],
-      profesiograms: [],
-      compliance: [],
+      profesiograms: checkingSve
+        ? [
+            {
+              position_id: 'p',
+              status: 'active',
+              risks: [risk],
+              exams: [{ paraclinicals: [{ id: 'm', name: 'Audiometría' }] }],
+            },
+          ]
+        : [],
+      compliance: checkingSve
+        ? [
+            {
+              employee_id: 'sample',
+              employee_name: 'Persona demo',
+              document_number: '000',
+              position_id: 'p',
+              exam_status: 'pending',
+            },
+          ]
+        : [],
       year: 2027,
       cycle: { status: 'active', id: 'year' },
     };
@@ -542,6 +572,33 @@ try {
           .locator('.sst-area-results')
           .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       );
+      checkingSve = true;
+      await p.goto(
+        base +
+          '/scripts/guide-fixture.html?module=1&program=auditivo&year=2027',
+      );
+      const suggest = p
+        .locator('article')
+        .filter({ hasText: 'Persona demo' })
+        .filter({ hasText: 'Audiometría' });
+      await suggest.getByText(/Tablero maestro · Ruido/).waitFor();
+      assert.equal(await suggest.count(), 1);
+      assert.equal(enrollment.length, 0);
+      p.once('dialog', (d) => d.dismiss());
+      await btn('Incluir en el programa').click();
+      assert.equal(enrollment.length, 0);
+      p.once('dialog', (d) => d.accept());
+      await btn('Incluir en el programa').click();
+      await p.getByText(/Revisar candidatos · 0/).waitFor();
+      assert.equal(enrollment.length, 1);
+      assert.equal(enrollment[0].metadata.sve_program, 'auditivo');
+      assert.equal(enrollment[0].metadata.sve_year, 2027);
+      await p.goto(base + '/scripts/guide-fixture.html?module=1&program=auditivo&year=2026');
+      await p.getByText(/La vigencia 2026 está en consulta/).waitFor();
+      await p.getByText(/Revisar candidatos · 1 · 2026/).waitFor();
+      assert.equal(await btn('Incluir en el programa').count(), 0);
+      assert.equal(enrollment.length, 1);
+      checkingSve = false;
     }
     if (i === 2) {
       await btn('Crear profesiograma').click();

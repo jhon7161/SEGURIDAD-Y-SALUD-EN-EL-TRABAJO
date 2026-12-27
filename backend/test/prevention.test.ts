@@ -32,6 +32,23 @@ describe('Prevención anual', () => {
     expect(valid({ inspection: ['Uno', ' Uno '] })).toBe(false);
     expect(valid({ inspection: ['  '] })).toBe(false);
   });
+  it('acepta programas combinados y rechaza duplicados o desconocidos', () => {
+    const programs = [
+      'visual',
+      'psicosocial',
+      'osteomuscular',
+      'cardiovascular',
+      'auditivo',
+      'respiratorio',
+      'biologico',
+      'quimico',
+      'dermatologico',
+      'radiaciones',
+    ];
+    expect(valid({ programs })).toBe(true);
+    expect(valid({ programs: ['auditivo', 'auditivo'] })).toBe(false);
+    expect(valid({ programs: ['desconocido'] })).toBe(false);
+  });
   it('limita la vigencia', () => {
     expect(guideParams.parse({ year: '2027' }).year).toBe(2027);
     expect(guideParams.safeParse({ year: 2000 }).success).toBe(false);

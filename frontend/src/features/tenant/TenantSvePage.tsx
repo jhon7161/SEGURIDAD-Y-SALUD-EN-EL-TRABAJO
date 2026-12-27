@@ -1,3 +1,4 @@
+import { useGuides } from './sst/guideApi';
 import { SurveillanceCoverage } from './sst/SurveillanceCoverage';
 import { useGuideContext } from './sst/useGuideContext';
 import { GuideSuggestions } from './sst/GuideSuggestions';
@@ -24,6 +25,21 @@ import { OpenFileButton } from './OpenFileButton';
 import { SstEpidemiologicalOverview } from './sst/components/SstEpidemiologicalOverview';
 import { SstPsychosocialBatteryPanel } from './sst/components/SstPsychosocialBatteryPanel';
 import { useStandardEvidenceUpload } from './sst/useStandardEvidenceUpload';
+
+const REVIEW_PROGRAMS = [
+  { key: 'auditivo', label: 'SVE Auditivo', short: 'Auditivo',
+    description: 'Ruido, exposición sonora y audiometrías.' },
+  { key: 'respiratorio', label: 'SVE Respiratorio', short: 'Respiratorio',
+    description: 'Polvos, humos, fibras y exposición respiratoria.' },
+  { key: 'biologico', label: 'SVE Biológico', short: 'Biológico',
+    description: 'Fluidos corporales, agentes infecciosos y cortopunzantes.' },
+  { key: 'quimico', label: 'SVE Químico', short: 'Químico',
+    description: 'Sustancias químicas, solventes, metales y plaguicidas.' },
+  { key: 'dermatologico', label: 'SVE Dermatológico', short: 'Dermatológico',
+    description: 'Contacto cutáneo con irritantes y sensibilizantes.' },
+  { key: 'radiaciones', label: 'SVE Radiaciones ionizantes', short: 'Radiaciones ionizantes',
+    description: 'Rayos X, fuentes radiactivas y dosimetría.' },
+] as const;
 
 const PROGRAMS = [
   {
@@ -54,11 +70,22 @@ const PROGRAMS = [
     description:
       'Batería de riesgo psicosocial, resultados agregados, periodicidad y plan de intervención.',
   },
+  ...REVIEW_PROGRAMS,
 ] as const;
 
 type SveProgram = (typeof PROGRAMS)[number]['key'];
 
+function buckets<T>() {
+  return Object.fromEntries(PROGRAMS.map(({ key }) => [key, [] as T[]])) as Record<SveProgram, T[]>;
+}
+
 const PROGRAM_KEYWORDS: Record<SveProgram, RegExp> = {
+  auditivo: /ruido|auditiv|audiometr|hipoacusia|presi[oó]n sonora/i,
+  respiratorio: /respiratori|espirometr|polvo|s[ií]lice|asbesto|humos? met[aá]licos|neumoconiosis/i,
+  biologico: /biol[oó]gic|infeccios|cortopunzante|fluidos? corporales|pat[oó]gen/i,
+  quimico: /qu[ií]mic|solvente|plaguicida|pesticida|benceno|mercurio|plomo/i,
+  dermatologico: /dermat|cut[aá]ne|irritaci[oó]n de piel|contacto con la piel/i,
+  radiaciones: /rayos? x\b|radiactiv|dosimetr[ií]a personal|radiaci[oó]n ionizante|radiaciones ionizantes/i,
   visual: /visual|visi[oó]n|visiometr|optometr|oftalm|pantalla|ilumin/i,
   cardiovascular:
     /cardio|coraz|presi[oó]n|hipertens|ekg|electrocard|esfuerzo|vascular/i,
@@ -153,6 +180,7 @@ function SvePrograms() {
   const [searchParams, setSearchParams] = useSearchParams();
   const guide = useGuideContext();
   const review = !!guide.id;
+  const guides = useGuides(guide.year);
   const requestedProgram = searchParams.get('program');
   const initialProgram = PROGRAMS.some(
     (item) => item.key === requestedProgram,
@@ -160,6 +188,7 @@ function SvePrograms() {
     ? (requestedProgram as SveProgram)
     : 'visual';
   const [program, setProgram] = useState<SveProgram>(initialProgram);
+  const manual = REVIEW_PROGRAMS.some(p => p.key === program);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<
     'all' | SstManagementRecordStatus
@@ -185,7 +214,8 @@ function SvePrograms() {
 
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) &&
-    !context?.read_only;
+    !context?.read_only &&
+    (!manual || (guides.board?.editable === true && !guides.q.isFetching && !guides.q.isError));
 
   const {
     data: profesiogramsData,
@@ -220,14 +250,19 @@ function SvePrograms() {
   }, [responsibleData?.items]);
 
   const candidatesByProgram = useMemo(() => {
-    const result: Record<SveProgram, SveCandidate[]> = {
-      visual: [],
-      cardiovascular: [],
-      osteomuscular: [],
-      psicosocial: [],
-    };
+    const result = buckets<SveCandidate>();
     if (!profesiogramsData) return result;
 
+    const byRisk = new Map<string, { programs: string[]; label: string; position: string }>();
+    const active = new Map((guides.board?.items ?? [])
+      .filter(item => item.year === guide.year && item.data?.enabled)
+      .map(item => [item.id, item]));
+    for (const link of guides.board?.links ?? []) {
+      const item = active.get(link.item_id);
+      if (item?.data) byRisk.set(link.id, {
+        programs: item.data.programs, label: item.label, position: link.position_id,
+      });
+    }
     const positionCriteria = new Map<
       string,
       Record<SveProgram, string[]>
@@ -240,16 +275,14 @@ function SvePrograms() {
       if (profesiogram.status === 'inactive') continue;
       const entry =
         positionCriteria.get(profesiogram.position_id) ??
-        ({
-          visual: [],
-          cardiovascular: [],
-          osteomuscular: [],
-          psicosocial: [],
-        } as Record<SveProgram, string[]>);
+        buckets<string>();
       for (const exam of profesiogram.exams) {
         for (const paraclinical of exam.paraclinicals) {
           const category =
             paraclinicalCategory.get(paraclinical.id) ?? '';
+          for (const { key } of REVIEW_PROGRAMS) {
+            if (PROGRAM_KEYWORDS[key].test(paraclinical.name)) entry[key].push('Profesiograma · ' + paraclinical.name);
+          }
           if (category === 'visual') {
             entry.visual.push(paraclinical.name);
           }
@@ -259,6 +292,14 @@ function SvePrograms() {
         }
       }
       for (const risk of profesiogram.risks) {
+        const linked = byRisk.get(risk.id);
+        for (const { key } of REVIEW_PROGRAMS) {
+          if (linked?.position === profesiogram.position_id && linked.programs.includes(key)) {
+            entry[key].push('Tablero maestro · ' + linked.label + ' · ' + risk.task);
+          } else if (PROGRAM_KEYWORDS[key].test(risk.hazard_name) || risk.factor === key) {
+            entry[key].push('Profesiograma · ' + risk.hazard_name + ' · ' + risk.task);
+          }
+        }
         if (risk.area_name) {
           const areas =
             positionAreas.get(profesiogram.position_id) ?? new Set<string>();
@@ -366,7 +407,7 @@ function SvePrograms() {
     }
 
     return result;
-  }, [profesiogramsData, recommendationsData?.items]);
+  }, [profesiogramsData, recommendationsData?.items, guides.board, guide.year]);
 
   const records = useMemo(
     () => (recordsData?.items ?? []).filter((record) => recordProgram(record)),
@@ -374,24 +415,24 @@ function SvePrograms() {
   );
 
   const recordsByProgram = useMemo(() => {
-    const result: Record<SveProgram, SstManagementRecord[]> = {
-      visual: [],
-      cardiovascular: [],
-      osteomuscular: [],
-      psicosocial: [],
-    };
+    const result = buckets<SstManagementRecord>();
     for (const record of records) {
       const key = recordProgram(record);
-      if (key) result[key].push(record);
+      if (!key) continue;
+      if (REVIEW_PROGRAMS.some(p => p.key === key) &&
+          Number(record.metadata?.sve_year ?? record.start_date?.slice(0, 4)) !== guide.year) continue;
+      result[key].push(record);
     }
     return result;
-  }, [records]);
+  }, [records, guide.year]);
 
   const programConfig =
     PROGRAMS.find((item) => item.key === program) ?? PROGRAMS[0];
   const candidates = candidatesByProgram[program];
   const currentRecords = recordsByProgram[program];
 
+  const enrolled = new Set(currentRecords.map(r => metaText(r, 'employee_id') || r.responsible_employee_id));
+  const pendingReview = candidates.filter(c => !enrolled.has(c.employee_id));
   const visibleRecords = useMemo(() => {
     const term = search.trim().toLowerCase();
     return currentRecords
@@ -483,6 +524,7 @@ function SvePrograms() {
           metadata: {
             sve: true,
             sve_program: target,
+            ...(manual ? { sve_year: guide.year } : {}),
             employee_id: candidate.employee_id,
             employee_name: candidate.employee_name,
             document_number: candidate.document_number,
@@ -512,7 +554,7 @@ function SvePrograms() {
 
   useEffect(() => {
     if (review || !canManage || generating || !profesiogramsData || !recordsData) return;
-    if (program === 'psicosocial') return;
+    if (manual || program === 'psicosocial') return;
     const targetCandidates = candidatesByProgram[program];
     if (targetCandidates.length === 0) return;
     const existing = new Set(
@@ -540,6 +582,7 @@ function SvePrograms() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     review,
+    manual,
     canManage,
     candidatesByProgram,
     generating,
@@ -692,7 +735,7 @@ function SvePrograms() {
       <GuideSuggestions kind="programs" accept={id => id === program} />
       {review && <div role="status">
         Consulta desde el tablero. La inscripción automática está pausada.
-        {canManage && program !== 'psicosocial' && candidatesByProgram[program].length > 0 &&
+        {canManage && !manual && program !== 'psicosocial' && candidatesByProgram[program].length > 0 &&
           <button type="button" className="button button--ghost" disabled={generating || !recordsData || !profesiogramsData}
             onClick={() => { if (confirm('¿Incluir a los candidatos pendientes del profesiograma y EMO de todo el programa?')) void generateProgram(program, candidatesByProgram[program]); }}>
             Incluir candidatos del programa completo
@@ -709,7 +752,7 @@ function SvePrograms() {
         }))}
       />
 
-      <div className="sve-programs">
+      <div className="sve-programs" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,210px),1fr))', gap: 10 }}>
         {PROGRAMS.map((item) => {
           const itemRecords = recordsByProgram[item.key];
           const itemCandidates = candidatesByProgram[item.key];
@@ -794,7 +837,7 @@ function SvePrograms() {
           </Alert>
         </div>
       )}
-      {!canManage && (
+      {!canManage && !(manual && context?.permissions.includes('sst.manage')) && (
         <div style={{ padding: '0 16px 12px' }}>
           <Alert tone="info">
             Tienes acceso de consulta. Para incluir trabajadores, editar
@@ -849,11 +892,30 @@ function SvePrograms() {
         </span>
       </div>
 
+      {manual && (
+        <details open style={{ margin: '12px 16px' }}>
+          <summary>Revisar candidatos · {pendingReview.length} · {guide.year}</summary>
+          <p>Las coincidencias del cargo, el tablero y el EMO requieren revisión individual. Confirma la exposición antes de incluir a la persona.</p>
+          {guides.q.isError && <Alert tone="error">No se pudo consultar el tablero maestro. <button onClick={() => guides.q.refetch()}>Reintentar</button></Alert>}
+          {guides.board && !guides.board.editable && <p>La vigencia {guide.year} está en consulta.</p>}
+          {pendingReview.filter(c => [c.employee_name, c.position_name, c.criteria, c.document_number].join(' ').toLowerCase().includes(search.trim().toLowerCase())).map(c => (
+            <article key={c.employee_id} className="stat-card">
+              <strong>{c.employee_name} · {c.position_name}</strong>
+              <p>{c.criteria}</p>
+              {canManage && <button type="button" className="button button--ghost button--small"
+                disabled={generating || !recordsData}
+                onClick={() => {
+                  if (confirm('¿Incluir a ' + c.employee_name + ' en ' + programConfig.label + '?')) void generateProgram(program, [c]);
+                }}>Incluir en el programa</button>}
+            </article>
+          ))}
+        </details>
+      )}
       {currentRecords.length === 0 && candidates.length === 0 && (
         <div style={{ padding: '0 16px 14px' }}>
           <Alert tone="info" title="Aún no hay candidatos para este programa">
             Configura el profesiograma del cargo con los exámenes o riesgos
-            correspondientes, o registra una recomendación en el EMO. {review ? 'Revisa los candidatos antes de incorporarlos.' : 'El SVE se alimentará automáticamente.'}
+            correspondientes, o registra una recomendación en el EMO. {review || manual ? 'Revisa los candidatos antes de incorporarlos.' : 'El SVE se alimentará automáticamente.'}
           </Alert>
         </div>
       )}

@@ -11,6 +11,12 @@ const programs = [
   { id: 'cardiovascular', name: 'Cardiovascular' },
   { id: 'osteomuscular', name: 'Osteomuscular' },
   { id: 'psicosocial', name: 'Psicosocial' },
+  { id: 'auditivo', name: 'Conservación auditiva' },
+  { id: 'respiratorio', name: 'Respiratorio' },
+  { id: 'biologico', name: 'Riesgo biológico' },
+  { id: 'quimico', name: 'Agentes químicos' },
+  { id: 'dermatologico', name: 'Dermatológico' },
+  { id: 'radiaciones', name: 'Radiaciones ionizantes' },
 ];
 export const guideParams = z.object({
   year: z.coerce.number().int().min(2020).max(2100),
@@ -27,7 +33,9 @@ export const guideInput = z
         training: z.string().trim().max(260),
         inspection: z.array(z.string().trim().min(3).max(240)).max(20),
         measurement: z.array(z.string().max(50)).max(15),
-        programs: z.array(z.string().max(40)).max(4),
+        programs: z
+          .array(z.string().refine((id) => programs.some((p) => p.id === id)))
+          .max(programs.length),
         notes: z.string().trim().max(600),
       })
       .strict()
