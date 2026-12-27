@@ -29,7 +29,7 @@ WITH areas AS (
 )`;
 
 export const areaPendingSql = `${scopeSql}
- SELECT c.id,c.description,c.responsible,c.due_date::text AS due_date,c.status,
+ SELECT c.id,c.risk_assessment_id,c.description,c.responsible,c.due_date::text AS due_date,c.status,
    c.due_date < (now() AT TIME ZONE 'America/Bogota')::date AS overdue,
    r.task,r.workers_exposed,h.name AS hazard_name,a.name AS area_name,
    p.name AS position_name,x.latest_nr AS annual_nr

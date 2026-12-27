@@ -15,6 +15,7 @@ export type Row = {
   overdue: number;
 };
 type Pending = {
+  risk_assessment_id: string;
   id: string;
   task: string;
   hazard_name: string | null;

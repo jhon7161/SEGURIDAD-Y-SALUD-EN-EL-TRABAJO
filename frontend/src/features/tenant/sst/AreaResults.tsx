@@ -308,6 +308,13 @@ function PendingList({
                   : c.status.replaceAll('_', ' ')}
               </div>
               {manage && <ControlAssignment control={c} />}
+              {manage && area !== 'unassigned' && (
+                <Link to={'/app/sst/inspecciones?' + new URLSearchParams({
+                  type: 'areas', year: String(year), areaControl: area, control: c.id,
+                })}>
+                  Inspeccionar control
+                </Link>
+              )}
               {manage &&
                 (['plan', 'capacitacion'] as const).map((paso) => (
                   <Link

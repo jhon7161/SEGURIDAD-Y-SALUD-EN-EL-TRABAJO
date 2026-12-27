@@ -1,3 +1,4 @@
+import { areaResultsApi } from './areaResultsApi';
 import { useGuideContext } from './useGuideContext';
 import { useGuides } from './guideApi';
 import { Subnav } from '../../../components/Subnav';
@@ -8,6 +9,7 @@ import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
 import { FullScreenView } from '../../../components/FullScreenView';
 import {
+  tenantApi,
   useCreateSstManagementRecordMutation,
   useGetHygieneAreasQuery,
   useGetSstCampaignQuery,
@@ -248,10 +250,28 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
   const { data, isLoading, isError } = useGetHygieneAreasQuery();
   const [updateCharacterization, updateState] =
     useUpdateHygieneCharacterizationMutation();
+  const [readActions] = tenantApi.useLazyGetSstManagementRecordsQuery();
   const [createRecord, createState] = useCreateSstManagementRecordMutation();
   const { uploadPdf } = useStandardEvidenceUpload();
   const [selected, setSelected] = useState<HygieneArea | null>(null);
   const guide = useGuideContext();
+  const [params] = useSearchParams();
+  const tenant = useAppSelector((s) => s.auth.context?.tenant_id) ?? '';
+  const areaId = params.get('areaControl') ?? '';
+  const controlId = params.get('control') ?? '';
+  const focused = !!(areaId && controlId);
+  const pending = areaResultsApi.useAreaPendingQuery(
+    { tenant, year: guide.year, area: areaId },
+    {
+      skip: !tenant || !focused || !data?.items.some((a) => a.id === areaId),
+      refetchOnMountOrArgChange: true,
+    },
+  );
+  const control = pending.currentData?.items.find((c) => c.id === controlId);
+  const [busy, setBusy] = useState(false);
+  const [retry, setRetry] = useState<null | (() => Promise<void>)>(null);
+  const controlKey = 'control-' + controlId;
+  const lockedYear = focused || !!guide.id;
   const [inspectionDate, setInspectionDate] = useState(todayLocal());
   const [nextDate, setNextDate] = useState(addMonthLocal(todayLocal()));
   const [checklist, setChecklist] = useState<Record<string, ChecklistState>>(
@@ -282,13 +302,16 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
 
   function openInspection(area: HygieneArea) {
     setSelected(area);
-    const date = guide.accepts(todayLocal()) ? todayLocal() : '';
+    const date =
+      !lockedYear || todayLocal().startsWith(guide.year + '-')
+        ? todayLocal()
+        : '';
     setInspectionDate(date);
     setNextDate(date ? addMonthLocal(date) : '');
     setChecklist({});
     setFindings('');
     setActions('');
-    setResponsible('');
+    setResponsible(control?.responsible ?? '');
     setFile(null);
     setError(null);
     setNotice(null);
@@ -298,27 +321,74 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
     setChecklist((current) => ({ ...current, [key]: value }));
   }
 
-  const guideYear = guide.id ? guide.year : Number(inspectionDate.slice(0, 4));
+  const guideYear = lockedYear
+    ? guide.year
+    : Number(inspectionDate.slice(0, 4));
   const guides = useGuides(guideYear, (!selected && !guide.id) || !guideYear);
-  const linked = guides.active.find(g => g.item.id === guide.id);
-  const areasForGuide = new Set(linked?.links.map(l => l.area_id));
-  const checks = [...AREA_CHECKLIST, ...guides.active.flatMap(({item, data, links}) =>
-    links.some(l => l.area_id === selected?.id) ? data.inspection.map((label,index) => ({
-      key: [guideYear,item.id,item.revision,index].join('-'),
-      label, hint: 'GTC 45 · ' + item.label,
-    })) : [])];
+  const linked = guides.active.find((g) => g.item.id === guide.id);
+  const areasForGuide = new Set(linked?.links.map((l) => l.area_id));
+  const checks = [
+    ...(focused && control
+      ? [
+          {
+            key: controlKey,
+            label: 'Verificar · ' + control.description,
+            hint: [
+              control.hazard_name,
+              control.task,
+              control.position_name,
+              control.annual_nr == null
+                ? 'Sin NR anual'
+                : 'NR ' + control.annual_nr,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          },
+        ]
+      : []),
+    ...AREA_CHECKLIST,
+    ...guides.active.flatMap(({ item, data, links }) =>
+      links.some((l) => l.area_id === selected?.id)
+        ? data.inspection.map((label, index) => ({
+            key: [guideYear, item.id, item.revision, index].join('-'),
+            label,
+            hint: 'GTC 45 · ' + item.label,
+          }))
+        : [],
+    ),
+  ];
 
   async function saveInspection() {
-    if (!selected || !canManage) return;
+    if (!selected || !canManage || busy) return;
+    if (
+      focused &&
+      (!control ||
+        selected.id !== areaId ||
+        pending.isFetching ||
+        pending.isError)
+    )
+      return setError('El control no está disponible en esta área y vigencia.');
     setError(null);
     setNotice(null);
-    if (!inspectionDate || !guide.accepts(inspectionDate))
-      return setError('Registra la fecha real de inspección de la vigencia ' + guideYear + '.');
-    if (guides.board && !guides.board.editable) return setError('La vigencia de la inspección no está abierta.');
+    if (
+      !inspectionDate ||
+      (lockedYear && !inspectionDate.startsWith(guide.year + '-'))
+    )
+      return setError(
+        'Registra la fecha real de inspección de la vigencia ' +
+          guideYear +
+          '.',
+      );
+    if (guides.board && !guides.board.editable)
+      return setError('La vigencia de la inspección no está abierta.');
     if (!guideYear || guides.q.isFetching || guides.q.isError)
-      return setError('Verifica la fecha y espera a que se consulten los puntos del tablero.');
-    if (checks.some(item => !checklist[item.key]))
-      return setError('Responde todos los puntos antes de cerrar la inspección.');
+      return setError(
+        'Verifica la fecha y espera a que se consulten los puntos del tablero.',
+      );
+    if (checks.some((item) => !checklist[item.key]))
+      return setError(
+        'Responde todos los puntos antes de cerrar la inspección.',
+      );
     const entries = checks.map((item) => ({
       key: item.key,
       label: item.label,
@@ -335,6 +405,25 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
       setError('Registra la acción correctiva para el hallazgo.');
       return;
     }
+    if (nextDate && nextDate <= inspectionDate)
+      return setError(
+        'La próxima inspección debe ser posterior a la fecha de inspección.',
+      );
+    if (focused && hasFindings && !responsible.trim())
+      return setError('Indica el responsable de la acción correctiva.');
+    const origin =
+      focused && control
+        ? {
+            risk_control_id: control.id,
+            risk_assessment_id: control.risk_assessment_id,
+            hazard_name: control.hazard_name,
+            control_description: control.description,
+            control_result: checklist[controlKey],
+            annual_nr: control.annual_nr,
+            risk_year: guideYear,
+          }
+        : {};
+    setBusy(true);
     try {
       let evidencePath: string | null = null;
       let evidenceName: string | null = null;
@@ -375,6 +464,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
         metadata: {
           area_id: selected.id,
           area_name: selected.name,
+          ...origin,
           inspection_date: inspectionDate,
           next_date: nextDate || null,
           result,
@@ -385,51 +475,92 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
         },
       }).unwrap();
 
-      await updateCharacterization({
-        areaId: selected.id,
-        body: {
-          is_radiation_area: selected.is_radiation_area,
-          process_description: selected.process_description,
-          worker_count: selected.worker_count,
-          work_schedule: selected.work_schedule,
-          hazards: selected.hazards,
-          last_inspection_at: inspectionDate,
-          status:
-            selected.characterization_status === 'pending'
-              ? 'characterized'
-              : selected.characterization_status,
-        },
-      }).unwrap();
+      let areaUpdated = false;
+      let actionAttempted = false;
+      const finish = async () => {
+        if (!areaUpdated) {
+          await updateCharacterization({
+            areaId: selected.id,
+            body: {
+              is_radiation_area: selected.is_radiation_area,
+              process_description: selected.process_description,
+              worker_count: selected.worker_count,
+              work_schedule: selected.work_schedule,
+              hazards: selected.hazards,
+              last_inspection_at: inspectionDate,
+              status:
+                selected.characterization_status === 'pending'
+                  ? 'characterized'
+                  : selected.characterization_status,
+            },
+          }).unwrap();
 
-      if (hasFindings && actions.trim()) {
-        await createRecord({
-          record_type: 'mejora',
-          standard_codes: ['7.1.1', '7.1.2'],
-          title: `Acción correctiva · ${selected.name}`,
-          description: `Origen: inspección de área del ${formatDate(
-            inspectionDate,
-          )}.\nHallazgo: ${findings.trim()}\nAcción: ${actions.trim()}`,
-          site_id: selected.site_id,
-          start_date: inspectionDate,
-          due_date: nextDate || addMonthLocal(inspectionDate),
-          status: 'planned',
-          progress: 0,
-          metadata: {
-            source: 'area_inspection',
-            inspection_record_id: inspection.id,
-            area_id: selected.id,
-            responsible: responsible.trim() || null,
-          },
-        }).unwrap();
-      }
+          areaUpdated = true;
+        }
+        if (hasFindings && actions.trim()) {
+          const alreadyCreated =
+            actionAttempted &&
+            (
+              await readActions(
+                {
+                  record_type: 'mejora',
+                  site_id: selected.site_id ?? undefined,
+                },
+                false,
+              ).unwrap()
+            ).items.some(
+              (row) => row.metadata?.inspection_record_id === inspection.id,
+            );
+          actionAttempted = true;
+          if (!alreadyCreated)
+            await createRecord({
+              record_type: 'mejora',
+              standard_codes: ['7.1.1', '7.1.2'],
+              title: `Acción correctiva · ${selected.name}`,
+              description: `Origen: inspección de área del ${formatDate(
+                inspectionDate,
+              )}.\nHallazgo: ${findings.trim()}\nAcción: ${actions.trim()}`,
+              site_id: selected.site_id,
+              start_date: inspectionDate,
+              due_date: nextDate || addMonthLocal(inspectionDate),
+              status: 'planned',
+              progress: 0,
+              metadata: {
+                source: 'area_inspection',
+                ...(checklist[controlKey] === 'finding' ? origin : {}),
+                inspection_record_id: inspection.id,
+                area_id: selected.id,
+                responsible: responsible.trim() || null,
+              },
+            }).unwrap();
+        }
 
-      setSelected(null);
-      setNotice(
-        hasFindings
-          ? 'Inspección guardada. La acción correctiva quedó registrada en Mejora.'
-          : 'Inspección guardada. El área quedó al día en la ronda mensual.',
-      );
+        setRetry(null);
+        setSelected(null);
+        setNotice(
+          hasFindings
+            ? 'Inspección guardada. La acción correctiva quedó registrada en Mejora.'
+            : 'Inspección guardada. El área quedó al día en la ronda mensual.',
+        );
+      };
+      const complete = async () => {
+        setBusy(true);
+        try {
+          await finish();
+        } catch {
+          setError(
+            areaUpdated
+              ? 'Inspección guardada. No se confirmó la acción correctiva en Mejora.'
+              : 'Inspección guardada. Falta actualizar el seguimiento del área.',
+          );
+          setRetry(() => complete);
+        } finally {
+          setBusy(false);
+        }
+      };
+      await complete();
     } catch (err) {
+      setBusy(false);
       const message =
         err && typeof err === 'object' && 'data' in err
           ? String(
@@ -482,7 +613,37 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
         </p>
       </div>
 
-      {guide.id && <p role="status">Tablero maestro · {guide.year} · {guides.q.isFetching ? 'Consultando áreas…' : guides.q.isError ? 'No se pudieron consultar los vínculos.' : linked ? linked.item.label + ' · Áreas vinculadas en GTC 45 (' + areasForGuide.size + ')' : 'Sin ficha activa en esta vigencia.'}</p>}
+      {focused && (
+        <div className="row-actions">
+          <p role="status">
+            {pending.isFetching
+              ? 'Consultando control…'
+              : pending.isError || !control
+                ? 'Control no disponible en esta área y vigencia.'
+                : [guide.year, control.hazard_name, control.description]
+                    .filter(Boolean)
+                    .join(' · ')}
+          </p>
+          <Link to={'/app/sst/inspecciones?type=areas&year=' + guide.year}>
+            Todas las áreas
+          </Link>
+        </div>
+      )}
+      {guide.id && (
+        <p role="status">
+          Tablero maestro · {guide.year} ·{' '}
+          {guides.q.isFetching
+            ? 'Consultando áreas…'
+            : guides.q.isError
+              ? 'No se pudieron consultar los vínculos.'
+              : linked
+                ? linked.item.label +
+                  ' · Áreas vinculadas en GTC 45 (' +
+                  areasForGuide.size +
+                  ')'
+                : 'Sin ficha activa en esta vigencia.'}
+        </p>
+      )}
       {areas.length === 0 && (
         <div className="inspection-empty">
           <strong>Aún no hay áreas registradas.</strong>
@@ -505,68 +666,79 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
         columns={['Área y sede', 'Seguimiento', 'Acciones']}
       >
         {(matrix) =>
-          areas.map((area) => {
-            const done = inspectedThisMonth(area.last_inspection_at);
-            const cellAreaysede = (
-              <div className="inspection-area-card__head">
-                <div>
-                  <strong>{area.name}</strong>
-                  {areasForGuide.has(area.id) && <span className="module-chip">Vinculada al peligro</span>}
-                  <span className="table-secondary">
-                    {area.site_name ?? 'Sin sede'} · {area.worker_count ?? 0}{' '}
-                    trabajadores
+          areas
+            .filter(
+              (area) =>
+                !focused ||
+                (area.id === areaId &&
+                  control &&
+                  !pending.isError &&
+                  !pending.isFetching),
+            )
+            .map((area) => {
+              const done = inspectedThisMonth(area.last_inspection_at);
+              const cellAreaysede = (
+                <div className="inspection-area-card__head">
+                  <div>
+                    <strong>{area.name}</strong>
+                    {areasForGuide.has(area.id) && (
+                      <span className="module-chip">Vinculada al peligro</span>
+                    )}
+                    <span className="table-secondary">
+                      {area.site_name ?? 'Sin sede'} · {area.worker_count ?? 0}{' '}
+                      trabajadores
+                    </span>
+                  </div>
+                  <span
+                    className={
+                      done ? 'badge badge--approved' : 'badge badge--pending'
+                    }
+                  >
+                    {done ? 'Al día' : 'Pendiente'}
                   </span>
                 </div>
-                <span
-                  className={
-                    done ? 'badge badge--approved' : 'badge badge--pending'
-                  }
+              );
+              const cellSeguimiento = (
+                <p className="inspection-area-card__meta">
+                  Última inspección: {formatDate(area.last_inspection_at)}
+                </p>
+              );
+              const cellAcciones = (
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="button button--ghost button--small"
+                    onClick={() => openInspection(area)}
+                  >
+                    Ver checklist
+                  </button>
+                  <button
+                    type="button"
+                    className={`button button--small ${done ? 'button--ghost' : 'button--primary'}`}
+                    onClick={() => openInspection(area)}
+                    disabled={!canManage}
+                  >
+                    {done ? 'Volver a inspeccionar' : 'Inspeccionar'}
+                  </button>
+                </div>
+              );
+              return matrix ? (
+                <tr key={area.id}>
+                  <td>{cellAreaysede}</td>
+                  <td>{cellSeguimiento}</td>
+                  <td>{cellAcciones}</td>
+                </tr>
+              ) : (
+                <article
+                  key={area.id}
+                  className={`inspection-area-card${done ? ' inspection-area-card--done' : ''}`}
                 >
-                  {done ? 'Al día' : 'Pendiente'}
-                </span>
-              </div>
-            );
-            const cellSeguimiento = (
-              <p className="inspection-area-card__meta">
-                Última inspección: {formatDate(area.last_inspection_at)}
-              </p>
-            );
-            const cellAcciones = (
-              <div className="row-actions">
-                <button
-                  type="button"
-                  className="button button--ghost button--small"
-                  onClick={() => openInspection(area)}
-                >
-                  Ver checklist
-                </button>
-                <button
-                  type="button"
-                  className={`button button--small ${done ? 'button--ghost' : 'button--primary'}`}
-                  onClick={() => openInspection(area)}
-                  disabled={!canManage}
-                >
-                  {done ? 'Volver a inspeccionar' : 'Inspeccionar'}
-                </button>
-              </div>
-            );
-            return matrix ? (
-              <tr key={area.id}>
-                <td>{cellAreaysede}</td>
-                <td>{cellSeguimiento}</td>
-                <td>{cellAcciones}</td>
-              </tr>
-            ) : (
-              <article
-                key={area.id}
-                className={`inspection-area-card${done ? ' inspection-area-card--done' : ''}`}
-              >
-                {cellAreaysede}
-                {cellSeguimiento}
-                {cellAcciones}
-              </article>
-            );
-          })
+                  {cellAreaysede}
+                  {cellSeguimiento}
+                  {cellAcciones}
+                </article>
+              );
+            })
         }
       </RecordViews>
 
@@ -574,7 +746,9 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
         open={Boolean(selected)}
         title={`Inspección · ${selected?.name ?? 'Área'}`}
         eyebrow="SST · Hacer · Áreas de trabajo"
-        onClose={() => setSelected(null)}
+        onClose={() => {
+          if (!busy && !retry) setSelected(null);
+        }}
       >
         {selected && (
           <div className="form-section inspection-form">
@@ -583,140 +757,174 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
                 {error}
               </Alert>
             )}
-            <div className="inspection-form__grid">
-              <label className="field">
-                <span>Fecha de inspección</span>
-                <input
-                  className="input"
-                  type="date"
-                  min={guide.min} max={guide.max}
-                  value={inspectionDate}
-                  onChange={(event) => {
-                    setInspectionDate(event.target.value);
-                    setNextDate(event.target.value ? addMonthLocal(event.target.value) : '');
-                    setChecklist({});
+            {retry && (
+              <div className="row-actions">
+                <button
+                  className="button"
+                  disabled={busy}
+                  onClick={() => void retry()}
+                >
+                  Reintentar paso pendiente
+                </button>
+                <button
+                  className="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setRetry(null);
+                    setSelected(null);
+                    setNotice('Inspección guardada con seguimiento pendiente.');
                   }}
+                >
+                  Cerrar con seguimiento pendiente
+                </button>
+              </div>
+            )}
+            <fieldset
+              disabled={busy || !!retry}
+              style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+            >
+              <div className="inspection-form__grid">
+                <label className="field">
+                  <span>Fecha de inspección</span>
+                  <input
+                    className="input"
+                    type="date"
+                    min={lockedYear ? guide.year + '-01-01' : undefined}
+                    max={lockedYear ? guide.year + '-12-31' : undefined}
+                    value={inspectionDate}
+                    onChange={(event) => {
+                      setInspectionDate(event.target.value);
+                      setNextDate(
+                        event.target.value
+                          ? addMonthLocal(event.target.value)
+                          : '',
+                      );
+                      setChecklist({});
+                    }}
+                  />
+                </label>
+                <label className="field">
+                  <span>Próxima inspección</span>
+                  <input
+                    className="input"
+                    type="date"
+                    value={nextDate}
+                    onChange={(event) => setNextDate(event.target.value)}
+                  />
+                </label>
+              </div>
+
+              <div className="inspection-checklist">
+                <div className="inspection-checklist__head">
+                  <h4>Checklist del área</h4>
+                  <p>Marca cada punto. Un hallazgo exige acción correctiva.</p>
+                </div>
+                {guides.q.isError && (
+                  <button type="button" onClick={() => guides.q.refetch()}>
+                    Reintentar consulta del tablero
+                  </button>
+                )}
+                {checks.map((item) => (
+                  <div key={item.key} className="inspection-checklist__item">
+                    <div>
+                      <strong>{item.label}</strong>
+                      <span>{item.hint}</span>
+                    </div>
+                    <div
+                      className="inspection-checklist__options"
+                      role="group"
+                      aria-label={item.label}
+                    >
+                      {(['ok', 'finding', 'na'] as ChecklistState[]).map(
+                        (value) => (
+                          <button
+                            key={value}
+                            type="button"
+                            className={`inspection-choice inspection-choice--${value}${
+                              checklist[item.key] === value ? ' is-active' : ''
+                            }`}
+                            aria-pressed={checklist[item.key] === value}
+                            onClick={() => setItem(item.key, value)}
+                          >
+                            {CHECKLIST_LABELS[value]}
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <label className="field">
+                <span>Hallazgos</span>
+                <textarea
+                  className="input"
+                  rows={3}
+                  value={findings}
+                  onChange={(event) => setFindings(event.target.value)}
+                  placeholder="Describe qué se encontró fuera de estándar."
                 />
               </label>
               <label className="field">
-                <span>Próxima inspección</span>
-                <input
+                <span>Acción correctiva</span>
+                <textarea
                   className="input"
-                  type="date"
-                  value={nextDate}
-                  onChange={(event) => setNextDate(event.target.value)}
+                  rows={3}
+                  value={actions}
+                  onChange={(event) => setActions(event.target.value)}
+                  placeholder="Qué se hará, cuándo y con qué evidencia de cierre."
                 />
               </label>
-            </div>
+              <label className="field">
+                <span>Responsable de la acción</span>
+                <input
+                  className="input"
+                  value={responsible}
+                  onChange={(event) => setResponsible(event.target.value)}
+                  placeholder="Nombre o cargo"
+                />
+              </label>
 
-            <div className="inspection-checklist">
-              <div className="inspection-checklist__head">
-                <h4>Checklist del área</h4>
-                <p>Marca cada punto. Un hallazgo exige acción correctiva.</p>
-              </div>
-              {guides.q.isError && <button type="button" onClick={() => guides.q.refetch()}>Reintentar consulta del tablero</button>}
-              {checks.map((item) => (
-                <div key={item.key} className="inspection-checklist__item">
-                  <div>
-                    <strong>{item.label}</strong>
-                    <span>{item.hint}</span>
-                  </div>
-                  <div
-                    className="inspection-checklist__options"
-                    role="group"
-                    aria-label={item.label}
-                  >
-                    {(['ok', 'finding', 'na'] as ChecklistState[]).map(
-                      (value) => (
-                        <button
-                          key={value}
-                          type="button"
-                          className={`inspection-choice inspection-choice--${value}${
-                            (checklist[item.key]) === value
-                              ? ' is-active'
-                              : ''
-                          }`}
-                          aria-pressed={(checklist[item.key]) === value}
-                          onClick={() => setItem(item.key, value)}
-                        >
-                          {CHECKLIST_LABELS[value]}
-                        </button>
-                      ),
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <label className="field">
-              <span>Hallazgos</span>
-              <textarea
-                className="input"
-                rows={3}
-                value={findings}
-                onChange={(event) => setFindings(event.target.value)}
-                placeholder="Describe qué se encontró fuera de estándar."
-              />
-            </label>
-            <label className="field">
-              <span>Acción correctiva</span>
-              <textarea
-                className="input"
-                rows={3}
-                value={actions}
-                onChange={(event) => setActions(event.target.value)}
-                placeholder="Qué se hará, cuándo y con qué evidencia de cierre."
-              />
-            </label>
-            <label className="field">
-              <span>Responsable de la acción</span>
               <input
-                className="input"
-                value={responsible}
-                onChange={(event) => setResponsible(event.target.value)}
-                placeholder="Nombre o cargo"
+                ref={fileRef}
+                type="file"
+                accept="application/pdf"
+                className="sr-only"
+                aria-label="Evidencia de la inspección"
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
               />
-            </label>
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  onClick={() => fileRef.current?.click()}
+                >
+                  {file ? `Cambiar ${file.name}` : 'Adjuntar evidencia (PDF)'}
+                </button>
+              </div>
 
-            <input
-              ref={fileRef}
-              type="file"
-              accept="application/pdf"
-              className="sr-only"
-              aria-label="Evidencia de la inspección"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            />
-            <div className="row-actions">
-              <button
-                type="button"
-                className="button button--ghost button--small"
-                onClick={() => fileRef.current?.click()}
-              >
-                {file ? `Cambiar ${file.name}` : 'Adjuntar evidencia (PDF)'}
-              </button>
-            </div>
-
-            <div className="form-actions">
-              <button
-                type="button"
-                className="button button--ghost"
-                onClick={() => setSelected(null)}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="button button--primary"
-                onClick={() => void saveInspection()}
-                disabled={
-                  updateState.isLoading || createState.isLoading || !canManage
-                }
-              >
-                {updateState.isLoading || createState.isLoading
-                  ? 'Guardando…'
-                  : 'Guardar inspección'}
-              </button>
-            </div>
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  onClick={() => setSelected(null)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="button button--primary"
+                  onClick={() => void saveInspection()}
+                  disabled={
+                    updateState.isLoading || createState.isLoading || !canManage
+                  }
+                >
+                  {updateState.isLoading || createState.isLoading
+                    ? 'Guardando…'
+                    : 'Guardar inspección'}
+                </button>
+              </div>
+            </fieldset>
           </div>
         )}
       </FullScreenView>

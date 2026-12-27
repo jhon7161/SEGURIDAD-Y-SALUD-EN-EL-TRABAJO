@@ -65,6 +65,8 @@ try {
   const proof = 'demo/standards/36c052f8-90b0-43ad-838c-79550775fc21.pdf';
   let download;
   let uploaded = false;
+  const writes = [];
+  let lostResponse = false;
   const reads = [];
   let uploads = 0;
   let attempts = 0;
@@ -115,6 +117,23 @@ try {
       download = req.postDataJSON();
       return r.fulfill({ json: { signed_url: base + '/mock-download' } });
     }
+    if (
+      req.method() === 'PUT' &&
+      path.endsWith('/hygiene/areas/a/characterization')
+    ) {
+      writes.push({ record_type: 'area' });
+      return r.fulfill({ json: { id: 'a' } });
+    }
+    if (req.method() === 'POST' && path.endsWith('/sst/management-records')) {
+      const body = req.postDataJSON();
+      writes.push(body);
+      if (body.record_type === 'mejora' && writes.length === 3)
+        return r.fulfill({
+          status: 503,
+          json: { error: { message: 'Temporal' } },
+        });
+      return r.fulfill({ json: { id: body.record_type + '-demo' } });
+    }
     if (req.method() !== 'GET') {
       errors.push(req.method() + ' ' + path);
       return r.abort();
@@ -126,6 +145,7 @@ try {
           items: [
             {
               id: 'carry',
+              risk_assessment_id: 'previous',
               task: 'Curación',
               hazard_name: 'Fluidos biológicos',
               area_name: 'Cirugía',
@@ -227,6 +247,8 @@ try {
     });
   });
   function fixture(path) {
+    if (path.includes('management-records') && path.includes('mejora'))
+      return { items: lostResponse ? [writes[2]] : [] };
     const area = {
       id: 'a',
       name: 'Demo',
@@ -621,6 +643,12 @@ try {
       await detail.getByRole('button', { name: 'Guardar asignación' }).click();
       await detail.getByText(/Equipo quirúrgico · 07/).waitFor();
       assert.equal(assigned.responsible, 'Equipo quirúrgico');
+      const inspectionUrl = new URL(
+        await detail
+          .getByRole('link', { name: 'Inspeccionar control' })
+          .getAttribute('href'),
+        base,
+      );
       const trainingUrl = new URL(
         await detail
           .getByRole('link', { name: 'Ver en el plan de capacitación' })
@@ -693,6 +721,48 @@ try {
           (x) => x.includes('risk-controls') || x.includes('prevention-guides'),
         ),
       );
+      for (const lost of [false, true]) {
+        lostResponse = lost;
+        writes.length = 0;
+        inspectionUrl.searchParams.set('module', '3');
+        await p.goto(
+          base + '/scripts/guide-fixture.html' + inspectionUrl.search,
+        );
+        await btn('Inspeccionar').click();
+        await p.getByLabel('Fecha de inspección').fill('2027-01-08');
+        await p.getByText('Punto demo', { exact: true }).first().waitFor();
+        for (const button of await p
+          .getByRole('button', { name: 'Conforme', exact: true })
+          .all())
+          await button.click();
+        await p
+          .getByRole('group', { name: 'Verificar · Cambiar guantes' })
+          .getByRole('button', { name: 'Hallazgo' })
+          .click();
+        await p.getByLabel('Hallazgos', { exact: true }).fill('Faltan guantes');
+        await p
+          .getByLabel('Acción correctiva', { exact: true })
+          .fill('Reponer inventario');
+        assert.equal(
+          await p.getByLabel('Responsable de la acción').inputValue(),
+          'Equipo quirúrgico',
+        );
+        await btn('Guardar inspección').click();
+        await btn('Reintentar paso pendiente').click();
+        await p.getByText(/La acción correctiva quedó registrada/).waitFor();
+        assert.deepEqual(
+          writes.map((w) => w.record_type),
+          lost
+            ? ['inspeccion', 'area', 'mejora']
+            : ['inspeccion', 'area', 'mejora', 'mejora'],
+        );
+        assert.equal(writes[0].metadata.risk_control_id, 'carry');
+        assert.equal(writes.at(-1).metadata.risk_assessment_id, 'previous');
+        assert.equal(
+          writes.at(-1).metadata.inspection_record_id,
+          'inspeccion-demo',
+        );
+      }
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);
