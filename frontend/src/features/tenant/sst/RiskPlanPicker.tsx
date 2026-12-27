@@ -1,3 +1,4 @@
+import { useGuides } from './guideApi';
 import {
   useGetAllRiskControlsQuery,
   useGetSstManagementRecordsQuery,
@@ -13,7 +14,16 @@ type Props = {
 export function RiskPlanPicker({ year, training, design, mutate }: Props) {
   const controls = useGetAllRiskControlsQuery();
   const events = useGetSstManagementRecordsQuery({ record_type: 'atel' });
+  const guides = useGuides(year);
   const choices = [
+    ...guides.active.flatMap(({item, data, links}) =>
+      (training ? [data.training].filter(Boolean) : data.inspection).map((title,index) => ({
+        id: 'guide-' + item.id + '-' + index,
+        title: training ? title : 'Inspección · ' + title,
+        person: '',
+        area: [...new Set(links.map(l => l.area + ' / ' + l.position))].join(', '),
+        due: null,
+      }))),
     ...(controls.currentData?.items ?? [])
       .filter(
         (c) =>
@@ -48,14 +58,14 @@ export function RiskPlanPicker({ year, training, design, mutate }: Props) {
   return (
     <details style={{ marginBlock: 14 }}>
       <summary style={{ cursor: 'pointer' }}>
-        Importar controles y acciones de investigación · {choices.length}
+        Importar del tablero, controles e investigaciones · {choices.length}
       </summary>
       <p>
         Selecciona una acción para preparar un borrador editable. Revisa los
         datos y guarda el plan. Los cambios posteriores en la fuente no
         sustituyen tus ajustes.
       </p>
-      {(controls.isError || events.isError) && (
+      {(guides.q.isError || controls.isError || events.isError) && (
         <p role="alert">No se pudieron consultar todas las fuentes.</p>
       )}
       {choices.map((c) => {

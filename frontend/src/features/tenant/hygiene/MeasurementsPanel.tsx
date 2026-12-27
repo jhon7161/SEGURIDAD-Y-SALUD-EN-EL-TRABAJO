@@ -1,3 +1,4 @@
+import { GuideSuggestions } from '../sst/GuideSuggestions';
 import { useMemo, useState } from 'react';
 import { queryErrorMessage } from '../../../lib/api';
 import { FullScreenView } from '../../../components/FullScreenView';
@@ -430,6 +431,8 @@ export function MeasurementsPanel({
         onClose={() => setOpen(false)}
       >
         <form className="form-section" onSubmit={handleCreate}>
+          <GuideSuggestions year={Number(form.measured_at.slice(0, 4)) || CURRENT_YEAR} kind="measurement" accept={(id,l) => factorOptions.some(f => f === id) && areas.some(a => a.id === l.area_id)}
+            choose={(factor,l) => setForm({...form,area_id:l.area_id,factor,unit:limitsData?.factors?.[factor]?.unit ?? '',value:'',agent:'',limit_value:'',limit_reference:'',measurement_point:''})} />
           {error && (
             <Alert tone="error" onClose={() => setError(null)}>
               {error}

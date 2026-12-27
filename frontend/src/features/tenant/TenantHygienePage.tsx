@@ -16,7 +16,7 @@ export function TenantHygienePage({
   areasOnly = false,
 }: { onRisk?: (draft: AreaDraft) => void; areasOnly?: boolean } = {}) {
   const context = useAppSelector((state) => state.auth.context);
-  const [tab, setTab] = useState<TabId>('dashboard');
+  const [tab, setTab] = useState<TabId>(new URLSearchParams(location.search).get('panel') === 'measurements' ? 'measurements' : 'dashboard');
   const { data: configData } = useGetHygieneConfigQuery();
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) &&

@@ -1,3 +1,4 @@
+import { useGuides } from './guideApi';
 import { Subnav } from '../../../components/Subnav';
 import { RecordViews } from '../RecordViews';
 import { useMemo, useRef, useState } from 'react';
@@ -281,9 +282,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
     setSelected(area);
     setInspectionDate(todayLocal());
     setNextDate(addMonthLocal(todayLocal()));
-    setChecklist(
-      Object.fromEntries(AREA_CHECKLIST.map((item) => [item.key, 'ok'])),
-    );
+    setChecklist({});
     setFindings('');
     setActions('');
     setResponsible('');
@@ -296,14 +295,27 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
     setChecklist((current) => ({ ...current, [key]: value }));
   }
 
+  const guideYear = Number(inspectionDate.slice(0, 4));
+  const guides = useGuides(guideYear, !selected || !guideYear);
+  const checks = [...AREA_CHECKLIST, ...guides.active.flatMap(({item, data, links}) =>
+    links.some(l => l.area_id === selected?.id) ? data.inspection.map((label,index) => ({
+      key: [guideYear,item.id,item.revision,index].join('-'),
+      label, hint: 'GTC 45 · ' + item.label,
+    })) : [])];
+
   async function saveInspection() {
     if (!selected || !canManage) return;
     setError(null);
     setNotice(null);
-    const entries = AREA_CHECKLIST.map((item) => ({
+    if (guides.board && !guides.board.editable) return setError('La vigencia de la inspección no está abierta.');
+    if (!guideYear || guides.q.isFetching || guides.q.isError)
+      return setError('Verifica la fecha y espera a que se consulten los puntos del tablero.');
+    if (checks.some(item => !checklist[item.key]))
+      return setError('Responde todos los puntos antes de cerrar la inspección.');
+    const entries = checks.map((item) => ({
       key: item.key,
       label: item.label,
-      status: checklist[item.key] ?? 'ok',
+      status: checklist[item.key],
     }));
     const hasFindings = entries.some((entry) => entry.status === 'finding');
     if (hasFindings && !findings.trim()) {
@@ -591,7 +603,8 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
                 <h4>Checklist del área</h4>
                 <p>Marca cada punto. Un hallazgo exige acción correctiva.</p>
               </div>
-              {AREA_CHECKLIST.map((item) => (
+              {guides.q.isError && <button type="button" onClick={() => guides.q.refetch()}>Reintentar consulta del tablero</button>}
+              {checks.map((item) => (
                 <div key={item.key} className="inspection-checklist__item">
                   <div>
                     <strong>{item.label}</strong>
@@ -608,11 +621,11 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
                           key={value}
                           type="button"
                           className={`inspection-choice inspection-choice--${value}${
-                            (checklist[item.key] ?? 'ok') === value
+                            (checklist[item.key]) === value
                               ? ' is-active'
                               : ''
                           }`}
-                          aria-pressed={(checklist[item.key] ?? 'ok') === value}
+                          aria-pressed={(checklist[item.key]) === value}
                           onClick={() => setItem(item.key, value)}
                         >
                           {CHECKLIST_LABELS[value]}

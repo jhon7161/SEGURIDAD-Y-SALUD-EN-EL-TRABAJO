@@ -1,3 +1,4 @@
+import { GuideSuggestions } from './sst/GuideSuggestions';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -863,6 +864,13 @@ export function TenantProfesiogramPage() {
                         )}
                       </div>
                     )}
+                    <GuideSuggestions kind="medical"
+                      accept={(id,l) => builderPositionId === l.position_id && relevantRisks.some(r => r.id === l.id) &&
+                        paraclinicals.some(p => p.id === id) && !examDrafts[type].paraclinical_ids.includes(id)}
+                      choose={(id,l) => {
+                        toggleParaclinical(type,id);
+                        setSelectedRisks(prev => prev.includes(l.id) ? prev : [...prev,l.id]);
+                      }} />
                     <div className="checkbox-grid">
                       {paraclinicals.map((paraclinical) => (
                         <label

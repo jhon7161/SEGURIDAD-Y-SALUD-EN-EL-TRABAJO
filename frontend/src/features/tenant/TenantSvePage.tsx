@@ -1,3 +1,4 @@
+import { GuideSuggestions } from './sst/GuideSuggestions';
 import { confirmAction } from '../../lib/confirm';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -141,6 +142,7 @@ function emptyForm(): SveForm {
 export function TenantSvePage() {
   const context = useAppSelector((state) => state.auth.context);
   const [searchParams, setSearchParams] = useSearchParams();
+  const review = searchParams.has('guia');
   const requestedProgram = searchParams.get('program');
   const initialProgram = PROGRAMS.some(
     (item) => item.key === requestedProgram,
@@ -499,7 +501,7 @@ export function TenantSvePage() {
   }
 
   useEffect(() => {
-    if (!canManage || generating || !profesiogramsData || !recordsData) return;
+    if (review || !canManage || generating || !profesiogramsData || !recordsData) return;
     if (program === 'psicosocial') return;
     const targetCandidates = candidatesByProgram[program];
     if (targetCandidates.length === 0) return;
@@ -527,6 +529,7 @@ export function TenantSvePage() {
     void generateProgram(program, targetCandidates);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    review,
     canManage,
     candidatesByProgram,
     generating,
@@ -672,6 +675,15 @@ export function TenantSvePage() {
         </div>
       </div>
 
+      <GuideSuggestions kind="programs" accept={id => id === program} />
+      {review && <div role="status">
+        Consulta desde el tablero. La inscripción automática está pausada.
+        {canManage && program !== 'psicosocial' && candidatesByProgram[program].length > 0 &&
+          <button type="button" className="button button--ghost" disabled={generating || !recordsData || !profesiogramsData}
+            onClick={() => { if (confirm('¿Incluir a los candidatos pendientes del profesiograma y EMO de todo el programa?')) void generateProgram(program, candidatesByProgram[program]); }}>
+            Incluir candidatos del programa completo
+          </button>}
+      </div>}
       <SstEpidemiologicalOverview
         year={new Date().getFullYear()}
         programs={PROGRAMS.map((item) => ({

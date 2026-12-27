@@ -1,3 +1,4 @@
+import { GuideEditor } from './GuideEditor';
 import { EventCounts, useEventIndex } from './EventCounts';
 import type { OccupationalDraft } from './OccupationPicker';
 import { ControlCell } from './ControlCell';
@@ -62,6 +63,7 @@ export function MasterBoard({
   changeTable,
 }: Props) {
   const context = useAppSelector((s) => s.auth.context);
+  const [guide, setGuide] = useState<string | null>(null);
   const manage =
     context &&
     !context.read_only &&
@@ -245,6 +247,7 @@ export function MasterBoard({
         : undefined;
     const saveActions = (
       <>
+        {!mode && active && old && !x.threat && <button type="button" disabled={dirty} onClick={() => setGuide(old.id)}>Conectar prevención</button>}
         {dirty && (
           <small className="prev-draft">
             {tooLong ? 'Supera el límite de caracteres' : 'Cambios sin guardar'}{' '}
@@ -451,6 +454,7 @@ export function MasterBoard({
       data-expanded={fullscreen.expanded}
       className={'prev-board' + (mode ? ' compact' : '')}
     >
+      {guide !== null && <GuideEditor initial={guide} manage={!!manage} close={() => setGuide(null)} />}
       <header>
         <small>SG-SST · BIBLIOTECA MULTISECTORIAL</small>
         <h2>
@@ -463,6 +467,7 @@ export function MasterBoard({
         </p>
       </header>
       <div className="prev-tools" role="group" aria-label="Vista del tablero">
+        {!mode && tab !== 2 && <button type="button" onClick={() => setGuide('')}>Prevención por peligro</button>}
         <button
           type="button"
           aria-pressed={!matrix}

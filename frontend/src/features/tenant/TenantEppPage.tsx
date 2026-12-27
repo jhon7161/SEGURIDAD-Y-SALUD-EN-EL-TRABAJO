@@ -1,3 +1,4 @@
+import { GuideSuggestions } from './sst/GuideSuggestions';
 import { Subnav } from '../../components/Subnav';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -1246,6 +1247,15 @@ export function TenantEppPage() {
 
       {tab === 'matrix' && (
         <>
+          {canManage && <GuideSuggestions kind="epp"
+            accept={(id,l) => catalog.some(e => e.id === id) && risks.some(r => r.id === l.id) &&
+              !matrix.some(m => m.epp_id === id && m.position_id === l.position_id && (!m.area_id || m.area_id === l.area_id))}
+            choose={(id,l) => {
+              setMatrixEditing(null);
+              setFormError(null);
+              setMatrixForm({position_id:l.position_id,area_id:l.area_id,epp_id:id,quantity:'1',is_required:true,replacement_frequency_days:'',risk_assessment_id:l.id,notes:''});
+              setMatrixOpen(true);
+            }} />}
           <div className="form-section" style={{ padding: '0 16px 8px' }}>
             {canManage && (
               <button

@@ -1,4 +1,9 @@
 import {
+  guideParams,
+  guideInput,
+  preventionGuides,
+} from '../../modules/tenant/risks/prevention.js';
+import {
   exposureProfile,
   exposureParams,
   exposureInput,
@@ -25,6 +30,30 @@ import {
 import { tenantContext, tenantDbGuard } from './guards.js';
 
 const riskRoutes: FastifyPluginAsync = async (app) => {
+  const guidePath = '/sst/prevention-guides/:year';
+  app.get(guidePath, tenantDbGuard('sst.read'), async (request, reply) =>
+    reply
+      .header('Cache-Control', 'no-store')
+      .send(
+        await preventionGuides(
+          app.db,
+          tenantContext(request),
+          guideParams.parse(request.params).year,
+        ),
+      ),
+  );
+  app.post(guidePath, tenantDbGuard('sst.manage'), async (request, reply) =>
+    reply
+      .code(201)
+      .send(
+        await preventionGuides(
+          app.db,
+          tenantContext(request),
+          guideParams.parse(request.params).year,
+          guideInput.parse(request.body),
+        ),
+      ),
+  );
   const exposurePath = '/sst/exposure/:employeeId/:year';
   app.get(exposurePath, tenantDbGuard('sst.read'), async (request, reply) => {
     const data = await exposureProfile(
