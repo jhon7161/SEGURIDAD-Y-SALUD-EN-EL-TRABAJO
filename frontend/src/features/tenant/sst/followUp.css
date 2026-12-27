@@ -1,0 +1,38 @@
+.risk-followup {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(152px, 100%), 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.risk-followup button {
+  font: inherit;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid #8296ae72;
+  color: inherit;
+  padding: 10px;
+  cursor: pointer;
+}
+.risk-followup button[aria-pressed='true'] {
+  background: #153f79;
+  color: white;
+  border-color: #68b9fa;
+}
+.risk-followup strong {
+  font-size: 17px;
+}
+.risk-followup button[data-kind='overdue'] {
+  border-inline-start: 4px solid #ef5660;
+}
+.risk-followup button[data-kind='soon'] {
+  border-inline-start: 4px solid #eda522;
+}
+.risk-followup button[data-kind='verify'] {
+  border-inline-start: 4px solid #0da797;
+}

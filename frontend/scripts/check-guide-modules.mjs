@@ -61,9 +61,17 @@ try {
       ? r.continue()
       : r.abort(),
   );
+  let assigned = null;
   await p.route('**/v1/**', (r) => {
     const req = r.request(),
       path = req.url();
+    if (
+      req.method() === 'PATCH' &&
+      path === base + '/v1/tenant/sst/risk-controls/carry'
+    ) {
+      assigned = req.postDataJSON();
+      return r.fulfill({ json: { id: 'carry' } });
+    }
     if (req.method() !== 'GET') {
       errors.push(req.method() + ' ' + path);
       return r.abort();
@@ -175,6 +183,19 @@ try {
         ],
       };
     }
+    const carry = {
+      id: 'carry',
+      risk_assessment_id: 'previous',
+      evaluation_date: '2025-03-01',
+      status: 'pendiente',
+      control_type: 'ingenieria',
+      description: 'Control anterior',
+      due_date: '2026-12-23',
+      responsible: null,
+      ...assigned,
+    };
+    if (path.endsWith('/risk-assessments/previous/controls'))
+      return { items: [carry] };
     if (path.includes('risk-controls'))
       return {
         items: [
@@ -187,6 +208,7 @@ try {
             description: 'Control vinculado',
             responsible: 'SST',
           },
+          carry,
         ],
       };
     if (path.includes('campaign'))
@@ -224,7 +246,15 @@ try {
       levels: [],
       history: [],
       risks: [risk],
-      assessments: [{ ...risk, evaluation_date: '2026-01-01' }],
+      assessments: [
+        { ...risk, evaluation_date: '2026-01-01' },
+        {
+          ...risk,
+          id: 'previous',
+          task: 'Tarea anterior',
+          evaluation_date: '2025-03-01',
+        },
+      ],
       paraclinicals: [{ id: 'm', name: 'M' }],
       profesiograms: [],
       compliance: [],
@@ -342,6 +372,38 @@ try {
         .waitFor();
       assert.equal(await picker.getByText(/Acción de otra tarea/).count(), 0);
       assert.equal(await picker.getByText(/Acción de prueba/).count(), 1);
+    }
+    if (i === 6) {
+      await p.goto(
+        base +
+          '/scripts/guide-fixture.html?module=6&seccion=seguimiento&year=2027',
+      );
+      const expired = p.locator('button[data-kind=overdue]');
+      await expired.locator('strong').getByText('1', { exact: true }).waitFor();
+      await expired.click();
+      const previous = p.getByRole('row').filter({ hasText: 'Tarea anterior' });
+      await previous
+        .getByRole('button', { name: 'Controles', exact: true })
+        .click();
+      await btn('Editar asignación').click();
+      await p
+        .getByLabel('Responsable del control', { exact: true })
+        .fill('Área técnica');
+      await p
+        .getByLabel('Fecha de vencimiento', { exact: true })
+        .fill('2027-01-02');
+      await btn('Guardar asignación').click();
+      await p.getByText('Asignación guardada.').waitFor();
+      assert.deepEqual(assigned, {
+        responsible: 'Área técnica',
+        due_date: '2027-01-02',
+      });
+      await p.waitForFunction(
+        () =>
+          document.querySelector('button[data-kind=soon] strong')
+            ?.textContent === '1',
+      );
+      assert.equal(await expired.locator('strong').textContent(), '0');
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

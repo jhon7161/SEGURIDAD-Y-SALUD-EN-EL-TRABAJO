@@ -1,3 +1,6 @@
+import { ControlAssignment } from './sst/ControlAssignment';
+import { followUp, groupControls, openControl, priorities, weekEnd, type Priority } from './sst/followUp';
+import './sst/followUp.css';
 import { RiskTrace } from './sst/RiskTrace';
 import type { AreaDraft } from './hygiene/areaData';
 import { GtcEvaluation, timeline } from './sst/GtcEvaluation';
@@ -285,15 +288,26 @@ export function TenantRisksPage({
         ? 'Seguimiento'
         : view;
   const today = todayLocal();
-  const assessments = (data?.assessments ?? []).filter((row) => {
+  const [priority, prioritize] = useState<Priority>('all');
+  const grouped = useMemo(() => groupControls(controlList.currentData?.items ?? []), [controlList.currentData]);
+  const tags = new Map<string, Set<Priority>>();
+  const end = weekEnd(today);
+  const scoped = (data?.assessments ?? []).filter((row) => {
     const track = timeline(row);
     const history = track.filter((x) => x.year === year);
     const linked = events.groups.get('risk:' + row.id)?.records.length;
+    const due = (grouped.get(row.id) ?? []).filter(c =>
+      !/^\d{4}$/.test(period) ||
+      (Number(row.evaluation_date.slice(0, 4)) <= year &&
+        (!c.due_date || Number(c.due_date.slice(0, 4)) <= year)));
+    const review = !!(row.status !== 'cerrado' && row.review_date && row.review_date <= today && row.review_date.slice(0, 4) <= String(year));
+    const carried = (mode === 'Seguimiento' || mode === 'Controles') &&
+      Number(row.evaluation_date.slice(0,4)) <= year && (due.some(openControl) || review);
     if (
       !inPeriod(row, period) &&
       !(
         period === String(year) &&
-        (linked || history.length ||
+        (linked || carried || history.length ||
           (inherit &&
             row.status !== 'cerrado' &&
             Number(row.evaluation_date.slice(0, 4)) < year))
@@ -302,19 +316,16 @@ export function TenantRisksPage({
       return false;
     if (mode === 'Historial') return !!track.length;
     if (mode === 'Siniestralidad') return !!linked;
-    if (mode === 'Seguimiento')
-      return (
-        !!linked ||
-        !history.length ||
-        !!(row.review_date && row.review_date <= today) ||
-        controlList.data?.items.some(
-          (c) =>
-            c.risk_assessment_id === row.id &&
-            !['cerrado', 'verificado'].includes(c.status),
-        )
-      );
+    if (mode === 'Seguimiento') {
+      const flags = followUp(due, today, end, review, row.status !== 'cerrado' && !history.length && row.evaluation_date.slice(0,4) <= String(year), !!linked);
+      if (!flags.size) return false;
+      tags.set(row.id, flags);
+    }
     return true;
   });
+  const assessments = mode === 'Seguimiento'
+    ? scoped.filter(row=>tags.get(row.id)?.has(priority))
+    : scoped;
   const areas = areasData?.items ?? [];
   const positions = positionsData?.items ?? [];
   const sites = sitesData?.items ?? [];
@@ -639,6 +650,7 @@ export function TenantRisksPage({
               className="button button--ghost button--small"
               onClick={() => {
                 setPeriod('');
+                prioritize('all');
                 setFilters({
                   search: '',
                   factor: '',
@@ -844,6 +856,17 @@ export function TenantRisksPage({
           </label>
         )}
       </div>
+      {mode === 'Seguimiento' && <>
+        <div className="risk-followup" role="group" aria-label="Prioridades de seguimiento">
+          {(Object.keys(priorities) as Priority[]).map(k=>
+            <button key={k} type="button" data-kind={k} aria-pressed={priority===k}
+              onClick={()=>prioritize(priority===k?'all':k)}>
+              {priorities[k]}<strong>{isLoading || isError || !controlList.currentData || controlList.isError || events.status
+                ? '—' : scoped.filter(row=>tags.get(row.id)?.has(k)).length}</strong>
+            </button>)}
+        </div>
+        <small>Cada cifra cuenta tareas, no controles. Una tarea puede aparecer en varias categorías. Los plazos se comparan con hoy ({today}). Se incluyen pendientes de años anteriores.</small>
+      </>}
       {section === 'intervencion' && (
         <div className="row-actions">
           <Link to={'/app/sst?seccion=diseno&paso=plan&year=' + year}>
@@ -896,7 +919,7 @@ export function TenantRisksPage({
               <tr>
                 <td colSpan={mode === 'Completa' ? 8 : 6}>
                   <span className="table-secondary">
-                    {period || Object.values(filters).some(Boolean)
+                    {mode === 'Seguimiento' ? 'Sin tareas para esta prioridad y los filtros actuales.' : period || Object.values(filters).some(Boolean)
                       ? 'No hay peligros con los filtros seleccionados.'
                       : 'Aún no hay peligros valorados.'}
                   </span>
@@ -904,9 +927,7 @@ export function TenantRisksPage({
               </tr>
             )}
             {assessments.map((assessment) => {
-              const assigned = (controlList.data?.items ?? []).filter(
-                (c) => c.risk_assessment_id === assessment.id,
-              );
+              const assigned = grouped.get(assessment.id) ?? [];
               const linked = events.groups.get('risk:' + assessment.id)?.records
                 .length;
               const band = levels.find(
@@ -992,7 +1013,7 @@ export function TenantRisksPage({
                     {['Seguimiento', 'Controles', 'Residual'].includes(mode) &&
                       assigned.map((c) => (
                         <p key={c.id}>
-                          {c.description} · {c.status} ·{' '}
+                          {c.description} · {CONTROL_STATUS_LABELS[c.status] ?? c.status} ·{' '}
                           {c.responsible || 'Por asignar'} ·{' '}
                           {c.due_date || 'Sin fecha'}{' '}
                           {c.due_date &&
@@ -1662,7 +1683,8 @@ export function TenantRisksPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {(controlsQuery.data?.items ?? []).length === 0 && (
+                    {!controlsQuery.currentData && <tr><td colSpan={5}>{controlsQuery.isError ? 'No se pudieron consultar los controles.' : 'Consultando controles…'}</td></tr>}
+                    {controlsQuery.currentData?.items.length === 0 && (
                       <tr>
                         <td colSpan={5}>
                           <span className="table-secondary">
@@ -1671,10 +1693,12 @@ export function TenantRisksPage({
                         </td>
                       </tr>
                     )}
-                    {(controlsQuery.data?.items ?? []).map((control) => (
+                    {(controlsQuery.currentData?.items ?? []).map((control) => (
                       <tr key={control.id}>
                         <td>{CONTROL_LABELS[control.control_type]}</td>
-                        <td>{control.description}</td>
+                        <td>{control.description}
+                          {canManage && openControl(control) && <div><ControlAssignment control={control} /></div>}
+                        </td>
                         <td>{control.responsible ?? '—'}</td>
                         <td>{control.due_date ?? '—'}</td>
                         <td>
