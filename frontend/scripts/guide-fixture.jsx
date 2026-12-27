@@ -1,3 +1,4 @@
+import { RiesgosPage } from '../src/features/tenant/RiesgosPage';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
@@ -35,6 +36,7 @@ const Screen = [
   SstInspectionsPage,
   MeasurementsPanel,
   SstDesignPage,
+  RiesgosPage,
 ][+new URLSearchParams(location.search).get('module')];
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>

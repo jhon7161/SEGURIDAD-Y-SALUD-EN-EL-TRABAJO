@@ -1,3 +1,5 @@
+import { proposalOf } from './catalogLink';
+import exposures from './exposures.json';
 import { GuideEditor } from './GuideEditor';
 import { EventCounts, useEventIndex } from './EventCounts';
 import type { OccupationalDraft } from './OccupationPicker';
@@ -22,7 +24,7 @@ import {
 import './masterBoard.css';
 const tabs = ['Peligros', 'Riesgos', 'Amenazas'];
 type Props = {
-  onRisk?: (item: OccupationalDraft) => void;
+  onRisk?: (item: OccupationalDraft, year?: number) => void;
   table?: boolean;
   changeTable?: (value: boolean) => void;
   mode?: 'plan' | 'matrix' | 'area' | 'threat' | 'control';
@@ -101,6 +103,26 @@ export function MasterBoard({
       )
       .map((row) => [row.item_code.slice(5), row]),
   );
+  function prepareAssessment(id: string) {
+    const entry = query.currentData?.items.find(row =>
+      row.id === id && row.is_active && row.tenant_id === context?.tenant_id);
+    if (!entry || !onRisk || !context?.permissions.includes('sst.manage')) return;
+    const cuoc = entry.item_code.startsWith('CUOC-')
+      ? exposures.find(x => entry.item_code.endsWith('-' + x.id)) : undefined;
+    const code = entry.item_code.slice(5);
+    const baseCode = entry.metadata?.base || cuoc?.base || code.split(':')[0];
+    const hazard = matrixData.currentData?.hazards.find(h => h.code === baseCode);
+    const proposal = proposalOf(entry);
+    if (!hazard || !proposal || query.isError || matrixData.isError) return;
+    const risk = cuoc?.event || String(entry.metadata?.risk ?? '');
+    return (year: number) => onRisk({
+      hazard_id: hazard.id,
+      task: cuoc?.task ?? '',
+      exposure_route: risk,
+      notes: ['[' + entry.item_code + '] ' + entry.label, 'Propuestas por evaluar', proposal].join('\n'),
+      catalog_link: { id: entry.id, proposal, revision: 0, expected_notes: null },
+    }, year);
+  }
   const events = useEventIndex(
     new URLSearchParams(window.location.search).get('year') ?? '',
     !onRisk || tab === 2,
@@ -454,7 +476,7 @@ export function MasterBoard({
       data-expanded={fullscreen.expanded}
       className={'prev-board' + (mode ? ' compact' : '')}
     >
-      {guide !== null && <GuideEditor initial={guide} manage={!!manage} close={() => setGuide(null)} />}
+      {guide !== null && <GuideEditor prepareAssessment={prepareAssessment} initial={guide} manage={!!manage} close={() => setGuide(null)} />}
       <header>
         <small>SG-SST · BIBLIOTECA MULTISECTORIAL</small>
         <h2>

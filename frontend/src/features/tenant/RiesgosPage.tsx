@@ -82,6 +82,7 @@ export function RiesgosPage() {
   function handleTabChange(
     id: RiesgosTab,
     selection?: OccupationalDraft | AreaDraft,
+    selectedYear?: number,
   ) {
     setDraft(selection);
     const next = new URLSearchParams(searchParams);
@@ -98,6 +99,7 @@ export function RiesgosPage() {
       next.delete('area');
       next.delete('cargo');
     }
+    if (selectedYear) next.set('year', String(selectedYear));
     next.set('seccion', id);
     setSearchParams(next, { replace: true });
   }
@@ -154,7 +156,7 @@ export function RiesgosPage() {
             <AnnualReviews kind="hazard" />
           </details>
           <MasterBoard
-            onRisk={(item) => handleTabChange('gtc45', item)}
+            onRisk={(item, year) => handleTabChange('gtc45', item, year)}
             table={showTable}
             changeTable={setTable}
           />

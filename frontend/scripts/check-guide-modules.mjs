@@ -124,9 +124,28 @@ try {
       area_name: 'Demo',
       task: 'Tarea',
       hazard_name: 'Ruido',
+      hazard_code: 'FIS-01',
+      hazard_id: 'h',
+      factor: 'fisico',
+      evaluation_date: '2027-01-02',
+      risk_score: 4,
+      control_count: 0,
       status: 'activo',
       risk_level: 'I',
     };
+    if (path.includes('CAT-004'))
+      return {
+        items: [
+          {
+            id: 'abc',
+            tenant_id: 'demo',
+            is_active: true,
+            item_code: 'PREV-FIS-01',
+            label: 'Ruido',
+            metadata: { base: 'FIS-01', steps: 'Ingeniería: Control demo' },
+          },
+        ],
+      };
     if (path.includes('campaign'))
       return { inspection_round: { missions: [] } };
     return {
@@ -147,6 +166,9 @@ try {
       catalog: [{ id: 'e', name: 'EPP demo' }],
       positions: [{ id: 'p', name: 'Cargo', status: 'activo' }],
       matrix: [],
+      hazards: [{ id: 'h', name: 'Ruido', code: 'FIS-01', factor: 'fisico' }],
+      levels: [],
+      history: [],
       risks: [risk],
       assessments: [risk],
       paraclinicals: [{ id: 'm', name: 'M' }],
@@ -156,13 +178,15 @@ try {
       cycle: { status: 'active', id: 'year' },
     };
   }
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     console.log('MODULE', i);
     await p.goto(
       base +
         '/scripts/guide-fixture.html?module=' +
         i +
-        '&year=2027&guia=abc&tab=matrix&program=visual&type=areas&paso=capacitacion',
+        (i === 6
+          ? '&year=2026&seccion=catalogo'
+          : '&year=2027&guia=abc&tab=matrix&program=visual&type=areas&paso=capacitacion'),
     );
     p.setDefaultTimeout(10000);
     const btn = (name) => p.getByRole('button', { name, exact: true }).first();
@@ -208,6 +232,34 @@ try {
       await d.getByText('Tema demo', { exact: false }).first().waitFor();
       await d.getByRole('button', { name: '+ Agregar' }).click();
       await d.getByText('Agregado').waitFor();
+    }
+    if (i === 6) {
+      await btn('Prevención por peligro').click();
+      const dialog = p.locator('dialog.risk-guide');
+      await dialog.getByText(/Vigencia de consulta/).waitFor();
+      assert.equal(
+        await dialog.locator('.guide-import button.primary').count(),
+        0,
+      );
+      await dialog.locator('select').first().selectOption('2027');
+      await btn('Valorar otra tarea en GTC 45').click();
+      await btn('Guardar evaluación').waitFor();
+      assert.equal(new URL(p.url()).searchParams.get('year'), '2027');
+      const date = p
+        .locator('label')
+        .filter({ hasText: 'Fecha de evaluación' })
+        .locator('input')
+        .last();
+      assert.equal(await date.inputValue(), '');
+      assert.equal(await date.getAttribute('min'), '2027-01-01');
+      assert.equal(await date.getAttribute('max'), '2027-12-31');
+      assert(
+        (
+          await p
+            .locator('textarea')
+            .evaluateAll((els) => els.map((el) => el.value))
+        ).some((value) => value.includes('Ingeniería: Control demo')),
+      );
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

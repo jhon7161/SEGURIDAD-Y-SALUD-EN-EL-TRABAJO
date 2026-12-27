@@ -22,10 +22,12 @@ const routes = {
   programs: '/salud?seccion=sve',
 };
 export function GuideEditor({
+  prepareAssessment,
   initial,
   close,
   manage,
 }: {
+  prepareAssessment: (id: string) => ((year: number) => void) | undefined;
   initial: string;
   close: () => void;
   manage: boolean;
@@ -42,6 +44,8 @@ export function GuideEditor({
   const item =
     board?.items.find((x) => x.id === id) ??
     (!id ? board?.items[0] : undefined);
+  const assess = item && prepareAssessment(item.id);
+  const linked = board?.links.filter((l) => l.item_id === item?.id) ?? [];
   const [save, state] = guides.useSaveGuideMutation();
   const [msg, setMsg] = useState('');
   const [dirty, change] = useState(false);
@@ -138,6 +142,41 @@ export function GuideEditor({
                 : 'Nueva ficha'}{' '}
             · Las propuestas se revisan antes de aplicarlas.
           </p>
+          <div className="guide-import">
+            <strong>
+              GTC 45 · {year} · Valoraciones vinculadas ({linked.length})
+            </strong>
+            {!linked.length && (
+              <p>
+                Vincula el peligro a una tarea para que las propuestas lleguen
+                al área y al cargo.
+              </p>
+            )}
+            {manage && board.editable && (
+              <>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={!assess || dirty || state.isLoading || q.isFetching}
+                  onClick={() => assess?.(year)}
+                >
+                  {linked.length
+                    ? 'Valorar otra tarea en GTC 45'
+                    : 'Vincular a GTC 45'}
+                </button>
+                {dirty ? (
+                  <p>Guarda los cambios antes de continuar.</p>
+                ) : (
+                  !assess && (
+                    <p>
+                      Verifica que el peligro y sus controles estén activos en
+                      la matriz.
+                    </p>
+                  )
+                )}
+              </>
+            )}
+          </div>
           <details>
             <summary>Controles de la ficha y vínculos GTC 45</summary>
             <p style={{ whiteSpace: 'pre-wrap' }}>
@@ -150,12 +189,6 @@ export function GuideEditor({
                   {l.area} / {l.position} · {l.task}
                 </p>
               ))}
-            {!board.links.some((l) => l.item_id === item.id) && (
-              <p>
-                Vincula el peligro en GTC 45 para ver propuestas por área y
-                cargo.
-              </p>
-            )}
           </details>
           <Fields
             key={[tenant, year, item.id].join()}

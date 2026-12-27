@@ -234,6 +234,7 @@ export function TenantRisksPage({
     initialDraft && canManage
       ? {
           ...emptyForm(),
+          evaluation_date: readYear(window.location.search) === currentYear ? todayLocal() : '',
           ...initialDraft,
           probability: 0,
           consequence: 0,
@@ -273,6 +274,7 @@ export function TenantRisksPage({
   const [view, choose] = useState('Completa');
   const [inherit, carry] = useState(false);
   const year = /^\d{4}$/.test(period) ? Number(period) : currentYear;
+  const catalogYear = !editingId && form.catalog_link && /^\d{4}$/.test(period) ? year : null;
   const mode =
     section === 'intervencion'
       ? 'Controles'
@@ -391,6 +393,10 @@ export function TenantRisksPage({
       setFormError(
         'Completa el número de expuestos, la probabilidad y la consecuencia para el puesto real.',
       );
+      return;
+    }
+    if (catalogYear && !form.evaluation_date?.startsWith(catalogYear + '-')) {
+      setFormError('Registra la fecha real de evaluación en ' + catalogYear + '.');
       return;
     }
     if (
@@ -1482,10 +1488,13 @@ export function TenantRisksPage({
           </label>
           <div className="form-grid form-grid--two">
             <label className="field">
-              <span>Fecha de evaluación</span>
+              <span>Fecha de evaluación{catalogYear ? ' · ' + catalogYear : ''}</span>
               <input
                 className="input"
                 type="date"
+                required={!!catalogYear}
+                min={catalogYear ? catalogYear + '-01-01' : undefined}
+                max={catalogYear ? catalogYear + '-12-31' : undefined}
                 value={form.evaluation_date ?? ''}
                 onChange={(event) =>
                   setForm((prev) => ({
