@@ -1,3 +1,4 @@
+import { CommitteeIndicators } from './CommitteeIndicators';
 import { EmergencyIndicators } from './EmergencyIndicators';
 import { Subnav } from '../../../components/Subnav';
 import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
@@ -494,6 +495,7 @@ export function TenantSstMeasurementsPage() {
             <h3>Matriz anual · {year}</h3>
             {full.button}
           </div>
+          <CommitteeIndicators year={year} group={group} />
           <EmergencyIndicators year={year} group={group} annual />
           {group === 'estructura' ? (
             <>
@@ -646,6 +648,7 @@ export function TenantSstMeasurementsPage() {
         </div>
       ) : (
         <>
+          <CommitteeIndicators year={year} group={group} month={monthKey} />
           <EmergencyIndicators year={year} group={group} month={monthKey} />
           <div className="measure-cards" key={group + year + monthKey + start}>
             {group === 'resultado'

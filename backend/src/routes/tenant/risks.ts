@@ -1,3 +1,4 @@
+import { committeeIndicators, committeeAction } from '../../modules/tenant/risks/committee-indicators.js';
 import { emergencyIndicators } from '../../modules/tenant/risks/emergency-indicators.js';
 import { emergencyReadiness, drillAction } from '../../modules/tenant/risks/emergency-readiness.js';
 import { eppCoverage } from '../../modules/tenant/risks/epp-coverage.js';
@@ -61,6 +62,20 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
     const { year } = guideParams.parse(request.params);
     const data = await eppCoverage(app.db, tenantContext(request), year);
     return reply.header('Cache-Control', 'no-store').send(data);
+  });
+  const committeePath = '/sst/committee-indicators/:year';
+  app.get(committeePath, tenantDbGuard('sst.read'), async (request, reply) => {
+    const { year } = guideParams.parse(request.params);
+    const data = await committeeIndicators(app.db, tenantContext(request), year);
+    return reply.header('Cache-Control', 'no-store').send(data);
+  });
+  app.post(committeePath, tenantDbGuard('sst.manage'), async (request, reply) => {
+    const { year } = guideParams.parse(request.params);
+    const body = z.object({
+      meeting: z.string().uuid(), due: z.string().date(),
+      title: z.string().trim().min(3).max(150), responsible: z.string().trim().min(1).max(150),
+    }).parse(request.body);
+    return reply.send(await committeeAction(app.db, tenantContext(request), year, body));
   });
   app.get('/sst/emergency-indicators/:year', tenantDbGuard('sst.read'), async (request, reply) => {
     const { year } = guideParams.parse(request.params);

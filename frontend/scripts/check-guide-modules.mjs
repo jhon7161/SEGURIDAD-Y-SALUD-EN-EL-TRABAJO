@@ -72,7 +72,7 @@ try {
   let updated;
   let lostResponse = false;
   const reads = [];
-  let drill, follow;
+  let drill, follow, task;
   let uploads = 0;
   let attempts = 0;
   await p.route(base + '/mock-upload', (r) => {
@@ -160,6 +160,43 @@ try {
     ) {
       follow = req.postDataJSON();
       return r.fulfill({ json: { id: 'follow', created: true } });
+    }
+    if (path.includes('/committee-indicators/')) {
+      if (req.method() === 'POST') {
+        task = req.postDataJSON();
+        return r.fulfill({ json: { created: true } });
+      }
+      const actions = task
+        ? [{ id: 't1', due: task.due, status: 'planned' }]
+        : [];
+      return r.fulfill({
+        json: {
+          items: [
+            {
+              type: 'copasst',
+              editable: path.endsWith('2027'),
+              status: 'conformed',
+              meetings: [
+                {
+                  id: 'm1',
+                  date: '2027-01-05',
+                  act: true,
+                  file: true,
+                  status: 'held',
+                  actions,
+                },
+                {
+                  id: 'm2',
+                  date: '2027-03-10',
+                  status: 'scheduled',
+                  actions: [],
+                },
+              ],
+            },
+            { type: 'convivencia', status: 'conformed', meetings: [] },
+          ],
+        },
+      });
     }
     if (req.method() !== 'GET') {
       errors.push(req.method() + ' ' + path);
@@ -1286,6 +1323,23 @@ try {
         reads.filter((x) => x.includes('emergency-indicators/2027')).length,
         1,
       );
+      await p.goto(base + '/scripts/guide-fixture.html?module=10');
+      await p.getByText(/Reuniones realizadas · 1 de 2/).waitFor();
+      await p.getByText(/Matriz anual de COPASST/).click();
+      assert.equal(await p.locator('tbody tr').count(), 13);
+      await btn('Pantalla completa').click();
+      await btn('Salir de pantalla completa').click();
+      await p.getByText('Seguimiento por reunión').click();
+      await p.getByText(/2027-01-05 · Con acta/).click();
+      await p.getByLabel('Compromiso general').fill('Revisar señalización');
+      await p.getByLabel('Área o cargo responsable').fill('Mantenimiento');
+      await p.getByLabel('Fecha de compromiso').fill('2027-01-22');
+      await btn('Vincular al plan').click();
+      await p.getByRole('link', { name: 'Compromiso 1' }).waitFor();
+      assert.equal(task.meeting, 'm1');
+      await p.getByLabel('Vigencia del seguimiento').selectOption('2026');
+      await p.getByText('Comités · 2026').waitFor();
+      assert.equal(await btn('Vincular al plan').count(), 0);
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

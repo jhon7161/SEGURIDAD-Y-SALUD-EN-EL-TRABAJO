@@ -1,3 +1,5 @@
+import { CommitteeIndicators } from './sst/CommitteeIndicators';
+import { readYear } from './sst/prevention';
 import { useSearchParams } from 'react-router-dom';
 import {
   ModuleTabs,
@@ -96,6 +98,9 @@ export function ComitesConvivenciaPage() {
         onChange={handleSectionChange}
       />
 
+      {!focusChannel && (effectiveSection === 'copasst' ? copasstView : effectiveConvivenciaView) === 'gestion' && (
+        <CommitteeIndicators key={effectiveSection + searchParams.get('year')} kind={effectiveSection} year={readYear(searchParams.toString())} />
+      )}
       {effectiveSection === 'copasst' && (
         <>
           <ModuleTabs

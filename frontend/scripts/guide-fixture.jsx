@@ -1,3 +1,4 @@
+import { CommitteeIndicators } from '../src/features/tenant/sst/CommitteeIndicators';
 import { EmergencyIndicators } from '../src/features/tenant/sst/EmergencyIndicators';
 import { TenantEmergencyPage } from '../src/features/tenant/emergency/TenantEmergencyPage';
 import { RiesgosPage } from '../src/features/tenant/RiesgosPage';
@@ -53,6 +54,7 @@ const Screen = [
   ImprovementFixture,
   TenantEmergencyPage,
   () => <><EmergencyIndicators year={2027} group="estructura"/><EmergencyIndicators year={2027} group="proceso" annual/><EmergencyIndicators year={2027} group="resultado" month="2027-02"/></>,
+  () => <><CommitteeIndicators year={2027} kind="copasst"/><CommitteeIndicators year={2027} group="proceso"/></>,
 ][+new URLSearchParams(location.search).get('module')];
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>
