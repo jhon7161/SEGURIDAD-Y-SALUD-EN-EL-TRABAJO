@@ -1,3 +1,4 @@
+import type { AreaDraft } from './hygiene/areaData';
 import { GtcEvaluation, timeline } from './sst/GtcEvaluation';
 import { useGetAllRiskControlsQuery } from '../api/tenantApi';
 import {
@@ -136,7 +137,7 @@ export function TenantRisksPage({
 }: {
   section?: string;
   embedded?: boolean;
-  initialDraft?: OccupationalDraft;
+  initialDraft?: OccupationalDraft | AreaDraft;
   clearDraft?: () => void;
 } = {}) {
   const fullscreen = useMatrixFullscreen();
@@ -156,12 +157,14 @@ export function TenantRisksPage({
   const sources = new Map(
     items.flatMap((i) => [[i.id, i] as const, [i.item_code, i] as const]),
   );
-  const [activity, setActivity] = useState('');
+  const origin =
+    initialDraft && 'area_link' in initialDraft ? initialDraft : undefined;
+  const [activity, setActivity] = useState(origin?.activity ?? '');
   const [filters, setFilters] = useState({
     search: '',
     factor: '',
     level: '',
-    areaId: '',
+    areaId: new URLSearchParams(window.location.search).get('area') ?? '',
     positionId: '',
   });
   const [expandedFilters, setExpandedFilters] = useState(false);
@@ -204,6 +207,12 @@ export function TenantRisksPage({
   const [picker, setPicker] = useState(false);
   const [pending, confirmChange] = useState<OccupationalDraft>();
   function applyOccupation(item: OccupationalDraft) {
+    if (origin) {
+      setFormError(
+        'Conserva la tarea de la ficha del área o vuelve a elegirla desde el tablero.',
+      );
+      return;
+    }
     setActivity('');
     setForm((f) => ({
       ...f,
@@ -233,6 +242,12 @@ export function TenantRisksPage({
       : emptyForm(),
   );
   const [editingId, setEditingId] = useState<string | null>(null);
+  const bound =
+    !!origin ||
+    !!(
+      data?.assessments.find((r) => r.id === editingId) as
+        { area_profile_id?: string } | undefined
+    )?.area_profile_id;
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [detail, setDetail] = useState<SstRiskAssessment | null>(null);
@@ -383,6 +398,22 @@ export function TenantRisksPage({
       );
       return;
     }
+    if (
+      origin &&
+      !editingId &&
+      (form.site_id !== origin.site_id ||
+        form.area_id !== origin.area_id ||
+        form.position_id !== origin.position_id ||
+        form.process !== origin.process ||
+        form.task !== origin.task ||
+        activity !== origin.activity ||
+        form.evaluation_date?.slice(0, 4) !== String(origin.profileYear))
+    ) {
+      setFormError(
+        'La ficha exige conservar su ubicación, cargo, proceso, actividad, tarea y vigencia.',
+      );
+      return;
+    }
     const finalNotes = [
       form.notes?.trim(),
       activity.trim() ? 'Actividad: ' + activity.trim() : '',
@@ -399,6 +430,7 @@ export function TenantRisksPage({
     }
     const payload: SstRiskAssessmentInput = {
       ...form,
+      ...(origin && !editingId ? { area_link: origin.area_link } : {}),
       site_id: form.site_id || null,
       area_id: form.area_id || null,
       position_id: form.position_id || null,
@@ -1096,12 +1128,19 @@ export function TenantRisksPage({
               </p>
             </div>
           )}
+          {origin && !editingId && (
+            <p role="status">
+              Desde la ficha del área · {origin.activity} · {origin.task}.
+              Registra la fecha real de la evaluación en {origin.profileYear}.
+            </p>
+          )}
           {form.catalog_link && (
             <label className="field">
               <span>Actividad * · Ficha vinculada a la empresa</span>
               <input
                 className="input"
                 maxLength={250}
+                readOnly={!!origin && !editingId}
                 value={activity}
                 onChange={(e) => setActivity(e.target.value)}
               />
@@ -1255,6 +1294,7 @@ export function TenantRisksPage({
               <span>Sede</span>
               <select
                 className="input"
+                disabled={bound}
                 value={form.site_id ?? ''}
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, site_id: event.target.value }))
@@ -1272,6 +1312,7 @@ export function TenantRisksPage({
               <span>Área *</span>
               <select
                 className="input"
+                disabled={bound}
                 value={form.area_id ?? ''}
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, area_id: event.target.value }))
@@ -1289,6 +1330,7 @@ export function TenantRisksPage({
               <span>Cargo *</span>
               <select
                 className="input"
+                disabled={bound}
                 value={form.position_id ?? ''}
                 onChange={(event) =>
                   setForm((prev) => ({
@@ -1310,6 +1352,7 @@ export function TenantRisksPage({
               <input
                 className="input"
                 placeholder="Ej. Producción"
+                readOnly={bound}
                 value={form.process ?? ''}
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, process: event.target.value }))
@@ -1321,6 +1364,7 @@ export function TenantRisksPage({
               <input
                 className="input"
                 placeholder="Descripción de la tarea"
+                readOnly={bound}
                 value={form.task}
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, task: event.target.value }))

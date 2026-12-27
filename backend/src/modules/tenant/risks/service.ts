@@ -18,6 +18,8 @@ export interface RiskActor {
 }
 
 interface AssessmentRow {
+  area_profile_id: string | null;
+  area_task_id: string | null;
   id: string;
   site_id: string | null;
   area_id: string | null;
@@ -52,7 +54,7 @@ async function ctx(client: PoolClient, actor: RiskActor): Promise<void> {
 }
 
 const assessmentSelect = `
-  SELECT r.id, r.site_id, r.area_id, r.position_id, r.hazard_id,
+  SELECT r.id,r.area_profile_id,r.area_task_id, r.site_id, r.area_id, r.position_id, r.hazard_id,
          h.code AS hazard_code, h.name AS hazard_name, h.factor::text,
          a.name AS area_name, p.name AS position_name, s.name AS site_name,
          r.process, r.task, r.exposure_route, r.workers_exposed,
@@ -297,15 +299,43 @@ export async function createRiskAssessment(
         input.site_id,
       );
 
+      if (input.area_link) {
+        const source = await client.query(
+          `SELECT p.id FROM sst.area_profiles p
+ JOIN core.areas a ON a.tenant_id=p.tenant_id AND a.id=p.area_id
+ JOIN sst.cycles c ON c.tenant_id=p.tenant_id AND c.year=p.year
+ CROSS JOIN LATERAL jsonb_array_elements(p.data->'tasks') t
+ WHERE p.tenant_id=$1 AND p.area_id=$2 AND p.id=$3 AND a.site_id=$4 AND c.status IN ('active','draft')
+ AND p.year=extract(year from $5::date) AND t->>'id'=$6 AND t->'positions' ? $7 AND t->>'process'=$8 AND t->>'task'=$9
+ AND NOT EXISTS(SELECT 1 FROM sst.area_profiles n WHERE n.tenant_id=p.tenant_id AND n.area_id=p.area_id AND n.year=p.year AND n.revision>p.revision) FOR SHARE OF c`,
+          [
+            actor.tenantId,
+            input.area_id,
+            input.area_link.profile,
+            input.site_id,
+            input.evaluation_date,
+            input.area_link.task,
+            input.position_id,
+            input.process,
+            input.task,
+          ],
+        );
+        if (!source.rowCount)
+          throw new AppError(
+            'conflict',
+            'Revisa la vigencia, el cargo y la tarea en la ficha vigente del área.',
+            409,
+          );
+      }
       const result = await client.query<{ id: string }>(
         `INSERT INTO sst.risk_assessments (
            tenant_id, site_id, area_id, position_id, hazard_id, process, task,
            exposure_route, workers_exposed, probability, consequence,
-           existing_controls, evaluation_date, review_date, status, evaluated_by, notes
+           existing_controls, evaluation_date, review_date, status, evaluated_by, notes,area_profile_id,area_task_id
          ) VALUES (
            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
            COALESCE($13::date, current_date), $14::date, COALESCE($15, 'activo'),
-           $16, $17
+           $16, $17, $18, $19
          ) RETURNING id`,
         [
           actor.tenantId,
@@ -325,6 +355,8 @@ export async function createRiskAssessment(
           input.status ?? 'activo',
           actor.userId,
           input.notes ?? null,
+          input.area_link?.profile ?? null,
+          input.area_link?.task ?? null,
         ],
       );
 
@@ -428,6 +460,21 @@ export async function updateRiskAssessment(
         ? { ...existing, notes: input.notes ?? existing.notes }
         : { ...existing, ...input };
 
+      if (
+        existing.area_profile_id &&
+        (merged.site_id !== existing.site_id ||
+          merged.area_id !== existing.area_id ||
+          merged.position_id !== existing.position_id ||
+          merged.process !== existing.process ||
+          merged.task !== existing.task ||
+          merged.evaluation_date.slice(0, 4) !==
+            existing.evaluation_date.slice(0, 4))
+      )
+        throw new AppError(
+          'conflict',
+          'Para cambiar el origen crea una valoración desde la ficha del área.',
+          409,
+        );
       if (
         (existing.catalog_history.length || existing.evaluations.length) &&
         merged.hazard_id !== existing.hazard_id

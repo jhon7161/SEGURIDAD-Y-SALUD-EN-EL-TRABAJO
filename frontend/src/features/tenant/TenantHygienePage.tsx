@@ -1,3 +1,4 @@
+import type { AreaDraft } from './hygiene/areaData';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -8,19 +9,18 @@ import { DosimetryPanel } from './hygiene/DosimetryPanel';
 import { DashboardPanel } from './hygiene/DashboardPanel';
 import { HygieneSettingsPanel } from './hygiene/HygieneSettingsPanel';
 
-type TabId =
-  | 'areas'
-  | 'measurements'
-  | 'dosimetry'
-  | 'dashboard'
-  | 'settings';
+type TabId = 'areas' | 'measurements' | 'dosimetry' | 'dashboard' | 'settings';
 
-export function TenantHygienePage() {
+export function TenantHygienePage({
+  onRisk,
+  areasOnly = false,
+}: { onRisk?: (draft: AreaDraft) => void; areasOnly?: boolean } = {}) {
   const context = useAppSelector((state) => state.auth.context);
   const [tab, setTab] = useState<TabId>('dashboard');
   const { data: configData } = useGetHygieneConfigQuery();
   const canManage =
-    (context?.permissions.includes('sst.manage') ?? false) && !context?.read_only;
+    (context?.permissions.includes('sst.manage') ?? false) &&
+    !context?.read_only;
   const isCompanyAdmin =
     (context?.roles.includes('company_admin') ?? false) && !context?.read_only;
 
@@ -55,6 +55,25 @@ export function TenantHygienePage() {
     { id: 'settings', label: 'Configuración' },
   ];
 
+  if (areasOnly)
+    return (
+      <section className="panel panel--module">
+        <div className="panel-header">
+          <div>
+            <h2>Áreas y cargos</h2>
+            <p>
+              Abre la ficha integral para consultar la planta y caracterizar
+              tareas, exposiciones y recursos por vigencia.
+            </p>
+          </div>
+        </div>
+        <AreasPanel
+          canManage={canManage}
+          radiationEnabled={radiationEnabled}
+          onRisk={onRisk}
+        />
+      </section>
+    );
   return (
     <section className="panel panel--module">
       <div className="panel-header">
@@ -93,6 +112,7 @@ export function TenantHygienePage() {
 
       {tab === 'areas' && (
         <AreasPanel
+          onRisk={onRisk}
           canManage={canManage}
           radiationEnabled={radiationEnabled}
         />

@@ -1,0 +1,68 @@
+.area-profile {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.area-profile .area-nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #8798b33d;
+  padding-bottom: 12px;
+}
+.area-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(275px, 100%), 1fr));
+  gap: 12px;
+}
+.area-cards article,
+.area-editor,
+.area-kpi {
+  padding: 16px;
+  border: 1px solid #8798b345;
+  border-radius: 14px;
+  background: linear-gradient(125deg, #6171ed0e, transparent);
+}
+.area-editor {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+  align-items: end;
+}
+.area-editor label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.area-profile .area-kpi {
+  border-left: 4px solid #15ae9e;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.area-profile summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 8px;
+}
+.area-profile .area-wide {
+  grid-column: 1/-1;
+}
+.area-profile .area-positions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  max-height: 180px;
+  overflow: auto;
+}
+.area-positions label {
+  display: flex;
+  align-items: center;
+}
+.area-profile td {
+  white-space: normal;
+  min-width: 118px;
+}

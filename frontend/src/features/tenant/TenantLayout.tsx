@@ -304,6 +304,7 @@ export function TenantLayout() {
     historial: 'Historial del equipo',
     estabilidad: 'Estabilidad laboral',
     sedes: 'Sedes',
+    areas: 'Áreas y cargos',
     perfiles: 'Perfiles de cargo',
     gtc45: 'Matriz de peligros',
     intervencion: 'Intervención',

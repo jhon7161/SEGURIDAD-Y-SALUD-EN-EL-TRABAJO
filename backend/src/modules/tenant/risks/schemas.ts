@@ -67,13 +67,16 @@ const riskAssessmentBaseSchema = z.object({
   notes: z.string().trim().max(4000).optional().nullable(),
 });
 
-export const createRiskAssessmentSchema = riskAssessmentBaseSchema.refine(
-  (value) => Boolean(value.area_id || value.position_id),
-  {
+export const createRiskAssessmentSchema = riskAssessmentBaseSchema
+  .extend({
+    area_link: z
+      .object({ profile: z.string().uuid(), task: z.string().uuid() })
+      .optional(),
+  })
+  .refine((value) => Boolean(value.area_id || value.position_id), {
     message: 'Debes indicar el área o el cargo',
     path: ['area_id'],
-  },
-);
+  });
 
 export const evaluation = z.object({
   year: z.number().int().min(2000).max(2200),

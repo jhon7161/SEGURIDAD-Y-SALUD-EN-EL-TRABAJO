@@ -1,3 +1,5 @@
+import { AreaProfile } from './AreaProfile';
+import type { AreaDraft } from './areaData';
 import { OccupationPicker } from '../sst/OccupationPicker';
 import { MasterPicker } from '../sst/MasterBoard';
 import { CatalogPicker } from '../sst/PreventionCatalog';
@@ -21,6 +23,7 @@ import {
 import { formatDate } from './utils';
 
 interface AreasPanelProps {
+  onRisk?: (draft: AreaDraft) => void;
   canManage: boolean;
   radiationEnabled: boolean;
 }
@@ -125,7 +128,11 @@ function EvidenceCard({ item }: { item: AreaEvidenceItem }) {
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
 const EMPTY_LIST: never[] = [];
 
-export function AreasPanel({ canManage, radiationEnabled }: AreasPanelProps) {
+export function AreasPanel({
+  canManage,
+  radiationEnabled,
+  onRisk,
+}: AreasPanelProps) {
   const [siteFilter, setSiteFilter] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -458,7 +465,7 @@ export function AreasPanel({ canManage, radiationEnabled }: AreasPanelProps) {
                       className="button button--ghost button--small"
                       onClick={() => setDetailArea(area)}
                     >
-                      Ver ficha
+                      Ficha integral
                     </button>
                     <button
                       type="button"
@@ -499,89 +506,93 @@ export function AreasPanel({ canManage, radiationEnabled }: AreasPanelProps) {
         onClose={() => setDetailArea(null)}
       >
         {detailArea && (
-          <div className="form-section">
-            <div className="detail-grid">
-              <div>
-                <dt>Estado</dt>
-                <dd>
-                  {CHARACTERIZATION_LABELS[
-                    detailArea.characterization_status
-                  ] ?? detailArea.characterization_status}
-                </dd>
-              </div>
-              <div>
-                <dt>Trabajadores expuestos</dt>
-                <dd>{detailArea.worker_count ?? 0}</dd>
-              </div>
-              <div>
-                <dt>Última inspección</dt>
-                <dd>{formatDate(detailArea.last_inspection_at)}</dd>
-              </div>
-              <div>
-                <dt>Última medición</dt>
-                <dd>{formatDate(detailArea.last_measurement_at)}</dd>
-              </div>
-              <div>
-                <dt>Mediciones registradas</dt>
-                <dd>{detailArea.measurement_count}</dd>
-              </div>
-              <div>
-                <dt>Evidencias</dt>
-                <dd>{detailArea.evidence_count}</dd>
-              </div>
-              <div>
-                <dt>Alertas abiertas</dt>
-                <dd>{detailArea.open_alerts}</dd>
-              </div>
-              {radiationEnabled && (
+          <AreaProfile area={detailArea} manage={canManage} onRisk={onRisk}>
+            <div className="form-section">
+              <div className="detail-grid">
                 <div>
-                  <dt>Área radiológica</dt>
-                  <dd>{detailArea.is_radiation_area ? 'Sí' : 'No'}</dd>
+                  <dt>Estado</dt>
+                  <dd>
+                    {CHARACTERIZATION_LABELS[
+                      detailArea.characterization_status
+                    ] ?? detailArea.characterization_status}
+                  </dd>
                 </div>
-              )}
-              <div>
-                <dt>Descripción del proceso</dt>
-                <dd>
-                  {detailArea.process_description ??
-                    'Sin descripción registrada.'}
-                </dd>
+                <div>
+                  <dt>Trabajadores expuestos</dt>
+                  <dd>{detailArea.worker_count ?? 0}</dd>
+                </div>
+                <div>
+                  <dt>Última inspección</dt>
+                  <dd>{formatDate(detailArea.last_inspection_at)}</dd>
+                </div>
+                <div>
+                  <dt>Última medición</dt>
+                  <dd>{formatDate(detailArea.last_measurement_at)}</dd>
+                </div>
+                <div>
+                  <dt>Mediciones registradas</dt>
+                  <dd>{detailArea.measurement_count}</dd>
+                </div>
+                <div>
+                  <dt>Evidencias</dt>
+                  <dd>{detailArea.evidence_count}</dd>
+                </div>
+                <div>
+                  <dt>Alertas abiertas</dt>
+                  <dd>{detailArea.open_alerts}</dd>
+                </div>
+                {radiationEnabled && (
+                  <div>
+                    <dt>Área radiológica</dt>
+                    <dd>{detailArea.is_radiation_area ? 'Sí' : 'No'}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Descripción del proceso</dt>
+                  <dd>
+                    {detailArea.process_description ??
+                      'Sin descripción registrada.'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Horario / turnos</dt>
+                  <dd>
+                    {detailArea.work_schedule ?? 'Sin horario registrado.'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Factores de riesgo identificados</dt>
+                  <dd>{detailArea.hazards ?? 'Sin factores registrados.'}</dd>
+                </div>
               </div>
-              <div>
-                <dt>Horario / turnos</dt>
-                <dd>{detailArea.work_schedule ?? 'Sin horario registrado.'}</dd>
-              </div>
-              <div>
-                <dt>Factores de riesgo identificados</dt>
-                <dd>{detailArea.hazards ?? 'Sin factores registrados.'}</dd>
-              </div>
-            </div>
-            <div className="row-actions" style={{ marginTop: 16 }}>
-              <button
-                type="button"
-                className="button button--ghost"
-                onClick={() => {
-                  const area = detailArea;
-                  setDetailArea(null);
-                  openEvidence(area);
-                }}
-              >
-                Ver evidencias ({detailArea.evidence_count})
-              </button>
-              {canManage && (
+              <div className="row-actions" style={{ marginTop: 16 }}>
                 <button
                   type="button"
-                  className="button button--primary"
+                  className="button button--ghost"
                   onClick={() => {
                     const area = detailArea;
                     setDetailArea(null);
-                    openCharacterization(area);
+                    openEvidence(area);
                   }}
                 >
-                  Caracterizar área
+                  Ver evidencias ({detailArea.evidence_count})
                 </button>
-              )}
+                {canManage && (
+                  <button
+                    type="button"
+                    className="button button--primary"
+                    onClick={() => {
+                      const area = detailArea;
+                      setDetailArea(null);
+                      openCharacterization(area);
+                    }}
+                  >
+                    Caracterizar área
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          </AreaProfile>
         )}
       </FullScreenView>
 

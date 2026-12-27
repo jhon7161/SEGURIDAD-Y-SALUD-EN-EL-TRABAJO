@@ -1,3 +1,4 @@
+import type { AreaDraft } from './hygiene/areaData';
 import { AnnualReviews } from './sst/AnnualReviews';
 import { useState } from 'react';
 import {
@@ -20,6 +21,7 @@ import { TenantSstMatricesPage } from './TenantSstMatricesPage';
 import { TenantSstMatrixEditorPage } from './TenantSstMatrixEditorPage';
 
 type RiesgosTab =
+  | 'areas'
   | 'gtc45'
   | 'matrices'
   | 'higiene'
@@ -32,6 +34,7 @@ type RiesgosTab =
 
 const TABS: Array<ModuleTabItem<RiesgosTab>> = [
   { id: 'catalogo', label: 'Tablero maestro' },
+  { id: 'areas', label: 'Áreas y cargos' },
   { id: 'gtc45', label: 'GTC 45' },
   { id: 'intervencion', label: 'Intervención' },
   { id: 'seguimiento', label: 'Seguimiento' },
@@ -47,7 +50,7 @@ const TABS: Array<ModuleTabItem<RiesgosTab>> = [
  */
 export function RiesgosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [draft, setDraft] = useState<OccupationalDraft>();
+  const [draft, setDraft] = useState<OccupationalDraft | AreaDraft>();
   const [selected] = useModuleTab<RiesgosTab>(TABS, 'gtc45', 'seccion');
   const legacy = searchParams.get('seccion');
   const tab =
@@ -65,10 +68,21 @@ export function RiesgosPage() {
   const matrixId = tab === 'matrices' ? searchParams.get('matriz') : null;
   const showMatrixEditor = tab === 'matrices' && Boolean(matrixId);
 
-  function handleTabChange(id: RiesgosTab, selection?: OccupationalDraft) {
+  function handleTabChange(
+    id: RiesgosTab,
+    selection?: OccupationalDraft | AreaDraft,
+  ) {
     setDraft(selection);
     const next = new URLSearchParams(searchParams);
     next.delete('matriz');
+    if (selection && 'area_link' in selection) {
+      next.set('area', selection.area_id);
+      next.set('year', String(selection.profileYear));
+    } else if (
+      !['gtc45', 'intervencion', 'seguimiento'].includes(id) ||
+      selection
+    )
+      next.delete('area');
     next.set('seccion', id);
     setSearchParams(next, { replace: true });
   }
@@ -156,7 +170,12 @@ export function RiesgosPage() {
         ) : (
           <TenantSstMatricesPage />
         ))}
-      {tab === 'higiene' && <TenantHygienePage />}
+      {(tab === 'higiene' || tab === 'areas') && (
+        <TenantHygienePage
+          areasOnly={tab === 'areas'}
+          onRisk={(item) => handleTabChange('gtc45', item)}
+        />
+      )}
     </ModuleTabsShell>
   );
 }
