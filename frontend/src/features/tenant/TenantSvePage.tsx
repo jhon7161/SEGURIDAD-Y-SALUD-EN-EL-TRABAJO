@@ -1,3 +1,4 @@
+import { useGuideContext } from './sst/useGuideContext';
 import { GuideSuggestions } from './sst/GuideSuggestions';
 import { confirmAction } from '../../lib/confirm';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -142,7 +143,8 @@ function emptyForm(): SveForm {
 export function TenantSvePage() {
   const context = useAppSelector((state) => state.auth.context);
   const [searchParams, setSearchParams] = useSearchParams();
-  const review = searchParams.has('guia');
+  const guide = useGuideContext();
+  const review = !!guide.id;
   const requestedProgram = searchParams.get('program');
   const initialProgram = PROGRAMS.some(
     (item) => item.key === requestedProgram,
@@ -685,7 +687,7 @@ export function TenantSvePage() {
           </button>}
       </div>}
       <SstEpidemiologicalOverview
-        year={new Date().getFullYear()}
+        year={review ? guide.year : new Date().getFullYear()}
         programs={PROGRAMS.map((item) => ({
           key: item.key,
           label: item.label,
@@ -839,8 +841,7 @@ export function TenantSvePage() {
         <div style={{ padding: '0 16px 14px' }}>
           <Alert tone="info" title="Aún no hay candidatos para este programa">
             Configura el profesiograma del cargo con los exámenes o riesgos
-            correspondientes, o registra una recomendación en el EMO. El SVE se
-            alimentará automáticamente.
+            correspondientes, o registra una recomendación en el EMO. {review ? 'Revisa los candidatos antes de incorporarlos.' : 'El SVE se alimentará automáticamente.'}
           </Alert>
         </div>
       )}

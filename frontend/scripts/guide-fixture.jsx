@@ -1,0 +1,45 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import { BrowserRouter } from 'react-router-dom';
+import { tenantApi } from '../src/features/api/tenantApi';
+import { supabase } from '../src/lib/supabase';
+const account = JSON.parse(sessionStorage.getItem('local-test'));
+supabase.auth.getSession = async () => ({
+  data: { session: { access_token: 'test-' + account.tenant } },
+});
+const store = configureStore({
+  reducer: {
+    auth: () => ({
+      context: {
+        roles: [],
+        tenant_id: account.tenant,
+        permissions: account.grants,
+      },
+    }),
+    tenantApi: tenantApi.reducer,
+  },
+  middleware: (g) => g().concat(tenantApi.middleware),
+});
+import { TenantEppPage } from '../src/features/tenant/TenantEppPage';
+import { TenantSvePage } from '../src/features/tenant/TenantSvePage';
+import { TenantProfesiogramPage } from '../src/features/tenant/TenantProfesiogramPage';
+import { SstInspectionsPage } from '../src/features/tenant/sst/SstInspectionsPage';
+import { MeasurementsPanel } from '../src/features/tenant/hygiene/MeasurementsPanel';
+import { SstDesignPage } from '../src/features/tenant/sst/SstDesignPage';
+const Screen = [
+  TenantEppPage,
+  TenantSvePage,
+  TenantProfesiogramPage,
+  SstInspectionsPage,
+  MeasurementsPanel,
+  SstDesignPage,
+][+new URLSearchParams(location.search).get('module')];
+createRoot(document.getElementById('root')).render(
+  <Provider store={store}>
+    <BrowserRouter>
+      <Screen canManage enabledFactors={['noise']} />
+    </BrowserRouter>
+  </Provider>,
+);

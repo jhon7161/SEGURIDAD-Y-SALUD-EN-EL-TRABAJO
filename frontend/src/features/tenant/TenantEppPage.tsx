@@ -1248,7 +1248,7 @@ export function TenantEppPage() {
       {tab === 'matrix' && (
         <>
           {canManage && <GuideSuggestions kind="epp"
-            accept={(id,l) => catalog.some(e => e.id === id) && risks.some(r => r.id === l.id) &&
+            accept={(id,l) => catalog.some(e => e.id === id) && positions.some(p => p.id === l.position_id) && areas.some(a => a.id === l.area_id) && risks.some(r => r.id === l.id) &&
               !matrix.some(m => m.epp_id === id && m.position_id === l.position_id && (!m.area_id || m.area_id === l.area_id))}
             choose={(id,l) => {
               setMatrixEditing(null);
@@ -2063,6 +2063,7 @@ export function TenantEppPage() {
                 setMatrixForm((prev) => ({
                   ...prev,
                   position_id: event.target.value,
+                  risk_assessment_id: '',
                 }))
               }
             >
@@ -2083,6 +2084,7 @@ export function TenantEppPage() {
                 setMatrixForm((prev) => ({
                   ...prev,
                   area_id: event.target.value,
+                  risk_assessment_id: '',
                 }))
               }
             >
@@ -2157,7 +2159,10 @@ export function TenantEppPage() {
               }
             >
               <option value="">Sin riesgo específico</option>
-              {risks.map((risk) => (
+              {risks.filter(risk =>
+                (!risk.position_id || !matrixForm.position_id || risk.position_id === matrixForm.position_id) &&
+                (!risk.area_id || !matrixForm.area_id || risk.area_id === matrixForm.area_id)
+              ).map((risk) => (
                 <option key={risk.id} value={risk.id}>
                   {risk.hazard_name} · {risk.position_name ?? 'Todas las áreas'}
                 </option>

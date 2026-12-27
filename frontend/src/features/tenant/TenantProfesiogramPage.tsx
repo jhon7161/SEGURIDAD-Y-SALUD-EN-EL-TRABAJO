@@ -1,3 +1,4 @@
+import { useGuideContext } from './sst/useGuideContext';
 import { GuideSuggestions } from './sst/GuideSuggestions';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -114,6 +115,7 @@ export function TenantProfesiogramPage() {
   const [selectedPositionId, setSelectedPositionId] = useState('');
   const [builderOpen, setBuilderOpen] = useState(false);
   const [builderPositionId, setBuilderPositionId] = useState('');
+  const guide = useGuideContext();
   const [effectiveFrom, setEffectiveFrom] = useState(todayLocal());
   const [notes, setNotes] = useState('');
   const [examDrafts, setExamDrafts] =
@@ -183,7 +185,7 @@ export function TenantProfesiogramPage() {
       '';
     cancelNewParaclinical();
     setBuilderPositionId(positionId);
-    setEffectiveFrom(todayLocal());
+    setEffectiveFrom(guide.accepts(todayLocal()) ? todayLocal() : '');
     setNotes(base?.notes ?? '');
     if (base) {
       const drafts = emptyExamDrafts();
@@ -298,6 +300,10 @@ export function TenantProfesiogramPage() {
 
   async function submitBuilder() {
     setFormError(null);
+    if (!guide.accepts(effectiveFrom)) {
+      setFormError('Indica la fecha de vigencia del profesiograma para ' + guide.year + '.');
+      return;
+    }
     if (!builderPositionId) {
       setFormError('Selecciona el cargo del profesiograma.');
       return;
@@ -738,6 +744,14 @@ export function TenantProfesiogramPage() {
                 className="input"
                 value={builderPositionId}
                 onChange={(event) => {
+                  if (guide.id && Object.values(examDrafts).some(exam=>exam.paraclinical_ids.length)) {
+                    if (!window.confirm('Al cambiar de cargo se limpiarán los paraclínicos seleccionados. ¿Continuar?')) return;
+                    setExamDrafts(previous => {
+                      const next = { ...previous };
+                      for (const exam of EXAM_ORDER) next[exam] = { ...previous[exam], paraclinical_ids: [] };
+                      return next;
+                    });
+                  }
                   setBuilderPositionId(event.target.value);
                   setSelectedRisks([]);
                 }}
@@ -755,6 +769,7 @@ export function TenantProfesiogramPage() {
               <input
                 className="input"
                 type="date"
+                min={guide.min} max={guide.max} required={!!guide.id}
                 value={effectiveFrom}
                 onChange={(event) => setEffectiveFrom(event.target.value)}
               />

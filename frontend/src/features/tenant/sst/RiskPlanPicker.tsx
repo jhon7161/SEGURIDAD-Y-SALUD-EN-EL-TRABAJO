@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { useGuideContext } from './useGuideContext';
 import { useGuides } from './guideApi';
 import {
   useGetAllRiskControlsQuery,
@@ -15,16 +17,26 @@ export function RiskPlanPicker({ year, training, design, mutate }: Props) {
   const controls = useGetAllRiskControlsQuery();
   const events = useGetSstManagementRecordsQuery({ record_type: 'atel' });
   const guides = useGuides(year);
+  const guide = useGuideContext();
+  const [expandedFor, expand] = useState('');
+  const focused = guide.id && expandedFor !== guide.id;
   const choices = [
-    ...guides.active.flatMap(({item, data, links}) =>
-      (training ? [data.training].filter(Boolean) : data.inspection).map((title,index) => ({
-        id: 'guide-' + item.id + '-' + index,
-        title: training ? title : 'Inspección · ' + title,
-        person: '',
-        area: [...new Set(links.map(l => l.area + ' / ' + l.position))].join(', '),
-        due: null,
-      }))),
-    ...(controls.currentData?.items ?? [])
+    ...guides.active
+      .filter((g) => !focused || g.item.id === guide.id)
+      .flatMap(({ item, data, links }) =>
+        (training ? [data.training].filter(Boolean) : data.inspection).map(
+          (title, index) => ({
+            id: 'guide-' + item.id + '-' + index,
+            title: training ? title : 'Inspección · ' + title,
+            person: '',
+            area: [
+              ...new Set(links.map((l) => l.area + ' / ' + l.position)),
+            ].join(', '),
+            due: null,
+          }),
+        ),
+      ),
+    ...(focused ? [] : (controls.currentData?.items ?? []))
       .filter(
         (c) =>
           Number(c.evaluation_date.slice(0, 4)) <= year &&
@@ -38,7 +50,7 @@ export function RiskPlanPicker({ year, training, design, mutate }: Props) {
         area: c.position_name || c.area_name,
         due: c.due_date,
       })),
-    ...(events.currentData?.items ?? [])
+    ...(focused ? [] : (events.currentData?.items ?? []))
       .filter(
         (e) =>
           e.status !== 'cancelled' &&
@@ -56,10 +68,24 @@ export function RiskPlanPicker({ year, training, design, mutate }: Props) {
   ];
   const list = training ? design.training : design.plan;
   return (
-    <details style={{ marginBlock: 14 }}>
+    <details open={!!guide.id} style={{ marginBlock: 14 }}>
       <summary style={{ cursor: 'pointer' }}>
-        Importar del tablero, controles e investigaciones · {choices.length}
+        {focused
+          ? 'Importar de la ficha seleccionada'
+          : 'Importar del tablero, controles e investigaciones'}{' '}
+        · {choices.length}
       </summary>
+      {guide.id && (
+        <button
+          className="button button--ghost button--small"
+          type="button"
+          onClick={() => expand(focused ? guide.id! : '')}
+        >
+          {focused
+            ? 'Mostrar todas las fuentes'
+            : 'Volver a la ficha seleccionada'}
+        </button>
+      )}
       <p>
         Selecciona una acción para preparar un borrador editable. Revisa los
         datos y guarda el plan. Los cambios posteriores en la fuente no

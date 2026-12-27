@@ -1,3 +1,4 @@
+import { useGuideContext } from './useGuideContext';
 import { useGuides } from './guideApi';
 import { Subnav } from '../../../components/Subnav';
 import { RecordViews } from '../RecordViews';
@@ -250,6 +251,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
   const [createRecord, createState] = useCreateSstManagementRecordMutation();
   const { uploadPdf } = useStandardEvidenceUpload();
   const [selected, setSelected] = useState<HygieneArea | null>(null);
+  const guide = useGuideContext();
   const [inspectionDate, setInspectionDate] = useState(todayLocal());
   const [nextDate, setNextDate] = useState(addMonthLocal(todayLocal()));
   const [checklist, setChecklist] = useState<Record<string, ChecklistState>>(
@@ -280,8 +282,9 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
 
   function openInspection(area: HygieneArea) {
     setSelected(area);
-    setInspectionDate(todayLocal());
-    setNextDate(addMonthLocal(todayLocal()));
+    const date = guide.accepts(todayLocal()) ? todayLocal() : '';
+    setInspectionDate(date);
+    setNextDate(date ? addMonthLocal(date) : '');
     setChecklist({});
     setFindings('');
     setActions('');
@@ -295,8 +298,10 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
     setChecklist((current) => ({ ...current, [key]: value }));
   }
 
-  const guideYear = Number(inspectionDate.slice(0, 4));
-  const guides = useGuides(guideYear, !selected || !guideYear);
+  const guideYear = guide.id ? guide.year : Number(inspectionDate.slice(0, 4));
+  const guides = useGuides(guideYear, (!selected && !guide.id) || !guideYear);
+  const linked = guides.active.find(g => g.item.id === guide.id);
+  const areasForGuide = new Set(linked?.links.map(l => l.area_id));
   const checks = [...AREA_CHECKLIST, ...guides.active.flatMap(({item, data, links}) =>
     links.some(l => l.area_id === selected?.id) ? data.inspection.map((label,index) => ({
       key: [guideYear,item.id,item.revision,index].join('-'),
@@ -307,6 +312,8 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
     if (!selected || !canManage) return;
     setError(null);
     setNotice(null);
+    if (!inspectionDate || !guide.accepts(inspectionDate))
+      return setError('Registra la fecha real de inspección de la vigencia ' + guideYear + '.');
     if (guides.board && !guides.board.editable) return setError('La vigencia de la inspección no está abierta.');
     if (!guideYear || guides.q.isFetching || guides.q.isError)
       return setError('Verifica la fecha y espera a que se consulten los puntos del tablero.');
@@ -475,6 +482,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
         </p>
       </div>
 
+      {guide.id && <p role="status">Tablero maestro · {guide.year} · {guides.q.isFetching ? 'Consultando áreas…' : guides.q.isError ? 'No se pudieron consultar los vínculos.' : linked ? linked.item.label + ' · Áreas vinculadas en GTC 45 (' + areasForGuide.size + ')' : 'Sin ficha activa en esta vigencia.'}</p>}
       {areas.length === 0 && (
         <div className="inspection-empty">
           <strong>Aún no hay áreas registradas.</strong>
@@ -503,6 +511,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
               <div className="inspection-area-card__head">
                 <div>
                   <strong>{area.name}</strong>
+                  {areasForGuide.has(area.id) && <span className="module-chip">Vinculada al peligro</span>}
                   <span className="table-secondary">
                     {area.site_name ?? 'Sin sede'} · {area.worker_count ?? 0}{' '}
                     trabajadores
@@ -580,10 +589,12 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
                 <input
                   className="input"
                   type="date"
+                  min={guide.min} max={guide.max}
                   value={inspectionDate}
                   onChange={(event) => {
                     setInspectionDate(event.target.value);
-                    setNextDate(addMonthLocal(event.target.value));
+                    setNextDate(event.target.value ? addMonthLocal(event.target.value) : '');
+                    setChecklist({});
                   }}
                 />
               </label>

@@ -1,0 +1,218 @@
+import { createServer } from 'vite';
+import { chromium } from '@playwright/test';
+import assert from 'node:assert/strict';
+
+const base = 'http://127.0.0.1:5194';
+Object.assign(process.env, {
+  VITE_SUPABASE_URL: 'http://127.0.0.1:54321',
+  VITE_SUPABASE_ANON_KEY: 'local',
+  VITE_API_URL: base,
+});
+const server = await createServer({
+  server: { port: 5194, host: '127.0.0.1', strictPort: true },
+});
+await server.listen();
+let b;
+try {
+  b = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+  });
+  const p = await b.newPage({ viewport: { width: 390, height: 850 } });
+  p.setDefaultTimeout(12000);
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.clock.setFixedTime(new Date('2026-12-26T16:00:00Z'));
+  p.on('console', (e) => {
+    if (e.type() === 'error') console.log(e.text().slice(0, 120));
+  });
+  await p.addInitScript(() =>
+    sessionStorage.setItem(
+      'local-test',
+      JSON.stringify({
+        tenant: 'demo',
+        grants: [
+          'sst.manage',
+          'sst.read',
+          'area.read',
+          'position.read',
+          'recruitment.read',
+          'recruitment.create',
+        ],
+      }),
+    ),
+  );
+  const input = {
+    data: {
+      enabled: true,
+      training: 'Tema demo',
+      inspection: ['Punto demo'],
+      epp: ['e'],
+      medical: ['m'],
+      measurement: ['noise'],
+      programs: ['visual'],
+      notes: '',
+    },
+  };
+  await p.route('**/*', (r) =>
+    r
+      .request()
+      .url()
+      .startsWith(base + '/')
+      ? r.continue()
+      : r.abort(),
+  );
+  await p.route('**/v1/**', (r) => {
+    const req = r.request(),
+      path = req.url();
+    if (req.method() !== 'GET') {
+      errors.push(req.method() + ' ' + path);
+      return r.abort();
+    }
+    return r.fulfill({
+      json: path.includes('prevention-guides')
+        ? {
+            items: [
+              {
+                id: 'abc',
+                item_code: 'PREV-FIS-01',
+                label: 'Ruido',
+                steps:
+                  'Ingeniería: Control demo\nAdministrativo: Capacitación demo',
+                year: input ? 2027 : null,
+                data: input?.data,
+                revision: 1,
+              },
+            ],
+            links: [
+              {
+                id: 'link',
+                item_id: 'abc',
+                area_id: 'a',
+                position_id: 'p',
+                area: 'Demo',
+                position: 'Cargo',
+                task: 'Tarea',
+              },
+            ],
+            editable: path.endsWith('2027'),
+            options: {
+              epp: [{ id: 'e', name: 'EPP demo' }],
+              medical: [{ id: 'm', name: 'M' }],
+              measurement: [{ id: 'noise', name: 'Ruido' }],
+              programs: [
+                { id: 'visual', name: 'Visual' },
+                { id: 'psicosocial', name: 'Psicosocial' },
+              ],
+            },
+          }
+        : fixture(path),
+    });
+  });
+  function fixture(path) {
+    const area = {
+      id: 'a',
+      name: 'Demo',
+      site_name: 'Sede',
+      site_id: 's',
+      open_alerts: 0,
+    };
+    const risk = {
+      id: 'link',
+      position_name: 'Cargo',
+      position_id: 'p',
+      area_id: 'a',
+      area_name: 'Demo',
+      task: 'Tarea',
+      hazard_name: 'Ruido',
+      status: 'activo',
+      risk_level: 'I',
+    };
+    if (path.includes('campaign'))
+      return { inspection_round: { missions: [] } };
+    return {
+      alerts: { stock: [], inspections: [] },
+      design: {
+        plan: [],
+        training: [],
+        context: { scope: '', sites: [], processes: [] },
+        direction: { policy: '', objectives: [] },
+      },
+      availableYears: [2027],
+      items: path.includes('areas')
+        ? [area]
+        : path.includes('positions')
+          ? [{ id: 'p', name: 'Cargo' }]
+          : [],
+      factors: { noise: { unit: 'dB' } },
+      catalog: [{ id: 'e', name: 'EPP demo' }],
+      positions: [{ id: 'p', name: 'Cargo', status: 'activo' }],
+      matrix: [],
+      risks: [risk],
+      assessments: [risk],
+      paraclinicals: [{ id: 'm', name: 'M' }],
+      profesiograms: [],
+      compliance: [],
+      year: 2027,
+      cycle: { status: 'active', id: 'year' },
+    };
+  }
+  for (let i = 0; i < 6; i++) {
+    console.log('MODULE', i);
+    await p.goto(
+      base +
+        '/scripts/guide-fixture.html?module=' +
+        i +
+        '&year=2027&guia=abc&tab=matrix&program=visual&type=areas&paso=capacitacion',
+    );
+    p.setDefaultTimeout(10000);
+    const btn = (name) => p.getByRole('button', { name, exact: true }).first();
+    const use = btn('Usar propuesta');
+    if (i === 0) {
+      await use.click();
+      const vals = await p
+        .locator('select')
+        .evaluateAll((els) => els.map((e) => e.value));
+
+      for (const v of ['p', 'a', 'e', 'link']) assert(vals.includes(v));
+    }
+    if (i === 1) {
+      await p.getByText(/La inscripción automática está pausada/).waitFor();
+      await p
+        .locator('details p')
+        .filter({ hasText: 'Ruido' })
+        .filter({ hasText: 'Visual' })
+        .first()
+        .waitFor();
+    }
+    if (i === 2) {
+      await btn('Crear profesiograma').click();
+      await use.click();
+      assert(await p.getByLabel('M', { exact: true }).first().isChecked());
+    }
+    if (i === 3) {
+      await p.getByText('Vinculada al peligro').first().waitFor();
+      await btn('Inspeccionar').click();
+      await p.getByText('Punto demo', { exact: true }).first().waitFor();
+      assert.equal(await p.getByLabel('Fecha de inspección').inputValue(), '');
+    }
+    if (i === 4) {
+      await btn('Nueva medición').click();
+      await use.click();
+      assert.equal(await p.getByLabel('Fecha de medición').inputValue(), '');
+      assert.equal(await p.locator('form select').first().inputValue(), 'a');
+    }
+    if (i === 5) {
+      const d = p
+        .locator('details')
+        .filter({ hasText: 'Importar de la ficha' });
+      await d.getByText('Tema demo', { exact: false }).first().waitFor();
+      await d.getByRole('button', { name: '+ Agregar' }).click();
+      await d.getByText('Agregado').waitFor();
+    }
+    assert.deepEqual(errors, []);
+    console.log('PASS', i);
+  }
+} finally {
+  await b?.close();
+  await server.close();
+}

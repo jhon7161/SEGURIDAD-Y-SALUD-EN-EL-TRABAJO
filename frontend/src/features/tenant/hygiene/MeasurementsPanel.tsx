@@ -1,3 +1,4 @@
+import { useGuideContext } from '../sst/useGuideContext';
 import { GuideSuggestions } from '../sst/GuideSuggestions';
 import { useMemo, useState } from 'react';
 import { queryErrorMessage } from '../../../lib/api';
@@ -44,7 +45,7 @@ function emptyForm() {
     area_id: '',
     factor: 'illumination',
     value: '',
-    measured_at: new Date().toISOString().slice(0, 10),
+    measured_at: new Intl.DateTimeFormat('sv-SE', {timeZone: 'America/Bogota'}).format(new Date()),
     measurement_point: '',
     instrument: '',
     method: '',
@@ -65,10 +66,11 @@ export function MeasurementsPanel({
   canManage,
   enabledFactors,
 }: MeasurementsPanelProps) {
+  const guide = useGuideContext();
   const currentYear = CURRENT_YEAR;
   const [areaFilter, setAreaFilter] = useState('');
   const [factorFilter, setFactorFilter] = useState('');
-  const [yearFilter, setYearFilter] = useState('');
+  const [yearFilter, setYearFilter] = useState(guide.id ? String(guide.year) : '');
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [file, setFile] = useState<File | null>(null);
@@ -118,8 +120,10 @@ export function MeasurementsPanel({
 
   function openCreate() {
     const firstFactor = factorOptions[0] ?? '';
+    const initial = emptyForm();
     setForm({
-      ...emptyForm(),
+      ...initial,
+      measured_at: guide.accepts(initial.measured_at) ? initial.measured_at : '',
       factor: firstFactor,
       unit: limitsData?.factors?.[firstFactor]?.unit ?? '',
     });
@@ -136,8 +140,12 @@ export function MeasurementsPanel({
       setError('Selecciona el área medida.');
       return;
     }
+    if (!guide.accepts(form.measured_at)) {
+      setError('Indica la fecha real de medición de la vigencia ' + guide.year + '.');
+      return;
+    }
     const value = Number(form.value);
-    if (!Number.isFinite(value)) {
+    if (!form.value.trim() || !Number.isFinite(value)) {
       setError('Ingresa un valor numérico válido.');
       return;
     }
@@ -241,7 +249,7 @@ export function MeasurementsPanel({
               onChange={(event) => setYearFilter(event.target.value)}
             >
               <option value="">Todos</option>
-              {[currentYear, currentYear - 1, currentYear - 2].map((year) => (
+              {[...new Set([guide.year, currentYear, currentYear - 1, currentYear - 2])].sort((a,b)=>b-a).map((year) => (
                 <option key={year} value={year}>
                   {year}
                 </option>
@@ -431,7 +439,7 @@ export function MeasurementsPanel({
         onClose={() => setOpen(false)}
       >
         <form className="form-section" onSubmit={handleCreate}>
-          <GuideSuggestions year={Number(form.measured_at.slice(0, 4)) || CURRENT_YEAR} kind="measurement" accept={(id,l) => factorOptions.some(f => f === id) && areas.some(a => a.id === l.area_id)}
+          <GuideSuggestions year={guide.id ? guide.year : Number(form.measured_at.slice(0, 4)) || CURRENT_YEAR} kind="measurement" accept={(id,l) => factorOptions.some(f => f === id) && areas.some(a => a.id === l.area_id)}
             choose={(factor,l) => setForm({...form,area_id:l.area_id,factor,unit:limitsData?.factors?.[factor]?.unit ?? '',value:'',agent:'',limit_value:'',limit_reference:'',measurement_point:''})} />
           {error && (
             <Alert tone="error" onClose={() => setError(null)}>
@@ -500,6 +508,7 @@ export function MeasurementsPanel({
               <input
                 className="input"
                 type="date"
+                min={guide.min} max={guide.max} required={!!guide.id}
                 value={form.measured_at}
                 onChange={(event) =>
                   setForm({ ...form, measured_at: event.target.value })
