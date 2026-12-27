@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { areaResults } from '../../modules/tenant/risks/area-results.js';
 import {
   guideParams,
@@ -34,6 +35,12 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
   app.get('/sst/risk-area-results/:year', tenantDbGuard('sst.read'), async (request, reply) => {
     const { year } = guideParams.parse(request.params);
     const data = await areaResults(app.db, tenantContext(request), year);
+    return reply.header('Cache-Control', 'no-store').send(data);
+  });
+  app.get('/sst/risk-area-results/:year/pending/:area', tenantDbGuard('sst.read'), async (request, reply) => {
+    const { year } = guideParams.parse(request.params);
+    const { area } = z.object({ area: z.union([z.string().uuid(), z.literal('unassigned')]) }).parse(request.params);
+    const data = await areaResults(app.db, tenantContext(request), year, area);
     return reply.header('Cache-Control', 'no-store').send(data);
   });
   const guidePath = '/sst/prevention-guides/:year';

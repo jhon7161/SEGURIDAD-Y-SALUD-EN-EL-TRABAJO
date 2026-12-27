@@ -4,7 +4,11 @@ import {
   type SstRiskControl,
 } from '../../api/tenantApi';
 import { queryErrorMessage } from '../../../lib/api';
-export function ControlAssignment({ control }: { control: SstRiskControl }) {
+export function ControlAssignment({
+  control,
+}: {
+  control: Pick<SstRiskControl, 'id' | 'responsible' | 'due_date'>;
+}) {
   const [save, q] = useUpdateRiskControlMutation();
   const [draft, set] = useState<{
     responsible: string;

@@ -4,7 +4,7 @@ import { mapPostgresError } from '../../../lib/pg-errors.js';
 import type { RiskActor } from './service.js';
 
 // Una fila por valoración antes de agrupar. Las revisiones no multiplican controles.
-export const areaResultsSql = `
+const scopeSql = `
 WITH areas AS (
  SELECT a.id,a.name,s.name AS site,a.site_id
  FROM core.areas a JOIN core.sites s ON s.id=a.site_id AND s.tenant_id=a.tenant_id
@@ -26,7 +26,19 @@ WITH areas AS (
  AND (r.area_id IS NULL OR EXISTS (SELECT 1 FROM areas visible WHERE visible.id=r.area_id))
  AND (g.revision IS NOT NULL OR (r.evaluation_date < make_date($2+1,1,1)
    AND (r.status <> 'cerrado' OR r.evaluation_date >= make_date($2,1,1))))
-), controls AS (
+)`;
+
+export const areaPendingSql = `${scopeSql}
+ SELECT c.id,c.description,c.responsible,c.due_date::text AS due_date,c.status,
+   c.due_date < (now() AT TIME ZONE 'America/Bogota')::date AS overdue,
+   r.task
+ FROM scope x JOIN sst.risk_assessments r ON r.id=x.id AND r.tenant_id=$1
+ JOIN sst.risk_controls c ON c.risk_assessment_id=x.id AND c.tenant_id=$1
+ WHERE x.area_id IS NOT DISTINCT FROM $3::uuid
+ AND c.status NOT IN ('verificado','cerrado')
+ ORDER BY c.due_date ASC NULLS LAST,c.id`;
+
+export const areaResultsSql = `${scopeSql}, controls AS (
  SELECT c.risk_assessment_id,count(*) AS total,
    count(*) FILTER (WHERE c.verified_at IS NOT NULL AND c.status IN ('verificado','cerrado')) AS verified,
    count(*) FILTER (WHERE c.status NOT IN ('verificado','cerrado') AND
@@ -48,7 +60,12 @@ SELECT a.id AS area_id,coalesce(a.name,'Sin área activa') AS area,a.site,
  GROUP BY a.id,a.name,a.site
  ORDER BY overdue DESC,increased DESC,a.site,a.name,a.id`;
 
-export async function areaResults(pool: Pool, actor: RiskActor, year: number) {
+export async function areaResults(
+  pool: Pool,
+  actor: RiskActor,
+  year: number,
+  area?: string,
+) {
   try {
     return await withTransaction(pool, async (client) => {
       await setTenantContext(
@@ -57,10 +74,14 @@ export async function areaResults(pool: Pool, actor: RiskActor, year: number) {
         actor.userId,
         actor.requestId,
       );
-      const { rows } = await client.query(areaResultsSql, [
-        actor.tenantId,
-        year,
-      ]);
+      const { rows } =
+        area === undefined
+          ? await client.query(areaResultsSql, [actor.tenantId, year])
+          : await client.query(areaPendingSql, [
+              actor.tenantId,
+              year,
+              area === 'unassigned' ? null : area,
+            ]);
       return { year, items: rows };
     });
   } catch (error) {

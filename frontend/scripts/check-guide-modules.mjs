@@ -120,6 +120,31 @@ try {
       return r.abort();
     }
     reads.push(path);
+    if (path.endsWith('/risk-area-results/2027/pending/a'))
+      return r.fulfill({
+        json: {
+          items: [
+            {
+              id: 'carry',
+              task: 'Curación',
+              description: 'Cambiar guantes',
+              status: 'implementado',
+              overdue: true,
+              responsible: assigned.responsible,
+              due_date: assigned.due_date,
+            },
+            {
+              id: 'other',
+              task: 'Preparación',
+              description: 'Inspeccionar equipos',
+              status: 'pendiente',
+              overdue: false,
+              responsible: null,
+              due_date: null,
+            },
+          ],
+        },
+      });
     if (path.includes('risk-area-results/')) {
       const empty = {
         area_id: 'b',
@@ -571,6 +596,27 @@ try {
       assert(
         await results.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       );
+      assert(!reads.some((x) => x.includes('/pending/')));
+      await results
+        .getByRole('button', { name: 'Pendientes', exact: true })
+        .click();
+      const detail = results.getByRole('region', {
+        name: 'Pendientes de Cirugía',
+      });
+      await detail.getByText('Cambiar guantes').waitFor();
+      await detail.getByLabel('Filtrar pendientes').selectOption('missing');
+      await detail.getByText('Inspeccionar equipos').waitFor();
+      await detail.getByLabel('Filtrar pendientes').selectOption('late');
+      assert.equal(await detail.locator('article').count(), 1);
+      await detail.getByRole('button', { name: 'Editar asignación' }).click();
+      await detail
+        .getByLabel('Responsable del control')
+        .fill('Equipo quirúrgico');
+      await detail.getByLabel('Fecha de vencimiento').fill('2026-01-07');
+      await detail.getByRole('button', { name: 'Guardar asignación' }).click();
+      await detail.getByText(/Equipo quirúrgico · 07/).waitFor();
+      assert.equal(assigned.responsible, 'Equipo quirúrgico');
+      await detail.getByRole('button', { name: 'Cerrar detalle' }).click();
       await results.getByRole('searchbox').fill('archivo');
       await results.getByText(/Sin coincidencias/).waitFor();
     }

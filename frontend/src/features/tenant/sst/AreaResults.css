@@ -119,3 +119,34 @@
   color: #a11a36;
   font-weight: 700;
 }
+.sst-area-results .area-pending {
+  position: sticky;
+  left: 0;
+  width: min(68vw, 740px);
+  display: grid;
+  gap: 12px;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.area-pending article {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #dae4f1;
+  border-left: 4px solid #514bc6;
+  border-radius: 12px;
+  background: white;
+}
+.area-pending b {
+  color: #a11a36;
+}
+.area-pending fieldset {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.area-pending input {
+  box-sizing: border-box;
+}
