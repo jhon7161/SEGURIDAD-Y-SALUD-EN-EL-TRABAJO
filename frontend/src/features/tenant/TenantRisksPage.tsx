@@ -1,3 +1,4 @@
+import { RiskTrace } from './sst/RiskTrace';
 import type { AreaDraft } from './hygiene/areaData';
 import { GtcEvaluation, timeline } from './sst/GtcEvaluation';
 import { useGetAllRiskControlsQuery } from '../api/tenantApi';
@@ -251,6 +252,8 @@ export function TenantRisksPage({
     )?.area_profile_id;
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [traceId, setTraceId] = useState('');
+  const traced = data?.assessments.find(row => row.id === traceId);
   const [detail, setDetail] = useState<SstRiskAssessment | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SstRiskAssessment | null>(
     null,
@@ -290,7 +293,7 @@ export function TenantRisksPage({
       !inPeriod(row, period) &&
       !(
         period === String(year) &&
-        (history.length ||
+        (linked || history.length ||
           (inherit &&
             row.status !== 'cerrado' &&
             Number(row.evaluation_date.slice(0, 4)) < year))
@@ -857,6 +860,7 @@ export function TenantRisksPage({
       </p>
       {controlList.isError && <p role="alert">Controles no disponibles.</p>}
       <EventNote events={events} />
+      {traced && <RiskTrace key={traced.id} row={traced} initialYear={year} today={today} close={() => setTraceId('')} />}
       <div
         className="table-wrap risk-register"
         role="region"
@@ -1026,6 +1030,9 @@ export function TenantRisksPage({
                         }}
                       >
                         Controles
+                      </button>
+                      <button type="button" className="button button--ghost button--small" onClick={() => setTraceId(assessment.id)}>
+                        Trazabilidad
                       </button>
                       {canManage && (
                         <>

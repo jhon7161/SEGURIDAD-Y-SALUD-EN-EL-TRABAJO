@@ -146,12 +146,66 @@ try {
           },
         ],
       };
+    if (path.includes('/management-records') && path.includes('atel')) {
+      const event = {
+        id: 'case',
+        record_type: 'atel',
+        start_date: '2027-03-02',
+        metadata: {
+          event_type: 'AT',
+          actions: 'Acción de prueba',
+          event_links: [{ key: 'risk:link', label: 'Ruido' }],
+        },
+      };
+      return {
+        items: [
+          event,
+          event,
+          { ...event, id: 'cancel', status: 'cancelled' },
+          { ...event, id: 'old', start_date: '2026-09-01' },
+          {
+            ...event,
+            id: 'other',
+            metadata: {
+              ...event.metadata,
+              actions: 'Acción de otra tarea',
+              event_links: [{ key: 'risk:other', label: 'Otro' }],
+            },
+          },
+        ],
+      };
+    }
+    if (path.includes('risk-controls'))
+      return {
+        items: [
+          {
+            id: 'ctrl',
+            risk_assessment_id: 'link',
+            evaluation_date: '2026-01-01',
+            status: 'pendiente',
+            hazard_name: 'Ruido',
+            description: 'Control vinculado',
+            responsible: 'SST',
+          },
+        ],
+      };
     if (path.includes('campaign'))
       return { inspection_round: { missions: [] } };
     return {
       alerts: { stock: [], inspections: [] },
       design: {
-        plan: [],
+        plan: [
+          {
+            id: 'plan-control-ctrl',
+            activity: 'Seguimiento demo',
+            responsible: 'SST',
+            months: [3],
+            standards: [],
+            resource: '',
+            status: 'planned',
+            progress: 45,
+          },
+        ],
         training: [],
         context: { scope: '', sites: [], processes: [] },
         direction: { policy: '', objectives: [] },
@@ -170,7 +224,7 @@ try {
       levels: [],
       history: [],
       risks: [risk],
-      assessments: [risk],
+      assessments: [{ ...risk, evaluation_date: '2026-01-01' }],
       paraclinicals: [{ id: 'm', name: 'M' }],
       profesiograms: [],
       compliance: [],
@@ -260,6 +314,34 @@ try {
             .evaluateAll((els) => els.map((el) => el.value))
         ).some((value) => value.includes('Ingeniería: Control demo')),
       );
+    }
+    if (i === 6) {
+      await p.goto(
+        base + '/scripts/guide-fixture.html?module=6&seccion=gtc45&year=2027',
+      );
+      await btn('Trazabilidad').click();
+      const trace = p.locator('dialog.risk-trace');
+      await trace.getByText(/Seguimiento demo.*45 %/).waitFor();
+      await trace.getByText('Control vinculado').waitFor();
+      await trace.getByText('2027-03-02 · AT').waitFor();
+      assert.equal(await trace.locator('.rt-line').count(), 2);
+      assert(await trace.evaluate((d) => d.scrollWidth <= d.clientWidth + 1));
+      const url = new URL(
+        await trace.getByRole('link').getAttribute('href'),
+        base,
+      );
+      assert.equal(url.searchParams.get('valoracion'), 'link');
+      url.searchParams.set('module', '5');
+      await p.goto(base + '/scripts/guide-fixture.html' + url.search);
+      const picker = p
+        .locator('details')
+        .filter({ hasText: 'Importar de la valoración seleccionada' });
+      await picker
+        .getByText(/Acción de prueba/)
+        .first()
+        .waitFor();
+      assert.equal(await picker.getByText(/Acción de otra tarea/).count(), 0);
+      assert.equal(await picker.getByText(/Acción de prueba/).count(), 1);
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

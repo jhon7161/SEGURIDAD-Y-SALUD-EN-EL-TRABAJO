@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useGuideContext } from './useGuideContext';
 import { useGuides } from './guideApi';
@@ -19,10 +20,22 @@ export function RiskPlanPicker({ year, training, design, mutate }: Props) {
   const guides = useGuides(year);
   const guide = useGuideContext();
   const [expandedFor, expand] = useState('');
-  const focused = guide.id && expandedFor !== guide.id;
+  const [params] = useSearchParams();
+  const risk = params.get('valoracion');
+  const source = risk || guide.id;
+  const focused = source && expandedFor !== source;
+  const investigations = new Map(
+    (events.currentData?.items ?? [])
+      .filter((e) => e.record_type === 'atel' && e.status !== 'cancelled')
+      .map((e) => [e.id, e] as const),
+  );
   const choices = [
     ...guides.active
-      .filter((g) => !focused || g.item.id === guide.id)
+      .filter(
+        (g) =>
+          !focused ||
+          (risk ? g.links.some((l) => l.id === risk) : g.item.id === guide.id),
+      )
       .flatMap(({ item, data, links }) =>
         (training ? [data.training].filter(Boolean) : data.inspection).map(
           (title, index) => ({
@@ -30,15 +43,20 @@ export function RiskPlanPicker({ year, training, design, mutate }: Props) {
             title: training ? title : 'Inspección · ' + title,
             person: '',
             area: [
-              ...new Set(links.map((l) => l.area + ' / ' + l.position)),
+              ...new Set(
+                links
+                  .filter((l) => !focused || !risk || l.id === risk)
+                  .map((l) => l.area + ' / ' + l.position),
+              ),
             ].join(', '),
             due: null,
           }),
         ),
       ),
-    ...(focused ? [] : (controls.currentData?.items ?? []))
+    ...(focused && !risk ? [] : (controls.currentData?.items ?? []))
       .filter(
         (c) =>
+          (!focused || c.risk_assessment_id === risk) &&
           Number(c.evaluation_date.slice(0, 4)) <= year &&
           c.status !== 'cerrado' &&
           (!c.due_date || Number(c.due_date.slice(0, 4)) <= year),
@@ -50,17 +68,21 @@ export function RiskPlanPicker({ year, training, design, mutate }: Props) {
         area: c.position_name || c.area_name,
         due: c.due_date,
       })),
-    ...(focused ? [] : (events.currentData?.items ?? []))
+    ...(focused && !risk ? [] : Array.from(investigations.values()))
       .filter(
         (e) =>
-          e.status !== 'cancelled' &&
           dateOf(e).startsWith(String(year)) &&
-          linksOf(e.metadata).length &&
+          linksOf(e.metadata).some(
+            (l) => !focused || l.key === 'risk:' + risk,
+          ) &&
           String(e.metadata.actions ?? '').trim(),
       )
       .map((e) => ({
         id: 'atel-' + e.id,
-        title: 'AT/EL · ' + String(e.metadata.actions),
+        title:
+          String(e.metadata.event_type || 'AT/EL') +
+          ' · ' +
+          String(e.metadata.actions),
         person: '',
         area: e.site_name,
         due: e.due_date,
@@ -68,22 +90,26 @@ export function RiskPlanPicker({ year, training, design, mutate }: Props) {
   ];
   const list = training ? design.training : design.plan;
   return (
-    <details open={!!guide.id} style={{ marginBlock: 14 }}>
+    <details open={!!source} style={{ marginBlock: 14 }}>
       <summary style={{ cursor: 'pointer' }}>
         {focused
-          ? 'Importar de la ficha seleccionada'
+          ? risk
+            ? 'Importar de la valoración seleccionada'
+            : 'Importar de la ficha seleccionada'
           : 'Importar del tablero, controles e investigaciones'}{' '}
         · {choices.length}
       </summary>
-      {guide.id && (
+      {source && (
         <button
           className="button button--ghost button--small"
           type="button"
-          onClick={() => expand(focused ? guide.id! : '')}
+          onClick={() => expand(focused ? source : '')}
         >
           {focused
             ? 'Mostrar todas las fuentes'
-            : 'Volver a la ficha seleccionada'}
+            : risk
+              ? 'Volver a la valoración seleccionada'
+              : 'Volver a la ficha seleccionada'}
         </button>
       )}
       <p>

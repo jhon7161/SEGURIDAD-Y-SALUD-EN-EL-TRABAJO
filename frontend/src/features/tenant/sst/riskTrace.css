@@ -1,0 +1,69 @@
+dialog.risk-trace {
+  box-sizing: border-box;
+  width: min(740px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  border: none;
+  border-radius: 16px;
+  padding: 0;
+  background: Canvas;
+  color: CanvasText;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.risk-trace::backdrop {
+  background: #09152db3;
+}
+.risk-trace header {
+  position: sticky;
+  top: 0;
+  background: linear-gradient(115deg, #11285c, #086865);
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: white;
+}
+.risk-trace section {
+  padding: 0 20px 20px;
+}
+.risk-trace button,
+.risk-trace select {
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid #96b7ca;
+  background: Canvas;
+  color: CanvasText;
+  cursor: pointer;
+}
+.risk-trace .rt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.risk-trace article,
+.risk-trace .rt-action {
+  padding: 10px;
+  background: color-mix(in srgb, #0d9488 10%, Canvas);
+  border-radius: 10px;
+}
+.risk-trace article strong,
+.risk-trace .rt-line small {
+  display: block;
+  margin-block: 4px;
+}
+.risk-trace .rt-line {
+  border-block-start: 1px solid #94a3b866;
+  padding: 12px 0;
+  margin-top: 8px;
+}
+.risk-trace .rt-action {
+  margin-top: 6px;
+  border-inline-start: 3px solid #14b8a6;
+}
+.risk-trace .button {
+  margin-top: 16px;
+}
