@@ -72,6 +72,7 @@ try {
   let updated;
   let lostResponse = false;
   const reads = [];
+  let drill;
   let uploads = 0;
   let attempts = 0;
   await p.route(base + '/mock-upload', (r) => {
@@ -149,11 +150,72 @@ try {
       updated = req.postDataJSON();
       return r.fulfill({ json: { id: 'action-demo' } });
     }
+    if (req.method() === 'POST' && path.endsWith('/emergency/drills')) {
+      drill = req.postDataJSON();
+      return r.fulfill({ json: { id: 'test' } });
+    }
     if (req.method() !== 'GET') {
       errors.push(req.method() + ' ' + path);
       return r.abort();
     }
     reads.push(path);
+    if (path.includes('emergency-readiness/')) {
+      const empty = {
+        id: 'b',
+        name: 'Norte',
+        editable: path.endsWith('2027'),
+        plans: [],
+        brigades: [],
+        members: 0,
+        planned: 0,
+        executed: 0,
+        active: 0,
+        maintenance: 0,
+        threats: [],
+      };
+      return r.fulfill({
+        json: {
+          items: [
+            empty,
+            {
+              ...empty,
+              id: 's',
+              name: 'Centro',
+              plans: [
+                {
+                  id: 'plan',
+                  site_id: 's',
+                  title: 'Plan centro',
+                  version: '1',
+                },
+              ],
+              brigades: [
+                { id: 'br', site_id: 's', name: 'Rescate', plan_id: 'plan' },
+              ],
+              members: 3,
+              active: 5,
+              planned: drill ? 1 : 0,
+              threats: [
+                {
+                  id: 't',
+                  title: 'Inundación',
+                  origin: 'natural',
+                  score: 12,
+                  people: 'Personal de turno',
+                  resources: 'Inventario',
+                  processes: 'Operación',
+                  response: 'Respuesta demo',
+                  action: 'Validación',
+                  responsible: 'SST',
+                  due: '2027-03-01',
+                  verified: false,
+                },
+              ],
+            },
+          ],
+        },
+      });
+    }
     if (path.endsWith('/risk-area-results/2027/pending/a'))
       return r.fulfill({
         json: {
@@ -599,7 +661,10 @@ try {
       );
       await p.getByRole('link', { name: 'Entregas', exact: true }).click();
       assert.equal(
-        await p.getByLabel('Año de entregas', { exact: true }).first().inputValue(),
+        await p
+          .getByLabel('Año de entregas', { exact: true })
+          .first()
+          .inputValue(),
         '2026',
       );
     }
@@ -1085,6 +1150,48 @@ try {
           .getAttribute('href'),
         /revisionRiesgo=previous&controlMejora=carry/,
       );
+      reads.length = 0;
+      await p.goto(
+        base +
+          '/scripts/guide-fixture.html?module=8&seccion=readiness&year=2027',
+      );
+      const readiness = p.getByRole('region', {
+        name: 'Matriz de emergencias',
+      });
+      await readiness.getByText('Centro').waitFor();
+      await p.getByRole('button', { name: /Sin brigadistas/ }).click();
+      assert.equal(await readiness.locator('tbody tr').count(), 1);
+      await readiness.getByText('Norte').waitFor();
+      await p.getByRole('button', { name: /Sin brigadistas/ }).click();
+      await p.getByText('Inundación', { exact: true }).click();
+      await btn('Programar simulacro').click();
+      await p.locator('input[value="Simulacro · Inundación"]').waitFor();
+      assert.equal(
+        await p.getByLabel('Título', { exact: true }).inputValue(),
+        'Simulacro · Inundación',
+      );
+      assert.match(
+        await p.getByLabel('Escenario').inputValue(),
+        /Respuesta demo/,
+      );
+      await p
+        .getByRole('combobox', { name: 'Plan asociado' })
+        .selectOption('plan');
+      await p
+        .getByRole('combobox', { name: 'Brigada participante' })
+        .selectOption('br');
+      await p.getByLabel('Fecha programada').fill('2027-02-12');
+      await btn('Guardar registro').click();
+      await p.getByText(/Simulacro programado en Centro/).waitFor();
+      assert.equal(drill.site_id, 's');
+      assert.equal(drill.plan_id, 'plan');
+      assert.equal(drill.brigade_id, 'br');
+      assert.equal(drill.status, 'planned');
+      await p.getByLabel('Año de emergencias').selectOption('2026');
+      await readiness.getByText('Centro').waitFor();
+      await p.getByText('Inundación', { exact: true }).waitFor();
+      assert.equal(await btn('Programar simulacro').count(), 0);
+      assert(!reads.some((x) => x.includes('/employees')));
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

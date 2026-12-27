@@ -1,3 +1,4 @@
+import { TenantEmergencyPage } from '../src/features/tenant/emergency/TenantEmergencyPage';
 import { RiesgosPage } from '../src/features/tenant/RiesgosPage';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -49,6 +50,7 @@ const Screen = [
   SstDesignPage,
   RiesgosPage,
   ImprovementFixture,
+  TenantEmergencyPage,
 ][+new URLSearchParams(location.search).get('module')];
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>

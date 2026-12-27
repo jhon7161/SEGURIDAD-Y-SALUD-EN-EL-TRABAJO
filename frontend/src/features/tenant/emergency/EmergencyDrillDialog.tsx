@@ -21,8 +21,9 @@ interface EmergencyDrillDialogProps {
   drill: EmergencyDrill | null;
   initialType?: EmergencyDrillType;
   sites: SiteOption[];
-  plans: EmergencyPlan[];
-  brigades: EmergencyBrigade[];
+  proposal?: { year: number; title: string; scenario: string };
+  plans: Pick<EmergencyPlan, 'id' | 'site_id' | 'title' | 'version'>[];
+  brigades: Pick<EmergencyBrigade, 'id' | 'site_id' | 'name' | 'plan_id'>[];
   onClose: () => void;
   onSaved: (message: string) => void;
 }
@@ -37,6 +38,7 @@ export function EmergencyDrillDialog({
   open,
   drill,
   initialType = 'simulacro',
+  proposal,
   sites,
   plans,
   brigades,
@@ -72,7 +74,7 @@ export function EmergencyDrillDialog({
     setBrigadeId(drill?.brigade_id ?? '');
     const type = drill?.drill_type ?? initialType;
     setDrillType(type);
-    setTitle(drill?.title ?? '');
+    setTitle(drill?.title ?? proposal?.title ?? '');
     setScheduledDate(drill?.scheduled_date ?? '');
     setExecutedAt(
       drill?.executed_at?.slice(0, 16) ??
@@ -81,7 +83,7 @@ export function EmergencyDrillDialog({
     setStatus(
       drill?.status ?? (type === 'emergencia_real' ? 'executed' : 'planned'),
     );
-    setScenario(drill?.scenario ?? '');
+    setScenario(drill?.scenario ?? proposal?.scenario ?? '');
     setParticipants(
       drill?.participants_count !== null && drill?.participants_count !== undefined
         ? String(drill.participants_count)
@@ -90,14 +92,19 @@ export function EmergencyDrillDialog({
     setFindings(drill?.findings ?? '');
     setActions(drill?.actions ?? '');
     setNotes(drill?.notes ?? '');
-  }, [open, drill, sites, initialType]);
+  }, [open, drill, sites, initialType, proposal]);
 
   const sitePlans = plans.filter((plan) => plan.site_id === siteId);
-  const siteBrigades = brigades.filter((brigade) => brigade.site_id === siteId);
+  const siteBrigades = brigades.filter((brigade) => brigade.site_id === siteId &&
+    (!proposal || !planId || !brigade.plan_id || brigade.plan_id === planId));
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    if (proposal && !scheduledDate.startsWith(proposal.year + '-')) {
+      setError('Selecciona una fecha de la vigencia ' + proposal.year + '.');
+      return;
+    }
     const body = {
       site_id: siteId,
       plan_id: planId || null,
@@ -178,6 +185,7 @@ export function EmergencyDrillDialog({
             <span>Tipo</span>
             <select
               className="input"
+              disabled={!!proposal}
               value={drillType}
               onChange={(event) =>
                 setDrillType(event.target.value as EmergencyDrillType)
@@ -191,6 +199,7 @@ export function EmergencyDrillDialog({
             <span>Estado</span>
             <select
               className="input"
+              disabled={!!proposal}
               value={status}
               onChange={(event) =>
                 setStatus(event.target.value as EmergencyDrillStatus)
@@ -215,7 +224,10 @@ export function EmergencyDrillDialog({
             <select
               className="input"
               value={planId}
-              onChange={(event) => setPlanId(event.target.value)}
+              onChange={(event) => {
+                setPlanId(event.target.value);
+                if (proposal) setBrigadeId('');
+              }}
             >
               <option value="">Sin plan</option>
               {sitePlans.map((plan) => (
@@ -245,6 +257,9 @@ export function EmergencyDrillDialog({
             <input
               className="input"
               type="date"
+              required={!!proposal}
+              min={proposal ? proposal.year + '-01-01' : undefined}
+              max={proposal ? proposal.year + '-12-31' : undefined}
               value={scheduledDate}
               onChange={(event) => setScheduledDate(event.target.value)}
             />
@@ -254,6 +269,7 @@ export function EmergencyDrillDialog({
             <input
               className="input"
               type="datetime-local"
+              disabled={!!proposal}
               value={executedAt}
               onChange={(event) => setExecutedAt(event.target.value)}
             />

@@ -1,0 +1,328 @@
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useAppSelector } from '../../../app/hooks';
+import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
+import { tenantApi } from '../../api/tenantApi';
+import { years, readYear } from '../sst/prevention';
+import { EmergencyDrillDialog } from './EmergencyDrillDialog';
+import '../sst/AreaResults.css';
+
+type Threat = {
+  id: string;
+  title: string;
+  origin: string;
+  score: number | null;
+  people: string;
+  resources: string;
+  processes: string;
+  response: string;
+  action: string;
+  responsible: string;
+  due: string;
+  verified: boolean;
+};
+type Site = {
+  id: string;
+  name: string;
+  editable: boolean;
+  threats: Threat[];
+  plans: { id: string; site_id: string; title: string; version: string }[];
+  brigades: {
+    id: string;
+    site_id: string;
+    name: string;
+    plan_id: string | null;
+  }[];
+  members: number;
+  executed: number;
+  planned: number;
+  active: number;
+  maintenance: number;
+};
+const origins: Record<string, string> = {
+  natural: 'Natural',
+  technical: 'Tecnológica',
+  social: 'Social',
+  health: 'Sanitaria',
+  other: 'Otra',
+};
+const api = tenantApi.injectEndpoints({
+  endpoints: (b) => ({
+    emergencyReadiness: b.query<
+      { items: Site[] },
+      { tenant: string; year: number }
+    >({
+      query: ({ year }) => '/v1/tenant/sst/emergency-readiness/' + year,
+      keepUnusedDataFor: 0,
+      providesTags: [
+        'EmergencyPlan',
+        'SstEquipment',
+        'RiskMatrix',
+        'TenantSites',
+      ],
+    }),
+  }),
+});
+const cards: [string, (s: Site) => boolean][] = [
+  ['Sedes', () => true],
+  ['Sin amenazas registradas', (s) => !s.threats.length],
+  ['Sin plan activo', (s) => !s.plans.length],
+  ['Sin brigadistas', (s) => !s.members],
+  ['Sin simulacro ejecutado', (s) => !s.executed],
+  ['Sin equipos activos', (s) => !s.active],
+];
+const norm = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+export function EmergencyReadiness() {
+  const ctx = useAppSelector((s) => s.auth.context);
+  const tenant = ctx?.tenant_id ?? '';
+  const manage = ctx?.permissions.includes('sst.manage') && !ctx.read_only;
+  const [params, setParams] = useSearchParams();
+  const year = readYear(params.toString());
+  const q = api.useEmergencyReadinessQuery(
+    { tenant, year },
+    { skip: !tenant, refetchOnMountOrArgChange: true },
+  );
+  const [term, search] = useState('');
+  const [filter, pick] = useState(0);
+  const [notice, notify] = useState('');
+  const full = useMatrixFullscreen();
+  const [draft, edit] = useState<{
+    site: Site;
+    sites: Site[];
+    proposal: { title: string; year: number; scenario: string };
+  }>();
+  const rows = (q.currentData?.items ?? []).filter((s) =>
+    norm([s.name, ...s.threats.map((t) => t.title)].join(' ')).includes(
+      norm(term),
+    ),
+  );
+  const visible = rows.filter(cards[filter][1]);
+  function prepare(site: Site, t: Threat) {
+    notify('');
+    edit({
+      site,
+      sites: [site],
+      proposal: {
+        year,
+        title: ('Simulacro · ' + t.title).slice(0, 200),
+        scenario: [
+          'Amenaza · ' + t.title,
+          'Personas · ' + t.people,
+          'Recursos · ' + t.resources,
+          'Procesos · ' + t.processes,
+          'Respuesta · ' + t.response,
+          'Acción prevista · ' + t.action,
+        ]
+          .join('\n')
+          .slice(0, 4000),
+      },
+    });
+  }
+  const threats =
+    '?' +
+    new URLSearchParams({
+      ...Object.fromEntries(params),
+      seccion: 'threat',
+      year: String(year),
+    });
+  if (draft)
+    return (
+      <EmergencyDrillDialog
+        open
+        drill={null}
+        proposal={draft.proposal}
+        sites={draft.sites}
+        plans={draft.site.plans}
+        brigades={draft.site.brigades}
+        onClose={() => edit(undefined)}
+        onSaved={() => {
+          notify('Simulacro programado en ' + draft.site.name + '.');
+          edit(undefined);
+        }}
+      />
+    );
+  return (
+    <section className="sst-area-results" data-expanded={full.expanded}>
+      <header>
+        <h2>Preparación por sede</h2>
+        <select
+          aria-label="Año de emergencias"
+          value={year}
+          onChange={(e) => {
+            const next = new URLSearchParams(params);
+            next.set('year', e.target.value);
+            setParams(next);
+            pick(0);
+            notify('');
+          }}
+        >
+          {years.map((y) => (
+            <option key={y}>{y}</option>
+          ))}
+        </select>
+        <Link to={threats}>Gestionar amenazas</Link>
+        {full.button}
+      </header>
+      {notice && <p role="status">{notice}</p>}
+      {q.isError ? (
+        <p role="alert">
+          No se pudo cargar la matriz.{' '}
+          <button onClick={() => q.refetch()}>Reintentar</button>
+        </p>
+      ) : !q.currentData ? (
+        <p role="status">Consultando sedes…</p>
+      ) : (
+        <>
+          <p>
+            Amenazas y simulacros de {year}. Los planes, brigadas y equipos
+            muestran su estado actual. Un simulacro ejecutado en la sede puede
+            cubrir solo algunas amenazas.
+          </p>
+          <input
+            type="search"
+            aria-label="Buscar sede o amenaza"
+            placeholder="Buscar sede o amenaza"
+            value={term}
+            onChange={(e) => search(e.target.value)}
+          />
+          <div className="area-metrics">
+            {cards.map(([name, test], i) => (
+              <button
+                key={name}
+                aria-pressed={filter === i}
+                onClick={() => pick(filter === i ? 0 : i)}
+              >
+                {name}
+                <strong>{rows.filter(test).length}</strong>
+              </button>
+            ))}
+          </div>
+          {!visible.length ? (
+            <p role="status">
+              {q.currentData.items.length
+                ? 'Sin coincidencias para estos filtros.'
+                : 'No hay sedes disponibles.'}
+            </p>
+          ) : (
+            <>
+              <div
+                className="area-scroll"
+                role="region"
+                aria-label="Matriz de emergencias"
+                tabIndex={0}
+              >
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        'Sede',
+                        'Amenazas',
+                        'Planes activos',
+                        'Brigadas activas',
+                        'Integrantes únicos',
+                        'Programados',
+                        'Ejecutados',
+                        'Equipos activos',
+                        'En mantenimiento',
+                      ].map((h) => (
+                        <th key={h} scope="col">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map((s) => (
+                      <tr key={s.id}>
+                        <th scope="row">{s.name}</th>
+                        <td data-alert={!s.threats.length}>
+                          <a href={'#sede-' + s.id}>
+                            {s.threats.length} amenazas
+                          </a>
+                        </td>
+                        <td data-alert={!s.plans.length}>{s.plans.length}</td>
+                        <td>{s.brigades.length}</td>
+                        <td data-alert={!s.members}>{s.members}</td>
+                        <td>{s.planned}</td>
+                        <td data-alert={!s.executed}>{s.executed}</td>
+                        <td data-alert={!s.active}>{s.active}</td>
+                        <td>{s.maintenance}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <small>
+                Los equipos se identifican por nombre o categoría del
+                inventario. El estado activo no acredita la vigencia de sus
+                inspecciones.
+              </small>
+              {visible.map((s) => (
+                <section
+                  key={s.id}
+                  id={'sede-' + s.id}
+                  style={{ overflowWrap: 'anywhere' }}
+                >
+                  <h3>{s.name}</h3>
+                  <p>
+                    Planes ·{' '}
+                    {s.plans
+                      .map((p) => p.title + ' v' + p.version)
+                      .join(', ') || 'Sin plan activo'}
+                  </p>
+                  <p>
+                    Brigadas ·{' '}
+                    {s.brigades.map((b) => b.name).join(', ') ||
+                      'Sin brigada activa'}
+                  </p>
+                  {!s.threats.length && (
+                    <Link to={threats}>
+                      Registrar amenaza desde el catálogo
+                    </Link>
+                  )}
+                  {s.threats.map((t) => (
+                    <details
+                      key={t.id}
+                      style={{
+                        padding: '12px 0',
+                        borderBottom: '1px solid #ccd6e3',
+                      }}
+                    >
+                      <summary style={{ cursor: 'pointer' }}>
+                        <strong>{t.title}</strong> ·{' '}
+                        {origins[t.origin] ?? 'Otra'} · P × C {t.score ?? '—'} ·{' '}
+                        {t.verified ? 'Verificada' : 'Por verificar'}
+                      </summary>
+                      <p>Personas · {t.people}</p>
+                      <p>Recursos · {t.resources}</p>
+                      <p>Procesos · {t.processes}</p>
+                      <p>Respuesta · {t.response}</p>
+                      <p>Acción · {t.action}</p>
+                      <p>
+                        {t.responsible} · {t.due}
+                      </p>
+                      {manage && s.editable && (
+                        <button
+                          type="button"
+                          className="button button--primary button--small"
+                          onClick={() => prepare(s, t)}
+                        >
+                          Programar simulacro
+                        </button>
+                      )}
+                    </details>
+                  ))}
+                </section>
+              ))}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

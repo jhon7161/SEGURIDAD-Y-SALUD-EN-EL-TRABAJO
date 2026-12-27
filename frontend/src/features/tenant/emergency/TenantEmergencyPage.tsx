@@ -1,3 +1,4 @@
+import { EmergencyReadiness } from './EmergencyReadiness';
 import { AnnualReviews } from '../sst/AnnualReviews';
 import { Subnav } from '../../../components/Subnav';
 import { ModuleTabs, ModuleTabsShell, useModuleTab } from '../../../components/ModuleTabs';
@@ -127,14 +128,15 @@ const EMPTY_EVIDENCE: EvidenceDialogState = {
 const tabs = [
   { id: 'plan', label: 'Plan de emergencias' },
   { id: 'threat', label: 'Amenazas' },
+  { id: 'readiness', label: 'Preparación por sede' },
 ] as const;
 
 export function TenantEmergencyPage() {
-  const [tab, change] = useModuleTab<'plan' | 'threat'>(tabs, 'plan');
+  const [tab, change] = useModuleTab<'plan' | 'threat' | 'readiness'>(tabs, 'plan');
   return (
     <ModuleTabsShell className="module-page">
       <ModuleTabs label="Emergencias" items={tabs} active={tab} onChange={change} />
-      {tab === 'threat' ? <AnnualReviews kind="threat" /> : <EmergencyPlanContent />}
+      {tab === 'readiness' ? <EmergencyReadiness /> : tab === 'threat' ? <AnnualReviews kind="threat" /> : <EmergencyPlanContent />}
     </ModuleTabsShell>
   );
 }
