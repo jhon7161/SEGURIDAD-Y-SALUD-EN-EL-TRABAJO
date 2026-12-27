@@ -186,6 +186,19 @@ try {
                 {
                   id: 'x',
                   name: 'Extintor',
+                  event: 'event1',
+                  improvements: [
+                    {
+                      id: 'action-demo',
+                      event: 'event1',
+                      title: 'Revisar extintor',
+                      start: '2025-02-01',
+                      due: '2025-03-01',
+                      overdue: true,
+                      status: 'planned',
+                      responsible: 'Brigada Sur',
+                    },
+                  ],
                   code: 'E1',
                   status: 'active',
                   last: '2025-02-01',
@@ -1091,7 +1104,12 @@ try {
           'inspeccion-demo',
         );
       }
-      await p.goto(base + '/scripts/guide-fixture.html?module=7&year=2027');
+      await p.goto(
+        base +
+          '/scripts/guide-fixture.html?module=7&year=2027&accionEquipo=action-demo',
+      );
+      await p.getByText(/Acción seleccionada desde Emergencias/).waitFor();
+      await btn('Ver todo el plan').click();
       await btn('Seguimiento').click();
       const edit = p.locator('.full-screen-view');
       await edit
@@ -1179,6 +1197,13 @@ try {
       await p.getByText('Inspecciones de equipos (2)').click();
       await p.getByText('Revisión vencida · 2025-08-01').waitFor();
       await p.getByText(/Sin inspección registrada/).waitFor();
+      await p.getByText(/Brigada Sur/).waitFor();
+      assert.match(
+        await p
+          .getByRole('link', { name: 'Ver seguimiento' })
+          .getAttribute('href'),
+        /accionEquipo=action-demo/,
+      );
       await overdue.click();
       await p.getByRole('button', { name: /Sin brigadistas/ }).click();
       assert.equal(await readiness.locator('tbody tr').count(), 1);

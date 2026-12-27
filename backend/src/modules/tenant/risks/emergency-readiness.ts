@@ -35,23 +35,37 @@ WITH latest AS (
  FROM sst.emergency_drills WHERE tenant_id=$1 AND deleted_at IS NULL AND drill_type='simulacro'
  AND extract(year FROM CASE WHEN status='executed' THEN (executed_at AT TIME ZONE 'America/Bogota')::date ELSE scheduled_date END)=$2
  GROUP BY site_id
+), improvements AS (
+ SELECT m.site_id,m.metadata->>'equipment_id' AS equipment,
+ jsonb_agg(jsonb_build_object('id',m.id,'title',m.title,'start',m.start_date,
+ 'due',m.due_date,'status',m.status,'responsible',m.metadata->>'responsible',
+ 'effectiveness',m.metadata->>'effectiveness','event',m.metadata->>'equipment_event_id',
+ 'overdue',coalesce(m.status NOT IN ('completed','verified') AND
+ m.due_date < (now() AT TIME ZONE 'America/Bogota')::date,false))
+ ORDER BY m.due_date,m.id) AS items
+ FROM sst.management_records m
+ WHERE m.tenant_id=$1 AND m.deleted_at IS NULL AND m.record_type='mejora'
+ AND m.status <> 'cancelled' AND m.metadata->>'source'='equipment_inspection'
+ AND (app.has_tenant_wide_access() OR app.is_site_accessible(m.site_id))
+ GROUP BY 1,2
 ), equipment AS (
- SELECT site_id,count(*) FILTER (WHERE status='active')::int AS active,
+ SELECT e.site_id,count(*) FILTER (WHERE status='active')::int AS active,
  count(*) FILTER (WHERE status='in_maintenance')::int AS maintenance,
  jsonb_agg(jsonb_build_object('id',e.id,'name',e.name,'code',e.code,'status',e.status,
- 'last',i.event_date,'next',i.next_date,'result',i.result,'overdue',coalesce(i.next_date<today,false))
+ 'event',i.id,'improvements',coalesce(a.items,'[]'::jsonb),'last',i.event_date,'next',i.next_date,'result',i.result,'overdue',coalesce(i.next_date<today,false))
  ORDER BY i.next_date,e.name,e.id) AS inspections
  FROM sst.equipment e
  CROSS JOIN (SELECT (now() AT TIME ZONE 'America/Bogota')::date AS today) clock
  LEFT JOIN LATERAL (
-   SELECT event_date,next_date,result FROM sst.equipment_events ev
+   SELECT ev.id,event_date,next_date,result FROM sst.equipment_events ev
    WHERE ev.tenant_id=e.tenant_id AND ev.equipment_id=e.id AND ev.deleted_at IS NULL
    AND ev.kind='inspection' AND ev.event_date<=today
    ORDER BY event_date DESC,created_at DESC,id DESC LIMIT 1
  ) i ON true
+ LEFT JOIN improvements a ON a.equipment=e.id::text AND a.site_id=e.site_id
  WHERE e.tenant_id=$1 AND e.deleted_at IS NULL AND e.status IN ('active','in_maintenance')
  AND concat_ws(' ',name,category) ~* '(extintor|botiqu|camilla|gabinete|hidrante|derrame|detector|desfibrilador|\\mdea\\M|emergencia|rescate)'
- GROUP BY site_id
+ GROUP BY e.site_id
 )
 SELECT s.id,s.name,EXISTS(SELECT 1 FROM sst.cycles WHERE tenant_id=$1 AND year=$2 AND status='active') AS editable,coalesce(t.items,'[]'::jsonb) AS threats,coalesce(p.items,'[]'::jsonb) AS plans,
  coalesce(b.items,'[]'::jsonb) AS brigades,coalesce(b.members,0) AS members,

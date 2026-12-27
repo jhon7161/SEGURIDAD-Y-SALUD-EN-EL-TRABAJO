@@ -1,6 +1,6 @@
 import { confirmAction } from '../../../lib/confirm';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
 import { FullScreenView } from '../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../lib/api';
@@ -412,8 +412,11 @@ export function SstImprovementPlan({
     );
   }, [auditsData?.items, improvementsData?.items]);
 
+  const [params, setParams] = useSearchParams();
+  const focused = params.get('accionEquipo');
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
+    if (focused) return actions.filter(action => action.recordId === focused);
     return actions.filter((action) => {
       if (
         standardFilter !== 'all' &&
@@ -441,7 +444,7 @@ export function SstImprovementPlan({
         .toLowerCase()
         .includes(term);
     });
-  }, [actions, search, standardFilter, statusFilter]);
+  }, [actions, search, standardFilter, statusFilter, focused]);
 
   const summary = useMemo(() => {
     const open = filtered.filter((action) => action.statusKey === 'open').length;
@@ -484,6 +487,7 @@ export function SstImprovementPlan({
   const original = improvementsData?.items.find(item => item.id === editingId);
   const linkedControl = metaText(original?.metadata, 'risk_control_id');
 
+  const equipmentAction = metaText(original?.metadata, 'source') === 'equipment_inspection';
   async function saveAction() {
     setError(null);
     setNotice(null);
@@ -491,11 +495,11 @@ export function SstImprovementPlan({
       setError('La acción ya no está disponible. Actualiza el plan.');
       return;
     }
-    if (linkedControl && draft.status === 'verified' && draft.effectiveness !== 'Eficaz') {
+    if ((linkedControl || equipmentAction) && draft.status === 'verified' && draft.effectiveness !== 'Eficaz') {
       setError('Para verificar el cierre, confirma la eficacia. Si el control falló, continúa el seguimiento.');
       return;
     }
-    if (linkedControl && draft.effectiveness !== 'Pendiente' && !draft.followUp.trim()) {
+    if ((linkedControl || equipmentAction) && draft.effectiveness !== 'Pendiente' && !draft.followUp.trim()) {
       setError('Describe cómo comprobaste la eficacia y qué resultado obtuviste.');
       return;
     }
@@ -517,6 +521,7 @@ export function SstImprovementPlan({
       const status = draft.status;
       const body = {
         record_type: 'mejora' as const,
+        ...(equipmentAction && original ? { site_id: original.site_id } : {}),
         standard_codes: draft.standards,
         title: draft.title.trim(),
         description: draft.description.trim() || null,
@@ -764,6 +769,16 @@ export function SstImprovementPlan({
           y verifica la eficacia del cierre.
         </Alert>
 
+        {focused && (
+          <Alert tone="info">
+            {loadingImprovements ? 'Consultando acción…' : filtered.length ? 'Acción seleccionada desde Emergencias.' : 'Acción no disponible para esta empresa o usuario.'}
+            <button type="button" className="button button--secondary" onClick={() => {
+              const next = new URLSearchParams(params);
+              next.delete('accionEquipo');
+              setParams(next, { replace: true });
+            }}>Ver todo el plan</button>
+          </Alert>
+        )}
         {notice && (
           <Alert tone="success" onClose={() => setNotice(null)}>
             {notice}
@@ -1097,6 +1112,11 @@ export function SstImprovementPlan({
         onClose={() => setModalOpen(false)}
       >
         {error && <Alert tone="error" onClose={() => setError(null)}>{error}</Alert>}
+        {equipmentAction && (
+          <Alert tone="info">
+            {metaText(original?.metadata, 'equipment_name')} · {metaText(original?.metadata, 'findings') || original?.description}
+          </Alert>
+        )}
         {linkedControl && (
           <Alert tone="info">
             {metaText(original?.metadata, 'control_description')} · NR al inspeccionar {String(original?.metadata?.annual_nr ?? 'sin valorar')}.

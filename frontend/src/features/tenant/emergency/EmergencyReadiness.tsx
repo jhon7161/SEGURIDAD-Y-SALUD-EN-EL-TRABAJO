@@ -43,6 +43,18 @@ type Site = {
     name: string;
     code: string | null;
     status: string;
+    event?: string;
+    improvements?: {
+      id: string;
+      event: string;
+      title: string;
+      start: string | null;
+      due: string | null;
+      responsible: string | null;
+      overdue: boolean;
+      effectiveness: string | null;
+      status: 'planned' | 'in_progress' | 'completed' | 'verified';
+    }[];
     last: string | null;
     next: string | null;
     result: 'ok' | 'critical' | 'with_findings' | 'not_applicable' | null;
@@ -67,6 +79,7 @@ const api = tenantApi.injectEndpoints({
       providesTags: [
         'EmergencyPlan',
         'SstEquipment',
+        'SstManagement',
         'RiskMatrix',
         'TenantSites',
       ],
@@ -87,6 +100,10 @@ const cards: [string, (s: Site) => boolean][] = [
       !!s.inspections?.some(
         (e) => e.result === 'critical' || e.result === 'with_findings',
       ),
+  ],
+  [
+    'Acciones vencidas',
+    (s) => !!s.inspections?.some((e) => e.improvements?.some((a) => a.overdue)),
   ],
   ['Sin equipos activos', (s) => !s.active],
 ];
@@ -344,6 +361,55 @@ export function EmergencyReadiness() {
                             ) : (
                               'Sin inspección registrada'
                             )}
+                            {e.improvements?.map((a) => (
+                              <p key={a.id}>
+                                <strong>{a.title}</strong> ·{' '}
+                                {a.event === e.event
+                                  ? 'Última inspección'
+                                  : 'Inspección anterior'}{' '}
+                                · {a.start}
+                                <br />
+                                {a.responsible ||
+                                  'Sin responsable registrado'}{' '}
+                                · {a.overdue ? 'Plazo vencido' : 'Plazo'} ·{' '}
+                                {a.due || 'Sin fecha'}
+                                <br />
+                                {
+                                  {
+                                    planned: 'Abierta',
+                                    in_progress: 'En ejecución',
+                                    completed: 'Cerrada',
+                                    verified: 'Verificada',
+                                  }[a.status]
+                                }{' '}
+                                · Eficacia · {a.effectiveness || 'Pendiente'}{' '}
+                                <Link
+                                  to={
+                                    '/app/sst?' +
+                                    new URLSearchParams({
+                                      seccion: 'estandares',
+                                      estandar: '7.1.1',
+                                      tab: 'registro',
+                                      year:
+                                        a.start?.slice(0, 4) || String(year),
+                                      accionEquipo: a.id,
+                                    })
+                                  }
+                                >
+                                  Ver seguimiento
+                                </Link>
+                              </p>
+                            ))}
+                            {(e.result === 'critical' ||
+                              e.result === 'with_findings') &&
+                              !e.improvements?.some(
+                                (a) => a.event === e.event,
+                              ) && (
+                                <p>
+                                  Sin acción vinculada visible para la última
+                                  inspección.
+                                </p>
+                              )}
                           </li>
                         ))}
                       </ul>
