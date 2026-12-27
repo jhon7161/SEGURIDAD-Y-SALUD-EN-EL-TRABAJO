@@ -47,9 +47,8 @@ describe('Perfil de exposición', () => {
   });
   it('revisa la decisión si cambia el estado de un control', () => {
     const a = { ...row, controls: [{ status: 'pendiente' }] };
-    expect(versionOf(a)).not.toBe(
-      versionOf({ ...a, controls: [{ status: 'verificado' }] }),
-    );
+    const verified = { ...a, controls: [{ status: 'verificado' }] };
+    expect(versionOf(a)).not.toBe(versionOf(verified));
     expect(versionOf(a)).toBe(versionOf({ ...a }));
   });
 });
