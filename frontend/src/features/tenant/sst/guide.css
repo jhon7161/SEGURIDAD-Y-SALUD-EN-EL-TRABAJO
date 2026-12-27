@@ -74,3 +74,19 @@ dialog.risk-guide {
   opacity: 0.6;
   cursor: default;
 }
+.risk-guide .guide-import {
+  border-inline-start: 4px solid #0d9488;
+  background: color-mix(in srgb, #14b8a6 9%, Canvas);
+  border-radius: 8px;
+  padding: 12px;
+  margin-block: 12px;
+}
+.risk-guide .guide-import p {
+  margin: 5px 0;
+  font-size: 14px;
+}
+.risk-guide fieldset small {
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}

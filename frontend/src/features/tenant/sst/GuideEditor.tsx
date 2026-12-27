@@ -1,3 +1,4 @@
+import { draftFor } from './guideDraft';
 import { useEffect, useRef, useState } from 'react';
 import {
   guides,
@@ -140,9 +141,7 @@ export function GuideEditor({
           <details>
             <summary>Controles de la ficha y vínculos GTC 45</summary>
             <p style={{ whiteSpace: 'pre-wrap' }}>
-              {item.steps ||
-                (Array.isArray(item.controls) && item.controls.join(' · ')) ||
-                'Consulta los controles en el tablero.'}
+              {draftFor(item).source || 'Consulta los controles en el tablero.'}
             </p>
             {board.links
               .filter((l) => l.item_id === item.id)
@@ -229,6 +228,10 @@ function Fields({
     '/app/sst' + route + '&year=' + year + '&guia=' + item.id;
   const lines = d.inspection.map((x) => x.trim()).filter(Boolean);
   const kinds = Object.keys(labels) as Kind[];
+  const draft = draftFor(item);
+  const factor = options.measurement.find((o) => o.id === draft.factor);
+  const fillTopic = !d.training.trim();
+  const fillChecks = !lines.length && draft.inspection.length > 0;
   const invalid =
     lines.length > 20 ||
     lines.some((x) => x.length < 3 || x.length > 240) ||
@@ -249,6 +252,48 @@ function Fields({
           />{' '}
           Proponer en los módulos del año
         </label>
+        <div className="guide-import">
+          <strong>Propuestas de la ficha</strong>
+          <p>
+            Revisa la capacitación y los puntos de inspección antes de guardar.
+            Se conservan los campos que ya tienen texto.
+          </p>
+          {(fillTopic || fillChecks) && (
+            <button
+              type="button"
+              onClick={() =>
+                update({
+                  ...(fillTopic ? { training: draft.training } : {}),
+                  ...(fillChecks ? { inspection: draft.inspection } : {}),
+                })
+              }
+            >
+              Completar campos vacíos
+            </button>
+          )}
+          {draft.omitted > 0 && (
+            <p role="alert">
+              Controles que requieren resumen manual por extensión o cantidad ·{' '}
+              {draft.omitted}
+            </p>
+          )}
+          {!draft.inspection.length && (
+            <p>
+              Sin controles utilizables para la lista. Registra los puntos de
+              inspección manualmente.
+            </p>
+          )}
+          {factor && !d.measurement.includes(factor.id) && (
+            <button
+              type="button"
+              onClick={() =>
+                update({ measurement: [...d.measurement, factor.id] })
+              }
+            >
+              Agregar medición · {factor.name}
+            </button>
+          )}
+        </div>
         <section>
           {kinds.map((k) => (
             <div key={k}>
@@ -270,6 +315,10 @@ function Fields({
                     ))}
                 </select>
               </label>
+              {k === 'epp' && draft.ppe && <small>{draft.ppe}</small>}
+              {k === 'medical' && (
+                <small>Selección sujeta a revisión de medicina laboral.</small>
+              )}
               {d[k].map((id) => (
                 <button
                   key={id}
@@ -327,24 +376,32 @@ function Fields({
       </fieldset>
       {item.year === year && item.data?.enabled && (
         <nav>
-          {kinds.map(
-            (k) =>
-              item.data![k].length > 0 && (
-                <a
-                  key={k}
-                  target="_blank"
-                  rel="noreferrer"
-                  href={url(
-                    routes[k] +
-                      (k === 'programs'
-                        ? '&program=' + item.data!.programs[0]
-                        : ''),
-                  )}
-                >
-                  {labels[k]} ↗
-                </a>
-              ),
-          )}
+          {item.data.programs.map((id) => (
+            <a
+              key={id}
+              target="_blank"
+              rel="noreferrer"
+              href={url(routes.programs + '&program=' + encodeURIComponent(id))}
+            >
+              Vigilancia ·{' '}
+              {options.programs.find((o) => o.id === id)?.name ?? id} ↗
+            </a>
+          ))}
+          {kinds
+            .filter((k) => k !== 'programs')
+            .map(
+              (k) =>
+                item.data![k].length > 0 && (
+                  <a
+                    key={k}
+                    target="_blank"
+                    rel="noreferrer"
+                    href={url(routes[k])}
+                  >
+                    {labels[k]} ↗
+                  </a>
+                ),
+            )}
           {item.data.training && (
             <a
               target="_blank"
