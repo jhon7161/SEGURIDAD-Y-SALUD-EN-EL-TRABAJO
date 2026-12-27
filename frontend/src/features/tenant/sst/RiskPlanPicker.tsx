@@ -1,3 +1,4 @@
+import { AtelPlan } from './AtelPrevention';
 import { InspectionPlan } from './InspectionPlan';
 import { areaResultsApi } from './areaResultsApi';
 import { useAppSelector } from '../../../app/hooks';
@@ -22,6 +23,14 @@ export function RiskPlanPicker(props: Props) {
   const [params, setParams] = useSearchParams();
   const area = params.get('areaControl');
   const control = params.get('control');
+  const eventId = params.get('eventoAtel');
+  if (eventId) {
+    return <AtelPlan {...props} eventId={eventId} key={eventId + props.year + props.training} clear={() => {
+      const next = new URLSearchParams(params);
+      next.delete('eventoAtel');
+      setParams(next);
+    }} />;
+  }
   const action = params.get('accionInspeccion');
   if (!props.training && action) {
     return <InspectionPlan {...props} action={action} clear={() => {

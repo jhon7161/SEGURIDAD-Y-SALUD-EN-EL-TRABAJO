@@ -70,6 +70,7 @@ try {
   let checkingSve = false;
   const enrollment = [];
   let updated;
+  let atelTest = false;
   let lostResponse = false;
   const reads = [];
   let drill, follow, task;
@@ -595,8 +596,28 @@ try {
       };
       return {
         items: [
-          event,
-          event,
+          ...(atelTest
+            ? [
+                {
+                  ...event,
+                  title: 'Evento demo',
+                  status: 'in_progress',
+                  due_date: '2027-04-15',
+                  metadata: {
+                    ...event.metadata,
+                    causes: 'Fuente sin aislamiento',
+                    diagnosis: 'Dato reservado',
+                    event_links: [
+                      {
+                        key: 'risk:link',
+                        label: 'Ruido',
+                        association: 'Confirmada',
+                      },
+                    ],
+                  },
+                },
+              ]
+            : [event, event]),
           { ...event, id: 'cancel', status: 'cancelled' },
           { ...event, id: 'old', start_date: '2026-09-01' },
           {
@@ -1389,6 +1410,57 @@ try {
       await p.getByLabel('Vigencia del seguimiento').selectOption('2026');
       await p.getByText('Comités · 2026').waitFor();
       assert.equal(await btn('Vincular al plan').count(), 0);
+      atelTest = true;
+      await p.goto(
+        base + '/scripts/guide-fixture.html?module=11&eventoAtel=case',
+      );
+      await p.getByText(/Fuente sin aislamiento/).waitFor();
+      await p
+        .getByText(/Control vinculado/)
+        .first()
+        .waitFor();
+      await p
+        .getByText(/Confirmada/)
+        .first()
+        .waitFor();
+      const urlOf = async (name) =>
+        new URL(
+          await p.getByRole('link', { name, exact: true }).getAttribute('href'),
+          base,
+        );
+      assert.equal(
+        (await urlOf('Revisar valoración GTC 45')).searchParams.get(
+          'revisionRiesgo',
+        ),
+        'link',
+      );
+      const work = await urlOf('Programar acción preventiva');
+      const training = await urlOf('Preparar capacitación');
+      for (const [target, field, add] of [
+        [work, 'Actividad preventiva', 'Agregar acción al borrador'],
+        [training, 'Tema preventivo', 'Agregar tema al borrador'],
+      ]) {
+        target.searchParams.set('module', '5');
+        await p.goto(base + '/scripts/guide-fixture.html' + target.search);
+        const region = p.getByRole('region', {
+          name: 'Prevención desde investigación',
+        });
+        assert.equal(
+          await region.getByLabel(field).inputValue(),
+          'Acción de prueba',
+        );
+        assert(!(await region.innerText()).includes('Dato reservado'));
+        await region.getByLabel(field).fill('Aislamiento acústico');
+        await btn(add).click();
+        await region.getByText(/Ya incluida · Aislamiento acústico/).waitFor();
+        assert.equal(await btn(add).count(), 0);
+        assert.equal(
+          (await urlOf('Ver investigación AT/EL')).searchParams.get(
+            'eventoAtel',
+          ),
+          'case',
+        );
+      }
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

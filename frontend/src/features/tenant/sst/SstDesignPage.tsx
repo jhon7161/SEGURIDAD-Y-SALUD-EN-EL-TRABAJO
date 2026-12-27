@@ -1435,6 +1435,13 @@ export function SstDesignPage() {
                   <div className="eco-edit-item__head">
                     <div>
                       <strong>Actividad {index + 1}</strong>
+                      {item.id.startsWith('plan-atel-') && (
+                        <div>
+                          <Link to={'/app/sst/eventos?eventoAtel=' + encodeURIComponent(item.id.slice('plan-atel-'.length))}>
+                            Ver investigación AT/EL
+                          </Link>
+                        </div>
+                      )}
                       {item.id.startsWith('plan-inspection-') && (
                         <div>
                           <Link to={'/app/sst?' + new URLSearchParams({
@@ -1739,6 +1746,13 @@ export function SstDesignPage() {
                   <div className="eco-edit-item__head">
                     <div>
                       <strong>Tema {index + 1}</strong>
+                      {item.id.startsWith('training-atel-') && (
+                        <div>
+                          <Link to={'/app/sst/eventos?eventoAtel=' + encodeURIComponent(item.id.slice('training-atel-'.length))}>
+                            Ver investigación AT/EL
+                          </Link>
+                        </div>
+                      )}
                       {item.standards.length > 0 && (
                         <span className="table-secondary">
                           {' '}

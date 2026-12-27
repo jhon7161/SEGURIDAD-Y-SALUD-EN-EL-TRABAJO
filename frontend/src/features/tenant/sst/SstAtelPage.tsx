@@ -1,3 +1,4 @@
+import { AtelPrevention } from './AtelPrevention';
 import { CausePicker } from './CausePicker';
 import { linksOf, type CauseLink } from './eventIndex';
 import { useMemo, useState, type FormEvent } from 'react';
@@ -240,6 +241,7 @@ export function SstAtelPage() {
     (canReviewRequests || permissions.includes('sst.manage'));
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const focusedEvent = searchParams.get('eventoAtel');
   const yearParam = searchParams.get('year');
   const yearFilter =
     yearParam && /^\d{4}$/.test(yearParam) ? yearParam : '';
@@ -365,6 +367,7 @@ export function SstAtelPage() {
   const filteredRecords = useMemo(() => {
     const term = search.trim().toLowerCase();
     return records.filter((record) => {
+      if (focusedEvent && record.id !== focusedEvent) return false;
       if (statusFilter && record.status !== statusFilter) return false;
       if (
         severityFilter &&
@@ -391,7 +394,7 @@ export function SstAtelPage() {
       }
       return true;
     });
-  }, [records, search, statusFilter, severityFilter, yearFilter]);
+  }, [records, search, statusFilter, severityFilter, yearFilter, focusedEvent]);
 
   function openCreate() {
     setEditing(null);
@@ -745,6 +748,11 @@ export function SstAtelPage() {
               3.2.1, 3.2.2 y 3.2.3.
             </p>
           </div>
+          {focusedEvent && <button className="button button--ghost" type="button" onClick={() => {
+            const next = new URLSearchParams(searchParams);
+            next.delete('eventoAtel');
+            setSearchParams(next);
+          }}>Ver todos los eventos</button>}
           <span className="count-pill">{filteredRecords.length} eventos</span>
         </div>
 
@@ -890,6 +898,7 @@ export function SstAtelPage() {
                     <tr key={record.id}>
                       <td>
                         <div className="table-primary">{record.title}</div>
+                        <AtelPrevention record={record} manage={canManage && permissions.includes('sst.manage')} focused={!!focusedEvent} />
                         <div className="table-secondary">
                           {EVENT_TYPE_LABELS[
                             metaText(metadata, 'event_type')
