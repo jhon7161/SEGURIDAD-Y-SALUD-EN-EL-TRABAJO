@@ -178,40 +178,25 @@ export async function listRiskMatrix(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
-      const canManage = await client.query<{ allowed: boolean }>(
-        "SELECT app.has_permission('sst.manage') AS allowed",
-      );
-      if (canManage.rows[0]?.allowed) {
-        await syncStandard412(client, actor.tenantId, actor.userId);
+      // Conservar la conciliación de participantes al abrir la matriz completa.
+      // Los filtros solo leen datos. Las mutaciones sincronizan 4.1.2 al guardar.
+      const catalog = await client.query<{
+        manage: boolean;
+        levels: {level:string; min_score:number; max_score:number;color:string;interpretation:string|null;requires_action:boolean}[];
+        hazards: {id:string;code:string;name:string;factor:string;description:string|null}[];
+      }>(`SELECT app.has_permission('sst.manage') AS manage,
+        COALESCE((SELECT json_agg(l ORDER BY min_score) FROM (
+          SELECT level::text, min_score, max_score, color, interpretation, requires_action
+          FROM sst.risk_matrix_levels WHERE tenant_id=$1
+        ) l),'[]') AS levels,
+        COALESCE((SELECT json_agg(h ORDER BY h.factor,h.code) FROM (
+          SELECT id,code,name,factor,description FROM sst.hazard_catalog
+          WHERE is_active AND (owner_tenant_id IS NULL OR owner_tenant_id=$1)
+        ) h),'[]') AS hazards`,[actor.tenantId]);
+      const {levels,hazards,manage}=catalog.rows[0]!;
+      if (manage && !Object.values(filters).some(Boolean)) {
+        await syncStandard412(client,actor.tenantId,actor.userId);
       }
-
-      const levels = await client.query<{
-        level: string;
-        min_score: number;
-        max_score: number;
-        color: string;
-        interpretation: string | null;
-        requires_action: boolean;
-      }>(
-        `SELECT level::text, min_score, max_score, color, interpretation, requires_action
-           FROM sst.risk_matrix_levels
-          WHERE tenant_id = $1
-          ORDER BY min_score`,
-        [actor.tenantId],
-      );
-
-      const hazards = await client.query<{
-        id: string;
-        code: string;
-        name: string;
-        factor: string;
-        description: string | null;
-      }>(
-        `SELECT id, code, name, factor::text, description
-           FROM sst.hazard_catalog
-          WHERE is_active AND (owner_tenant_id IS NULL OR owner_tenant_id=app.current_tenant_id())
-          ORDER BY factor, code`,
-      );
 
       const params: unknown[] = [actor.tenantId];
       const where = ['r.tenant_id = $1', 'r.deleted_at IS NULL'];
@@ -245,36 +230,18 @@ export async function listRiskMatrix(
         params,
       );
 
-      const summaryByLevel = (levels.rows.length > 0 ? levels.rows : []).map(
-        (level) => ({
-          level: level.level,
-          color: level.color,
-          count: assessments.rows.filter(
-            (assessment) => assessment.risk_level === level.level,
-          ).length,
-        }),
-      );
-      const summaryByFactor = Object.values(
-        assessments.rows.reduce<
-          Record<string, { factor: string; count: number }>
-        >((accumulator, assessment) => {
-          accumulator[assessment.factor] ??= {
-            factor: assessment.factor,
-            count: 0,
-          };
-          accumulator[assessment.factor]!.count += 1;
-          return accumulator;
-        }, {}),
-      );
-
+      const byLevel = new Map<string,number>();
+      const byFactor = new Map<string,number>();
+      for (const row of assessments.rows) {
+        byLevel.set(row.risk_level,(byLevel.get(row.risk_level) ?? 0)+1);
+        byFactor.set(row.factor,(byFactor.get(row.factor) ?? 0)+1);
+      }
       return {
-        levels: levels.rows,
-        hazards: hazards.rows,
-        assessments: assessments.rows,
+        levels, hazards, assessments: assessments.rows,
         summary: {
           total: assessments.rows.length,
-          by_level: summaryByLevel,
-          by_factor: summaryByFactor,
+          by_level: levels.map(({level,color})=>({level,color,count:byLevel.get(level) ?? 0})),
+          by_factor: Array.from(byFactor,([factor,count])=>({factor,count})),
         },
       };
     });

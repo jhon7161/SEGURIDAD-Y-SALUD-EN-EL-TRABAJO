@@ -1,3 +1,4 @@
+import { areaResults } from '../../modules/tenant/risks/area-results.js';
 import {
   guideParams,
   guideInput,
@@ -30,6 +31,11 @@ import {
 import { tenantContext, tenantDbGuard } from './guards.js';
 
 const riskRoutes: FastifyPluginAsync = async (app) => {
+  app.get('/sst/risk-area-results/:year', tenantDbGuard('sst.read'), async (request, reply) => {
+    const { year } = guideParams.parse(request.params);
+    const data = await areaResults(app.db, tenantContext(request), year);
+    return reply.header('Cache-Control', 'no-store').send(data);
+  });
   const guidePath = '/sst/prevention-guides/:year';
   app.get(guidePath, tenantDbGuard('sst.read'), async (request, reply) =>
     reply

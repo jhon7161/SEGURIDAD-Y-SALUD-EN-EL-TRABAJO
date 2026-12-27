@@ -65,6 +65,7 @@ try {
   const proof = 'demo/standards/36c052f8-90b0-43ad-838c-79550775fc21.pdf';
   let download;
   let uploaded = false;
+  const reads = [];
   let uploads = 0;
   let attempts = 0;
   await p.route(base + '/mock-upload', (r) => {
@@ -117,6 +118,43 @@ try {
     if (req.method() !== 'GET') {
       errors.push(req.method() + ' ' + path);
       return r.abort();
+    }
+    reads.push(path);
+    if (path.includes('risk-area-results/')) {
+      const empty = {
+        area_id: 'b',
+        area: 'Archivo',
+        site: 'Centro',
+        assessments: 0,
+        evaluated: 0,
+        residual: 0,
+        reduced: 0,
+        increased: 0,
+        unchanged: 0,
+        controls: 0,
+        verified: 0,
+        overdue: 0,
+        waiting: 0,
+      };
+      return r.fulfill({
+        json: {
+          year: 2027,
+          items: [
+            empty,
+            {
+              ...empty,
+              area_id: 'a',
+              area: 'Cirugía',
+              assessments: 2,
+              evaluated: 1,
+              residual: 1,
+              increased: 1,
+              overdue: 1,
+              controls: 2,
+            },
+          ],
+        },
+      });
     }
     return r.fulfill({
       json: path.includes('prevention-guides')
@@ -507,6 +545,34 @@ try {
       await popup.close();
       assert.equal(assigned.expected_status, 'implementado');
       assert.equal(assigned.status, 'verificado');
+      reads.length = 0;
+      await p.goto(
+        base +
+          '/scripts/guide-fixture.html?module=6&seccion=seguimiento&year=2027&vista=areas',
+      );
+      const results = p.locator('.sst-area-results');
+      await results.getByText('50 %').waitFor();
+      assert.equal(
+        reads.filter((x) => x.includes('risk-area-results/2027')).length,
+        1,
+      );
+      assert(
+        !reads.some(
+          (x) => x.includes('risk-matrix') || x.includes('risk-controls'),
+        ),
+      );
+      assert.equal(await results.locator('tbody tr').count(), 2);
+      await results.getByRole('button', { name: /Vencidos/ }).click();
+      assert.equal(await results.locator('tbody tr').count(), 1);
+      assert.match(
+        await results.getByText('Cirugía').getAttribute('href'),
+        /gtc45&area=a&anteriores=1&year=2027/,
+      );
+      assert(
+        await results.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      );
+      await results.getByRole('searchbox').fill('archivo');
+      await results.getByText(/Sin coincidencias/).waitFor();
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

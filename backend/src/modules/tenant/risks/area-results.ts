@@ -1,0 +1,69 @@
+import type { Pool } from 'pg';
+import { setTenantContext, withTransaction } from '../../../lib/db.js';
+import { mapPostgresError } from '../../../lib/pg-errors.js';
+import type { RiskActor } from './service.js';
+
+// Una fila por valoración antes de agrupar. Las revisiones no multiplican controles.
+export const areaResultsSql = `
+WITH areas AS (
+ SELECT a.id,a.name,s.name AS site,a.site_id
+ FROM core.areas a JOIN core.sites s ON s.id=a.site_id AND s.tenant_id=a.tenant_id
+ WHERE a.tenant_id=$1 AND a.deleted_at IS NULL AND s.deleted_at IS NULL
+ AND (app.has_tenant_wide_access() OR app.is_site_accessible(a.site_id))
+), annual AS (
+ SELECT assessment_id,max(revision) AS revision,
+   max((data->>'nr')::numeric) FILTER (WHERE revision=1) AS initial_nr,
+   (array_agg((data->>'nr')::numeric ORDER BY revision DESC))[1] AS latest_nr
+ FROM sst.gtc_evaluations
+ WHERE tenant_id=$1 AND year=$2
+ GROUP BY assessment_id
+), scope AS (
+ SELECT r.id,r.area_id,g.revision,g.initial_nr,g.latest_nr
+ FROM sst.risk_assessments r
+ LEFT JOIN annual g ON g.assessment_id=r.id
+ WHERE r.tenant_id=$1 AND r.deleted_at IS NULL
+ AND (app.has_tenant_wide_access() OR app.is_site_accessible(r.site_id))
+ AND (r.area_id IS NULL OR EXISTS (SELECT 1 FROM areas visible WHERE visible.id=r.area_id))
+ AND (g.revision IS NOT NULL OR (r.evaluation_date < make_date($2+1,1,1)
+   AND (r.status <> 'cerrado' OR r.evaluation_date >= make_date($2,1,1))))
+), controls AS (
+ SELECT c.risk_assessment_id,count(*) AS total,
+   count(*) FILTER (WHERE c.verified_at IS NOT NULL AND c.status IN ('verificado','cerrado')) AS verified,
+   count(*) FILTER (WHERE c.status NOT IN ('verificado','cerrado') AND
+    c.due_date < (now() AT TIME ZONE 'America/Bogota')::date) AS overdue,
+   count(*) FILTER (WHERE c.status='implementado') AS waiting
+ FROM sst.risk_controls c JOIN scope r ON r.id=c.risk_assessment_id
+ WHERE c.tenant_id=$1 GROUP BY c.risk_assessment_id
+)
+SELECT a.id AS area_id,coalesce(a.name,'Sin área activa') AS area,a.site,
+ count(r.id)::int AS assessments, count(r.revision)::int AS evaluated,
+ count(*) FILTER (WHERE r.revision>1)::int AS residual,
+ count(*) FILTER (WHERE r.revision>1 AND r.latest_nr<r.initial_nr)::int AS reduced,
+ count(*) FILTER (WHERE r.revision>1 AND r.latest_nr>r.initial_nr)::int AS increased,
+ count(*) FILTER (WHERE r.revision>1 AND r.latest_nr=r.initial_nr)::int AS unchanged,
+ coalesce(sum(c.total),0)::int AS controls,coalesce(sum(c.verified),0)::int AS verified,
+ coalesce(sum(c.overdue),0)::int AS overdue,coalesce(sum(c.waiting),0)::int AS waiting
+ FROM areas a FULL JOIN scope r ON r.area_id=a.id
+ LEFT JOIN controls c ON c.risk_assessment_id=r.id
+ GROUP BY a.id,a.name,a.site
+ ORDER BY overdue DESC,increased DESC,a.site,a.name,a.id`;
+
+export async function areaResults(pool: Pool, actor: RiskActor, year: number) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+      const { rows } = await client.query(areaResultsSql, [
+        actor.tenantId,
+        year,
+      ]);
+      return { year, items: rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}

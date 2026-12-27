@@ -18,6 +18,7 @@ import {
   type ModuleTabItem,
 } from '../../components/ModuleTabs';
 import { TenantHygienePage } from './TenantHygienePage';
+import { AreaResults } from './sst/AreaResults';
 import { TenantRisksPage } from './TenantRisksPage';
 import { TenantSstMatricesPage } from './TenantSstMatricesPage';
 import { TenantSstMatrixEditorPage } from './TenantSstMatrixEditorPage';
@@ -86,6 +87,7 @@ export function RiesgosPage() {
   ) {
     setDraft(selection);
     const next = new URLSearchParams(searchParams);
+    if (next.get('vista') === 'areas') next.delete('vista');
     next.delete('matriz');
     next.delete('ficha');
     if (selection && 'area_link' in selection) {
@@ -175,7 +177,7 @@ export function RiesgosPage() {
           <AnnualReviews kind="residual" />
         </details>
       )}
-      {['gtc45', 'intervencion', 'seguimiento'].includes(tab) && (
+      {tab === 'seguimiento' && searchParams.get('vista') === 'areas' ? <AreaResults /> : ['gtc45', 'intervencion', 'seguimiento'].includes(tab) && (
         <TenantRisksPage
           section={tab}
           initialDraft={draft}

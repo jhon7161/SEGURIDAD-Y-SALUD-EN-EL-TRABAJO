@@ -29,7 +29,7 @@ import {
   readYear,
   currentYear,
 } from './sst/prevention';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
@@ -179,15 +179,20 @@ export function TenantRisksPage({
     filters.areaId,
     filters.positionId,
   ].filter(Boolean).length;
+  const [term, setTerm] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTerm(filters.search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [filters.search]);
   const queryArgs = useMemo(
     () => ({
-      search: filters.search.trim() || undefined,
+      search: term || undefined,
       factor: (filters.factor || undefined) as GtcRiskFactor | undefined,
       level: (filters.level || undefined) as GtcRiskLevel | undefined,
       area_id: filters.areaId || undefined,
       position_id: filters.positionId || undefined,
     }),
-    [filters],
+    [term, filters.factor, filters.level, filters.areaId, filters.positionId],
   );
   const { data, isLoading, isError } = useGetRiskMatrixQuery(queryArgs);
   const { data: sitesData } = useGetTenantSitesQuery();
@@ -279,7 +284,7 @@ export function TenantRisksPage({
   const events = useEventIndex(/^[0-9]{4}$/.test(period) ? period : '');
   const controlList = useGetAllRiskControlsQuery();
   const [view, choose] = useState('Completa');
-  const [inherit, carry] = useState(false);
+  const [inherit, carry] = useState(() => new URLSearchParams(window.location.search).get('anteriores') === '1');
   const year = /^\d{4}$/.test(period) ? Number(period) : currentYear;
   const catalogYear = !editingId && form.catalog_link && /^\d{4}$/.test(period) ? year : null;
   const mode =
@@ -849,6 +854,9 @@ export function TenantRisksPage({
           <strong>
             {mode} · {assessments.length} registros
           </strong>
+        )}
+        {mode === 'Seguimiento' && (
+          <Link className="button" to={'/app/sst/riesgos?seccion=seguimiento&vista=areas&year=' + year}>Resultados por área</Link>
         )}
         {period === String(year) && (
           <label>

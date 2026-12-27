@@ -26,44 +26,17 @@ export async function syncStandard412(
     latest_update_date: string | null;
     area_count: number;
   }>(
-    `SELECT
-       (
-         SELECT count(*)::int
-           FROM sst.risk_assessments r
-          WHERE r.tenant_id = $1
-            AND r.deleted_at IS NULL
-            AND r.status <> 'cerrado'
-       ) AS risk_count,
-       (
-         SELECT count(*)::int
-           FROM sst.risk_controls c
-           JOIN sst.risk_assessments r ON r.id = c.risk_assessment_id
-          WHERE r.tenant_id = $1
-            AND r.deleted_at IS NULL
-            AND r.status <> 'cerrado'
-       ) AS control_count,
-       (
-         SELECT max(r.evaluation_date)::text
-           FROM sst.risk_assessments r
-          WHERE r.tenant_id = $1
-            AND r.deleted_at IS NULL
-            AND r.status <> 'cerrado'
-       ) AS latest_evaluation_date,
-       (
-         SELECT max(r.updated_at)::text
-           FROM sst.risk_assessments r
-          WHERE r.tenant_id = $1
-            AND r.deleted_at IS NULL
-            AND r.status <> 'cerrado'
-       ) AS latest_update_date,
-       (
-         SELECT count(DISTINCT r.area_id)::int
-           FROM sst.risk_assessments r
-          WHERE r.tenant_id = $1
-            AND r.deleted_at IS NULL
-            AND r.status <> 'cerrado'
-            AND r.area_id IS NOT NULL
-       ) AS area_count,
+    `WITH active AS (
+       SELECT id,area_id,evaluation_date,updated_at
+       FROM sst.risk_assessments
+       WHERE tenant_id=$1 AND deleted_at IS NULL AND status <> 'cerrado'
+     )
+     SELECT count(*)::int AS risk_count,
+       (SELECT count(*)::int FROM sst.risk_controls c JOIN active ar ON ar.id=c.risk_assessment_id
+        WHERE c.tenant_id=$1) AS control_count,
+       max(evaluation_date)::text AS latest_evaluation_date,
+       max(updated_at)::text AS latest_update_date,
+       count(DISTINCT area_id)::int AS area_count,
        (
          SELECT COALESCE(array_agg(DISTINCT name ORDER BY name), ARRAY[]::text[])
            FROM (
@@ -88,7 +61,7 @@ export async function syncStandard412(
                  ON e.id = source.employee_id
                 AND e.deleted_at IS NULL
            ) participants
-       ) AS participant_names`,
+       ) AS participant_names FROM active`,
     [tenantId],
   );
 
