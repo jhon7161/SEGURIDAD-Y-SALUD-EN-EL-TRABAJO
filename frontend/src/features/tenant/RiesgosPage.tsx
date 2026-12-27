@@ -1,3 +1,5 @@
+import { useAppSelector } from '../../app/hooks';
+import { EmployeeExposure } from './hygiene/EmployeeExposure';
 import type { AreaDraft } from './hygiene/areaData';
 import { AnnualReviews } from './sst/AnnualReviews';
 import { useState } from 'react';
@@ -22,6 +24,7 @@ import { TenantSstMatrixEditorPage } from './TenantSstMatrixEditorPage';
 
 type RiesgosTab =
   | 'areas'
+  | 'exposicion'
   | 'gtc45'
   | 'matrices'
   | 'higiene'
@@ -35,6 +38,7 @@ type RiesgosTab =
 const TABS: Array<ModuleTabItem<RiesgosTab>> = [
   { id: 'catalogo', label: 'Tablero maestro' },
   { id: 'areas', label: 'Áreas y cargos' },
+  { id: 'exposicion', label: 'Exposición' },
   { id: 'gtc45', label: 'GTC 45' },
   { id: 'intervencion', label: 'Intervención' },
   { id: 'seguimiento', label: 'Seguimiento' },
@@ -49,9 +53,16 @@ const TABS: Array<ModuleTabItem<RiesgosTab>> = [
  * (/app/sst/riesgos).
  */
 export function RiesgosPage() {
+  const permissions = useAppSelector((s) => s.auth.context?.permissions);
+  const available = TABS.filter(
+    (t) =>
+      t.id !== 'exposicion' ||
+      (permissions?.includes('employee.read') &&
+        permissions.includes('sst.read')),
+  );
   const [searchParams, setSearchParams] = useSearchParams();
   const [draft, setDraft] = useState<OccupationalDraft | AreaDraft>();
-  const [selected] = useModuleTab<RiesgosTab>(TABS, 'gtc45', 'seccion');
+  const [selected] = useModuleTab<RiesgosTab>(available, 'gtc45', 'seccion');
   const legacy = searchParams.get('seccion');
   const tab =
     legacy === 'hazard'
@@ -75,14 +86,18 @@ export function RiesgosPage() {
     setDraft(selection);
     const next = new URLSearchParams(searchParams);
     next.delete('matriz');
+    next.delete('ficha');
     if (selection && 'area_link' in selection) {
       next.set('area', selection.area_id);
+      next.set('cargo', selection.position_id);
       next.set('year', String(selection.profileYear));
     } else if (
       !['gtc45', 'intervencion', 'seguimiento'].includes(id) ||
       selection
-    )
+    ) {
       next.delete('area');
+      next.delete('cargo');
+    }
     next.set('seccion', id);
     setSearchParams(next, { replace: true });
   }
@@ -91,7 +106,7 @@ export function RiesgosPage() {
     <ModuleTabsShell className="module-page riesgos-page">
       <ModuleTabs
         label="Secciones de gestión de riesgos"
-        items={TABS.filter((t) => !['matrices', 'higiene'].includes(t.id))}
+        items={available.filter((t) => !['matrices', 'higiene'].includes(t.id))}
         active={tab}
         onChange={(id) => handleTabChange(id)}
       />
@@ -116,6 +131,7 @@ export function RiesgosPage() {
           )}
         </div>
       </details>
+      {tab === 'exposicion' && <EmployeeExposure />}
       {tab === 'eventos' && <EventSummary />}
       {tab === 'catalogo' && (
         <>

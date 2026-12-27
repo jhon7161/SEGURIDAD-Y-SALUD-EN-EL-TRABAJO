@@ -1,3 +1,8 @@
+import {
+  exposureProfile,
+  exposureParams,
+  exposureInput,
+} from '../../modules/tenant/risks/exposure.js';
 import type { FastifyPluginAsync } from 'fastify';
 import {
   createRiskAssessment,
@@ -20,6 +25,28 @@ import {
 import { tenantContext, tenantDbGuard } from './guards.js';
 
 const riskRoutes: FastifyPluginAsync = async (app) => {
+  const exposurePath = '/sst/exposure/:employeeId/:year';
+  app.get(exposurePath, tenantDbGuard('sst.read'), async (request, reply) => {
+    const data = await exposureProfile(
+      app.db,
+      tenantContext(request),
+      exposureParams.parse(request.params),
+    );
+    return reply.header('Cache-Control', 'no-store').send(data);
+  });
+  app.post(
+    exposurePath,
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const data = await exposureProfile(
+        app.db,
+        tenantContext(request),
+        exposureParams.parse(request.params),
+        exposureInput.parse(request.body),
+      );
+      return reply.code(201).send(data);
+    },
+  );
   app.get(
     '/sst/risk-matrix',
     tenantDbGuard('sst.read'),
@@ -28,7 +55,11 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
       const query = riskAssessmentQuerySchema.parse(request.query);
       const result = await listRiskMatrix(
         app.db,
-        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
         {
           areaId: query.area_id,
           positionId: query.position_id,
@@ -49,7 +80,11 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
       const ctx = tenantContext(request);
       const result = await createRiskAssessment(
         app.db,
-        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
         input,
       );
       return reply.status(201).send(result);
@@ -65,7 +100,11 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
       const ctx = tenantContext(request);
       const result = await updateRiskAssessment(
         app.db,
-        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
         params.id,
         input,
       );
@@ -81,7 +120,11 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
       const ctx = tenantContext(request);
       const result = await deleteRiskAssessment(
         app.db,
-        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
         params.id,
       );
       return reply.send(result);
@@ -110,7 +153,11 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
       const ctx = tenantContext(request);
       const result = await listRiskControls(
         app.db,
-        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
         params.id,
       );
       return reply.send(result);
@@ -126,7 +173,11 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
       const ctx = tenantContext(request);
       const result = await createRiskControl(
         app.db,
-        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
         params.id,
         input,
       );
@@ -143,7 +194,11 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
       const ctx = tenantContext(request);
       const result = await updateRiskControl(
         app.db,
-        { tenantId: ctx.tenantId, userId: ctx.userId, requestId: ctx.requestId },
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
         params.id,
         input,
       );

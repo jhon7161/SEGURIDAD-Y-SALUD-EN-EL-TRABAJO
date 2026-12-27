@@ -4,7 +4,7 @@ import { OccupationPicker } from '../sst/OccupationPicker';
 import { MasterPicker } from '../sst/MasterBoard';
 import { CatalogPicker } from '../sst/PreventionCatalog';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { queryErrorMessage } from '../../../lib/api';
 import { FullScreenView } from '../../../components/FullScreenView';
 import { Alert } from '../../../components/Alert';
@@ -137,7 +137,16 @@ export function AreasPanel({
   const [searchInput, setSearchInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedArea, setSelectedArea] = useState<HygieneArea | null>(null);
-  const [detailArea, setDetailArea] = useState<HygieneArea | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [openedArea, setOpenedArea] = useState<HygieneArea | null>(null);
+  function setDetailArea(value: HygieneArea | null) {
+    setOpenedArea(value);
+    if (params.has('ficha')) {
+      const next = new URLSearchParams(params);
+      next.delete('ficha');
+      setParams(next, { replace: true });
+    }
+  }
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [characterizationOpen, setCharacterizationOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -188,6 +197,8 @@ export function AreasPanel({
   const [createUploadUrl] = useCreateUploadUrlMutation();
 
   const areas = areasData?.items ?? EMPTY_LIST;
+  const detailArea =
+    openedArea ?? areas.find((row) => row.id === params.get('ficha')) ?? null;
   const sites = sitesData?.items ?? EMPTY_LIST;
   const evidence = evidenceData?.items ?? EMPTY_LIST;
 

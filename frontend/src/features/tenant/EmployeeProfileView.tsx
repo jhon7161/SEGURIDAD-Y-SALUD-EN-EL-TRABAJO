@@ -1,3 +1,4 @@
+import {EmployeeExposure} from './hygiene/EmployeeExposure';
 import { confirmAction } from '../../lib/confirm';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -210,6 +211,7 @@ export function EmployeeProfileView({
   const refetch = employeeId ? managerQuery.refetch : myQuery.refetch;
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [exposureOpen, setExposureOpen] = useState(false);
   const [socioOpen, setSocioOpen] = useState(false);
   const [stabilityOpen, setStabilityOpen] = useState(false);
   const [stabilityEditing, setStabilityEditing] = useState<StabilityCase | null>(
@@ -461,6 +463,15 @@ export function EmployeeProfileView({
         </p>
       )}
 
+      {employeeId && employee.id === employeeId &&
+        permissions.includes('sst.read') && permissions.includes('employee.read') && (
+          <details className="card" onToggle={(event) => setExposureOpen(event.currentTarget.open)}>
+            <summary style={{ cursor: 'pointer', padding: 16, fontWeight: 700 }}>
+              SST · Perfil de exposición
+            </summary>
+            {exposureOpen && <EmployeeExposure employeeId={employee.id} />}
+          </details>
+        )}
       {!employeeId && <ComplianceMyPendingCard />}
 
       {!employeeId && (

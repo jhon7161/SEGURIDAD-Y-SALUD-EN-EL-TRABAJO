@@ -165,7 +165,7 @@ export function TenantRisksPage({
     factor: '',
     level: '',
     areaId: new URLSearchParams(window.location.search).get('area') ?? '',
-    positionId: '',
+    positionId: new URLSearchParams(window.location.search).get('cargo') ?? '',
   });
   const [expandedFilters, setExpandedFilters] = useState(false);
   const refinements = [
@@ -331,6 +331,10 @@ export function TenantRisksPage({
     setNeedle('');
     setForm({
       ...emptyForm(),
+      area_id: filters.areaId,
+      position_id: filters.positionId,
+      site_id: areas.find((a) => a.id === filters.areaId)?.site_id ?? '',
+      evaluation_date: year === currentYear ? todayLocal() : '',
       probability: 0,
       consequence: 0,
       workers_exposed: 0,
