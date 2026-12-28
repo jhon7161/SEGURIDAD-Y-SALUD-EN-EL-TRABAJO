@@ -1,3 +1,5 @@
+import { SST_DOMAINS } from './sstDomains';
+import type { SstEcosystemPlanItem } from '../../api/tenantApi';
 import { SST_ECOSYSTEM_SECTOR_PACKAGES } from './ecosystemCatalog.generated';
 import { MasterPicker } from './MasterBoard';
 import { EventCounts, useEventIndex } from './EventCounts';
@@ -148,6 +150,113 @@ const values: Record<string, string> = {
 };
 function codes(value: string) {
   return [...new Set(value.match(/\b\d+\.\d+\.\d+\b/g) ?? [])];
+}
+export function LegalPlanAction({
+  year,
+  tenant,
+  entry,
+  plan,
+  add,
+  disabled,
+}: {
+  year: number;
+  tenant: string;
+  entry: string;
+  plan: SstEcosystemPlanItem[];
+  add: (item: SstEcosystemPlanItem) => void;
+  disabled: boolean;
+}) {
+  const { currentData, isError, refetch } = api.useAnnualReviewsQuery(
+    { year, tenant },
+    { refetchOnMountOrArgChange: true },
+  );
+  if (isError)
+    return (
+      <p role="alert">
+        No se pudo consultar la matriz legal.{' '}
+        <button type="button" onClick={() => void refetch()}>
+          Reintentar
+        </button>
+      </p>
+    );
+  if (!currentData) return <p role="status">Consultando requisito…</p>;
+  const row = currentData.history.find(
+    (r) => r.id === entry && r.data.kind === 'legal',
+  );
+  if (!row)
+    return <p role="alert">Requisito no disponible en esta vigencia.</p>;
+  const d = row.data;
+  const id = 'legal-' + row.id;
+  const index = plan.findIndex((p) => p.id === id);
+  const standards = codes(String(d.standard)).filter((code) =>
+    currentData.standards?.some((s) => s.code === code),
+  );
+  const date = String(d.due || '');
+  const month = Number(date.slice(5, 7));
+  const validDate = date.startsWith(year + '-') && month >= 1 && month <= 12;
+  const restricted =
+    disabled ||
+    !['active', 'draft'].includes(currentData.cycle?.status ?? '') ||
+    d.scope !== 'applies' ||
+    d.verified;
+  const tooLong =
+    String(d.action).length > 260 ||
+    String(d.responsible).length > 200 ||
+    standards.length > 24;
+  return (
+    <section className="eco-edit-item" aria-label="Acción de la matriz legal">
+      <h3>
+        {d.title} · {d.article}
+      </h3>
+      <p>
+        {d.action} · {d.responsible} · {date || 'Sin fecha'}
+      </p>
+      <p>
+        Estándares del perfil · {standards.join(', ') || 'Sin coincidencias'}
+      </p>
+      {index >= 0 ? (
+        <p role="status">
+          Vinculada a la actividad {index + 1}. Revisa los cambios y guarda el
+          plan.
+        </p>
+      ) : restricted ? (
+        <p>
+          Solo se pueden incorporar requisitos aplicables y pendientes en un
+          ciclo editable.
+        </p>
+      ) : !validDate ? (
+        <p>
+          Actualiza el plazo en la matriz para que coincida con la vigencia.
+        </p>
+      ) : tooLong ? (
+        <p>
+          Ajusta la acción a 260 caracteres, el responsable a 200 y los
+          estándares a 24 antes de incorporar.
+        </p>
+      ) : plan.length >= 150 ? (
+        <p>El plan alcanzó el límite de 150 actividades.</p>
+      ) : (
+        <button
+          type="button"
+          className="button button--primary"
+          onClick={() =>
+            add({
+              id,
+              activity: String(d.action),
+              responsible: String(d.responsible),
+              standards,
+              months: [month],
+              resource: '',
+              status: 'planned',
+              progress: 0,
+            })
+          }
+        >
+          Agregar al borrador del plan
+        </button>
+      )}
+    </section>
+  );
 }
 function isPending(row: Review) {
   return (
@@ -1208,6 +1317,25 @@ function Register({
           )}
           {kind === 'legal' && (
             <nav aria-label="Estándares asociados">
+              {SST_DOMAINS.filter((domain) =>
+                domain.standards.some((code) =>
+                  codes(String(row.data.standard)).includes(code),
+                ),
+              ).map((domain) => (
+                <span key={domain.id}>{domain.title}</span>
+              ))}
+              {open && row.data.scope === 'applies' && !row.data.verified && (
+                <Link
+                  to={
+                    '/app/sst?seccion=diseno&paso=plan&year=' +
+                    year +
+                    '&requisito=' +
+                    encodeURIComponent(row.id)
+                  }
+                >
+                  Revisar en plan de trabajo
+                </Link>
+              )}
               <a
                 href={String(row.data.source)}
                 target="_blank"

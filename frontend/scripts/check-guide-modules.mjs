@@ -96,6 +96,33 @@ try {
   await p.route('**/v1/**', (r) => {
     const req = r.request(),
       path = req.url();
+    if (
+      path.includes('/annual-reviews') &&
+      new URL(path).searchParams.get('year') === '2027'
+    ) {
+      return r.fulfill({
+        json: {
+          cycle: { status: 'active' },
+          standards: [{ code: '2.1.1', title: 'Política' }],
+          history: [
+            {
+              id: 'test-legal',
+              data: {
+                kind: 'legal',
+                scope: 'applies',
+                verified: false,
+                title: 'Norma de prueba',
+                article: 'Artículo 2',
+                standard: '2.1.1',
+                due: '2027-04-20',
+                responsible: 'Equipo legal',
+                action: 'Revisar la política anual',
+              },
+            },
+          ],
+        },
+      });
+    }
     if (documents && path.includes('/annual-reviews')) {
       const profileYear = new URL(path).searchParams.get('year');
       if (profileYear !== '2026') {
@@ -2419,6 +2446,31 @@ try {
       assert.equal(await list.locator('li').count(), 1);
     }
     if (i === 6) {
+      dashboard = false;
+      await p.goto(base + '/scripts/guide-fixture.html?module=16&year=2027');
+      const legalLink = await p
+        .getByText('Revisar en plan de trabajo')
+        .getAttribute('href');
+      assert.match(legalLink, /year=2027&requisito=test-legal/);
+      await p.goto(
+        base +
+          '/scripts/guide-fixture.html?module=5&' +
+          legalLink.split('?')[1],
+      );
+      const panel = p.getByRole('region', {
+        name: 'Acción de la matriz legal',
+      });
+      await panel.getByText('Agregar al borrador del plan').click();
+      await panel.getByText(/Vinculada a la actividad/).waitFor();
+      assert.equal(await panel.getByRole('button').count(), 0);
+      await p
+        .locator('input[value="Revisar la política anual"]')
+        .filter({ visible: true })
+        .first()
+        .waitFor();
+    }
+    if (i === 6) {
+      dashboard = true;
       documents = true;
       await p.goto(base + '/scripts/guide-fixture.html?module=15');
       const reg = p.getByRole('region', { name: 'Registro documental' });

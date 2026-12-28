@@ -1,3 +1,4 @@
+import { LegalPlanAction } from './AnnualReviews';
 import { DeadlineAccount } from './DeadlineAccount';
 import { ExecutionFollowUp } from './ExecutionFollowUp';
 import { ExecutionReview } from './ExecutionReview';
@@ -387,6 +388,7 @@ export function SstDesignPage() {
     const next = new URLSearchParams(searchParams);
     next.set('seccion', 'diseno');
     next.set('year', String(nextYear));
+    next.delete('requisito');
     setSearchParams(next, { replace: true });
     initializedKey.current = null;
   }
@@ -1428,6 +1430,12 @@ export function SstDesignPage() {
             </span>
           </div>
 
+          {searchParams.get('requisito') && context?.tenant_id && (
+            <LegalPlanAction year={year} tenant={context.tenant_id} entry={searchParams.get('requisito')!}
+              plan={currentDesign.plan} disabled={readOnly || saveState.isLoading || publishState.isLoading}
+              add={(item) => mutate(draft => draft.plan.some(p => p.id === item.id) || draft.plan.length >= 150
+                ? draft : { ...draft, plan: [...draft.plan, item] })} />
+          )}
           <RecordViews
             title={`Plan de trabajo ${year}`}
             grid="eco-edit-list"
@@ -1446,6 +1454,7 @@ export function SstDesignPage() {
                   <div className="eco-edit-item__head">
                     <div>
                       <strong>Actividad {index + 1}</strong>
+                      {item.id.startsWith('legal-') && <Link to={'/app/sst?seccion=diseno&paso=plan&year='+year+'&requisito='+encodeURIComponent(item.id.slice(6))}>Consultar requisito legal</Link>}
                       {item.status === 'executed' && (
                         <ExecutionReview year={year} disabled={readOnly} value={item.execution_review}
                           change={(execution_review) => mutate(d => ({ ...d, plan: d.plan.map(x => x.id === item.id ? { ...x, execution_review } : x) }))} />
