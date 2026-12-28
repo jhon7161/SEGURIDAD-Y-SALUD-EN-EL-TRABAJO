@@ -8,7 +8,13 @@ import { years, readYear } from '../sst/prevention';
 import { EmergencyDrillDialog } from './EmergencyDrillDialog';
 import '../sst/AreaResults.css';
 
-type Threat = {
+const dimensions = ['people', 'resources', 'processes'] as const;
+type Dimension = (typeof dimensions)[number];
+type Level = 'Alta' | 'Media' | 'Baja';
+type Threat = Partial<
+  Record<`${Dimension}Level`, Level | null> &
+    Record<`${Dimension}Measure`, string | null>
+> & {
   drillId?: string | null;
   id: string;
   title: string;
@@ -145,8 +151,145 @@ function followUp(s: Site) {
     linked: eligible.filter((d) => d.actionId).length,
   };
 }
+function drillScenario(t: Threat) {
+  const notes = [
+    'Amenaza · ' + t.title,
+    'Personas · ' + t.people,
+    'Recursos · ' + t.resources,
+    'Procesos · ' + t.processes,
+    'Respuesta · ' + t.response,
+    'Acción prevista · ' + t.action,
+  ];
+  const names = {
+    people: 'personas',
+    resources: 'recursos',
+    processes: 'procesos',
+  };
+  const measures = dimensions.flatMap((k) =>
+    t[`${k}Measure`]
+      ? ['Medida para ' + names[k] + ' · ' + t[`${k}Measure`]]
+      : [],
+  );
+  const full = [...notes, ...measures].join('\n');
+  if (full.length <= 4000) return full;
+  // The six descriptions share the space left by the complete measures.
+  const warning =
+    'Resumen abreviado. Consulta la valoración completa de la amenaza.';
+  const suffix = [...measures, warning].join('\n');
+  const limit = Math.floor(
+    (4000 - suffix.length - notes.length) / notes.length,
+  );
+  return [
+    ...notes.map((line) =>
+      line.length > limit ? line.slice(0, limit - 1) + '…' : line,
+    ),
+    suffix,
+  ].join('\n');
+}
+const priorityOrder = ['Alta', 'Sin valorar', 'Media', 'Baja'] as const;
+function priority(t: Threat) {
+  const levels = dimensions.map((k) => t[`${k}Level`]);
+  if (levels.some((l) => !l)) return 'Sin valorar';
+  return levels.includes('Alta')
+    ? 'Alta'
+    : levels.includes('Media')
+      ? 'Media'
+      : 'Baja';
+}
+function LevelBadge({ level }: { level: Level | 'Sin valorar' }) {
+  const colors = {
+    Alta: ['#ffe4e6', '#881337'],
+    Media: ['#fff1c2', '#784500'],
+    Baja: ['#d1fae5', '#064e3b'],
+    'Sin valorar': ['#e2e8f0', '#334155'],
+  };
+  const [background, color] = colors[level];
+  return (
+    <span
+      style={{
+        background,
+        color,
+        padding: '3px 9px',
+        borderRadius: 12,
+        fontWeight: 700,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {level}
+    </span>
+  );
+}
+function VulnerabilityMatrix({ site }: { site: Site }) {
+  const rows = [...site.threats].sort(
+    (a, b) =>
+      priorityOrder.indexOf(priority(a)) - priorityOrder.indexOf(priority(b)) ||
+      (b.score ?? 0) - (a.score ?? 0),
+  );
+  return (
+    <section>
+      <h4>Vulnerabilidad por amenaza</h4>
+      <p>
+        Prioridad interna según la dimensión más alta. En caso de empate se
+        ordena por P × C. Las valoraciones incompletas se muestran después de
+        las altas.
+      </p>
+      <div
+        className="area-scroll"
+        role="region"
+        aria-label={'Vulnerabilidad de ' + site.name}
+        tabIndex={0}
+      >
+        <table>
+          <thead>
+            <tr>
+              {[
+                'Amenaza',
+                'Prioridad',
+                'Personas',
+                'Recursos',
+                'Procesos',
+                'Responsable y plazo',
+              ].map((title) => (
+                <th key={title} scope="col">
+                  {title}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((t) => (
+              <tr key={t.id}>
+                <th scope="row">
+                  {t.title} · P × C {t.score ?? '—'}
+                </th>
+                <td>
+                  <LevelBadge level={priority(t)} />
+                </td>
+                {dimensions.map((k) => (
+                  <td key={k}>
+                    <LevelBadge level={t[`${k}Level`] || 'Sin valorar'} />
+                    <small>{t[`${k}Measure`] || 'Medida pendiente'}</small>
+                  </td>
+                ))}
+                <td>
+                  {t.responsible || 'Sin responsable'}
+                  <small>{t.due || 'Reprogramar'}</small>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 const cards: [string, (s: Site) => boolean][] = [
   ['Sedes', () => true],
+  ['Vulnerabilidad alta', (s) => s.threats.some((t) => priority(t) === 'Alta')],
+  [
+    'Vulnerabilidad por valorar',
+    (s) => s.threats.some((t) => priority(t) === 'Sin valorar'),
+  ],
   ['Sin amenazas registradas', (s) => !s.threats.length],
   ['Sin plan activo', (s) => !s.plans.length],
   ['Sin brigadistas', (s) => !s.members],
@@ -211,16 +354,7 @@ export function EmergencyReadiness() {
       proposal: {
         year,
         title: ('Simulacro · ' + t.title).slice(0, 200),
-        scenario: [
-          'Amenaza · ' + t.title,
-          'Personas · ' + t.people,
-          'Recursos · ' + t.resources,
-          'Procesos · ' + t.processes,
-          'Respuesta · ' + t.response,
-          'Acción prevista · ' + t.action,
-        ]
-          .join('\n')
-          .slice(0, 4000),
+        scenario: drillScenario(t),
       },
     });
   }
@@ -649,6 +783,7 @@ export function EmergencyReadiness() {
                       Registrar amenaza desde el catálogo
                     </Link>
                   )}
+                  {!!s.threats.length && <VulnerabilityMatrix site={s} />}
                   {s.threats.map((t) => (
                     <details
                       key={t.id}

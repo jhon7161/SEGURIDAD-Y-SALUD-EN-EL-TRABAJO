@@ -683,15 +683,16 @@ try {
               threats: [
                 {
                   id: 't',
+                  ...threatReview?.data,
                   drillId: threatReview?.data.drillId,
                   title: 'Inundación',
                   origin: 'natural',
                   score: 12,
-                  people: 'Personal de turno',
-                  resources: 'Inventario',
-                  processes: 'Operación',
-                  response: 'Respuesta demo',
-                  action: 'Validación',
+                  people: 'Personal de turno'.padEnd(500, 'x'),
+                  resources: 'Inventario'.padEnd(500, 'x'),
+                  processes: 'Operación'.padEnd(500, 'x'),
+                  response: 'Respuesta demo'.padEnd(500, 'x'),
+                  action: 'Validación'.padEnd(500, 'x'),
                   responsible: 'SST',
                   due: '2027-03-01',
                   verified: false,
@@ -2252,6 +2253,13 @@ try {
       });
       await readiness.getByText('Centro').waitFor();
       await readiness.getByText('0 de 1 (0 %)').waitFor();
+      const vulnerability = p.getByRole('region', {
+        name: 'Vulnerabilidad de Centro',
+      });
+      await vulnerability
+        .getByText('Sin valorar', { exact: true })
+        .first()
+        .waitFor();
       await p
         .getByRole('button', { name: /Amenazas sin simulacro vinculado/ })
         .click();
@@ -2305,6 +2313,16 @@ try {
       assert.equal(await ref.locator('option').count(), 1);
       await threatForm.locator('[name=site]').selectOption('s');
       await ref.selectOption('test');
+      for (const [key, value] of [
+        ['people', 'Media'],
+        ['resources', 'Alta'],
+        ['processes', 'Baja'],
+      ]) {
+        await threatForm.locator('[name=' + key + 'Level]').selectOption(value);
+        await threatForm
+          .locator('[name=' + key + 'Measure]')
+          .fill(('Medida demo ' + key).padEnd(496, 'x') + ' FIN');
+      }
       await threatForm
         .locator('[name=reason]')
         .fill('Escenario practicado en la sede');
@@ -2320,6 +2338,15 @@ try {
           '/scripts/guide-fixture.html?module=8&seccion=readiness&year=2027',
       );
       await readiness.getByText('1 de 1 (100 %)').waitFor();
+      await vulnerability
+        .locator('tbody td')
+        .first()
+        .getByText('Alta')
+        .waitFor();
+      await vulnerability.getByText(/Medida demo resources/).waitFor();
+      await p.getByRole('button', { name: /Vulnerabilidad alta/ }).click();
+      assert.equal(await readiness.locator('tbody tr').count(), 1);
+      await p.getByRole('button', { name: /Vulnerabilidad alta/ }).click();
       await p.getByText('Inundación', { exact: true }).click();
       await p
         .getByText('Simulacro de referencia · Evacuación · 2027-01-02')
@@ -2332,7 +2359,7 @@ try {
       );
       assert.match(
         await p.getByLabel('Escenario').inputValue(),
-        /Respuesta demo/,
+        /Respuesta demo[\s\S]*Medida demo processesx+ FIN[\s\S]*Resumen abreviado/,
       );
       await p
         .getByRole('combobox', { name: 'Plan asociado' })

@@ -9,6 +9,7 @@ import { riskFactorSchema } from '../risks/schemas.js';
 
 type Actor = { tenantId: string; userId: string; requestId: string };
 const text = z.string().trim().min(2).max(500);
+const vulnerability = z.enum(['Baja', 'Media', 'Alta']);
 const scale = z.number().int().min(1).max(5);
 const common = {
   title: text,
@@ -51,6 +52,12 @@ export const reviewSchema = z
         drillId: z.union([z.uuid(), z.literal('')]).optional(),
         site: z.uuid(),
         origin: z.enum(['natural', 'technical', 'social', 'health', 'other']),
+        peopleLevel: vulnerability.optional(),
+        resourcesLevel: vulnerability.optional(),
+        processesLevel: vulnerability.optional(),
+        peopleMeasure: text.optional(),
+        resourcesMeasure: text.optional(),
+        processesMeasure: text.optional(),
         people: text,
         resources: text,
         processes: text,
@@ -73,6 +80,12 @@ export const reviewSchema = z
     if (Boolean(id) !== revision > 0)
       fail('Identificador y revisión incompatibles.');
     if (d.verified && !d.evidence) fail('Se requiere soporte para verificar.');
+    if (d.kind === 'threat') {
+      const fields = [d.peopleLevel, d.resourcesLevel, d.processesLevel,
+        d.peopleMeasure, d.resourcesMeasure, d.processesMeasure];
+      if (fields.some(Boolean) && !fields.every(Boolean))
+        fail('Completa los niveles y las medidas de las tres dimensiones.');
+    }
     if (d.kind === 'legal') {
       if (d.change === 'repealed' && !d.ends)
         fail('Indica el último día vigente de la obligación derogada.');

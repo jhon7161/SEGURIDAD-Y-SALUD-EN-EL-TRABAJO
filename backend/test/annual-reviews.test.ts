@@ -103,3 +103,20 @@ it('acepta referencias opcionales de simulacro sin dar por verificada la amenaza
   expect(reviewSchema.parse({ year: 2027, revision: 0, data: { ...threat, drillId } }).data)
     .toMatchObject({ drillId, verified: false });
 });
+
+it('valida las tres dimensiones y sus medidas sin reclasificar registros antiguos', () => {
+  const legacy = {
+    ...common, kind: 'threat', site: 'aab21c83-899b-4477-afa4-f7eaa1d3c418',
+    origin: 'natural', people: 'Personal', resources: 'Equipos',
+    processes: 'Operación', response: 'Respuesta demo', probability: 2, consequence: 3,
+  };
+  const complete = {
+    ...legacy, peopleLevel: 'Alta', resourcesLevel: 'Media', processesLevel: 'Baja',
+    peopleMeasure: 'Acción A', resourcesMeasure: 'Acción B', processesMeasure: 'Acción C',
+  };
+  expect(valid(legacy)).toBe(true);
+  expect(valid(complete)).toBe(true);
+  expect(valid({ ...legacy, peopleLevel: 'Alta' })).toBe(false);
+  expect(valid({ ...complete, peopleLevel: 'Otro' })).toBe(false);
+  expect(valid({ ...complete, resourcesMeasure: '  ' })).toBe(false);
+});

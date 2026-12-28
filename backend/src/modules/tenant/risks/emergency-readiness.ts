@@ -15,6 +15,8 @@ WITH latest AS (
 ), threats AS (
  SELECT payload->>'site' AS site,
  jsonb_agg(jsonb_build_object('id',entry_id,'drillId',payload->>'drillId','title',payload->>'title','origin',payload->>'origin',
+ 'peopleLevel',payload->>'peopleLevel','resourcesLevel',payload->>'resourcesLevel','processesLevel',payload->>'processesLevel',
+ 'peopleMeasure',payload->>'peopleMeasure','resourcesMeasure',payload->>'resourcesMeasure','processesMeasure',payload->>'processesMeasure',
  'people',payload->>'people','resources',payload->>'resources','processes',payload->>'processes',
  'response',payload->>'response','score',payload->'score','action',payload->>'action',
  'responsible',payload->>'responsible','due',payload->>'due','verified',payload->'verified')

@@ -167,6 +167,12 @@ const labels: Record<string, string> = {
   responsible: 'Responsable',
   due: 'Plazo',
   evidence: 'Soporte',
+  peopleLevel: 'Nivel de personas',
+  resourcesLevel: 'Nivel de recursos',
+  processesLevel: 'Nivel de procesos',
+  peopleMeasure: 'Medida para personas',
+  resourcesMeasure: 'Medida para recursos',
+  processesMeasure: 'Medida para procesos',
   people: 'Personas',
   processes: 'Procesos',
   resources: 'Recursos',
@@ -1332,9 +1338,31 @@ function Register({
                     health: 'Sanitaria',
                     other: 'Otra',
                   })}
-                  {field('people', 'Vulnerabilidad de personas')}
-                  {field('resources', 'Vulnerabilidad de recursos')}
-                  {field('processes', 'Vulnerabilidad de procesos')}
+                  <h3>Vulnerabilidad por dimensión</h3>
+                  <p style={{ gridColumn: '1/-1' }}>
+                    Valora cada dimensión con los criterios de tu empresa. La
+                    prioridad de revisión corresponde al nivel más alto.
+                    Describe la situación y la medida que se debe implementar o
+                    mantener.
+                  </p>
+                  {[
+                    ['people', 'personas'],
+                    ['resources', 'recursos'],
+                    ['processes', 'procesos'],
+                  ].map(([key, label]) => (
+                    <div
+                      key={key}
+                      style={{ display: 'grid', gap: 10, minWidth: 0 }}
+                    >
+                      {field(key, 'Vulnerabilidad de ' + label)}
+                      {select(key + 'Level', 'Nivel de ' + label, {
+                        Baja: 'Baja',
+                        Media: 'Media',
+                        Alta: 'Alta',
+                      })}
+                      {field(key + 'Measure', 'Medida para ' + label)}
+                    </div>
+                  ))}
                   {field('response', 'Respuesta y recursos disponibles')}
                 </>
               )}
