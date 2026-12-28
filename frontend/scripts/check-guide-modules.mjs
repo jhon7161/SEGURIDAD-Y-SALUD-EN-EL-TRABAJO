@@ -96,6 +96,61 @@ try {
   await p.route('**/v1/**', (r) => {
     const req = r.request(),
       path = req.url();
+    if (documents && path.includes('/annual-reviews')) {
+      const legal = {
+        kind: 'legal',
+        title: 'Norma demo',
+        article: 'Artículo 1',
+        scope: 'applies',
+        standard: '2.1.1',
+        verified: false,
+        change: 'amended',
+        starts: '2026-01-01',
+        ends: '2026-06-30',
+        due: '2026-06-29',
+        impact: 'Capacitación anual',
+        source: 'https://example.org',
+      };
+      return r.fulfill({
+        json: {
+          cycle: { status: 'closed', closed_on: '2026-06-30' },
+          history: [
+            { id: 'a', data: legal },
+            {
+              id: 'b',
+              data: {
+                ...legal,
+                title: 'Otra norma',
+                scope: 'pending',
+                change: 'new',
+                starts: '2026-07-30',
+                ends: '',
+                due: '2026-06-30',
+                impact: 'Brigadas',
+              },
+            },
+            {
+              id: 'c',
+              data: {
+                ...legal,
+                title: 'Anterior',
+                verified: true,
+                ends: '2026-06-29',
+              },
+            },
+            {
+              id: 'd',
+              data: {
+                ...legal,
+                title: 'Excluida',
+                scope: 'excluded',
+                verified: true,
+              },
+            },
+          ],
+        },
+      });
+    }
     if (documents && path.endsWith('/standard-evidence/doc/review')) {
       const body = req.postDataJSON();
       docReview =
@@ -2372,6 +2427,34 @@ try {
       assert.equal(await rows.count(), 0);
       await reg.getByLabel('Año documental').selectOption('');
       assert.equal(await rows.count(), 1);
+    }
+    if (i === 6) {
+      await p.goto(base + '/scripts/guide-fixture.html?module=16&year=2026');
+      const legalNav = p.getByRole('navigation', {
+        name: 'Filtrar alertas legales',
+      });
+      for (const [label, title] of [
+        ['Fin en 30 días', 'Norma demo'],
+        ['Inicio en 30 días', 'Otra norma'],
+        ['Periodo terminado', 'Anterior'],
+        ['Acciones vencidas', 'Norma demo'],
+        ['Cambios sin verificar', 'Norma demo'],
+        ['Aplicabilidad pendiente', 'Otra norma'],
+      ]) {
+        await legalNav
+          .getByRole('button', { name: label + ' · 1', exact: true })
+          .click();
+        assert.equal(await p.locator('.ar article').count(), 1);
+        await p
+          .locator('.ar article')
+          .getByText(title, { exact: true })
+          .waitFor();
+      }
+      await legalNav.getByText('Todos · 4').click();
+      await p.getByLabel('Buscar registros').fill('Brigadas');
+      await p
+        .getByText('Requisitos · 1 de 4 · Estándares vinculados · 1')
+        .waitFor();
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

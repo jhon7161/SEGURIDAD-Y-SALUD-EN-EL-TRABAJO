@@ -1,3 +1,4 @@
+import {AnnualReviews} from '../src/features/tenant/sst/AnnualReviews';
 import {SstDocumentaryRequirementsView} from "../src/features/tenant/sst/SstDocumentaryRequirementsView";
 import { NotificationsPanel } from '../src/features/tenant/NotificationsPanel';
 import { SstDashboardAttentionView } from "../src/features/tenant/sst/SstDashboardAttentionView";
@@ -73,6 +74,7 @@ const Screen = [
   () => <SstDashboardAttentionView open year={2026} onClose={()=>{}}/>,
   NotificationsPanel,
   () => <SstDocumentaryRequirementsView open year={2026} items={[]} onClose={()=>{}}/>,
+  AnnualReviews,
 ][+new URLSearchParams(location.search).get('module')];
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>

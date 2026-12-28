@@ -152,6 +152,31 @@ function isPending(row: Review) {
     (row.data.kind === 'legal' && row.data.scope === 'pending')
   );
 }
+const legalViews = {
+  all: 'Todos',
+  pending: 'Aplicabilidad pendiente',
+  changes: 'Cambios sin verificar',
+  starting: 'Inicio en 30 días',
+  ending: 'Fin en 30 días',
+  ended: 'Periodo terminado',
+  late: 'Acciones vencidas',
+} as const;
+type LegalView = keyof typeof legalViews;
+function legalAlerts(row: Review, today: string, horizon: string): LegalView[] {
+  const d = row.data;
+  const alerts: LegalView[] = ['all'];
+  if (d.scope === 'pending') alerts.push('pending');
+  if (isPending(row) && ['amended', 'repealed'].includes(String(d.change)))
+    alerts.push('changes');
+  if (d.scope !== 'excluded') {
+    if (String(d.starts) > today && String(d.starts) <= horizon)
+      alerts.push('starting');
+    if (d.ends && String(d.ends) < today) alerts.push('ended');
+    else if (d.ends && String(d.ends) <= horizon) alerts.push('ending');
+  }
+  if (isPending(row) && d.due && String(d.due) < today) alerts.push('late');
+  return alerts;
+}
 function LegalStarter({
   start,
   history,
@@ -429,6 +454,7 @@ function Register({
     { skip: !expanded },
   );
   const [search, filter] = useState('');
+  const [view, setView] = useState<LegalView>('all');
   const [template, setTemplate] = useState<SstLegalCatalogItem>();
   const [editing, edit] = useState<Review | null | undefined>(undefined);
   const [message, notify] = useState('');
@@ -488,12 +514,32 @@ function Register({
   const overdue = entries.filter(
     (r) => isPending(r) && r.data.due && String(r.data.due) < today,
   ).length;
-  const matched = entries.filter(({ data: d }) =>
-    [d.title, d.responsible, d.standard, d.article, d.siteName, d.action]
+  const searched = entries.filter(({ data: d }) =>
+    [
+      d.title,
+      d.responsible,
+      d.standard,
+      d.article,
+      d.siteName,
+      d.action,
+      d.impact,
+      values[String(d.change)],
+    ]
       .join(' ')
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
   );
+  const horizon = new Date(Date.parse(today.slice(0, 10)) + 30 * 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const alerts = new Map<Review, LegalView[]>();
+  if (kind === 'legal')
+    for (const row of searched)
+      alerts.set(row, legalAlerts(row, today, horizon));
+  const matched =
+    kind === 'legal'
+      ? searched.filter((row) => alerts.get(row)?.includes(view))
+      : searched;
   const field = (
     name: string,
     label: string,
@@ -581,6 +627,7 @@ function Register({
           : 'Revisión guardada.',
       );
       filter('');
+      setView('all');
     } catch (err) {
       fail(
         queryErrorMessage(
@@ -672,17 +719,56 @@ function Register({
             <strong>{entries.filter(isPending).length}</strong>
           </div>
           <div>
-            <span>Vencidos</span>
+            <span>{kind === 'legal' ? 'Acciones vencidas' : 'Vencidos'}</span>
             <strong>{overdue}</strong>
           </div>
           <input
             aria-label="Buscar registros"
             type="search"
-            placeholder="Buscar por título o responsable"
+            placeholder={
+              kind === 'legal'
+                ? 'Norma, artículo, impacto o responsable'
+                : 'Buscar por título o responsable'
+            }
             value={search}
             onChange={(e) => filter(e.target.value)}
           />
         </header>
+      )}
+      {kind === 'legal' && entries.length > 0 && (
+        <section aria-label="Seguimiento normativo">
+          <h3>Seguimiento normativo · corte {today}</h3>
+          <p>
+            Fechas registradas por la empresa. Los próximos 30 días llegan hasta
+            el {horizon}. Un requisito puede aparecer en varios filtros.
+          </p>
+          <nav aria-label="Filtrar alertas legales" className="ar-tabs">
+            {(Object.keys(legalViews) as LegalView[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={view === key}
+                onClick={() => setView(key)}
+              >
+                {legalViews[key]} ·{' '}
+                {
+                  searched.filter((row) => alerts.get(row)?.includes(key))
+                    .length
+                }
+              </button>
+            ))}
+          </nav>
+          <p role="status">
+            {' '}
+            Requisitos · {matched.length} de {entries.length} · Estándares
+            vinculados ·{' '}
+            {
+              new Set(
+                matched.flatMap((row) => codes(String(row.data.standard))),
+              ).size
+            }
+          </p>
+        </section>
       )}
       {message && <p role="status">{message}</p>}
       {kind === 'legal' && open && editing === undefined && (
@@ -962,6 +1048,22 @@ function Register({
               · v{row.revision}
             </span>
           </header>
+          {kind === 'legal' && (
+            <>
+              <strong>
+                {values[String(row.data.change)]} · {row.data.article}
+              </strong>
+              <p>Impacto · {row.data.impact}</p>
+              <nav aria-label="Alertas del requisito">
+                {alerts
+                  .get(row)
+                  ?.filter((key) => key !== 'all')
+                  .map((key) => (
+                    <span key={key}>{legalViews[key]}</span>
+                  ))}
+              </nav>
+            </>
+          )}
           {kind === 'threat' && (
             <EventCounts events={events} id={'threat:' + row.id} />
           )}
