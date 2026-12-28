@@ -1,3 +1,4 @@
+import { validateExecutionAction } from './execution-follow-up.js';
 import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
@@ -569,6 +570,7 @@ export async function createManagementRecord(
         input.record_type,
         input.metadata ?? null,
       );
+      await validateExecutionAction(client, actor.tenantId, input);
       const destination = await validateRelocationFollowUp(client, actor.tenantId, input);
       if (destination) input = { ...input, site_id: destination };
       await assertStandardCodes(client, input.standard_codes);
@@ -680,6 +682,7 @@ export async function updateManagementRecord(
           merged.metadata,
         );
       }
+      await validateExecutionAction(client, actor.tenantId, merged, current);
       const destination = await validateRelocationFollowUp(client, actor.tenantId, merged, { ...current.metadata, status: current.status });
       if (destination) merged.site_id = destination;
       await assertStandardCodes(client, merged.standard_codes);

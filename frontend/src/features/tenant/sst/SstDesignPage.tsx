@@ -1,3 +1,4 @@
+import { ExecutionFollowUp } from './ExecutionFollowUp';
 import { ExecutionReview } from './ExecutionReview';
 import { BulletinSource } from './BulletinPlan';
 import { RiskPlanPicker } from './RiskPlanPicker';
@@ -1398,6 +1399,7 @@ export function SstDesignPage() {
             )}
           </div>
 
+          <ExecutionFollowUp key={year} year={year} kind="plan" design={currentDesign} readOnly={readOnly} dirty={dirty || saveState.isLoading} />
           {!readOnly && (
             <RiskPlanPicker
               training={false}
@@ -1719,6 +1721,7 @@ export function SstDesignPage() {
             )}
           </div>
 
+          <ExecutionFollowUp key={year} year={year} kind="training" design={currentDesign} readOnly={readOnly} dirty={dirty || saveState.isLoading} />
           {!readOnly && (
             <RiskPlanPicker
               training={true}

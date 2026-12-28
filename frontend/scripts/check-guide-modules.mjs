@@ -73,6 +73,8 @@ try {
   let updated;
   let adjustment;
   let medicalTest = false;
+  let reviewTest = false,
+    reviewAction;
   let absenceTest = false;
   let atelTest = false;
   let lostResponse = false;
@@ -139,6 +141,10 @@ try {
       if (checkingSve && body.metadata?.sve) {
         enrollment.push({ ...body, id: 'sve-1' });
         return r.fulfill({ json: { id: 'sve-1' } });
+      }
+      if (reviewTest && body.metadata?.source === 'execution_review') {
+        reviewAction = { ...body, id: 'reevaluation' };
+        return r.fulfill({ json: { id: reviewAction.id } });
       }
       writes.push(body);
       if (body.record_type === 'mejora' && writes.length === 3)
@@ -759,6 +765,12 @@ try {
       };
     if (absenceTest && path.includes('self-assessment'))
       return { assessment: { worker_count: 10 } };
+    if (
+      reviewTest &&
+      path.includes('management-records') &&
+      path.includes('mejora')
+    )
+      return { items: reviewAction ? [reviewAction] : [] };
     if (absenceTest && path.includes('management-records')) {
       const event = {
         id: 'el1',
@@ -936,6 +948,16 @@ try {
             resource: '',
             status: 'planned',
             progress: 45,
+            ...(reviewTest
+              ? {
+                  status: 'executed',
+                  execution_review: {
+                    outcome: 'ineffective',
+                    date: '2027-02-10',
+                    note: 'Resultados por revisar',
+                  },
+                }
+              : {}),
           },
         ],
         training: [],
@@ -1911,10 +1933,42 @@ try {
           await p.getByLabel('Valoración de eficacia').last().inputValue(),
           'pending',
         );
+        await p
+          .getByLabel('Valoración de eficacia')
+          .last()
+          .selectOption('ineffective');
+        await p
+          .getByText(/Guarda los cambios del plan para programar/)
+          .waitFor();
         await state.selectOption('planned');
         assert.equal(await p.getByLabel('Fecha real de ejecución').count(), 0);
       }
       await p.clock.setFixedTime(new Date('2026-12-26T16:00:00Z'));
+      reviewTest = true;
+      await p.goto(
+        base + '/scripts/guide-fixture.html?module=5&year=2027&paso=plan',
+      );
+      const followPanel = p.getByRole('region', {
+        name: 'Reevaluación de eficacia',
+      });
+      await followPanel.getByText(/Sin acción · Programar/).click();
+      const dueReview = followPanel.getByLabel('Fecha de reevaluación');
+      await dueReview.fill('2027-01-01');
+      assert(await btn('Crear acción de reevaluación').isDisabled());
+      await dueReview.fill('2027-03-10');
+      await btn('Crear acción de reevaluación').click();
+      await followPanel.getByText('Reevaluación programada').waitFor();
+      assert.equal(reviewAction.metadata.item_id, 'plan-control-ctrl');
+      assert.match(
+        await followPanel.getByRole('link').getAttribute('href'),
+        /accionEficacia=reevaluation/,
+      );
+      assert.equal(await btn('Crear acción de reevaluación').count(), 0);
+      await p.clock.setFixedTime(new Date('2027-04-15T16:00:00Z'));
+      await p.reload();
+      await followPanel.getByText('Reevaluación vencida').waitFor();
+      await p.clock.setFixedTime(new Date('2026-12-26T16:00:00Z'));
+      reviewTest = false;
       medicalTest = true;
       absenceTest = false;
       const before = writes.length;

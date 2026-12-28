@@ -137,6 +137,7 @@ function progressFromStatus(
 }
 
 function sourceLabel(source: string): string {
+  if (source === 'execution_review') return 'Reevaluación de eficacia';
   if (source === 'job_relocation') return 'Reubicación laboral';
   if (source === 'environmental_measurement') return 'Medición ambiental';
   if (source === 'area_inspection') return 'Inspección de área';
@@ -418,7 +419,7 @@ export function SstImprovementPlan({
   }, [auditsData?.items, improvementsData?.items]);
 
   const [params, setParams] = useSearchParams();
-  const focused = params.get('accionReubicacion') || params.get('accionMedicion') || params.get('accionInspeccion') || params.get('accionComite') || params.get('accionSimulacro') || params.get('accionEquipo');
+  const focused = params.get('accionEficacia') || params.get('accionReubicacion') || params.get('accionMedicion') || params.get('accionInspeccion') || params.get('accionComite') || params.get('accionSimulacro') || params.get('accionEquipo');
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (focused) return actions.filter(action => action.recordId === focused);
@@ -494,6 +495,7 @@ export function SstImprovementPlan({
 
   const fromCommittee = metaText(original?.metadata, 'source') === 'committee_meeting';
   const fromMove = metaText(original?.metadata, 'source') === 'job_relocation';
+  const fromReview = metaText(original?.metadata, 'source') === 'execution_review';
   const fromMeasurement = metaText(original?.metadata, 'source') === 'environmental_measurement';
   const inspectionOrDrill = ['equipment_inspection', 'emergency_drill'].includes(metaText(original?.metadata, 'source'));
   async function saveAction() {
@@ -511,11 +513,11 @@ export function SstImprovementPlan({
       setError('Describe cómo comprobaste la eficacia y qué resultado obtuviste.');
       return;
     }
-    if (fromMove && (!draft.responsible.trim() || !draft.dueDate || !draft.startDate || draft.dueDate < draft.startDate)) {
-      setError('Indica el responsable y un plazo desde la fecha del traslado.');
+    if ((fromMove || fromReview) && (!draft.responsible.trim() || !draft.dueDate || !draft.startDate || draft.dueDate < draft.startDate)) {
+      setError('Indica el responsable y un plazo desde la fecha de inicio.');
       return;
     }
-    if (fromMove && ['completed','verified'].includes(draft.status) && (!draft.evidencePath && !draft.evidence || draft.effectiveness !== 'Eficaz' || !draft.followUp.trim())) {
+    if ((fromMove || fromReview) && ['completed','verified'].includes(draft.status) && (!draft.evidencePath && !draft.evidence || draft.effectiveness !== 'Eficaz' || !draft.followUp.trim())) {
       setError('Para cerrar el seguimiento, adjunta evidencia, documenta la revisión y confirma la eficacia.');
       return;
     }
@@ -787,12 +789,13 @@ export function SstImprovementPlan({
 
         {focused && (
           <Alert tone="info">
-            {loadingImprovements ? 'Consultando acción…' : filtered.length ? (params.has('accionReubicacion') ? 'Seguimiento de reubicación seleccionado.' : params.has('accionMedicion') ? 'Acción seleccionada desde Mediciones ambientales.' : params.has('accionInspeccion') ? 'Acción seleccionada desde Inspecciones.' : params.has('accionComite') ? 'Compromiso seleccionado desde Comités.' : 'Acción seleccionada desde Emergencias.') : 'Acción no disponible para esta empresa o usuario.'}
+            {loadingImprovements ? 'Consultando acción…' : filtered.length ? (params.has('accionEficacia') ? 'Reevaluación seleccionada desde el plan anual.' : params.has('accionReubicacion') ? 'Seguimiento de reubicación seleccionado.' : params.has('accionMedicion') ? 'Acción seleccionada desde Mediciones ambientales.' : params.has('accionInspeccion') ? 'Acción seleccionada desde Inspecciones.' : params.has('accionComite') ? 'Compromiso seleccionado desde Comités.' : 'Acción seleccionada desde Emergencias.') : 'Acción no disponible para esta empresa o usuario.'}
             <button type="button" className="button button--secondary" onClick={() => {
               const next = new URLSearchParams(params);
               next.delete('accionEquipo');
               next.delete('accionSimulacro');
               next.delete('accionComite');
+              next.delete('accionEficacia');
               next.delete('accionReubicacion');
               next.delete('accionMedicion');
               next.delete('accionInspeccion');
@@ -1141,6 +1144,7 @@ export function SstImprovementPlan({
         onClose={() => setModalOpen(false)}
       >
         {error && <Alert tone="error" onClose={() => setError(null)}>{error}</Alert>}
+        {fromReview && <Alert tone="info">Registra los ajustes, el resultado de la reevaluación y la evidencia. La valoración original se conserva.</Alert>}
         {fromMove && <Alert tone="info">Verifica los ajustes del puesto y adjunta evidencia sin datos médicos ni identificadores del trabajador.</Alert>}
         {fromCommittee && <Alert tone="info">Compromiso general de comité. Omite datos confidenciales del acta y de los casos en el seguimiento y los archivos.</Alert>}
         {inspectionOrDrill && (
@@ -1196,7 +1200,7 @@ export function SstImprovementPlan({
             <input
               className="input"
               type="date"
-              readOnly={fromMove}
+              readOnly={fromMove || fromReview}
               value={draft.startDate}
               onChange={(event) =>
                 setDraft((current) => ({
