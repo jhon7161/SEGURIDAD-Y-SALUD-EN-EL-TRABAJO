@@ -1,3 +1,4 @@
+import { OpenFileButton } from '../OpenFileButton';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -14,6 +15,93 @@ type Props = {
   readOnly: boolean;
   dirty: boolean;
 };
+export function useExecutionActions(enabled: boolean) {
+  return useGetSstManagementRecordsQuery(
+    { record_type: 'mejora' },
+    { skip: !enabled, refetchOnMountOrArgChange: true },
+  );
+}
+export function findReviewAction(
+  records: SstManagementRecord[] | undefined,
+  kind: Props['kind'],
+  id: string,
+  year: number,
+  date: string,
+) {
+  return records?.find(
+    (a) =>
+      a.status !== 'cancelled' &&
+      a.metadata?.source === 'execution_review' &&
+      a.metadata.plan_kind === kind &&
+      a.metadata.item_id === id &&
+      a.metadata.cycle_year === year &&
+      a.metadata.execution_date === date,
+  );
+}
+export function reviewClosed(action?: SstManagementRecord) {
+  return !!action && ['completed', 'verified'].includes(action.status);
+}
+export function ReviewAction({
+  query,
+  year,
+  kind,
+  id,
+  date,
+  name,
+  initial,
+  readOnly,
+  dirty = false,
+}: {
+  query: ReturnType<typeof useExecutionActions>;
+  year: number;
+  kind: Props['kind'];
+  id: string;
+  date: string;
+  name: string;
+  initial: string;
+  readOnly: boolean;
+  dirty?: boolean;
+}) {
+  if (query.isError)
+    return (
+      <button type="button" onClick={() => void query.refetch()}>
+        Reintentar consulta del plan de mejoramiento
+      </button>
+    );
+  if (!query.currentData) return <p>Consultando acciones…</p>;
+  const action = findReviewAction(
+    query.currentData.items,
+    kind,
+    id,
+    year,
+    date,
+  );
+  if (action)
+    return (
+      <Action
+        action={action}
+        year={year}
+        today={new Intl.DateTimeFormat('sv-SE', {
+          timeZone: 'America/Bogota',
+        }).format(new Date())}
+      />
+    );
+  if (readOnly) return <p>Sin acción registrada</p>;
+  if (dirty)
+    return <p>Guarda los cambios del plan para programar la reevaluación.</p>;
+  return (
+    <Proposal
+      year={year}
+      date={date}
+      kind={kind}
+      id={id}
+      name={name}
+      initial={initial}
+      busy={query.isFetching}
+      refresh={() => void query.refetch()}
+    />
+  );
+}
 export function ExecutionFollowUp({
   year,
   kind,
@@ -25,67 +113,33 @@ export function ExecutionFollowUp({
     (x) =>
       x.status === 'executed' && x.execution_review?.outcome === 'ineffective',
   );
-  const q = useGetSstManagementRecordsQuery(
-    { record_type: 'mejora' },
-    { skip: !items.length, refetchOnMountOrArgChange: true },
-  );
-  const records = q.currentData;
+  const query = useExecutionActions(items.length > 0);
   if (!items.length) return null;
-  const today = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'America/Bogota',
-  }).format(new Date());
   return (
     <section className="panel" aria-label="Reevaluación de eficacia">
       <h3>Reevaluación de eficacia · {items.length} con resultado no eficaz</h3>
-      {q.isError ? (
-        <button type="button" onClick={() => void q.refetch()}>
-          Reintentar consulta del plan de mejoramiento
-        </button>
-      ) : !records ? (
-        <p>Consultando acciones…</p>
-      ) : (
-        items.map((item) => {
-          const date = item.execution_review!.date;
-          const action = records.items.find(
-            (a) =>
-              a.status !== 'cancelled' &&
-              a.metadata?.source === 'execution_review' &&
-              a.metadata.plan_kind === kind &&
-              a.metadata.item_id === item.id &&
-              a.metadata.execution_date === date,
-          );
-          const name = 'activity' in item ? item.activity : item.topic;
-          return (
-            <div key={item.id + date} className="form-section">
-              <strong>
-                {name} · {date}
-              </strong>
-              {action ? (
-                <Action action={action} year={year} today={today} />
-              ) : readOnly ? (
-                <p>Sin acción registrada</p>
-              ) : dirty ? (
-                <p>
-                  Guarda los cambios del plan para programar la reevaluación.
-                </p>
-              ) : (
-                <Proposal
-                  year={year}
-                  date={date}
-                  kind={kind}
-                  id={item.id}
-                  name={name}
-                  initial={
-                    'activity' in item ? item.responsible : item.facilitator
-                  }
-                  busy={q.isFetching}
-                  refresh={() => void q.refetch()}
-                />
-              )}
-            </div>
-          );
-        })
-      )}
+      {items.map((item) => {
+        const date = item.execution_review!.date;
+        const name = 'activity' in item ? item.activity : item.topic;
+        return (
+          <div key={item.id + date} className="form-section">
+            <strong>
+              {name} · {date}
+            </strong>
+            <ReviewAction
+              query={query}
+              year={year}
+              kind={kind}
+              id={item.id}
+              date={date}
+              name={name}
+              initial={'activity' in item ? item.responsible : item.facilitator}
+              readOnly={readOnly}
+              dirty={dirty}
+            />
+          </div>
+        );
+      })}
     </section>
   );
 }
@@ -110,7 +164,7 @@ function Action({
   year: number;
   today: string;
 }) {
-  const closed = ['completed', 'verified'].includes(action.status);
+  const closed = reviewClosed(action);
   const late = !closed && !!action.due_date && action.due_date < today;
   return (
     <div>
@@ -132,6 +186,19 @@ function Action({
       </span>{' '}
       {String(action.metadata?.responsible ?? '')} · {action.due_date} ·{' '}
       <Link to={link(year, action.id)}>Ver acción de mejora</Link>
+      {action.metadata?.follow_up &&
+      typeof action.metadata.follow_up === 'string' ? (
+        <p>Seguimiento · {action.metadata.follow_up}</p>
+      ) : null}
+      {action.evidence_path ? (
+        <OpenFileButton
+          bucket="sst-evidence"
+          path={action.evidence_path}
+          label="Ver evidencia de reevaluación"
+        />
+      ) : (
+        <p>Sin evidencia adjunta</p>
+      )}
     </div>
   );
 }
@@ -158,7 +225,7 @@ function Proposal({
   const [title, setTitle] = useState(
     ('Revisar y ajustar · ' + name).slice(0, 150),
   );
-  const [owner, setOwner] = useState(initial);
+  const [owner, setOwner] = useState(initial.slice(0, 150));
   const [due, setDue] = useState('');
   const valid =
     title.trim().length >= 3 && !!owner.trim() && !!due && due >= date;

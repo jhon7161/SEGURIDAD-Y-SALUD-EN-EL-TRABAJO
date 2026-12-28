@@ -75,6 +75,8 @@ try {
   let adjustment;
   let documents = false,
     docReview = null;
+  let legalAction;
+  let legalTest = false;
   let dashboard = false;
   let medicalTest = false;
   let reviewTest = false,
@@ -96,13 +98,33 @@ try {
   await p.route('**/v1/**', (r) => {
     const req = r.request(),
       path = req.url();
+    if (legalTest && path.includes('/management-records')) {
+      if (req.method() === 'POST') {
+        legalAction = { ...req.postDataJSON(), id: 'legal-review' };
+        return r.fulfill({ json: { id: legalAction.id } });
+      }
+      return r.fulfill({ json: { items: legalAction ? [legalAction] : [] } });
+    }
     if (
       path.includes('/annual-reviews') &&
       new URL(path).searchParams.get('year') === '2027'
     ) {
       return r.fulfill({
         json: {
-          cycle: { status: 'active' },
+          cycle: {
+            status: 'active',
+            legal_plan: {
+              'legal-test-legal': {
+                activity: 'Revisar la política anual',
+                responsible: 'Equipo legal',
+                status: 'executed',
+                execution_review: {
+                  date: '2027-01-12',
+                  outcome: 'ineffective',
+                },
+              },
+            },
+          },
           standards: [{ code: '2.1.1', title: 'Política' }],
           history: [
             {
@@ -2468,7 +2490,46 @@ try {
     }
     if (i === 6) {
       dashboard = false;
+      legalTest = true;
       await p.goto(base + '/scripts/guide-fixture.html?module=16&year=2027');
+      const legalPanel = p.getByRole('region', {
+        name: 'Reevaluación del requisito',
+      });
+      await legalPanel.getByText(/Sin acción · Programar/).click();
+      assert.equal(
+        await legalPanel.getByLabel('Responsable de reevaluación').inputValue(),
+        'Equipo legal',
+      );
+      await legalPanel.getByLabel('Fecha de reevaluación').fill('2027-05-10');
+      await legalPanel.getByText('Crear acción de reevaluación').click();
+      await legalPanel.getByText('Reevaluación programada').waitFor();
+      assert.equal(legalAction.metadata.item_id, 'legal-test-legal');
+      assert.equal(legalAction.metadata.cycle_year, 2027);
+      legalAction = {
+        ...legalAction,
+        status: 'verified',
+        evidence_path: 'demo.pdf',
+        metadata: {
+          ...legalAction.metadata,
+          follow_up: 'Control revisado',
+          effectiveness: 'Eficaz',
+        },
+      };
+      await p.reload();
+      await legalPanel.getByText('Reevaluación cerrada').waitFor();
+      await p
+        .getByRole('button', { name: 'Requieren seguimiento · 0' })
+        .waitFor();
+      await p
+        .getByRole('button', { name: 'Reevaluaciones cerradas · 1' })
+        .click();
+      await legalPanel.getByText('Seguimiento · Control revisado').waitFor();
+      await legalPanel.getByText('Ver evidencia de reevaluación').waitFor();
+      assert.equal(
+        await legalPanel.getByText(/Sin acción · Programar/).count(),
+        0,
+      );
+      legalTest = false;
       const legalLink = await p
         .getByText('Revisar en plan de trabajo')
         .getAttribute('href');

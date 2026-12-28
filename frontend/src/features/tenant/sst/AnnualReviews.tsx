@@ -1,3 +1,9 @@
+import {
+  findReviewAction,
+  reviewClosed,
+  ReviewAction,
+  useExecutionActions,
+} from './ExecutionFollowUp';
 import { SST_DOMAINS } from './sstDomains';
 import type { SstEcosystemPlanItem } from '../../api/tenantApi';
 import { SST_ECOSYSTEM_SECTOR_PACKAGES } from './ecosystemCatalog.generated';
@@ -319,6 +325,7 @@ const legalViews = {
   late: 'Acciones vencidas',
   evaluating: 'Eficacia pendiente',
   followUp: 'Requieren seguimiento',
+  resolved: 'Reevaluaciones cerradas',
 } as const;
 type LegalView = keyof typeof legalViews;
 function legalAlerts(
@@ -744,6 +751,17 @@ function Register({
     { year, tenant },
     { refetchOnMountOrArgChange: true },
   );
+  const followUps = useExecutionActions(
+    kind === 'legal' &&
+      !!result?.history.some((row) => {
+        const item = result.cycle?.legal_plan?.['legal-' + row.id];
+        return (
+          row.data.kind === 'legal' &&
+          item?.status === 'executed' &&
+          item.execution_review?.outcome === 'ineffective'
+        );
+      }),
+  );
   const { data: sites } = useGetTenantSitesQuery(undefined, {
     skip: kind !== 'threat',
   });
@@ -811,8 +829,27 @@ function Register({
   const linkedPlan = (row: Review) => cycle?.legal_plan?.['legal-' + row.id];
   const alerts = new Map<Review, LegalView[]>();
   if (kind === 'legal')
-    for (const row of searched)
-      alerts.set(row, legalAlerts(row, today, horizon, linkedPlan(row)));
+    for (const row of searched) {
+      const item = linkedPlan(row);
+      const flags = legalAlerts(row, today, horizon, item);
+      const review = item?.execution_review;
+      if (
+        review?.outcome === 'ineffective' &&
+        flags.includes('followUp') &&
+        reviewClosed(
+          findReviewAction(
+            followUps.currentData?.items,
+            'plan',
+            'legal-' + row.id,
+            year,
+            review.date,
+          ),
+        )
+      ) {
+        flags[flags.indexOf('followUp')] = 'resolved';
+      }
+      alerts.set(row, flags);
+    }
   const matched =
     kind === 'legal'
       ? searched.filter((row) => alerts.get(row)?.includes(view))
@@ -1375,7 +1412,29 @@ function Register({
             </p>
           )}
           {kind === 'legal' && linkedPlan(row) && (
-            <LegalProgress item={linkedPlan(row)!} />
+            <>
+              <LegalProgress item={linkedPlan(row)!} />
+              {linkedPlan(row)?.status === 'executed' &&
+                linkedPlan(row)?.execution_review?.outcome ===
+                  'ineffective' && (
+                  <section aria-label="Reevaluación del requisito">
+                    <ReviewAction
+                      key={linkedPlan(row)!.execution_review!.date}
+                      query={followUps}
+                      year={year}
+                      kind="plan"
+                      id={'legal-' + row.id}
+                      date={linkedPlan(row)!.execution_review!.date}
+                      name={linkedPlan(row)!.activity}
+                      initial={
+                        linkedPlan(row)!.responsible ||
+                        String(row.data.responsible || '')
+                      }
+                      readOnly={!open || row.data.scope !== 'applies'}
+                    />
+                  </section>
+                )}
+            </>
           )}
           {kind === 'legal' && (
             <nav aria-label="Estándares asociados">
