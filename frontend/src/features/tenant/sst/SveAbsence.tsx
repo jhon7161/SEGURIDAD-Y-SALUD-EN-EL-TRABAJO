@@ -1,3 +1,4 @@
+import { ReturnReview } from './ReturnReview';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
@@ -86,6 +87,7 @@ export function SveAbsence() {
           Cobertura SVE
         </Link>
       </div>
+      <ReturnReview year={year} />
       {data.isError ? (
         <p role="alert">
           No se pudieron consultar todas las fuentes de la vigencia.

@@ -1,3 +1,4 @@
+import { returnReview } from '../../modules/tenant/sst/return-review.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
@@ -16,6 +17,17 @@ const monthlyHoursQuerySchema = z.union([
 ]);
 
 const sstIndicatorRoutes: FastifyPluginAsync = async (app) => {
+  app.get(
+    '/sst/indicators/return-review/:year',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const { year } = z
+        .object({ year: z.coerce.number().int().min(2000).max(2100) })
+        .parse(request.params);
+      const data = await returnReview(app.db, tenantContext(request), year);
+      return reply.header('Cache-Control', 'no-store').send(data);
+    },
+  );
   app.get(
     '/sst/indicators/monthly-hours',
     tenantDbGuard('sst.read'),

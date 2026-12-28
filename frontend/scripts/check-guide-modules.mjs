@@ -705,6 +705,15 @@ try {
           ],
         };
     }
+    if (absenceTest && path.includes('/indicators/return-review/'))
+      return {
+        workers: path.endsWith('/2026') ? 4 : 0,
+        exams: 2,
+        moves: 2,
+        pending_moves: 1,
+        open_sve: 3,
+        pending_sve: 2,
+      };
     if (absenceTest && path.includes('indicators/monthly-hours'))
       return {
         months: path.includes('2027')
@@ -1778,8 +1787,19 @@ try {
       assert(!(await p.locator('body').innerText()).includes('Reservado'));
       await btn('Pantalla completa').click();
       await btn('Salir de pantalla completa').click();
+      const returns = p.getByRole('region', {
+        name: 'Revisión posterior a incapacidades',
+      });
+      await returns.getByText(/Sin incapacidades aprobadas/).waitFor();
       await p.getByLabel('Año de ausentismo').selectOption('2026');
       await p.getByText('Ausentismo · 2026').waitFor();
+      await returns.getByText('2 sin examen posterior registrado').waitFor();
+      await returns.getByText('1 con verificación pendiente hoy').waitFor();
+      await returns.getByText('2 con revisión vencida o sin fecha').waitFor();
+      assert.match(
+        await returns.getByText('Revisar seguimientos').getAttribute('href'),
+        /year=2026/,
+      );
       assert.equal(await table.locator('tfoot td').nth(6).innerText(), '—');
       medicalTest = true;
       absenceTest = false;
