@@ -510,6 +510,52 @@ export async function listManagementRecords(
   }
 }
 
+export async function validateRelocationFollowUp(
+  client: PoolClient, tenant: string,
+  input: { record_type: string; metadata?: Record<string, unknown>; status?: string;
+    start_date?: string | null; due_date?: string | null; evidence_path?: string | null },
+  previous?: Record<string, unknown>,
+) {
+  const meta = input.metadata;
+  if (previous && (previous.source === 'job_relocation' || meta?.source === 'job_relocation') &&
+      (previous.source !== meta?.source || previous.relocation_id !== meta?.relocation_id ||
+       (previous.status === 'cancelled' && input.status !== 'cancelled'))) {
+    throw new AppError('conflict', 'No se puede cambiar el vínculo con la reubicación.', 409);
+  }
+  if (meta?.source !== 'job_relocation') return;
+  const id = meta.relocation_id;
+  if (input.record_type !== 'mejora' || typeof id !== 'string' ||
+      !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) {
+    throw new AppError('bad_request', 'Referencia de reubicación inválida.', 400);
+  }
+  const { rows } = await client.query<{site: string; start: string}>(
+    `SELECT destination_site_id AS site, effective_date::text AS start
+       FROM hr.job_relocations
+      WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL AND status='applied'
+        AND (app.has_tenant_wide_access() OR app.is_site_accessible(destination_site_id))
+      FOR UPDATE`, [tenant, id]);
+  const move = rows[0];
+  if (!move) throw new AppError('conflict', 'Reubicación aplicada no disponible.', 409);
+  if (!previous) {
+    const existing = await client.query(
+      `SELECT id FROM sst.management_records WHERE tenant_id=$1 AND deleted_at IS NULL
+        AND record_type='mejora' AND status<>'cancelled'
+        AND metadata->>'source'='job_relocation' AND metadata->>'relocation_id'=$2 LIMIT 1`,
+      [tenant, id]);
+    if (existing.rows.length) throw new AppError('conflict', 'El traslado ya tiene seguimiento.', 409);
+  }
+  if (!input.due_date || input.start_date !== move.start || input.due_date < move.start ||
+      typeof meta.responsible !== 'string' || !meta.responsible.trim()) {
+    throw new AppError('bad_request', 'Conserva la fecha del traslado e indica responsable y plazo.', 400);
+  }
+  if ((input.status === 'completed' || input.status === 'verified') &&
+      (!input.evidence_path?.trim() || meta.effectiveness !== 'Eficaz' ||
+       typeof meta.follow_up !== 'string' || !meta.follow_up.trim())) {
+    throw new AppError('bad_request', 'El cierre requiere seguimiento, eficacia y evidencia.', 400);
+  }
+  return move.site;
+}
+
 export async function createManagementRecord(
   pool: Pool,
   actor: ManagementActor,
@@ -523,6 +569,8 @@ export async function createManagementRecord(
         input.record_type,
         input.metadata ?? null,
       );
+      const destination = await validateRelocationFollowUp(client, actor.tenantId, input);
+      if (destination) input = { ...input, site_id: destination };
       await assertStandardCodes(client, input.standard_codes);
       await assertSite(client, actor.tenantId, input.site_id);
       await assertEmployee(client, actor.tenantId, input.responsible_employee_id);
@@ -632,6 +680,8 @@ export async function updateManagementRecord(
           merged.metadata,
         );
       }
+      const destination = await validateRelocationFollowUp(client, actor.tenantId, merged, { ...current.metadata, status: current.status });
+      if (destination) merged.site_id = destination;
       await assertStandardCodes(client, merged.standard_codes);
       await assertSite(client, actor.tenantId, merged.site_id);
       await assertEmployee(client, actor.tenantId, merged.responsible_employee_id);

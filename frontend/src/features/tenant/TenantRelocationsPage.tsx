@@ -1,3 +1,4 @@
+import { RelocationFollowUp } from './sst/RelocationFollowUp';
 import { DestinationReview } from './sst/DestinationReview';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -551,7 +552,7 @@ export function TenantRelocationsPage() {
                         setDetail(item);
                       }}
                     >
-                      Detalle
+                      {item.status === 'applied' ? 'Detalle y seguimiento' : 'Detalle'}
                     </button>
                     {canManage && item.status === 'pending' && (
                       <>
@@ -1073,6 +1074,7 @@ export function TenantRelocationsPage() {
                 <p>{detail.compatibility_notes}</p>
               </>
             )}
+            {detail.status === 'applied' && <RelocationFollowUp key={detail.id} move={detail} canManage={canManage} />}
             {detail.applied_at && (
               <p className="table-secondary">
                 Aplicada el {new Date(detail.applied_at).toLocaleString('es-CO')}

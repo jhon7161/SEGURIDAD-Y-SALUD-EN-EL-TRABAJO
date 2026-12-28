@@ -636,6 +636,15 @@ try {
               effective_date: '2027-01-31',
               destination_position_name: 'Destino demo',
             },
+            {
+              id: 'applied-demo',
+              employee_name: 'Trabajador seleccionado',
+              employee_id: 'emp',
+              status: 'applied',
+              effective_date: '2026-02-01',
+              restriction_snapshot: [],
+              destination_position_name: 'Cargo',
+            },
           ],
         };
       if (path.includes('occupational-exams'))
@@ -1824,6 +1833,27 @@ try {
       assert.equal(followLink.searchParams.get('seguimiento'), 'rec');
       await followUp.getByRole('link', { name: 'Revisar reubicación' }).click();
       await p.getByText(/Historial del trabajador seleccionado/).waitFor();
+      await btn('Detalle y seguimiento').click();
+      await p
+        .getByLabel('Responsable del seguimiento')
+        .fill('Coordinación SST');
+      await p.getByLabel('Fecha de revisión').fill('2026-01-01');
+      assert(await btn('Programar seguimiento').isDisabled());
+      await p.getByLabel('Fecha de revisión').fill('2026-03-01');
+      await btn('Programar seguimiento').click();
+      const moveAction = p.getByText(
+        'Abrir seguimiento en el plan de mejoramiento',
+      );
+      await moveAction.waitFor();
+      assert.match(
+        await moveAction.getAttribute('href'),
+        /accionReubicacion=mejora-demo/,
+      );
+      const payload = writes.pop();
+      assert.equal(payload.metadata.relocation_id, 'applied-demo');
+      assert.equal(payload.metadata.responsible, 'Coordinación SST');
+      assert(!JSON.stringify(payload).includes('Trabajador seleccionado'));
+      await p.keyboard.press('Escape');
       await btn('Nueva reubicación').click();
       await p.getByText('Trabajador seleccionado', { exact: true }).waitFor();
       assert(reads.some((x) => x.includes('/relocations?employee_id=emp')));

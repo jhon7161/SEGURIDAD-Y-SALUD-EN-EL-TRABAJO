@@ -137,6 +137,7 @@ function progressFromStatus(
 }
 
 function sourceLabel(source: string): string {
+  if (source === 'job_relocation') return 'Reubicación laboral';
   if (source === 'environmental_measurement') return 'Medición ambiental';
   if (source === 'area_inspection') return 'Inspección de área';
   if (source === 'committee_meeting') return 'Reunión de comité';
@@ -417,7 +418,7 @@ export function SstImprovementPlan({
   }, [auditsData?.items, improvementsData?.items]);
 
   const [params, setParams] = useSearchParams();
-  const focused = params.get('accionMedicion') || params.get('accionInspeccion') || params.get('accionComite') || params.get('accionSimulacro') || params.get('accionEquipo');
+  const focused = params.get('accionReubicacion') || params.get('accionMedicion') || params.get('accionInspeccion') || params.get('accionComite') || params.get('accionSimulacro') || params.get('accionEquipo');
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (focused) return actions.filter(action => action.recordId === focused);
@@ -492,6 +493,7 @@ export function SstImprovementPlan({
   const linkedControl = metaText(original?.metadata, 'risk_control_id');
 
   const fromCommittee = metaText(original?.metadata, 'source') === 'committee_meeting';
+  const fromMove = metaText(original?.metadata, 'source') === 'job_relocation';
   const fromMeasurement = metaText(original?.metadata, 'source') === 'environmental_measurement';
   const inspectionOrDrill = ['equipment_inspection', 'emergency_drill'].includes(metaText(original?.metadata, 'source'));
   async function saveAction() {
@@ -501,12 +503,20 @@ export function SstImprovementPlan({
       setError('La acción ya no está disponible. Actualiza el plan.');
       return;
     }
-    if ((linkedControl || fromMeasurement || inspectionOrDrill || fromCommittee) && draft.status === 'verified' && draft.effectiveness !== 'Eficaz') {
+    if ((linkedControl || fromMove || fromMeasurement || inspectionOrDrill || fromCommittee) && draft.status === 'verified' && draft.effectiveness !== 'Eficaz') {
       setError('Para verificar el cierre, confirma la eficacia. Si el control falló, continúa el seguimiento.');
       return;
     }
-    if ((linkedControl || fromMeasurement || inspectionOrDrill || fromCommittee) && draft.effectiveness !== 'Pendiente' && !draft.followUp.trim()) {
+    if ((linkedControl || fromMove || fromMeasurement || inspectionOrDrill || fromCommittee) && draft.effectiveness !== 'Pendiente' && !draft.followUp.trim()) {
       setError('Describe cómo comprobaste la eficacia y qué resultado obtuviste.');
+      return;
+    }
+    if (fromMove && (!draft.responsible.trim() || !draft.dueDate || !draft.startDate || draft.dueDate < draft.startDate)) {
+      setError('Indica el responsable y un plazo desde la fecha del traslado.');
+      return;
+    }
+    if (fromMove && ['completed','verified'].includes(draft.status) && (!draft.evidencePath && !draft.evidence || draft.effectiveness !== 'Eficaz' || !draft.followUp.trim())) {
+      setError('Para cerrar el seguimiento, adjunta evidencia, documenta la revisión y confirma la eficacia.');
       return;
     }
     if (draft.title.trim().length < 3) {
@@ -527,7 +537,7 @@ export function SstImprovementPlan({
       const status = draft.status;
       const body = {
         record_type: 'mejora' as const,
-        ...((inspectionOrDrill || fromMeasurement) && original ? { site_id: original.site_id } : {}),
+        ...((inspectionOrDrill || fromMove || fromMeasurement) && original ? { site_id: original.site_id } : {}),
         standard_codes: draft.standards,
         title: draft.title.trim(),
         description: draft.description.trim() || null,
@@ -777,12 +787,13 @@ export function SstImprovementPlan({
 
         {focused && (
           <Alert tone="info">
-            {loadingImprovements ? 'Consultando acción…' : filtered.length ? (params.has('accionMedicion') ? 'Acción seleccionada desde Mediciones ambientales.' : params.has('accionInspeccion') ? 'Acción seleccionada desde Inspecciones.' : params.has('accionComite') ? 'Compromiso seleccionado desde Comités.' : 'Acción seleccionada desde Emergencias.') : 'Acción no disponible para esta empresa o usuario.'}
+            {loadingImprovements ? 'Consultando acción…' : filtered.length ? (params.has('accionReubicacion') ? 'Seguimiento de reubicación seleccionado.' : params.has('accionMedicion') ? 'Acción seleccionada desde Mediciones ambientales.' : params.has('accionInspeccion') ? 'Acción seleccionada desde Inspecciones.' : params.has('accionComite') ? 'Compromiso seleccionado desde Comités.' : 'Acción seleccionada desde Emergencias.') : 'Acción no disponible para esta empresa o usuario.'}
             <button type="button" className="button button--secondary" onClick={() => {
               const next = new URLSearchParams(params);
               next.delete('accionEquipo');
               next.delete('accionSimulacro');
               next.delete('accionComite');
+              next.delete('accionReubicacion');
               next.delete('accionMedicion');
               next.delete('accionInspeccion');
               setParams(next, { replace: true });
@@ -1130,6 +1141,7 @@ export function SstImprovementPlan({
         onClose={() => setModalOpen(false)}
       >
         {error && <Alert tone="error" onClose={() => setError(null)}>{error}</Alert>}
+        {fromMove && <Alert tone="info">Verifica los ajustes del puesto y adjunta evidencia sin datos médicos ni identificadores del trabajador.</Alert>}
         {fromCommittee && <Alert tone="info">Compromiso general de comité. Omite datos confidenciales del acta y de los casos en el seguimiento y los archivos.</Alert>}
         {inspectionOrDrill && (
           <Alert tone="info">
@@ -1184,6 +1196,7 @@ export function SstImprovementPlan({
             <input
               className="input"
               type="date"
+              readOnly={fromMove}
               value={draft.startDate}
               onChange={(event) =>
                 setDraft((current) => ({
