@@ -155,6 +155,7 @@ export function readReviews(
     const cycle = (
       await c.query(
         `SELECT status,worker_count,risk_level,standard_set,
+           design->'sector_packages' AS sector_packages,
            (closed_at AT TIME ZONE 'America/Bogota')::date::text AS closed_on
          FROM sst.cycles WHERE tenant_id=$1 AND year=$2`,
         args,

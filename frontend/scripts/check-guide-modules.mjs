@@ -97,6 +97,29 @@ try {
     const req = r.request(),
       path = req.url();
     if (documents && path.includes('/annual-reviews')) {
+      const profileYear = new URL(path).searchParams.get('year');
+      if (profileYear !== '2026') {
+        const [worker_count, risk_level] = {
+          2025: [10, 'III'],
+          2024: [11, 'II'],
+          2023: [50, 'I'],
+          2022: [51, 'I'],
+          2021: [8, 'IV'],
+        }[profileYear];
+        return r.fulfill({
+          json: {
+            cycle: {
+              status: 'active',
+              worker_count,
+              risk_level,
+              standard_set: 'small_7',
+              sector_packages: ['trabajo_en_alturas', 'riesgo_biologico'],
+            },
+            history: [],
+            standards: [],
+          },
+        });
+      }
       const legal = {
         kind: 'legal',
         title: 'Norma demo',
@@ -2455,6 +2478,46 @@ try {
       await p
         .getByText('Requisitos · 1 de 4 · Estándares vinculados · 1')
         .waitFor();
+    }
+    if (i === 6) {
+      for (const [year, expected] of [
+        [2025, 7],
+        [2024, 21],
+        [2023, 21],
+        [2022, 60],
+        [2021, 60],
+      ]) {
+        await p.goto(
+          base + '/scripts/guide-fixture.html?module=16&year=' + year,
+        );
+        await p.getByText(/Crear desde el catálogo/).click();
+        const profile = p.getByRole('region', {
+          name: 'Perfil de revisión legal',
+        });
+        await profile
+          .getByText(
+            'Referencia general por tamaño y riesgo · ' +
+              expected +
+              ' estándares',
+          )
+          .waitFor();
+        assert.equal(
+          await profile.getByRole('alert').count(),
+          expected === 7 ? 0 : 1,
+        );
+        await profile
+          .getByText(/Revisión manual sin vínculo directo/)
+          .waitFor();
+        await profile
+          .getByRole('button', { name: 'Por actividad · 1' })
+          .click();
+        await p.getByText('Motivo · Trabajo en alturas').waitFor();
+        assert.equal(await p.locator('.ar-catalog section').count(), 1);
+        await profile
+          .getByRole('button', { name: /Catálogo completo/ })
+          .click();
+        assert.ok((await p.locator('.ar-catalog section').count()) > 1);
+      }
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

@@ -1,3 +1,4 @@
+import { SST_ECOSYSTEM_SECTOR_PACKAGES } from './ecosystemCatalog.generated';
 import { MasterPicker } from './MasterBoard';
 import { EventCounts, useEventIndex } from './EventCounts';
 import { useState, type FormEvent } from 'react';
@@ -42,6 +43,8 @@ type Response = {
   standards?: Standard[];
   cycle: null | {
     status: string;
+    standard_set?: 'small_7' | 'medium_21' | 'large_60';
+    sector_packages?: string[] | null;
     worker_count: number;
     risk_level: string;
     closed_on?: string | null;
@@ -177,11 +180,24 @@ function legalAlerts(row: Review, today: string, horizon: string): LegalView[] {
   if (isPending(row) && d.due && String(d.due) < today) alerts.push('late');
   return alerts;
 }
+const packageByRequirement: Record<string, string> = {
+  'resolucion-4272-2021': 'trabajo_en_alturas',
+  'resolucion-0491-2020': 'espacios_confinados',
+  'resolucion-40284-2026': 'riesgo_electrico',
+  'decreto-1496-2018': 'riesgo_quimico_sga',
+  'resolucion-40595-2022': 'seguridad_vial_pesv',
+  'resolucion-2764-2022': 'riesgo_psicosocial',
+  'resolucion-2413-1979': 'construccion',
+  'decreto-1886-2015': 'mineria',
+};
+const plans = { small_7: 7, medium_21: 21, large_60: 60 };
 function LegalStarter({
+  cycle,
   start,
   history,
   year,
 }: {
+  cycle: NonNullable<Response['cycle']>;
   start: (item: SstLegalCatalogItem) => void;
   history: Review[];
   year: number;
@@ -193,11 +209,46 @@ function LegalStarter({
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .trim();
-  const results = SST_LEGAL_CATALOG.filter((item) =>
+  const [mode, setMode] = useState<'all' | 'suggested' | 'sector'>('suggested');
+  const { worker_count: count, risk_level: risk, standard_set: plan } = cycle;
+  const expected =
+    Number.isInteger(count) &&
+    count > 0 &&
+    ['I', 'II', 'III', 'IV', 'V'].includes(risk)
+      ? count > 50 || risk === 'IV' || risk === 'V'
+        ? 60
+        : count > 10
+          ? 21
+          : 7
+      : null;
+  const selected = new Set(
+    Array.isArray(cycle.sector_packages) ? cycle.sector_packages : [],
+  );
+  const packages = SST_ECOSYSTEM_SECTOR_PACKAGES.filter((pkg) =>
+    selected.has(pkg.id),
+  );
+  const sector = (item: SstLegalCatalogItem) =>
+    packages.find((pkg) => pkg.id === packageByRequirement[item.id]);
+  const available = SST_LEGAL_CATALOG.filter((item) => item.year <= year);
+  const suggested = available
+    .filter((item) => item.base || sector(item))
+    .sort((a, b) => Number(!!sector(b)) - Number(!!sector(a)));
+  const sectorItems = suggested.filter(sector);
+  const unmatched = packages.filter(
+    (pkg) =>
+      !sectorItems.some((item) => packageByRequirement[item.id] === pkg.id),
+  );
+  const choices = { all: SST_LEGAL_CATALOG, suggested, sector: sectorItems };
+  const results = choices[mode].filter((item) =>
     normalize(
-      [item.norm, item.article, item.requirement, ...(item.tags ?? [])].join(
-        ' ',
-      ),
+      [
+        item.norm,
+        item.article,
+        item.requirement,
+        item.appliesTo,
+        sector(item)?.name,
+        ...(item.tags ?? []),
+      ].join(' '),
     ).includes(normalize(query)),
   );
   return (
@@ -206,6 +257,60 @@ function LegalStarter({
         Crear desde el catálogo · {SST_LEGAL_CATALOG_NORMS.length} normas y
         guías
       </summary>
+      <section aria-label="Perfil de revisión legal">
+        <strong>
+          Perfil {year} · {count} trabajadores · Riesgo {risk} ·{' '}
+          {plan ? plans[plan] : '—'} estándares configurados
+        </strong>
+        {expected === null ? (
+          <p>Completa el tamaño y el riesgo en el diseño anual.</p>
+        ) : (
+          <p>Referencia general por tamaño y riesgo · {expected} estándares</p>
+        )}
+        {expected && plan && plans[plan] !== expected && (
+          <p role="alert">
+            El plan difiere de la referencia general. Revisa el diseño y las
+            condiciones especiales antes de cambiarlo.
+          </p>
+        )}
+        <p>
+          Actividades del diseño ·{' '}
+          {packages.map((pkg) => pkg.name).join(', ') || 'Sin selección'}
+        </p>
+        {!!unmatched.length && (
+          <p>
+            Revisión manual sin vínculo directo ·{' '}
+            {unmatched.map((pkg) => pkg.name).join(', ')}
+          </p>
+        )}
+        <Link to={'/app/sst?seccion=diseno&year=' + year}>
+          Consultar diseño anual
+        </Link>
+        <p>
+          Las sugerencias incluyen la base del catálogo y coincidencias por
+          actividad hasta {year}. Confirma la vigencia y la aplicabilidad. El
+          catálogo completo también incluye otros años.
+        </p>
+        <nav className="ar-tabs" aria-label="Alcance del catálogo">
+          {(['suggested', 'sector', 'all'] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={key === mode}
+              onClick={() => setMode(key)}
+            >
+              {
+                {
+                  suggested: 'Sugeridos',
+                  sector: 'Por actividad',
+                  all: 'Catálogo completo',
+                }[key]
+              }{' '}
+              · {choices[key].length}
+            </button>
+          ))}
+        </nav>
+      </section>
       <p>
         Última revisión del catálogo · {SST_LEGAL_CATALOG_REVIEWED_AT}. Confirma
         en la fuente las fechas, el alcance y los cambios para {year}.
@@ -236,6 +341,10 @@ function LegalStarter({
                 {item.norm} · {item.article}
               </strong>
               <p>{item.requirement}</p>
+              <p>Ámbito · {item.appliesTo}</p>
+              {mode !== 'all' && (
+                <p>Motivo · {sector(item)?.name ?? 'Base del catálogo'}</p>
+              )}
               <nav>
                 <a href={legalNormUrl(item)} target="_blank" rel="noreferrer">
                   Consultar fuente ↗
@@ -771,8 +880,9 @@ function Register({
         </section>
       )}
       {message && <p role="status">{message}</p>}
-      {kind === 'legal' && open && editing === undefined && (
+      {kind === 'legal' && open && cycle && editing === undefined && (
         <LegalStarter
+          cycle={cycle}
           history={history}
           year={year}
           start={(item) => {
