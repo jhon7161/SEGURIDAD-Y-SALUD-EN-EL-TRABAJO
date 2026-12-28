@@ -1,3 +1,4 @@
+import { api as coverageApi, coverageGaps, TaskCoverage } from './sst/SurveillanceCoverage';
 import { eventReview, type EventReview } from './sst/eventReview';
 import { ControlEvidence, ControlProof } from './sst/ControlEvidence';
 import { ControlAssignment } from './sst/ControlAssignment';
@@ -299,6 +300,12 @@ export function TenantRisksPage({
   const today = todayLocal();
   const [priority, prioritize] = useState<Priority>('all');
   const grouped = useMemo(() => groupControls(controlList.currentData?.items ?? []), [controlList.currentData]);
+  const canSeeCoverage = !!context?.permissions.includes('sst.medical.read') && !!context?.permissions.includes('sst.read');
+  const coverage = coverageApi.useSurveillanceCoverageQuery(
+    { tenant: context?.tenant_id ?? '', year },
+    { skip: mode !== 'Seguimiento' || !canSeeCoverage || !context?.tenant_id, refetchOnMountOrArgChange: true },
+  );
+  const byTask = useMemo(() => new Map(coverage.currentData?.items.map(t => [t.id, t])), [coverage.currentData]);
   const tags = new Map<string, Set<Priority>>();
   const signals = new Map<string, EventReview>();
   const end = weekEnd(today);
@@ -312,13 +319,14 @@ export function TenantRisksPage({
       (Number(row.evaluation_date.slice(0, 4)) <= year &&
         (!c.due_date || Number(c.due_date.slice(0, 4)) <= year)));
     const review = !!(row.status !== 'cerrado' && row.review_date && row.review_date <= today && row.review_date.slice(0, 4) <= String(year));
+    const taskCoverage = mode === 'Seguimiento' && canSeeCoverage && !coverage.isError ? byTask.get(row.id) : undefined;
     const carried = (mode === 'Seguimiento' || mode === 'Controles') &&
       Number(row.evaluation_date.slice(0,4)) <= year && (due.some(openControl) || review);
     if (
       !inPeriod(row, period) &&
       !(
         period === String(year) &&
-        (linked || carried || history.length ||
+        (linked || carried || taskCoverage || history.length ||
           (inherit &&
             row.status !== 'cerrado' &&
             Number(row.evaluation_date.slice(0, 4)) < year))
@@ -334,6 +342,10 @@ export function TenantRisksPage({
     if (mode === 'Seguimiento') {
       const flags = followUp(due, today, end, review, row.status !== 'cerrado' && !history.length && row.evaluation_date.slice(0,4) <= String(year), !!linked);
       if (signals.get(row.id)?.pending) flags.add('eventReview');
+      if (taskCoverage && coverageGaps(taskCoverage).length) {
+        flags.add('surveillance');
+        flags.add('all');
+      }
       if (!flags.size) return false;
       tags.set(row.id, flags);
     }
@@ -894,13 +906,14 @@ export function TenantRisksPage({
       )}
       {mode === 'Seguimiento' && <>
         <div className="risk-followup" role="group" aria-label="Prioridades de seguimiento">
-          {(Object.keys(priorities) as Priority[]).map(k=>
-            <button key={k} type="button" data-kind={k} aria-pressed={priority===k}
+          {(Object.keys(priorities) as Priority[]).filter(k=>k!=='surveillance'||canSeeCoverage).map(k=>
+            <button key={k} type="button" data-kind={k} disabled={k==='surveillance' && (!coverage.currentData || coverage.isError)} aria-pressed={priority===k}
               onClick={()=>prioritize(priority===k?'all':k)}>
-              {priorities[k]}<strong>{isLoading || isError || !controlList.currentData || controlList.isError || events.status
+              {priorities[k]}<strong>{(k==='surveillance' && (!coverage.currentData || coverage.isError)) || isLoading || isError || !controlList.currentData || controlList.isError || events.status
                 ? '—' : scoped.filter(row=>tags.get(row.id)?.has(k)).length}</strong>
             </button>)}
         </div>
+        {canSeeCoverage && coverage.isError && <p role="alert">Cobertura de vigilancia no disponible. <button type="button" onClick={()=>void coverage.refetch()}>Reintentar cobertura</button></p>}
         <small>Cada cifra cuenta tareas, no controles. Una tarea puede aparecer en varias categorías. Los plazos se comparan con hoy ({today}). Se incluyen pendientes de años anteriores. «Revisar por eventos» compara los eventos de {year} con la última valoración GTC 45 de esa vigencia.</small>
       </>}
       {section === 'intervencion' && (
@@ -1002,6 +1015,9 @@ export function TenantRisksPage({
                       expuesto
                       {assessment.workers_exposed === 1 ? '' : 's'}
                     </div>
+                    {mode === 'Seguimiento' && canSeeCoverage && !coverage.isError && byTask.has(assessment.id) && (
+                      <TaskCoverage task={byTask.get(assessment.id)!} year={year} />
+                    )}
                   </td>
                   <td data-label="GTC 45">
                     <GtcEvaluation

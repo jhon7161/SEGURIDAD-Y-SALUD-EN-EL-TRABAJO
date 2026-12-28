@@ -1651,6 +1651,40 @@ try {
         base +
           '/scripts/guide-fixture.html?module=6&seccion=seguimiento&year=2027',
       );
+      const gaps = p.locator('button[data-kind=surveillance]');
+      await gaps.locator('strong').getByText('2', { exact: true }).waitFor();
+      await gaps.click();
+      const coverageRow = p
+        .getByRole('row')
+        .filter({ hasText: 'Sin EMO registrado · 1' });
+      await coverageRow.getByText(/Sin registro SVE · 2/).waitFor();
+      const exactTask = new URL(
+        await coverageRow
+          .getByText('Ver cobertura de esta tarea')
+          .getAttribute('href'),
+        base,
+      );
+      assert.equal(exactTask.searchParams.get('valoracion'), 'link');
+      assert.equal(exactTask.searchParams.get('year'), '2027');
+      exactTask.searchParams.set('module', '1');
+      await p.goto(base + '/scripts/guide-fixture.html' + exactTask.search);
+      const coverageTable = p.getByRole('region', {
+        name: 'Matriz de cobertura',
+      });
+      await coverageTable.getByText('6 de 8').waitFor();
+      assert.equal(await coverageTable.locator('tbody tr').count(), 1);
+      assert.match(
+        await coverageTable
+          .getByText('Seguimiento EMO del programa')
+          .getAttribute('href'),
+        /vista=seguimiento.*program=visual/,
+      );
+      await btn('Ver todas las tareas').click();
+      await coverageTable.locator('tbody tr').nth(1).waitFor();
+      await p.goto(
+        base +
+          '/scripts/guide-fixture.html?module=6&seccion=seguimiento&year=2027',
+      );
       const reviewEvents = p.locator('button[data-kind=eventReview]');
       await reviewEvents
         .locator('strong')

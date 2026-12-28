@@ -84,6 +84,50 @@ const metrics: [string, (t: Task) => boolean][] = [
     (t) => hasAlert(t) && pendingEnrollment(t),
   ],
 ];
+export function coverageGaps(task: Task) {
+  return metrics
+    .slice(1, 9)
+    .filter(([, test]) => test(task))
+    .map(([name]) => name);
+}
+export function TaskCoverage({ task, year }: { task: Task; year: number }) {
+  const missing = (value: number | null) =>
+    task.confirmed == null || value == null
+      ? 'Restringido'
+      : String(Math.max(0, task.confirmed - value));
+  return (
+    <div className="table-secondary">
+      <Link
+        to={
+          '/app/sst/salud?' +
+          new URLSearchParams({
+            seccion: 'sve',
+            vista: 'cobertura',
+            year: String(year),
+            valoracion: task.id,
+          })
+        }
+      >
+        Ver cobertura de esta tarea
+      </Link>
+      <div>Exposición confirmada · {task.confirmed ?? 'Restringido'}</div>
+      {task.confirmed != null && task.confirmed > 0 && (
+        <div>
+          Sin EMO registrado · {missing(task.examined)}
+          <br />
+          Sin registro SVE · {missing(task.enrolled)}
+        </div>
+      )}
+      <small>
+        {coverageGaps(task)
+          .filter(
+            (name) => !['EMO sin registro', 'SVE sin registro'].includes(name),
+          )
+          .join(' · ')}
+      </small>
+    </div>
+  );
+}
 const normalize = (s: string) =>
   s
     .normalize('NFD')
@@ -110,11 +154,15 @@ export function SurveillanceCoverage({
   const [limit, show] = useState(40);
   const back = new URLSearchParams(params);
   back.delete('vista');
-  for (const key of ['site', 'area', 'position']) back.delete(key);
+  for (const key of ['site', 'area', 'position', 'valoracion'])
+    back.delete(key);
   if (program) back.set('program', program);
-  const scoped = ['site', 'area', 'position'].some((k) => params.has(k));
+  const scoped = ['site', 'area', 'position', 'valoracion'].some((k) =>
+    params.has(k),
+  );
   const rows = (q.currentData?.items ?? []).filter(
     (t) =>
+      (!params.get('valoracion') || params.get('valoracion') === t.id) &&
       (!params.get('site') || params.get('site') === t.site_id) &&
       (!params.get('area') || params.get('area') === t.area_id) &&
       (!params.get('position') || params.get('position') === t.position_id) &&
@@ -149,13 +197,16 @@ export function SurveillanceCoverage({
             className="button button--ghost"
             onClick={() => {
               const next = new URLSearchParams(params);
-              for (const k of ['site', 'area', 'position']) next.delete(k);
+              for (const k of ['site', 'area', 'position', 'valoracion'])
+                next.delete(k);
               setParams(next);
               show(40);
               pick(0);
             }}
           >
-            Quitar filtros del perfil
+            {params.has('valoracion')
+              ? 'Ver todas las tareas'
+              : 'Quitar filtros del perfil'}
           </button>
         )}
         {full.button}
@@ -315,13 +366,53 @@ export function SurveillanceCoverage({
                         </td>
                         <td>{t.position || 'Sin cargo'}</td>
                         <td>
-                          {t.programs
-                            .map(
-                              (key) =>
-                                programs.find((p) => p.key === key)?.short ??
-                                key,
-                            )
-                            .join(', ') || 'Sin asignar'}
+                          {t.programs.length
+                            ? t.programs.map((key) => {
+                                const programInfo = programs.find(
+                                  (p) => p.key === key,
+                                );
+                                return (
+                                  <div key={key}>
+                                    {programInfo ? (
+                                      <Link
+                                        to={
+                                          '?' +
+                                          new URLSearchParams({
+                                            seccion: 'sve',
+                                            year: String(year),
+                                            program: key,
+                                          })
+                                        }
+                                      >
+                                        {programInfo.short}
+                                      </Link>
+                                    ) : (
+                                      key
+                                    )}
+                                    {programInfo &&
+                                      ctx?.permissions.includes(
+                                        'sst.medical.read',
+                                      ) && (
+                                        <small>
+                                          <Link
+                                            to={
+                                              '?' +
+                                              new URLSearchParams({
+                                                seccion: 'sve',
+                                                vista: 'seguimiento',
+                                                year: String(year),
+                                                program: key,
+                                              })
+                                            }
+                                          >
+                                            Seguimiento EMO del programa
+                                          </Link>
+                                        </small>
+                                      )}
+                                  </div>
+                                );
+                              })
+                            : 'Sin asignar'}
                         </td>
                         <td>
                           {t.staff ?? '—'}
