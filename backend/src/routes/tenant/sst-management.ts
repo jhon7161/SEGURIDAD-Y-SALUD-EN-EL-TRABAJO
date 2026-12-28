@@ -1,3 +1,4 @@
+import { personalDeadlines } from '../../modules/tenant/sst/personal-deadlines.js';
 import type { FastifyPluginAsync } from 'fastify';
 import {
   createManagementRecord,
@@ -11,9 +12,14 @@ import {
   managementRecordQuerySchema,
   updateManagementRecordSchema,
 } from '../../modules/tenant/sst/management-schemas.js';
-import { tenantContext, tenantDbAnyGuard } from './guards.js';
+import { tenantContext, tenantDbGuard, tenantDbAnyGuard } from './guards.js';
 
 const sstManagementRoutes: FastifyPluginAsync = async (app) => {
+  app.get('/sst/my-deadlines', tenantDbGuard('sst.read'), async (request, reply) => {
+    const data = await personalDeadlines(app.db, tenantContext(request));
+    return reply.header('Cache-Control', 'no-store').send(data);
+  });
+
   app.get(
     '/sst/management-records',
     tenantDbAnyGuard(['sst.read', 'pesv.manage']),

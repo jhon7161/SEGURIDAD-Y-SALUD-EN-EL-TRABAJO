@@ -31,6 +31,7 @@ try {
       JSON.stringify({
         tenant: 'demo',
         grants: [
+          'membership.read',
           'employee.read',
           'sst.manage',
           'sst.medical.read',
@@ -93,6 +94,42 @@ try {
   await p.route('**/v1/**', (r) => {
     const req = r.request(),
       path = req.url();
+    if (path.endsWith('/tenant/users'))
+      return r.fulfill({
+        json: {
+          items: [
+            {
+              user_id: 'user-demo',
+              full_name: 'Equipo quirúrgico',
+              status: 'active',
+              email: 'test@example.com',
+            },
+          ],
+        },
+      });
+    if (path.includes('/tenant/notifications?'))
+      return r.fulfill({ json: { items: [], unread_count: 0 } });
+    if (path.endsWith('/sst/my-deadlines'))
+      return r.fulfill({
+        json: {
+          items: [
+            {
+              id: 'a1',
+              title: 'Reevaluar puesto',
+              year: 2026,
+              due: '2026-12-25',
+              days: -1,
+            },
+            {
+              id: 'a2',
+              title: 'Inspección',
+              year: 2026,
+              due: '2026-12-26',
+              days: 0,
+            },
+          ],
+        },
+      });
     if (dashboard) {
       let json = { items: [] };
       if (path.includes('2.4.1/workspace'))
@@ -1669,6 +1706,9 @@ try {
       await btn('Seguimiento').click();
       const edit = p.locator('.full-screen-view');
       await edit
+        .getByLabel('Cuenta responsable para avisos')
+        .selectOption('user-demo');
+      await edit
         .getByRole('combobox', { name: 'Estado' })
         .selectOption('verified');
       await btn('Actualizar acción').click();
@@ -1688,6 +1728,7 @@ try {
       assert.equal(updated.metadata.risk_control_id, 'carry');
       assert.equal(updated.metadata.source, 'area_inspection');
       assert.equal(updated.metadata.responsible, 'Equipo quirúrgico');
+      assert.equal(updated.responsible_user_id, 'user-demo');
       const riskUrl = new URL(
         await p
           .getByRole('link', { name: 'Revisar riesgo en GTC 45' })
@@ -2169,6 +2210,12 @@ try {
       assert.equal(adjustment.metadata.sve_program, 'visual');
     }
     if (i === 6) {
+      await p.goto(base + '/scripts/guide-fixture.html?module=14');
+      await p.getByRole('button', { name: /Notificaciones/ }).click();
+      const tasks = p.getByRole('region', { name: 'Mis vencimientos SST' });
+      await tasks.getByText(/Vence hoy/).waitFor();
+      await tasks.getByText(/Vencida ·/).click();
+      await p.waitForURL(/accionTablero=a1/);
       dashboard = true;
       await p.goto(base + '/scripts/guide-fixture.html?module=13');
       await p.getByText('Revisión mensual', { exact: true }).waitFor();

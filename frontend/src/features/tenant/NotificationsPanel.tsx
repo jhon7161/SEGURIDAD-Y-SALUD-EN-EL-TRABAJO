@@ -1,14 +1,36 @@
+import { useAppSelector } from '../../app/hooks';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { queryErrorMessage } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import {
+  tenantApi,
   useGetNotificationsQuery,
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
   type EmployeeNotification,
 } from '../api/tenantApi';
 
+const api = tenantApi.injectEndpoints({
+  endpoints: (b) => ({
+    mySstDeadlines: b.query<
+      {
+        items: {
+          id: string;
+          title: string;
+          days: number;
+          due: string;
+          year: number;
+        }[];
+      },
+      { tenant: string; user: string }
+    >({
+      query: () => '/v1/tenant/sst/my-deadlines',
+      providesTags: ['SstManagement'],
+      keepUnusedDataFor: 0,
+    }),
+  }),
+});
 export function NotificationsPanel() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -24,6 +46,24 @@ export function NotificationsPanel() {
       refetchOnReconnect: true,
     },
   );
+  const ctx = useAppSelector((s) => s.auth.context);
+  const enabled =
+    !!ctx?.tenant_id && !!ctx.user_id && ctx.permissions.includes('sst.read');
+  const deadlines = api.useMySstDeadlinesQuery(
+    { tenant: ctx?.tenant_id ?? '', user: ctx?.user_id ?? '' },
+    {
+      skip: !enabled,
+      pollingInterval: open ? 60000 : 3600000,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+    },
+  );
+  const refresh = deadlines.refetch;
+  useEffect(() => {
+    if (open && enabled) void refresh();
+  }, [open, enabled, refresh]);
+  const tasks =
+    enabled && !deadlines.isError ? (deadlines.currentData?.items ?? []) : [];
   const [markRead] = useMarkNotificationReadMutation();
   const [markAllRead, { isLoading: markingAll }] =
     useMarkAllNotificationsReadMutation();
@@ -67,7 +107,10 @@ export function NotificationsPanel() {
       notification.entity_type === 'compliance_instance' ||
       notification.kind.startsWith('compliance.')
     ) {
-      if (notification.entity_type === 'compliance_instance' && notification.entity_id) {
+      if (
+        notification.entity_type === 'compliance_instance' &&
+        notification.entity_id
+      ) {
         navigate(`/app/cumplimiento?obligacion=${notification.entity_id}`);
       } else if (notification.entity_type === 'sexual_harassment_report') {
         navigate('/app/comites?seccion=convivencia&vista=gestion&canal=1');
@@ -111,15 +154,30 @@ export function NotificationsPanel() {
           ✉
         </span>
         <span>Notificaciones</span>
+        {tasks.length > 0 && (
+          <span
+            className="notifications-count"
+            aria-label={tasks.length + ' acciones SST pendientes'}
+          >
+            SST {tasks.length}
+          </span>
+        )}
         {unread > 0 && (
-          <span className="notifications-count" aria-label={`${unread} sin leer`}>
+          <span
+            className="notifications-count"
+            aria-label={`${unread} sin leer`}
+          >
             {unread > 99 ? '99+' : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="notifications-panel" id="notifications-list">
+        <div
+          className="notifications-panel"
+          id="notifications-list"
+          style={{ maxHeight: '75dvh', overflowY: 'auto' }}
+        >
           <div className="notifications-head">
             <strong>Notificaciones</strong>
             <div className="row-actions">
@@ -147,15 +205,62 @@ export function NotificationsPanel() {
             </p>
           )}
 
+          {enabled && deadlines.isError && (
+            <button type="button" onClick={() => void refresh()}>
+              Reintentar avisos SST
+            </button>
+          )}
+          {tasks.length > 0 && (
+            <section aria-label="Mis vencimientos SST">
+              <strong>Mis acciones SST · {tasks.length}</strong>
+              <p className="table-secondary">
+                Vencidas o con plazo en los próximos 30 días. Marcar mensajes
+                como leídos no cierra acciones.
+              </p>
+              <ul className="notifications-items">
+                {tasks.map((t) => (
+                  <li key={t.id}>
+                    <button
+                      className="notification-item"
+                      type="button"
+                      onClick={() => {
+                        navigate(
+                          '/app/sst?' +
+                            new URLSearchParams({
+                              seccion: 'estandares',
+                              estandar: '7.1.1',
+                              tab: 'registro',
+                              year: String(t.year),
+                              accionTablero: t.id,
+                            }),
+                        );
+                        setOpen(false);
+                      }}
+                    >
+                      <span className="notification-title">{t.title}</span>
+                      <span className="notification-date">
+                        {t.days < 0
+                          ? 'Vencida'
+                          : t.days === 0
+                            ? 'Vence hoy'
+                            : t.days === 1
+                              ? 'Vence mañana'
+                              : 'Vence en ' + t.days + ' días'}{' '}
+                        · {t.due}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {isLoading ? (
             <div className="notifications-empty">
               <span className="spinner" aria-hidden="true" />
               Cargando…
             </div>
           ) : notifications.length === 0 ? (
-            <p className="notifications-empty">
-              No tienes notificaciones por ahora.
-            </p>
+            <p className="notifications-empty">No tienes mensajes por ahora.</p>
           ) : (
             <ul className="notifications-items">
               {notifications.map((notification) => (

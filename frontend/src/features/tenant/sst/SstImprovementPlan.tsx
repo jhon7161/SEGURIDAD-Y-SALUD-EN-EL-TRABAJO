@@ -1,3 +1,4 @@
+import { useAppSelector } from '../../../app/hooks';
 import { inspectionPlanUrl } from './InspectionPlan';
 import { confirmAction } from '../../../lib/confirm';
 import { useMemo, useState } from 'react';
@@ -10,6 +11,7 @@ import { OpenFileButton } from '../OpenFileButton';
 import {
   useCreateSstManagementRecordMutation,
   useDeleteSstManagementRecordMutation,
+  useGetTenantUsersQuery,
   useGetSstAuditsQuery,
   useGetSstManagementRecordsQuery,
   useGetSstSelfAssessmentQuery,
@@ -355,6 +357,10 @@ export function SstImprovementPlan({
   >('all');
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [assignment,setAssignment]=useState<string|undefined>();
+  const canAssign=useAppSelector(s=>s.auth.context?.permissions.includes('membership.read'));
+  const users=useGetTenantUsersQuery(undefined,{skip:!modalOpen||!canAssign});
+  const recipients=(users.currentData?.items??[]).filter(u=>u.user_id&&u.status==='active');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<ActionDraft>(() => emptyDraft(standardCode));
   const [notice, setNotice] = useState<string | null>(null);
@@ -474,6 +480,7 @@ export function SstImprovementPlan({
   }, [filtered]);
 
   function openCreate() {
+    setAssignment(undefined);
     setEditingId(null);
     setDraft(emptyDraft(standardCode));
     setNotice(null);
@@ -483,6 +490,7 @@ export function SstImprovementPlan({
 
   function openEdit(action: PlanAction) {
     if (action.readOnly || !action.recordId) return;
+    setAssignment(undefined);
     setEditingId(action.recordId);
     setDraft(actionToDraft(action));
     setNotice(null);
@@ -491,6 +499,7 @@ export function SstImprovementPlan({
   }
 
   const original = improvementsData?.items.find(item => item.id === editingId);
+  const recipient=assignment??original?.responsible_user_id??'';
   const linkedControl = metaText(original?.metadata, 'risk_control_id');
 
   const fromCommittee = metaText(original?.metadata, 'source') === 'committee_meeting';
@@ -539,6 +548,7 @@ export function SstImprovementPlan({
       const status = draft.status;
       const body = {
         record_type: 'mejora' as const,
+        ...(assignment!==undefined ? { responsible_user_id:assignment||null, responsible_employee_id:null } : {}),
         ...((inspectionOrDrill || fromMove || fromMeasurement) && original ? { site_id: original.site_id } : {}),
         standard_codes: draft.standards,
         title: draft.title.trim(),
@@ -1185,6 +1195,7 @@ export function SstImprovementPlan({
           <label className="field">
             <span>Responsable</span>
             <input
+              readOnly={!!recipient||!!original?.responsible_employee_id&&assignment===undefined}
               className="input"
               value={draft.responsible}
               onChange={(event) =>
@@ -1196,6 +1207,21 @@ export function SstImprovementPlan({
               placeholder="Nombre o cargo responsable"
             />
           </label>
+          {canAssign && <label className="field">
+            <span>Cuenta responsable para avisos</span>
+            <select className="input" aria-label="Cuenta responsable para avisos" value={recipient}
+              onChange={e=>{
+                const id=e.target.value;
+                const user=recipients.find(u=>u.user_id===id);
+                setAssignment(id);
+                setDraft(d=>({...d,responsible:user?(user.full_name||user.email):''}));
+              }}>
+              <option value="">{original?.responsible_employee_id&&assignment===undefined?'Trabajador vinculado':'Solo nombre o cargo'}</option>
+              {recipient&&!recipients.some(u=>u.user_id===recipient)&&<option value={recipient}>{original?.user_name||'Cuenta vinculada'}</option>}
+              {recipients.map(u=><option key={u.user_id} value={u.user_id!}>{u.full_name} · {u.email}</option>)}
+            </select>
+            <small>{users.isError?'No se pudo cargar el directorio. Se conserva la asignación.':'Los avisos requieren fecha límite y acceso SST a la sede. Un nombre escrito no asigna una cuenta.'}</small>
+          </label>}
           <label className="field">
             <span>Fecha de inicio</span>
             <input

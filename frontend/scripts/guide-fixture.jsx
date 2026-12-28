@@ -1,3 +1,4 @@
+import { NotificationsPanel } from '../src/features/tenant/NotificationsPanel';
 import { SstDashboardAttentionView } from "../src/features/tenant/sst/SstDashboardAttentionView";
 import { TenantSociodemographicPage } from '../src/features/tenant/TenantSociodemographicPage';
 import { TenantRelocationsPage } from '../src/features/tenant/TenantRelocationsPage';
@@ -24,6 +25,7 @@ const store = configureStore({
       context: {
         roles: [],
         tenant_id: account.tenant,
+        user_id: 'user-demo',
         permissions: account.grants,
       },
     }),
@@ -68,6 +70,7 @@ const Screen = [
   SstAtelPage,
   TenantSociodemographicPage,
   () => <SstDashboardAttentionView open year={2026} onClose={()=>{}}/>,
+  NotificationsPanel,
 ][+new URLSearchParams(location.search).get('module')];
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>
