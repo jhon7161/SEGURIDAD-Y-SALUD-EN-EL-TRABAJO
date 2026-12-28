@@ -6,7 +6,69 @@ import { tenantApi } from '../../api/tenantApi';
 import { years, readYear } from './prevention';
 import './AreaResults.css';
 
+type Execution = {
+  status: 'planned' | 'executed';
+  date: string | null;
+  outcome: 'pending' | 'effective' | 'ineffective' | 'inconclusive' | null;
+};
+const outcomes = {
+  effective: 'Eficaz',
+  ineffective: 'No eficaz',
+  inconclusive: 'Sin conclusión',
+  pending: 'Eficacia pendiente',
+};
+function linked(t: Task): Execution[] {
+  return Object.values(t.follow_up ?? {});
+}
+const executed = (item: Execution) => item.status === 'executed';
+const pendingReview = (item: Execution) =>
+  executed(item) && (!item.outcome || item.outcome === 'pending');
+const needsReview = (item: Execution) =>
+  executed(item) &&
+  (item.outcome === 'ineffective' || item.outcome === 'inconclusive');
+function executionText(item?: Execution) {
+  if (!item) return 'Sin vínculo';
+  if (!executed(item)) return 'Programada';
+  return ['Ejecutada', item.date, outcomes[item.outcome ?? 'pending']]
+    .filter(Boolean)
+    .join(' · ');
+}
+function ratio(n: number, d: number) {
+  return d
+    ? Math.round((100 * n) / d) + ' % (' + n + ' de ' + d + ')'
+    : 'Sin base';
+}
+function PlanSummary({ tasks }: { tasks: Task[] }) {
+  const actions = tasks.flatMap(linked);
+  const completed = actions.filter(executed);
+  const evaluated = completed.filter(
+    (i) => i.outcome === 'effective' || i.outcome === 'ineffective',
+  );
+  return (
+    <section aria-label="Resultados de los planes" className="form-section">
+      <strong>Planes vinculados · {tasks.length} tareas visibles</strong>
+      <div className="row-actions">
+        <span>Ejecución · {ratio(completed.length, actions.length)}</span>
+        <span>
+          Eficacia ·{' '}
+          {ratio(
+            evaluated.filter((i) => i.outcome === 'effective').length,
+            evaluated.length,
+          )}
+        </span>
+        <span>Por evaluar · {completed.filter(pendingReview).length}</span>
+        <span>Por revisar · {completed.filter(needsReview).length}</span>
+      </div>
+      <small>
+        Se cuentan actividades y capacitaciones guardadas desde esta matriz. La
+        eficacia solo incluye resultados concluyentes. Una ejecución no confirma
+        el cierre de la brecha.
+      </small>
+    </section>
+  );
+}
 export type Task = {
+  follow_up?: Partial<Record<'plan' | 'training', Execution>> | null;
   id: string;
   site_id: string;
   area_id: string;
@@ -41,6 +103,7 @@ export const api = tenantApi.injectEndpoints({
       keepUnusedDataFor: 0,
       providesTags: [
         'RiskMatrix',
+        'SstEcosystem',
         'Sgsst',
         'Employees',
         'Sociodemographic',
@@ -83,6 +146,9 @@ const metrics: [string, (t: Task) => boolean][] = [
     'Alerta y registro SVE pendiente',
     (t) => hasAlert(t) && pendingEnrollment(t),
   ],
+  ['Actividades por ejecutar', (t) => linked(t).some((i) => !executed(i))],
+  ['Eficacia pendiente', (t) => linked(t).some(pendingReview)],
+  ['Revisar eficacia', (t) => linked(t).some(needsReview)],
 ];
 export function coverageGaps(task: Task) {
   return metrics
@@ -265,7 +331,8 @@ export function SurveillanceCoverage({
                   type="button"
                   disabled={
                     restricted ||
-                    (i >= 8 && rows.some((t) => !t.environmental_alerts))
+                    ([8, 9].includes(i) &&
+                      rows.some((t) => !t.environmental_alerts))
                   }
                   aria-pressed={i === filter}
                   onClick={() => {
@@ -276,7 +343,8 @@ export function SurveillanceCoverage({
                   {name}
                   <strong>
                     {restricted ||
-                    (i >= 8 && rows.some((t) => !t.environmental_alerts))
+                    ([8, 9].includes(i) &&
+                      rows.some((t) => !t.environmental_alerts))
                       ? '—'
                       : rows.filter(test).length}
                   </strong>
@@ -303,6 +371,7 @@ export function SurveillanceCoverage({
             acredita el cumplimiento de un examen específico ni de su
             periodicidad.
           </p>
+          <PlanSummary tasks={visible} />
           {!visible.length ? (
             <p role="status">
               {q.currentData.items.length
@@ -322,6 +391,8 @@ export function SurveillanceCoverage({
                     <tr>
                       {[
                         'Peligro y tarea',
+                        'Plan de trabajo',
+                        'Capacitación',
                         'Sede y área',
                         'Cargo',
                         'Programas',
@@ -366,29 +437,44 @@ export function SurveillanceCoverage({
                               'sst.read',
                               'sst.medical.read',
                             ].every((p) => ctx.permissions.includes(p)) &&
-                            coverageGaps(t).length > 0 && (
+                            (coverageGaps(t).length > 0 ||
+                              linked(t).length > 0) && (
                               <div className="row-actions">
-                                {['plan', 'capacitacion'].map((step) => (
-                                  <Link
-                                    key={step}
-                                    to={
-                                      '/app/sst?' +
-                                      new URLSearchParams({
-                                        seccion: 'diseno',
-                                        paso: step,
-                                        year: String(year),
-                                        brechaSVE: t.id,
-                                      })
-                                    }
-                                  >
-                                    {step === 'plan'
-                                      ? 'Proponer actividad'
-                                      : 'Proponer capacitación'}
-                                  </Link>
-                                ))}
+                                {['plan', 'capacitacion']
+                                  .filter(
+                                    (step) =>
+                                      coverageGaps(t).length > 0 ||
+                                      t.follow_up?.[
+                                        step === 'plan' ? 'plan' : 'training'
+                                      ],
+                                  )
+                                  .map((step) => (
+                                    <Link
+                                      key={step}
+                                      to={
+                                        '/app/sst?' +
+                                        new URLSearchParams({
+                                          seccion: 'diseno',
+                                          paso: step,
+                                          year: String(year),
+                                          brechaSVE: t.id,
+                                        })
+                                      }
+                                    >
+                                      {step === 'plan'
+                                        ? t.follow_up?.plan
+                                          ? 'Ver actividad'
+                                          : 'Proponer actividad'
+                                        : t.follow_up?.training
+                                          ? 'Ver capacitación'
+                                          : 'Proponer capacitación'}
+                                    </Link>
+                                  ))}
                               </div>
                             )}
                         </th>
+                        <td>{executionText(t.follow_up?.plan)}</td>
+                        <td>{executionText(t.follow_up?.training)}</td>
                         <td>
                           {t.site}
                           <small>{t.area}</small>

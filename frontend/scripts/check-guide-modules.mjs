@@ -762,6 +762,14 @@ try {
               ...task,
               id: 'previous',
               area: 'Archivo',
+              follow_up: {
+                plan: {
+                  status: 'executed',
+                  date: '2027-01-14',
+                  outcome: 'ineffective',
+                },
+                training: { status: 'planned', outcome: null },
+              },
               environmental_alerts: {},
               area_id: 'other',
               unreviewed: 0,
@@ -778,6 +786,18 @@ try {
               ...task,
               confirmed: null,
               examined: null,
+              follow_up: {
+                plan: {
+                  status: 'executed',
+                  date: '2026-02-01',
+                  outcome: 'pending',
+                },
+                training: {
+                  status: 'executed',
+                  date: '2026-03-01',
+                  outcome: 'effective',
+                },
+              },
               staff: null,
               profiled: null,
               unreviewed: null,
@@ -1481,6 +1501,13 @@ try {
       assert.equal(await matrix.locator('tbody tr').count(), 1);
       await p.getByLabel('Año de cobertura').selectOption('2026');
       await matrix.getByText('Restringido').first().waitFor();
+      const results2026 = p.getByRole('region', {
+        name: 'Resultados de los planes',
+      });
+      await results2026.getByText('Ejecución · 100 % (2 de 2)').waitFor();
+      await results2026.getByText('Eficacia · 100 % (1 de 1)').waitFor();
+      await results2026.getByText('Por evaluar · 1').waitFor();
+      await matrix.getByText('Ver actividad', { exact: true }).waitFor();
       assert(await priority.isDisabled());
       assert(
         await p.getByRole('button', { name: /EMO sin registro/ }).isDisabled(),
@@ -1686,6 +1713,17 @@ try {
       );
       await btn('Ver todas las tareas').click();
       await coverageTable.locator('tbody tr').nth(1).waitFor();
+      const summarySVE = p.getByRole('region', {
+        name: 'Resultados de los planes',
+      });
+      await summarySVE.getByText('Ejecución · 50 % (1 de 2)').waitFor();
+      await summarySVE.getByText('Eficacia · 0 % (0 de 1)').waitFor();
+      await p.getByRole('button', { name: /Revisar eficacia/ }).click();
+      await coverageTable
+        .getByText('Ejecutada · 2027-01-14 · No eficaz')
+        .waitFor();
+      assert.equal(await coverageTable.locator('tbody tr').count(), 1);
+      await coverageTable.getByText('Ver capacitación').waitFor();
       for (const [i, href] of proposals.entries()) {
         const url = new URL(href, base);
         assert.equal(url.searchParams.get('brechaSVE'), 'link');

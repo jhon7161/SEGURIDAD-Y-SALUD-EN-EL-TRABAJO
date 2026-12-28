@@ -6,7 +6,20 @@ import type { RiskActor } from './service.js';
 
 // Keep one decision per person and task. Multiple exams count once per person.
 export const surveillanceSql = `
-WITH latest AS (
+WITH planned AS (
+ SELECT split_part(item->>'id','-sve-',2) AS assessment,
+        jsonb_object_agg(kind,jsonb_build_object(
+          'status',item->>'status',
+          'date',CASE WHEN item->>'status'='executed' THEN item#>>'{execution_review,date}' END,
+          'outcome',CASE WHEN item->>'status'='executed' THEN item#>>'{execution_review,outcome}' END
+        )) AS follow_up
+ FROM sst.cycles c
+ CROSS JOIN (VALUES ('plan'),('training')) AS kinds(kind)
+ CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(c.design->kind)='array'
+   THEN c.design->kind ELSE '[]'::jsonb END) AS entries(item)
+ WHERE c.tenant_id=$1 AND c.year=$2 AND item->>'id' LIKE kind || '-sve-%'
+ GROUP BY 1
+), latest AS (
  SELECT DISTINCT ON (assessment_id,employee_id) assessment_id,employee_id,decision,site_id
  FROM sst.employee_exposure_reviews
  WHERE tenant_id=$1 AND year=$2 AND app.has_permission('employee.read')
@@ -68,7 +81,7 @@ WITH latest AS (
  AND measured_at>=make_date($2,1,1) AND measured_at<make_date($2+1,1,1)
  GROUP BY area_id,factor
 )
-SELECT r.id,r.task,s.id AS site_id,a.id AS area_id,p.id AS position_id,
+SELECT r.id,r.task,planned.follow_up,s.id AS site_id,a.id AS area_id,p.id AS position_id,
  CASE WHEN access.allowed AND p.id IS NOT NULL THEN coalesce(w.staff,0) END AS staff,
  CASE WHEN access.allowed AND p.id IS NOT NULL THEN coalesce(w.profiled,0) END AS profiled,
  CASE WHEN access.allowed AND p.id IS NOT NULL THEN greatest(coalesce(w.staff,0)-coalesce(rv.total,0),0) END AS unreviewed,
@@ -83,6 +96,7 @@ SELECT r.id,r.task,s.id AS site_id,a.id AS area_id,p.id AS position_id,
  coalesce(env.factors,'{}'::jsonb) AS factors,
  coalesce(env.alerts,'{}'::jsonb) AS environmental_alerts
 FROM sst.risk_assessments r
+LEFT JOIN planned ON planned.assessment=r.id::text
 JOIN core.areas a ON a.id=r.area_id AND a.tenant_id=$1 AND a.deleted_at IS NULL
 JOIN core.sites s ON s.id=a.site_id AND s.tenant_id=$1 AND s.deleted_at IS NULL
 LEFT JOIN core.positions p ON p.id=r.position_id AND p.tenant_id=$1 AND p.deleted_at IS NULL
