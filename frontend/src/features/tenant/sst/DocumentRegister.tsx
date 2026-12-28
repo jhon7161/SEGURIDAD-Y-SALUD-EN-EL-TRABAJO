@@ -179,9 +179,13 @@ export function DocumentRegister({
   const [term, period] = useState('');
   const [valid, limit] = useState('');
   const [active, select] = useState('');
+  const [history, setHistory] = useState<{
+    standard: string;
+    code: string;
+  } | null>(null);
   const approved = new Map<string, number>();
   const family = (f: FileRow) =>
-    f.standard_code + '-' + f.document_review?.code;
+    JSON.stringify([f.standard_code, f.document_review?.code]);
   for (const f of files) {
     const r = f.document_review;
     if (r?.status === 'verified')
@@ -196,107 +200,146 @@ export function DocumentRegister({
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .trim();
-  const filtered = files.filter((f) => {
-    const r = f.document_review;
-    return (
-      (!term || String(f.year ?? 'none') === term) &&
-      (!state || state === (r?.status ?? 'none')) &&
-      (!valid || expiry(f) === valid) &&
-      normalize(
-        [
-          f.title,
-          f.file_name,
-          f.standard_code,
-          ...(f.related_standard_codes ?? []),
-          f.entity_name,
-          r?.owner,
-          r?.code,
-        ].join(' '),
-      ).includes(normalize(text))
-    );
-  });
+  const latest = (f: FileRow) =>
+    f.document_review?.status === 'verified' &&
+    approved.get(family(f)) === f.document_review.version;
+  const filtered = history
+    ? files
+        .filter(
+          (f) =>
+            f.standard_code === history.standard &&
+            f.document_review?.code === history.code,
+        )
+        .sort(
+          (a, b) =>
+            (b.document_review?.version ?? 0) -
+            (a.document_review?.version ?? 0),
+        )
+    : files.filter((f) => {
+        const r = f.document_review;
+        return (
+          (!term || String(f.year ?? 'none') === term) &&
+          (state === 'latest'
+            ? latest(f)
+            : state === 'historical'
+              ? r?.status === 'verified' && !latest(f)
+              : !state || state === (r?.status ?? 'none')) &&
+          (!valid || expiry(f) === valid) &&
+          normalize(
+            [
+              f.title,
+              f.file_name,
+              f.standard_code,
+              ...(f.related_standard_codes ?? []),
+              f.entity_name,
+              r?.owner,
+              r?.code,
+            ].join(' '),
+          ).includes(normalize(text))
+        );
+      });
   return (
     <section aria-label="Registro documental">
-      <div className="form-grid form-grid--three">
-        <label className="field">
-          Buscar documento
-          <input
-            type="search"
-            className="input"
-            value={text}
-            placeholder="Código, título, responsable o estándar"
-            onChange={(e) => search(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          Año documental
-          <select
-            className="input"
-            aria-label="Año documental"
-            value={term}
-            onChange={(e) => period(e.target.value)}
+      {history ? (
+        <div className="row-actions">
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={() => setHistory(null)}
           >
-            <option value="">Todos los años</option>
-            {[...new Set(files.map((f) => String(f.year ?? 'none')))]
-              .sort()
-              .reverse()
-              .map((y) => (
-                <option key={y} value={y}>
-                  {y === 'none' ? 'Sin año' : y}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label className="field">
-          Estado documental
-          <select
-            aria-label="Estado documental"
-            className="input"
-            value={state}
-            onChange={(e) => filter(e.target.value)}
-          >
-            <option value="">Todos los estados</option>
-            {Object.entries(statuses).map(([k, v]) => (
-              <option value={k} key={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Vigencia del PDF
-          <select
-            aria-label="Vigencia del PDF"
-            className="input"
-            value={valid}
-            onChange={(e) => limit(e.target.value)}
-          >
-            <option value="">Todas</option>
-            {Object.entries(validity).map(([k, v]) => (
-              <option value={k} key={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="row-actions">
-        <strong>
-          {filtered.length} de {files.length} documentos
-        </strong>
-        <button
-          className="button button--ghost"
-          type="button"
-          onClick={() => {
-            search('');
-            period('');
-            filter('');
-            limit('');
-          }}
-        >
-          Limpiar filtros
-        </button>
-      </div>
+            Volver al registro
+          </button>
+          <strong role="status">
+            Historial de {history.code} · Estándar {history.standard} ·{' '}
+            {filtered.length} versiones
+          </strong>
+        </div>
+      ) : (
+        <>
+          <div className="form-grid form-grid--three">
+            <label className="field">
+              Buscar documento
+              <input
+                type="search"
+                className="input"
+                value={text}
+                placeholder="Código, título, responsable o estándar"
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              Año documental
+              <select
+                className="input"
+                aria-label="Año documental"
+                value={term}
+                onChange={(e) => period(e.target.value)}
+              >
+                <option value="">Todos los años</option>
+                {[...new Set(files.map((f) => String(f.year ?? 'none')))]
+                  .sort()
+                  .reverse()
+                  .map((y) => (
+                    <option key={y} value={y}>
+                      {y === 'none' ? 'Sin año' : y}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="field">
+              Estado documental
+              <select
+                aria-label="Estado documental"
+                className="input"
+                value={state}
+                onChange={(e) => filter(e.target.value)}
+              >
+                <option value="">Todos los estados</option>
+                <option value="latest">Últimas aprobadas</option>
+                <option value="historical">Aprobadas históricas</option>
+                {Object.entries(statuses).map(([k, v]) => (
+                  <option value={k} key={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Vigencia del PDF
+              <select
+                aria-label="Vigencia del PDF"
+                className="input"
+                value={valid}
+                onChange={(e) => limit(e.target.value)}
+              >
+                <option value="">Todas</option>
+                {Object.entries(validity).map(([k, v]) => (
+                  <option value={k} key={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="row-actions">
+            <strong>
+              {filtered.length} de {files.length} documentos
+            </strong>
+            <button
+              className="button button--ghost"
+              type="button"
+              onClick={() => {
+                search('');
+                period('');
+                filter('');
+                limit('');
+              }}
+            >
+              Limpiar filtros
+            </button>
+          </div>
+        </>
+      )}
       <div className="table-wrap" tabIndex={0}>
         <table
           className="data-table data-table--wide"
@@ -331,18 +374,24 @@ export function DocumentRegister({
                     </small>
                     {r && (
                       <div>
-                        <button
-                          className="link-button"
-                          type="button"
-                          onClick={() => {
-                            search(r.code);
-                            period('');
-                            filter('');
-                            limit('');
-                          }}
-                        >
-                          {r.code} · V{r.version}
-                        </button>
+                        {history ? (
+                          <strong>
+                            {r.code} · V{r.version}
+                          </strong>
+                        ) : (
+                          <button
+                            className="link-button"
+                            type="button"
+                            onClick={() =>
+                              setHistory({
+                                standard: f.standard_code,
+                                code: r.code,
+                              })
+                            }
+                          >
+                            Historial · {r.code} · V{r.version}
+                          </button>
+                        )}
                       </div>
                     )}
                   </th>
@@ -388,11 +437,7 @@ export function DocumentRegister({
                   <td>
                     <strong>{statuses[r?.status ?? 'none']}</strong>
                     {r?.status === 'verified' && (
-                      <div>
-                        {approved.get(family(f)) === r.version
-                          ? 'Última aprobada'
-                          : 'Histórica'}
-                      </div>
+                      <div>{latest(f) ? 'Última aprobada' : 'Histórica'}</div>
                     )}
                     {r?.decided_at && (
                       <p>

@@ -128,6 +128,29 @@ try {
         json: {
           items: [
             { ...file, document_review: docReview },
+            ...(docReview?.status === 'verified'
+              ? [
+                  {
+                    ...file,
+                    id: 'other',
+                    standard_code: '2.2.1',
+                    document_review: {
+                      ...docReview,
+                      version: 3,
+                      note: 'Otro estándar',
+                    },
+                  },
+                  {
+                    ...file,
+                    id: 'prefix',
+                    document_review: {
+                      ...docReview,
+                      code: 'SST-010',
+                      note: 'Otro código',
+                    },
+                  },
+                ]
+              : []),
             {
               ...file,
               id: 'old',
@@ -2331,6 +2354,24 @@ try {
       await reg.getByText('Aprobar versión').click();
       await tableDoc.getByText('Histórica').waitFor();
       await tableDoc.getByText(/Documento revisado/).waitFor();
+      const rows = tableDoc.locator('tbody tr');
+      const statusDoc = reg.getByLabel('Estado documental');
+      await statusDoc.selectOption('latest');
+      assert.equal(await rows.count(), 3);
+      await reg.getByLabel('Año documental').selectOption('2026');
+      await reg
+        .getByRole('button', { name: 'Historial · SST-01 · V2', exact: true })
+        .click();
+      assert.equal(await rows.count(), 2);
+      assert.match(await rows.first().innerText(), /Documento revisado/);
+      assert.match(await rows.last().innerText(), /Histórica/);
+      await reg.getByText('Volver al registro').click();
+      assert.equal(await statusDoc.inputValue(), 'latest');
+      assert.equal(await reg.getByLabel('Año documental').inputValue(), '2026');
+      await statusDoc.selectOption('historical');
+      assert.equal(await rows.count(), 0);
+      await reg.getByLabel('Año documental').selectOption('');
+      assert.equal(await rows.count(), 1);
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);
