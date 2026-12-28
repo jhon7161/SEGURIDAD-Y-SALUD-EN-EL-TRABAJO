@@ -156,6 +156,14 @@ export function readReviews(
       await c.query(
         `SELECT status,worker_count,risk_level,standard_set,
            design->'sector_packages' AS sector_packages,
+           (SELECT jsonb_object_agg(item->>'id', jsonb_build_object(
+              'activity', item->>'activity', 'responsible', item->>'responsible',
+              'progress', item->'progress', 'status', item->>'status',
+              'execution_review', CASE WHEN item->>'status'='executed'
+                THEN item->'execution_review' END))
+            FROM jsonb_array_elements(CASE WHEN jsonb_typeof(design->'plan')='array'
+              THEN design->'plan' ELSE '[]'::jsonb END) AS p(item)
+            WHERE item->>'id' LIKE 'legal-%') AS legal_plan,
            (closed_at AT TIME ZONE 'America/Bogota')::date::text AS closed_on
          FROM sst.cycles WHERE tenant_id=$1 AND year=$2`,
         args,

@@ -41,11 +41,52 @@ type Review = {
   };
 };
 type Standard = { code: string; title: string };
+const outcomes = {
+  pending: 'Pendiente de evaluar',
+  effective: 'Eficaz',
+  ineffective: 'No eficaz',
+  inconclusive: 'Sin conclusión',
+};
+type PlanSummary = Pick<
+  SstEcosystemPlanItem,
+  'status' | 'activity' | 'responsible' | 'progress'
+> & {
+  execution_review?: {
+    date: string;
+    outcome: keyof typeof outcomes;
+    note: string;
+  } | null;
+};
+function LegalProgress({ item }: { item: PlanSummary }) {
+  const executed = item.status === 'executed';
+  const review = executed ? item.execution_review : null;
+  return (
+    <section aria-label="Seguimiento del plan anual">
+      <strong>
+        Plan anual ·{' '}
+        {executed
+          ? 'Ejecutada · 100 %'
+          : 'Programada · ' + (item.progress ?? 0) + ' %'}
+      </strong>
+      <p>
+        {item.activity} · {item.responsible || 'Sin responsable'}
+      </p>
+      {executed && (
+        <p>
+          Eficacia · {outcomes[review?.outcome ?? 'pending']}
+          {review?.date && ' · ' + review.date}
+        </p>
+      )}
+      {review?.note && <p>Concepto · {review.note}</p>}
+    </section>
+  );
+}
 type Response = {
   standards?: Standard[];
   cycle: null | {
     status: string;
     standard_set?: 'small_7' | 'medium_21' | 'large_60';
+    legal_plan?: Record<string, PlanSummary> | null;
     sector_packages?: string[] | null;
     worker_count: number;
     risk_level: string;
@@ -62,7 +103,7 @@ const api = tenantApi.injectEndpoints({
     >({
       query: ({ year, entry }) => ({ url, params: { year, entry } }),
       keepUnusedDataFor: 0,
-      providesTags: ['RiskMatrix'],
+      providesTags: ['RiskMatrix', 'SstEcosystem'],
     }),
     saveAnnualReview: build.mutation<
       unknown,
@@ -214,6 +255,10 @@ export function LegalPlanAction({
       <p>
         Estándares del perfil · {standards.join(', ') || 'Sin coincidencias'}
       </p>
+      <p>
+        Verificación legal · {d.verified ? 'Verificada' : 'Pendiente'} · Soporte
+        · {d.evidence || 'Sin referencia'}
+      </p>
       {index >= 0 ? (
         <p role="status">
           Vinculada a la actividad {index + 1}. Revisa los cambios y guarda el
@@ -272,9 +317,16 @@ const legalViews = {
   ending: 'Fin en 30 días',
   ended: 'Periodo terminado',
   late: 'Acciones vencidas',
+  evaluating: 'Eficacia pendiente',
+  followUp: 'Requieren seguimiento',
 } as const;
 type LegalView = keyof typeof legalViews;
-function legalAlerts(row: Review, today: string, horizon: string): LegalView[] {
+function legalAlerts(
+  row: Review,
+  today: string,
+  horizon: string,
+  item?: PlanSummary,
+): LegalView[] {
   const d = row.data;
   const alerts: LegalView[] = ['all'];
   if (d.scope === 'pending') alerts.push('pending');
@@ -287,6 +339,12 @@ function legalAlerts(row: Review, today: string, horizon: string): LegalView[] {
     else if (d.ends && String(d.ends) <= horizon) alerts.push('ending');
   }
   if (isPending(row) && d.due && String(d.due) < today) alerts.push('late');
+  if (item?.status === 'executed') {
+    const outcome = item.execution_review?.outcome ?? 'pending';
+    if (outcome === 'pending') alerts.push('evaluating');
+    if (outcome === 'ineffective' || outcome === 'inconclusive')
+      alerts.push('followUp');
+  }
   return alerts;
 }
 const packageByRequirement: Record<string, string> = {
@@ -750,10 +808,11 @@ function Register({
   const horizon = new Date(Date.parse(today.slice(0, 10)) + 30 * 86400000)
     .toISOString()
     .slice(0, 10);
+  const linkedPlan = (row: Review) => cycle?.legal_plan?.['legal-' + row.id];
   const alerts = new Map<Review, LegalView[]>();
   if (kind === 'legal')
     for (const row of searched)
-      alerts.set(row, legalAlerts(row, today, horizon));
+      alerts.set(row, legalAlerts(row, today, horizon, linkedPlan(row)));
   const matched =
     kind === 'legal'
       ? searched.filter((row) => alerts.get(row)?.includes(view))
@@ -1315,6 +1374,9 @@ function Register({
                 : `${row.data.siteName} · P × C = ${row.data.score}`}
             </p>
           )}
+          {kind === 'legal' && linkedPlan(row) && (
+            <LegalProgress item={linkedPlan(row)!} />
+          )}
           {kind === 'legal' && (
             <nav aria-label="Estándares asociados">
               {SST_DOMAINS.filter((domain) =>
@@ -1324,7 +1386,10 @@ function Register({
               ).map((domain) => (
                 <span key={domain.id}>{domain.title}</span>
               ))}
-              {open && row.data.scope === 'applies' && !row.data.verified && (
+              {(linkedPlan(row) ||
+                (open &&
+                  row.data.scope === 'applies' &&
+                  !row.data.verified)) && (
                 <Link
                   to={
                     '/app/sst?seccion=diseno&paso=plan&year=' +

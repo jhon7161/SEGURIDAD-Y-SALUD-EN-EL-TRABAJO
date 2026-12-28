@@ -163,7 +163,28 @@ try {
       };
       return r.fulfill({
         json: {
-          cycle: { status: 'closed', closed_on: '2026-06-30' },
+          cycle: {
+            status: 'closed',
+            closed_on: '2026-06-30',
+            legal_plan: {
+              'legal-a': {
+                activity: 'Actualizar procedimiento',
+                responsible: 'SST',
+                status: 'executed',
+                execution_review: {
+                  date: '2026-06-26',
+                  outcome: 'ineffective',
+                  note: 'Repetir verificación en campo',
+                },
+              },
+              'legal-c': { activity: 'Validar protocolo', status: 'executed' },
+              'legal-b': {
+                activity: 'Revisar acta',
+                status: 'planned',
+                progress: 45,
+              },
+            },
+          },
           history: [
             { id: 'a', data: legal },
             {
@@ -2515,6 +2536,8 @@ try {
         ['Acciones vencidas', 'Norma demo'],
         ['Cambios sin verificar', 'Norma demo'],
         ['Aplicabilidad pendiente', 'Otra norma'],
+        ['Eficacia pendiente', 'Anterior'],
+        ['Requieren seguimiento', 'Norma demo'],
       ]) {
         await legalNav
           .getByRole('button', { name: label + ' · 1', exact: true })
@@ -2525,7 +2548,11 @@ try {
           .getByText(title, { exact: true })
           .waitFor();
       }
+      await p.getByText('Eficacia · No eficaz · 2026-06-26').waitFor();
+      await p.getByText('Concepto · Repetir verificación en campo').waitFor();
       await legalNav.getByText('Todos · 4').click();
+      await p.getByText('Plan anual · Programada · 45 %').waitFor();
+      await p.getByText('Eficacia · Pendiente de evaluar').waitFor();
       await p.getByLabel('Buscar registros').fill('Brigadas');
       await p
         .getByText('Requisitos · 1 de 4 · Estándares vinculados · 1')
