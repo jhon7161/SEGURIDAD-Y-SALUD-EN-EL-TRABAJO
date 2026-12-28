@@ -1,3 +1,4 @@
+import { reviewLabel } from './ExecutionReview';
 import { Link, useSearchParams } from 'react-router-dom';
 import { compareMonth } from './bulletinComparison';
 import { useGetSstEcosystemOverviewQuery } from '../../api/tenantApi';
@@ -98,7 +99,7 @@ export function EpidemiologyBulletin({
               {label}
               {item
                 ? item.status === 'executed'
-                  ? ' · Ejecutada'
+                  ? ' · Ejecutada · Eficacia ' + reviewLabel(item.execution_review)
                   : ' · Programada'
                 : ''}
             </Link>

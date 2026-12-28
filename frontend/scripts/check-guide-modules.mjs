@@ -1881,7 +1881,40 @@ try {
           await source.getByRole('link').getAttribute('href'),
           /referencia=2025/,
         );
+        await p.clock.setFixedTime(new Date('2027-06-20T16:00:00Z'));
+        const state = p
+          .getByLabel(index ? /Estado del tema / : /Estado de la actividad /)
+          .last();
+        await state.selectOption('executed');
+        await p.getByText('Eficacia · Sin fecha real').last().click();
+        const actual = p.getByLabel('Fecha real de ejecución').last();
+        await actual.fill('2027-02-10');
+        const impact = p.getByRole('table', {
+          name: 'Indicadores antes y después',
+        });
+        await impact.getByText('30 %').waitFor();
+        await impact.getByText('Sin base').waitFor();
+        await p
+          .getByLabel('Valoración de eficacia')
+          .last()
+          .selectOption('inconclusive');
+        await p.getByText(/Escribe al menos 10 caracteres/).waitFor();
+        await p
+          .getByLabel('Justificación sin datos personales')
+          .last()
+          .fill('Falta la base de marzo');
+        await actual.fill('2027-06-01');
+        await p
+          .getByText(/Comparación disponible al finalizar julio/)
+          .waitFor();
+        assert.equal(
+          await p.getByLabel('Valoración de eficacia').last().inputValue(),
+          'pending',
+        );
+        await state.selectOption('planned');
+        assert.equal(await p.getByLabel('Fecha real de ejecución').count(), 0);
       }
+      await p.clock.setFixedTime(new Date('2026-12-26T16:00:00Z'));
       medicalTest = true;
       absenceTest = false;
       const before = writes.length;

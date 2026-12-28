@@ -24,6 +24,12 @@ const dateOrEmpty = z
   .optional()
   .nullable();
 
+export const executionReviewSchema = z.object({
+  date: z.string().date().refine(value => value <= new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date()), 'La ejecución no puede ser futura.'),
+  outcome: z.enum(['pending', 'effective', 'ineffective', 'inconclusive']),
+  note: z.string().trim().max(600),
+}).refine(r => r.outcome === 'pending' || r.note.length >= 10, 'Justifica la valoración de eficacia con al menos 10 caracteres.');
+
 const planItemSchema = z.object({
   id: z.string().trim().min(1).max(90),
   activity: z.string().trim().min(1).max(260),
@@ -32,6 +38,7 @@ const planItemSchema = z.object({
   resource: z.string().trim().max(400).default(''),
   months: z.array(z.number().int().min(1).max(12)).max(12).default([]),
   status: z.enum(['planned', 'executed']).default('planned'),
+  execution_review: executionReviewSchema.optional(),
   progress: z.number().min(0).max(100).optional(),
 });
 
@@ -43,6 +50,7 @@ const trainingItemSchema = z.object({
   facilitator: z.string().trim().max(200).default(''),
   months: z.array(z.number().int().min(1).max(12)).max(12).default([]),
   status: z.enum(['planned', 'executed']).default('planned'),
+  execution_review: executionReviewSchema.optional(),
 });
 
 const objectiveSchema = z.object({

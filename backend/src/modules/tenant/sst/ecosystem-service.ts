@@ -9,7 +9,7 @@ import {
   SST_ECOSYSTEM_SECTOR_PACKAGES,
   SST_ECOSYSTEM_STANDARD_BY_CODE,
 } from './ecosystem-catalog.generated.js';
-import type { EcosystemDesignInput } from './ecosystem-schemas.js';
+import { executionReviewSchema, type EcosystemDesignInput } from './ecosystem-schemas.js';
 
 export interface EcosystemActor {
   tenantId: string;
@@ -120,6 +120,13 @@ interface EvidenceRow {
   validity: 'valid' | 'expiring' | 'expired';
 }
 
+type EcosystemDesignInputReview = NonNullable<EcosystemDesignInput['plan']>[number]['execution_review'];
+function executionFields(item: Record<string, unknown>) {
+  if (item.status !== 'executed' || !item.execution_review) return {};
+  const parsed = executionReviewSchema.safeParse(item.execution_review);
+  return parsed.success ? { execution_review: parsed.data } : {};
+}
+
 export interface EcosystemPlanItem {
   id: string;
   activity: string;
@@ -128,6 +135,7 @@ export interface EcosystemPlanItem {
   resource: string;
   months: number[];
   status: 'planned' | 'executed';
+  execution_review?: EcosystemDesignInputReview;
   progress: number;
 }
 
@@ -139,6 +147,7 @@ export interface EcosystemTrainingItem {
   facilitator: string;
   months: number[];
   status: 'planned' | 'executed';
+  execution_review?: EcosystemDesignInputReview;
 }
 
 export interface EcosystemObjective {
@@ -458,6 +467,7 @@ function normalizePlanItem(raw: unknown, index: number): EcosystemPlanItem | nul
     responsible: asString(item.responsible).slice(0, 200),
     resource: asString(item.resource).slice(0, 400),
     months: asNumberArray(item.months),
+    ...executionFields(item),
     status,
     progress: Math.min(
       100,
@@ -482,6 +492,7 @@ function normalizeTrainingItem(
       .slice(0, 24),
     facilitator: asString(item.facilitator).slice(0, 200),
     months: asNumberArray(item.months),
+    ...executionFields(item),
     status: item.status === 'executed' ? 'executed' : 'planned',
   };
 }
@@ -643,6 +654,7 @@ function mergeDesign(
           resource: item.resource,
           months: [...new Set(item.months)].sort((a, b) => a - b),
           status: item.status,
+          ...executionFields(item),
           progress:
             item.progress ?? (item.status === 'executed' ? 100 : 0),
         }))
@@ -656,6 +668,7 @@ function mergeDesign(
           facilitator: item.facilitator,
           months: [...new Set(item.months)].sort((a, b) => a - b),
           status: item.status,
+          ...executionFields(item),
         }))
       : existing.training,
     raci: input.raci ? normalizeRaci(input.raci) : existing.raci,
@@ -1782,6 +1795,11 @@ export async function saveEcosystemDesign(
         existingCycle,
         profile,
       );
+      for (const item of [...(input.plan ?? []), ...(input.training ?? [])]) {
+        if (item.execution_review && (item.status !== 'executed' || !item.execution_review.date.startsWith(year + '-'))) {
+          throw new AppError('bad_request', 'La ejecución debe pertenecer al ciclo y la actividad debe estar ejecutada.', 400);
+        }
+      }
       const design = mergeDesign(existingDesign, input);
       if (design.context.responsible_name && !design.direction.responsible_name) {
         design.direction.responsible_name = design.context.responsible_name;

@@ -1,3 +1,4 @@
+import { ExecutionReview } from './ExecutionReview';
 import { BulletinSource } from './BulletinPlan';
 import { RiskPlanPicker } from './RiskPlanPicker';
 import { Subnav } from '../../../components/Subnav';
@@ -1436,6 +1437,10 @@ export function SstDesignPage() {
                   <div className="eco-edit-item__head">
                     <div>
                       <strong>Actividad {index + 1}</strong>
+                      {item.status === 'executed' && (
+                        <ExecutionReview year={year} disabled={readOnly} value={item.execution_review}
+                          change={(execution_review) => mutate(d => ({ ...d, plan: d.plan.map(x => x.id === item.id ? { ...x, execution_review } : x) }))} />
+                      )}
                       <BulletinSource id={item.id} />
                       {item.id.startsWith('plan-atel-') && (
                         <div>
@@ -1479,6 +1484,7 @@ export function SstDesignPage() {
                                   ? {
                                       ...planItem,
                                       status,
+                                      execution_review: undefined,
                                       progress:
                                         status === 'executed'
                                           ? 100
@@ -1748,6 +1754,10 @@ export function SstDesignPage() {
                   <div className="eco-edit-item__head">
                     <div>
                       <strong>Tema {index + 1}</strong>
+                      {item.status === 'executed' && (
+                        <ExecutionReview year={year} disabled={readOnly} value={item.execution_review}
+                          change={(execution_review) => mutate(d => ({ ...d, training: d.training.map(x => x.id === item.id ? { ...x, execution_review } : x) }))} />
+                      )}
                       <BulletinSource id={item.id} />
                       {item.id.startsWith('training-atel-') && (
                         <div>
@@ -1778,7 +1788,7 @@ export function SstDesignPage() {
                               ...draft,
                               training: draft.training.map((trainingItem) =>
                                 trainingItem.id === item.id
-                                  ? { ...trainingItem, status }
+                                  ? { ...trainingItem, status, execution_review: undefined }
                                   : trainingItem,
                               ),
                             }));
