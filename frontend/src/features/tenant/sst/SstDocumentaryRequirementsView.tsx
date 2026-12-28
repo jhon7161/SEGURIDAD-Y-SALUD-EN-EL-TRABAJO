@@ -1,7 +1,8 @@
+import { DocumentRegister } from './DocumentRegister';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { FullScreenView } from '../../../components/FullScreenView';
-import { formatDateOnly, formatDateTime } from '../../../lib/format';
+import { formatDateOnly } from '../../../lib/format';
 import {
   useGetCommitteesQuery,
   useGetSstStandardEvidenceQuery,
@@ -112,10 +113,9 @@ export function SstDocumentaryRequirementsView({
         >
           <div className="sst-doc-section-head">
             <div>
-              <h3 id="sst-doc-evidence-title">PDF firmados cargados</h3>
+              <h3 id="sst-doc-evidence-title">Control documental y versiones</h3>
               <p className="table-secondary">
-                Documentos firmados que ya fueron cargados en los estándares
-                del SG-SST. Abre cada PDF para revisar su contenido y firma.
+                Revisa el PDF antes de decidir. La aprobación interna se registra aparte de la firma y del cumplimiento del estándar.
               </p>
             </div>
             <span className="badge badge--sst">
@@ -126,11 +126,11 @@ export function SstDocumentaryRequirementsView({
           </div>
 
           {evidenceQuery.isLoading && (
-            <p className="table-secondary">Cargando PDF firmados…</p>
+            <p className="table-secondary">Cargando PDF…</p>
           )}
           {!evidenceQuery.isLoading && evidenceQuery.isError && (
             <p className="sst-indicator-comparison__error" role="alert">
-              No se pudieron cargar los PDF firmados. Revisa la conexión o tus
+              No se pudieron cargar los PDF. Revisa la conexión o tus
               permisos.
             </p>
           )}
@@ -138,62 +138,13 @@ export function SstDocumentaryRequirementsView({
             !evidenceQuery.isError &&
             evidenceItems.length === 0 && (
               <p className="table-secondary">
-                Aún no hay PDF firmados cargados en los estándares del SG-SST.
+                Aún no hay archivos asociados a los estándares del SG-SST.
               </p>
             )}
           {!evidenceQuery.isLoading &&
             !evidenceQuery.isError &&
             evidenceItems.length > 0 && (
-              <div className="table-wrap" tabIndex={0}>
-                <table
-                  className="data-table data-table--wide sst-doc-evidence-table"
-                  aria-label="PDF firmados cargados"
-                >
-                  <thead>
-                    <tr>
-                      <th>Documento</th>
-                      <th>Estándar</th>
-                      <th>Entidad o firmante</th>
-                      <th>Fecha de firma</th>
-                      <th>Cargado</th>
-                      <th>PDF</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {evidenceItems.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          <div className="table-primary">{item.title}</div>
-                          {item.notes && (
-                            <div className="table-secondary">
-                              {item.notes}
-                            </div>
-                          )}
-                          <div className="table-secondary">
-                            {item.file_name ?? 'PDF firmado'}
-                          </div>
-                        </td>
-                        <td>{item.standard_code}</td>
-                        <td>{item.entity_name ?? '—'}</td>
-                        <td>{formatDateOnly(item.signed_date)}</td>
-                        <td>
-                          <div>{item.uploaded_by_name ?? '—'}</div>
-                          <div className="table-secondary">
-                            {formatDateTime(item.created_at)}
-                          </div>
-                        </td>
-                        <td>
-                          <OpenFileButton
-                            bucket="sst-evidence"
-                            path={item.file_path}
-                            label="Abrir PDF firmado"
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DocumentRegister files={evidenceItems} year={year} />
             )}
         </section>
 

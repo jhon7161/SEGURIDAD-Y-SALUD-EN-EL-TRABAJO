@@ -73,6 +73,8 @@ try {
   const enrollment = [];
   let updated;
   let adjustment;
+  let documents = false,
+    docReview = null;
   let dashboard = false;
   let medicalTest = false;
   let reviewTest = false,
@@ -94,6 +96,54 @@ try {
   await p.route('**/v1/**', (r) => {
     const req = r.request(),
       path = req.url();
+    if (documents && path.endsWith('/standard-evidence/doc/review')) {
+      const body = req.postDataJSON();
+      docReview =
+        body.decision === 'submit'
+          ? { code: body.code, version: 2, status: 'in_progress', owner: 'Ana' }
+          : {
+              ...docReview,
+              status: 'verified',
+              note: body.note,
+              reviewer: 'SST',
+              decided_at: '2026-01-05T12:00:00Z',
+            };
+      return r.fulfill({ json: { ok: true } });
+    }
+    if (documents && path.includes('/standard-evidence')) {
+      const file = {
+        id: 'doc',
+        title: 'Política demo',
+        standard_code: '2.1.1',
+        file_path: 'demo.pdf',
+        file_name: 'demo.pdf',
+        year: 2026,
+        signed_date: '2026-01-01',
+        expires_at: '2027-01-01',
+        validity: 'valid',
+        created_at: '2026-01-02T12:00:00Z',
+        related_standard_codes: ['2.2.1'],
+      };
+      return r.fulfill({
+        json: {
+          items: [
+            { ...file, document_review: docReview },
+            {
+              ...file,
+              id: 'old',
+              year: 2025,
+              document_review: {
+                code: 'SST-01',
+                version: 1,
+                status: 'verified',
+                owner: 'Ana',
+              },
+            },
+          ],
+        },
+      });
+    }
+
     if (path.endsWith('/tenant/users'))
       return r.fulfill({
         json: {
@@ -2266,6 +2316,21 @@ try {
       await list.getByText('Tarea histórica').waitFor();
       await p.getByLabel('Buscar pendiente').fill('revision mensual');
       assert.equal(await list.locator('li').count(), 1);
+    }
+    if (i === 6) {
+      documents = true;
+      await p.goto(base + '/scripts/guide-fixture.html?module=15');
+      const reg = p.getByRole('region', { name: 'Registro documental' });
+      const tableDoc = reg.getByRole('table');
+      await reg.getByText('Versionar', { exact: true }).click();
+      await reg.getByLabel('Código documental').fill('SST-01');
+      await reg.getByText('Enviar a revisión').click();
+      await tableDoc.getByText('En revisión').waitFor();
+      await tableDoc.getByText('Última aprobada').waitFor();
+      await reg.getByLabel('Concepto de revisión').fill('Documento revisado');
+      await reg.getByText('Aprobar versión').click();
+      await tableDoc.getByText('Histórica').waitFor();
+      await tableDoc.getByText(/Documento revisado/).waitFor();
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

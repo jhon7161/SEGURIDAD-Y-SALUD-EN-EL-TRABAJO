@@ -1,3 +1,4 @@
+import { applyDocumentReview, type reviewInput } from './document-review.js';
 import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
@@ -144,6 +145,19 @@ async function assertMembership(
   }
 }
 
+export async function reviewEvidence(pool: Pool, actor: StandardsActor, id: string, input: ReturnType<typeof reviewInput.parse>) {
+  return withTransaction(pool, async client => {
+    await ctx(client, actor);
+    const { rows } = await client.query(
+      `SELECT id, standard_code, expires_at < (now() AT TIME ZONE 'America/Bogota')::date AS expired
+       FROM sst.standard_evidence WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL FOR UPDATE`,
+      [actor.tenantId,id]);
+    if (!rows[0]) throw new AppError('not_found','Evidencia no encontrada',404);
+    await assertClinicalEvidenceAccess(client, rows[0].standard_code);
+    return applyDocumentReview(client, actor.tenantId, actor.userId, rows[0], input);
+  });
+}
+
 export async function listStandardEvidence(
   pool: Pool,
   actor: StandardsActor,
@@ -166,6 +180,11 @@ export async function listStandardEvidence(
         `SELECT e.id, e.standard_code, e.title, e.entity_name, e.file_path,
                 e.file_name, e.mime_type, e.signed_date::text, e.notes,
                 e.uploaded_by, e.created_at,
+                CASE WHEN dr.id IS NOT NULL THEN jsonb_build_object(
+                  'code',dr.metadata->>'code','version',dr.metadata->'version',
+                  'status',dr.status,'owner',coalesce(own.full_name,own.email),
+                  'reviewer',coalesce(rev.full_name,rev.email),'note',dr.metadata->>'note',
+                  'decided_at',dr.metadata->>'decided_at') END AS document_review,
                 e.expires_at::text, e.year, e.retention_until::text,
                 e.related_standard_codes, e.source_type, e.source_id,
                 CASE
@@ -176,6 +195,10 @@ export async function listStandardEvidence(
                 END AS validity,
                 coalesce(m.full_name, 'Usuario SST') AS uploaded_by_name
            FROM sst.standard_evidence e
+           LEFT JOIN sst.management_records dr ON dr.tenant_id=e.tenant_id AND dr.deleted_at IS NULL
+             AND dr.record_type='archivo' AND dr.metadata->>'source'='document_review' AND dr.metadata->>'evidence_id'=e.id::text
+           LEFT JOIN core.memberships own ON own.tenant_id=e.tenant_id AND own.user_id=dr.responsible_user_id AND own.deleted_at IS NULL
+           LEFT JOIN core.memberships rev ON rev.tenant_id=e.tenant_id AND rev.user_id::text=dr.metadata->>'reviewer' AND rev.deleted_at IS NULL
            LEFT JOIN core.memberships m
              ON m.user_id = e.uploaded_by
             AND m.tenant_id = e.tenant_id
@@ -249,7 +272,7 @@ export async function deleteStandardEvidence(
       const existing = await client.query<{ standard_code: string }>(
         `SELECT standard_code
            FROM sst.standard_evidence
-          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL FOR UPDATE`,
         [id, actor.tenantId],
       );
       if (existing.rowCount === 0) {
@@ -259,6 +282,11 @@ export async function deleteStandardEvidence(
         client,
         existing.rows[0]!.standard_code,
       );
+      const tracked = await client.query(
+        `SELECT 1 FROM sst.management_records WHERE tenant_id=$1 AND deleted_at IS NULL
+         AND record_type='archivo' AND metadata->>'source'='document_review' AND metadata->>'evidence_id'=$2 LIMIT 1`,
+        [actor.tenantId,id]);
+      if (tracked.rows.length) throw new AppError('conflict','La versión está en el historial documental. Registra una nueva versión para reemplazarla.',409);
       const result = await client.query(
         `UPDATE sst.standard_evidence
             SET deleted_at = now(), updated_at = now()

@@ -450,7 +450,7 @@ export async function listManagementRecords(
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
       const params: unknown[] = [actor.tenantId];
-      const where = ['r.tenant_id = $1', 'r.deleted_at IS NULL'];
+      const where = ['r.tenant_id = $1', 'r.deleted_at IS NULL', "r.metadata->>'source' IS DISTINCT FROM 'document_review'"];
 
       if (filters.recordType) {
         params.push(filters.recordType);
@@ -570,6 +570,7 @@ export async function createManagementRecord(
         input.record_type,
         input.metadata ?? null,
       );
+      if (input.metadata?.source === 'document_review') throw new AppError('forbidden', 'Usa el registro documental.', 403);
       await validateExecutionAction(client, actor.tenantId, input);
       const destination = await validateRelocationFollowUp(client, actor.tenantId, input);
       if (destination) input = { ...input, site_id: destination };
@@ -657,7 +658,7 @@ export async function updateManagementRecord(
                 start_date::text, due_date::text, status, progress,
                 evidence_path, evidence_name, signed_date::text, metadata
            FROM sst.management_records
-          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL AND metadata->>'source' IS DISTINCT FROM 'document_review'`,
         [id, actor.tenantId],
       );
       const current = existing.rows[0];
@@ -682,6 +683,7 @@ export async function updateManagementRecord(
           merged.metadata,
         );
       }
+      if (merged.metadata?.source === 'document_review') throw new AppError('forbidden', 'Usa el registro documental.', 403);
       await validateExecutionAction(client, actor.tenantId, merged, current);
       const destination = await validateRelocationFollowUp(client, actor.tenantId, merged, { ...current.metadata, status: current.status });
       if (destination) merged.site_id = destination;
@@ -773,7 +775,7 @@ export async function deleteManagementRecord(
         `SELECT record_type, title, metadata, start_date::text,
                 responsible_employee_id, site_id, evidence_path, evidence_name
            FROM sst.management_records
-          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL AND metadata->>'source' IS DISTINCT FROM 'document_review'`,
         [id, actor.tenantId],
       );
       const current = existing.rows[0];

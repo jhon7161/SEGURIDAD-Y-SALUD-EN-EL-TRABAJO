@@ -59,7 +59,8 @@ export function buildDocumentaryDocumentRows(
         };
       }),
       evidence: files.filter((evidence) =>
-        requirement.standardCodes.includes(evidence.standard_code),
+        requirement.standardCodes.includes(evidence.standard_code) ||
+        evidence.related_standard_codes?.some(code => requirement.standardCodes.includes(code)),
       ),
     };
   });

@@ -1,3 +1,4 @@
+import { reviewInput } from '../../modules/tenant/sst/document-review.js';
 import type { FastifyPluginAsync } from 'fastify';
 import {
   createResponsibility,
@@ -7,6 +8,7 @@ import {
   listResponsibilities,
   listMyResponsibilities,
   listStandardEvidence,
+  reviewEvidence,
   replaceCommitteeResponsibilities,
   updateResponsibility,
 } from '../../modules/tenant/sst/standards-service.js';
@@ -66,6 +68,10 @@ const sstStandardsRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
+  app.post('/sst/standard-evidence/:id/review', tenantDbGuard('sst.manage'), async (request, reply) => {
+    const { id } = standardEvidenceParamsSchema.parse(request.params);
+    return reply.send(await reviewEvidence(app.db, tenantContext(request), id, reviewInput.parse(request.body)));
+  });
   app.delete(
     '/sst/standard-evidence/:id',
     tenantDbGuard('sst.manage'),
