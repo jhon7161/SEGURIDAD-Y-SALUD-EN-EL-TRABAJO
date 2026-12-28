@@ -1,3 +1,4 @@
+import { SveFollowUp, colombiaToday } from './sst/SveFollowUp';
 import { SveAbsence } from './sst/SveAbsence';
 import { useGuides } from './sst/guideApi';
 import { SurveillanceCoverage } from './sst/SurveillanceCoverage';
@@ -137,7 +138,7 @@ interface SveForm {
 }
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return colombiaToday();
 }
 
 function metaText(record: SstManagementRecord, key: string): string {
@@ -171,6 +172,7 @@ function emptyForm(): SveForm {
 
 export function TenantSvePage() {
   const [params] = useSearchParams();
+  if (params.get('vista') === 'seguimiento') return <SveFollowUp programs={PROGRAMS} />;
   if (params.get('vista') === 'ausentismo') return <SveAbsence />;
   return params.get('vista') === 'cobertura'
     ? <SurveillanceCoverage programs={PROGRAMS} />
@@ -181,7 +183,8 @@ function SvePrograms() {
   const context = useAppSelector((state) => state.auth.context);
   const [searchParams, setSearchParams] = useSearchParams();
   const guide = useGuideContext();
-  const review = !!guide.id;
+  const focused = searchParams.get('seguimiento');
+  const review = !!guide.id || !!focused || searchParams.get('revisionEmo') === '1';
   const guides = useGuides(guide.year);
   const requestedProgram = searchParams.get('program');
   const initialProgram = PROGRAMS.some(
@@ -439,6 +442,7 @@ function SvePrograms() {
     const term = search.trim().toLowerCase();
     return currentRecords
       .filter((record) => {
+        if (focused && record.id !== focused) return false;
         if (statusFilter !== 'all' && record.status !== statusFilter) {
           return false;
         }
@@ -462,7 +466,7 @@ function SvePrograms() {
           metaText(b, 'employee_name'),
         );
       });
-  }, [currentRecords, search, statusFilter]);
+  }, [currentRecords, search, statusFilter, focused]);
 
   const stats = useMemo(() => {
     const included = currentRecords.filter(
@@ -726,6 +730,9 @@ function SvePrograms() {
               Ausentismo y EL
             </Link>
           )}
+          {context?.permissions.includes('sst.read') && context.permissions.includes('sst.medical.read') && (
+            <Link className="button button--ghost button--small" to={'?seccion=sve&vista=seguimiento&year=' + guide.year}>Seguimiento EMO y SVE</Link>
+          )}
           <Link className="button button--primary button--small"
             to={'?' + new URLSearchParams({...Object.fromEntries(searchParams), vista: 'cobertura', year: String(guide.year)})}>
             Matriz de cobertura
@@ -741,7 +748,7 @@ function SvePrograms() {
 
       <GuideSuggestions kind="programs" accept={id => id === program} />
       {review && <div role="status">
-        Consulta desde el tablero. La inscripción automática está pausada.
+        {focused ? 'Seguimiento seleccionado desde EMO. La inscripción automática está pausada.' : 'Consulta desde el tablero. La inscripción automática está pausada.'}
         {canManage && !manual && program !== 'psicosocial' && candidatesByProgram[program].length > 0 &&
           <button type="button" className="button button--ghost" disabled={generating || !recordsData || !profesiogramsData}
             onClick={() => { if (confirm('¿Incluir a los candidatos pendientes del profesiograma y EMO de todo el programa?')) void generateProgram(program, candidatesByProgram[program]); }}>
@@ -774,6 +781,8 @@ function SvePrograms() {
               onClick={() => {
                 setProgram(item.key);
                 const nextParams = new URLSearchParams(searchParams);
+                if (focused) nextParams.set('revisionEmo', '1');
+                nextParams.delete('seguimiento');
                 if (item.key === 'visual') {
                   nextParams.delete('program');
                 } else {
@@ -952,7 +961,7 @@ function SvePrograms() {
             )}
             {visibleRecords.map((record) => {
               const due = record.due_date ?? metaText(record, 'next_evaluation_date');
-              const overdue = Boolean(due && due < today());
+              const overdue = Boolean(['planned', 'in_progress'].includes(record.status) && due && due < today());
               return (
                 <tr key={record.id}>
                   <td>

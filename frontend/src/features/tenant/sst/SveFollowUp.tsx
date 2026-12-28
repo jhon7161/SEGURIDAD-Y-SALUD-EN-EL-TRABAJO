@@ -1,0 +1,329 @@
+import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useAppSelector } from '../../../app/hooks';
+import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
+import {
+  useGetEmoExamsQuery,
+  useGetEmoRecommendationsQuery,
+  useGetSstManagementRecordsQuery,
+  type EmoExam,
+  type EmoRecommendation,
+  type SstManagementRecord,
+} from '../../api/tenantApi';
+import './measurements.css';
+
+export function colombiaToday() {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Bogota',
+  }).format(new Date());
+}
+type Person = {
+  id: string;
+  name: string;
+  exam?: EmoExam;
+  measures: EmoRecommendation[];
+  programs: SstManagementRecord[];
+};
+type Program = { key: string; short: string };
+function followDate(r: SstManagementRecord) {
+  const date = r.metadata?.next_evaluation_date;
+  return r.due_date || (typeof date === 'string' && date ? date : null);
+}
+export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
+  const ctx = useAppSelector((s) => s.auth.context);
+  const [params] = useSearchParams();
+  const allowed =
+    ctx?.permissions.includes('sst.read') &&
+    ctx.permissions.includes('sst.medical.read');
+  const options = { skip: !allowed, refetchOnMountOrArgChange: true };
+  const exams = useGetEmoExamsQuery({ track_access: 'true' }, options);
+  const recommendations = useGetEmoRecommendationsQuery(
+    { status: 'active', track_access: 'true' },
+    options,
+  );
+  const sve = useGetSstManagementRecordsQuery(
+    { record_type: 'otro', standard_code: '3.1.4' },
+    options,
+  );
+  const full = useMatrixFullscreen();
+  const [query, search] = useState('');
+  const [filter, select] = useState('Todos');
+  const today = colombiaToday();
+  const soon = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const people = useMemo(() => {
+    const rows = new Map<string, Person>();
+    function person(id: string, name: string) {
+      const row =
+        rows.get(id) ?? ({ id, name, measures: [], programs: [] } as Person);
+      rows.set(id, row);
+      return row;
+    }
+    for (const e of exams.currentData?.items ?? []) {
+      if (
+        !e.employee_id ||
+        e.person_kind !== 'employee' ||
+        !e.performed_date ||
+        e.performed_date > today ||
+        !['performed', 'finished', 'pending_result'].includes(e.status)
+      )
+        continue;
+      const p = person(e.employee_id, e.employee_name);
+      if (
+        !p.exam ||
+        String(p.exam.performed_date) < e.performed_date ||
+        (p.exam.performed_date === e.performed_date &&
+          p.exam.created_at < e.created_at)
+      )
+        p.exam = e;
+    }
+    for (const r of recommendations.currentData?.items ?? []) {
+      if (r.status === 'active' && r.employee_id)
+        person(r.employee_id, r.employee_name).measures.push(r);
+    }
+    for (const r of sve.currentData?.items ?? []) {
+      const id = String(
+        r.metadata?.employee_id || r.responsible_employee_id || '',
+      );
+      if (
+        !id ||
+        !['planned', 'in_progress'].includes(r.status) ||
+        !programs.some((p) => p.key === r.metadata?.sve_program)
+      )
+        continue;
+      person(
+        id,
+        String(r.metadata.employee_name || r.employee_name || 'Trabajador'),
+      ).programs.push(r);
+    }
+    return [...rows.values()]
+      .map((p) => {
+        const dates = [
+          p.exam?.next_exam_date,
+          ...p.measures.map((m) => (m.is_permanent ? null : m.end_date)),
+          ...p.programs.map(followDate),
+        ]
+          .filter((v): v is string => !!v)
+          .sort();
+        return {
+          ...p,
+          first: dates[0],
+          late: dates.some((d) => d < today),
+          upcoming: dates.some((d) => d >= today && d <= soon),
+        };
+      })
+      .sort(
+        (a, b) =>
+          (a.first ?? '9999').localeCompare(b.first ?? '9999') ||
+          a.name.localeCompare(b.name),
+      );
+  }, [
+    exams.currentData,
+    recommendations.currentData,
+    sve.currentData,
+    today,
+    programs,
+  ]);
+  if (!allowed) return <p>Se requiere acceso a SST y salud ocupacional.</p>;
+  const sources = [exams, recommendations, sve];
+  if (sources.some((s) => s.isError))
+    return (
+      <p role="alert">
+        No se pudo consultar el seguimiento completo.{' '}
+        <button
+          type="button"
+          onClick={() =>
+            sources.filter((s) => s.isError).forEach((s) => void s.refetch())
+          }
+        >
+          Reintentar
+        </button>
+      </p>
+    );
+  if (sources.some((s) => s.isFetching || !s.currentData))
+    return <p role="status">Consultando seguimiento…</p>;
+  const matches = people.filter((p) =>
+    p.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const filters: Record<string, (p: (typeof people)[number]) => boolean> = {
+    Todos: () => true,
+    Vencidos: (p) => p.late,
+    'Próximos 30 días': (p) => p.upcoming,
+    Restricciones: (p) => p.measures.some((m) => m.kind === 'restriction'),
+    'Sin seguimiento SVE': (p) => !!p.measures.length && !p.programs.length,
+    'SVE sin fecha': (p) => p.programs.some((r) => !followDate(r)),
+  };
+  const visible = matches.filter(filters[filter]);
+  const deadline = (d: string | null) =>
+    !d ? (
+      'Sin fecha'
+    ) : (
+      <span
+        className={
+          d < today
+            ? 'badge badge--comp-overdue'
+            : d <= soon
+              ? 'badge badge--comp-pending'
+              : ''
+        }
+      >
+        {d} ·{' '}
+        {d < today
+          ? 'Vencido'
+          : d === today
+            ? 'Hoy'
+            : d <= soon
+              ? 'Próximo'
+              : 'Programado'}
+      </span>
+    );
+  return (
+    <section
+      className="panel measure-year"
+      aria-label="Seguimiento EMO y SVE"
+      style={
+        full.expanded
+          ? {
+              position: 'fixed',
+              inset: 'clamp(8px,2vw,24px)',
+              background: 'var(--surface,white)',
+              overflow: 'auto',
+              padding: 16,
+              zIndex: 1500,
+            }
+          : { minWidth: 0 }
+      }
+    >
+      <div className="measure-tools">
+        <h2>Seguimiento EMO y SVE</h2>
+        {full.button}
+      </div>
+      <p>
+        Estado actual al {today} en Colombia. Se incluyen pendientes abiertos de
+        años anteriores. Las fechas se revisan por separado. Una recomendación
+        no implica inscripción en un programa.
+      </p>
+      <div className="row-actions">
+        <Link to="/app/sst/salud?seccion=emo">Exámenes</Link>
+        <Link to="/app/sst/salud?seccion=emo&tab=recommendations">
+          Recomendaciones y restricciones
+        </Link>
+        <Link
+          to={
+            '?seccion=sve&vista=cobertura&year=' +
+            (params.get('year') || today.slice(0, 4))
+          }
+        >
+          Cobertura SVE
+        </Link>
+      </div>
+      <input
+        className="input"
+        type="search"
+        placeholder="Buscar trabajador"
+        aria-label="Buscar trabajador"
+        value={query}
+        onChange={(e) => search(e.target.value)}
+      />
+      <div className="row-actions">
+        {Object.entries(filters).map(([label, test]) => (
+          <button
+            key={label}
+            className={
+              'button button--small ' +
+              (filter === label ? 'button--primary' : 'button--ghost')
+            }
+            aria-pressed={filter === label}
+            onClick={() => select(label)}
+            type="button"
+          >
+            {label} · {matches.filter(test).length}
+          </button>
+        ))}
+      </div>
+      <div className="measure-scroll">
+        <table>
+          <thead>
+            <tr>
+              {[
+                'Trabajador',
+                'Último EMO realizado',
+                'Próximo EMO',
+                'Medidas activas y fecha final',
+                'Seguimientos SVE abiertos',
+              ].map((h) => (
+                <th key={h} scope="col">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((p) => (
+              <tr key={p.id}>
+                <th scope="row">{p.name}</th>
+                <td>
+                  {p.exam?.performed_date || 'Sin registro'}
+                  {p.exam?.status === 'pending_result' &&
+                    ' · Resultado pendiente'}
+                </td>
+                <td>{deadline(p.exam?.next_exam_date ?? null)}</td>
+                <td>
+                  {p.measures.length
+                    ? p.measures.map((m) => (
+                        <p key={m.id}>
+                          {m.kind === 'restriction'
+                            ? 'Restricción'
+                            : 'Recomendación'}{' '}
+                          ·{' '}
+                          {m.is_permanent ? 'Permanente' : deadline(m.end_date)}
+                          {m.start_date &&
+                            m.start_date > today &&
+                            ' · Inicia ' + m.start_date}
+                        </p>
+                      ))
+                    : 'Sin medidas activas'}
+                </td>
+                <td>
+                  {p.programs.length
+                    ? p.programs.map((r) => {
+                        const prog = programs.find(
+                          (x) => x.key === r.metadata.sve_program,
+                        )!;
+                        const year = String(
+                          r.metadata.sve_year ??
+                            r.start_date?.slice(0, 4) ??
+                            today.slice(0, 4),
+                        );
+                        return (
+                          <p key={r.id}>
+                            <Link
+                              to={
+                                '?' +
+                                new URLSearchParams({
+                                  seccion: 'sve',
+                                  program: prog.key,
+                                  year,
+                                  seguimiento: r.id,
+                                })
+                              }
+                            >
+                              {prog.short} · {year}
+                            </Link>
+                            <br />
+                            {deadline(followDate(r))}
+                          </p>
+                        );
+                      })
+                    : 'Sin seguimiento abierto'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!visible.length && <p>Sin coincidencias para estos filtros.</p>}
+    </section>
+  );
+}

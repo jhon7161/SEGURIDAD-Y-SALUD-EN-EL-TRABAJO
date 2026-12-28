@@ -60,6 +60,8 @@ export function SaludOcupacionalPage() {
     next.delete('tab');
     next.delete('program');
     next.delete('vista');
+    next.delete('seguimiento');
+    next.delete('revisionEmo');
     if (id === 'psicosocial') next.set('program', 'psicosocial');
     next.set('seccion', id === 'psicosocial' ? 'sve' : id);
     setSearchParams(next, { replace: true });

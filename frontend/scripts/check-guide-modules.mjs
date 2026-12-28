@@ -71,6 +71,7 @@ try {
   let checkingSve = false;
   const enrollment = [];
   let updated;
+  let medicalTest = false;
   let absenceTest = false;
   let atelTest = false;
   let lostResponse = false;
@@ -540,6 +541,71 @@ try {
     });
   });
   function fixture(path) {
+    if (medicalTest) {
+      const worker = { employee_id: 'emp', employee_name: 'Persona ejemplo' };
+      const exam = {
+        ...worker,
+        person_kind: 'employee',
+        status: 'finished',
+        result_summary: 'Dato confidencial',
+      };
+      if (path.includes('occupational-exams'))
+        return {
+          items: [
+            {
+              ...exam,
+              id: 'n',
+              performed_date: '2025-03-01',
+              next_exam_date: '2099-03-01',
+            },
+            {
+              ...exam,
+              id: 'old',
+              performed_date: '2024-03-01',
+              next_exam_date: '2025-03-01',
+            },
+          ],
+        };
+      if (path.includes('occupational-recommendations'))
+        return {
+          items: [
+            {
+              ...worker,
+              id: 'r',
+              status: 'active',
+              kind: 'restriction',
+              is_permanent: true,
+              end_date: '2024-01-01',
+              description: 'Dato confidencial',
+            },
+            {
+              id: 'r2',
+              employee_id: 'emp2',
+              employee_name: 'Persona dos',
+              status: 'active',
+              kind: 'recommendation',
+              end_date: '2020-01-01',
+            },
+          ],
+        };
+      if (path.includes('management-records'))
+        return {
+          items: [
+            {
+              id: 'rec',
+              status: 'in_progress',
+              start_date: '2026-01-01',
+              metadata: { ...worker, sve: true, sve_program: 'visual' },
+            },
+            {
+              id: 'closed',
+              status: 'completed',
+              due_date: '2020-02-02',
+              metadata: { ...worker, sve: true, sve_program: 'visual' },
+            },
+          ],
+        };
+    }
     if (absenceTest && path.includes('indicators/monthly-hours'))
       return {
         months: path.includes('2027')
@@ -1539,6 +1605,39 @@ try {
       await p.getByLabel('Año de ausentismo').selectOption('2026');
       await p.getByText('Ausentismo · 2026').waitFor();
       assert.equal(await table.locator('tfoot td').nth(6).innerText(), '—');
+      medicalTest = true;
+      absenceTest = false;
+      const before = writes.length;
+      reads.length = 0;
+      await p.goto(
+        base +
+          '/scripts/guide-fixture.html?module=1&vista=seguimiento&year=2026',
+      );
+      const followUp = p.getByRole('region', { name: 'Seguimiento EMO y SVE' });
+      await followUp.getByText('Persona ejemplo').waitFor();
+      assert.equal(await followUp.locator('tbody tr').count(), 2);
+      assert(!(await followUp.innerText()).includes('Dato confidencial'));
+      assert.equal(
+        reads.filter(
+          (x) => x.includes('occupational-') && x.includes('track_access=true'),
+        ).length,
+        2,
+      );
+      await btn('Vencidos · 1').click();
+      await followUp.getByText('Persona dos').waitFor();
+      assert.equal(await followUp.locator('tbody tr').count(), 1);
+      await btn('SVE sin fecha · 1').click();
+      await followUp.getByText(/Permanente/).waitFor();
+      await followUp.getByText(/2099-03-01/).waitFor();
+      const followLink = new URL(
+        await followUp.locator('tbody a').getAttribute('href'),
+        base,
+      );
+      assert.equal(followLink.searchParams.get('seguimiento'), 'rec');
+      followLink.searchParams.set('module', '1');
+      await p.goto(base + '/scripts/guide-fixture.html' + followLink.search);
+      await p.getByText(/Seguimiento seleccionado desde EMO/).waitFor();
+      assert.equal(writes.length, before);
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);
