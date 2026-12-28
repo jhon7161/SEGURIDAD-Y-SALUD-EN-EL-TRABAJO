@@ -1,3 +1,4 @@
+import { SstDashboardAttentionView } from "../src/features/tenant/sst/SstDashboardAttentionView";
 import { TenantSociodemographicPage } from '../src/features/tenant/TenantSociodemographicPage';
 import { TenantRelocationsPage } from '../src/features/tenant/TenantRelocationsPage';
 import { useLocation } from 'react-router-dom';
@@ -66,6 +67,7 @@ const Screen = [
   () => <><CommitteeIndicators year={2027} kind="copasst"/><CommitteeIndicators year={2027} group="proceso"/></>,
   SstAtelPage,
   TenantSociodemographicPage,
+  () => <SstDashboardAttentionView open year={2026} onClose={()=>{}}/>,
 ][+new URLSearchParams(location.search).get('module')];
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>

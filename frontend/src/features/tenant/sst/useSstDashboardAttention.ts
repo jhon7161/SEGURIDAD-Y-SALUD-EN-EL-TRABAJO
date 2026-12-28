@@ -1,6 +1,8 @@
+import { useAppSelector } from '../../../app/hooks';
 import { useMemo } from 'react';
 import {
   useGetAllRiskControlsQuery,
+  useGetSstEcosystemOverviewQuery,
   useGetCommitteesQuery,
   useGetEmergencyOverviewQuery,
   useGetEmoExamsQuery,
@@ -22,6 +24,8 @@ export type DashboardAlertSeverity = 'overdue' | 'soon' | 'pending';
 export interface DashboardAlertItem {
   id: string;
   category: string;
+  owner?: string;
+  href?: string;
   severity: DashboardAlertSeverity;
   title: string;
   detail: string;
@@ -117,7 +121,9 @@ const REVIEW_STATUS_LABELS: Record<SstSelfAssessmentItemStatus, string> = {
 };
 
 function isoToday(): string {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Bogota',
+  }).format(new Date());
 }
 
 function addDays(dateValue: string, days: number): string {
@@ -161,6 +167,11 @@ export function useSstDashboardAttention(
   enabled = true,
 ): SstDashboardAttention {
   const queryOptions = { skip: !enabled };
+  const medical = useAppSelector((s) =>
+    s.auth.context?.permissions.includes('sst.medical.read'),
+  );
+  const overview = useGetSstEcosystemOverviewQuery({ year }, queryOptions);
+  const design = overview.currentData?.design;
   const planQuery = useGetSstStandardWorkspaceQuery(
     { code: '2.4.1', year },
     queryOptions,
@@ -168,7 +179,10 @@ export function useSstDashboardAttention(
   const riskMatrixQuery = useGetRiskMatrixQuery(undefined, queryOptions);
   const riskControlsQuery = useGetAllRiskControlsQuery(undefined, queryOptions);
   const recordsQuery = useGetSstManagementRecordsQuery({}, queryOptions);
-  const emoQuery = useGetEmoExamsQuery({}, queryOptions);
+  const emoQuery = useGetEmoExamsQuery(
+    { track_access: 'true' },
+    { skip: !enabled || !medical },
+  );
   const emergencyQuery = useGetEmergencyOverviewQuery(undefined, queryOptions);
   const committeesQuery = useGetCommitteesQuery({ year }, queryOptions);
   const auditQuery = useGetSstAuditOverviewQuery({ year }, queryOptions);
@@ -176,23 +190,24 @@ export function useSstDashboardAttention(
   const evidenceQuery = useGetSstStandardEvidenceQuery({}, queryOptions);
   const courseRosterQuery = useGetSstCourseRosterQuery({ year }, queryOptions);
 
-  const planRows = planQuery.data?.record?.payload?.matrix_rows;
+  const planRows = planQuery.currentData?.record?.payload?.matrix_rows;
   const riskMatrix = riskMatrixQuery.data;
-  const riskControls = riskControlsQuery.data?.items;
-  const records = recordsQuery.data?.items;
-  const exams = emoQuery.data?.items;
+  const riskControls = riskControlsQuery.currentData?.items;
+  const records = recordsQuery.currentData?.items;
+  const exams = medical ? emoQuery.currentData?.items : undefined;
   const emergency = emergencyQuery.data;
-  const committees = committeesQuery.data?.items;
-  const auditItems = auditQuery.data?.items;
-  const auditSummary = auditQuery.data?.summary;
-  const assessmentItems = assessmentQuery.data?.items;
-  const assessment = assessmentQuery.data?.assessment;
-  const evidenceItems = evidenceQuery.data?.items;
-  const courseItems = courseRosterQuery.data?.items;
-  const courseSummary = courseRosterQuery.data?.summary;
+  const committees = committeesQuery.currentData?.items;
+  const auditItems = auditQuery.currentData?.items;
+  const auditSummary = auditQuery.currentData?.summary;
+  const assessmentItems = assessmentQuery.currentData?.items;
+  const assessment = assessmentQuery.currentData?.assessment;
+  const evidenceItems = evidenceQuery.currentData?.items;
+  const courseItems = courseRosterQuery.currentData?.items;
+  const courseSummary = courseRosterQuery.currentData?.summary;
   const isLoading =
     enabled &&
-    (planQuery.isLoading ||
+    (overview.isLoading ||
+      planQuery.isLoading ||
       riskMatrixQuery.isLoading ||
       riskControlsQuery.isLoading ||
       recordsQuery.isLoading ||
@@ -205,7 +220,8 @@ export function useSstDashboardAttention(
       courseRosterQuery.isLoading);
   const isError =
     enabled &&
-    (planQuery.isError ||
+    (overview.isError ||
+      planQuery.isError ||
       riskMatrixQuery.isError ||
       riskControlsQuery.isError ||
       recordsQuery.isError ||
@@ -231,9 +247,7 @@ export function useSstDashboardAttention(
     planRowsSafe.forEach((row, index) => {
       const cells = row.cells ?? {};
       const status = normalize(cellText(cells.status));
-      if (
-        ['cumplida', 'cumplido', 'cancelada', 'cancelado'].includes(status)
-      ) {
+      if (['cumplida', 'cumplido', 'cancelada', 'cancelado'].includes(status)) {
         return;
       }
       planPending += 1;
@@ -242,13 +256,13 @@ export function useSstDashboardAttention(
       const responsible = cellText(cells.responsible);
       const endDate = dateOnly(cellText(cells.end_date));
       const isLateStatus = status === 'atrasada' || status === 'atrasado';
-      const isOverdue =
-        isLateStatus || Boolean(endDate && endDate < today);
+      const isOverdue = isLateStatus || Boolean(endDate && endDate < today);
       if (isOverdue) {
         planOverdue += 1;
         alerts.push({
           id: `plan-${index}`,
           category: 'Plan Anual',
+          owner: responsible,
           severity: 'overdue',
           title: activity,
           detail: `${responsible ? `${responsible} · ` : ''}${
@@ -258,14 +272,16 @@ export function useSstDashboardAttention(
           standardCode: '2.4.1',
           sectionKey: `alerta-plan-${index}`,
         });
-      } else if (endDate && endDate <= soonLimit) {
-        planUpcoming += 1;
+      } else {
+        const upcoming = Boolean(endDate && endDate <= soonLimit);
+        if (upcoming) planUpcoming += 1;
         alerts.push({
           id: `plan-soon-${index}`,
           category: 'Plan Anual',
-          severity: 'soon',
+          owner: responsible,
+          severity: upcoming ? 'soon' : 'pending',
           title: activity,
-          detail: `${responsible ? `${responsible} · ` : ''}Vence el ${endDate}`,
+          detail: endDate ? 'Vence el ' + endDate : 'Sin fecha de vencimiento',
           dueDate: endDate,
           standardCode: '2.4.1',
           sectionKey: `alerta-plan-${index}`,
@@ -273,51 +289,163 @@ export function useSstDashboardAttention(
       }
     });
 
-    const actions = (records ?? []).filter(
-      (record) => record.record_type === 'mejora',
-    );
-    const actionCompletedStatuses = new Set(['completed', 'verified']);
-    let actionsOpen = 0;
-    let actionsOverdue = 0;
-    let actionsCompleted = 0;
-    actions.forEach((action, index) => {
-      if (action.status === 'cancelled') return;
-      if (actionCompletedStatuses.has(action.status)) {
-        actionsCompleted += 1;
-        return;
-      }
-      actionsOpen += 1;
-      const dueDate = dateOnly(action.due_date);
-      const responsible =
-        action.employee_name ??
-        action.user_name ??
-        'Sin responsable asignado';
-      const overdue = Boolean(dueDate && dueDate < today);
-      if (overdue) {
-        actionsOverdue += 1;
-        alerts.push({
-          id: `action-${action.id}`,
-          category: 'Acciones',
-          severity: 'overdue',
-          title: action.title,
-          detail: `${responsible} · Acción vencida el ${dueDate}`,
-          dueDate,
-          standardCode: '7.1.1',
-          sectionKey: `alerta-accion-${action.id || index}`,
-        });
-      } else if (dueDate && dueDate <= soonLimit) {
-        alerts.push({
-          id: `action-soon-${action.id}`,
-          category: 'Acciones',
-          severity: 'soon',
-          title: action.title,
-          detail: `${responsible} · Vence el ${dueDate}`,
-          dueDate,
-          standardCode: '7.1.1',
-          sectionKey: `alerta-accion-${action.id || index}`,
-        });
-      }
+    const actions = (records ?? []).filter((record) => {
+      if (
+        record.record_type !== 'mejora' ||
+        record.metadata?.plan_report === true
+      )
+        return false;
+      const start = dateOnly(record.start_date) ?? dateOnly(record.created_at);
+      return (
+        !start ||
+        start.slice(0, 4) === String(year) ||
+        record.due_date?.startsWith(year + '-') ||
+        (start.slice(0, 4) < String(year) &&
+          !['completed', 'verified', 'cancelled'].includes(record.status))
+      );
     });
+    const severity = (date: string | null): DashboardAlertSeverity =>
+      date && date < today
+        ? 'overdue'
+        : date && date <= soonLimit
+          ? 'soon'
+          : 'pending';
+    const addressed = new Set<string>();
+    let actionsOpen = 0,
+      actionsOverdue = 0,
+      actionsCompleted = 0;
+    for (const action of actions) {
+      if (action.status === 'cancelled') continue;
+      const m = action.metadata ?? {};
+      if (m.source === 'execution_review')
+        addressed.add(
+          JSON.stringify([m.plan_kind, m.item_id, m.execution_date]),
+        );
+      if (['completed', 'verified'].includes(action.status)) {
+        actionsCompleted++;
+        continue;
+      }
+      actionsOpen++;
+      const dueDate = dateOnly(action.due_date);
+      if (severity(dueDate) === 'overdue') actionsOverdue++;
+      const owner = (
+        action.employee_name ||
+        action.user_name ||
+        String(m.responsible ?? '')
+      ).trim();
+      const start = dateOnly(action.start_date) ?? dateOnly(action.created_at);
+      const category =
+        m.source === 'execution_review'
+          ? 'Reevaluaciones'
+          : m.source === 'job_relocation'
+            ? 'Reubicaciones'
+            : m.source === 'environmental_measurement'
+              ? 'Mediciones ambientales'
+              : 'Acciones';
+      alerts.push({
+        id: 'action-' + action.id,
+        category,
+        owner,
+        severity: severity(dueDate),
+        title: action.title,
+        detail:
+          (start && start.slice(0, 4) < String(year)
+            ? 'Pendiente de ' + start.slice(0, 4) + ' · '
+            : '') +
+          (dueDate
+            ? 'Revisar avance y eficacia'
+            : 'Asignar fecha de seguimiento'),
+        dueDate,
+        standardCode: '7.1.1',
+        sectionKey: 'alerta-accion-' + action.id,
+        href:
+          '/app/sst?' +
+          new URLSearchParams({
+            seccion: 'estandares',
+            estandar: '7.1.1',
+            tab: 'registro',
+            year: start?.slice(0, 4) ?? String(year),
+            accionTablero: action.id,
+          }),
+      });
+    }
+    let extraPlan = 0;
+    for (const kind of ['plan', 'training'] as const) {
+      const work = kind === 'plan';
+      const href =
+        '/app/sst?seccion=diseno&year=' +
+        year +
+        '&paso=' +
+        (work ? 'plan' : 'capacitacion');
+      for (const item of design?.[kind] ?? []) {
+        const title = 'activity' in item ? item.activity : item.topic;
+        const owner =
+          'responsible' in item ? item.responsible : item.facilitator;
+        const source = {
+          id: kind + '-' + item.id,
+          title,
+          owner,
+          href,
+          standardCode: work ? '2.4.1' : '1.2.1',
+          sectionKey: item.id,
+        };
+        if (item.status === 'executed') {
+          if (work) extraPlan++;
+          const review = item.execution_review;
+          if (
+            review?.outcome === 'ineffective' &&
+            addressed.has(JSON.stringify([kind, item.id, review.date]))
+          )
+            continue;
+          if (
+            review?.outcome === 'ineffective' ||
+            review?.outcome === 'inconclusive' ||
+            review?.outcome === 'pending'
+          ) {
+            alerts.push({
+              ...source,
+              category: 'Reevaluaciones',
+              severity: 'pending',
+              dueDate: null,
+              detail:
+                review.outcome === 'ineffective'
+                  ? 'No eficaz · Crear acción de mejora'
+                  : 'Revisar eficacia · Ejecutada el ' + review.date,
+            });
+          }
+          continue;
+        }
+        if (
+          work &&
+          planRowsSafe.some(
+            (row) =>
+              normalize(cellText(row.cells?.activity)) === normalize(title) &&
+              normalize(cellText(row.cells?.responsible)) === normalize(owner),
+          )
+        )
+          continue;
+        const last = Math.max(0, ...item.months);
+        const dueDate = last
+          ? new Date(Date.UTC(year, last, 0)).toISOString().slice(0, 10)
+          : null;
+        const priority = severity(dueDate);
+        if (work) {
+          extraPlan++;
+          planPending++;
+          if (priority === 'overdue') planOverdue++;
+          if (priority === 'soon') planUpcoming++;
+        }
+        alerts.push({
+          ...source,
+          category: work ? 'Plan Anual' : 'Capacitación',
+          severity: priority,
+          dueDate,
+          detail: last
+            ? 'Fecha estimada al cierre del último mes programado'
+            : 'Sin mes programado',
+        });
+      }
+    }
 
     const verifiedStatuses = new Set([
       'verificado',
@@ -334,7 +462,7 @@ export function useSstDashboardAttention(
     >();
     let verifiedControls = 0;
     let pendingControls = 0;
-    let pendingControlsWithoutDue = 0;
+
     for (const control of riskControls ?? []) {
       const verified = verifiedStatuses.has(normalize(control.status));
       const stats = controlStatsByAssessment.get(
@@ -347,30 +475,32 @@ export function useSstDashboardAttention(
         pendingControls += 1;
         stats.pending += 1;
         const dueDate = dateOnly(control.due_date);
-        const borderSoon = Boolean(dueDate && dueDate <= soonLimit);
-        if (!borderSoon) pendingControlsWithoutDue += 1;
-        if (dueDate && borderSoon) {
-          const isOverdue = dueDate < today;
-          const controlLabel =
-            CONTROL_TYPE_LABELS[control.control_type] ??
-            control.control_type;
-          alerts.push({
-            id: `control-${control.id}`,
-            category: 'Controles',
-            severity: isOverdue ? 'overdue' : 'soon',
-            title: `${control.hazard_name} · ${controlLabel}`,
-            detail: `${
-              control.description?.trim()
-                ? `${control.description.trim()} · `
-                : ''
-            }${
-              control.responsible?.trim() || 'Sin responsable asignado'
-            } · ${isOverdue ? 'Vencido el' : 'Vence el'} ${dueDate}`,
-            dueDate,
-            standardCode: '4.2.1',
-            sectionKey: `alerta-control-${control.id}`,
-          });
-        }
+
+        const isOverdue = !!dueDate && dueDate < today;
+        const controlLabel =
+          CONTROL_TYPE_LABELS[control.control_type] ?? control.control_type;
+        alerts.push({
+          id: `control-${control.id}`,
+          category: 'Controles',
+          owner: control.responsible ?? '',
+          href:
+            '/app/sst/riesgos?seccion=gtc45&anteriores=1&year=' +
+            year +
+            '&revisionRiesgo=' +
+            control.risk_assessment_id,
+          severity: severity(dueDate),
+          title: `${control.hazard_name} · ${controlLabel}`,
+          detail: `${
+            control.description?.trim()
+              ? `${control.description.trim()} · `
+              : ''
+          }${
+            control.responsible?.trim() || 'Sin responsable asignado'
+          } · ${dueDate ? (isOverdue ? 'Vencido el ' : 'Vence el ') + dueDate : 'Sin plazo'}`,
+          dueDate,
+          standardCode: '4.2.1',
+          sectionKey: `alerta-control-${control.id}`,
+        });
       }
       controlStatsByAssessment.set(control.risk_assessment_id, stats);
     }
@@ -427,19 +557,6 @@ export function useSstDashboardAttention(
       (assessment) =>
         (controlStatsByAssessment.get(assessment.id)?.pending ?? 0) > 0,
     ).length;
-    if (pendingControlsWithoutDue > 0) {
-      alerts.push({
-        id: 'risk-controls-pending',
-        category: 'Controles',
-        severity: 'pending',
-        title: `${pendingControlsWithoutDue} control(es) pendientes sin vencimiento próximo`,
-        detail: `${pendingControls} control(es) sin verificar en total y ${criticalPending} riesgo(s) crítico(s) con controles pendientes.`,
-        dueDate: null,
-        standardCode: '4.2.1',
-        sectionKey: 'alerta-riesgos',
-      });
-    }
-
     const latestExamByEmployee = new Map<
       string,
       { name: string; date: string; next: string | null; status: string }
@@ -475,6 +592,7 @@ export function useSstDashboardAttention(
       alerts.push({
         id: `emo-${employeeId}`,
         category: 'EMO',
+        href: '/app/sst/salud?seccion=emo',
         severity: isOverdue ? 'overdue' : 'soon',
         title: `EMO de ${exam.name}`,
         detail: isOverdue
@@ -520,8 +638,7 @@ export function useSstDashboardAttention(
     }
 
     for (const committee of committees ?? []) {
-      const standardCode =
-        committee.type === 'copasst' ? '1.1.6' : '1.1.8';
+      const standardCode = committee.type === 'copasst' ? '1.1.6' : '1.1.8';
       const compliance = committee.compliance;
       const nextMeeting = dateOnly(compliance?.next_meeting_date);
       if (nextMeeting && nextMeeting <= soonLimit) {
@@ -547,9 +664,7 @@ export function useSstDashboardAttention(
       }
       const unsignedActs = (committee.acts ?? [])
         .filter((act) => !act.file_url && !act.file_path)
-        .sort((a, b) =>
-          String(b.act_date).localeCompare(String(a.act_date)),
-        );
+        .sort((a, b) => String(b.act_date).localeCompare(String(a.act_date)));
       if (unsignedActs.length > 0) {
         const listed = unsignedActs
           .slice(0, 3)
@@ -572,8 +687,7 @@ export function useSstDashboardAttention(
         compliance?.period_ended &&
         compliance.held_meetings < compliance.expected_meetings
       ) {
-        const missing =
-          compliance.expected_meetings - compliance.held_meetings;
+        const missing = compliance.expected_meetings - compliance.held_meetings;
         alerts.push({
           id: `committee-meetings-${committee.id}`,
           category: 'Comités',
@@ -630,13 +744,12 @@ export function useSstDashboardAttention(
       alerts.push({
         id: 'management-review',
         category: 'Alta dirección',
+        owner: reviewResponsible ?? '',
         severity: isOverdue ? 'overdue' : isSoon ? 'soon' : 'pending',
         title: 'Revisión por la alta dirección pendiente',
         detail: `Estado del estándar 6.1.3: ${
           REVIEW_STATUS_LABELS[reviewItem.status]
-        }${
-          reviewResponsible ? ` · ${reviewResponsible}` : ''
-        }${
+        }${reviewResponsible ? ` · ${reviewResponsible}` : ''}${
           reviewDueDate ? ` · Fecha compromiso ${reviewDueDate}` : ''
         }`,
         dueDate: reviewDueDate,
@@ -673,7 +786,8 @@ export function useSstDashboardAttention(
         {
           kind: 'arl_submission',
           title: 'Radicación de autoevaluación y plan a la ARL',
-          detail: 'Remite copia de la autoevaluación y del plan de mejoramiento a la ARL.',
+          detail:
+            'Remite copia de la autoevaluación y del plan de mejoramiento a la ARL.',
           required: true,
           dueDate: progressDue ?? julyDue,
         },
@@ -716,7 +830,9 @@ export function useSstDashboardAttention(
           severity: isOverdue ? 'overdue' : isSoon ? 'soon' : 'pending',
           title: obligation.title,
           detail: `${obligation.detail}${
-            dueDate ? ` Fecha límite: ${dueDate}.` : ' Sin fecha límite registrada.'
+            dueDate
+              ? ` Fecha límite: ${dueDate}.`
+              : ' Sin fecha límite registrada.'
           }`,
           dueDate,
           standardCode: '7.1.4',
@@ -783,8 +899,7 @@ export function useSstDashboardAttention(
         requirement.standardCodes.includes(evidence.standard_code),
       ),
     ).length;
-    const documentsWithoutPdf =
-      REQUIRED_DOCUMENTS.length - documentsWithPdf;
+    const documentsWithoutPdf = REQUIRED_DOCUMENTS.length - documentsWithPdf;
     if (documentsWithoutPdf > 0) {
       alerts.push({
         id: 'documents-unsigned',
@@ -827,7 +942,7 @@ export function useSstDashboardAttention(
       alerts,
       alertCounts,
       plan: {
-        total: planRowsSafe.length,
+        total: planRowsSafe.length + extraPlan,
         pending: planPending,
         overdue: planOverdue,
         upcoming: planUpcoming,
@@ -881,6 +996,7 @@ export function useSstDashboardAttention(
     emergency,
     evidenceItems,
     exams,
+    design,
     planRows,
     records,
     riskControls,

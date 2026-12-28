@@ -72,6 +72,7 @@ try {
   const enrollment = [];
   let updated;
   let adjustment;
+  let dashboard = false;
   let medicalTest = false;
   let reviewTest = false,
     reviewAction;
@@ -92,6 +93,78 @@ try {
   await p.route('**/v1/**', (r) => {
     const req = r.request(),
       path = req.url();
+    if (dashboard) {
+      let json = { items: [] };
+      if (path.includes('2.4.1/workspace'))
+        json = {
+          record: {
+            payload: {
+              matrix_rows: [
+                {
+                  cells: {
+                    activity: 'Tarea histórica',
+                    responsible: 'Elena',
+                    end_date: '2027-03-01',
+                  },
+                },
+              ],
+            },
+          },
+        };
+      if (path.includes('ecosystem/overview'))
+        json = {
+          design: {
+            plan: [
+              {
+                id: 'work',
+                activity: 'Revisión mensual',
+                responsible: 'Carlos',
+                months: [10],
+                status: 'planned',
+              },
+              {
+                id: 'w2',
+                activity: 'Control reevaluado',
+                status: 'executed',
+                execution_review: {
+                  date: '2026-01-01',
+                  outcome: 'ineffective',
+                },
+              },
+            ],
+            training: [
+              {
+                id: 't',
+                topic: 'Brigada demo',
+                facilitator: 'Paula',
+                months: [],
+                status: 'planned',
+              },
+            ],
+          },
+        };
+      if (path.includes('management-records'))
+        json = {
+          items: [
+            {
+              id: 'correct',
+              record_type: 'mejora',
+              title: 'Verificar ajuste',
+              status: 'planned',
+              start_date: '2026-01-01',
+              due_date: '2026-12-27',
+              metadata: {
+                source: 'execution_review',
+                responsible: 'Ana',
+                item_id: 'w2',
+                plan_kind: 'plan',
+                execution_date: '2026-01-01',
+              },
+            },
+          ],
+        };
+      return r.fulfill({ json });
+    }
     if (
       req.method() === 'PATCH' &&
       path === base + '/v1/tenant/sst/risk-controls/carry'
@@ -2094,6 +2167,36 @@ try {
       assert.equal(adjustment.metadata.adjustment_measure, 'r');
       assert.equal(adjustment.metadata.adjustment_status, 'verified');
       assert.equal(adjustment.metadata.sve_program, 'visual');
+    }
+    if (i === 6) {
+      dashboard = true;
+      await p.goto(base + '/scripts/guide-fixture.html?module=13');
+      await p.getByText('Revisión mensual', { exact: true }).waitFor();
+      const list = p.locator('.sst-alert-list');
+      await p
+        .getByLabel('Componente', { exact: true })
+        .selectOption('Reevaluaciones');
+      await list.getByText('Verificar ajuste').waitFor();
+      assert.equal(await list.locator('li').count(), 1);
+      assert.match(
+        await list.getByRole('link').getAttribute('href'),
+        /accionTablero=correct/,
+      );
+      await p.getByLabel('Vence hasta').fill('2026-12-25');
+      await p.getByText(/Sin coincidencias. Cambia/).waitFor();
+      await btn('Limpiar filtros').click();
+      await p.getByLabel('Responsable', { exact: true }).selectOption('Paula');
+      await p.getByLabel('Sin vencimiento registrado').check();
+      await list.getByText('Brigada demo').waitFor();
+      assert.match(
+        await list.getByRole('link').getAttribute('href'),
+        /paso=capacitacion/,
+      );
+      await btn('Limpiar filtros').click();
+      await p.getByLabel('Buscar pendiente').fill('historica');
+      await list.getByText('Tarea histórica').waitFor();
+      await p.getByLabel('Buscar pendiente').fill('revision mensual');
+      assert.equal(await list.locator('li').count(), 1);
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

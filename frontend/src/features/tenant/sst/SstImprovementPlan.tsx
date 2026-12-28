@@ -419,7 +419,7 @@ export function SstImprovementPlan({
   }, [auditsData?.items, improvementsData?.items]);
 
   const [params, setParams] = useSearchParams();
-  const focused = params.get('accionEficacia') || params.get('accionReubicacion') || params.get('accionMedicion') || params.get('accionInspeccion') || params.get('accionComite') || params.get('accionSimulacro') || params.get('accionEquipo');
+  const focused = params.get('accionTablero') || params.get('accionEficacia') || params.get('accionReubicacion') || params.get('accionMedicion') || params.get('accionInspeccion') || params.get('accionComite') || params.get('accionSimulacro') || params.get('accionEquipo');
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (focused) return actions.filter(action => action.recordId === focused);
@@ -789,12 +789,13 @@ export function SstImprovementPlan({
 
         {focused && (
           <Alert tone="info">
-            {loadingImprovements ? 'Consultando acción…' : filtered.length ? (params.has('accionEficacia') ? 'Reevaluación seleccionada desde el plan anual.' : params.has('accionReubicacion') ? 'Seguimiento de reubicación seleccionado.' : params.has('accionMedicion') ? 'Acción seleccionada desde Mediciones ambientales.' : params.has('accionInspeccion') ? 'Acción seleccionada desde Inspecciones.' : params.has('accionComite') ? 'Compromiso seleccionado desde Comités.' : 'Acción seleccionada desde Emergencias.') : 'Acción no disponible para esta empresa o usuario.'}
+            {loadingImprovements ? 'Consultando acción…' : filtered.length ? (params.has('accionTablero') ? 'Acción seleccionada desde Alertas y vencimientos.' : params.has('accionEficacia') ? 'Reevaluación seleccionada desde el plan anual.' : params.has('accionReubicacion') ? 'Seguimiento de reubicación seleccionado.' : params.has('accionMedicion') ? 'Acción seleccionada desde Mediciones ambientales.' : params.has('accionInspeccion') ? 'Acción seleccionada desde Inspecciones.' : params.has('accionComite') ? 'Compromiso seleccionado desde Comités.' : 'Acción seleccionada desde Emergencias.') : 'Acción no disponible para esta empresa o usuario.'}
             <button type="button" className="button button--secondary" onClick={() => {
               const next = new URLSearchParams(params);
               next.delete('accionEquipo');
               next.delete('accionSimulacro');
               next.delete('accionComite');
+              next.delete('accionTablero');
               next.delete('accionEficacia');
               next.delete('accionReubicacion');
               next.delete('accionMedicion');

@@ -11,11 +11,7 @@ import {
 
 const MAX_VISIBLE_ALERTS = 8;
 
-function attentionHref(
-  code: string,
-  year: number,
-  section: string,
-): string {
+function attentionHref(code: string, year: number, section: string): string {
   const params = new URLSearchParams({
     year: String(year),
     tab: 'registro',
@@ -91,7 +87,7 @@ export function SstDashboardAttentionView({
   const attention = useSstDashboardAttention(year, open);
   const {
     alerts,
-    alertCounts,
+
     plan,
     actions,
     risks,
@@ -105,23 +101,36 @@ export function SstDashboardAttentionView({
   >('all');
   const [showAll, setShowAll] = useState(false);
 
-  const filteredAlerts =
-    severityFilter === 'all'
-      ? alerts
-      : alerts.filter((alert) => alert.severity === severityFilter);
+  const [category, setCategory] = useState('');
+  const [owner, setOwner] = useState('');
+  const [until, setUntil] = useState('');
+  const [search, setSearch] = useState('');
+  const [undated, setUndated] = useState(false);
+  const ownerOf = (a: DashboardAlertItem) =>
+    a.owner?.trim() || 'Sin responsable informado';
+  const normalize = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  const matches = alerts.filter(
+    (a) =>
+      (!category || category === a.category) &&
+      (!owner || owner === ownerOf(a)) &&
+      (undated ? !a.dueDate : !until || (!!a.dueDate && a.dueDate <= until)) &&
+      normalize(
+        [a.title, a.detail, a.category, a.standardCode, ownerOf(a)].join(' '),
+      ).includes(normalize(search.trim())),
+  );
+  const filteredAlerts = matches.filter(
+    (a) => severityFilter === 'all' || a.severity === severityFilter,
+  );
   const visibleAlerts = showAll
     ? filteredAlerts
     : filteredAlerts.slice(0, MAX_VISIBLE_ALERTS);
-  const activeFilter =
-    SEVERITY_FILTERS.find((filter) => filter.value === severityFilter) ??
-    SEVERITY_FILTERS[0]!;
   const activeFilterLabel =
-    severityFilter === 'all'
-      ? `${alerts.length} alerta(s)`
-      : `${filteredAlerts.length} de ${alerts.length} · ${activeFilter.label.toLowerCase()}`;
-  const reviewMeta = review.status
-    ? DOMAIN_STATUS_META[review.status]
-    : null;
+    filteredAlerts.length + ' de ' + alerts.length + ' alertas';
+  const reviewMeta = review.status ? DOMAIN_STATUS_META[review.status] : null;
 
   function changeFilter(value: DashboardAlertSeverity | 'all') {
     setSeverityFilter(value);
@@ -138,11 +147,9 @@ export function SstDashboardAttentionView({
       <div className="sst-attention-view">
         <div className="sst-attention-toolbar">
           <p className="table-secondary">
-            Lo que requiere atención del año {year}: vencimientos, acciones,
-            auditoría, revisión y controles pendientes, con enlace al estándar
-            fuente. Las alertas se calculan con los datos operativos de los
-            módulos del SG-SST y no modifican el filtro mensual de los
-            indicadores.
+            Vigencia {year} · Primero se muestran los vencidos y después los
+            próximos 30 días. Se incluyen acciones anteriores abiertas y
+            controles operativos vigentes.
           </p>
           <div className="row-actions">
             <Link
@@ -168,34 +175,114 @@ export function SstDashboardAttentionView({
         )}
 
         {!isLoading && (
-          <div className="sst-attention-filter-row">
-            <span className="sst-attention-filter-label">Severidad</span>
+          <div>
             <div
-              className="sst-attention-chips"
-              role="group"
-              aria-label="Filtrar alertas por severidad"
+              className="form-grid form-grid--three"
+              onChange={() => setShowAll(false)}
             >
-              {SEVERITY_FILTERS.map((filter) => {
-                const count =
-                  filter.value === 'all'
-                    ? alerts.length
-                    : alertCounts[filter.value];
-                const active = severityFilter === filter.value;
-                return (
-                  <button
-                    key={filter.value}
-                    type="button"
-                    className={`sst-attention-chip sst-attention-chip--${filter.modifier}${
-                      active ? ' is-active' : ''
-                    }`}
-                    aria-pressed={active}
-                    onClick={() => changeFilter(filter.value)}
-                  >
-                    {filter.label}
-                    <span className="sst-attention-chip__count">{count}</span>
-                  </button>
-                );
-              })}
+              <label className="field">
+                Buscar pendiente
+                <input
+                  className="input"
+                  type="search"
+                  value={search}
+                  placeholder="Actividad o estándar"
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </label>
+              <label className="field">
+                Componente
+                <select
+                  className="input"
+                  aria-label="Componente"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                >
+                  <option value="">Todos</option>
+                  {[...new Set(alerts.map((a) => a.category))]
+                    .sort()
+                    .map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                </select>
+              </label>
+              <label className="field">
+                Responsable
+                <select
+                  className="input"
+                  aria-label="Responsable"
+                  value={owner}
+                  onChange={(e) => setOwner(e.target.value)}
+                >
+                  <option value="">Todos</option>
+                  {[...new Set(alerts.map(ownerOf))].sort().map((o) => (
+                    <option key={o}>{o}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                Vence hasta
+                <input
+                  className="input"
+                  type="date"
+                  disabled={undated}
+                  value={until}
+                  onChange={(e) => setUntil(e.target.value)}
+                />
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={undated}
+                  onChange={(e) => setUndated(e.target.checked)}
+                />{' '}
+                Sin vencimiento registrado
+              </label>
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() => {
+                  setSearch('');
+                  setOwner('');
+                  setCategory('');
+                  setUntil('');
+                  setUndated(false);
+                  changeFilter('all');
+                }}
+              >
+                Limpiar filtros
+              </button>
+            </div>
+            <div className="sst-attention-filter-row">
+              <span className="sst-attention-filter-label">Severidad</span>
+              <div
+                className="sst-attention-chips"
+                role="group"
+                aria-label="Filtrar alertas por severidad"
+              >
+                {SEVERITY_FILTERS.map((filter) => {
+                  const count =
+                    filter.value === 'all'
+                      ? matches.length
+                      : matches.filter((a) => a.severity === filter.value)
+                          .length;
+                  const active = severityFilter === filter.value;
+                  return (
+                    <button
+                      key={filter.value}
+                      type="button"
+                      className={`sst-attention-chip sst-attention-chip--${filter.modifier}${
+                        active ? ' is-active' : ''
+                      }`}
+                      aria-pressed={active}
+                      onClick={() => changeFilter(filter.value)}
+                    >
+                      {filter.label}
+                      <span className="sst-attention-chip__count">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         )}
@@ -214,9 +301,7 @@ export function SstDashboardAttentionView({
                 </p>
               ) : filteredAlerts.length === 0 ? (
                 <p className="table-secondary">
-                  No hay alertas con severidad «
-                  {activeFilter.label.toLowerCase()}». Selecciona otro filtro
-                  para ver el resto.
+                  Sin coincidencias. Cambia los filtros o limpia la búsqueda.
                 </p>
               ) : (
                 <ul className="sst-alert-list">
@@ -243,16 +328,23 @@ export function SstDashboardAttentionView({
                         </div>
                         <strong>{alert.title}</strong>
                         <p>{alert.detail}</p>
+                        <small>{ownerOf(alert)}</small>
                         <Link
-                          to={attentionHref(
-                            alert.standardCode,
-                            year,
-                            alert.sectionKey,
-                          )}
+                          onClick={onClose}
+                          to={
+                            alert.href ??
+                            attentionHref(
+                              alert.standardCode,
+                              year,
+                              alert.sectionKey,
+                            )
+                          }
                           className="sst-standard-link"
-                          title={`Abrir estándar ${alert.standardCode}: ${alert.title}`}
+                          title={alert.title}
                         >
-                          Abrir estándar {alert.standardCode}
+                          {alert.href
+                            ? 'Abrir componente'
+                            : 'Abrir estándar ' + alert.standardCode}
                         </Link>
                       </li>
                     );
