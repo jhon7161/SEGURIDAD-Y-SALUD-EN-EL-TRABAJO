@@ -714,6 +714,33 @@ try {
         open_sve: 3,
         pending_sve: 2,
       };
+    if (
+      absenceTest &&
+      path.includes('indicators/monthly-hours') &&
+      path.includes('2025')
+    )
+      return {
+        months: [
+          {
+            month: '2025-01',
+            scheduled_days: 20,
+            common_incapacity_days: 0,
+            work_incapacity_days: 0,
+            classified_days: 0,
+            incapacity_days: 0,
+            workers: 10,
+          },
+          {
+            month: '2025-02',
+            scheduled_days: 30,
+            common_incapacity_days: 3,
+            work_incapacity_days: 0,
+            classified_days: 3,
+            incapacity_days: 3,
+            workers: 10,
+          },
+        ],
+      };
     if (absenceTest && path.includes('indicators/monthly-hours'))
       return {
         months: path.includes('2027')
@@ -1787,6 +1814,19 @@ try {
       assert(!(await p.locator('body').innerText()).includes('Reservado'));
       await btn('Pantalla completa').click();
       await btn('Salir de pantalla completa').click();
+      await btn('Boletín epidemiológico').click();
+      const report = p.getByRole('region', { name: 'Boletín epidemiológico' });
+      await report.getByText('Sin meses con base común').waitFor();
+      await report.getByLabel('Vigencia de referencia').selectOption('2025');
+      await report.getByText('1 de 12 meses comparables').waitFor();
+      await report.getByText('30,00 % / 0,00 %').waitFor();
+      const trends = report.getByRole('table');
+      assert.equal(await trends.locator('tbody tr').count(), 12);
+      await trends.getByText('+30,00 pp').waitFor();
+      await btn('Ver solo aumentos').click();
+      assert.equal(await trends.locator('tbody tr').count(), 1);
+      assert(!(await report.innerText()).includes('Reservado'));
+      await btn('Volver a la matriz').click();
       const returns = p.getByRole('region', {
         name: 'Revisión posterior a incapacidades',
       });

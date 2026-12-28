@@ -1,3 +1,4 @@
+import { EpidemiologyBulletin } from './EpidemiologyBulletin';
 import { ReturnReview } from './ReturnReview';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
@@ -18,6 +19,13 @@ function pct(value: number | null) {
 }
 export function SveAbsence() {
   const [params, setParams] = useSearchParams();
+  const bulletin = params.get('boletin') === '1';
+  function toggleBulletin() {
+    const next = new URLSearchParams(params);
+    if (bulletin) next.delete('boletin');
+    else next.set('boletin', '1');
+    setParams(next);
+  }
   const year = readYear(params.toString());
   const permissions = useAppSelector((s) => s.auth.context?.permissions ?? []);
   const allowed =
@@ -72,6 +80,13 @@ export function SveAbsence() {
             <option key={y}>{y}</option>
           ))}
         </select>
+        <button
+          className="button button--ghost"
+          type="button"
+          onClick={toggleBulletin}
+        >
+          {bulletin ? 'Volver a la matriz' : 'Boletín epidemiológico'}
+        </button>
         {full.button}
       </div>
       <div className="row-actions">
@@ -87,13 +102,15 @@ export function SveAbsence() {
           Cobertura SVE
         </Link>
       </div>
-      <ReturnReview year={year} />
+      {!bulletin && <ReturnReview year={year} />}
       {data.isError ? (
         <p role="alert">
           No se pudieron consultar todas las fuentes de la vigencia.
         </p>
       ) : data.isLoading ? (
         <p role="status">Consultando turnos e investigaciones…</p>
+      ) : bulletin ? (
+        <EpidemiologyBulletin key={year} data={data} rows={rows} />
       ) : (
         <>
           <div className="measure-cards">
