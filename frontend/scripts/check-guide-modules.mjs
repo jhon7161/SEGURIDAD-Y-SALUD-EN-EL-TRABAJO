@@ -1826,6 +1826,17 @@ try {
       await btn('Ver solo aumentos').click();
       assert.equal(await trends.locator('tbody tr').count(), 1);
       assert(!(await report.innerText()).includes('Reservado'));
+      const bulletinLinks = await Promise.all(
+        ['Acción preventiva', 'Capacitación'].map(
+          async (name) =>
+            new URL(
+              await report
+                .getByRole('link', { name, exact: true })
+                .getAttribute('href'),
+              base,
+            ),
+        ),
+      );
       await btn('Volver a la matriz').click();
       const returns = p.getByRole('region', {
         name: 'Revisión posterior a incapacidades',
@@ -1841,6 +1852,36 @@ try {
         /year=2026/,
       );
       assert.equal(await table.locator('tfoot td').nth(6).innerText(), '—');
+      for (const [index, url] of bulletinLinks.entries()) {
+        assert.equal(url.searchParams.get('alertaBoletin'), '2027-01-2025');
+        url.searchParams.set('module', '5');
+        await p.goto(base + '/scripts/guide-fixture.html' + url.search);
+        const source = p.getByRole('region', {
+          name: 'Prevención desde el boletín',
+        });
+        await source
+          .getByText(/Subió el ausentismo/)
+          .first()
+          .waitFor();
+        assert(!(await source.innerText()).includes('Reservado'));
+        await source
+          .getByLabel(index ? 'Tema preventivo' : 'Actividad preventiva')
+          .fill('Prevención de prueba');
+        await source
+          .getByLabel(index ? 'Facilitador propuesto' : 'Responsable propuesto')
+          .fill('SST');
+        await source.getByLabel('Mes de ejecución').selectOption('3');
+        await source.getByText('Agregar propuesta al borrador').click();
+        await source.getByText(/Ya incluida · Prevención de prueba/).waitFor();
+        assert.equal(
+          await source.getByText('Agregar propuesta al borrador').count(),
+          0,
+        );
+        assert.match(
+          await source.getByRole('link').getAttribute('href'),
+          /referencia=2025/,
+        );
+      }
       medicalTest = true;
       absenceTest = false;
       const before = writes.length;

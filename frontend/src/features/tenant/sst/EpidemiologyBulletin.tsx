@@ -1,6 +1,9 @@
+import { Link, useSearchParams } from 'react-router-dom';
+import { compareMonth } from './bulletinComparison';
+import { useGetSstEcosystemOverviewQuery } from '../../api/tenantApi';
 import { useState } from 'react';
 import { useGetSstYearHoursQuery } from '../../api/tenantApi';
-import { absenceDays, percentage } from './indicatorData';
+import { percentage } from './indicatorData';
 import type { IndicatorMonthSnapshot } from './indicatorMonthly';
 import type { SstIndicatorData } from './useSstIndicatorData';
 import { years } from './prevention';
@@ -48,39 +51,62 @@ export function EpidemiologyBulletin({
   rows: IndicatorMonthSnapshot[];
 }) {
   const { year } = data;
-  const [base, choose] = useState(year - 1);
+  const [params, setParams] = useSearchParams();
+  const ref = Number(params.get('referencia'));
+  const base =
+    Number.isInteger(ref) && ref >= 2019 && ref < year ? ref : year - 1;
+  function choose(y: number) {
+    const next = new URLSearchParams(params);
+    next.set('referencia', String(y));
+    setParams(next);
+  }
   const [alertsOnly, filter] = useState(false);
   const previous = useGetSstYearHoursQuery({ year: base });
-  const months = rows.map((r) => {
-    const key = base + r.month.slice(4);
-    const h = previous.currentData?.months.find((x) => x.month === key);
-    const days = h ? absenceDays(h) : null;
-    const before =
-      h && days && h.scheduled_days > 0
-        ? percentage(days.counted, h.scheduled_days)
-        : null;
-    const change =
-      before != null && r.absenteeism != null
-        ? Math.round((r.absenteeism - before) * 100) / 100
-        : null;
-    const events = data.events.filter((e) => e.month === key);
-    const oldAt = events.filter((e) => e.type === 'AT').length;
-    const oldEl = events.filter((e) => e.type === 'EL').length;
-    const warnings: string[] = [];
-    if (change != null && change > 0) warnings.push('Subió el ausentismo');
-    if (r.atEvents > oldAt) warnings.push('Más accidentes registrados');
-    if (r.newElEvents > oldEl) warnings.push('Más casos nuevos de EL');
-    return {
-      r,
-      before,
-      change,
-      oldAt,
-      oldEl,
-      warnings,
-      oldDays: days?.counted ?? 0,
-      oldScheduled: h?.scheduled_days ?? 0,
-    };
-  });
+  const overview = useGetSstEcosystemOverviewQuery({ year });
+  const months = rows.map((r) =>
+    compareMonth(data, r, base, previous.currentData?.months),
+  );
+  function links(month: string, active: boolean) {
+    const source = month + '-' + base;
+    const info = overview.currentData;
+    if (!active && !info) return null;
+    if (overview.isError) return <p>No se pudo consultar el plan.</p>;
+    if (!info) return <p>Consultando planes…</p>;
+    return ['plan', 'capacitacion'].map((step) => {
+      const training = step === 'capacitacion';
+      const item = (training ? info.design.training : info.design.plan).find(
+        (x) => x.id === (training ? 'training-' : 'plan-') + 'epi-' + source,
+      );
+      if (!item && !active) return null;
+      const label = training ? 'Capacitación' : 'Acción preventiva';
+      return (
+        <div key={step}>
+          {info.cycle.status === 'closed' && !item ? (
+            label + ' · Ciclo cerrado'
+          ) : (
+            <Link
+              to={
+                '/app/sst?' +
+                new URLSearchParams({
+                  seccion: 'diseno',
+                  paso: step,
+                  year: String(year),
+                  alertaBoletin: source,
+                })
+              }
+            >
+              {label}
+              {item
+                ? item.status === 'executed'
+                  ? ' · Ejecutada'
+                  : ' · Programada'
+                : ''}
+            </Link>
+          )}
+        </div>
+      );
+    });
+  }
   const common = months.filter((m) => m.change != null);
   const sum = (fn: (m: (typeof months)[number]) => number) =>
     common.reduce((s, m) => s + fn(m), 0);
@@ -199,7 +225,7 @@ export function EpidemiologyBulletin({
               <tbody>
                 {(alertsOnly ? flagged : months).map(
                   ({ r, before, change, oldAt, oldEl, warnings }) => (
-                    <tr key={r.month}>
+                    <tr key={r.month} id={'epi-' + r.month}>
                       <th scope="row">{r.label}</th>
                       <td>{bar(r.absenteeism, peak, '#007b78')}</td>
                       <td>{bar(before, peak, '#6753be')}</td>
@@ -212,10 +238,13 @@ export function EpidemiologyBulletin({
                       </td>
                       <td>
                         {warnings.length ? (
-                          <strong>{warnings.join(' · ')}</strong>
+                          <>
+                            <strong>{warnings.join(' · ')}</strong>
+                          </>
                         ) : (
                           '—'
                         )}
+                        {links(r.month, !!warnings.length)}
                       </td>
                     </tr>
                   ),

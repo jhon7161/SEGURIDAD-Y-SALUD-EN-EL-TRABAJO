@@ -1,3 +1,4 @@
+import { BulletinPlan } from './BulletinPlan';
 import { AtelPlan } from './AtelPrevention';
 import { InspectionPlan } from './InspectionPlan';
 import { areaResultsApi } from './areaResultsApi';
@@ -23,6 +24,14 @@ export function RiskPlanPicker(props: Props) {
   const [params, setParams] = useSearchParams();
   const area = params.get('areaControl');
   const control = params.get('control');
+  const source = params.get('alertaBoletin');
+  if (source) {
+    return <BulletinPlan {...props} source={source} key={source + props.year + props.training} clear={() => {
+      const next = new URLSearchParams(params);
+      next.delete('alertaBoletin');
+      setParams(next);
+    }} />;
+  }
   const eventId = params.get('eventoAtel');
   if (eventId) {
     return <AtelPlan {...props} eventId={eventId} key={eventId + props.year + props.training} clear={() => {

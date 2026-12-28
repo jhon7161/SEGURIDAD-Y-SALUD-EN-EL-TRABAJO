@@ -1,3 +1,4 @@
+import { BulletinSource } from './BulletinPlan';
 import { RiskPlanPicker } from './RiskPlanPicker';
 import { Subnav } from '../../../components/Subnav';
 import { RecordViews } from '../RecordViews';
@@ -1435,6 +1436,7 @@ export function SstDesignPage() {
                   <div className="eco-edit-item__head">
                     <div>
                       <strong>Actividad {index + 1}</strong>
+                      <BulletinSource id={item.id} />
                       {item.id.startsWith('plan-atel-') && (
                         <div>
                           <Link to={'/app/sst/eventos?eventoAtel=' + encodeURIComponent(item.id.slice('plan-atel-'.length))}>
@@ -1746,6 +1748,7 @@ export function SstDesignPage() {
                   <div className="eco-edit-item__head">
                     <div>
                       <strong>Tema {index + 1}</strong>
+                      <BulletinSource id={item.id} />
                       {item.id.startsWith('training-atel-') && (
                         <div>
                           <Link to={'/app/sst/eventos?eventoAtel=' + encodeURIComponent(item.id.slice('training-atel-'.length))}>
