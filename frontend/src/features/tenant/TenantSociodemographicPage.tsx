@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { readYear } from './sst/prevention';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { Alert } from '../../components/Alert';
 import { FullScreenView } from '../../components/FullScreenView';
@@ -52,10 +53,11 @@ function downloadCsv(filename: string, rows: string[][]) {
 
 export function TenantSociodemographicPage() {
   const context = useAppSelector((state) => state.auth.context);
+  const [params] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [siteFilter, setSiteFilter] = useState('');
-  const [areaFilter, setAreaFilter] = useState('');
-  const [positionFilter, setPositionFilter] = useState('');
+  const [siteFilter, setSiteFilter] = useState(params.get('site') ?? '');
+  const [areaFilter, setAreaFilter] = useState(params.get('area') ?? '');
+  const [positionFilter, setPositionFilter] = useState(params.get('position') ?? '');
   const [genderFilter, setGenderFilter] = useState('');
   const [completionFilter, setCompletionFilter] = useState<
     'all' | 'complete' | 'pending'
@@ -64,7 +66,14 @@ export function TenantSociodemographicPage() {
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { data, isLoading, refetch } = useGetSociodemographicProfilesQuery({
+  const coverage = new URLSearchParams({
+    seccion: 'sve', vista: 'cobertura', year: String(readYear(params.toString())),
+  });
+  if (siteFilter) coverage.set('site', siteFilter);
+  if (areaFilter) coverage.set('area', areaFilter);
+  if (positionFilter) coverage.set('position', positionFilter);
+
+  const { currentData: data, isFetching: isLoading, refetch } = useGetSociodemographicProfilesQuery({
     search: search.trim() || undefined,
     site_id: siteFilter || undefined,
     area_id: areaFilter || undefined,
@@ -165,6 +174,11 @@ export function TenantSociodemographicPage() {
           </p>
         </div>
         <div className="row-actions">
+          {context?.permissions.includes('sst.medical.read') && context.permissions.includes('sst.read') && (
+            <Link to={'/app/sst/salud?' + coverage} className="button button--primary button--small">
+              Peligros y cobertura SVE
+            </Link>
+          )}
           <Link
             to="/app/sst?seccion=ciclo"
             className="button button--ghost button--small"

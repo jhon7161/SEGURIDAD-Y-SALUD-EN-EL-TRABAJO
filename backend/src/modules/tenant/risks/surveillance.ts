@@ -18,9 +18,42 @@ WITH latest AS (
  AND (app.has_tenant_wide_access() OR app.is_site_accessible(site_id))
  AND status IN ('performed','pending_result','finished')
  AND performed_date>=make_date($2,1,1) AND performed_date<make_date($2+1,1,1)
+), roster AS (
+ SELECT e.site_id,e.area_id,e.position_id,e.id,sp.completed_at
+ FROM hr.employees e LEFT JOIN hr.employee_sociodemographic_profiles sp
+ ON sp.employee_id=e.id AND sp.tenant_id=e.tenant_id
+ WHERE e.tenant_id=$1 AND e.deleted_at IS NULL AND e.employment_status NOT IN ('terminated','inactive')
+ AND app.has_permission('employee.read') AND app.has_permission('sst.medical.read')
+ AND (app.has_tenant_wide_access() OR app.is_site_accessible(e.site_id))
+), workforce AS (
+ SELECT site_id,area_id,position_id,count(*)::int AS staff,count(completed_at)::int AS profiled
+ FROM roster GROUP BY site_id,area_id,position_id
+), reviewed AS (
+ SELECT l.assessment_id,l.site_id,count(*)::int AS total
+ FROM latest l JOIN roster r ON r.id=l.employee_id AND r.site_id=l.site_id
+ JOIN sst.risk_assessments t ON t.tenant_id=$1 AND t.id=l.assessment_id
+ AND t.area_id=r.area_id AND t.position_id=r.position_id
+ WHERE l.decision IN ('confirmed','excluded') GROUP BY 1,2
+), measures AS (
+ SELECT DISTINCT employee_id FROM sst.occupational_recommendations
+ WHERE tenant_id=$1 AND deleted_at IS NULL AND status='active' AND kind='restriction'
+ AND app.has_tenant_wide_access() AND app.has_permission('sst.medical.read')
+ AND (start_date IS NULL OR start_date<=(now() AT TIME ZONE 'America/Bogota')::date)
+ AND (is_permanent OR end_date IS NULL OR end_date>=(now() AT TIME ZONE 'America/Bogota')::date)
+), enrollments AS (
+ SELECT coalesce(nullif(metadata->>'employee_id',''),responsible_employee_id::text) AS employee,
+ array_agg(DISTINCT metadata->>'sve_program') AS programs
+ FROM sst.management_records WHERE tenant_id=$1 AND record_type='otro' AND deleted_at IS NULL
+ AND status<>'cancelled' AND metadata->>'sve_program' IS NOT NULL
+ AND coalesce(nullif(metadata->>'sve_year',''),extract(year FROM start_date)::int::text)=$2::text
+ AND app.has_permission('sst.medical.read') AND (app.has_tenant_wide_access() OR app.is_site_accessible(site_id))
+ GROUP BY 1
 ), exposure AS (
- SELECT l.assessment_id,l.site_id,count(*)::int AS confirmed,count(e.employee_id)::int AS examined
+ SELECT l.assessment_id,l.site_id,count(*)::int AS confirmed,count(e.employee_id)::int AS examined,
+ count(m.employee_id)::int AS restricted,
+ jsonb_agg(v.programs) FILTER (WHERE v.employee IS NOT NULL) AS enrolled
  FROM latest l LEFT JOIN exams e USING(employee_id)
+ LEFT JOIN measures m USING(employee_id) LEFT JOIN enrollments v ON v.employee=l.employee_id::text
  WHERE l.decision='confirmed' GROUP BY l.assessment_id,l.site_id
 ), guides AS (
  SELECT DISTINCT ON (item_id) item_id,data FROM sst.prevention_guides
@@ -32,9 +65,17 @@ WITH latest AS (
  AND measured_at>=make_date($2,1,1) AND measured_at<make_date($2+1,1,1)
  GROUP BY area_id,factor
 )
-SELECT r.id,r.task,r.workers_exposed,h.name AS hazard,a.name AS area,s.name AS site,p.name AS position,
+SELECT r.id,r.task,s.id AS site_id,a.id AS area_id,p.id AS position_id,
+ CASE WHEN access.allowed AND p.id IS NOT NULL THEN coalesce(w.staff,0) END AS staff,
+ CASE WHEN access.allowed AND p.id IS NOT NULL THEN coalesce(w.profiled,0) END AS profiled,
+ CASE WHEN access.allowed AND p.id IS NOT NULL THEN greatest(coalesce(w.staff,0)-coalesce(rv.total,0),0) END AS unreviewed,
+ CASE WHEN access.allowed AND app.has_tenant_wide_access() THEN coalesce(x.restricted,0) END AS restricted,
+ CASE WHEN access.allowed AND jsonb_array_length(g.data->'programs')>0 THEN
+ (SELECT count(*)::int FROM jsonb_array_elements(x.enrolled) AS person(keys)
+ WHERE person.keys ?| ARRAY(SELECT jsonb_array_elements_text(g.data->'programs'))) END AS enrolled,
+ r.workers_exposed,h.name AS hazard,a.name AS area,s.name AS site,p.name AS position,
  CASE WHEN app.has_permission('employee.read') THEN coalesce(x.confirmed,0) END AS confirmed,
- CASE WHEN app.has_permission('employee.read') THEN coalesce(x.examined,0) END AS examined,
+ CASE WHEN access.allowed THEN coalesce(x.examined,0) END AS examined,
  coalesce(g.data->'programs','[]'::jsonb) AS programs,
  coalesce((SELECT jsonb_object_agg(f.code,coalesce(m.n,0))
  FROM jsonb_array_elements_text(g.data->'measurement') AS f(code)
@@ -44,6 +85,9 @@ JOIN core.areas a ON a.id=r.area_id AND a.tenant_id=$1 AND a.deleted_at IS NULL
 JOIN core.sites s ON s.id=a.site_id AND s.tenant_id=$1 AND s.deleted_at IS NULL
 LEFT JOIN core.positions p ON p.id=r.position_id AND p.tenant_id=$1 AND p.deleted_at IS NULL
 JOIN sst.hazard_catalog h ON h.id=r.hazard_id AND (h.owner_tenant_id IS NULL OR h.owner_tenant_id=$1)
+CROSS JOIN (SELECT app.has_permission('employee.read') AND app.has_permission('sst.medical.read') AS allowed) access
+LEFT JOIN workforce w ON w.site_id=s.id AND w.area_id=a.id AND w.position_id=p.id
+LEFT JOIN reviewed rv ON rv.assessment_id=r.id AND rv.site_id=s.id
 LEFT JOIN exposure x ON x.assessment_id=r.id AND x.site_id=s.id
 LEFT JOIN LATERAL (SELECT item_id FROM sst.risk_catalog_revisions v
  WHERE v.tenant_id=$1 AND v.assessment_id=r.id ORDER BY revision DESC LIMIT 1) v ON true

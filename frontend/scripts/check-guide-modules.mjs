@@ -395,6 +395,14 @@ try {
       const task = {
         id: 'link',
         hazard: 'Iluminación',
+        site_id: 's',
+        area_id: 'a',
+        position_id: 'p',
+        staff: 8,
+        profiled: 6,
+        unreviewed: 2,
+        enrolled: 2,
+        restricted: 1,
         task: 'Lectura',
         site: 'Sede',
         area: 'Cirugía',
@@ -412,13 +420,28 @@ try {
               ...task,
               id: 'previous',
               area: 'Archivo',
+              area_id: 'other',
+              unreviewed: 0,
+              profiled: 8,
+              enrolled: null,
               confirmed: 0,
               examined: 0,
               programs: [],
               factors: {},
             },
           ]
-        : [{ ...task, confirmed: null, examined: null }];
+        : [
+            {
+              ...task,
+              confirmed: null,
+              examined: null,
+              staff: null,
+              profiled: null,
+              unreviewed: null,
+              enrolled: null,
+              restricted: null,
+            },
+          ];
       return r.fulfill({
         json: { items, labels: { illumination: 'Iluminación' } },
       });
@@ -937,12 +960,28 @@ try {
       await p.getByRole('link', { name: 'Matriz de cobertura' }).click();
       const matrix = p.getByRole('region', { name: 'Matriz de cobertura' });
       await matrix.getByText('75 %').waitFor();
+      await matrix.getByText('6 de 8').waitFor();
+      await matrix.getByText('2 de 4').waitFor();
+      await p.getByRole('button', { name: /Exposición por revisar/ }).click();
+      assert.equal(await matrix.locator('tbody tr').count(), 1);
+      const profile = new URL(
+        await matrix
+          .getByRole('link', { name: 'Ver perfiles' })
+          .getAttribute('href'),
+        base,
+      );
+      assert.equal(profile.searchParams.get('position'), 'p');
+      assert.equal(profile.searchParams.get('area'), 'a');
+      assert.equal(profile.searchParams.get('site'), 's');
+      await p.getByRole('button', { name: /Exposición por revisar/ }).click();
       assert.equal(await matrix.locator('tbody tr').count(), 2);
       await p.getByRole('button', { name: /Sin medición/ }).click();
       assert.equal(await matrix.locator('tbody tr').count(), 1);
       await matrix.getByText('Iluminación · 0').waitFor();
       assert.match(
-        await matrix.getByRole('link').getAttribute('href'),
+        await matrix
+          .getByRole('link', { name: 'Iluminación' })
+          .getAttribute('href'),
         /revisionRiesgo=link/,
       );
       await p.getByLabel('Programa de vigilancia').selectOption('visual');
@@ -964,6 +1003,25 @@ try {
           .locator('.sst-area-results')
           .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       );
+      profile.searchParams.set('module', '12');
+      await p.goto(base + '/scripts/guide-fixture.html' + profile.search);
+      const coverageLink = p.getByRole('link', {
+        name: 'Peligros y cobertura SVE',
+      });
+      await coverageLink.waitFor();
+      const filteredUrl = new URL(
+        await coverageLink.getAttribute('href'),
+        base,
+      );
+      assert.equal(filteredUrl.searchParams.get('position'), 'p');
+      assert.equal(filteredUrl.searchParams.get('year'), '2027');
+      filteredUrl.searchParams.set('module', '1');
+      await p.goto(base + '/scripts/guide-fixture.html' + filteredUrl.search);
+      await matrix.getByText('6 de 8').waitFor();
+      assert.equal(await matrix.locator('tbody tr').count(), 1);
+      await btn('Quitar filtros del perfil').click();
+      await matrix.locator('tbody tr').nth(1).waitFor();
+      assert.equal(await matrix.locator('tbody tr').count(), 2);
       checkingSve = true;
       await p.goto(
         base +

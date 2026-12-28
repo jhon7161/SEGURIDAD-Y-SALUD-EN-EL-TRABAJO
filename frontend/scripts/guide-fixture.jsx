@@ -1,3 +1,4 @@
+import { TenantSociodemographicPage } from '../src/features/tenant/TenantSociodemographicPage';
 import { TenantRelocationsPage } from '../src/features/tenant/TenantRelocationsPage';
 import { useLocation } from 'react-router-dom';
 import { SstAtelPage } from '../src/features/tenant/sst/SstAtelPage';
@@ -64,6 +65,7 @@ const Screen = [
   () => <><EmergencyIndicators year={2027} group="estructura"/><EmergencyIndicators year={2027} group="proceso" annual/><EmergencyIndicators year={2027} group="resultado" month="2027-02"/></>,
   () => <><CommitteeIndicators year={2027} kind="copasst"/><CommitteeIndicators year={2027} group="proceso"/></>,
   SstAtelPage,
+  TenantSociodemographicPage,
 ][+new URLSearchParams(location.search).get('module')];
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>

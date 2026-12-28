@@ -8,6 +8,14 @@ import './AreaResults.css';
 
 type Task = {
   id: string;
+  site_id: string;
+  area_id: string;
+  position_id: string | null;
+  staff: number | null;
+  profiled: number | null;
+  unreviewed: number | null;
+  enrolled: number | null;
+  restricted: number | null;
   site: string;
   area: string;
   position: string | null;
@@ -31,6 +39,9 @@ const api = tenantApi.injectEndpoints({
         'RiskMatrix',
         'Sgsst',
         'Employees',
+        'Sociodemographic',
+        'SstManagement',
+        'EmoRecommendations',
         'EmoExams',
         'HygieneMeasurements',
         'Areas',
@@ -53,6 +64,16 @@ const metrics: [string, (t: Task) => boolean][] = [
       t.confirmed != null && t.examined != null && t.examined < t.confirmed,
   ],
   ['Sin medición', (t) => Object.values(t.factors).includes(0)],
+  ['Exposición por revisar', (t) => (t.unreviewed ?? 0) > 0],
+  [
+    'Perfil por revisar',
+    (t) => t.staff != null && t.profiled != null && t.profiled < t.staff,
+  ],
+  [
+    'SVE sin registro',
+    (t) =>
+      t.enrolled != null && t.confirmed != null && t.enrolled < t.confirmed,
+  ],
 ];
 const normalize = (s: string) =>
   s
@@ -80,9 +101,14 @@ export function SurveillanceCoverage({
   const [limit, show] = useState(40);
   const back = new URLSearchParams(params);
   back.delete('vista');
+  for (const key of ['site', 'area', 'position']) back.delete(key);
   if (program) back.set('program', program);
+  const scoped = ['site', 'area', 'position'].some((k) => params.has(k));
   const rows = (q.currentData?.items ?? []).filter(
     (t) =>
+      (!params.get('site') || params.get('site') === t.site_id) &&
+      (!params.get('area') || params.get('area') === t.area_id) &&
+      (!params.get('position') || params.get('position') === t.position_id) &&
       (!program || t.programs.includes(program)) &&
       normalize(
         [t.site, t.area, t.position, t.task, t.hazard].join(' '),
@@ -109,6 +135,20 @@ export function SurveillanceCoverage({
           ))}
         </select>
         <Link to={'?' + back}>Volver a programas</Link>
+        {scoped && (
+          <button
+            className="button button--ghost"
+            onClick={() => {
+              const next = new URLSearchParams(params);
+              for (const k of ['site', 'area', 'position']) next.delete(k);
+              setParams(next);
+              show(40);
+              pick(0);
+            }}
+          >
+            Quitar filtros del perfil
+          </button>
+        )}
         {full.button}
       </header>
       {q.isError ? (
@@ -151,9 +191,14 @@ export function SurveillanceCoverage({
           <div className="area-metrics">
             {metrics.map(([name, test], i) => {
               const restricted =
-                (i === 2 || i === 3) &&
-                (!ctx?.permissions.includes('employee.read') ||
-                  rows.some((t) => t.confirmed == null));
+                (i === 3 && rows.some((t) => t.examined == null)) ||
+                (i >= 5 &&
+                  (!ctx?.permissions.includes('sst.medical.read') ||
+                    !ctx.permissions.includes('employee.read') ||
+                    rows.some((t) => t.confirmed == null))) ||
+                ((i === 2 || i === 3) &&
+                  (!ctx?.permissions.includes('employee.read') ||
+                    rows.some((t) => t.confirmed == null)));
               return (
                 <button
                   key={name}
@@ -171,6 +216,12 @@ export function SurveillanceCoverage({
               );
             })}
           </div>
+          <p>
+            La plantilla del cargo es actual. El perfil indica quiénes tenían
+            fecha de finalización al guardar. Por revisar cuenta a quienes
+            ocupan el cargo sin decisión de exposición para esta tarea. El cargo
+            por sí solo no confirma exposición.
+          </p>
           <p>
             Cada fila corresponde a una tarea activa valorada en {year}. Una
             persona puede aparecer en varias tareas. Se usa su última decisión
@@ -204,9 +255,14 @@ export function SurveillanceCoverage({
                         'Sede y área',
                         'Cargo',
                         'Programas',
+                        'Plantilla actual',
+                        'Perfiles finalizados',
+                        'Por revisar',
                         'Expuestos declarados',
                         'Confirmados',
                         'Con EMO',
+                        'Con registro SVE',
+                        'Con restricción vigente',
                         'Mediciones del área',
                       ].map((h) => (
                         <th key={h} scope="col">
@@ -248,6 +304,35 @@ export function SurveillanceCoverage({
                             )
                             .join(', ') || 'Sin asignar'}
                         </td>
+                        <td>
+                          {t.staff ?? '—'}
+                          {t.staff != null && t.position_id && (
+                            <small>
+                              <Link
+                                to={
+                                  '/app/sst/salud?' +
+                                  new URLSearchParams({
+                                    seccion: 'sociodemografico',
+                                    year: String(year),
+                                    site: t.site_id,
+                                    area: t.area_id,
+                                    position: t.position_id,
+                                  })
+                                }
+                              >
+                                Ver perfiles
+                              </Link>
+                            </small>
+                          )}
+                        </td>
+                        <td data-alert={metrics[6][1](t)}>
+                          {t.staff && t.profiled != null
+                            ? t.profiled + ' de ' + t.staff
+                            : '—'}
+                        </td>
+                        <td data-alert={metrics[5][1](t)}>
+                          {t.unreviewed ?? '—'}
+                        </td>
                         <td>{t.workers_exposed ?? '—'}</td>
                         <td>{t.confirmed ?? 'Restringido'}</td>
                         <td data-alert={metrics[3][1](t)}>
@@ -264,6 +349,12 @@ export function SurveillanceCoverage({
                             '—'
                           )}
                         </td>
+                        <td data-alert={metrics[7][1](t)}>
+                          {t.enrolled != null && t.confirmed
+                            ? t.enrolled + ' de ' + t.confirmed
+                            : '—'}
+                        </td>
+                        <td>{t.restricted ?? '—'}</td>
                         <td data-alert={metrics[4][1](t)}>
                           {Object.keys(t.factors).length
                             ? Object.entries(t.factors).map(([code, count]) => (
@@ -283,9 +374,13 @@ export function SurveillanceCoverage({
                 <button onClick={() => show(limit + 40)}>Ver más tareas</button>
               )}
               <small>
-                Los programas y factores provienen de la ficha anual activa del
-                tablero maestro. Las mediciones se cuentan por área y factor.
-                Selecciona el peligro para abrir la GTC 45.
+                El registro SVE cuenta a los expuestos confirmados con al menos
+                un programa vinculado en el año. Las restricciones son actuales
+                y solo se muestran con acceso médico de toda la empresa. El
+                guion indica falta de base o acceso. Los programas y factores
+                provienen de la ficha anual activa del tablero maestro. Las
+                mediciones se cuentan por área y factor. Selecciona el peligro
+                para abrir la GTC 45.
               </small>
             </>
           )}
