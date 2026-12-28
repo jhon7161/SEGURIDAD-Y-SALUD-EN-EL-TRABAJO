@@ -584,16 +584,45 @@ try {
         status: 'finished',
         result_summary: 'Dato confidencial',
       };
+      if (path.endsWith('/tenant/sites'))
+        return { items: [{ id: 's', name: 'Sede' }] };
+      if (path.endsWith('/th/positions'))
+        return { items: [{ id: 'p', name: 'Cargo', status: 'active' }] };
+      if (path.includes('/profesiograms?position_id=p'))
+        return {
+          profesiograms: [
+            {
+              id: 'demo',
+              position_id: 'p',
+              status: 'active',
+              version: 3,
+              effective_from: '2026-01-01',
+              effective_to: '2027-12-31',
+              exams: [
+                {
+                  id: 'exam',
+                  exam_type: 'reubicacion',
+                  is_required: true,
+                  paraclinicals: [
+                    { id: 'para', name: 'Prueba demo', is_required: true },
+                  ],
+                },
+              ],
+            },
+          ],
+        };
       if (path.includes('/relocations/context'))
         return {
           employee: { id: 'emp', full_name: 'Trabajador seleccionado' },
           restrictions: [],
-          destination: null,
+          destination: path.includes('destination_position_id=p')
+            ? { position_id: 'p', site_id: 's', area_id: 'a' }
+            : null,
           compatibility: {
             blocked: false,
             reasons: [],
             risk_increase: false,
-            requires_confirmation: false,
+            requires_confirmation: true,
           },
         };
       if (path.includes('/relocations'))
@@ -1800,6 +1829,25 @@ try {
       assert(reads.some((x) => x.includes('/relocations?employee_id=emp')));
       assert(
         reads.some((x) => x.includes('/relocations/context?employee_id=emp')),
+      );
+      await p.getByLabel('Fecha efectiva').fill('2027-01-01');
+      await p.getByLabel('Sede destino').selectOption('s');
+      await p.getByLabel('Área destino').selectOption('a');
+      await p.getByLabel('Cargo destino').selectOption('p');
+      const review = p.getByRole('region', {
+        name: 'Revisión del cargo destino',
+      });
+      await review.getByText('Prueba demo · Obligatorio').waitFor();
+      await review.getByText('Iluminación · Lectura').waitFor();
+      const confirmDestination = p.getByLabel(/Confirmo que el puesto/);
+      await confirmDestination.check();
+      await p.getByLabel('Sustento de compatibilidad').fill('Solo para prueba');
+      await p.getByLabel('Fecha efectiva').fill('2028-01-01');
+      await review.getByText(/Sin profesiograma activo/).waitFor();
+      assert(!(await confirmDestination.isChecked()));
+      assert.equal(
+        await p.getByLabel('Sustento de compatibilidad').inputValue(),
+        '',
       );
       followLink.searchParams.set('module', '1');
       await p.goto(base + '/scripts/guide-fixture.html' + followLink.search);

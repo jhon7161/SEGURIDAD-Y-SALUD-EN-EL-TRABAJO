@@ -149,7 +149,8 @@ async function getActiveRestrictions(
         AND rr.kind = 'restriction'
         AND rr.status = 'active'
         AND rr.deleted_at IS NULL
-        AND (rr.is_permanent OR rr.end_date IS NULL OR rr.end_date >= CURRENT_DATE)
+        AND (rr.start_date IS NULL OR rr.start_date <= (now() AT TIME ZONE 'America/Bogota')::date)
+        AND (rr.is_permanent OR rr.end_date IS NULL OR rr.end_date >= (now() AT TIME ZONE 'America/Bogota')::date)
       ORDER BY rr.created_at DESC`,
     [tenantId, employeeId],
   );
@@ -273,7 +274,7 @@ async function assertEmployee(
 
 function restrictionSignature(restrictions: ActiveRestriction[]): string {
   return restrictions
-    .map((item) => `${item.id}:${item.max_risk_level ?? ''}`)
+    .map((item) => JSON.stringify([item.id, item.max_risk_level, item.description, item.is_permanent, item.end_date]))
     .sort()
     .join('|');
 }

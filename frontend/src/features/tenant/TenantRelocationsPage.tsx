@@ -1,3 +1,4 @@
+import { DestinationReview } from './sst/DestinationReview';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -34,6 +35,7 @@ const REASONS = [
   'Restricción médica',
   'Recomendación médica',
   'Reubicación preventiva',
+  'Reincorporación con cambio de cargo',
   'Otro',
 ];
 
@@ -763,6 +765,8 @@ export function TenantRelocationsPage() {
                         setForm({
                           ...form,
                           destination_site_id: event.target.value,
+                          compatibility_confirmed: false,
+                          compatibility_notes: '',
                           destination_area_id: '',
                           destination_position_id: '',
                         })
@@ -786,6 +790,9 @@ export function TenantRelocationsPage() {
                         setForm({
                           ...form,
                           destination_area_id: event.target.value,
+                          compatibility_confirmed: false,
+                          compatibility_notes: '',
+                          destination_position_id: '',
                         })
                       }
                       required
@@ -808,6 +815,8 @@ export function TenantRelocationsPage() {
                         setForm({
                           ...form,
                           destination_position_id: event.target.value,
+                          compatibility_confirmed: false,
+                          compatibility_notes: '',
                         })
                       }
                       required
@@ -833,6 +842,7 @@ export function TenantRelocationsPage() {
                   <div className="form-section-heading">
                     <h3>4. Validación de compatibilidad</h3>
                   </div>
+                  <DestinationReview tenant={context?.tenant_id ?? ''} site={form.destination_site_id} area={form.destination_area_id} position={form.destination_position_id} date={form.effective_date} />
                   {relocationContext.compatibility.blocked && (
                     <Alert tone="error" title="Destino no compatible">
                       <ul>
@@ -853,9 +863,8 @@ export function TenantRelocationsPage() {
                     )}
                   {!relocationContext.compatibility.blocked &&
                     !relocationContext.compatibility.risk_increase && (
-                      <Alert tone="success">
-                        El riesgo del destino no supera el riesgo actual ni los
-                        límites de las restricciones.
+                      <Alert tone="info">
+                        Sin bloqueo automático por clase de riesgo. Verifica los datos disponibles antes de confirmar.
                       </Alert>
                     )}
                   {!relocationContext.compatibility.blocked &&
@@ -908,7 +917,7 @@ export function TenantRelocationsPage() {
                       className="input"
                       value={form.reason}
                       onChange={(event) =>
-                        setForm({ ...form, reason: event.target.value })
+                        setForm({ ...form, reason: event.target.value, compatibility_confirmed: false, compatibility_notes: '' })
                       }
                     >
                       {REASONS.map((reason) => (
@@ -925,7 +934,7 @@ export function TenantRelocationsPage() {
                       type="date"
                       value={form.effective_date}
                       onChange={(event) =>
-                        setForm({ ...form, effective_date: event.target.value })
+                        setForm({ ...form, effective_date: event.target.value, compatibility_confirmed: false, compatibility_notes: '' })
                       }
                     />
                   </label>
