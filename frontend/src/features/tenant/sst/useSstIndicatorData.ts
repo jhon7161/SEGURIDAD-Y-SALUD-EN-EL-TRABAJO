@@ -6,6 +6,7 @@ import {
   type SstMonthlyWorkHours,
 } from '../../api/tenantApi';
 import {
+  absenceDays,
   eventsForYear,
   getAtelEvents,
   isPrevalentInYear,
@@ -96,8 +97,8 @@ export function useSstIndicatorData(
     const prevalentElEvents = events.filter((event) =>
       isPrevalentInYear(event, year),
     );
-    const hours = yearHoursQuery.data?.months ?? [];
-    const assessment = assessmentQuery.data?.assessment;
+    const hours = yearHoursQuery.currentData?.months ?? [];
+    const assessment = assessmentQuery.currentData?.assessment;
     const assessmentBaseWorkers = assessment?.worker_count ?? 0;
     const externalWorkers =
       (assessment?.independent_worker_count ?? 0) +
@@ -105,7 +106,7 @@ export function useSstIndicatorData(
       (assessment?.student_worker_count ?? 0) +
       (assessment?.mission_worker_count ?? 0) +
       (assessment?.contractor_worker_count ?? 0);
-    const assessmentSettled = !assessmentQuery.isLoading;
+    const assessmentSettled = !assessmentQuery.isFetching;
     const shiftWorkers = maxShiftWorkers(hours);
     const baseWorkers =
       assessmentBaseWorkers > 0
@@ -225,14 +226,14 @@ export function useSstIndicatorData(
       (total, item) => total + item.work_incapacity_days,
       0,
     );
-    const totalIncapacityDays = commonIncapacityDays + workIncapacityDays;
+    const totalIncapacityDays = hours.reduce((n, h) => n + absenceDays(h).counted, 0);
 
     return {
       year,
       isLoading:
         recordsQuery.isLoading ||
-        yearHoursQuery.isLoading ||
-        assessmentQuery.isLoading,
+        yearHoursQuery.isFetching ||
+        assessmentQuery.isFetching,
       isError:
         recordsQuery.isError ||
         yearHoursQuery.isError ||
@@ -253,7 +254,7 @@ export function useSstIndicatorData(
       chargedDays,
       severityDays,
       months,
-      yearHours: yearHoursQuery.data?.months,
+      yearHours: yearHoursQuery.currentData?.months,
       scheduledDays,
       commonIncapacityDays,
       workIncapacityDays,
@@ -268,20 +269,20 @@ export function useSstIndicatorData(
       absenteeism: percentage(totalIncapacityDays, scheduledDays),
     };
   }, [
-    assessmentQuery.data?.assessment.worker_count,
-    assessmentQuery.data?.assessment.independent_worker_count,
-    assessmentQuery.data?.assessment.cooperative_worker_count,
-    assessmentQuery.data?.assessment.student_worker_count,
-    assessmentQuery.data?.assessment.mission_worker_count,
-    assessmentQuery.data?.assessment.contractor_worker_count,
+    assessmentQuery.currentData?.assessment?.worker_count,
+    assessmentQuery.currentData?.assessment?.independent_worker_count,
+    assessmentQuery.currentData?.assessment?.cooperative_worker_count,
+    assessmentQuery.currentData?.assessment?.student_worker_count,
+    assessmentQuery.currentData?.assessment?.mission_worker_count,
+    assessmentQuery.currentData?.assessment?.contractor_worker_count,
     assessmentQuery.isError,
-    assessmentQuery.isLoading,
+    assessmentQuery.isFetching,
     recordsQuery.data?.items,
     recordsQuery.isError,
     recordsQuery.isLoading,
     year,
-    yearHoursQuery.data?.months,
+    yearHoursQuery.currentData?.months,
     yearHoursQuery.isError,
-    yearHoursQuery.isLoading,
+    yearHoursQuery.isFetching,
   ]);
 }

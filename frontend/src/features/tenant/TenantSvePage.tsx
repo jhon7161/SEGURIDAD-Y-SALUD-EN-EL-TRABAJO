@@ -1,3 +1,4 @@
+import { SveAbsence } from './sst/SveAbsence';
 import { useGuides } from './sst/guideApi';
 import { SurveillanceCoverage } from './sst/SurveillanceCoverage';
 import { useGuideContext } from './sst/useGuideContext';
@@ -170,6 +171,7 @@ function emptyForm(): SveForm {
 
 export function TenantSvePage() {
   const [params] = useSearchParams();
+  if (params.get('vista') === 'ausentismo') return <SveAbsence />;
   return params.get('vista') === 'cobertura'
     ? <SurveillanceCoverage programs={PROGRAMS} />
     : <SvePrograms />;
@@ -719,6 +721,11 @@ function SvePrograms() {
           </p>
         </div>
         <div className="row-actions">
+          {context?.permissions.includes('sst.read') && context.permissions.includes('sst.medical.read') && (
+            <Link className="button button--ghost button--small" to={'?seccion=sve&vista=ausentismo&year=' + guide.year}>
+              Ausentismo y EL
+            </Link>
+          )}
           <Link className="button button--primary button--small"
             to={'?' + new URLSearchParams({...Object.fromEntries(searchParams), vista: 'cobertura', year: String(guide.year)})}>
             Matriz de cobertura

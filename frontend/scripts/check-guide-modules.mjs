@@ -33,6 +33,7 @@ try {
         grants: [
           'employee.read',
           'sst.manage',
+          'sst.medical.read',
           'sst.read',
           'area.read',
           'position.read',
@@ -70,6 +71,7 @@ try {
   let checkingSve = false;
   const enrollment = [];
   let updated;
+  let absenceTest = false;
   let atelTest = false;
   let lostResponse = false;
   const reads = [];
@@ -538,6 +540,50 @@ try {
     });
   });
   function fixture(path) {
+    if (absenceTest && path.includes('indicators/monthly-hours'))
+      return {
+        months: path.includes('2027')
+          ? [
+              {
+                month: '2027-01',
+                scheduled_days: 10,
+                common_incapacity_days: 2,
+                work_incapacity_days: 2,
+                classified_days: 3,
+                incapacity_days: 4,
+                workers: 10,
+              },
+            ]
+          : [],
+      };
+    if (absenceTest && path.includes('self-assessment'))
+      return { assessment: { worker_count: 10 } };
+    if (absenceTest && path.includes('management-records')) {
+      const event = {
+        id: 'el1',
+        title: 'EL',
+        start_date: '2027-01-04',
+        status: 'completed',
+        metadata: { event_type: 'EL', diagnosis: 'Reservado' },
+      };
+      return {
+        items: [
+          event,
+          event,
+          {
+            ...event,
+            id: 'old',
+            start_date: '2026-10-01',
+            metadata: {
+              event_type: 'EL',
+              closed_date: '2027-01-31',
+              case_status: 'closed',
+            },
+          },
+          { ...event, id: 'cancel', status: 'cancelled' },
+        ],
+      };
+    }
     if (checkingSve && path.includes('management-records'))
       return { items: enrollment };
     if (path.includes('management-records') && path.includes('mejora'))
@@ -1461,6 +1507,38 @@ try {
           'case',
         );
       }
+      absenceTest = true;
+      await p.goto(
+        base +
+          '/scripts/guide-fixture.html?module=1&vista=ausentismo&year=2027',
+      );
+      const table = p.getByRole('table', {
+        name: 'Matriz mensual de ausentismo',
+      });
+      await table.waitFor();
+      assert.equal(await table.locator('tbody tr').count(), 12);
+      const annualValues = await table.locator('tfoot td').allTextContents();
+      assert.deepEqual(annualValues, [
+        '10',
+        '2',
+        '2',
+        '1',
+        '1',
+        '3',
+        '30,00 %',
+        '1',
+        '2',
+      ]);
+      assert.equal(
+        await table.locator('tbody tr').nth(1).locator('td').last().innerText(),
+        '1',
+      );
+      assert(!(await p.locator('body').innerText()).includes('Reservado'));
+      await btn('Pantalla completa').click();
+      await btn('Salir de pantalla completa').click();
+      await p.getByLabel('Año de ausentismo').selectOption('2026');
+      await p.getByText('Ausentismo · 2026').waitFor();
+      assert.equal(await table.locator('tfoot td').nth(6).innerText(), '—');
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

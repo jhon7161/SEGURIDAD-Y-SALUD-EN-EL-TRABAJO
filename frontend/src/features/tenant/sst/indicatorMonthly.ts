@@ -1,4 +1,4 @@
-import { monthLabel, percentage, ratePer100k } from './indicatorData';
+import { absenceDays, isPrevalentInYear, monthLabel, percentage, ratePer100k } from './indicatorData';
 import type { SstIndicatorData } from './useSstIndicatorData';
 
 export interface IndicatorMonthSnapshot {
@@ -56,7 +56,7 @@ export function buildIndicatorMonthSnapshot(
     .slice(0, 10);
   const prevalentElEvents = data.events.filter(
     (event) =>
-      event.type === 'EL' &&
+      isPrevalentInYear(event, yearNumber) &&
       event.date <= monthEnd &&
       (!event.closedDate || event.closedDate >= monthStart),
   );
@@ -74,7 +74,7 @@ export function buildIndicatorMonthSnapshot(
   const scheduledDays = hours?.scheduled_days ?? 0;
   const commonIncapacityDays = hours?.common_incapacity_days ?? 0;
   const workIncapacityDays = hours?.work_incapacity_days ?? 0;
-  const totalIncapacityDays = commonIncapacityDays + workIncapacityDays;
+  const totalIncapacityDays = hours ? absenceDays(hours).counted : 0;
   const hasHours = Boolean(hours);
   const hasEvents = atEvents.length > 0 || newElEvents.length > 0;
   const hasAccidentData = hasHours || atEvents.length > 0;

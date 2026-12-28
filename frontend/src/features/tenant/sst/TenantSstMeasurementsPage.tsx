@@ -1,3 +1,4 @@
+import { useAppSelector } from '../../../app/hooks';
 import { CommitteeIndicators } from './CommitteeIndicators';
 import { EmergencyIndicators } from './EmergencyIndicators';
 import { Subnav } from '../../../components/Subnav';
@@ -6,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { formatDateOnly, formatDateTime } from '../../../lib/format';
 import { useGetSstYearHoursQuery } from '../../api/tenantApi';
-import { formatRatePer100k, monthLabel } from './indicatorData';
+import { absenceDays, formatRatePer100k, monthLabel } from './indicatorData';
 import { buildIndicatorMonthSnapshot } from './indicatorMonthly';
 import { IndicatorMonthSelect } from './IndicatorMonthSelect';
 import {
@@ -120,7 +121,7 @@ const INDICATORS = [
     kind: 'Automático',
     monthly: true,
     description:
-      'Fórmula: (días de incapacidad laboral o común / días programados) × 100. Suma las incapacidades de origen laboral (ARL) y común (EPS) del cuadro de turnos.',
+      'Fórmula: (días de incapacidad laboral o común / días programados) × 100. Cuenta una vez cada día por trabajador con incapacidad EPS o ARL en el cuadro de turnos.',
   },
 ];
 
@@ -139,6 +140,7 @@ export function TenantSstMeasurementsPage() {
     requestedYear <= 2100
       ? requestedYear
       : CURRENT_YEAR;
+  const medicalAccess = useAppSelector(s => s.auth.context?.permissions.includes('sst.medical.read'));
   const previousYear = year - 1;
   const full = useMatrixFullscreen();
   const [annual, setAnnual] = useState(false);
@@ -147,7 +149,7 @@ export function TenantSstMeasurementsPage() {
   const [compareOpen, setCompareOpen] = useState(false);
   const { hash } = useLocation();
   const indicators = useSstIndicatorData(year);
-  const { data } = useGetSstYearHoursQuery({ year });
+  const { currentData: data } = useGetSstYearHoursQuery({ year });
   const { structureRows, structureSummary, processRows, additionalResultRows } =
     useSstIndicatorFamilies(year, { month: monthKey });
   const yearOptions = useMemo(() => {
@@ -189,7 +191,7 @@ export function TenantSstMeasurementsPage() {
       ),
       totalIncapacity: months.reduce(
         (total, item) =>
-          total + item.common_incapacity_days + item.work_incapacity_days,
+          total + absenceDays(item).counted,
         0,
       ),
       absences: months.reduce((total, item) => total + item.absences, 0),
@@ -304,7 +306,7 @@ export function TenantSstMeasurementsPage() {
         ? percentText(indicators.incidence / 1000)
         : 'Sin datos',
     '3.3.6':
-      display.absenteeism == null
+      display.absenteeism == null || !display.scheduledDays
         ? 'Sin datos'
         : percentText(display.absenteeism),
   };
@@ -332,11 +334,11 @@ export function TenantSstMeasurementsPage() {
       selectedMonthLabel ? ' · anual' : ''
     }`,
     '3.3.6':
-      display.absenteeism == null
+      display.absenteeism == null || !display.scheduledDays
         ? `Sin cuadro de turnos${
             selectedMonthLabel ? ` en ${selectedMonthLabel}` : ''
           }`
-        : `${display.totalIncapacityDays} días de incapacidad (${display.commonIncapacityDays} EPS + ${display.workIncapacityDays} ARL) / ${display.scheduledDays} días programados`,
+        : `${display.totalIncapacityDays} días de incapacidad (${display.commonIncapacityDays} EPS · ${display.workIncapacityDays} ARL) / ${display.scheduledDays} días programados`,
   };
 
   function changeYear(nextYear: number) {
@@ -756,6 +758,7 @@ export function TenantSstMeasurementsPage() {
             <div className="metric-overview">
               <section className="metric-history">
                 <h3>Ausentismo médico · {year}</h3>
+                {medicalAccess && <Link to={'/app/sst/salud?seccion=sve&vista=ausentismo&year=' + year}>Revisar incapacidades y enfermedad laboral en SVE</Link>}
                 {series.some((point) => point.value != null) ? (
                   <>
                     <svg

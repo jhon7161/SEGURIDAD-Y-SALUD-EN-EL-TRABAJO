@@ -17,6 +17,8 @@ export interface MonthlyWorkHours {
   absences: number;
   common_incapacity_days: number;
   work_incapacity_days: number;
+  classified_days: number;
+  incapacity_days: number;
   soat_cases: number;
   license_cases: number;
   calamity_cases: number;
@@ -48,6 +50,8 @@ export async function getMonthlyWorkHours(
         absences: number;
         common_incapacity_days: number;
         work_incapacity_days: number;
+        classified_days: number;
+        incapacity_days: number;
         soat_cases: number;
         license_cases: number;
         calamity_cases: number;
@@ -68,6 +72,11 @@ export async function getMonthlyWorkHours(
                     WHERE s.absence_type = 'incapacidad'
                       AND er.incapacity_origin = 'arl'
                   )::int AS work_incapacity_days,
+                count(DISTINCT (s.employee_id, s.shift_date))
+                  FILTER (WHERE s.absence_type = 'incapacidad'
+                    AND er.incapacity_origin IN ('eps','arl'))::int AS classified_days,
+                count(DISTINCT (s.employee_id, s.shift_date))
+                  FILTER (WHERE s.absence_type = 'incapacidad')::int AS incapacity_days,
                 (
                   SELECT count(*)::int
                     FROM hr.employee_requests req
@@ -117,6 +126,8 @@ export async function getMonthlyWorkHours(
         scheduled_days: result.rows[0]?.scheduled_days ?? 0,
         absences: result.rows[0]?.absences ?? 0,
         common_incapacity_days: result.rows[0]?.common_incapacity_days ?? 0,
+        classified_days: result.rows[0]?.classified_days ?? 0,
+        incapacity_days: result.rows[0]?.incapacity_days ?? 0,
         work_incapacity_days: result.rows[0]?.work_incapacity_days ?? 0,
         soat_cases: result.rows[0]?.soat_cases ?? 0,
         license_cases: result.rows[0]?.license_cases ?? 0,
@@ -159,7 +170,12 @@ export async function getYearWorkHours(
                     FILTER (
                       WHERE s.absence_type = 'incapacidad'
                         AND er.incapacity_origin = 'arl'
-                    )::int AS work_incapacity_days
+                    )::int AS work_incapacity_days,
+                count(DISTINCT (s.employee_id, s.shift_date))
+                  FILTER (WHERE s.absence_type = 'incapacidad'
+                    AND er.incapacity_origin IN ('eps','arl'))::int AS classified_days,
+                count(DISTINCT (s.employee_id, s.shift_date))
+                  FILTER (WHERE s.absence_type = 'incapacidad')::int AS incapacity_days
              FROM nm.shift_assignments s
              LEFT JOIN hr.employee_requests er
                ON er.id = s.absence_request_id
@@ -197,6 +213,8 @@ export async function getYearWorkHours(
                 coalesce(sm.scheduled_days, 0)::int AS scheduled_days,
                 coalesce(sm.absences, 0)::int AS absences,
                 coalesce(sm.common_incapacity_days, 0)::int AS common_incapacity_days,
+                coalesce(sm.classified_days, 0)::int AS classified_days,
+                coalesce(sm.incapacity_days, 0)::int AS incapacity_days,
                 coalesce(sm.work_incapacity_days, 0)::int AS work_incapacity_days,
                 coalesce(rm.soat_cases, 0)::int AS soat_cases,
                 coalesce(rm.license_cases, 0)::int AS license_cases,

@@ -100,7 +100,7 @@ export function toAtelEvent(record: SstManagementRecord): AtelEvent | null {
 }
 
 export function getAtelEvents(records: SstManagementRecord[]): AtelEvent[] {
-  return records
+  return Array.from(new Map(records.map(record => [record.id, record])).values())
     .filter((record) => record.status !== 'cancelled')
     .map(toAtelEvent)
     .filter((event): event is AtelEvent => event !== null)
@@ -126,7 +126,7 @@ export function isPrevalentInYear(event: AtelEvent, year: number): boolean {
     if (Number.isFinite(closedYear) && closedYear < year) return false;
   }
   if (
-    event.year < year &&
+    !event.closedDate && event.year < year &&
     ['closed', 'cerrado', 'resuelto', 'curado', 'archivado'].includes(
       event.caseStatus,
     )
@@ -230,4 +230,21 @@ const EVENT_STATUS_LABELS: Record<string, string> = {
 
 export function eventStatusLabel(status: string): string {
   return EVENT_STATUS_LABELS[status] ?? status;
+}
+
+
+// Both origins can occur on separate shifts for the same worker and date.
+export function absenceDays(row: {
+  common_incapacity_days: number;
+  work_incapacity_days: number;
+  classified_days?: number;
+  incapacity_days?: number;
+}) {
+  const sum = row.common_incapacity_days + row.work_incapacity_days;
+  const counted = row.classified_days ?? sum;
+  return {
+    counted,
+    overlap: row.classified_days == null ? null : sum - counted,
+    unknown: row.incapacity_days == null ? null : row.incapacity_days - counted,
+  };
 }
