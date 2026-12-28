@@ -1332,7 +1332,20 @@ try {
       history: [],
       risks: [risk],
       assessments: [
-        { ...risk, evaluation_date: '2026-01-01' },
+        {
+          ...risk,
+          evaluation_date: '2026-01-01',
+          evaluations: [
+            {
+              year: 2027,
+              revision: 1,
+              at: '2027-03-02T03:00:00Z',
+              controls: [],
+              level: 'I',
+              nr: 120,
+            },
+          ],
+        },
         {
           ...risk,
           id: 'previous',
@@ -1638,6 +1651,32 @@ try {
         base +
           '/scripts/guide-fixture.html?module=6&seccion=seguimiento&year=2027',
       );
+      const reviewEvents = p.locator('button[data-kind=eventReview]');
+      await reviewEvents
+        .locator('strong')
+        .getByText('1', { exact: true })
+        .waitFor();
+      await reviewEvents.click();
+      assert.equal(
+        await p.getByRole('row').filter({ hasText: 'Tarea anterior' }).count(),
+        0,
+      );
+      await p
+        .getByRole('row')
+        .filter({ hasText: 'Revisar por eventos · 1' })
+        .getByRole('button', { name: /Historial/ })
+        .click();
+      const eventSummary = p.getByRole('region', {
+        name: 'Eventos y valoración anual',
+      });
+      await eventSummary
+        .getByText(/Última valoración registrada · 2027-03-01/)
+        .waitFor();
+      await eventSummary.getByText('Posteriores · 1 · Mismo día · 0').waitFor();
+      await eventSummary
+        .getByText('Para revisar · AT 1 · EL 0 · Incidentes 0')
+        .waitFor();
+      await p.keyboard.press('Escape');
       const expired = p.locator('button[data-kind=overdue]');
       await expired.locator('strong').getByText('1', { exact: true }).waitFor();
       await expired.click();

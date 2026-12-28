@@ -11,6 +11,7 @@ export const priorities = {
   review: 'Revisión pendiente',
   evaluate: 'Sin valoración anual',
   event: 'Con eventos',
+  eventReview: 'Revisar por eventos',
 };
 export type Priority = keyof typeof priorities;
 export function groupControls(rows: SstRiskControlOverview[]) {

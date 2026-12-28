@@ -1,3 +1,4 @@
+import { recordedDay, type EventReview } from './eventReview';
 import { InspectionActions } from './InspectionActions';
 import { ControlProof } from './ControlEvidence';
 import { useState, useRef } from 'react';
@@ -34,6 +35,7 @@ export function GtcEvaluation({
   manage,
   controls,
   linkedControl,
+  signal,
   review,
   mode,
 }: {
@@ -43,6 +45,7 @@ export function GtcEvaluation({
   manage: boolean;
   controls: SstRiskControl[];
   linkedControl?: string | null;
+  signal?: EventReview;
   review: () => void;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
@@ -96,6 +99,9 @@ export function GtcEvaluation({
       >
         {manage ? (initial ? 'Reevaluar' : 'Valorar') + ' · ' : ''}Historial
       </button>
+      {signal && signal.pending > 0 && (
+        <div><strong>Revisar por eventos · {signal.pending}</strong></div>
+      )}
       <dialog
         ref={modal}
         aria-label="Valoración GTC 45"
@@ -125,6 +131,23 @@ export function GtcEvaluation({
         <p>
           {row.task} · {row.area_name}
         </p>
+        {signal && (
+          <section aria-label="Eventos y valoración anual" className="form-section">
+            <strong>Eventos vinculados en {year} · {signal.total}</strong>
+            <p>{signal.day ? 'Última valoración registrada · ' + signal.day : 'Sin fecha de valoración GTC 45 para esta vigencia'}</p>
+            {signal.day && <p>Posteriores · {signal.after} · Mismo día · {signal.same}</p>}
+            {signal.unknown > 0 && <p>Sin fechas suficientes para comparar · {signal.unknown}</p>}
+            {signal.pending > 0 && <>
+              <p>Para revisar · AT {signal.counts.AT} · EL {signal.counts.EL} · Incidentes {signal.counts.Incidente}</p>
+              {signal.counts.Mortal > 0 && <strong>Mortales incluidos · {signal.counts.Mortal}</strong>}
+              <p>Contrasta la investigación con las inspecciones y evidencias antes de reevaluar. La coincidencia de fechas no demuestra que un control haya fallado.</p>
+              {last && last.controls.length > 0 && <details>
+                <summary>Controles de la última valoración · {last.controls.length}</summary>
+                {last.controls.map(c => <p key={c.id}>{c.description} · {c.status} <ControlProof control={c} /></p>)}
+              </details>}
+            </>}
+          </section>
+        )}
         <InspectionActions key={year + (linkedControl || "")} assessment={row.id} year={year} control={linkedControl} />
         {linkedControl && <p role="status">
           {linked ? 'Control de la acción · ' + linked.description + ' · ' + linked.status : 'El control vinculado no está disponible.'}
@@ -270,7 +293,7 @@ export function GtcEvaluation({
               NR {x.nr ?? '—'} · Nivel {x.level}
             </summary>
             <p>
-              {x.at.slice(0, 10)} · {x.area} · {x.task}
+              {recordedDay(x.at)} · {x.area} · {x.task}
             </p>
             <p>
               ND {x.nd} · NE {x.ne} · NP {x.np ?? '—'} · NC {x.nc}

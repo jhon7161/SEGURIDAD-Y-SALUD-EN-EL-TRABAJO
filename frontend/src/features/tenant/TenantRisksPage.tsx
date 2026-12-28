@@ -1,3 +1,4 @@
+import { eventReview, type EventReview } from './sst/eventReview';
 import { ControlEvidence, ControlProof } from './sst/ControlEvidence';
 import { ControlAssignment } from './sst/ControlAssignment';
 import { followUp, groupControls, openControl, priorities, weekEnd, type Priority } from './sst/followUp';
@@ -299,6 +300,7 @@ export function TenantRisksPage({
   const [priority, prioritize] = useState<Priority>('all');
   const grouped = useMemo(() => groupControls(controlList.currentData?.items ?? []), [controlList.currentData]);
   const tags = new Map<string, Set<Priority>>();
+  const signals = new Map<string, EventReview>();
   const end = weekEnd(today);
   const scoped = (data?.assessments ?? []).filter((row) => {
     if (target && row.id !== target) return false;
@@ -323,10 +325,15 @@ export function TenantRisksPage({
       )
     )
       return false;
+    if (linked && !events.status) {
+      const signal = eventReview(events.groups.get('risk:' + row.id)!.records, year, history[0]?.at);
+      if (signal) signals.set(row.id, signal);
+    }
     if (mode === 'Historial') return !!track.length;
     if (mode === 'Siniestralidad') return !!linked;
     if (mode === 'Seguimiento') {
       const flags = followUp(due, today, end, review, row.status !== 'cerrado' && !history.length && row.evaluation_date.slice(0,4) <= String(year), !!linked);
+      if (signals.get(row.id)?.pending) flags.add('eventReview');
       if (!flags.size) return false;
       tags.set(row.id, flags);
     }
@@ -894,7 +901,7 @@ export function TenantRisksPage({
                 ? '—' : scoped.filter(row=>tags.get(row.id)?.has(k)).length}</strong>
             </button>)}
         </div>
-        <small>Cada cifra cuenta tareas, no controles. Una tarea puede aparecer en varias categorías. Los plazos se comparan con hoy ({today}). Se incluyen pendientes de años anteriores.</small>
+        <small>Cada cifra cuenta tareas, no controles. Una tarea puede aparecer en varias categorías. Los plazos se comparan con hoy ({today}). Se incluyen pendientes de años anteriores. «Revisar por eventos» compara los eventos de {year} con la última valoración GTC 45 de esa vigencia.</small>
       </>}
       {section === 'intervencion' && (
         <div className="row-actions">
@@ -1000,6 +1007,7 @@ export function TenantRisksPage({
                     <GtcEvaluation
                       key={year}
                       row={assessment}
+                      signal={signals.get(assessment.id)}
                       year={year}
                       manage={
                         canManage &&
@@ -1010,7 +1018,7 @@ export function TenantRisksPage({
                       review={() => setDetail(assessment)}
                       mode={mode}
                     />
-                    {!!linked && <strong>Revisar eventos vinculados</strong>}
+                    {!!linked && !signals.has(assessment.id) && <small>Eventos vinculados en el histórico</small>}
                     {assessment.review_date && (
                       <div>Revisión {assessment.review_date}</div>
                     )}
