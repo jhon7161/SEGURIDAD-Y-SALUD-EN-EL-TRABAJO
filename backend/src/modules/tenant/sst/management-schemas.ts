@@ -44,6 +44,7 @@ export const managementRecordQuerySchema = z.object({
   record_type: managementRecordTypeSchema.optional(),
   status: managementRecordStatusSchema.optional(),
   standard_code: standardCodeSchema.optional(),
+  risk_assessment_id: z.string().uuid().optional(),
   site_id: z.string().uuid().optional(),
   search: z.string().trim().max(120).optional(),
 });

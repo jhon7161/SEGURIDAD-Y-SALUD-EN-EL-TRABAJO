@@ -1132,6 +1132,26 @@ try {
     }
     if (checkingSve && path.includes('management-records'))
       return { items: enrollment };
+    if (
+      lostResponse &&
+      path.includes('management-records') &&
+      path.includes('inspeccion') &&
+      writes[0]?.metadata?.risk_control_id
+    )
+      return {
+        items: [
+          { ...writes[0], id: 'inspeccion-demo', evidence_path: 'demo.pdf' },
+          {
+            ...writes[0],
+            id: 'unrelated',
+            metadata: {
+              ...writes[0].metadata,
+              risk_assessment_id: 'other',
+              findings: 'Otra valoración',
+            },
+          },
+        ],
+      };
     if (path.includes('management-records') && path.includes('mejora'))
       return {
         items: lostResponse
@@ -1971,6 +1991,32 @@ try {
         .filter({ hasText: 'Tarea anterior' });
       await linkedRow.getByRole('button', { name: /Historial/ }).click();
       await p.getByText(/Control de la acción · Control anterior/).waitFor();
+      await p
+        .getByText('Inspecciones y acciones correctivas', { exact: true })
+        .click();
+      const trace = p.getByRole('region', {
+        name: 'Seguimiento de inspecciones',
+      });
+      await trace.getByText('Faltan guantes', { exact: true }).waitFor();
+      await trace.getByText('Ver evidencia de inspección').waitFor();
+      for (const type of ['inspeccion', 'mejora']) {
+        assert.ok(
+          reads.some(
+            (url) =>
+              url.includes('management-records') &&
+              url.includes('risk_assessment_id=previous') &&
+              url.includes('record_type=' + type),
+          ),
+        );
+      }
+      await trace.getByText('Verificación en campo', { exact: true }).waitFor();
+      await trace.getByText('Eficacia · Eficaz').waitFor();
+      assert.equal(await trace.getByText('Otra valoración').count(), 0);
+      assert.equal(await trace.getByText('Revisar en plan anual').count(), 0);
+      assert.match(
+        await trace.getByText('Ver acción correctiva').getAttribute('href'),
+        /accionInspeccion=action-demo/,
+      );
       await p.keyboard.press('Escape');
       await btn('Ver toda la matriz').click();
       reads.length = 0;
@@ -2397,7 +2443,10 @@ try {
       assert(!JSON.stringify(payload).includes('Trabajador seleccionado'));
       await p.keyboard.press('Escape');
       await btn('Nueva reubicación').click();
-      await p.getByText('Trabajador seleccionado', { exact: true }).waitFor();
+      await p
+        .locator('dd')
+        .filter({ hasText: /^Trabajador seleccionado$/ })
+        .waitFor();
       assert(reads.some((x) => x.includes('/relocations?employee_id=emp')));
       assert(
         reads.some((x) => x.includes('/relocations/context?employee_id=emp')),

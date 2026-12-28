@@ -33,6 +33,7 @@ const sstManagementRoutes: FastifyPluginAsync = async (app) => {
           recordType: query.record_type,
           status: query.status,
           standardCode: query.standard_code,
+          riskAssessmentId: query.risk_assessment_id,
           siteId: query.site_id,
           search: query.search,
         },

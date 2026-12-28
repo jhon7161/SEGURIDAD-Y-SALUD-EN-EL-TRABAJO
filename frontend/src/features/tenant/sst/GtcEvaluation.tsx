@@ -1,3 +1,4 @@
+import { InspectionActions } from './InspectionActions';
 import { ControlProof } from './ControlEvidence';
 import { useState, useRef } from 'react';
 import {
@@ -124,6 +125,7 @@ export function GtcEvaluation({
         <p>
           {row.task} · {row.area_name}
         </p>
+        <InspectionActions key={year + (linkedControl || "")} assessment={row.id} year={year} control={linkedControl} />
         {linkedControl && <p role="status">
           {linked ? 'Control de la acción · ' + linked.description + ' · ' + linked.status : 'El control vinculado no está disponible.'}
           {initial && linked && !valid.includes(linked) && ' Revisa su implementación antes de incluirlo en la reevaluación.'}

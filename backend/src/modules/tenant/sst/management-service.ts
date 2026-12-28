@@ -18,6 +18,7 @@ export interface ManagementFilters {
   recordType?: string;
   status?: string;
   standardCode?: string;
+  riskAssessmentId?: string;
   siteId?: string;
   search?: string;
 }
@@ -452,6 +453,10 @@ export async function listManagementRecords(
       const params: unknown[] = [actor.tenantId];
       const where = ['r.tenant_id = $1', 'r.deleted_at IS NULL', "r.metadata->>'source' IS DISTINCT FROM 'document_review'"];
 
+      if (filters.riskAssessmentId) {
+        params.push(filters.riskAssessmentId);
+        where.push(`r.metadata->>'risk_assessment_id' = $${params.length}`);
+      }
       if (filters.recordType) {
         params.push(filters.recordType);
         where.push(`r.record_type = $${params.length}`);
