@@ -411,7 +411,10 @@ try {
         confirmed: 4,
         examined: 3,
         programs: ['visual'],
-        factors: { illumination: 0 },
+        factors: { illumination: 0, noise: 3 },
+        environmental_alerts: {
+          noise: { warnings: 1, exceeded: 1, last_alert: '2027-04-13' },
+        },
       };
       const items = path.endsWith('/2027')
         ? [
@@ -420,6 +423,7 @@ try {
               ...task,
               id: 'previous',
               area: 'Archivo',
+              environmental_alerts: {},
               area_id: 'other',
               unreviewed: 0,
               profiled: 8,
@@ -443,7 +447,10 @@ try {
             },
           ];
       return r.fulfill({
-        json: { items, labels: { illumination: 'Iluminación' } },
+        json: {
+          items,
+          labels: { illumination: 'Iluminación', noise: 'Ruido' },
+        },
       });
     }
     if (path.endsWith('/effectiveness')) {
@@ -976,6 +983,15 @@ try {
       await matrix.getByText('75 %').waitFor();
       await matrix.getByText('6 de 8').waitFor();
       await matrix.getByText('2 de 4').waitFor();
+      const priority = p.getByRole('button', {
+        name: /Alerta y registro SVE pendiente/,
+      });
+      await priority.click();
+      assert.equal(await matrix.locator('tbody tr').count(), 1);
+      await matrix.getByText('Pendientes · 2').waitFor();
+      await matrix.getByText('1 fuera de límite · 1 en advertencia').waitFor();
+      await matrix.getByText('Última alerta · 2027-04-13').waitFor();
+      await priority.click();
       await p.getByRole('button', { name: /Exposición por revisar/ }).click();
       assert.equal(await matrix.locator('tbody tr').count(), 1);
       const profile = new URL(
@@ -1002,6 +1018,7 @@ try {
       assert.equal(await matrix.locator('tbody tr').count(), 1);
       await p.getByLabel('Año de cobertura').selectOption('2026');
       await matrix.getByText('Restringido').first().waitFor();
+      assert(await priority.isDisabled());
       assert(
         await p.getByRole('button', { name: /EMO sin registro/ }).isDisabled(),
       );

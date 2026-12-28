@@ -59,7 +59,10 @@ WITH latest AS (
  SELECT DISTINCT ON (item_id) item_id,data FROM sst.prevention_guides
  WHERE tenant_id=$1 AND year=$2 ORDER BY item_id,revision DESC
 ), measurements AS (
- SELECT area_id,factor::text AS factor,count(*)::int AS n
+ SELECT area_id,factor::text AS factor,count(*)::int AS n,
+ count(*) FILTER (WHERE result='warning')::int AS warnings,
+ count(*) FILTER (WHERE result='exceeded')::int AS exceeded,
+ max(measured_at) FILTER (WHERE result IN ('warning','exceeded')) AS last_alert
  FROM sst.environmental_measurements
  WHERE tenant_id=$1 AND deleted_at IS NULL
  AND measured_at>=make_date($2,1,1) AND measured_at<make_date($2+1,1,1)
@@ -77,9 +80,8 @@ SELECT r.id,r.task,s.id AS site_id,a.id AS area_id,p.id AS position_id,
  CASE WHEN app.has_permission('employee.read') THEN coalesce(x.confirmed,0) END AS confirmed,
  CASE WHEN access.allowed THEN coalesce(x.examined,0) END AS examined,
  coalesce(g.data->'programs','[]'::jsonb) AS programs,
- coalesce((SELECT jsonb_object_agg(f.code,coalesce(m.n,0))
- FROM jsonb_array_elements_text(g.data->'measurement') AS f(code)
- LEFT JOIN measurements m ON m.area_id=r.area_id AND m.factor=f.code),'{}'::jsonb) AS factors
+ coalesce(env.factors,'{}'::jsonb) AS factors,
+ coalesce(env.alerts,'{}'::jsonb) AS environmental_alerts
 FROM sst.risk_assessments r
 JOIN core.areas a ON a.id=r.area_id AND a.tenant_id=$1 AND a.deleted_at IS NULL
 JOIN core.sites s ON s.id=a.site_id AND s.tenant_id=$1 AND s.deleted_at IS NULL
@@ -93,6 +95,14 @@ LEFT JOIN LATERAL (SELECT item_id FROM sst.risk_catalog_revisions v
  WHERE v.tenant_id=$1 AND v.assessment_id=r.id ORDER BY revision DESC LIMIT 1) v ON true
 LEFT JOIN sst.sg_catalog_items i ON i.id=v.item_id AND i.tenant_id=$1 AND i.is_active AND i.deleted_at IS NULL
 LEFT JOIN guides g ON g.item_id=i.id AND g.data->>'enabled'='true'
+LEFT JOIN LATERAL (
+ SELECT jsonb_object_agg(f.code,coalesce(m.n,0)) AS factors,
+ jsonb_object_agg(f.code,jsonb_build_object(
+   'warnings',m.warnings,'exceeded',m.exceeded,'last_alert',m.last_alert
+ )) FILTER (WHERE m.last_alert IS NOT NULL) AS alerts
+ FROM jsonb_array_elements_text(g.data->'measurement') AS f(code)
+ LEFT JOIN measurements m ON m.area_id=r.area_id AND m.factor=f.code
+) env ON true
 WHERE r.tenant_id=$1 AND r.deleted_at IS NULL AND r.status IN ('activo','revisado')
  AND (r.site_id IS NULL OR r.site_id=a.site_id)
  AND (app.has_tenant_wide_access() OR app.is_site_accessible(s.id))

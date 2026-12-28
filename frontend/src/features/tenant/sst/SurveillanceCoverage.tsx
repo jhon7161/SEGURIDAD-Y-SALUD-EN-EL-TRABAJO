@@ -26,6 +26,10 @@ type Task = {
   examined: number | null;
   programs: string[];
   factors: Record<string, number>;
+  environmental_alerts?: Record<
+    string,
+    { warnings: number; exceeded: number; last_alert: string }
+  >;
 };
 export const api = tenantApi.injectEndpoints({
   endpoints: (b) => ({
@@ -51,6 +55,10 @@ export const api = tenantApi.injectEndpoints({
     }),
   }),
 });
+const hasAlert = (t: Task) =>
+  Object.keys(t.environmental_alerts ?? {}).length > 0;
+const pendingEnrollment = (t: Task) =>
+  t.enrolled != null && t.confirmed != null && t.enrolled < t.confirmed;
 const metrics: [string, (t: Task) => boolean][] = [
   ['Todas las tareas', () => true],
   ['Sin programa', (t) => !t.programs.length],
@@ -69,10 +77,11 @@ const metrics: [string, (t: Task) => boolean][] = [
     'Perfil por revisar',
     (t) => t.staff != null && t.profiled != null && t.profiled < t.staff,
   ],
+  ['SVE sin registro', pendingEnrollment],
+  ['Con alerta ambiental', hasAlert],
   [
-    'SVE sin registro',
-    (t) =>
-      t.enrolled != null && t.confirmed != null && t.enrolled < t.confirmed,
+    'Alerta y registro SVE pendiente',
+    (t) => hasAlert(t) && pendingEnrollment(t),
   ],
 ];
 const normalize = (s: string) =>
@@ -192,7 +201,7 @@ export function SurveillanceCoverage({
             {metrics.map(([name, test], i) => {
               const restricted =
                 (i === 3 && rows.some((t) => t.examined == null)) ||
-                (i >= 5 &&
+                ([5, 6, 7, 9].includes(i) &&
                   (!ctx?.permissions.includes('sst.medical.read') ||
                     !ctx.permissions.includes('employee.read') ||
                     rows.some((t) => t.confirmed == null))) ||
@@ -203,7 +212,10 @@ export function SurveillanceCoverage({
                 <button
                   key={name}
                   type="button"
-                  disabled={restricted}
+                  disabled={
+                    restricted ||
+                    (i >= 8 && rows.some((t) => !t.environmental_alerts))
+                  }
                   aria-pressed={i === filter}
                   onClick={() => {
                     pick(i === filter ? 0 : i);
@@ -211,7 +223,12 @@ export function SurveillanceCoverage({
                   }}
                 >
                   {name}
-                  <strong>{restricted ? '—' : rows.filter(test).length}</strong>
+                  <strong>
+                    {restricted ||
+                    (i >= 8 && rows.some((t) => !t.environmental_alerts))
+                      ? '—'
+                      : rows.filter(test).length}
+                  </strong>
                 </button>
               );
             })}
@@ -225,7 +242,9 @@ export function SurveillanceCoverage({
           <p>
             Cada fila corresponde a una tarea activa valorada en {year}. Una
             persona puede aparecer en varias tareas. Se usa su última decisión
-            registrada de exposición del año.
+            registrada de exposición del año. Las alertas corresponden al área y
+            factor durante la vigencia. No confirman exposición individual ni
+            indican si la alerta sigue abierta.
           </p>
           <p>
             El porcentaje indica cuántas personas con exposición confirmada
@@ -350,19 +369,43 @@ export function SurveillanceCoverage({
                           )}
                         </td>
                         <td data-alert={metrics[7][1](t)}>
-                          {t.enrolled != null && t.confirmed
-                            ? t.enrolled + ' de ' + t.confirmed
-                            : '—'}
+                          {t.enrolled != null && t.confirmed ? (
+                            <>
+                              {t.enrolled} de {t.confirmed}
+                              {pendingEnrollment(t) && (
+                                <small>
+                                  Pendientes · {t.confirmed - t.enrolled}
+                                </small>
+                              )}
+                            </>
+                          ) : (
+                            '—'
+                          )}
                         </td>
                         <td>{t.restricted ?? '—'}</td>
-                        <td data-alert={metrics[4][1](t)}>
+                        <td data-alert={metrics[4][1](t) || hasAlert(t)}>
                           {Object.keys(t.factors).length
-                            ? Object.entries(t.factors).map(([code, count]) => (
-                                <div key={code}>
-                                  {q.currentData?.labels[code] ?? code} ·{' '}
-                                  {count}
-                                </div>
-                              ))
+                            ? Object.entries(t.factors).map(([code, count]) => {
+                                const alert = t.environmental_alerts?.[code];
+                                return (
+                                  <div key={code}>
+                                    {q.currentData?.labels[code] ?? code} ·{' '}
+                                    {count}
+                                    {alert && (
+                                      <>
+                                        <small>
+                                          {alert.exceeded} fuera de límite ·{' '}
+                                          {alert.warnings} en advertencia
+                                        </small>
+                                        <small>
+                                          Última alerta ·{' '}
+                                          {alert.last_alert.slice(0, 10)}
+                                        </small>
+                                      </>
+                                    )}
+                                  </div>
+                                );
+                              })
                             : 'Sin factor vinculado'}
                         </td>
                       </tr>
