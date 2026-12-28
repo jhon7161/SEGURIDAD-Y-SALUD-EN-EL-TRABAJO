@@ -32,7 +32,14 @@ function followDate(r: SstManagementRecord) {
 }
 export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
   const ctx = useAppSelector((s) => s.auth.context);
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const selected =
+    programs.find((x) => x.key === params.get('program'))?.key ?? '';
+  const current = (m: EmoRecommendation) =>
+    (!m.start_date || m.start_date <= today) &&
+    (m.is_permanent || !m.end_date || m.end_date >= today);
+  const linked = (p: Person, m: EmoRecommendation) =>
+    p.programs.filter((r) => r.metadata.adjustment_measure === m.id);
   const allowed =
     ctx?.permissions.includes('sst.read') &&
     ctx.permissions.includes('sst.medical.read');
@@ -104,6 +111,7 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
       if (
         !id ||
         !['planned', 'in_progress'].includes(r.status) ||
+        (selected && r.metadata?.sve_program !== selected) ||
         !programs.some((p) => p.key === r.metadata?.sve_program)
       )
         continue;
@@ -113,6 +121,7 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
       ).programs.push(r);
     }
     return [...rows.values()]
+      .filter((p) => !selected || p.programs.length)
       .map((p) => {
         const dates = [
           p.exam?.next_exam_date,
@@ -139,6 +148,7 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
     sve.currentData,
     today,
     programs,
+    selected,
   ]);
   if (!allowed) return <p>Se requiere acceso a SST y salud ocupacional.</p>;
   const sources = [exams, recommendations, sve];
@@ -165,7 +175,20 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
     Todos: () => true,
     Vencidos: (p) => p.late,
     'Próximos 30 días': (p) => p.upcoming,
-    Restricciones: (p) => p.measures.some((m) => m.kind === 'restriction'),
+    'Restricciones vigentes': (p) =>
+      p.measures.some((m) => m.kind === 'restriction' && current(m)),
+    'EMO sin registro': (p) => !p.exam,
+    'Resultado pendiente': (p) => p.exam?.status === 'pending_result',
+    'Medida vigente sin vínculo': (p) =>
+      p.measures.some((m) => current(m) && !linked(p, m).length),
+    'Vínculo por revisar': (p) =>
+      p.programs.some(
+        (r) =>
+          !!r.metadata.adjustment_measure &&
+          !p.measures.some(
+            (m) => m.id === r.metadata.adjustment_measure && current(m),
+          ),
+      ),
     'Sin seguimiento SVE': (p) => !!p.measures.length && !p.programs.length,
     'Reubicación pendiente': (p) =>
       !!byEmployee.get(p.id)?.some((m) => m.status === 'pending'),
@@ -221,7 +244,10 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
       <p>
         Estado actual al {today} en Colombia. Se incluyen pendientes abiertos de
         años anteriores. Las fechas se revisan por separado. Una recomendación
-        no implica inscripción en un programa.
+        no implica inscripción en un programa. El filtro de programa muestra
+        personas con seguimiento abierto. El último examen y las medidas
+        corresponden al trabajador. Solo se indica un vínculo cuando el
+        seguimiento identifica la medida.
       </p>
       <div className="row-actions">
         <Link to="/app/sst/salud?seccion=emo">Exámenes</Link>
@@ -237,6 +263,29 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
           Cobertura SVE
         </Link>
       </div>
+      <label>
+        Programa de seguimiento
+        <select
+          className="input"
+          value={selected}
+          onChange={(e) => {
+            const next = new URLSearchParams(params);
+            if (e.target.value) next.set('program', e.target.value);
+            else next.delete('program');
+            select('Todos');
+            setParams(next);
+          }}
+        >
+          <option value="">
+            Todos los programas y personas sin seguimiento
+          </option>
+          {programs.map((x) => (
+            <option key={x.key} value={x.key}>
+              {x.short}
+            </option>
+          ))}
+        </select>
+      </label>
       <input
         className="input"
         type="search"
@@ -246,20 +295,22 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
         onChange={(e) => search(e.target.value)}
       />
       <div className="row-actions">
-        {Object.entries(filters).map(([label, test]) => (
-          <button
-            key={label}
-            className={
-              'button button--small ' +
-              (filter === label ? 'button--primary' : 'button--ghost')
-            }
-            aria-pressed={filter === label}
-            onClick={() => select(label)}
-            type="button"
-          >
-            {label} · {matches.filter(test).length}
-          </button>
-        ))}
+        {Object.entries(filters)
+          .filter(([label]) => !selected || label !== 'Sin seguimiento SVE')
+          .map(([label, test]) => (
+            <button
+              key={label}
+              className={
+                'button button--small ' +
+                (filter === label ? 'button--primary' : 'button--ghost')
+              }
+              aria-pressed={filter === label}
+              onClick={() => select(label)}
+              type="button"
+            >
+              {label} · {matches.filter(test).length}
+            </button>
+          ))}
       </div>
       <div className="measure-scroll">
         <table>
@@ -269,7 +320,7 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
                 'Trabajador',
                 'Último EMO realizado',
                 'Próximo EMO',
-                'Medidas activas y fecha final',
+                'Medidas y vínculo con SVE',
                 'Seguimientos SVE abiertos',
                 'Reubicaciones',
               ].map((h) => (
@@ -301,6 +352,27 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
                           {m.start_date &&
                             m.start_date > today &&
                             ' · Inicia ' + m.start_date}
+                          {current(m) && ' · Vigente'}
+                          <br />
+                          {m.exam_id && m.exam_id === p.exam?.id
+                            ? 'Del último EMO'
+                            : m.exam_id
+                              ? 'De otro EMO'
+                              : 'Sin EMO vinculado'}
+                          <br />
+                          {linked(p, m).length
+                            ? 'Vinculada a ' +
+                              [
+                                ...new Set(
+                                  linked(p, m).map(
+                                    (r) =>
+                                      programs.find(
+                                        (x) => x.key === r.metadata.sve_program,
+                                      )?.short,
+                                  ),
+                                ),
+                              ].join(', ')
+                            : 'Sin vínculo con los seguimientos mostrados'}
                         </p>
                       ))
                     : 'Sin medidas activas'}
@@ -333,6 +405,17 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
                             </Link>
                             <br />
                             {deadline(followDate(r))}
+                            {!!r.metadata.adjustment_measure &&
+                              !p.measures.some(
+                                (m) =>
+                                  m.id === r.metadata.adjustment_measure &&
+                                  current(m),
+                              ) && (
+                                <strong>
+                                  {' '}
+                                  · Revisar vigencia de la medida vinculada
+                                </strong>
+                              )}
                             {r.metadata.adjustment_status === 'pending' && (
                               <>
                                 <br />

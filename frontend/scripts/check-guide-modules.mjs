@@ -632,6 +632,7 @@ try {
             {
               ...worker,
               id: 'r',
+              exam_id: 'n',
               status: 'active',
               kind: 'restriction',
               is_permanent: true,
@@ -1760,6 +1761,17 @@ try {
         ).length,
         2,
       );
+      await followUp.getByText(/Del último EMO/).waitFor();
+      const scope = followUp.getByLabel('Programa de seguimiento');
+      await scope.selectOption('visual');
+      assert.equal(await followUp.locator('tbody tr').count(), 1);
+      await btn('Medida vigente sin vínculo · 1').click();
+      await followUp.getByText('Persona ejemplo').waitFor();
+      await scope.selectOption('auditivo');
+      assert(!(await followUp.innerText()).includes('Persona ejemplo'));
+      await scope.selectOption('');
+      await btn('EMO sin registro · 1').click();
+      await followUp.getByText('Persona dos').waitFor();
       await btn('Vencidos · 1').click();
       await followUp.getByText('Persona dos').waitFor();
       assert.equal(await followUp.locator('tbody tr').count(), 1);

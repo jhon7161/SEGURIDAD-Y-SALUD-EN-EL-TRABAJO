@@ -766,7 +766,7 @@ function SvePrograms() {
             </Link>
           )}
           {context?.permissions.includes('sst.read') && context.permissions.includes('sst.medical.read') && (
-            <Link className="button button--ghost button--small" to={'?seccion=sve&vista=seguimiento&year=' + guide.year}>Seguimiento EMO y SVE</Link>
+            <Link className="button button--ghost button--small" to={'?seccion=sve&vista=seguimiento&year=' + guide.year + '&program=' + programConfig.key}>Seguimiento EMO y SVE</Link>
           )}
           <Link className="button button--primary button--small"
             to={'?' + new URLSearchParams({...Object.fromEntries(searchParams), vista: 'cobertura', year: String(guide.year)})}>
