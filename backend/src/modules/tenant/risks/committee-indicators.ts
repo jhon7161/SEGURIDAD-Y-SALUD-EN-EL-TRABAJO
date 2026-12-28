@@ -1,3 +1,4 @@
+import { validateDeadlineAccounts } from '../sst/deadline-accounts.js';
 import type { Pool } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
@@ -53,7 +54,7 @@ export function committeeAction(
   pool: Pool,
   actor: RiskActor,
   year: number,
-  input: { meeting: string; title: string; responsible: string; due: string },
+  input: { meeting: string; title: string; responsible: string; notify_user_id?: string; due: string },
 ) {
   return withTransaction(pool, async (client) => {
     await setTenantContext(
@@ -87,11 +88,12 @@ export function committeeAction(
       [actor.tenantId, input.meeting, input.title],
     );
     if (existing.rows.length) return { created: false };
+    await validateDeadlineAccounts(client, actor.tenantId, [input.notify_user_id]);
     await client.query(
       `INSERT INTO sst.management_records
- (tenant_id,record_type,standard_codes,title,start_date,due_date,status,progress,created_by,metadata)
+ (tenant_id,record_type,standard_codes,title,start_date,due_date,status,progress,created_by,responsible_user_id,metadata)
  SELECT tenant_id,'mejora',ARRAY['7.1.1','7.1.4'],$3,meeting_date,$4::date,'planned',0,$5,
- jsonb_build_object('source','committee_meeting','meeting_id',id,'responsible',$6::text,'effectiveness','Pendiente')
+ $7::uuid,jsonb_build_object('source','committee_meeting','meeting_id',id,'responsible',$6::text,'effectiveness','Pendiente')
  FROM sst.committee_meetings WHERE tenant_id=$1 AND id=$2`,
       [
         actor.tenantId,
@@ -100,6 +102,7 @@ export function committeeAction(
         input.due,
         actor.userId,
         input.responsible,
+        input.notify_user_id ?? null,
       ],
     );
     return { created: true };

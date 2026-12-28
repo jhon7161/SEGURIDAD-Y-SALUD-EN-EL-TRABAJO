@@ -73,7 +73,7 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
     const { year } = guideParams.parse(request.params);
     const body = z.object({
       meeting: z.string().uuid(), due: z.string().date(),
-      title: z.string().trim().min(3).max(150), responsible: z.string().trim().min(1).max(150),
+      title: z.string().trim().min(3).max(150), responsible: z.string().trim().min(1).max(150), notify_user_id: z.string().uuid().optional(),
     }).parse(request.body);
     return reply.send(await committeeAction(app.db, tenantContext(request), year, body));
   });
@@ -91,7 +91,7 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
     const { year } = guideParams.parse(request.params);
     const body = z.object({
       id: z.string().uuid(), site: z.string().uuid(), due: z.string().date(),
-      responsible: z.string().trim().min(1).max(150), action: z.string().trim().min(3).max(2000),
+      responsible: z.string().trim().min(1).max(150), notify_user_id: z.string().uuid().optional(), action: z.string().trim().min(3).max(2000),
     }).parse(request.body);
     return reply.send(await drillAction(app.db, tenantContext(request), year, body));
   });

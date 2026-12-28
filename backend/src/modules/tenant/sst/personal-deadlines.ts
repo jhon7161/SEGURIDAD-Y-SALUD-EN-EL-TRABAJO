@@ -4,8 +4,13 @@ import type { ManagementActor } from './management-service.js';
 
 // Current assignments are derived on read. Completing or reassigning an action removes it automatically.
 export const deadlinesSql = `
-WITH clock AS (SELECT (now() AT TIME ZONE 'America/Bogota')::date AS today)
-SELECT r.id,r.title,r.due_date::text AS due,
+WITH clock AS (SELECT (now() AT TIME ZONE 'America/Bogota')::date AS today),
+tasks AS (
+SELECT CASE r.metadata->>'source'
+ WHEN 'area_inspection' THEN 'inspection'
+ WHEN 'committee_meeting' THEN 'committee'
+ WHEN 'emergency_drill' THEN 'emergency'
+ ELSE 'improvement' END AS kind,r.id::text AS id,r.title,r.due_date::text AS due,
  extract(year FROM coalesce(r.start_date,r.created_at::date,r.due_date))::int AS year,
  (r.due_date-c.today)::int AS days
  FROM sst.management_records r CROSS JOIN clock c
@@ -16,7 +21,21 @@ SELECT r.id,r.title,r.due_date::text AS due,
    SELECT 1 FROM hr.employees e WHERE e.tenant_id=r.tenant_id AND e.id=r.responsible_employee_id
    AND e.user_id=$2 AND e.deleted_at IS NULL AND e.employment_status NOT IN ('terminated','inactive')
  )))
- ORDER BY r.due_date,r.id`;
+ UNION ALL
+ SELECT k.kind, item->>'id',coalesce(item->>'activity',item->>'topic'),deadline.d::text,
+ y.year,(deadline.d-c.today)::int
+ FROM sst.cycles y CROSS JOIN clock c
+ CROSS JOIN (VALUES ('plan'),('training')) k(kind)
+ CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(y.design->k.kind)='array' THEN y.design->k.kind ELSE '[]'::jsonb END) AS entries(item)
+ CROSS JOIN LATERAL (
+ SELECT (make_date(y.year,max(m::int),1)+interval '1 month - 1 day')::date AS d
+ FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(item->'months')='array' THEN item->'months' ELSE '[]'::jsonb END) AS months(m)
+ WHERE m ~ '^([1-9]|1[0-2])$'
+ ) deadline
+ WHERE y.tenant_id=$1 AND y.status<>'closed' AND item->>'status'='planned'
+ AND item->>'notify_user_id'=($2::uuid)::text AND deadline.d<=c.today+30
+)
+SELECT * FROM tasks ORDER BY due,kind,id`;
 
 export function personalDeadlines(pool: Pool, actor: ManagementActor) {
   return withTransaction(pool, async (client) => {

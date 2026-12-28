@@ -1209,9 +1209,10 @@ export function SstImprovementPlan({
           </label>
           {canAssign && <label className="field">
             <span>Cuenta responsable para avisos</span>
-            <select className="input" aria-label="Cuenta responsable para avisos" value={recipient}
+            <select className="input" aria-label="Cuenta responsable para avisos" value={recipient} disabled={users.isLoading || users.isError}
               onChange={e=>{
                 const id=e.target.value;
+                if (id === recipient) return;
                 const user=recipients.find(u=>u.user_id===id);
                 setAssignment(id);
                 setDraft(d=>({...d,responsible:user?(user.full_name||user.email):''}));

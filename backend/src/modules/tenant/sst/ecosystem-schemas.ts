@@ -39,6 +39,7 @@ const planItemSchema = z.object({
   months: z.array(z.number().int().min(1).max(12)).max(12).default([]),
   status: z.enum(['planned', 'executed']).default('planned'),
   execution_review: executionReviewSchema.optional(),
+  notify_user_id: z.string().uuid().optional(),
   progress: z.number().min(0).max(100).optional(),
 });
 
@@ -51,6 +52,7 @@ const trainingItemSchema = z.object({
   months: z.array(z.number().int().min(1).max(12)).max(12).default([]),
   status: z.enum(['planned', 'executed']).default('planned'),
   execution_review: executionReviewSchema.optional(),
+  notify_user_id: z.string().uuid().optional(),
 });
 
 const objectiveSchema = z.object({

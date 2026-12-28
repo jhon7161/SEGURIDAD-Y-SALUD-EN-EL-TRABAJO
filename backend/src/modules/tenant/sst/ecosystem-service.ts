@@ -1,3 +1,4 @@
+import { validateDeadlineAccounts } from './deadline-accounts.js';
 import { loadReviewTrace, reviewTrace, operationalDestination } from './standard-trace.js';
 import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
@@ -136,6 +137,7 @@ export interface EcosystemPlanItem {
   months: number[];
   status: 'planned' | 'executed';
   execution_review?: EcosystemDesignInputReview;
+  notify_user_id?: string;
   progress: number;
 }
 
@@ -148,6 +150,7 @@ export interface EcosystemTrainingItem {
   months: number[];
   status: 'planned' | 'executed';
   execution_review?: EcosystemDesignInputReview;
+  notify_user_id?: string;
 }
 
 export interface EcosystemObjective {
@@ -467,6 +470,7 @@ function normalizePlanItem(raw: unknown, index: number): EcosystemPlanItem | nul
     responsible: asString(item.responsible).slice(0, 200),
     resource: asString(item.resource).slice(0, 400),
     months: asNumberArray(item.months),
+    ...(item.notify_user_id ? { notify_user_id: String(item.notify_user_id) } : {}),
     ...executionFields(item),
     status,
     progress: Math.min(
@@ -492,6 +496,7 @@ function normalizeTrainingItem(
       .slice(0, 24),
     facilitator: asString(item.facilitator).slice(0, 200),
     months: asNumberArray(item.months),
+    ...(item.notify_user_id ? { notify_user_id: String(item.notify_user_id) } : {}),
     ...executionFields(item),
     status: item.status === 'executed' ? 'executed' : 'planned',
   };
@@ -654,6 +659,7 @@ function mergeDesign(
           resource: item.resource,
           months: [...new Set(item.months)].sort((a, b) => a - b),
           status: item.status,
+          notify_user_id: item.notify_user_id,
           ...executionFields(item),
           progress:
             item.progress ?? (item.status === 'executed' ? 100 : 0),
@@ -668,6 +674,7 @@ function mergeDesign(
           facilitator: item.facilitator,
           months: [...new Set(item.months)].sort((a, b) => a - b),
           status: item.status,
+          notify_user_id: item.notify_user_id,
           ...executionFields(item),
         }))
       : existing.training,
@@ -1801,6 +1808,14 @@ export async function saveEcosystemDesign(
         }
       }
       const design = mergeDesign(existingDesign, input);
+      const assigned: (string | undefined)[] = [];
+      for (const kind of ['plan', 'training'] as const) {
+        const old = new Map(existingDesign[kind].map(row => [row.id, row.notify_user_id]));
+        for (const row of design[kind]) {
+          if (row.notify_user_id && old.get(row.id) !== row.notify_user_id) assigned.push(row.notify_user_id);
+        }
+      }
+      await validateDeadlineAccounts(client, actor.tenantId, assigned);
       if (design.context.responsible_name && !design.direction.responsible_name) {
         design.direction.responsible_name = design.context.responsible_name;
       }

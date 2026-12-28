@@ -1,3 +1,4 @@
+import { DeadlineAccount } from './DeadlineAccount';
 import { inspectionPlanUrl } from './InspectionPlan';
 import { areaResultsApi } from './areaResultsApi';
 import { useGuideContext } from './useGuideContext';
@@ -280,6 +281,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
   );
   const [findings, setFindings] = useState('');
   const [actions, setActions] = useState('');
+  const [notifyUser,setNotifyUser]=useState<string>();
   const [responsible, setResponsible] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -313,6 +315,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
     setChecklist({});
     setFindings('');
     setActions('');
+    setNotifyUser(undefined);
     setResponsible(control?.responsible ?? '');
     setFile(null);
     setError(null);
@@ -517,6 +520,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
             );
           actionAttempted = true;
           const correction = alreadyCreated || await createRecord({
+              responsible_user_id: notifyUser ?? null,
               record_type: 'mejora',
               standard_codes: ['7.1.1', '7.1.2'],
               title: `Acción correctiva · ${selected.name}`,
@@ -883,6 +887,7 @@ function AreaInspectionRound({ canManage }: { canManage: boolean }) {
                   placeholder="Qué se hará, cuándo y con qué evidencia de cierre."
                 />
               </label>
+              <DeadlineAccount value={notifyUser} change={setNotifyUser} />
               <label className="field">
                 <span>Responsable de la acción</span>
                 <input

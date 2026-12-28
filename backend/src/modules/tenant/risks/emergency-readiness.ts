@@ -1,3 +1,4 @@
+import { validateDeadlineAccounts } from '../sst/deadline-accounts.js';
 import { AppError } from '../../../lib/errors.js';
 import type { Pool } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
@@ -119,7 +120,7 @@ export async function drillAction(
     id: string;
     site: string;
     due: string;
-    responsible: string;
+    responsible: string; notify_user_id?: string;
     action: string;
   },
 ) {
@@ -156,12 +157,13 @@ export async function drillAction(
     );
     if (existing.rows.length)
       return { id: existing.rows[0].id, created: false };
+    await validateDeadlineAccounts(client, actor.tenantId, [input.notify_user_id]);
     const inserted = await client.query(
       `INSERT INTO sst.management_records
- (tenant_id,site_id,record_type,standard_codes,title,description,start_date,due_date,status,progress,created_by,metadata)
+ (tenant_id,site_id,record_type,standard_codes,title,description,start_date,due_date,status,progress,created_by,responsible_user_id,metadata)
  SELECT tenant_id,site_id,'mejora',ARRAY['7.1.1','7.1.4'],left('Simulacro · '||title,150),
  $4,(executed_at AT TIME ZONE 'America/Bogota')::date,$5::date,'planned',0,$6,
- jsonb_build_object('source','emergency_drill','drill_id',id,'findings',findings,
+ $8::uuid,jsonb_build_object('source','emergency_drill','drill_id',id,'findings',findings,
  'responsible',$7::text,'effectiveness','Pendiente')
  FROM sst.emergency_drills WHERE tenant_id=$1 AND id=$2 AND site_id=$3 RETURNING id`,
       [
@@ -172,6 +174,7 @@ export async function drillAction(
         input.due,
         actor.userId,
         input.responsible,
+        input.notify_user_id ?? null,
       ],
     );
     return { id: inserted.rows[0].id, created: true };

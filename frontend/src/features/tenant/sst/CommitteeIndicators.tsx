@@ -1,3 +1,4 @@
+import { DeadlineAccount } from './DeadlineAccount';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
@@ -45,6 +46,7 @@ const api = tenantApi.injectEndpoints({
         year: number;
         meeting: string;
         title: string;
+        notify_user_id?: string;
         responsible: string;
         due: string;
       }
@@ -310,6 +312,7 @@ export function CommitteeIndicators({
                               responsible: String(
                                 values.get('responsible'),
                               ).trim(),
+                              notify_user_id: String(values.get('notify_user_id') || '') || undefined,
                               due: String(values.get('due')),
                             }).unwrap();
                             message(
@@ -334,6 +337,7 @@ export function CommitteeIndicators({
                             maxLength={150}
                           />
                         </label>
+                        <DeadlineAccount />
                         <label className="field">
                           Área o cargo responsable
                           <input name="responsible" required maxLength={150} />

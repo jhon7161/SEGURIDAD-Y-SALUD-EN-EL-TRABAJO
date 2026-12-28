@@ -1,3 +1,4 @@
+import { DeadlineAccount } from './DeadlineAccount';
 import { ExecutionFollowUp } from './ExecutionFollowUp';
 import { ExecutionReview } from './ExecutionReview';
 import { BulletinSource } from './BulletinPlan';
@@ -336,6 +337,12 @@ export function SstDesignPage() {
   }, [data, year]);
 
   const currentDesign = design;
+  const noticeItem = searchParams.get('aviso');
+  useEffect(() => {
+    if (!noticeItem || !design || dirty) return;
+    const frame = requestAnimationFrame(() => document.getElementById('aviso-' + noticeItem)?.scrollIntoView({block:'center'}));
+    return () => cancelAnimationFrame(frame);
+  }, [noticeItem, design, dirty, step]);
 
   const completion = useMemo(() => {
     if (!currentDesign) {
@@ -1443,6 +1450,7 @@ export function SstDesignPage() {
                         <ExecutionReview year={year} disabled={readOnly} value={item.execution_review}
                           change={(execution_review) => mutate(d => ({ ...d, plan: d.plan.map(x => x.id === item.id ? { ...x, execution_review } : x) }))} />
                       )}
+                      <span id={'aviso-' + item.id}>{noticeItem === item.id && <strong className="badge badge--pending">Desde mis avisos</strong>}</span>
                       <BulletinSource id={item.id} />
                       {item.id.startsWith('plan-atel-') && (
                         <div>
@@ -1562,7 +1570,7 @@ export function SstDesignPage() {
                   />
                 );
                 const cellResponsable = (
-                  <label className="field">
+                  <><label className="field">
                     <span>Responsable</span>
                     <input
                       className="input"
@@ -1584,6 +1592,9 @@ export function SstDesignPage() {
                       }
                     />
                   </label>
+                  <DeadlineAccount disabled={readOnly} value={item.notify_user_id}
+                    change={notify_user_id => mutate(d => ({...d, plan:d.plan.map(x => x.id === item.id ? {...x, notify_user_id} : x)}))} />
+                  </>
                 );
                 const cellMetarecurso = (
                   <label className="field">
@@ -1761,6 +1772,7 @@ export function SstDesignPage() {
                         <ExecutionReview year={year} disabled={readOnly} value={item.execution_review}
                           change={(execution_review) => mutate(d => ({ ...d, training: d.training.map(x => x.id === item.id ? { ...x, execution_review } : x) }))} />
                       )}
+                      <span id={'aviso-' + item.id}>{noticeItem === item.id && <strong className="badge badge--pending">Desde mis avisos</strong>}</span>
                       <BulletinSource id={item.id} />
                       {item.id.startsWith('training-atel-') && (
                         <div>
@@ -1887,7 +1899,7 @@ export function SstDesignPage() {
                   />
                 );
                 const cellFacilitador = (
-                  <label className="field">
+                  <><label className="field">
                     <span>Facilitador</span>
                     <input
                       className="input"
@@ -1910,6 +1922,9 @@ export function SstDesignPage() {
                       }
                     />
                   </label>
+                  <DeadlineAccount disabled={readOnly} value={item.notify_user_id}
+                    change={notify_user_id => mutate(d => ({...d, training:d.training.map(x => x.id === item.id ? {...x, notify_user_id} : x)}))} />
+                  </>
                 );
                 const cellMesesprogramados = (
                   <div className="eco-field--wide">

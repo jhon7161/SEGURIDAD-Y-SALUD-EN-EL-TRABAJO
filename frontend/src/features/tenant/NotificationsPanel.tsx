@@ -18,6 +18,13 @@ const api = tenantApi.injectEndpoints({
         items: {
           id: string;
           title: string;
+          kind:
+            | 'plan'
+            | 'training'
+            | 'committee'
+            | 'inspection'
+            | 'emergency'
+            | 'improvement';
           days: number;
           due: string;
           year: number;
@@ -219,26 +226,50 @@ export function NotificationsPanel() {
               </p>
               <ul className="notifications-items">
                 {tasks.map((t) => (
-                  <li key={t.id}>
+                  <li key={t.kind + '-' + t.id}>
                     <button
                       className="notification-item"
                       type="button"
                       onClick={() => {
                         navigate(
                           '/app/sst?' +
-                            new URLSearchParams({
-                              seccion: 'estandares',
-                              estandar: '7.1.1',
-                              tab: 'registro',
-                              year: String(t.year),
-                              accionTablero: t.id,
-                            }),
+                            new URLSearchParams(
+                              t.kind === 'plan' || t.kind === 'training'
+                                ? {
+                                    seccion: 'diseno',
+                                    paso:
+                                      t.kind === 'plan'
+                                        ? 'plan'
+                                        : 'capacitacion',
+                                    year: String(t.year),
+                                    aviso: t.id,
+                                  }
+                                : {
+                                    seccion: 'estandares',
+                                    estandar: '7.1.1',
+                                    tab: 'registro',
+                                    year: String(t.year),
+                                    accionTablero: t.id,
+                                  },
+                            ),
                         );
                         setOpen(false);
                       }}
                     >
-                      <span className="notification-title">{t.title}</span>
+                      <span className="notification-title">
+                        {{
+                          plan: 'Plan anual',
+                          training: 'Capacitación',
+                          inspection: 'Inspección',
+                          committee: 'Comité',
+                          emergency: 'Simulacro',
+                          improvement: 'Mejora',
+                        }[t.kind] ?? 'Mejora'}{' '}
+                        · {t.title}
+                      </span>
                       <span className="notification-date">
+                        {(t.kind === 'plan' || t.kind === 'training') &&
+                          'Cierre estimado · '}
                         {t.days < 0
                           ? 'Vencida'
                           : t.days === 0

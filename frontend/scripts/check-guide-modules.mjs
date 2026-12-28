@@ -115,6 +115,7 @@ try {
           items: [
             {
               id: 'a1',
+              kind: 'inspection',
               title: 'Reevaluar puesto',
               year: 2026,
               due: '2026-12-25',
@@ -122,7 +123,8 @@ try {
             },
             {
               id: 'a2',
-              title: 'Inspección',
+              kind: 'training',
+              title: 'Capacitación de prueba',
               year: 2026,
               due: '2026-12-26',
               days: 0,
@@ -1632,9 +1634,11 @@ try {
           await p.getByLabel('Responsable de la acción').inputValue(),
           'Equipo quirúrgico',
         );
+        await p.getByLabel('Cuenta para avisos SST').selectOption('user-demo');
         await btn('Guardar inspección').click();
         await btn('Reintentar paso pendiente').click();
         await p.getByText(/La acción correctiva quedó registrada/).waitFor();
+        assert.equal(writes[2].responsible_user_id, 'user-demo');
         assert.deepEqual(
           writes.map((w) => w.record_type),
           lost
@@ -1728,7 +1732,10 @@ try {
       assert.equal(updated.metadata.risk_control_id, 'carry');
       assert.equal(updated.metadata.source, 'area_inspection');
       assert.equal(updated.metadata.responsible, 'Equipo quirúrgico');
-      assert.equal(updated.responsible_user_id, 'user-demo');
+      assert.equal(
+        { ...writes[2], ...updated }.responsible_user_id,
+        'user-demo',
+      );
       const riskUrl = new URL(
         await p
           .getByRole('link', { name: 'Revisar riesgo en GTC 45' })
@@ -1790,10 +1797,16 @@ try {
       await readiness.getByText('Centro').waitFor();
       await p.getByText('Resultados de simulacros · 2027 (1)').click();
       await p.getByText('Preparar acción de mejora').click();
+      await p
+        .getByLabel('Cuenta para avisos SST')
+        .filter({ visible: true })
+        .first()
+        .selectOption('user-demo');
       await p.getByLabel('Responsable del seguimiento').fill('Equipo SST');
       await p.getByLabel('Fecha límite de mejora').fill('2027-02-03');
       await btn('Crear acción en el plan').click();
       await p.getByText('Ver acción del simulacro').waitFor();
+      assert.equal(follow.notify_user_id, 'user-demo');
       assert.equal(follow.action, 'Revisar ruta');
       assert.equal(follow.site, 's');
       await p.getByText('1 de 1 · 100 %').waitFor();
@@ -1862,10 +1875,16 @@ try {
       await p.getByText('Seguimiento por reunión').click();
       await p.getByText(/2027-01-05 · Con acta/).click();
       await p.getByLabel('Compromiso general').fill('Revisar señalización');
+      await p
+        .getByLabel('Cuenta para avisos SST')
+        .filter({ visible: true })
+        .first()
+        .selectOption('user-demo');
       await p.getByLabel('Área o cargo responsable').fill('Mantenimiento');
       await p.getByLabel('Fecha de compromiso').fill('2027-01-22');
       await btn('Vincular al plan').click();
       await p.getByRole('link', { name: 'Compromiso 1' }).waitFor();
+      assert.equal(task.notify_user_id, 'user-demo');
       assert.equal(task.meeting, 'm1');
       await p.getByLabel('Vigencia del seguimiento').selectOption('2026');
       await p.getByText('Comités · 2026').waitFor();
@@ -2213,7 +2232,10 @@ try {
       await p.goto(base + '/scripts/guide-fixture.html?module=14');
       await p.getByRole('button', { name: /Notificaciones/ }).click();
       const tasks = p.getByRole('region', { name: 'Mis vencimientos SST' });
-      await tasks.getByText(/Vence hoy/).waitFor();
+      await tasks.getByText(/Vence hoy/).click();
+      await p.waitForURL(/paso=capacitacion.*aviso=a2/);
+      await p.goto(base + '/scripts/guide-fixture.html?module=14');
+      await p.getByRole('button', { name: /Notificaciones/ }).click();
       await tasks.getByText(/Vencida ·/).click();
       await p.waitForURL(/accionTablero=a1/);
       dashboard = true;

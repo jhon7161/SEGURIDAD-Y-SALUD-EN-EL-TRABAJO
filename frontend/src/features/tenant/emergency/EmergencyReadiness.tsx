@@ -1,3 +1,4 @@
+import { DeadlineAccount } from '../sst/DeadlineAccount';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
@@ -90,6 +91,7 @@ const api = tenantApi.injectEndpoints({
         site: string;
         id: string;
         due: string;
+        notify_user_id?: string;
         responsible: string;
         action: string;
       }
@@ -444,7 +446,8 @@ export function EmergencyReadiness() {
                                         responsible: String(
                                           data.get('responsible'),
                                         ).trim(),
-                                        due: String(data.get('due')),
+                                        notify_user_id: String(data.get('notify_user_id') || '') || undefined,
+                              due: String(data.get('due')),
                                       }).unwrap();
                                       notify(
                                         result.created
@@ -470,7 +473,8 @@ export function EmergencyReadiness() {
                                       }
                                     />
                                   </label>
-                                  <label className="field">
+                                  <DeadlineAccount />
+                        <label className="field">
                                     Responsable del seguimiento
                                     <input
                                       name="responsible"
