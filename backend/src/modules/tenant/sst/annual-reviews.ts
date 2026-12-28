@@ -48,6 +48,7 @@ export const reviewSchema = z
       z.object({
         ...common,
         kind: z.literal('threat'),
+        drillId: z.union([z.uuid(), z.literal('')]).optional(),
         site: z.uuid(),
         origin: z.enum(['natural', 'technical', 'social', 'health', 'other']),
         people: text,
@@ -245,6 +246,18 @@ export function writeReview(
         )
       ).rows[0];
       if (!site) throw new AppError('bad_request', 'Sede inválida.', 400);
+      if (d.drillId) {
+        const linked = await c.query(
+          `SELECT id FROM sst.emergency_drills
+           WHERE tenant_id=$1 AND site_id=$2 AND id=$3 AND deleted_at IS NULL
+             AND drill_type='simulacro' AND status='executed'
+             AND extract(year FROM executed_at AT TIME ZONE 'America/Bogota')=$4
+           FOR SHARE`,
+          [a.tenantId, d.site, d.drillId, year],
+        );
+        if (!linked.rows.length)
+          throw new AppError('bad_request', 'Selecciona un simulacro ejecutado de la misma sede y vigencia.', 400);
+      }
       facts = { siteName: site.name, score: d.probability * d.consequence };
     }
     if (d.kind === 'residual') {

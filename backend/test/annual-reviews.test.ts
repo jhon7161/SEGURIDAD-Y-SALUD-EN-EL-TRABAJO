@@ -89,3 +89,17 @@ describe('Revisiones anuales', () => {
     expect(() => mergeCarryover(Array(150).fill(original), [gap])).toThrow();
   });
 });
+
+it('acepta referencias opcionales de simulacro sin dar por verificada la amenaza', () => {
+  const threat = {
+    ...common, kind: 'threat', site: 'aab21c83-899b-4477-afa4-f7eaa1d3c418',
+    origin: 'natural', people: 'Personal', resources: 'Equipos',
+    processes: 'Operación', response: 'Respuesta demo', probability: 2, consequence: 3,
+  };
+  const drillId = 'e99df342-c50f-42c7-a653-a8fae9a3a4d1';
+  expect(valid(threat)).toBe(true);
+  expect(valid({ ...threat, drillId: '' })).toBe(true);
+  expect(valid({ ...threat, drillId: 'simulacro' })).toBe(false);
+  expect(reviewSchema.parse({ year: 2027, revision: 0, data: { ...threat, drillId } }).data)
+    .toMatchObject({ drillId, verified: false });
+});

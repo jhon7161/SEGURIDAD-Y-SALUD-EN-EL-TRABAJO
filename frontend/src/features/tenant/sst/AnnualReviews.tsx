@@ -1,3 +1,4 @@
+import { useReadiness } from '../emergency/EmergencyReadiness';
 import {
   findReviewAction,
   reviewClosed,
@@ -704,6 +705,84 @@ export function AnnualReviews({ kind = 'legal' }: { kind?: Section } = {}) {
     </section>
   );
 }
+function ThreatSite({
+  year,
+  tenant,
+  initial,
+  reference,
+  sites,
+}: {
+  year: number;
+  tenant: string;
+  initial: string;
+  reference: string;
+  sites: { id: string; name: string }[];
+}) {
+  const [site, choose] = useState(initial);
+  const query = useReadiness(
+    { year, tenant },
+    { refetchOnMountOrArgChange: true },
+  );
+  const drills =
+    query.currentData?.items.find((s) => s.id === site)?.results ?? [];
+  const saved = initial === site ? reference : '';
+  const missing = saved && !drills.some((d) => d.id === saved);
+  return (
+    <>
+      <label>
+        Sede
+        <select
+          required
+          name="site"
+          value={site}
+          onChange={(e) => choose(e.target.value)}
+        >
+          <option value="">Selecciona…</option>
+          {sites.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {query.isError ? (
+        <div role="alert">
+          No se pudo consultar simulacros.
+          <button type="button" onClick={() => void query.refetch()}>
+            Reintentar
+          </button>
+          <input type="hidden" name="drillId" value={saved} />
+        </div>
+      ) : query.isFetching ? (
+        <>
+          <p>Consultando simulacros…</p>
+          <input type="hidden" name="drillId" value={saved} />
+        </>
+      ) : (
+        <label>
+          Simulacro de referencia (opcional)
+          <select key={site} name="drillId" defaultValue={saved}>
+            <option value="">Sin vínculo</option>
+            {missing && (
+              <option value={saved}>
+                Referencia no disponible · revisa el vínculo
+              </option>
+            )}
+            {drills.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.date} · {d.title}
+              </option>
+            ))}
+          </select>
+          <small>
+            Selecciona solo un simulacro en el que se haya practicado esta
+            amenaza.
+          </small>
+        </label>
+      )}
+    </>
+  );
+}
 function Register({
   kind,
   tenant,
@@ -1239,13 +1318,13 @@ function Register({
               )}
               {kind === 'threat' && (
                 <>
-                  {select(
-                    'site',
-                    'Sede',
-                    Object.fromEntries(
-                      (sites?.items ?? []).map((s) => [s.id, s.name]),
-                    ),
-                  )}
+                  <ThreatSite
+                    year={year}
+                    tenant={tenant}
+                    initial={String(data?.site ?? '')}
+                    reference={String(data?.drillId ?? '')}
+                    sites={sites?.items ?? []}
+                  />
                   {select('origin', 'Origen', {
                     natural: 'Natural',
                     technical: 'Tecnológica',

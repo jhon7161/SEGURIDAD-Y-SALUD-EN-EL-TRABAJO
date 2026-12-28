@@ -9,6 +9,7 @@ import { EmergencyDrillDialog } from './EmergencyDrillDialog';
 import '../sst/AreaResults.css';
 
 type Threat = {
+  drillId?: string | null;
   id: string;
   title: string;
   origin: string;
@@ -119,6 +120,22 @@ const api = tenantApi.injectEndpoints({
     }),
   }),
 });
+export const useReadiness = api.useEmergencyReadinessQuery;
+function linkedDrill(site: Site, t: Threat) {
+  return site.results?.find((d) => d.id === t.drillId);
+}
+function coverage(site: Site) {
+  const total = site.threats.length;
+  const linked = site.threats.filter((t) => linkedDrill(site, t)).length;
+  return total
+    ? linked +
+        ' de ' +
+        total +
+        ' (' +
+        Math.round((100 * linked) / total) +
+        ' %)'
+    : 'Sin amenazas';
+}
 function followUp(s: Site) {
   const eligible = (s.results ?? []).filter(
     (d) => d.findings?.trim() || d.actions?.trim(),
@@ -147,6 +164,10 @@ const cards: [string, (s: Site) => boolean][] = [
   [
     'Acciones vencidas',
     (s) => !!s.inspections?.some((e) => e.improvements?.some((a) => a.overdue)),
+  ],
+  [
+    'Amenazas sin simulacro vinculado',
+    (s) => s.threats.some((t) => !linkedDrill(s, t)),
   ],
   ['Sin equipos activos', (s) => !s.active],
 ];
@@ -261,7 +282,9 @@ export function EmergencyReadiness() {
           <p>
             Amenazas y simulacros de {year}. Los planes, brigadas y equipos
             muestran su estado actual. Un simulacro ejecutado en la sede puede
-            cubrir solo algunas amenazas.
+            cubrir solo algunas amenazas. La cobertura cuenta amenazas con un
+            simulacro de referencia ejecutado en la sede durante el año.
+            Registra el vínculo al revisar la amenaza.
           </p>
           <input
             type="search"
@@ -302,6 +325,7 @@ export function EmergencyReadiness() {
                       {[
                         'Sede',
                         'Amenazas',
+                        'Con simulacro vinculado',
                         'Planes activos',
                         'Brigadas activas',
                         'Integrantes únicos',
@@ -328,6 +352,11 @@ export function EmergencyReadiness() {
                           <a href={'#sede-' + s.id}>
                             {s.threats.length} amenazas
                           </a>
+                        </td>
+                        <td
+                          data-alert={s.threats.some((t) => !linkedDrill(s, t))}
+                        >
+                          {coverage(s)}
                         </td>
                         <td data-alert={!s.plans.length}>{s.plans.length}</td>
                         <td>{s.brigades.length}</td>
@@ -446,8 +475,11 @@ export function EmergencyReadiness() {
                                         responsible: String(
                                           data.get('responsible'),
                                         ).trim(),
-                                        notify_user_id: String(data.get('notify_user_id') || '') || undefined,
-                              due: String(data.get('due')),
+                                        notify_user_id:
+                                          String(
+                                            data.get('notify_user_id') || '',
+                                          ) || undefined,
+                                        due: String(data.get('due')),
                                       }).unwrap();
                                       notify(
                                         result.created
@@ -474,7 +506,7 @@ export function EmergencyReadiness() {
                                     />
                                   </label>
                                   <DeadlineAccount />
-                        <label className="field">
+                                  <label className="field">
                                     Responsable del seguimiento
                                     <input
                                       name="responsible"
@@ -630,6 +662,14 @@ export function EmergencyReadiness() {
                         {origins[t.origin] ?? 'Otra'} · P × C {t.score ?? '—'} ·{' '}
                         {t.verified ? 'Verificada' : 'Por verificar'}
                       </summary>
+                      {linkedDrill(s, t) ? (
+                        <p>
+                          Simulacro de referencia · {linkedDrill(s, t)?.title} ·{' '}
+                          {linkedDrill(s, t)?.date}
+                        </p>
+                      ) : (
+                        <p>Sin simulacro vinculado en esta vigencia</p>
+                      )}
                       <p>Personas · {t.people}</p>
                       <p>Recursos · {t.resources}</p>
                       <p>Procesos · {t.processes}</p>

@@ -2034,7 +2034,7 @@ export async function closeEcosystemCycle(
       await client.query(
         `INSERT INTO sst.annual_reviews(tenant_id,year,entry_id,revision,kind,payload,author_id)
          SELECT tenant_id,year+1,entry_id,1,kind,
-           (payload - ARRAY['evidence','verified','reason','due','scope']) ||
+           (payload - ARRAY['evidence','verified','reason','due','scope','drillId']) ||
            jsonb_build_object('fromYear',year,'verified',false,'reason','Revisión anual pendiente',
              'evidence','','due','','scope','pending'), $3
          FROM (SELECT DISTINCT ON (entry_id) * FROM sst.annual_reviews

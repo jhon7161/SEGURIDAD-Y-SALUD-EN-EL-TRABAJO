@@ -85,7 +85,8 @@ try {
   let atelTest = false;
   let lostResponse = false;
   const reads = [];
-  let drill, follow, task;
+  let drill, follow, task, threatReview;
+  let testingThreat = false;
   let uploads = 0;
   let attempts = 0;
   await p.route(base + '/mock-upload', (r) => {
@@ -98,6 +99,48 @@ try {
   await p.route('**/v1/**', (r) => {
     const req = r.request(),
       path = req.url();
+    if (testingThreat && path.endsWith('/tenant/sites'))
+      return r.fulfill({
+        json: {
+          items: [
+            { id: 's', name: 'Centro' },
+            { id: 'n', name: 'Norte' },
+          ],
+        },
+      });
+    if (testingThreat && path.includes('/annual-reviews')) {
+      if (req.method() === 'POST') {
+        threatReview = req.postDataJSON();
+        return r.fulfill({ json: { ok: true } });
+      }
+      return r.fulfill({
+        json: {
+          cycle: { status: 'active' },
+          history: [
+            {
+              id: 't',
+              revision: 1,
+              data: {
+                kind: 'threat',
+                site: 's',
+                title: 'Inundación',
+                origin: 'natural',
+                people: 'Personal',
+                resources: 'Inventario',
+                processes: 'Operación',
+                response: 'Respuesta demo',
+                probability: 3,
+                consequence: 4,
+                due: '2027-03-01',
+                action: 'Validación',
+                responsible: 'SST',
+                verified: false,
+              },
+            },
+          ],
+        },
+      });
+    }
     if (legalTest && path.includes('/management-records')) {
       if (req.method() === 'POST') {
         legalAction = { ...req.postDataJSON(), id: 'legal-review' };
@@ -640,6 +683,7 @@ try {
               threats: [
                 {
                   id: 't',
+                  drillId: threatReview?.data.drillId,
                   title: 'Inundación',
                   origin: 'natural',
                   score: 12,
@@ -2207,6 +2251,14 @@ try {
         name: 'Matriz de emergencias',
       });
       await readiness.getByText('Centro').waitFor();
+      await readiness.getByText('0 de 1 (0 %)').waitFor();
+      await p
+        .getByRole('button', { name: /Amenazas sin simulacro vinculado/ })
+        .click();
+      assert.equal(await readiness.locator('tbody tr').count(), 1);
+      await p
+        .getByRole('button', { name: /Amenazas sin simulacro vinculado/ })
+        .click();
       await p.getByText('Resultados de simulacros · 2027 (1)').click();
       await p.getByText('Preparar acción de mejora').click();
       await p
@@ -2240,7 +2292,38 @@ try {
       assert.equal(await readiness.locator('tbody tr').count(), 1);
       await readiness.getByText('Norte').waitFor();
       await p.getByRole('button', { name: /Sin brigadistas/ }).click();
+      testingThreat = true;
+      await p.goto(
+        base + '/scripts/guide-fixture.html?module=8&seccion=threat&year=2027',
+      );
+      await btn('Registrar revisión').click();
+      const threatForm = p.locator('#annual-threat-entry');
+      const ref = threatForm.locator('[name=drillId]');
+      await ref.selectOption('test');
+      await threatForm.locator('[name=site]').selectOption('n');
+      assert.equal(await ref.inputValue(), '');
+      assert.equal(await ref.locator('option').count(), 1);
+      await threatForm.locator('[name=site]').selectOption('s');
+      await ref.selectOption('test');
+      await threatForm
+        .locator('[name=reason]')
+        .fill('Escenario practicado en la sede');
+      await threatForm
+        .getByRole('button', { name: 'Guardar', exact: true })
+        .click();
+      await p.getByText('Revisión guardada.').waitFor();
+      assert.equal(threatReview.data.drillId, 'test');
+      assert.equal(threatReview.data.verified, false);
+      testingThreat = false;
+      await p.goto(
+        base +
+          '/scripts/guide-fixture.html?module=8&seccion=readiness&year=2027',
+      );
+      await readiness.getByText('1 de 1 (100 %)').waitFor();
       await p.getByText('Inundación', { exact: true }).click();
+      await p
+        .getByText('Simulacro de referencia · Evacuación · 2027-01-02')
+        .waitFor();
       await btn('Programar simulacro').click();
       await p.locator('input[value="Simulacro · Inundación"]').waitFor();
       assert.equal(
