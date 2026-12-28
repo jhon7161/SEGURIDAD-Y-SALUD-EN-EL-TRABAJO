@@ -1679,8 +1679,42 @@ try {
           .getAttribute('href'),
         /vista=seguimiento.*program=visual/,
       );
+      const proposals = await Promise.all(
+        ['Proponer actividad', 'Proponer capacitación'].map((name) =>
+          coverageTable.getByRole('link', { name }).getAttribute('href'),
+        ),
+      );
       await btn('Ver todas las tareas').click();
       await coverageTable.locator('tbody tr').nth(1).waitFor();
+      for (const [i, href] of proposals.entries()) {
+        const url = new URL(href, base);
+        assert.equal(url.searchParams.get('brechaSVE'), 'link');
+        assert.equal(url.searchParams.get('paso'), i ? 'capacitacion' : 'plan');
+        await p.goto(
+          base + '/scripts/guide-fixture.html?module=5&' + url.search.slice(1),
+        );
+        const draft = p.getByRole('region', {
+          name: 'Propuesta de vigilancia',
+        });
+        const field = draft.getByLabel(
+          i ? 'Tema propuesto' : 'Actividad propuesta',
+        );
+        assert.match(
+          await field.inputValue(),
+          i ? /Reconocimiento del peligro/ : /verificar cobertura EMO/,
+        );
+        const add = draft.getByText('Agregar propuesta al borrador');
+        assert(await add.isDisabled());
+        await field.fill('Propuesta demo SVE');
+        await draft.getByLabel('Mes propuesto').selectOption('4');
+        await add.click();
+        await draft.getByText(/Ya incluida en la fila/).waitFor();
+        assert.equal(await add.count(), 0);
+        assert.equal(
+          await p.locator('input[value="Propuesta demo SVE"]').count(),
+          1,
+        );
+      }
       await p.goto(
         base +
           '/scripts/guide-fixture.html?module=6&seccion=seguimiento&year=2027',

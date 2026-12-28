@@ -6,7 +6,7 @@ import { tenantApi } from '../../api/tenantApi';
 import { years, readYear } from './prevention';
 import './AreaResults.css';
 
-type Task = {
+export type Task = {
   id: string;
   site_id: string;
   area_id: string;
@@ -359,6 +359,35 @@ export function SurveillanceCoverage({
                             {t.hazard}
                           </Link>
                           <small>{t.task}</small>
+                          {ctx &&
+                            !ctx.read_only &&
+                            [
+                              'sst.manage',
+                              'sst.read',
+                              'sst.medical.read',
+                            ].every((p) => ctx.permissions.includes(p)) &&
+                            coverageGaps(t).length > 0 && (
+                              <div className="row-actions">
+                                {['plan', 'capacitacion'].map((step) => (
+                                  <Link
+                                    key={step}
+                                    to={
+                                      '/app/sst?' +
+                                      new URLSearchParams({
+                                        seccion: 'diseno',
+                                        paso: step,
+                                        year: String(year),
+                                        brechaSVE: t.id,
+                                      })
+                                    }
+                                  >
+                                    {step === 'plan'
+                                      ? 'Proponer actividad'
+                                      : 'Proponer capacitación'}
+                                  </Link>
+                                ))}
+                              </div>
+                            )}
                         </th>
                         <td>
                           {t.site}

@@ -1,3 +1,4 @@
+import { CoverageProposal } from './CoverageProposal';
 import { BulletinPlan } from './BulletinPlan';
 import { AtelPlan } from './AtelPrevention';
 import { InspectionPlan } from './InspectionPlan';
@@ -22,6 +23,15 @@ type Props = {
 };
 export function RiskPlanPicker(props: Props) {
   const [params, setParams] = useSearchParams();
+  const assessment = params.get('brechaSVE');
+  if (assessment) {
+    return <CoverageProposal {...props} assessment={assessment}
+      key={assessment + props.year + props.training} clear={() => {
+        const next = new URLSearchParams(params);
+        next.delete('brechaSVE');
+        setParams(next);
+      }} />;
+  }
   const area = params.get('areaControl');
   const control = params.get('control');
   const source = params.get('alertaBoletin');
