@@ -9,9 +9,9 @@ import { EmergencyDrillDialog } from './EmergencyDrillDialog';
 import '../sst/AreaResults.css';
 
 const dimensions = ['people', 'resources', 'processes'] as const;
-type Dimension = (typeof dimensions)[number];
+export type Dimension = (typeof dimensions)[number];
 type Level = 'Alta' | 'Media' | 'Baja';
-type Threat = Partial<
+export type Threat = Partial<
   Record<`${Dimension}Level`, Level | null> &
     Record<`${Dimension}Measure`, string | null>
 > & {
@@ -29,7 +29,7 @@ type Threat = Partial<
   due: string;
   verified: boolean;
 };
-type Site = {
+export type Site = {
   id: string;
   name: string;
   editable: boolean;
@@ -219,7 +219,15 @@ function LevelBadge({ level }: { level: Level | 'Sin valorar' }) {
     </span>
   );
 }
-function VulnerabilityMatrix({ site }: { site: Site }) {
+function VulnerabilityMatrix({
+  site,
+  year,
+  manage,
+}: {
+  site: Site;
+  year: number;
+  manage: boolean;
+}) {
   const rows = [...site.threats].sort(
     (a, b) =>
       priorityOrder.indexOf(priority(a)) - priorityOrder.indexOf(priority(b)) ||
@@ -269,6 +277,29 @@ function VulnerabilityMatrix({ site }: { site: Site }) {
                   <td key={k}>
                     <LevelBadge level={t[`${k}Level`] || 'Sin valorar'} />
                     <small>{t[`${k}Measure`] || 'Medida pendiente'}</small>
+                    {manage && site.editable && t[`${k}Level`] === 'Alta' && (
+                      <div className="row-actions">
+                        {['plan', 'capacitacion'].map((step) => (
+                          <Link
+                            key={step}
+                            to={
+                              '/app/sst?' +
+                              new URLSearchParams({
+                                seccion: 'diseno',
+                                paso: step,
+                                year: String(year),
+                                amenaza: t.id,
+                                dimension: k,
+                              })
+                            }
+                          >
+                            {step === 'plan'
+                              ? 'Proponer intervención'
+                              : 'Preparar capacitación'}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
                   </td>
                 ))}
                 <td>
@@ -783,7 +814,13 @@ export function EmergencyReadiness() {
                       Registrar amenaza desde el catálogo
                     </Link>
                   )}
-                  {!!s.threats.length && <VulnerabilityMatrix site={s} />}
+                  {!!s.threats.length && (
+                    <VulnerabilityMatrix
+                      site={s}
+                      year={year}
+                      manage={!!manage}
+                    />
+                  )}
                   {s.threats.map((t) => (
                     <details
                       key={t.id}

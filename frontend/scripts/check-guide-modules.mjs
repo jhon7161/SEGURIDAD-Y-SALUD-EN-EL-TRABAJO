@@ -2344,6 +2344,11 @@ try {
         .getByText('Alta')
         .waitFor();
       await vulnerability.getByText(/Medida demo resources/).waitFor();
+      const preventionLinks = await Promise.all(
+        ['Proponer intervención', 'Preparar capacitación'].map((label) =>
+          vulnerability.getByRole('link', { name: label }).getAttribute('href'),
+        ),
+      );
       await p.getByRole('button', { name: /Vulnerabilidad alta/ }).click();
       assert.equal(await readiness.locator('tbody tr').count(), 1);
       await p.getByRole('button', { name: /Vulnerabilidad alta/ }).click();
@@ -2378,7 +2383,57 @@ try {
       await readiness.getByText('Centro').waitFor();
       await p.getByText('Inundación', { exact: true }).waitFor();
       assert.equal(await btn('Programar simulacro').count(), 0);
+      assert.equal(
+        await vulnerability.getByText('Proponer intervención').count(),
+        0,
+      );
       assert(!reads.some((x) => x.includes('/employees')));
+      for (const [i, href] of preventionLinks.entries()) {
+        const dest = new URL(href, base);
+        assert.equal(dest.searchParams.get('year'), '2027');
+        assert.equal(dest.searchParams.get('dimension'), 'resources');
+        await p.goto(
+          base + '/scripts/guide-fixture.html?module=5&' + dest.search.slice(1),
+        );
+        const proposal = p.getByRole('region', {
+          name: 'Intervención de emergencia',
+        });
+        await proposal
+          .getByText('Centro · Inundación · Recursos', { exact: true })
+          .waitFor();
+        assert.equal(
+          await proposal.getByLabel('Mes propuesto').inputValue(),
+          '3',
+        );
+        assert.match(
+          await proposal
+            .getByLabel(i ? 'Población convocada' : 'Recursos necesarios')
+            .inputValue(),
+          i ? /Rescate/ : /Medida demo resources/,
+        );
+        await proposal
+          .getByLabel(i ? 'Tema propuesto' : 'Actividad propuesta')
+          .fill('Intervención demo');
+        await proposal.getByText('Agregar intervención al borrador').click();
+        await proposal.getByText(/Ya incluida en la fila/).waitFor();
+        assert.equal(
+          await p.locator('input[value="Intervención demo"]').count(),
+          1,
+        );
+        assert.equal(
+          await proposal.getByText('Agregar intervención al borrador').count(),
+          0,
+        );
+      }
+      await p.goto(
+        base +
+          '/scripts/guide-fixture.html?module=5&year=2027&paso=plan&amenaza=t&dimension=people',
+      );
+      await p.getByText(/La amenaza no tiene una valoración alta/).waitFor();
+      assert.equal(
+        await p.getByText('Agregar intervención al borrador').count(),
+        0,
+      );
       await p.goto(base + '/scripts/guide-fixture.html?module=9');
       await p.getByText(/75\s*% · 3 de 4/).waitFor();
       await p.getByText(/50\s*% · 2 de 4/).waitFor();

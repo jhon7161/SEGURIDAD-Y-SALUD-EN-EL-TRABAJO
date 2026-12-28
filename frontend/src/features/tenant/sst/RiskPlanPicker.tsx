@@ -1,3 +1,4 @@
+import { ThreatProposal } from '../emergency/ThreatProposal';
 import { CoverageProposal } from './CoverageProposal';
 import { BulletinPlan } from './BulletinPlan';
 import { AtelPlan } from './AtelPrevention';
@@ -23,6 +24,17 @@ type Props = {
 };
 export function RiskPlanPicker(props: Props) {
   const [params, setParams] = useSearchParams();
+  const threat = params.get('amenaza');
+  const dimension = params.get('dimension') ?? '';
+  if (threat) {
+    return <ThreatProposal {...props} entry={threat} dimension={dimension}
+      key={[props.year, threat, dimension, props.training].join(':')} clear={() => {
+        const next = new URLSearchParams(params);
+        next.delete('amenaza');
+        next.delete('dimension');
+        setParams(next);
+      }} />;
+  }
   const assessment = params.get('brechaSVE');
   if (assessment) {
     return <CoverageProposal {...props} assessment={assessment}
