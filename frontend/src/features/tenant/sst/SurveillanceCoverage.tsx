@@ -27,7 +27,7 @@ type Task = {
   programs: string[];
   factors: Record<string, number>;
 };
-const api = tenantApi.injectEndpoints({
+export const api = tenantApi.injectEndpoints({
   endpoints: (b) => ({
     surveillanceCoverage: b.query<
       { items: Task[]; labels: Record<string, string> },

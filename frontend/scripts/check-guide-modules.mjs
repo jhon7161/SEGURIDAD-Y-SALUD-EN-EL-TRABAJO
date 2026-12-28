@@ -808,6 +808,20 @@ try {
       responsible: null,
       ...assigned,
     };
+    if (path.includes('/hygiene/measurements'))
+      return {
+        items: ['warning', 'compliant'].map((result) => ({
+          id: result,
+          area_id: 'a',
+          area_name: 'Sala',
+          factor: 'illumination',
+          measured_at: '2026-02-12',
+          value: 120,
+          unit: 'lux',
+          limit_value: null,
+          result,
+        })),
+      };
     if (path.endsWith('/risk-assessments/previous/controls'))
       return { items: [carry] };
     if (path.includes('risk-controls'))
@@ -1065,6 +1079,24 @@ try {
       assert.equal(await p.getByLabel('Fecha de inspección').inputValue(), '');
     }
     if (i === 4) {
+      await btn('Solo alertas (1)').click();
+      await btn('Revisar GTC 45').click();
+      await p.getByLabel('Tarea GTC 45').selectOption('link');
+      await p.getByLabel('Control asociado').selectOption('ctrl');
+      assert.match(
+        await p.getByText('Abrir valoración GTC 45').getAttribute('href'),
+        /revisionRiesgo=link/,
+      );
+      await p
+        .getByLabel('Acción de mejora', { exact: true })
+        .fill('Revisar iluminación');
+      await p.getByLabel('Responsable', { exact: true }).fill('SST');
+      await p.getByLabel('Fecha límite').fill('2026-03-01');
+      await btn('Crear acción de mejora').click();
+      await p.getByText('Ver acción de mejora').waitFor();
+      assert.equal(writes.at(-1).metadata.measurement_id, 'warning');
+      assert.equal(writes.pop().metadata.risk_control_id, 'ctrl');
+      await btn('Cerrar revisión').click();
       await btn('Nueva medición').click();
       await use.click();
       assert.equal(await p.getByLabel('Fecha de medición').inputValue(), '');

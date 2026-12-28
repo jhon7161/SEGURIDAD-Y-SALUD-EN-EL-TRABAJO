@@ -1,3 +1,4 @@
+import { MeasurementReview } from './MeasurementReview';
 import { useGuideContext } from '../sst/useGuideContext';
 import { GuideSuggestions } from '../sst/GuideSuggestions';
 import { useMemo, useState } from 'react';
@@ -45,7 +46,9 @@ function emptyForm() {
     area_id: '',
     factor: 'illumination',
     value: '',
-    measured_at: new Intl.DateTimeFormat('sv-SE', {timeZone: 'America/Bogota'}).format(new Date()),
+    measured_at: new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'America/Bogota',
+    }).format(new Date()),
     measurement_point: '',
     instrument: '',
     method: '',
@@ -70,7 +73,9 @@ export function MeasurementsPanel({
   const currentYear = CURRENT_YEAR;
   const [areaFilter, setAreaFilter] = useState('');
   const [factorFilter, setFactorFilter] = useState('');
-  const [yearFilter, setYearFilter] = useState(guide.id ? String(guide.year) : '');
+  const [yearFilter, setYearFilter] = useState(
+    guide.id ? String(guide.year) : '',
+  );
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [file, setFile] = useState<File | null>(null);
@@ -89,8 +94,11 @@ export function MeasurementsPanel({
     }),
     [areaFilter, factorFilter, yearFilter],
   );
-  const { data: measurementsData, isError } =
-    useGetHygieneMeasurementsQuery(args);
+  const {
+    currentData: measurementsData,
+    isError,
+    isFetching,
+  } = useGetHygieneMeasurementsQuery(args);
   const { data: areasData } = useGetHygieneAreasQuery();
   const { data: limitsData } = useGetHygieneLimitsQuery();
   const [createMeasurement, { isLoading: saving }] =
@@ -98,22 +106,32 @@ export function MeasurementsPanel({
   const [createUploadUrl] = useCreateUploadUrlMutation();
 
   const measurements = measurementsData?.items ?? EMPTY_LIST;
+  const [alertsOnly, setAlertsOnly] = useState(false);
+  const [selected, select] = useState('');
+  const alerts = measurements.filter(
+    (m) => m.result === 'warning' || m.result === 'exceeded',
+  );
+  const rows = alertsOnly ? alerts : measurements;
+  const active = rows.find((m) => m.id === selected);
   const areas = areasData?.items ?? [];
   const factorOptions = FACTOR_OPTIONS.filter((factor) =>
     enabledFactors.includes(factor),
   );
   const activeLimits = limitsData?.factors?.[form.factor];
   const factorLabel =
-    limitsData?.labels?.[form.factor] ?? FACTOR_LABELS[form.factor] ?? form.factor;
+    limitsData?.labels?.[form.factor] ??
+    FACTOR_LABELS[form.factor] ??
+    form.factor;
   const unit = activeLimits?.manual
     ? form.unit || activeLimits.unit
-    : activeLimits?.unit ?? FACTOR_UNITS[form.factor] ?? '';
+    : (activeLimits?.unit ?? FACTOR_UNITS[form.factor] ?? '');
 
   const summary = useMemo(
     () => ({
       total: measurements.length,
       warning: measurements.filter((item) => item.result === 'warning').length,
-      exceeded: measurements.filter((item) => item.result === 'exceeded').length,
+      exceeded: measurements.filter((item) => item.result === 'exceeded')
+        .length,
     }),
     [measurements],
   );
@@ -123,7 +141,9 @@ export function MeasurementsPanel({
     const initial = emptyForm();
     setForm({
       ...initial,
-      measured_at: guide.accepts(initial.measured_at) ? initial.measured_at : '',
+      measured_at: guide.accepts(initial.measured_at)
+        ? initial.measured_at
+        : '',
       factor: firstFactor,
       unit: limitsData?.factors?.[firstFactor]?.unit ?? '',
     });
@@ -141,7 +161,9 @@ export function MeasurementsPanel({
       return;
     }
     if (!guide.accepts(form.measured_at)) {
-      setError('Indica la fecha real de medición de la vigencia ' + guide.year + '.');
+      setError(
+        'Indica la fecha real de medición de la vigencia ' + guide.year + '.',
+      );
       return;
     }
     const value = Number(form.value);
@@ -167,10 +189,7 @@ export function MeasurementsPanel({
           area_id: form.area_id,
           file_name: file.name,
           mime_type: file.type as
-            | 'application/pdf'
-            | 'image/png'
-            | 'image/jpeg'
-            | 'image/webp',
+            'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp',
           size_bytes: file.size,
         }).unwrap();
         const response = await fetch(signed.signed_url, {
@@ -249,11 +268,20 @@ export function MeasurementsPanel({
               onChange={(event) => setYearFilter(event.target.value)}
             >
               <option value="">Todos</option>
-              {[...new Set([guide.year, currentYear, currentYear - 1, currentYear - 2])].sort((a,b)=>b-a).map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
+              {[
+                ...new Set([
+                  guide.year,
+                  currentYear,
+                  currentYear - 1,
+                  currentYear - 2,
+                ]),
+              ]
+                .sort((a, b) => b - a)
+                .map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
             </select>
           </label>
         </div>
@@ -262,12 +290,21 @@ export function MeasurementsPanel({
             type="button"
             className="button button--ghost button--small"
             onClick={() => {
+              setAlertsOnly(false);
+              select('');
               setAreaFilter('');
               setFactorFilter('');
               setYearFilter('');
             }}
           >
             Limpiar filtros
+          </button>
+          <button
+            className="button button--ghost button--small"
+            aria-pressed={alertsOnly}
+            onClick={() => setAlertsOnly(!alertsOnly)}
+          >
+            {alertsOnly ? 'Mostrar todas' : 'Solo alertas'} ({alerts.length})
           </button>
           {canManage && (
             <button
@@ -303,8 +340,8 @@ export function MeasurementsPanel({
       {factorOptions.length === 0 && (
         <div style={{ padding: '0 16px 12px' }}>
           <Alert tone="warning" title="Sin factores habilitados">
-            La empresa no tiene factores ambientales activos. Configúralos en
-            la pestaña Configuración de higiene.
+            La empresa no tiene factores ambientales activos. Configúralos en la
+            pestaña Configuración de higiene.
           </Alert>
         </div>
       )}
@@ -340,6 +377,15 @@ export function MeasurementsPanel({
         </div>
       )}
 
+      {active && (
+        <MeasurementReview
+          key={active.id}
+          m={active}
+          site={areas.find((a) => a.id === active.area_id)?.site_id}
+          canManage={canManage}
+          close={() => select('')}
+        />
+      )}
       <div className="table-wrap">
         <table className="data-table">
           <thead>
@@ -350,11 +396,12 @@ export function MeasurementsPanel({
               <th>Valor</th>
               <th>Resultado</th>
               <th>Límite</th>
+              <th>Seguimiento</th>
               <th>Punto / método</th>
             </tr>
           </thead>
           <tbody>
-            {measurements.map((measurement: HygieneMeasurement) => (
+            {rows.map((measurement: HygieneMeasurement) => (
               <tr key={measurement.id}>
                 <td>{formatDate(measurement.measured_at)}</td>
                 <td>
@@ -363,10 +410,10 @@ export function MeasurementsPanel({
                     {measurement.site_name ?? '—'}
                   </div>
                 </td>
-                <td>{FACTOR_LABELS[measurement.factor] ?? measurement.factor}</td>
                 <td>
-                  {formatNumber(measurement.value, measurement.unit)}
+                  {FACTOR_LABELS[measurement.factor] ?? measurement.factor}
                 </td>
+                <td>{formatNumber(measurement.value, measurement.unit)}</td>
                 <td>
                   <span
                     className={`badge ${RESULT_CLASSES[measurement.result] ?? 'badge--inactive'}`}
@@ -392,15 +439,35 @@ export function MeasurementsPanel({
                     </>
                   ) : (
                     <div className="table-secondary">
-                      {measurement.factor === 'illumination'
-                        ? `Mín. ${measurement.limits.limit_min ?? 300} lux`
-                        : measurement.factor === 'noise'
-                          ? `Máx. ${measurement.limits.limit_max ?? 85} dB(A)`
-                          : measurement.factor === 'vibration'
-                            ? `Máx. ${measurement.limits.limit_max ?? 5} m/s²`
-                            : `${measurement.limits.limit_min ?? 18}–${measurement.limits.limit_max ?? 26} °C`}
+                      {[
+                        measurement.limits?.limit_min != null
+                          ? 'Mín. ' +
+                            measurement.limits.limit_min +
+                            ' ' +
+                            measurement.unit
+                          : '',
+                        measurement.limits?.limit_max != null
+                          ? 'Máx. ' +
+                            measurement.limits.limit_max +
+                            ' ' +
+                            measurement.unit
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || 'Sin límite registrado'}
                     </div>
                   )}
+                </td>
+                <td>
+                  <button
+                    className="button button--ghost button--small"
+                    aria-expanded={selected === measurement.id}
+                    onClick={() =>
+                      select(selected === measurement.id ? '' : measurement.id)
+                    }
+                  >
+                    Revisar GTC 45
+                  </button>
                 </td>
                 <td>
                   <div className="table-secondary">
@@ -420,10 +487,14 @@ export function MeasurementsPanel({
                 </td>
               </tr>
             ))}
-            {measurements.length === 0 && (
+            {rows.length === 0 && !isError && (
               <tr>
-                <td colSpan={7} className="table-empty">
-                  No hay mediciones registradas.
+                <td colSpan={8} className="table-empty">
+                  {isFetching
+                    ? 'Consultando…'
+                    : alertsOnly
+                      ? 'Sin alertas para estos filtros.'
+                      : 'No hay mediciones registradas.'}
                 </td>
               </tr>
             )}
@@ -439,8 +510,31 @@ export function MeasurementsPanel({
         onClose={() => setOpen(false)}
       >
         <form className="form-section" onSubmit={handleCreate}>
-          <GuideSuggestions year={guide.id ? guide.year : Number(form.measured_at.slice(0, 4)) || CURRENT_YEAR} kind="measurement" accept={(id,l) => factorOptions.some(f => f === id) && areas.some(a => a.id === l.area_id)}
-            choose={(factor,l) => setForm({...form,area_id:l.area_id,factor,unit:limitsData?.factors?.[factor]?.unit ?? '',value:'',agent:'',limit_value:'',limit_reference:'',measurement_point:''})} />
+          <GuideSuggestions
+            year={
+              guide.id
+                ? guide.year
+                : Number(form.measured_at.slice(0, 4)) || CURRENT_YEAR
+            }
+            kind="measurement"
+            accept={(id, l) =>
+              factorOptions.some((f) => f === id) &&
+              areas.some((a) => a.id === l.area_id)
+            }
+            choose={(factor, l) =>
+              setForm({
+                ...form,
+                area_id: l.area_id,
+                factor,
+                unit: limitsData?.factors?.[factor]?.unit ?? '',
+                value: '',
+                agent: '',
+                limit_value: '',
+                limit_reference: '',
+                measurement_point: '',
+              })
+            }
+          />
           {error && (
             <Alert tone="error" onClose={() => setError(null)}>
               {error}
@@ -508,7 +602,9 @@ export function MeasurementsPanel({
               <input
                 className="input"
                 type="date"
-                min={guide.min} max={guide.max} required={!!guide.id}
+                min={guide.min}
+                max={guide.max}
+                required={!!guide.id}
                 value={form.measured_at}
                 onChange={(event) =>
                   setForm({ ...form, measured_at: event.target.value })

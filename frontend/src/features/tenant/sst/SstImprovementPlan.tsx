@@ -137,6 +137,7 @@ function progressFromStatus(
 }
 
 function sourceLabel(source: string): string {
+  if (source === 'environmental_measurement') return 'Medición ambiental';
   if (source === 'area_inspection') return 'Inspección de área';
   if (source === 'committee_meeting') return 'Reunión de comité';
   if (source === 'emergency_drill') return 'Simulacro de emergencia';
@@ -416,7 +417,7 @@ export function SstImprovementPlan({
   }, [auditsData?.items, improvementsData?.items]);
 
   const [params, setParams] = useSearchParams();
-  const focused = params.get('accionInspeccion') || params.get('accionComite') || params.get('accionSimulacro') || params.get('accionEquipo');
+  const focused = params.get('accionMedicion') || params.get('accionInspeccion') || params.get('accionComite') || params.get('accionSimulacro') || params.get('accionEquipo');
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (focused) return actions.filter(action => action.recordId === focused);
@@ -491,6 +492,7 @@ export function SstImprovementPlan({
   const linkedControl = metaText(original?.metadata, 'risk_control_id');
 
   const fromCommittee = metaText(original?.metadata, 'source') === 'committee_meeting';
+  const fromMeasurement = metaText(original?.metadata, 'source') === 'environmental_measurement';
   const inspectionOrDrill = ['equipment_inspection', 'emergency_drill'].includes(metaText(original?.metadata, 'source'));
   async function saveAction() {
     setError(null);
@@ -499,11 +501,11 @@ export function SstImprovementPlan({
       setError('La acción ya no está disponible. Actualiza el plan.');
       return;
     }
-    if ((linkedControl || inspectionOrDrill || fromCommittee) && draft.status === 'verified' && draft.effectiveness !== 'Eficaz') {
+    if ((linkedControl || fromMeasurement || inspectionOrDrill || fromCommittee) && draft.status === 'verified' && draft.effectiveness !== 'Eficaz') {
       setError('Para verificar el cierre, confirma la eficacia. Si el control falló, continúa el seguimiento.');
       return;
     }
-    if ((linkedControl || inspectionOrDrill || fromCommittee) && draft.effectiveness !== 'Pendiente' && !draft.followUp.trim()) {
+    if ((linkedControl || fromMeasurement || inspectionOrDrill || fromCommittee) && draft.effectiveness !== 'Pendiente' && !draft.followUp.trim()) {
       setError('Describe cómo comprobaste la eficacia y qué resultado obtuviste.');
       return;
     }
@@ -525,7 +527,7 @@ export function SstImprovementPlan({
       const status = draft.status;
       const body = {
         record_type: 'mejora' as const,
-        ...(inspectionOrDrill && original ? { site_id: original.site_id } : {}),
+        ...((inspectionOrDrill || fromMeasurement) && original ? { site_id: original.site_id } : {}),
         standard_codes: draft.standards,
         title: draft.title.trim(),
         description: draft.description.trim() || null,
@@ -775,12 +777,13 @@ export function SstImprovementPlan({
 
         {focused && (
           <Alert tone="info">
-            {loadingImprovements ? 'Consultando acción…' : filtered.length ? (params.has('accionInspeccion') ? 'Acción seleccionada desde Inspecciones.' : params.has('accionComite') ? 'Compromiso seleccionado desde Comités.' : 'Acción seleccionada desde Emergencias.') : 'Acción no disponible para esta empresa o usuario.'}
+            {loadingImprovements ? 'Consultando acción…' : filtered.length ? (params.has('accionMedicion') ? 'Acción seleccionada desde Mediciones ambientales.' : params.has('accionInspeccion') ? 'Acción seleccionada desde Inspecciones.' : params.has('accionComite') ? 'Compromiso seleccionado desde Comités.' : 'Acción seleccionada desde Emergencias.') : 'Acción no disponible para esta empresa o usuario.'}
             <button type="button" className="button button--secondary" onClick={() => {
               const next = new URLSearchParams(params);
               next.delete('accionEquipo');
               next.delete('accionSimulacro');
               next.delete('accionComite');
+              next.delete('accionMedicion');
               next.delete('accionInspeccion');
               setParams(next, { replace: true });
             }}>Ver todo el plan</button>
@@ -1135,7 +1138,7 @@ export function SstImprovementPlan({
         )}
         {linkedControl && (
           <Alert tone="info">
-            {metaText(original?.metadata, 'control_description')} · NR al inspeccionar {String(original?.metadata?.annual_nr ?? 'sin valorar')}.
+            {metaText(original?.metadata, 'control_description')} · {fromMeasurement ? 'Medición ambiental' : 'NR al inspeccionar'} {!fromMeasurement && String(original?.metadata?.annual_nr ?? 'sin valorar')}.
             Registra el resultado de la verificación. La reevaluación del riesgo se realiza en GTC 45.
           </Alert>
         )}
