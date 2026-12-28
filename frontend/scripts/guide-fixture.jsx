@@ -1,3 +1,5 @@
+import { TenantRelocationsPage } from '../src/features/tenant/TenantRelocationsPage';
+import { useLocation } from 'react-router-dom';
 import { SstAtelPage } from '../src/features/tenant/sst/SstAtelPage';
 import { CommitteeIndicators } from '../src/features/tenant/sst/CommitteeIndicators';
 import { EmergencyIndicators } from '../src/features/tenant/sst/EmergencyIndicators';
@@ -46,7 +48,12 @@ function ImprovementFixture() {
 }
 const Screen = [
   TenantEppPage,
-  TenantSvePage,
+  function SveFixture() {
+    const location = useLocation();
+    return new URLSearchParams(location.search).get('seccion') === 'reubicaciones'
+      ? <TenantRelocationsPage />
+      : <TenantSvePage />;
+  },
   TenantProfesiogramPage,
   SstInspectionsPage,
   MeasurementsPanel,

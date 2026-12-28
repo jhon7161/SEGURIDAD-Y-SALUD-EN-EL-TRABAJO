@@ -71,6 +71,7 @@ try {
   let checkingSve = false;
   const enrollment = [];
   let updated;
+  let adjustment;
   let medicalTest = false;
   let absenceTest = false;
   let atelTest = false;
@@ -201,6 +202,10 @@ try {
           ],
         },
       });
+    }
+    if (req.method() === 'PATCH' && path.endsWith('/management-records/rec')) {
+      adjustment = req.postDataJSON();
+      return r.fulfill({ json: { id: 'rec' } });
     }
     if (req.method() !== 'GET') {
       errors.push(req.method() + ' ' + path);
@@ -549,6 +554,31 @@ try {
         status: 'finished',
         result_summary: 'Dato confidencial',
       };
+      if (path.includes('/relocations/context'))
+        return {
+          employee: { id: 'emp', full_name: 'Trabajador seleccionado' },
+          restrictions: [],
+          destination: null,
+          compatibility: {
+            blocked: false,
+            reasons: [],
+            risk_increase: false,
+            requires_confirmation: false,
+          },
+        };
+      if (path.includes('/relocations'))
+        return {
+          items: [
+            {
+              employee_id: 'emp',
+              id: 'move',
+              status: 'pending',
+              restriction_snapshot: [{ id: 'r' }],
+              effective_date: '2027-01-31',
+              destination_position_name: 'Destino demo',
+            },
+          ],
+        };
       if (path.includes('occupational-exams'))
         return {
           items: [
@@ -1629,15 +1659,56 @@ try {
       await btn('SVE sin fecha · 1').click();
       await followUp.getByText(/Permanente/).waitFor();
       await followUp.getByText(/2099-03-01/).waitFor();
+      await btn('Reubicación pendiente · 1').click();
+      await followUp.getByText(/Con restricción vinculada/).waitFor();
+      assert.equal(
+        await followUp
+          .getByRole('link', { name: 'Revisar reubicación' })
+          .getAttribute('href'),
+        '/app/sst/salud?seccion=reubicaciones',
+      );
       const followLink = new URL(
-        await followUp.locator('tbody a').getAttribute('href'),
+        await followUp
+          .locator('tbody a[href*=seguimiento]')
+          .getAttribute('href'),
         base,
       );
       assert.equal(followLink.searchParams.get('seguimiento'), 'rec');
+      await followUp.getByRole('link', { name: 'Revisar reubicación' }).click();
+      await p.getByText(/Historial del trabajador seleccionado/).waitFor();
+      await btn('Nueva reubicación').click();
+      await p.getByText('Trabajador seleccionado', { exact: true }).waitFor();
+      assert(reads.some((x) => x.includes('/relocations?employee_id=emp')));
+      assert(
+        reads.some((x) => x.includes('/relocations/context?employee_id=emp')),
+      );
       followLink.searchParams.set('module', '1');
       await p.goto(base + '/scripts/guide-fixture.html' + followLink.search);
       await p.getByText(/Seguimiento seleccionado desde EMO/).waitFor();
       assert.equal(writes.length, before);
+      await btn('Editar').click();
+      await p.getByLabel('Medida EMO').selectOption('r');
+      await p.getByLabel('Ajuste acordado').fill('Adaptar estación');
+      await btn('Guardar seguimiento').click();
+      await p.getByText(/Selecciona la medida e indica/).waitFor();
+      assert(!adjustment);
+      await p.getByLabel('Responsable del ajuste').fill('Coordinación');
+      await p.getByLabel('Próxima evaluación').fill('2027-04-10');
+      await p
+        .locator('.full-screen-view')
+        .getByRole('combobox', { name: 'Estado', exact: true })
+        .selectOption('verified');
+      await btn('Guardar seguimiento').click();
+      await p.getByText(/Describe cómo se verificó/).waitFor();
+      assert(!adjustment);
+      await p
+        .getByLabel('Verificación del ajuste')
+        .fill('Adaptación comprobada');
+      await btn('Guardar seguimiento').click();
+      await p.getByText(/Seguimiento SVE actualizado/).waitFor();
+      assert.equal(adjustment.metadata.adjustment_measure, 'r');
+      assert.equal(adjustment.metadata.adjustment_status, 'verified');
+      assert.equal(adjustment.metadata.sve_program, 'visual');
     }
     assert.deepEqual(errors, []);
     console.log('PASS', i);

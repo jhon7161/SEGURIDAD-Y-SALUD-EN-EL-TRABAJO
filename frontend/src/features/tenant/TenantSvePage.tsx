@@ -127,6 +127,10 @@ interface SveCandidate {
 }
 
 interface SveForm {
+  adjustment: string;
+  owner: string;
+  measure: string;
+  verification: string;
   status: SstManagementRecordStatus;
   start_date: string;
   due_date: string;
@@ -163,6 +167,7 @@ function emptyForm(): SveForm {
     start_date: today(),
     due_date: '',
     signed_date: '',
+    adjustment: '', owner: '', measure: '', verification: '',
     findings: '',
     restrictions: '',
     recommendations: '',
@@ -604,6 +609,10 @@ function SvePrograms() {
       start_date: record.start_date ?? today(),
       due_date: record.due_date ?? '',
       signed_date: record.signed_date ?? '',
+      adjustment: metaText(record, 'adjustment'),
+      owner: metaText(record, 'adjustment_owner'),
+      measure: metaText(record, 'adjustment_measure'),
+      verification: metaText(record, 'adjustment_verification'),
       findings: metaText(record, 'findings'),
       restrictions: metaText(record, 'restrictions'),
       recommendations: metaText(record, 'recommendations'),
@@ -613,8 +622,29 @@ function SvePrograms() {
     setEditing(record);
   }
 
+  const measures = (recommendationsData?.items ?? []).filter(m =>
+    editing && m.employee_id === (metaText(editing, 'employee_id') || editing.responsible_employee_id)
+    && m.status === 'active' && (!m.start_date || m.start_date <= today())
+    && (m.is_permanent || !m.end_date || m.end_date >= today()));
   async function saveEdit() {
     if (!editing) return;
+    const adjusting = Boolean(form.adjustment.trim() || form.owner.trim() || form.measure || form.verification.trim());
+    if (!adjusting && metaText(editing, 'adjustment_measure')) {
+      setFormError('Conserva el ajuste registrado y documenta su verificación antes de cerrar.');
+      return;
+    }
+    if (adjusting && (!form.measure || !form.owner.trim() || !form.adjustment.trim() || !form.due_date)) {
+      setFormError('Selecciona la medida e indica el ajuste, el responsable y la próxima fecha de seguimiento.');
+      return;
+    }
+    if (adjusting && form.measure !== metaText(editing, 'adjustment_measure') && !measures.some(m=>m.id===form.measure)) {
+      setFormError('La medida seleccionada ya no está vigente. Revisa el EMO.');
+      return;
+    }
+    if (adjusting && ['completed','verified'].includes(form.status) && !form.verification.trim()) {
+      setFormError('Describe cómo se verificó el ajuste antes de cerrar el seguimiento.');
+      return;
+    }
     setSaving(true);
     setFormError(null);
     try {
@@ -642,6 +672,11 @@ function SvePrograms() {
           evidence_name: evidenceName,
           metadata: {
             ...editing.metadata,
+            adjustment: form.adjustment.trim() || null,
+            adjustment_measure: form.measure || null,
+            adjustment_owner: form.owner.trim() || null,
+            adjustment_verification: form.verification.trim() || null,
+            adjustment_status: adjusting ? (form.verification.trim() && ['completed','verified'].includes(form.status) ? 'verified' : 'pending') : null,
             findings: form.findings || null,
             restrictions: form.restrictions || null,
             recommendations: form.recommendations || null,
@@ -972,6 +1007,9 @@ function SvePrograms() {
                     </div>
                     <div className="table-secondary">
                       {metaText(record, 'document_number') || 'Sin documento'}
+                      {metaText(record, 'adjustment_status') && (
+                        <p>Ajuste · {metaText(record, 'adjustment_status') === 'verified' ? 'Verificado' : 'Pendiente'} · {metaText(record, 'adjustment_owner')}</p>
+                      )}
                     </div>
                   </td>
                   <td>
@@ -1165,6 +1203,22 @@ function SvePrograms() {
                 }
               />
             </label>
+            {(measures.length>0 || form.measure) && (
+              <fieldset className="field" style={{gridColumn:'1 / -1', minWidth:0}}>
+                <legend>Ajuste del puesto actual</legend>
+                <p>Opcional. Registra la adaptación operativa sin diagnósticos. Usa el plazo del seguimiento SVE. Este registro no cambia el cargo.</p>
+                <label>Medida EMO
+                  <select className="input" value={form.measure} onChange={e=>setForm({...form,measure:e.target.value,verification:''})}>
+                    <option value="">Sin ajuste vinculado</option>
+                    {form.measure && !measures.some(m=>m.id===form.measure) && <option value={form.measure}>Medida previa sin vigencia confirmada</option>}
+                    {measures.map(m=><option key={m.id} value={m.id}>{m.kind==='restriction'?'Restricción':'Recomendación'} · {m.description}</option>)}
+                  </select>
+                </label>
+                <label>Ajuste acordado<input className="input" maxLength={500} value={form.adjustment} onChange={e=>setForm({...form,adjustment:e.target.value,verification:''})}/></label>
+                <label>Responsable del ajuste<input className="input" maxLength={150} value={form.owner} onChange={e=>setForm({...form,owner:e.target.value})}/></label>
+                <label>Verificación del ajuste<textarea className="input" maxLength={1000} value={form.verification} onChange={e=>setForm({...form,verification:e.target.value})}/></label>
+              </fieldset>
+            )}
             <label className="field">
               <span>PDF de seguimiento</span>
               <input

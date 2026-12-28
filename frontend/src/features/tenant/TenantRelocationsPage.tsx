@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
 import { FullScreenView } from '../../components/FullScreenView';
@@ -64,6 +64,9 @@ const EMPTY_LIST: never[] = [];
 
 export function TenantRelocationsPage() {
   const context = useAppSelector((state) => state.auth.context);
+  const { state } = useLocation();
+  const fromSve = state?.tenant === context?.tenant_id && typeof state?.sveEmployee === 'string'
+    ? state.sveEmployee as string : '';
   const [statusFilter, setStatusFilter] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -96,12 +99,13 @@ export function TenantRelocationsPage() {
 
   const listArgs = useMemo(
     () => ({
+      employee_id: fromSve || undefined,
       search: searchTerm || undefined,
       status: statusFilter || undefined,
     }),
-    [searchTerm, statusFilter],
+    [searchTerm, statusFilter, fromSve],
   );
-  const { data: relocationsData, isError } = useGetRelocationsQuery(listArgs);
+  const { currentData: relocationsData, isError } = useGetRelocationsQuery(listArgs);
   const { data: sitesData } = useGetTenantSitesQuery();
   const { data: areasData } = useGetAreasQuery();
   const { data: positionsData } = useGetPositionsQuery();
@@ -123,7 +127,7 @@ export function TenantRelocationsPage() {
       form.destination_position_id,
     ],
   );
-  const { data: relocationContext, isFetching: contextLoading } =
+  const { currentData: relocationContext, isFetching: contextLoading } =
     useGetRelocationContextQuery(contextArgs, { skip: !form.employee_id });
 
   const [createRelocation, { isLoading: creating }] =
@@ -159,7 +163,7 @@ export function TenantRelocationsPage() {
   );
 
   function openCreate() {
-    setForm(emptyForm());
+    setForm({ ...emptyForm(), employee_id: fromSve });
     setEmployeeSearch('');
     setEmployeeQuery('');
     setDocumentFile(null);
@@ -207,7 +211,7 @@ export function TenantRelocationsPage() {
       setFormError('Selecciona el colaborador, la sede, el área y el cargo destino.');
       return;
     }
-    if (!relocationContext) {
+    if (contextLoading || !relocationContext || relocationContext.employee.id !== form.employee_id) {
       setFormError('Espera a que se cargue la información del colaborador.');
       return;
     }
@@ -339,6 +343,15 @@ export function TenantRelocationsPage() {
 
   return (
     <section className="panel panel--module">
+      {fromSve && (
+        <Alert tone="info">
+          Historial del trabajador seleccionado desde SVE. Antes de guardar, revisa las restricciones vigentes y la compatibilidad del destino.
+          <div className="row-actions">
+            <Link to="/app/sst/salud?seccion=sve&vista=seguimiento">Volver al seguimiento</Link>
+            <Link to="/app/sst/salud?seccion=reubicaciones" state={null}>Ver todas las reubicaciones</Link>
+          </div>
+        </Alert>
+      )}
       <div className="panel-header">
         <div>
           <span className="module-chip">SST · Reubicación</span>

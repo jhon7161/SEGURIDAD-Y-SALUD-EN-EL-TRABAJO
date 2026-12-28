@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
 import {
+  useGetRelocationsQuery,
   useGetEmoExamsQuery,
   useGetEmoRecommendationsQuery,
   useGetSstManagementRecordsQuery,
@@ -45,6 +46,20 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
     { record_type: 'otro', standard_code: '3.1.4' },
     options,
   );
+  const moves = useGetRelocationsQuery(undefined, options);
+  const byEmployee = useMemo(() => {
+    const entries = new Map<
+      string,
+      NonNullable<typeof moves.currentData>['items']
+    >();
+    for (const m of moves.currentData?.items ?? []) {
+      if (m.status === 'cancelled') continue;
+      const group = entries.get(m.employee_id) ?? [];
+      group.push(m);
+      entries.set(m.employee_id, group);
+    }
+    return entries;
+  }, [moves.currentData]);
   const full = useMatrixFullscreen();
   const [query, search] = useState('');
   const [filter, select] = useState('Todos');
@@ -152,6 +167,10 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
     'Próximos 30 días': (p) => p.upcoming,
     Restricciones: (p) => p.measures.some((m) => m.kind === 'restriction'),
     'Sin seguimiento SVE': (p) => !!p.measures.length && !p.programs.length,
+    'Reubicación pendiente': (p) =>
+      !!byEmployee.get(p.id)?.some((m) => m.status === 'pending'),
+    'Ajustes pendientes': (p) =>
+      p.programs.some((r) => r.metadata.adjustment_status === 'pending'),
     'SVE sin fecha': (p) => p.programs.some((r) => !followDate(r)),
   };
   const visible = matches.filter(filters[filter]);
@@ -252,6 +271,7 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
                 'Próximo EMO',
                 'Medidas activas y fecha final',
                 'Seguimientos SVE abiertos',
+                'Reubicaciones',
               ].map((h) => (
                 <th key={h} scope="col">
                   {h}
@@ -313,10 +333,61 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
                             </Link>
                             <br />
                             {deadline(followDate(r))}
+                            {r.metadata.adjustment_status === 'pending' && (
+                              <>
+                                <br />
+                                Ajuste pendiente ·{' '}
+                                {String(
+                                  r.metadata.adjustment_owner ||
+                                    'Sin responsable',
+                                )}
+                              </>
+                            )}
                           </p>
                         );
                       })
                     : 'Sin seguimiento abierto'}
+                </td>
+                <td>
+                  {moves.isError ? (
+                    <button type="button" onClick={() => void moves.refetch()}>
+                      Reintentar historial
+                    </button>
+                  ) : moves.isFetching ? (
+                    'Consultando…'
+                  ) : (
+                    <>
+                      {byEmployee
+                        .get(p.id)
+                        ?.slice(0, 3)
+                        .map((m) => (
+                          <p key={m.id}>
+                            {m.status === 'pending' ? 'Pendiente' : 'Aplicada'}{' '}
+                            · {m.effective_date}
+                            <br />
+                            {m.destination_position_name || 'Sin cargo'}
+                            <br />
+                            {m.restriction_snapshot?.some((x) =>
+                              p.measures.some(
+                                (r) =>
+                                  r.kind === 'restriction' && r.id === x.id,
+                              ),
+                            )
+                              ? 'Con restricción vinculada'
+                              : 'Sin coincidencia con restricciones activas'}
+                          </p>
+                        ))}
+                      {!byEmployee.has(p.id) && 'Sin reubicación registrada'}
+                    </>
+                  )}
+                  <div>
+                    <Link
+                      to="/app/sst/salud?seccion=reubicaciones"
+                      state={{ tenant: ctx?.tenant_id, sveEmployee: p.id }}
+                    >
+                      Revisar reubicación
+                    </Link>
+                  </div>
                 </td>
               </tr>
             ))}
