@@ -24,6 +24,12 @@ export function mapPostgresError(error: unknown): AppError {
 
   if (pgError.code === '23505') {
     switch (pgError.constraint) {
+      case 'uq_exit_exam_hire':
+        return new AppError(
+          'conflict',
+          'Ya existe un examen de egreso para esta vinculación. Actualiza el listado y revisa el registro existente.',
+          409,
+        );
       case 'tenants_slug_key':
         return new AppError(
           'conflict',
