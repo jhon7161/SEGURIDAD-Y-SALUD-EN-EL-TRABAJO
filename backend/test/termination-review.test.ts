@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
-import { reviewTermination, terminationReviewQuery } from '../src/modules/tenant/employees/termination-review.js';
+import { listExitFollowUp, reviewTermination, terminationReviewQuery } from '../src/modules/tenant/employees/termination-review.js';
 
 const actor = { tenantId: 'demo', userId: 'reviewer', requestId: 'test' };
 
@@ -10,6 +10,7 @@ function fixture(shifts: boolean, medical: boolean, visible = true) {
     release() {},
     async query(sql: string, args: unknown[]) {
       calls.push({ sql, args });
+      if (sql.includes('AS allowed,')) return { rows: [{ allowed: visible, medical }] };
       if (sql.includes('FROM hr.employees')) {
         return { rows: visible ? [{ shifts, medical, hire_date: '2025-04-01' }] : [] };
       }
@@ -62,5 +63,19 @@ describe('revisión de egreso', () => {
     const { pool } = fixture(true, true);
     await expect(reviewTermination(pool, actor, 'worker', '2025-03-31'))
       .rejects.toMatchObject({ code: 'bad_request' });
+  });
+});
+
+describe('seguimiento de egresos', () => {
+  it.each([true, false])('respeta permiso médico %s', async medical => {
+    const { pool, calls } = fixture(false, medical);
+    await listExitFollowUp(pool, actor);
+    expect(calls.find(c => c.sql.includes('WITH retired'))?.args).toEqual(['demo', medical]);
+    expect(calls.some(c => c.sql.includes('INSERT INTO'))).toBe(medical);
+  });
+  it('rechaza perfiles sin gestión antes de listar', async () => {
+    const { pool, calls } = fixture(false, true, false);
+    await expect(listExitFollowUp(pool, actor)).rejects.toMatchObject({ code: 'forbidden' });
+    expect(calls.some(c => c.sql.includes('WITH retired'))).toBe(false);
   });
 });

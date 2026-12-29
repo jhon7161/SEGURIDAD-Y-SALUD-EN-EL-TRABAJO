@@ -81,7 +81,8 @@ async function fetchWorker(
        JOIN core.sites s ON s.id = e.site_id
        LEFT JOIN core.areas a ON a.id = e.area_id
        LEFT JOIN core.positions p ON p.id = e.position_id
-      WHERE e.id = $1 AND e.tenant_id = $2 AND e.deleted_at IS NULL`,
+      WHERE e.id = $1 AND e.tenant_id = $2 AND e.deleted_at IS NULL
+        AND (app.has_tenant_wide_access() OR app.is_site_accessible(e.site_id))`,
     [employeeId, tenantId],
   );
   const worker = result.rows[0];
@@ -184,9 +185,10 @@ export async function getEppReturnContext(
           WHERE tenant_id = $1
             AND employee_id = $2
             AND status = 'issued'
+            AND issued_at >= ($3::date::timestamp AT TIME ZONE 'America/Bogota')
           ORDER BY issued_at DESC
           LIMIT 1`,
-        [actor.tenantId, employeeId],
+        [actor.tenantId, employeeId, worker.termination_date],
       );
       return {
         worker,
@@ -197,7 +199,7 @@ export async function getEppReturnContext(
         returns: returns.rows,
         clearance: clearance.rows[0] ?? null,
         can_issue_clearance:
-          worker.employment_status === 'terminated' && outstanding.length === 0,
+          worker.employment_status === 'terminated' && !!worker.termination_date && !clearance.rows[0] && outstanding.length === 0,
       };
     });
   } catch (error) {
@@ -441,6 +443,14 @@ export async function issueSstClearance(
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1), 0)', [
         `sst_clearance:${actor.tenantId}:${new Date().getFullYear()}`,
       ]);
+      const previous = await client.query(
+        `SELECT 1 FROM sst.sst_clearances WHERE tenant_id=$1 AND employee_id=$2
+         AND status='issued' AND issued_at>=($3::date::timestamp AT TIME ZONE 'America/Bogota') LIMIT 1`,
+        [actor.tenantId, employeeId, worker.termination_date],
+      );
+      if (!worker.termination_date || previous.rowCount) {
+        throw new AppError('conflict', 'Verifica la fecha de egreso y el paz y salvo ya emitido.', 409);
+      }
       const count = await client.query<{ count: number }>(
         `SELECT count(*)::int AS count
            FROM sst.sst_clearances

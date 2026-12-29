@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { Alert } from '../../components/Alert';
 import { FullScreenView } from '../../components/FullScreenView';
@@ -44,6 +45,11 @@ export function EppReturnsPanel() {
     !authContext?.read_only &&
     ((authContext?.permissions.includes('employee.update') ?? false) ||
       (authContext?.permissions.includes('sst.manage') ?? false));
+  const [params] = useSearchParams();
+  const exitId = params.get('egreso');
+  useEffect(() => {
+    if (exitId) selectEmployee(exitId);
+  }, [exitId]);
   const [search, setSearch] = useState('');
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
   const [returnDate, setReturnDate] = useState(todayLocal());
@@ -66,7 +72,7 @@ export function EppReturnsPanel() {
     () => (employeesData?.items ?? []).slice(0, 10),
     [employeesData?.items],
   );
-  const { data: context, isLoading, isError, refetch } =
+  const { currentData: context, isLoading, isError, refetch } =
     useGetEppReturnContextQuery(selectedEmployeeId, {
       skip: !selectedEmployeeId,
       refetchOnMountOrArgChange: true,
@@ -82,6 +88,9 @@ export function EppReturnsPanel() {
 
   function selectEmployee(employeeId: string) {
     setSelectedEmployeeId(employeeId);
+    setReturnNotes('');
+    setClearanceNotes('');
+    setReturnDate(todayLocal());
     setQuantities({});
     setConditions({});
     setError(null);

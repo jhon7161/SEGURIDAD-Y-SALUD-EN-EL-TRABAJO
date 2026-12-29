@@ -13,6 +13,14 @@ import {
 
 const api = tenantApi.injectEndpoints({
   endpoints: (b) => ({
+    exitFollowUp: b.query<
+      { items: { id: string; name: string; date: string; units: number; clearance_pending: boolean; exam: string | null }[] },
+      { tenant: string; user: string }
+    >({
+      query: () => '/v1/tenant/sst/exit-follow-up',
+      providesTags: ['Employees', 'EppReturns', 'EppDeliveries', 'EmoExams'],
+      keepUnusedDataFor: 0,
+    }),
     mySstDeadlines: b.query<
       {
         items: {
@@ -56,6 +64,22 @@ export function NotificationsPanel() {
   const ctx = useAppSelector((s) => s.auth.context);
   const enabled =
     !!ctx?.tenant_id && !!ctx.user_id && ctx.permissions.includes('sst.read');
+  const canFollow = enabled && ctx.permissions.includes('sst.manage') && ctx.permissions.includes('employee.read');
+  const exits = api.useExitFollowUpQuery(
+    { tenant: ctx?.tenant_id ?? '', user: ctx?.user_id ?? '' },
+    { skip: !open || !canFollow, refetchOnMountOrArgChange: true },
+  );
+  const [exitLimit, setExitLimit] = useState(5);
+  const pending = exits.currentData?.items ?? [];
+  const examLabels: Record<string, string> = {
+    missing: 'Sin registro visible', pending: 'Pendiente',
+    scheduled: 'Programado', pending_result: 'Resultado pendiente',
+  };
+  function openExit(id: string, medical: boolean) {
+    const path = medical ? '/app/sst/salud?seccion=emo' : '/app/sst/operacion/epp?tab=returns';
+    navigate(path + '&egreso=' + encodeURIComponent(id));
+    setOpen(false);
+  }
   const deadlines = api.useMySstDeadlinesQuery(
     { tenant: ctx?.tenant_id ?? '', user: ctx?.user_id ?? '' },
     {
@@ -216,6 +240,36 @@ export function NotificationsPanel() {
             <button type="button" onClick={() => void refresh()}>
               Reintentar avisos SST
             </button>
+          )}
+          {canFollow && (
+            <section aria-label="Egresos pendientes">
+              <strong>Egresos pendientes</strong>
+              {exits.isError ? (
+                <p role="alert">No se pudieron consultar los egresos. <button type="button" onClick={() => exits.refetch()}>Reintentar</button></p>
+              ) : !exits.currentData ? <p role="status">Consultando egresos…</p> : (
+                <>
+                  <span> · {pending.length}</span>
+                  <ul className="notifications-items">
+                    {pending.slice(0, exitLimit).map(worker => (
+                      <li key={worker.id}>
+                        <strong>{worker.name}</strong> · {worker.date}
+                        {(worker.units > 0 || worker.clearance_pending) && (
+                          <button type="button" className="notification-item" onClick={() => openExit(worker.id, false)}>
+                            {worker.units > 0 ? 'Devolver EPP · ' + worker.units + ' ud.' : 'Revisar paz y salvo SST'}
+                          </button>
+                        )}
+                        {worker.exam && examLabels[worker.exam] && (
+                          <button type="button" className="notification-item" onClick={() => openExit(worker.id, true)}>
+                            Examen de egreso · {examLabels[worker.exam]}
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {pending.length > exitLimit && <button type="button" onClick={() => setExitLimit(n => n + 10)}>Ver más egresos</button>}
+                </>
+              )}
+            </section>
           )}
           {tasks.length > 0 && (
             <section aria-label="Mis vencimientos SST">

@@ -1,4 +1,4 @@
-import { reviewTermination, terminationReviewQuery } from '../../modules/tenant/employees/termination-review.js';
+import { listExitFollowUp, reviewTermination, terminationReviewQuery } from '../../modules/tenant/employees/termination-review.js';
 import type { FastifyPluginAsync } from 'fastify';
 import {
   createEmployee,
@@ -267,6 +267,11 @@ const tenantEmployeeRoutes: FastifyPluginAsync = async (app) => {
       return reply.send(result);
     },
   );
+
+  app.get('/sst/exit-follow-up', tenantDbGuard('sst.manage'), async (request, reply) => {
+    const result = await listExitFollowUp(app.db, tenantContext(request));
+    return reply.header('Cache-Control', 'no-store').send(result);
+  });
 
   app.get(
     '/employees/:id/termination-review',

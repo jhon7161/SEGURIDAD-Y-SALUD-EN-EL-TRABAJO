@@ -138,6 +138,7 @@ export function TenantEmoPage() {
     (context?.permissions.includes('sst.medical.status') ?? false);
   const canManageClinical = canManage && canReadMedical;
   const [searchParams, setSearchParams] = useSearchParams();
+  const exitId = searchParams.get('egreso') || undefined;
   const [searchInput, setSearchInput] = useState('');
   const [filters, setFilters] = useState({
     search: '',
@@ -197,8 +198,9 @@ export function TenantEmoPage() {
         ? filters.outcome.split(':')
         : ['', ''];
       return {
-        employee_search: filters.search.trim() || undefined,
-        exam_type: filters.examType || undefined,
+        employee_id: exitId,
+      employee_search: filters.search.trim() || undefined,
+        exam_type: exitId ? 'egreso' : filters.examType || undefined,
         concept: outcomeKind === 'concept' ? outcomeValue : undefined,
         status: outcomeKind === 'status' ? outcomeValue : undefined,
         pending:
@@ -210,9 +212,9 @@ export function TenantEmoPage() {
         track_access: canViewClinical ? 'true' : undefined,
       };
     },
-    [filters, canViewClinical],
+    [filters, canViewClinical, exitId],
   );
-  const { data: examsData, isError } = useGetEmoExamsQuery(examArgs, {
+  const { currentData: examsData, isError } = useGetEmoExamsQuery(examArgs, {
     skip: !canSeeMedicalStatus,
   });
   const { data: allExamsData, refetch: refetchAllExams } = useGetEmoExamsQuery(
@@ -439,7 +441,10 @@ export function TenantEmoPage() {
       withRestrictions: false,
       withRecommendations: false,
     });
-    updateSiteFilter('');
+    const next = new URLSearchParams(searchParams);
+    next.delete('egreso');
+    next.delete('site');
+    setSearchParams(next, { replace: true });
     setAreaFilter('');
     setPositionFilter('');
     setDateFrom('');
@@ -1005,7 +1010,7 @@ export function TenantEmoPage() {
             type="button"
             className="button button--primary button--small"
             onClick={() => {
-              setExamForm({ ...emptyExam });
+              setExamForm({ ...emptyExam, exam_type: exitId ? 'egreso' : emptyExam.exam_type });
               setSelectedPerson(null);
               setPersonQuery('');
               setPersonSearch('');
@@ -1335,7 +1340,11 @@ export function TenantEmoPage() {
 
       {activeTab === 'exams' && (
         <>
-      <div className="form-section emo-filters">
+      {exitId && <Alert tone="info" title="Seguimiento de egreso">
+          Solo se muestran los exámenes de egreso del trabajador seleccionado.
+          <button type="button" className="link-button" onClick={clearFilters}>Ver todos</button>
+        </Alert>}
+        <div className="form-section emo-filters">
         <div className="form-grid emo-filters__grid">
           <label className="field">
             <span>Buscar trabajador</span>
@@ -1350,7 +1359,7 @@ export function TenantEmoPage() {
             <span>Tipo de examen</span>
             <select
               className="input"
-              value={filters.examType}
+              disabled={Boolean(exitId)} value={exitId ? 'egreso' : filters.examType}
               onChange={(e) =>
                 setFilters((prev) => ({ ...prev, examType: e.target.value }))
               }
