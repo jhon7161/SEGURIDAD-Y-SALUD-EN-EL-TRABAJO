@@ -2432,7 +2432,7 @@ export async function closeEcosystemCycle(
           const previous = existingNext.design.plan;
           const merged = mergeCarryover(Array.isArray(previous) ? previous : [], carryoverPlan);
           await client.query(
-            `UPDATE sst.cycles SET design=jsonb_set(design,'{plan}',$3::jsonb,true), updated_by=$4
+            `UPDATE sst.cycles SET design=jsonb_set(design,'{plan}',$3::jsonb,true), updated_by=$4, updated_at=now()
               WHERE tenant_id=$1 AND year=$2`,
             [actor.tenantId,nextYear,JSON.stringify(merged),actor.userId],
           );
