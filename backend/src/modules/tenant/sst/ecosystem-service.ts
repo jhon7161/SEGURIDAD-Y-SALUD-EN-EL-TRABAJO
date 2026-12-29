@@ -11,7 +11,7 @@ import {
   SST_ECOSYSTEM_STANDARD_BY_CODE,
 } from './ecosystem-catalog.generated.js';
 import { executionReviewSchema, reevaluationSchema, type EcosystemDesignInput, type EcosystemReevaluation } from './ecosystem-schemas.js';
-import type { CoverageRule } from './ecosystem-coverage.js';
+import type { CoverageRule, CoverageMatrix } from './ecosystem-coverage.js';
 import { inferActivitySource } from './activity-source.js';
 import { syncCycleActivities } from './activity-service.js';
 import { syncPlanToOrigins } from './plan-sync.js';
@@ -1392,9 +1392,10 @@ async function buildSnapshot(
   client: PoolClient,
   tenantId: string,
   year: number,
+  loadedCycle?: CycleRow | null,
 ): Promise<EcosystemSnapshot> {
   const [cycle, { profile, assessment }] = await Promise.all([
-    loadCycle(client, tenantId, year),
+    loadedCycle === undefined ? loadCycle(client, tenantId, year) : loadedCycle,
     loadProfileAndAssessment(client, tenantId, year),
   ]);
   const design = normalizeDesign(cycle?.design, cycle, profile);
@@ -1831,7 +1832,7 @@ async function buildSnapshot(
       evidenceExpired: item.evidenceExpired,
       openActions: item.openActions,
     })),
-    closure: cycle?.closure ?? {},
+    closure: publicClosure(cycle),
   };
 
   return {
@@ -1885,7 +1886,7 @@ function serializeOverview(snapshot: EcosystemSnapshot) {
       published_at: cycle?.published_at ?? null,
       closed_at: cycle?.closed_at ?? null,
       design,
-      closure: cycle?.closure ?? {},
+      closure: publicClosure(cycle),
     },
     profile: profile ?? null,
     assessment: assessment
@@ -1963,6 +1964,134 @@ export async function listEcosystemStandards(
   }
 }
 
+async function calculateCoverage(
+  client: PoolClient,
+  tenantId: string,
+  snapshot: EcosystemSnapshot,
+) {
+  const year = snapshot.year;
+  const standardSet =
+    snapshot.cycle?.standard_set ??
+    snapshot.profile?.standard_set ??
+    snapshot.design.context.standard_set;
+  const catalogResult = await client.query<{
+    code: string;
+    title: string;
+    description: string;
+    cycle: string;
+    weight: number;
+    sort_order: number;
+    module_hint: string | null;
+    action_path: string | null;
+    action_label: string | null;
+    module_path: string | null;
+    has_workspace: boolean;
+    default_applicable: boolean;
+    item_applicable: boolean | null;
+    item_status: string | null;
+  }>(
+    `SELECT sc.code, sc.title, sc.description, sc.cycle::text,
+            sc.weight::float8, sc.sort_order,
+            sc.module_hint, sc.action_path, sc.action_label,
+            d.module_path,
+            (d.standard_code IS NOT NULL) AS has_workspace,
+            CASE $3::text
+              WHEN 'small_7' THEN sc.std_set_small
+              WHEN 'medium_21' THEN sc.std_set_medium
+              ELSE sc.std_set_large
+            END AS default_applicable,
+            i.is_applicable AS item_applicable,
+            i.status::text AS item_status
+       FROM sst.standards_catalog sc
+       LEFT JOIN sst.standard_workspace_definitions d
+         ON d.standard_code = sc.code AND d.is_active
+       LEFT JOIN sst.self_assessment_items i
+         ON i.standard_id = sc.id AND i.tenant_id = $1
+        AND i.assessment_id = $2::uuid
+      WHERE sc.deleted_at IS NULL
+      ORDER BY sc.sort_order`,
+    [tenantId, snapshot.assessment?.id ?? null, standardSet],
+  );
+  const ruleRows = await client.query<{
+    standard_code: string;
+    require_self_assessment: boolean;
+    require_verification: boolean;
+    require_plan_activity: boolean;
+    require_training_activity: boolean;
+    require_indicator: boolean;
+  }>(
+    `SELECT DISTINCT ON (standard_code)
+            standard_code, require_self_assessment, require_verification,
+            require_plan_activity, require_training_activity,
+            require_indicator
+       FROM (
+         SELECT standard_code, require_self_assessment,
+                require_verification, require_plan_activity,
+                require_training_activity, require_indicator,
+                0 AS priority, updated_at
+           FROM sst.standard_coverage_rules
+          WHERE tenant_id = $1 AND is_active
+         UNION ALL
+         SELECT standard_code, require_self_assessment,
+                require_verification, require_plan_activity,
+                require_training_activity, require_indicator,
+                1 AS priority, updated_at
+           FROM sst.standard_coverage_rules
+          WHERE tenant_id IS NULL AND is_active
+       ) effective
+      ORDER BY standard_code, priority, updated_at DESC`,
+    [tenantId],
+  );
+  const rules: Record<string, CoverageRule> = {};
+  for (const rule of ruleRows.rows) {
+    rules[rule.standard_code] = {
+      selfAssessment: rule.require_self_assessment,
+      verification: rule.require_verification,
+      planActivity: rule.require_plan_activity,
+      trainingActivity: rule.require_training_activity,
+      indicator: rule.require_indicator,
+    };
+  }
+  const matrix = buildCoverageMatrix({
+    year,
+    catalog: catalogResult.rows.map((row) => ({
+      code: row.code,
+      title: row.title,
+      description: row.description,
+      cycle: row.cycle,
+      weight: num(row.weight),
+      sort_order: num(row.sort_order),
+      module_hint: row.module_hint,
+      action_path: row.action_path,
+      action_label: row.action_label,
+      module_path: row.module_path,
+      has_workspace: Boolean(row.has_workspace),
+      applicable: Boolean(
+        row.item_applicable ?? row.default_applicable,
+      ),
+    })),
+    items: snapshot.items,
+    design: snapshot.design,
+    rules,
+  });
+  return {
+    year,
+    cycle: {
+      id: snapshot.cycle?.id ?? null,
+      status: snapshot.cycle?.status ?? 'draft',
+      standard_set: standardSet,
+    },
+    summary: matrix.summary,
+    rows: matrix.rows,
+  };
+}
+
+function publicClosure(cycle: CycleRow | null) {
+  const closure = { ...cycle?.closure };
+  delete closure.coverageMatrix;
+  return closure;
+}
+
 export async function getEcosystemCoverage(
   pool: Pool,
   actor: EcosystemActor,
@@ -1976,120 +2105,22 @@ export async function getEcosystemCoverage(
         actor.userId,
         actor.requestId,
       );
-      const snapshot = await buildSnapshot(client, actor.tenantId, year);
-      const standardSet =
-        snapshot.cycle?.standard_set ??
-        snapshot.profile?.standard_set ??
-        snapshot.design.context.standard_set;
-      const catalogResult = await client.query<{
-        code: string;
-        title: string;
-        description: string;
-        cycle: string;
-        weight: number;
-        sort_order: number;
-        module_hint: string | null;
-        action_path: string | null;
-        action_label: string | null;
-        module_path: string | null;
-        has_workspace: boolean;
-        default_applicable: boolean;
-        item_applicable: boolean | null;
-        item_status: string | null;
-      }>(
-        `SELECT sc.code, sc.title, sc.description, sc.cycle::text,
-                sc.weight::float8, sc.sort_order,
-                sc.module_hint, sc.action_path, sc.action_label,
-                d.module_path,
-                (d.standard_code IS NOT NULL) AS has_workspace,
-                CASE $3::text
-                  WHEN 'small_7' THEN sc.std_set_small
-                  WHEN 'medium_21' THEN sc.std_set_medium
-                  ELSE sc.std_set_large
-                END AS default_applicable,
-                i.is_applicable AS item_applicable,
-                i.status::text AS item_status
-           FROM sst.standards_catalog sc
-           LEFT JOIN sst.standard_workspace_definitions d
-             ON d.standard_code = sc.code AND d.is_active
-           LEFT JOIN sst.self_assessment_items i
-             ON i.standard_id = sc.id AND i.tenant_id = $1
-            AND i.assessment_id = $2::uuid
-          WHERE sc.deleted_at IS NULL
-          ORDER BY sc.sort_order`,
-        [actor.tenantId, snapshot.assessment?.id ?? null, standardSet],
-      );
-      const ruleRows = await client.query<{
-        standard_code: string;
-        require_self_assessment: boolean;
-        require_verification: boolean;
-        require_plan_activity: boolean;
-        require_training_activity: boolean;
-        require_indicator: boolean;
-      }>(
-        `SELECT DISTINCT ON (standard_code)
-                standard_code, require_self_assessment, require_verification,
-                require_plan_activity, require_training_activity,
-                require_indicator
-           FROM (
-             SELECT standard_code, require_self_assessment,
-                    require_verification, require_plan_activity,
-                    require_training_activity, require_indicator,
-                    0 AS priority, updated_at
-               FROM sst.standard_coverage_rules
-              WHERE tenant_id = $1 AND is_active
-             UNION ALL
-             SELECT standard_code, require_self_assessment,
-                    require_verification, require_plan_activity,
-                    require_training_activity, require_indicator,
-                    1 AS priority, updated_at
-               FROM sst.standard_coverage_rules
-              WHERE tenant_id IS NULL AND is_active
-           ) effective
-          ORDER BY standard_code, priority, updated_at DESC`,
-        [actor.tenantId],
-      );
-      const rules: Record<string, CoverageRule> = {};
-      for (const rule of ruleRows.rows) {
-        rules[rule.standard_code] = {
-          selfAssessment: rule.require_self_assessment,
-          verification: rule.require_verification,
-          planActivity: rule.require_plan_activity,
-          trainingActivity: rule.require_training_activity,
-          indicator: rule.require_indicator,
+      const cycle = await loadCycle(client, actor.tenantId, year);
+      if (cycle?.status === 'closed' && cycle.closure.coverageMatrix) {
+        const matrix = cycle.closure.coverageMatrix as CoverageMatrix;
+        return {
+          year,
+          cycle: { id: cycle.id, status: cycle.status, standard_set: cycle.standard_set },
+          coverageSource: 'snapshot' as const,
+          summary: matrix.summary,
+          rows: matrix.rows,
         };
       }
-      const matrix = buildCoverageMatrix({
-        year,
-        catalog: catalogResult.rows.map((row) => ({
-          code: row.code,
-          title: row.title,
-          description: row.description,
-          cycle: row.cycle,
-          weight: num(row.weight),
-          sort_order: num(row.sort_order),
-          module_hint: row.module_hint,
-          action_path: row.action_path,
-          action_label: row.action_label,
-          module_path: row.module_path,
-          has_workspace: Boolean(row.has_workspace),
-          applicable: Boolean(
-            row.item_applicable ?? row.default_applicable,
-          ),
-        })),
-        items: snapshot.items,
-        design: snapshot.design,
-        rules,
-      });
+      const snapshot = await buildSnapshot(client, actor.tenantId, year, cycle);
+      const result = await calculateCoverage(client, actor.tenantId, snapshot);
       return {
-        year,
-        cycle: {
-          id: snapshot.cycle?.id ?? null,
-          status: snapshot.cycle?.status ?? 'draft',
-          standard_set: standardSet,
-        },
-        summary: matrix.summary,
-        rows: matrix.rows,
+        ...result,
+        coverageSource: snapshot.cycle?.status === 'closed' ? 'reconstructed' : 'live',
       };
     });
   } catch (error) {
@@ -2227,7 +2258,12 @@ async function lockCycle(client: PoolClient, tenant: string, year: number) {
 
 export function mergeCarryover(current: EcosystemPlanItem[], incoming: EcosystemPlanItem[]) {
   const ids = new Set(current.map(row => row.id));
-  const plan = [...current, ...incoming.filter(row => !ids.has(row.id))];
+  const plan = [...current];
+  for (const row of incoming) {
+    if (ids.has(row.id)) continue;
+    ids.add(row.id);
+    plan.push(row);
+  }
   if (plan.length > 150) throw new AppError('conflict',
     'El plan siguiente superaría 150 actividades. Consolida las actividades antes de cerrar.',409);
   return plan;
@@ -2442,17 +2478,23 @@ export async function closeEcosystemCycle(
       }
       if (year >= 2100) throw new AppError('conflict','No se admite una vigencia posterior a 2100.',409);
       await lockCycle(client, actor.tenantId, year + 1);
-      const closure = {
-        version: 1,
-        // Do not copy clinical details or automated metrics to the public cycle summary.
-        standards: snapshot.items.map(item => ({
+      // Freeze only the same non-clinical data exposed by the closed cycle.
+      const standards = snapshot.items.map(item => ({
           ...item,
           autoEvidence: null,
           ...(CLINICAL_STANDARD_CODES.has(item.code) ? {
             evidenceTotal: 0, evidenceExpired: 0, evidenceExpiring: 0,
             evidenceValid: 0, hasValidEvidence: false, hasAutoEvidence: false,
           } : {}),
-        })),
+        }));
+      const { summary, rows } = await calculateCoverage(client, actor.tenantId, {
+        ...snapshot,
+        items: standards,
+      });
+      const closure = {
+        version: 1,
+        standards,
+        coverageMatrix: { summary, rows },
         closedAt: new Date().toISOString(),
         summary: snapshot.summary,
         phases: snapshot.phases,
@@ -2519,7 +2561,7 @@ export async function closeEcosystemCycle(
         } else {
           const nextDesign: EcosystemDesignShape = {
             ...design,
-            plan: carryoverPlan,
+            plan: mergeCarryover([], carryoverPlan),
             training: [],
           };
           await client.query(
@@ -2578,7 +2620,7 @@ export async function closeEcosystemCycle(
       );
       return {
         closedYear: year,
-        closure,
+        closure: publicClosure(closedSnapshot.cycle),
         closedCycle: serializeOverview(closedSnapshot),
         nextYear: nextYear,
         nextCycle: serializeOverview(nextSnapshot),

@@ -312,6 +312,9 @@ export function SstCoverageMatrix({
   const [ruleCode, setRuleCode] = useState<string | null>(null);
   const context = useAppSelector((state) => state.auth.context);
   const canManage =
+    Boolean(data) &&
+    data?.cycle.status !== 'closed' &&
+    data?.cycle.status !== 'closing' &&
     (context?.permissions.includes('sst.manage') ?? false) &&
     !context?.read_only;
   const rulesQuery = useGetSstEcosystemCoverageRulesQuery(undefined, {
@@ -435,6 +438,14 @@ export function SstCoverageMatrix({
           <h2 id="sst-coverage-title">
             Matriz de cobertura de los 60 estándares
           </h2>
+          {data.cycle.status === 'closed' && (
+            <p role="status">
+              <strong>Vigencia {year} cerrada · Solo lectura. </strong>
+              {data.coverageSource === 'snapshot'
+                ? 'La matriz conserva los criterios y resultados registrados al cierre.'
+                : 'Este cierre no guardó la matriz. Se reconstruyó con los criterios actuales y puede diferir del resultado original.'}
+            </p>
+          )}
           <p>
             Cruza cada estándar con los criterios configurados para su
             cobertura (autoevaluación, verificación con evidencia, plan anual,

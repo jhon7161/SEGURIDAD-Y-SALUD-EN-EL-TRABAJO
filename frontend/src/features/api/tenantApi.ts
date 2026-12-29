@@ -5650,6 +5650,7 @@ export interface SstCoverageRulesResponse {
 }
 
 export interface SstEcosystemCoverageResponse {
+  coverageSource?: 'snapshot' | 'reconstructed' | 'live';
   year: number;
   cycle: { id: string | null; status: string; standard_set: string };
   summary: {

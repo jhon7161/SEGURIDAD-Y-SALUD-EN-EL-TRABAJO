@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getEcosystemCoverage, mergeCarryover } from '../src/modules/tenant/sst/ecosystem-service.js';
 import { buildCoverageMatrix } from '../src/modules/tenant/sst/ecosystem-coverage.js';
 
 const baseCatalog = {
@@ -32,6 +33,34 @@ const baseItem = {
 };
 
 describe('matriz de cobertura de los 60 estándares', () => {
+  it('lee un cierre guardado sin consultar criterios ni evidencias actuales', async () => {
+    const matrix = buildCoverageMatrix({
+      year: 2027,
+      catalog: [{ ...baseCatalog, code: '1.1.1', title: 'Responsable', cycle: 'planear' }],
+      items: [{ ...baseItem, code: '1.1.1' }],
+      design: { plan: [], training: [] },
+      rules: { '1.1.1': { planActivity: false, trainingActivity: false } },
+    });
+    const client = {
+      release() {},
+      async query(sql: string) {
+        if (sql.includes('FROM sst.cycles')) {
+          return { rows: [{ id: 'demo', year: 2027, status: 'closed',
+            standard_set: 'large_60', closure: { coverageMatrix: matrix } }] };
+        }
+        if (sql.includes('FROM sst.')) throw new Error('Consulta histórica inesperada');
+        return { rows: [] };
+      },
+    };
+    const pool = { connect: async () => client } as unknown as Parameters<typeof getEcosystemCoverage>[0];
+    const result = await getEcosystemCoverage(pool, {
+      tenantId: 'demo', userId: 'test', requestId: 'test',
+    }, 2027);
+    expect(result.coverageSource).toBe('snapshot');
+    expect(result.rows).toEqual(matrix.rows);
+    expect(result.summary.coveragePct).toBe(100);
+  });
+
   it('una regla vacía no concede cobertura automática', () => {
     const matrix = buildCoverageMatrix({
       year: 2027,
@@ -339,5 +368,25 @@ describe('matriz de cobertura de los 60 estándares', () => {
       notApplicable: 1,
       coveragePct: 0,
     });
+  });
+});
+
+describe('traslado de brechas entre vigencias', () => {
+  const pending = {
+    id: 'carry-2027-1.1.1', activity: 'Revisar asignación', standards: ['1.1.1'],
+    responsible: 'SST', resource: '', months: [1], status: 'planned' as const, progress: 0,
+  };
+
+  it('evita duplicados dentro del lote y conserva la edición de la vigencia siguiente', () => {
+    const edited = { ...pending, months: [4], responsible: 'Coordinación' };
+    const incoming = [pending, pending];
+    expect(mergeCarryover([], incoming)).toEqual([pending]);
+    expect(mergeCarryover([edited], incoming)).toEqual([edited]);
+  });
+
+  it('rechaza el exceso de capacidad sin modificar el plan existente', () => {
+    const current = Array.from({ length: 150 }, (_, i) => ({ ...pending, id: String(i) }));
+    expect(() => mergeCarryover(current, [pending])).toThrow(/150 actividades/);
+    expect(current).toHaveLength(150);
   });
 });
