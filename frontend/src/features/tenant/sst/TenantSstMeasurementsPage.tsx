@@ -18,6 +18,7 @@ import {
 } from './indicatorPeriods';
 import { useSstIndicatorData } from './useSstIndicatorData';
 import { SstIndicatorComparisonView } from './SstIndicatorComparisonView';
+import { SstIndicatorPopulationPanel } from './SstIndicatorPopulationPanel';
 import { useSstIndicatorFamilies } from './useSstIndicatorFamilies';
 import { DOMAIN_STATUS_META } from './sstDomains';
 import './measurements.css';
@@ -431,7 +432,10 @@ export function TenantSstMeasurementsPage() {
       )}
 
       <header className="measure-tools">
-        <h2>Indicadores SG-SST</h2>
+        <div>
+          <span className="module-chip">SST · Indicadores 3.3</span>
+          <h2>Indicadores 3.3: accidentalidad y ausentismo</h2>
+        </div>
         <label className="field">
           <span>Vigencia</span>
           <select
@@ -856,6 +860,9 @@ export function TenantSstMeasurementsPage() {
           )}
         </>
       )}
+      <div style={{ marginTop: 16 }}>
+        <SstIndicatorPopulationPanel year={year} />
+      </div>
     </section>
   );
 }

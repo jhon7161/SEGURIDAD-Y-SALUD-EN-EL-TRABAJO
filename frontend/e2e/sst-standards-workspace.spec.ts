@@ -12,8 +12,10 @@ test('el mapa PHVA usa la botonera fija, incrusta el estándar y conserva filtro
     page.getByRole('heading', { name: 'Los 60 estándares por ciclo PHVA' }),
   ).toBeVisible({ timeout: 30_000 });
   await expect(
-    page.locator('.module-tab--active').filter({ hasText: 'Mapa PHVA' }),
-  ).toBeVisible();
+    page
+      .locator('.suite-links')
+      .getByRole('link', { name: 'Estándares mínimos' }),
+  ).toHaveAttribute('aria-current', 'page');
   await expect(
     page.locator('.module-tabs').getByRole('button', { name: /Consolidado/ }),
   ).toHaveCount(0);
@@ -76,8 +78,10 @@ test('el mapa PHVA usa la botonera fija, incrusta el estándar y conserva filtro
       .first(),
   ).toBeVisible({ timeout: 30_000 });
   await expect(
-    page.locator('.module-tab--active').filter({ hasText: 'Mapa PHVA' }),
-  ).toBeVisible();
+    page
+      .locator('.suite-links')
+      .getByRole('link', { name: 'Estándares mínimos' }),
+  ).toHaveAttribute('aria-current', 'page');
   await expect(nav).toBeVisible();
   await expect(nav.locator('.sst-nav__back')).toBeVisible();
   await expect(nav.locator('.sst-nav__standard.is-active')).toContainText(
@@ -465,9 +469,12 @@ test('la matriz usa columnas esenciales, ejemplos discretos y barra de guardado 
   await panel.getByRole('button', { name: 'Ver esenciales (8)' }).click();
   await expect(head.getByText('Resultado', { exact: true })).toHaveCount(0);
 
-  // La barra de guardado queda fija bajo la botonera y las pestañas.
-  await page.locator('.standard-matrix-toolbar').scrollIntoViewIfNeeded();
-  await page.evaluate(() => window.scrollBy(0, 360));
+  // La barra de guardado queda fija bajo la botonera y las pestañas al
+  // desplazar el contenedor real de la aplicación.
+  await page.evaluate(() => {
+    const scroller = document.getElementById('workspace-content');
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  });
   await page.waitForTimeout(300);
   const geometry = await page.evaluate(() => {
     const rect = (selector: string) => {

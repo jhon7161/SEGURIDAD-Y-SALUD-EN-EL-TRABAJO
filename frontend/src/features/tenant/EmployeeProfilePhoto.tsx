@@ -106,7 +106,8 @@ export function EmployeeProfilePhoto({
     <div className="profile-photo-block">
       <div
         className="profile-photo-frame"
-        aria-label={photoPath ? 'Foto del colaborador' : 'Sin foto de perfil'}
+        role={signedUrl ? undefined : 'img'}
+        aria-label={signedUrl ? undefined : 'Sin foto de perfil'}
       >
         {signedUrl ? (
           <img
@@ -137,6 +138,7 @@ export function EmployeeProfilePhoto({
             ref={inputRef}
             type="file"
             accept="image/png,image/jpeg,image/webp"
+            aria-label="Seleccionar foto de perfil"
             className="sr-only"
             tabIndex={-1}
             onChange={(event) => void handleFile(event)}

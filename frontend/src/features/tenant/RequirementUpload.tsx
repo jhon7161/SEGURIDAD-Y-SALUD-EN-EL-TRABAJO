@@ -116,6 +116,7 @@ export function RequirementUpload({
         ref={inputRef}
         type="file"
         accept="application/pdf,image/png,image/jpeg,image/webp"
+        aria-label={`Cargar documento: ${requirement.name}`}
         className="sr-only"
         disabled={disabled || uploading}
         onChange={(event) => {

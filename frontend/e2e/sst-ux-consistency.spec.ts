@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
 
 test.describe('Consistencia de experiencia SST', () => {
@@ -58,5 +59,73 @@ test.describe('Consistencia de experiencia SST', () => {
       ),
     ).toBe(0);
     expect(geometry.toolbarHeight).toBeLessThanOrEqual(70);
+  });
+
+  test('las vistas nuevas son accesibles y no desbordan en móvil', async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    const views = [
+      {
+        name: 'cobertura',
+        url: '/app/sst?seccion=mapa&year=2027&vista=cobertura',
+        ready: () => page.locator('.sst-coverage-matrix'),
+      },
+      {
+        name: 'motor normativo',
+        url: '/app/sst?seccion=estandares&estandar=2.7.1&tab=registro&year=2027',
+        ready: () => page.locator('.legal-catalog__applicability').first(),
+      },
+      {
+        name: 'salud ocupacional individual',
+        url: '/app/colaboradores?colaborador=b738015c-cf71-4371-8077-f86af26b0530',
+        ready: () => page.locator('.worker-health__summary'),
+        prepare: async () => {
+          await page.locator('.worker-health__summary').click();
+          await expect(page.locator('.worker-health__body')).toBeVisible({
+            timeout: 30_000,
+          });
+        },
+      },
+      {
+        name: 'plan anual',
+        url: '/app/sst?seccion=diseno&paso=plan&year=2027',
+        ready: () =>
+          page.getByRole('heading', { name: /Plan de trabajo anual 2027/ }),
+        prepare: async () => {
+          await page
+            .locator('.eco-edit-item')
+            .first()
+            .locator('.plan-activity-extras summary')
+            .first()
+            .click();
+        },
+      },
+    ];
+
+    for (const view of views) {
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.goto(view.url, { waitUntil: 'networkidle' });
+      await expect(view.ready()).toBeVisible({ timeout: 30_000 });
+      if (view.prepare) await view.prepare();
+      const accessibility = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa'])
+        .analyze();
+      expect(
+        accessibility.violations
+          .filter(
+            (item) => item.impact === 'serious' || item.impact === 'critical',
+          )
+          .map((item) => `${view.name}: ${item.id}`),
+      ).toEqual([]);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(200);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        ),
+        `${view.name} no debe desbordar en móvil`,
+      ).toBeLessThanOrEqual(1);
+    }
   });
 });

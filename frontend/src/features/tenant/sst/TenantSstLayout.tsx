@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
+import { SstEpidemiologicalNav } from './SstEpidemiologicalNav';
 import {
   SstPinnedStandardsList,
   SstPinnedStandardsProvider,
@@ -39,6 +40,7 @@ export function TenantSstLayout() {
       >
         {canReadSst && !hidePinnedStandards && <SstPinnedStandardsList />}
         <div className="sst-workspace__content">
+          <SstEpidemiologicalNav />
           <Outlet />
         </div>
       </div>
