@@ -1,3 +1,4 @@
+import { useExitFollowUpQuery } from './exitFollowUpApi';
 import { useAppSelector } from '../../app/hooks';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -13,14 +14,6 @@ import {
 
 const api = tenantApi.injectEndpoints({
   endpoints: (b) => ({
-    exitFollowUp: b.query<
-      { items: { id: string; name: string; date: string; units: number; clearance_pending: boolean; exam: string | null }[] },
-      { tenant: string; user: string }
-    >({
-      query: () => '/v1/tenant/sst/exit-follow-up',
-      providesTags: ['Employees', 'EppReturns', 'EppDeliveries', 'EmoExams'],
-      keepUnusedDataFor: 0,
-    }),
     mySstDeadlines: b.query<
       {
         items: {
@@ -65,7 +58,7 @@ export function NotificationsPanel() {
   const enabled =
     !!ctx?.tenant_id && !!ctx.user_id && ctx.permissions.includes('sst.read');
   const canFollow = enabled && ctx.permissions.includes('sst.manage') && ctx.permissions.includes('employee.read');
-  const exits = api.useExitFollowUpQuery(
+  const exits = useExitFollowUpQuery(
     { tenant: ctx?.tenant_id ?? '', user: ctx?.user_id ?? '' },
     { skip: !open || !canFollow, refetchOnMountOrArgChange: true },
   );

@@ -1,3 +1,4 @@
+import { useExitFollowUpQuery } from './exitFollowUpApi';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -139,6 +140,15 @@ export function TenantEmoPage() {
   const canManageClinical = canManage && canReadMedical;
   const [searchParams, setSearchParams] = useSearchParams();
   const exitId = searchParams.get('egreso') || undefined;
+  const followUp = useExitFollowUpQuery(
+    { tenant: context?.tenant_id ?? '', user: context?.user_id ?? '' },
+    {
+      skip: !exitId || !canManageClinical || !context?.permissions.includes('employee.read'),
+      refetchOnMountOrArgChange: true,
+    },
+  );
+  const exitWorker = followUp.currentData?.items.find(item => item.id === exitId);
+  const canCreateExit = !followUp.isFetching && !followUp.isError && exitWorker?.exam === 'missing';
   const [searchInput, setSearchInput] = useState('');
   const [filters, setFilters] = useState({
     search: '',
@@ -233,6 +243,7 @@ export function TenantEmoPage() {
     },
     { skip: !canViewClinical },
   );
+  const [savingExam, setSavingExam] = useState(false);
   const [createExam, { isLoading: creatingExam }] = useCreateEmoExamMutation();
   const [notifyUpcoming, notifyUpcomingState] =
     useNotifyUpcomingEmoExamsMutation();
@@ -646,7 +657,13 @@ export function TenantEmoPage() {
 
   async function handleCreateExam(event: React.FormEvent) {
     event.preventDefault();
+    if (savingExam) return;
     setError(null);
+    if (exitId && (!canCreateExit || examForm.employee_id !== exitId ||
+        examForm.candidate_id || examForm.exam_type !== 'egreso')) {
+      setError('El seguimiento cambió. Cierra el formulario y revisa los exámenes del trabajador.');
+      return;
+    }
     if (!examForm.employee_id && !examForm.candidate_id) {
       setError(
         'Selecciona un colaborador o un candidato en proceso de selección.',
@@ -657,7 +674,16 @@ export function TenantEmoPage() {
       employee_id: examForm.employee_id || null,
       candidate_id: examForm.candidate_id || null,
     };
+    setSavingExam(true);
     try {
+      if (exitId) {
+        const latest = await followUp.refetch().unwrap();
+        if (!latest.items.some(item => item.id === exitId && item.exam === 'missing')) {
+          setError('El examen ya se registró o el retiro dejó de estar pendiente. Revisa el listado.');
+          setExamOpen(false);
+          return;
+        }
+      }
       let path: string | null = null;
       if (examFile) path = await uploadPdf(person, examFile);
       let recommendationsPath: string | null = null;
@@ -689,6 +715,8 @@ export function TenantEmoPage() {
       changeTab('exams');
     } catch (err) {
       setError(queryErrorMessage(err, 'No se pudo crear el examen.'));
+    } finally {
+      setSavingExam(false);
     }
   }
 
@@ -1005,12 +1033,12 @@ export function TenantEmoPage() {
               : 'Avisar próximos exámenes'}
           </button>
         )}
-        {canManageClinical && (
+        {canManageClinical && (!exitId || canCreateExit) && (
           <button
             type="button"
             className="button button--primary button--small"
             onClick={() => {
-              setExamForm({ ...emptyExam, exam_type: exitId ? 'egreso' : emptyExam.exam_type });
+              setExamForm({ ...emptyExam, employee_id: exitId ?? '', exam_type: exitId ? 'egreso' : emptyExam.exam_type });
               setSelectedPerson(null);
               setPersonQuery('');
               setPersonSearch('');
@@ -1019,7 +1047,7 @@ export function TenantEmoPage() {
               setExamOpen(true);
             }}
           >
-            Nuevo EMO
+            {exitId ? 'Registrar examen de egreso' : 'Nuevo EMO'}
           </button>
         )}
       </nav>
@@ -1341,7 +1369,12 @@ export function TenantEmoPage() {
       {activeTab === 'exams' && (
         <>
       {exitId && <Alert tone="info" title="Seguimiento de egreso">
-          Solo se muestran los exámenes de egreso del trabajador seleccionado.
+          {exitWorker && <strong>{exitWorker.name} · Retiro {formatDateOnly(exitWorker.date)}. </strong>}
+          {followUp.isError ? (
+            <>No se pudo validar el pendiente. <button type="button" onClick={() => followUp.refetch()}>Reintentar</button></>
+          ) : followUp.isFetching ? 'Validando el seguimiento…' :
+            exitWorker?.exam === 'missing' ? 'Verifica los antecedentes antes de registrar el examen.' :
+            'Consulta los exámenes de egreso del trabajador seleccionado.'}
           <button type="button" className="link-button" onClick={clearFilters}>Ver todos</button>
         </Alert>}
         <div className="form-section emo-filters">
@@ -1997,7 +2030,13 @@ export function TenantEmoPage() {
           <div className="form-grid form-grid--two">
             <div className="field field--span-2 emo-person-picker">
               <span>Colaborador o candidato *</span>
-              {selectedPerson ? (
+              {exitId ? (
+                <div className="emo-person-selected">
+                  {exitWorker && examForm.employee_id === exitId && (canCreateExit || savingExam)
+                    ? <strong>{exitWorker.name} · Retiro {formatDateOnly(exitWorker.date)}</strong>
+                    : <span role="alert">Verifica el seguimiento antes de guardar.</span>}
+                </div>
+              ) : selectedPerson ? (
                 <div className="emo-person-selected">
                   <div>
                     <strong>{selectedPerson.name}</strong>
@@ -2096,7 +2135,7 @@ export function TenantEmoPage() {
               )}
             </div>
             <label className="field"><span>Tipo de evaluación</span>
-              <select className="input" value={examForm.exam_type} onChange={(e) => setExamForm({ ...examForm, exam_type: e.target.value })}>
+              <select className="input" disabled={Boolean(exitId)} value={examForm.exam_type} onChange={(e) => setExamForm({ ...examForm, exam_type: e.target.value })}>
                 {Object.entries(EXAM_TYPES).map(([value, label]) => (
                   <option key={value} value={value}>{label}</option>
                 ))}
@@ -2141,8 +2180,8 @@ export function TenantEmoPage() {
           </div>
           <div className="form-actions">
             <button type="button" className="button button--ghost" onClick={() => { setExamOpen(false); setExamFile(null); setRecommendationFile(null); setSelectedPerson(null); setPersonQuery(''); setPersonSearch(''); }}>Cancelar</button>
-            <button type="submit" className="button button--primary" disabled={creatingExam}>
-              {creatingExam ? 'Guardando…' : 'Crear examen'}
+            <button type="submit" className="button button--primary" disabled={savingExam || creatingExam || (!!exitId && !canCreateExit)}>
+              {savingExam || creatingExam ? 'Guardando…' : 'Crear examen'}
             </button>
           </div>
         </form>
