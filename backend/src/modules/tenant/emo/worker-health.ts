@@ -10,6 +10,12 @@ export const workerHealthParamsSchema = z.object({
 });
 export const workerHealthQuerySchema = z.object({
   year: z.coerce.number().int().min(2020).max(2100).optional(),
+  view: z
+    .enum(['summary', 'year', 'history', 'current', 'upcoming'])
+    .optional()
+    .default('summary'),
+  page: z.coerce.number().int().min(1).max(10_000).optional().default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).optional().default(20),
 });
 
 export interface WorkerExam {
@@ -322,8 +328,7 @@ async function loadWorkerHealth(
           WHERE x.tenant_id = $1 AND x.employee_id = $2::uuid
             AND x.deleted_at IS NULL
           ORDER BY coalesce(x.performed_date, x.scheduled_date, x.created_at::date) DESC,
-                   x.created_at DESC
-          LIMIT 60`,
+                   x.created_at DESC`,
         [tenantId, employeeId],
       ),
       client.query<WorkerRecommendation>(
@@ -342,8 +347,7 @@ async function loadWorkerHealth(
            FROM sst.occupational_recommendations r
           WHERE r.tenant_id = $1 AND r.employee_id = $2::uuid
             AND r.deleted_at IS NULL
-          ORDER BY r.created_at DESC
-          LIMIT 80`,
+          ORDER BY r.created_at DESC`,
         [tenantId, employeeId],
       ),
       client.query<{
@@ -370,8 +374,7 @@ async function loadWorkerHealth(
             AND r.metadata ? 'sve_program'
             AND coalesce(nullif(r.metadata->>'employee_id', ''),
                         r.responsible_employee_id::text) = $2::text
-          ORDER BY r.created_at DESC
-          LIMIT 60`,
+          ORDER BY r.created_at DESC`,
         [tenantId, employeeId],
       ),
       client.query<WorkerExposure>(
@@ -409,12 +412,60 @@ async function loadWorkerHealth(
   };
 }
 
+export interface WorkerHealthQueryOptions {
+  year?: number;
+  view?: 'summary' | 'year' | 'history' | 'current' | 'upcoming';
+  page?: number;
+  pageSize?: number;
+}
+
+function yearOfDate(value: string | null | undefined): number | null {
+  const year = Number(String(value ?? '').slice(0, 4));
+  return Number.isInteger(year) && year >= 1900 && year <= 2100
+    ? year
+    : null;
+}
+
+function examYear(exam: WorkerExam): number | null {
+  return (
+    yearOfDate(exam.performed_date) ??
+    yearOfDate(exam.scheduled_date) ??
+    yearOfDate(exam.created_at)
+  );
+}
+
+function sveYear(record: WorkerSveRecord): number | null {
+  return (
+    record.sve_year ??
+    yearOfDate(record.start_date) ??
+    yearOfDate(record.created_at)
+  );
+}
+
+function paginate<T>(items: T[], page: number, pageSize: number) {
+  const start = (page - 1) * pageSize;
+  return {
+    items: items.slice(start, start + pageSize),
+    total: items.length,
+    page,
+    page_size: pageSize,
+    has_more: start + pageSize < items.length,
+  };
+}
+
 export async function getWorkerOccupationalHealth(
   pool: Pool,
   actor: MedicalAccessActor,
   employeeId: string,
-  year?: number,
+  optionsOrYear?: number | WorkerHealthQueryOptions,
 ) {
+  const options: WorkerHealthQueryOptions =
+    typeof optionsOrYear === 'number'
+      ? { year: optionsOrYear }
+      : (optionsOrYear ?? {});
+  const view = options.view ?? 'summary';
+  const page = Math.max(1, options.page ?? 1);
+  const pageSize = Math.max(1, Math.min(100, options.pageSize ?? 20));
   try {
     return await withTransaction(pool, async (client) => {
       await setTenantContext(
@@ -444,6 +495,8 @@ export async function getWorkerOccupationalHealth(
       const today = new Intl.DateTimeFormat('sv-SE', {
         timeZone: 'America/Bogota',
       }).format(new Date());
+      const currentYear = yearOfDate(today) ?? new Date().getFullYear();
+      const selectedYear = options.year ?? currentYear;
       const summary = buildWorkerHealthSummary({
         exams: loaded.exams,
         recommendations: loaded.recommendations,
@@ -451,36 +504,138 @@ export async function getWorkerOccupationalHealth(
         exposures: loaded.exposures,
         today,
       });
+      const yearExams = loaded.exams.filter(
+        (exam) => examYear(exam) === selectedYear,
+      );
+      const yearSve = loaded.sveRecords.filter(
+        (record) => sveYear(record) === selectedYear,
+      );
+      const yearExposures = loaded.exposures.filter(
+        (exposure) => yearOfDate(exposure.recorded_at) === selectedYear,
+      );
+      const yearSummary = buildWorkerHealthSummary({
+        exams: yearExams,
+        recommendations: loaded.recommendations,
+        sveRecords: yearSve,
+        exposures: yearExposures,
+        today,
+      });
+      const historyExams = paginate(loaded.exams, page, pageSize);
+      const historySve = paginate(loaded.sveRecords, page, pageSize);
+      const historyExposures = paginate(
+        loaded.exposures,
+        page,
+        pageSize,
+      );
+      const activeRecommendations = loaded.recommendations.filter(
+        (item) =>
+          item.status === 'active' &&
+          (item.is_permanent ||
+            !item.end_date ||
+            item.end_date >= today),
+      );
+      const activeRestrictions = activeRecommendations.filter(
+        (item) => item.kind === 'restriction',
+      );
+      const currentRecommendations = activeRecommendations.filter(
+        (item) => item.kind === 'recommendation',
+      );
+      const upcomingExams = loaded.exams
+        .filter((exam) =>
+          ['pending', 'scheduled'].includes(exam.status) ||
+          Boolean(exam.next_exam_date),
+        )
+        .sort((a, b) =>
+          String(a.next_exam_date ?? a.scheduled_date ?? '').localeCompare(
+            String(b.next_exam_date ?? b.scheduled_date ?? ''),
+          ),
+        );
+      const upcomingSve = loaded.sveRecords
+        .filter((record) => ['planned', 'in_progress'].includes(record.status))
+        .sort((a, b) =>
+          String(
+            a.due_date ??
+              a.next_evaluation_date ??
+              a.next_application_date ??
+              '',
+          ).localeCompare(
+            String(
+              b.due_date ??
+                b.next_evaluation_date ??
+                b.next_application_date ??
+                '',
+            ),
+          ),
+        );
+      const topExams =
+        view === 'history'
+          ? historyExams.items
+          : view === 'current' || view === 'upcoming'
+            ? []
+            : yearExams;
+      const topSve =
+        view === 'history'
+          ? historySve.items
+          : view === 'current' || view === 'upcoming'
+            ? []
+            : yearSve;
+      const topRecommendations =
+        view === 'current' || view === 'upcoming'
+          ? activeRecommendations
+          : loaded.recommendations;
+      const topExposures =
+        view === 'year' ? yearExposures : loaded.exposures;
       await logMedicalAccess(client, actor, {
         accessKind: 'exam_detail',
         employeeId,
         metadata: {
-          scope: 'full',
+          scope: view,
           source: 'worker_occupational_health',
-          year: year ?? null,
-          exams: loaded.exams.length,
-          sve: loaded.sveRecords.length,
+          year: selectedYear,
+          exams: topExams.length,
+          sve: topSve.length,
         },
       });
       return {
-        year:
-          year ??
-          Number(
-            new Intl.DateTimeFormat('en-CA', {
-              timeZone: 'America/Bogota',
-              year: 'numeric',
-            }).format(new Date()),
-          ),
+        year: selectedYear,
         today,
+        view,
         employee: loaded.employee,
-        exams: loaded.exams,
-        recommendations: loaded.recommendations,
-        sve: { records: loaded.sveRecords },
+        exams: topExams,
+        recommendations: topRecommendations,
+        sve: {
+          records: topSve,
+          total: view === 'history' ? historySve.total : yearSve.length,
+        },
         exposure: {
-          confirmed: loaded.exposures,
-          count: loaded.exposures.length,
+          confirmed: topExposures,
+          count: topExposures.length,
         },
         summary,
+        pagination: { page, page_size: pageSize },
+        views: {
+          year: {
+            year: selectedYear,
+            exams: yearExams,
+            sve: yearSve,
+            exposures: yearExposures,
+            summary: yearSummary,
+          },
+          history: {
+            exams: historyExams,
+            sve: historySve,
+            exposures: historyExposures,
+          },
+          current: {
+            restrictions: activeRestrictions,
+            recommendations: currentRecommendations,
+            active: activeRecommendations,
+          },
+          upcoming: {
+            exams: upcomingExams,
+            sve: upcomingSve,
+          },
+        },
       };
     });
   } catch (error) {

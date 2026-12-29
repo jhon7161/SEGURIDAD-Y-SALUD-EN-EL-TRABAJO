@@ -11,8 +11,11 @@ import {
   SST_ECOSYSTEM_STANDARD_BY_CODE,
 } from './ecosystem-catalog.generated.js';
 import { executionReviewSchema, reevaluationSchema, type EcosystemDesignInput, type EcosystemReevaluation } from './ecosystem-schemas.js';
+import type { CoverageRule } from './ecosystem-coverage.js';
 import { inferActivitySource } from './activity-source.js';
+import { syncCycleActivities } from './activity-service.js';
 import { syncPlanToOrigins } from './plan-sync.js';
+import { captureCycleLegalSnapshot } from './legal-engine.js';
 import { buildCoverageMatrix } from './ecosystem-coverage.js';
 
 export { inferActivitySource } from './activity-source.js';
@@ -285,6 +288,8 @@ export interface EcosystemPlanItem {
   progress: number;
   source?: string;
   source_ref?: string;
+  site_id?: string;
+  area_id?: string;
   evidence_path?: string | null;
   evidence_name?: string | null;
   reschedules?: EcosystemReschedule[];
@@ -306,6 +311,8 @@ export interface EcosystemTrainingItem {
   notify_user_id?: string;
   source?: string;
   source_ref?: string;
+  site_id?: string;
+  area_id?: string;
   evidence_path?: string | null;
   evidence_name?: string | null;
   reschedules?: EcosystemReschedule[];
@@ -648,6 +655,8 @@ function normalizePlanItem(raw: unknown, index: number): EcosystemPlanItem | nul
     resource: asString(item.resource).slice(0, 400),
     months: asNumberArray(item.months),
     ...(item.notify_user_id ? { notify_user_id: String(item.notify_user_id) } : {}),
+    ...(asString(item.site_id) ? { site_id: asString(item.site_id) } : {}),
+    ...(asString(item.area_id) ? { area_id: asString(item.area_id) } : {}),
     ...activitySourceFields(item, id),
     ...executionFields(item),
     status,
@@ -682,6 +691,8 @@ function normalizeTrainingItem(
     facilitator: asString(item.facilitator).slice(0,200),
     months: asNumberArray(item.months),
     ...(item.notify_user_id ? { notify_user_id: String(item.notify_user_id) } : {}),
+    ...(asString(item.site_id) ? { site_id: asString(item.site_id) } : {}),
+    ...(asString(item.area_id) ? { area_id: asString(item.area_id) } : {}),
     ...activitySourceFields(item, id),
     ...executionFields(item),
     status,
@@ -850,6 +861,10 @@ export function mergeDesign(
           const source = item.source || previous?.source || inferred?.source;
           const sourceRef =
             item.source_ref || previous?.source_ref || inferred?.source_ref;
+          const siteId =
+            item.site_id !== undefined ? item.site_id : previous?.site_id;
+          const areaId =
+            item.area_id !== undefined ? item.area_id : previous?.area_id;
           const evidencePath =
             item.evidence_path !== undefined
               ? item.evidence_path?.trim() || null
@@ -898,6 +913,8 @@ export function mergeDesign(
             notify_user_id: item.notify_user_id,
             ...(source ? { source } : {}),
             ...(sourceRef ? { source_ref: sourceRef } : {}),
+            ...(siteId ? { site_id: siteId } : {}),
+            ...(areaId ? { area_id: areaId } : {}),
             ...(evidencePath ? { evidence_path: evidencePath } : {}),
             ...(evidenceName ? { evidence_name: evidenceName } : {}),
             ...(reschedules.length ? { reschedules } : {}),
@@ -923,6 +940,10 @@ export function mergeDesign(
           const source = item.source || previous?.source || inferred?.source;
           const sourceRef =
             item.source_ref || previous?.source_ref || inferred?.source_ref;
+          const siteId =
+            item.site_id !== undefined ? item.site_id : previous?.site_id;
+          const areaId =
+            item.area_id !== undefined ? item.area_id : previous?.area_id;
           const evidencePath =
             item.evidence_path !== undefined
               ? item.evidence_path?.trim() || null
@@ -971,6 +992,8 @@ export function mergeDesign(
             notify_user_id: item.notify_user_id,
             ...(source ? { source } : {}),
             ...(sourceRef ? { source_ref: sourceRef } : {}),
+            ...(siteId ? { site_id: siteId } : {}),
+            ...(areaId ? { area_id: areaId } : {}),
             ...(evidencePath ? { evidence_path: evidencePath } : {}),
             ...(evidenceName ? { evidence_name: evidenceName } : {}),
             ...(reschedules.length ? { reschedules } : {}),
@@ -1996,6 +2019,46 @@ export async function getEcosystemCoverage(
           ORDER BY sc.sort_order`,
         [actor.tenantId, snapshot.assessment?.id ?? null, standardSet],
       );
+      const ruleRows = await client.query<{
+        standard_code: string;
+        require_self_assessment: boolean;
+        require_verification: boolean;
+        require_plan_activity: boolean;
+        require_training_activity: boolean;
+        require_indicator: boolean;
+      }>(
+        `SELECT DISTINCT ON (standard_code)
+                standard_code, require_self_assessment, require_verification,
+                require_plan_activity, require_training_activity,
+                require_indicator
+           FROM (
+             SELECT standard_code, require_self_assessment,
+                    require_verification, require_plan_activity,
+                    require_training_activity, require_indicator,
+                    0 AS priority, updated_at
+               FROM sst.standard_coverage_rules
+              WHERE tenant_id = $1 AND is_active
+             UNION ALL
+             SELECT standard_code, require_self_assessment,
+                    require_verification, require_plan_activity,
+                    require_training_activity, require_indicator,
+                    1 AS priority, updated_at
+               FROM sst.standard_coverage_rules
+              WHERE tenant_id IS NULL AND is_active
+           ) effective
+          ORDER BY standard_code, priority, updated_at DESC`,
+        [actor.tenantId],
+      );
+      const rules: Record<string, CoverageRule> = {};
+      for (const rule of ruleRows.rows) {
+        rules[rule.standard_code] = {
+          selfAssessment: rule.require_self_assessment,
+          verification: rule.require_verification,
+          planActivity: rule.require_plan_activity,
+          trainingActivity: rule.require_training_activity,
+          indicator: rule.require_indicator,
+        };
+      }
       const matrix = buildCoverageMatrix({
         year,
         catalog: catalogResult.rows.map((row) => ({
@@ -2016,6 +2079,7 @@ export async function getEcosystemCoverage(
         })),
         items: snapshot.items,
         design: snapshot.design,
+        rules,
       });
       return {
         year,
@@ -2273,7 +2337,15 @@ export async function saveEcosystemDesign(
           actor.userId,
         ],
       );
-      void saved;
+      const savedCycle = saved.rows[0]!;
+      await syncCycleActivities(
+        client,
+        actor.tenantId,
+        savedCycle.id,
+        year,
+        design,
+        actor.userId,
+      );
       const snapshot = await buildSnapshot(client, actor.tenantId, year);
       return serializeOverview(snapshot);
     });
@@ -2395,6 +2467,14 @@ export async function closeEcosystemCycle(
         })),
         carryover: snapshot.attention.length,
       };
+      if (snapshot.cycle?.id) {
+        await captureCycleLegalSnapshot(
+          client,
+          actor.tenantId,
+          snapshot.cycle.id,
+          year,
+        );
+      }
       await client.query(
         `UPDATE sst.cycles
             SET status = 'closed',
@@ -2459,6 +2539,23 @@ export async function closeEcosystemCycle(
             ],
           );
         }
+        const nextCycleRow = await client.query<{
+          id: string;
+          design: EcosystemDesignShape;
+        }>(
+          `SELECT id, design FROM sst.cycles WHERE tenant_id=$1 AND year=$2`,
+          [actor.tenantId, nextYear],
+        );
+        if (nextCycleRow.rows[0]) {
+          await syncCycleActivities(
+            client,
+            actor.tenantId,
+            nextCycleRow.rows[0].id,
+            nextYear,
+            nextCycleRow.rows[0].design,
+            actor.userId,
+          );
+        }
       }
       // Keep the reference and proposed action, never reuse a verification or its evidence.
       await client.query(
@@ -2486,6 +2583,215 @@ export async function closeEcosystemCycle(
         nextYear: nextYear,
         nextCycle: serializeOverview(nextSnapshot),
       };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export interface CoverageRuleOverrideInput {
+  require_self_assessment?: boolean;
+  require_verification?: boolean;
+  require_plan_activity?: boolean;
+  require_training_activity?: boolean;
+  require_indicator?: boolean;
+  notes?: string;
+}
+
+export async function getCoverageRules(
+  pool: Pool,
+  actor: EcosystemActor,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+      const result = await client.query<{
+        code: string;
+        title: string;
+        tenant_id: string | null;
+        require_self_assessment: boolean;
+        require_verification: boolean;
+        require_plan_activity: boolean;
+        require_training_activity: boolean;
+        require_indicator: boolean;
+        notes: string | null;
+      }>(
+        `WITH effective AS (
+           SELECT DISTINCT ON (standard_code)
+                  standard_code, tenant_id, require_self_assessment,
+                  require_verification, require_plan_activity,
+                  require_training_activity, require_indicator, notes
+             FROM (
+               SELECT standard_code, tenant_id, require_self_assessment,
+                      require_verification, require_plan_activity,
+                      require_training_activity, require_indicator, notes,
+                      0 AS priority, updated_at
+                 FROM sst.standard_coverage_rules
+                WHERE tenant_id = $1 AND is_active
+               UNION ALL
+               SELECT standard_code, tenant_id, require_self_assessment,
+                      require_verification, require_plan_activity,
+                      require_training_activity, require_indicator, notes,
+                      1 AS priority, updated_at
+                 FROM sst.standard_coverage_rules
+                WHERE tenant_id IS NULL AND is_active
+             ) source
+            ORDER BY standard_code, priority, updated_at DESC
+         )
+         SELECT sc.code, sc.title, e.tenant_id,
+                coalesce(e.require_self_assessment, true) AS require_self_assessment,
+                coalesce(e.require_verification, true) AS require_verification,
+                coalesce(e.require_plan_activity, true) AS require_plan_activity,
+                coalesce(e.require_training_activity, true) AS require_training_activity,
+                coalesce(e.require_indicator, false) AS require_indicator,
+                e.notes
+           FROM sst.standards_catalog sc
+           LEFT JOIN effective e ON e.standard_code = sc.code
+          WHERE sc.deleted_at IS NULL
+          ORDER BY sc.sort_order`,
+        [actor.tenantId],
+      );
+      return {
+        items: result.rows.map((row) => ({
+          standard_code: row.code,
+          title: row.title,
+          inherited: row.tenant_id === null,
+          require_self_assessment: row.require_self_assessment,
+          require_verification: row.require_verification,
+          require_plan_activity: row.require_plan_activity,
+          require_training_activity: row.require_training_activity,
+          require_indicator: row.require_indicator,
+          notes: row.notes,
+        })),
+      };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function saveCoverageRule(
+  pool: Pool,
+  actor: EcosystemActor,
+  code: string,
+  input: CoverageRuleOverrideInput,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+      const standard = await client.query(
+        `SELECT 1 FROM sst.standards_catalog
+          WHERE code = $1 AND deleted_at IS NULL`,
+        [code],
+      );
+      if (!standard.rowCount) {
+        throw new AppError(
+          'not_found',
+          'El estándar no existe en el catálogo.',
+          404,
+        );
+      }
+      const current = await client.query<{
+        require_self_assessment: boolean;
+        require_verification: boolean;
+        require_plan_activity: boolean;
+        require_training_activity: boolean;
+        require_indicator: boolean;
+        notes: string | null;
+      }>(
+        `SELECT require_self_assessment, require_verification,
+                require_plan_activity, require_training_activity,
+                require_indicator, notes
+           FROM sst.standard_coverage_rules
+          WHERE standard_code = $1
+            AND (tenant_id = $2 OR tenant_id IS NULL)
+            AND is_active
+          ORDER BY (tenant_id IS NOT NULL) DESC, updated_at DESC
+          LIMIT 1`,
+        [code, actor.tenantId],
+      );
+      const base = current.rows[0];
+      const merged = {
+        require_self_assessment:
+          input.require_self_assessment ?? base?.require_self_assessment ?? true,
+        require_verification:
+          input.require_verification ?? base?.require_verification ?? true,
+        require_plan_activity:
+          input.require_plan_activity ?? base?.require_plan_activity ?? true,
+        require_training_activity:
+          input.require_training_activity ??
+          base?.require_training_activity ??
+          true,
+        require_indicator:
+          input.require_indicator ?? base?.require_indicator ?? false,
+        notes: input.notes ?? base?.notes ?? null,
+      };
+      await client.query(
+        `INSERT INTO sst.standard_coverage_rules (
+           tenant_id, standard_code, require_self_assessment,
+           require_verification, require_plan_activity,
+           require_training_activity, require_indicator, notes,
+           created_by, updated_by
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+         ON CONFLICT (tenant_id, standard_code) WHERE tenant_id IS NOT NULL
+         DO UPDATE SET
+           require_self_assessment = EXCLUDED.require_self_assessment,
+           require_verification = EXCLUDED.require_verification,
+           require_plan_activity = EXCLUDED.require_plan_activity,
+           require_training_activity = EXCLUDED.require_training_activity,
+           require_indicator = EXCLUDED.require_indicator,
+           notes = EXCLUDED.notes,
+           is_active = true,
+           updated_by = EXCLUDED.updated_by,
+           updated_at = now()`,
+        [
+          actor.tenantId,
+          code,
+          merged.require_self_assessment,
+          merged.require_verification,
+          merged.require_plan_activity,
+          merged.require_training_activity,
+          merged.require_indicator,
+          merged.notes,
+          actor.userId,
+        ],
+      );
+      return { standard_code: code, ...merged, inherited: false };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function removeCoverageRule(
+  pool: Pool,
+  actor: EcosystemActor,
+  code: string,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+      await client.query(
+        `DELETE FROM sst.standard_coverage_rules
+          WHERE tenant_id = $1 AND standard_code = $2`,
+        [actor.tenantId, code],
+      );
+      return { ok: true };
     });
   } catch (error) {
     throw mapPostgresError(error);

@@ -41,6 +41,47 @@ export interface CoverageDesignInput {
   training: Array<{ standards: string[]; status: string }>;
 }
 
+export interface CoverageRule {
+  selfAssessment: boolean;
+  verification: boolean;
+  planActivity: boolean;
+  trainingActivity: boolean;
+  indicator: boolean;
+}
+
+export const DEFAULT_COVERAGE_RULE: CoverageRule = {
+  selfAssessment: true,
+  verification: true,
+  planActivity: true,
+  trainingActivity: true,
+  indicator: false,
+};
+
+export function normalizeCoverageRule(
+  raw?: Partial<CoverageRule> | null,
+): CoverageRule {
+  return {
+    selfAssessment: raw?.selfAssessment ?? true,
+    verification: raw?.verification ?? true,
+    planActivity: raw?.planActivity ?? true,
+    trainingActivity: raw?.trainingActivity ?? true,
+    indicator: raw?.indicator ?? false,
+  };
+}
+
+export type CoverageCriterionKey =
+  | 'self_assessment'
+  | 'verification'
+  | 'plan_activity'
+  | 'training_activity'
+  | 'indicator';
+
+export interface CoverageCriterion {
+  key: CoverageCriterionKey;
+  label: string;
+  met: boolean;
+}
+
 const CYCLE_LABELS: Record<string, string> = {
   planear: 'Planear',
   hacer: 'Hacer',
@@ -97,6 +138,7 @@ export function buildCoverageMatrix(input: {
   catalog: CoverageCatalogRow[];
   items: CoverageItemInput[];
   design: CoverageDesignInput;
+  rules?: Record<string, Partial<CoverageRule> | null | undefined>;
 }) {
   const itemByCode = new Map(input.items.map((item) => [item.code, item] as const));
   const planCounts = countDesign(input.design.plan);
@@ -122,10 +164,14 @@ export function buildCoverageMatrix(input: {
     const verified = !noAplica && verifiedStatus === 'verified';
     const planned = !noAplica && plan.total > 0;
     const trained = !noAplica && training.total > 0;
+    const hasIndicator = Boolean(item?.hasAutoEvidence);
+    const rule = normalizeCoverageRule(input.rules?.[catalog.code]);
     const gaps: string[] = [];
     if (!noAplica) {
-      if (!evaluated) gaps.push('Autoevaluación pendiente');
-      if (!verified) {
+      if (rule.selfAssessment && !evaluated) {
+        gaps.push('Autoevaluación pendiente');
+      }
+      if (rule.verification && !verified) {
         if (declaredStatus === 'compliant' && !item?.hasValidEvidence && !item?.hasAutoEvidence) {
           gaps.push('Evidencia vigente pendiente');
         } else if (declaredStatus === 'partial') {
@@ -137,16 +183,61 @@ export function buildCoverageMatrix(input: {
         }
         if ((item?.evidenceExpired ?? 0) > 0) gaps.push('Evidencia vencida');
       }
-      if (!planned) gaps.push('Sin actividad en el plan anual');
-      if (!trained) gaps.push('Sin tema en el plan de capacitación');
+      if (rule.planActivity && !planned) {
+        gaps.push('Sin actividad en el plan anual');
+      }
+      if (rule.trainingActivity && !trained) {
+        gaps.push('Sin tema en el plan de capacitación');
+      }
+      if (rule.indicator && !hasIndicator) {
+        gaps.push('Indicador pendiente');
+      }
       if ((item?.overdueActions ?? 0) > 0) {
         gaps.push(`${item!.overdueActions} acción(es) vencida(s)`);
       }
     }
-    const checks = [evaluated, verified, planned, trained];
+    const criteria: CoverageCriterion[] = [];
+    if (rule.selfAssessment) {
+      criteria.push({
+        key: 'self_assessment',
+        label: 'Autoevaluación',
+        met: evaluated,
+      });
+    }
+    if (rule.verification) {
+      criteria.push({
+        key: 'verification',
+        label: 'Verificación con evidencia',
+        met: verified,
+      });
+    }
+    if (rule.planActivity) {
+      criteria.push({
+        key: 'plan_activity',
+        label: 'Actividad en el plan anual',
+        met: planned,
+      });
+    }
+    if (rule.trainingActivity) {
+      criteria.push({
+        key: 'training_activity',
+        label: 'Capacitación',
+        met: trained,
+      });
+    }
+    if (rule.indicator) {
+      criteria.push({
+        key: 'indicator',
+        label: 'Indicador',
+        met: hasIndicator,
+      });
+    }
+    const met = criteria.filter((criterion) => criterion.met).length;
     const pct = noAplica
       ? 100
-      : Math.round((checks.filter(Boolean).length / checks.length) * 100);
+      : criteria.length > 0
+        ? Math.round((met / criteria.length) * 100)
+        : 100;
     const status: CoverageStatus = noAplica
       ? 'not_applicable'
       : pct === 100
@@ -198,6 +289,9 @@ export function buildCoverageMatrix(input: {
         verified,
         planned,
         trained,
+        indicator: hasIndicator,
+        criteria,
+        rule,
         pct,
         status,
         statusLabel: STATUS_LABELS[status],
@@ -215,6 +309,7 @@ export function buildCoverageMatrix(input: {
     verified: active.filter((row) => row.coverage.verified).length,
     withPlan: active.filter((row) => row.coverage.planned).length,
     withTraining: active.filter((row) => row.coverage.trained).length,
+    withIndicator: active.filter((row) => row.coverage.indicator).length,
     withOpenActions: active.filter((row) => row.openActions > 0).length,
     withOverdueActions: active.filter((row) => row.overdueActions > 0).length,
     withoutEvidence: active.filter(

@@ -38,7 +38,7 @@ describe('indicadores de emergencias', () => {
     expect(metrics.interventions.executed).toBe(1);
     expect(metrics.interventions.months[3]).toEqual({
       planned: 1,
-      executed: 1,
+      executed: 0,
     });
     expect(metrics.interventions.months[4]).toEqual({
       planned: 1,

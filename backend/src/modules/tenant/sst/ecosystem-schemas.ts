@@ -82,6 +82,8 @@ const planItemSchema = z.object({
   execution_review: executionReviewSchema.optional(),
   notify_user_id: z.string().uuid().optional(),
   progress: z.number().min(0).max(100).optional(),
+  site_id: z.string().uuid().nullable().optional(),
+  area_id: z.string().uuid().nullable().optional(),
   ...sourceFields,
 });
 
@@ -95,6 +97,8 @@ const trainingItemSchema = z.object({
   status: activityStatusSchema,
   execution_review: executionReviewSchema.optional(),
   notify_user_id: z.string().uuid().optional(),
+  site_id: z.string().uuid().nullable().optional(),
+  area_id: z.string().uuid().nullable().optional(),
   ...sourceFields,
 });
 
@@ -149,6 +153,17 @@ export const ecosystemDesignSchema = z.object({
     .optional(),
   sector_packages: z.array(z.string().trim().max(80)).max(40).optional(),
 });
+
+export const coverageRuleInputSchema = z
+  .object({
+    require_self_assessment: z.boolean().optional(),
+    require_verification: z.boolean().optional(),
+    require_plan_activity: z.boolean().optional(),
+    require_training_activity: z.boolean().optional(),
+    require_indicator: z.boolean().optional(),
+    notes: z.string().trim().max(600).optional(),
+  })
+  .strict();
 
 export type EcosystemDesignInput = z.infer<typeof ecosystemDesignSchema>;
 export type EcosystemPlanItemInput = z.infer<typeof planItemSchema>;

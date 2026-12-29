@@ -56,6 +56,17 @@
   margin: 0 16px 16px;
 }
 
+.sst-coverage-rule-editor {
+  margin: 0 16px 16px;
+}
+
+.sst-coverage-rule-editor__checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 6px 12px;
+  margin: 10px 0;
+}
+
 .sst-coverage-table th,
 .sst-coverage-table td {
   vertical-align: top;

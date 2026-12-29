@@ -1,14 +1,18 @@
 import type { FastifyPluginAsync } from 'fastify';
 import {
   closeEcosystemCycle,
+  getCoverageRules,
   getEcosystemCoverage,
   getEcosystemOverview,
   getEcosystemStandard,
   listEcosystemStandards,
   publishEcosystemCycle,
+  removeCoverageRule,
+  saveCoverageRule,
   saveEcosystemDesign,
 } from '../../modules/tenant/sst/ecosystem-service.js';
 import {
+  coverageRuleInputSchema,
   ecosystemCodeParamsSchema,
   ecosystemDesignSchema,
   ecosystemYearQuerySchema,
@@ -71,6 +75,60 @@ const sstEcosystemRoutes: FastifyPluginAsync = async (app) => {
         query.year ?? new Date().getFullYear(),
       );
       return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/sst/ecosystem/coverage-rules',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const ctx = tenantContext(request);
+      const result = await getCoverageRules(app.db, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        requestId: ctx.requestId,
+      });
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.put(
+    '/sst/ecosystem/coverage-rules/:code',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = ecosystemCodeParamsSchema.parse(request.params);
+      const input = coverageRuleInputSchema.parse(request.body ?? {});
+      const ctx = tenantContext(request);
+      const result = await saveCoverageRule(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        params.code,
+        input,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.delete(
+    '/sst/ecosystem/coverage-rules/:code',
+    tenantDbGuard('sst.manage'),
+    async (request, reply) => {
+      const params = ecosystemCodeParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await removeCoverageRule(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        params.code,
+      );
+      return reply.send(result);
     },
   );
 

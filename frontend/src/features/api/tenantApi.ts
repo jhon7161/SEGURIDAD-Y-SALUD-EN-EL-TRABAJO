@@ -2043,7 +2043,6 @@ export interface WorkerOccupationalHealth {
   };
   exams: WorkerOccupationalExam[];
   recommendations: WorkerOccupationalRecommendation[];
-  sve: { records: WorkerSveRecord[] };
   exposure: { confirmed: WorkerConfirmedExposure[]; count: number };
   summary: {
     latest_exam_date: string | null;
@@ -2060,6 +2059,50 @@ export interface WorkerOccupationalHealth {
     sve_due: number;
     confirmed_exposures: number;
     gaps: string[];
+  };
+  view?: 'summary' | 'year' | 'history' | 'current' | 'upcoming';
+  pagination?: { page: number; page_size: number };
+  sve: { records: WorkerSveRecord[]; total?: number };
+  views?: {
+    year: {
+      year: number;
+      exams: WorkerOccupationalExam[];
+      sve: WorkerSveRecord[];
+      exposures: WorkerConfirmedExposure[];
+      summary: WorkerOccupationalHealth['summary'];
+    };
+    history: {
+      exams: {
+        items: WorkerOccupationalExam[];
+        total: number;
+        page: number;
+        page_size: number;
+        has_more: boolean;
+      };
+      sve: {
+        items: WorkerSveRecord[];
+        total: number;
+        page: number;
+        page_size: number;
+        has_more: boolean;
+      };
+      exposures: {
+        items: WorkerConfirmedExposure[];
+        total: number;
+        page: number;
+        page_size: number;
+        has_more: boolean;
+      };
+    };
+    current: {
+      restrictions: WorkerOccupationalRecommendation[];
+      recommendations: WorkerOccupationalRecommendation[];
+      active: WorkerOccupationalRecommendation[];
+    };
+    upcoming: {
+      exams: WorkerOccupationalExam[];
+      sve: WorkerSveRecord[];
+    };
   };
 }
 
@@ -5284,6 +5327,8 @@ export interface SstEcosystemPlanItem {
   progress: number;
   source?: string;
   source_ref?: string;
+  site_id?: string | null;
+  area_id?: string | null;
   evidence_path?: string | null;
   evidence_name?: string | null;
   reschedules?: SstEcosystemReschedule[];
@@ -5303,6 +5348,8 @@ export interface SstEcosystemTrainingItem {
   status: SstEcosystemActivityStatus;
   source?: string;
   source_ref?: string;
+  site_id?: string | null;
+  area_id?: string | null;
   evidence_path?: string | null;
   evidence_name?: string | null;
   reschedules?: SstEcosystemReschedule[];
@@ -5570,11 +5617,36 @@ export interface SstEcosystemCoverageRow {
     verified: boolean;
     planned: boolean;
     trained: boolean;
+    indicator?: boolean;
+    criteria?: Array<{ key: string; label: string; met: boolean }>;
+    rule?: {
+      selfAssessment: boolean;
+      verification: boolean;
+      planActivity: boolean;
+      trainingActivity: boolean;
+      indicator: boolean;
+    };
     pct: number;
     status: 'complete' | 'partial' | 'gap' | 'not_applicable';
     statusLabel: string;
     gaps: string[];
   };
+}
+
+export interface SstCoverageRule {
+  standard_code: string;
+  title?: string;
+  inherited?: boolean;
+  require_self_assessment: boolean;
+  require_verification: boolean;
+  require_plan_activity: boolean;
+  require_training_activity: boolean;
+  require_indicator: boolean;
+  notes: string | null;
+}
+
+export interface SstCoverageRulesResponse {
+  items: SstCoverageRule[];
 }
 
 export interface SstEcosystemCoverageResponse {
@@ -5588,6 +5660,7 @@ export interface SstEcosystemCoverageResponse {
     verified: number;
     withPlan: number;
     withTraining: number;
+    withIndicator?: number;
     withOpenActions: number;
     withOverdueActions: number;
     withoutEvidence: number;
@@ -7326,11 +7399,22 @@ export const tenantApi = createApi({
     }),
     getWorkerOccupationalHealth: builder.query<
       WorkerOccupationalHealth,
-      { employeeId: string; year?: number }
+      {
+        employeeId: string;
+        year?: number;
+        view?: 'summary' | 'year' | 'history' | 'current' | 'upcoming';
+        page?: number;
+        pageSize?: number;
+      }
     >({
-      query: ({ employeeId, year }) => ({
+      query: ({ employeeId, year, view, page, pageSize }) => ({
         url: `/v1/tenant/sst/workers/${employeeId}/occupational-health`,
-        params: year ? { year } : undefined,
+        params: {
+          ...(year ? { year } : {}),
+          ...(view ? { view } : {}),
+          ...(page ? { page } : {}),
+          ...(pageSize ? { pageSize } : {}),
+        },
       }),
       providesTags: ['EmoExams', 'EmoRecommendations', 'SstManagement', 'RiskMatrix'],
     }),
@@ -7670,6 +7754,47 @@ export const tenantApi = createApi({
         params: args ?? {},
       }),
       providesTags: ecosystemSources,
+    }),
+    getSstEcosystemCoverageRules: builder.query<
+      SstCoverageRulesResponse,
+      void
+    >({
+      query: () => '/v1/tenant/sst/ecosystem/coverage-rules',
+      providesTags: ['SstEcosystem'],
+    }),
+    saveSstEcosystemCoverageRule: builder.mutation<
+      SstCoverageRule,
+      {
+        code: string;
+        body: Partial<
+          Pick<
+            SstCoverageRule,
+            | 'require_self_assessment'
+            | 'require_verification'
+            | 'require_plan_activity'
+            | 'require_training_activity'
+            | 'require_indicator'
+            | 'notes'
+          >
+        >;
+      }
+    >({
+      query: ({ code, body }) => ({
+        url: `/v1/tenant/sst/ecosystem/coverage-rules/${code}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['SstEcosystem'],
+    }),
+    deleteSstEcosystemCoverageRule: builder.mutation<
+      { ok: boolean },
+      { code: string }
+    >({
+      query: ({ code }) => ({
+        url: `/v1/tenant/sst/ecosystem/coverage-rules/${code}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['SstEcosystem'],
     }),
     getSstLegalEngine: builder.query<
       SstLegalEngineResponse,
@@ -11544,6 +11669,9 @@ export const {
   useGetSstEcosystemOverviewQuery,
   useListSstEcosystemStandardsQuery,
   useGetSstEcosystemCoverageQuery,
+  useGetSstEcosystemCoverageRulesQuery,
+  useSaveSstEcosystemCoverageRuleMutation,
+  useDeleteSstEcosystemCoverageRuleMutation,
   useGetSstLegalEngineQuery,
   useSaveSstLegalOverrideMutation,
   useDeleteSstLegalOverrideMutation,

@@ -112,14 +112,43 @@ function sveRecordUrl(record: WorkerSveRecord, employeeId: string) {
 
 export function WorkerOccupationalHealth({ employeeId }: { employeeId: string }) {
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState<'year' | 'history' | 'current' | 'upcoming'>(
+    'year',
+  );
+  const [year, setYear] = useState(new Date().getFullYear());
+  const [page, setPage] = useState(1);
   const query = useGetWorkerOccupationalHealthQuery(
-    { employeeId },
+    { employeeId, year, view, page, pageSize: 20 },
     { skip: !open, refetchOnMountOrArgChange: true },
   );
   const data = query.currentData;
-  const activeRecommendations = (data?.recommendations ?? []).filter(
-    (item) => item.status === 'active',
-  );
+  const activeRecommendations = (
+    data?.views?.current.active ??
+    data?.recommendations ??
+    []
+  ).filter((item) => item.status === 'active');
+  const history = data?.views?.history;
+  const displayExams =
+    view === 'history'
+      ? (history?.exams.items ?? data?.exams ?? [])
+      : view === 'current'
+        ? []
+        : view === 'upcoming'
+          ? (data?.views?.upcoming.exams ?? [])
+          : (data?.exams ?? []);
+  const displaySve =
+    view === 'history'
+      ? (history?.sve.items ?? data?.sve.records ?? [])
+      : view === 'current'
+        ? []
+        : view === 'upcoming'
+          ? (data?.views?.upcoming.sve ?? [])
+          : (data?.sve.records ?? []);
+  const displayExposures =
+    view === 'history'
+      ? (history?.exposures.items ?? data?.exposure.confirmed ?? [])
+      : (data?.exposure.confirmed ?? []);
+  const yearOptions = Array.from({ length: 6 }, (_, index) => year - index);
 
   return (
     <details
@@ -257,9 +286,86 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
                 </Alert>
               )}
 
+              <nav
+                className="worker-health__views"
+                aria-label="Vistas de salud ocupacional"
+              >
+                {(
+                  [
+                    ['year', 'Vigencia'],
+                    ['history', 'Historial'],
+                    ['current', 'Estado actual'],
+                    ['upcoming', 'Próximos vencimientos'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`button button--small ${
+                      view === key ? 'button--primary' : 'button--ghost'
+                    }`}
+                    aria-pressed={view === key}
+                    onClick={() => {
+                      setView(key);
+                      setPage(1);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <label className="field">
+                  <span>Vigencia</span>
+                  <select
+                    className="input"
+                    value={year}
+                    onChange={(event) => {
+                      setYear(Number(event.target.value));
+                      setPage(1);
+                    }}
+                  >
+                    {yearOptions.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </nav>
+
+              {view === 'history' && history && (
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="button button--ghost button--small"
+                    disabled={page <= 1}
+                    onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  >
+                    Anterior
+                  </button>
+                  <span className="table-secondary">
+                    Página {page} · {history.exams.total} EMO ·{' '}
+                    {history.sve.total} SVE · {history.exposures.total}{' '}
+                    exposiciones
+                  </span>
+                  <button
+                    type="button"
+                    className="button button--ghost button--small"
+                    disabled={
+                      !history.exams.has_more &&
+                      !history.sve.has_more &&
+                      !history.exposures.has_more
+                    }
+                    onClick={() => setPage((current) => current + 1)}
+                  >
+                    Siguiente
+                  </button>
+                </div>
+              )}
+
+              {view !== 'current' && (
               <section aria-label="EMO del colaborador">
                 <h3>Exámenes médicos ocupacionales</h3>
-                {data.exams.length === 0 ? (
+                {displayExams.length === 0 ? (
                   <p className="table-secondary">
                     Sin exámenes médicos ocupacionales registrados.
                   </p>
@@ -276,7 +382,7 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
                         </tr>
                       </thead>
                       <tbody>
-                        {data.exams.map((exam) => (
+                        {displayExams.map((exam) => (
                           <tr key={exam.id}>
                             <td>
                               {formatDate(
@@ -360,6 +466,7 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
                   </div>
                 )}
               </section>
+              )}
 
               <section aria-label="Recomendaciones y restricciones del colaborador">
                 <h3>Restricciones y recomendaciones vigentes</h3>
@@ -434,9 +541,10 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
                 )}
               </section>
 
+              {view !== 'current' && (
               <section aria-label="Programas de vigilancia epidemiológica del colaborador">
                 <h3>Programas SVE y seguimiento</h3>
-                {data.sve.records.length === 0 ? (
+                {displaySve.length === 0 ? (
                   <p className="table-secondary">
                     Sin registros en programas de vigilancia epidemiológica.{' '}
                     <Link
@@ -447,7 +555,7 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
                   </p>
                 ) : (
                   <ul className="worker-health__sve-list">
-                    {data.sve.records.map((record) => {
+                    {displaySve.map((record) => {
                       const due =
                         record.due_date ??
                         record.next_evaluation_date ??
@@ -524,17 +632,19 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
                   </ul>
                 )}
               </section>
+              )}
 
+              {view !== 'current' && view !== 'upcoming' && (
               <section aria-label="Exposición confirmada del colaborador">
                 <h3>Exposición confirmada</h3>
-                {data.exposure.confirmed.length === 0 ? (
+                {displayExposures.length === 0 ? (
                   <p className="table-secondary">
                     Sin tareas con exposición confirmada en el perfil de
                     exposición.
                   </p>
                 ) : (
                   <ul className="worker-health__list">
-                    {data.exposure.confirmed.map((item) => (
+                    {displayExposures.map((item) => (
                       <li key={item.assessment_id}>
                         <strong>{item.hazard}</strong> · {item.task}
                         <span className="table-secondary">
@@ -556,6 +666,7 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
                   </ul>
                 )}
               </section>
+              )}
             </>
           )}
         </section>

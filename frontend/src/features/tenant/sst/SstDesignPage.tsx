@@ -20,6 +20,7 @@ import { Alert } from '../../../components/Alert';
 import { queryErrorMessage } from '../../../lib/api';
 import {
   useGetSstEcosystemOverviewQuery,
+  useGetTenantSitesQuery,
   usePublishSstEcosystemCycleMutation,
   useSaveSstEcosystemDesignMutation,
   type SstEcosystemDesign,
@@ -310,6 +311,8 @@ export function SstDesignPage() {
     useGetSstEcosystemOverviewQuery({ year });
   const [saveDesign, saveState] = useSaveSstEcosystemDesignMutation();
   const [publishCycle, publishState] = usePublishSstEcosystemCycleMutation();
+  const { data: sitesData } = useGetTenantSitesQuery();
+  const siteOptions = sitesData?.items ?? [];
 
   const step =
     STEPS.find((item) => item.id === searchParams.get('paso'))?.id ??
@@ -1726,6 +1729,35 @@ export function SstDesignPage() {
                   </label>
                   <DeadlineAccount disabled={locked} value={item.notify_user_id}
                     change={notify_user_id => mutate(d => ({...d, plan:d.plan.map(x => x.id === item.id ? {...x, notify_user_id} : x)}))} />
+                  <label className="field">
+                    <span>Alcance (sede)</span>
+                    <select
+                      className="input"
+                      disabled={locked}
+                      value={item.site_id ?? ''}
+                      onChange={(event) =>
+                        mutate((draft) => ({
+                          ...draft,
+                          plan: draft.plan.map(
+                            (planItem): SstEcosystemPlanItem =>
+                              planItem.id === item.id
+                                ? {
+                                    ...planItem,
+                                    site_id: event.target.value || null,
+                                  }
+                                : planItem,
+                          ),
+                        }))
+                      }
+                    >
+                      <option value="">Empresa (todas las sedes)</option>
+                      {siteOptions.map((site) => (
+                        <option key={site.id} value={site.id}>
+                          {site.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   </>
                 );
                 const cellMetarecurso = (
@@ -2181,6 +2213,35 @@ export function SstDesignPage() {
                   </label>
                   <DeadlineAccount disabled={locked} value={item.notify_user_id}
                     change={notify_user_id => mutate(d => ({...d, training:d.training.map(x => x.id === item.id ? {...x, notify_user_id} : x)}))} />
+                  <label className="field">
+                    <span>Alcance (sede)</span>
+                    <select
+                      className="input"
+                      disabled={locked}
+                      value={item.site_id ?? ''}
+                      onChange={(event) =>
+                        mutate((draft) => ({
+                          ...draft,
+                          training: draft.training.map(
+                            (trainingItem): SstEcosystemTrainingItem =>
+                              trainingItem.id === item.id
+                                ? {
+                                    ...trainingItem,
+                                    site_id: event.target.value || null,
+                                  }
+                                : trainingItem,
+                          ),
+                        }))
+                      }
+                    >
+                      <option value="">Empresa (todas las sedes)</option>
+                      {siteOptions.map((site) => (
+                        <option key={site.id} value={site.id}>
+                          {site.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   </>
                 );
                 const cellMesesprogramados = (

@@ -1,9 +1,14 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
 import { queryErrorMessage } from '../../../lib/api';
 import {
+  useDeleteSstEcosystemCoverageRuleMutation,
   useGetSstEcosystemCoverageQuery,
+  useGetSstEcosystemCoverageRulesQuery,
+  useSaveSstEcosystemCoverageRuleMutation,
+  type SstCoverageRule,
   type SstEcosystemCoverageRow,
 } from '../../api/tenantApi';
 import { componentForStandard } from './sstComponentProgress';
@@ -62,6 +67,7 @@ function downloadCoverageCsv(
     'Cobertura (%)',
     'Estado de cobertura',
     'Brechas',
+    'Criterios aplicables',
     'Norma',
   ];
   const rowsCsv = rows.map((row) => {
@@ -85,6 +91,7 @@ function downloadCoverageCsv(
       row.coverage.pct,
       row.coverage.statusLabel,
       row.coverage.gaps.join('; '),
+      (row.coverage.criteria ?? []).map((item) => item.label).join('; '),
       row.legalNorm,
     ];
   });
@@ -111,6 +118,163 @@ function evidenceSummary(row: SstEcosystemCoverageRow) {
   if (row.hasAutoEvidence) parts.push('Registro automático');
   if (!parts.length) return 'Sin evidencia vigente';
   return parts.join(' · ');
+}
+
+const RULE_FIELDS = [
+  ['require_self_assessment', 'Autoevaluación'],
+  ['require_verification', 'Verificación con evidencia'],
+  ['require_plan_activity', 'Actividad en el plan anual'],
+  ['require_training_activity', 'Actividad de capacitación'],
+  ['require_indicator', 'Indicador'],
+] as const;
+
+function CoverageRuleEditor({
+  code,
+  title,
+  rule,
+  onClose,
+}: {
+  code: string;
+  title: string;
+  rule: SstCoverageRule;
+  onClose: () => void;
+}) {
+  const [form, setForm] = useState({
+    require_self_assessment: rule.require_self_assessment,
+    require_verification: rule.require_verification,
+    require_plan_activity: rule.require_plan_activity,
+    require_training_activity: rule.require_training_activity,
+    require_indicator: rule.require_indicator,
+    notes: rule.notes ?? '',
+  });
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [save, saveState] = useSaveSstEcosystemCoverageRuleMutation();
+  const [remove, removeState] = useDeleteSstEcosystemCoverageRuleMutation();
+
+  async function handleSave() {
+    setError(null);
+    setNotice(null);
+    try {
+      await save({
+        code,
+        body: {
+          ...form,
+          notes: form.notes.trim() || undefined,
+        },
+      }).unwrap();
+      setNotice(`Criterios de ${code} actualizados para la empresa.`);
+    } catch (saveError) {
+      setError(
+        queryErrorMessage(saveError, 'No se pudieron guardar los criterios.'),
+      );
+    }
+  }
+
+  async function handleRestore() {
+    setError(null);
+    setNotice(null);
+    try {
+      await remove({ code }).unwrap();
+      setNotice(`Se restauró la regla global de ${code}.`);
+    } catch (removeError) {
+      setError(
+        queryErrorMessage(removeError, 'No se pudo restaurar la regla global.'),
+      );
+    }
+  }
+
+  return (
+    <section
+      className="form-section standard-panel sst-coverage-rule-editor"
+      aria-labelledby="sst-coverage-rule-title"
+    >
+      <div className="form-section-heading">
+        <div>
+          <span className="module-chip">Cobertura por estándar</span>
+          <h3 id="sst-coverage-rule-title">
+            {code} · {title}
+          </h3>
+          <p className="table-secondary">
+            Solo los criterios marcados se exigen para calcular la cobertura
+            de este estándar. La regla global se conserva para las demás
+            empresas.
+          </p>
+        </div>
+      </div>
+      {notice && (
+        <Alert tone="success" onClose={() => setNotice(null)}>
+          {notice}
+        </Alert>
+      )}
+      {error && (
+        <Alert tone="error" onClose={() => setError(null)}>
+          {error}
+        </Alert>
+      )}
+      <div className="sst-coverage-rule-editor__checks">
+        {RULE_FIELDS.map(([key, label]) => (
+          <label key={key} className="sst-coverage-check">
+            <input
+              type="checkbox"
+              checked={form[key]}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  [key]: event.target.checked,
+                }))
+              }
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+      <label className="field">
+        <span>Justificación del ajuste (opcional)</span>
+        <textarea
+          className="input"
+          rows={2}
+          maxLength={600}
+          value={form.notes}
+          onChange={(event) =>
+            setForm((current) => ({ ...current, notes: event.target.value }))
+          }
+        />
+      </label>
+      <div className="row-actions" style={{ marginTop: 10 }}>
+        <button
+          type="button"
+          className="button button--primary button--small"
+          disabled={saveState.isLoading}
+          onClick={() => void handleSave()}
+        >
+          {saveState.isLoading ? 'Guardando…' : 'Guardar criterios'}
+        </button>
+        {!rule.inherited && (
+          <button
+            type="button"
+            className="button button--ghost button--small"
+            disabled={removeState.isLoading}
+            onClick={() => void handleRestore()}
+          >
+            {removeState.isLoading
+              ? 'Restaurando…'
+              : 'Volver a la regla global'}
+          </button>
+        )}
+        <button
+          type="button"
+          className="button button--ghost button--small"
+          onClick={onClose}
+        >
+          Cerrar
+        </button>
+        <span className="table-secondary">
+          {rule.inherited ? 'Usando regla global' : 'Ajuste propio de la empresa'}
+        </span>
+      </div>
+    </section>
+  );
 }
 
 export function SstCoverageMatrix({
@@ -141,6 +305,47 @@ export function SstCoverageMatrix({
   );
   const [gapsOnly, setGapsOnly] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [ruleCode, setRuleCode] = useState<string | null>(null);
+  const context = useAppSelector((state) => state.auth.context);
+  const canManage =
+    (context?.permissions.includes('sst.manage') ?? false) &&
+    !context?.read_only;
+  const rulesQuery = useGetSstEcosystemCoverageRulesQuery(undefined, {
+    skip: !canManage,
+  });
+  const ruleRow = data?.rows.find((row) => row.code === ruleCode) ?? null;
+  const ruleOverride = rulesQuery.data?.items.find(
+    (item) => item.standard_code === ruleCode,
+  );
+  const effectiveRule: SstCoverageRule | null =
+    ruleCode && ruleRow
+      ? {
+          standard_code: ruleCode,
+          title: ruleRow.title,
+          inherited: ruleOverride?.inherited ?? true,
+          require_self_assessment:
+            ruleOverride?.require_self_assessment ??
+            ruleRow.coverage.rule?.selfAssessment ??
+            true,
+          require_verification:
+            ruleOverride?.require_verification ??
+            ruleRow.coverage.rule?.verification ??
+            true,
+          require_plan_activity:
+            ruleOverride?.require_plan_activity ??
+            ruleRow.coverage.rule?.planActivity ??
+            true,
+          require_training_activity:
+            ruleOverride?.require_training_activity ??
+            ruleRow.coverage.rule?.trainingActivity ??
+            true,
+          require_indicator:
+            ruleOverride?.require_indicator ??
+            ruleRow.coverage.rule?.indicator ??
+            false,
+          notes: ruleOverride?.notes ?? null,
+        }
+      : null;
 
   const filtered = useMemo(() => {
     if (!data) return [];
@@ -227,9 +432,10 @@ export function SstCoverageMatrix({
             Matriz de cobertura de los 60 estándares
           </h2>
           <p>
-            Cruza cada estándar con la autoevaluación 0312, la verificación con
-            evidencia, el plan anual, el plan de capacitación y las acciones
-            abiertas. La cobertura resume cuatro fuentes y no reemplaza la
+            Cruza cada estándar con los criterios configurados para su
+            cobertura (autoevaluación, verificación con evidencia, plan anual,
+            capacitación e indicador cuando aplique) y las acciones abiertas.
+            La cobertura resume el diagnóstico interno y no reemplaza la
             calificación oficial.
           </p>
         </div>
@@ -399,6 +605,16 @@ export function SstCoverageMatrix({
           {filtered.length} de {data.rows.length} estándares
         </span>
       </div>
+
+      {canManage && effectiveRule && ruleRow && (
+        <CoverageRuleEditor
+          key={effectiveRule.standard_code}
+          code={effectiveRule.standard_code}
+          title={effectiveRule.title ?? ruleRow.title}
+          rule={effectiveRule}
+          onClose={() => setRuleCode(null)}
+        />
+      )}
 
       {grouped.length === 0 ? (
         <div className="empty-state empty-state--compact">
@@ -597,6 +813,17 @@ export function SstCoverageMatrix({
                           >
                             {row.coverage.statusLabel} · {row.coverage.pct}%
                           </span>
+                          {(row.coverage.criteria ?? []).length > 0 && (
+                            <div className="table-secondary">
+                              Criterios:{' '}
+                              {row.coverage.criteria!
+                                .map(
+                                  (criterion) =>
+                                    `${criterion.met ? '✓' : '○'} ${criterion.label}`,
+                                )
+                                .join(' · ')}
+                            </div>
+                          )}
                           <div className="sst-coverage-gaps">
                             {row.coverage.gaps.length > 0
                               ? row.coverage.gaps.join(' · ')
@@ -606,12 +833,23 @@ export function SstCoverageMatrix({
                           </div>
                         </td>
                         <td data-label="Acceso">
-                          <Link
-                            to={row.standardLink}
-                            className="button button--primary button--small"
-                          >
-                            Abrir estándar
-                          </Link>
+                          <div className="row-actions">
+                            <Link
+                              to={row.standardLink}
+                              className="button button--primary button--small"
+                            >
+                              Abrir estándar
+                            </Link>
+                            {canManage && (
+                              <button
+                                type="button"
+                                className="button button--ghost button--small"
+                                onClick={() => setRuleCode(row.code)}
+                              >
+                                Ajustar criterios
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}

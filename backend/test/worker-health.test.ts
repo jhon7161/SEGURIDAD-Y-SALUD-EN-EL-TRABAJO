@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildWorkerHealthSummary,
+  workerHealthQuerySchema,
   type WorkerExam,
   type WorkerRecommendation,
   type WorkerSveRecord,
@@ -87,6 +88,25 @@ const exposure = {
 };
 
 describe('resumen ocupacional individual', () => {
+  it('valida vistas y paginación del historial ocupacional', () => {
+    expect(workerHealthQuerySchema.parse({})).toEqual({
+      view: 'summary',
+      page: 1,
+      pageSize: 20,
+    });
+    expect(
+      workerHealthQuerySchema.parse({
+        year: '2026',
+        view: 'history',
+        page: '2',
+        pageSize: '50',
+      }),
+    ).toEqual({ year: 2026, view: 'history', page: 2, pageSize: 50 });
+    expect(
+      workerHealthQuerySchema.safeParse({ pageSize: '101' }).success,
+    ).toBe(false);
+  });
+
   it('cruza EMO, recomendaciones, SVE y exposición con brechas de seguimiento', () => {
     const summary = buildWorkerHealthSummary({
       exams: [exam({ next_exam_date: '2026-12-01' })],

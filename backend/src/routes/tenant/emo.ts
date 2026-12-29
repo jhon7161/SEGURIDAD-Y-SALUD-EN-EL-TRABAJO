@@ -46,7 +46,7 @@ const emoRoutes: FastifyPluginAsync = async (app) => {
           requestId: ctx.requestId,
         },
         params.employeeId,
-        query.year,
+        query,
       );
       return reply.header('Cache-Control', 'no-store').send(result);
     },

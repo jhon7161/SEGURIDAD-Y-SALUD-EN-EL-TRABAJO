@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
+import { emergencyMetricsFromActivities } from '../sst/activity-service.js';
 import type { RiskActor } from './service.js';
 
 // Group by local execution month. Follow-up reflects current progress on that cohort.
@@ -207,25 +208,45 @@ function countDesignItems(
       review && typeof review === 'object'
         ? (review as Record<string, unknown>).date
         : null;
-    const itemMonths = Array.isArray(item.months)
-      ? item.months
-          .map(Number)
-          .filter((n) => Number.isInteger(n) && n >= 1 && n <= 12)
+    const scheduledMonths = Array.isArray(item.months)
+      ? [
+          ...new Set(
+            item.months
+              .map(Number)
+              .filter((n) => Number.isInteger(n) && n >= 1 && n <= 12),
+          ),
+        ]
       : [];
-    if (
+    const reviewMonth =
       executed &&
-      itemMonths.length === 0 &&
       typeof reviewDate === 'string' &&
       reviewDate.startsWith(year + '-')
-    ) {
-      const month = Number(reviewDate.slice(5, 7));
-      if (month >= 1 && month <= 12) itemMonths.push(month);
-    }
-    for (const month of new Set(itemMonths)) {
+        ? Number(reviewDate.slice(5, 7))
+        : null;
+    const executionMonth =
+      reviewMonth && reviewMonth >= 1 && reviewMonth <= 12
+        ? reviewMonth
+        : executed && scheduledMonths.length > 0
+          ? scheduledMonths[0]!
+          : null;
+    const plannedMonths =
+      scheduledMonths.length > 0
+        ? scheduledMonths
+        : executionMonth
+          ? [executionMonth]
+          : [];
+    for (const month of plannedMonths) {
       const current = result.months[month] ?? { planned: 0, executed: 0 };
       current.planned += 1;
-      if (executed) current.executed += 1;
       result.months[month] = current;
+    }
+    if (executionMonth) {
+      const current = result.months[executionMonth] ?? {
+        planned: 0,
+        executed: 0,
+      };
+      current.executed += 1;
+      result.months[executionMonth] = current;
     }
   }
   return result;
@@ -280,6 +301,40 @@ export async function emergencyIndicators(
       'SELECT design FROM sst.cycles WHERE tenant_id=$1 AND year=$2',
       [actor.tenantId, year],
     );
+    const activityRows = await client.query<{
+      kind: string;
+      status: string;
+      months: number[];
+      execution_months: number[];
+    }>(
+      `SELECT a.kind, a.status,
+              coalesce(array_agg(DISTINCT sc.month)
+                FILTER (WHERE sc.month IS NOT NULL), '{}') AS months,
+              coalesce(array_agg(DISTINCT extract(month FROM ex.executed_on)::int)
+                FILTER (WHERE ex.id IS NOT NULL), '{}') AS execution_months
+         FROM sst.activities a
+         LEFT JOIN sst.activity_schedules sc
+           ON sc.activity_id = a.id AND sc.year = a.year
+         LEFT JOIN sst.activity_executions ex
+           ON ex.activity_id = a.id AND ex.year = a.year
+          AND ex.deleted_at IS NULL
+        WHERE a.tenant_id = $1 AND a.year = $2
+          AND a.deleted_at IS NULL
+          AND (a.source_module = 'threat'
+               OR a.legacy_id LIKE 'plan-threat-%'
+               OR a.legacy_id LIKE 'training-threat-%')
+          AND (a.site_id IS NULL
+               OR app.has_tenant_wide_access()
+               OR app.is_site_accessible(a.site_id))
+        GROUP BY a.id, a.kind, a.status`,
+      [actor.tenantId, year],
+    );
+    const hasActivityModel = await client.query(
+      `SELECT 1 FROM sst.activities
+        WHERE tenant_id = $1 AND year = $2 AND deleted_at IS NULL
+        LIMIT 1`,
+      [actor.tenantId, year],
+    );
     const row = metrics.rows[0]!;
     const drillMonths = new Map(
       (row.months ?? []).map((item) => [Number(item.month), item]),
@@ -293,10 +348,9 @@ export async function emergencyIndicators(
     const perfMonths = new Map(
       performanceRows.rows.map((item) => [Number(item.month), item]),
     );
-    const design = emergencyDesignMetrics(
-      designRows.rows[0]?.design,
-      year,
-    );
+    const design = hasActivityModel.rowCount
+      ? emergencyMetricsFromActivities(activityRows.rows)
+      : emergencyDesignMetrics(designRows.rows[0]?.design, year);
     const months = Array.from({ length: 12 }, (_, index) => {
       const month = index + 1;
       const drill = drillMonths.get(month);

@@ -189,6 +189,102 @@ describe('matriz de cobertura de los 60 estándares', () => {
     });
   });
 
+  it('aplica reglas individuales por estándar sin exigir capacitación cuando no aplica', () => {
+    const matrix = buildCoverageMatrix({
+      year: 2027,
+      catalog: [
+        {
+          ...baseCatalog,
+          code: '1.1.1',
+          title: 'Responsable del SG-SST',
+          cycle: 'planear',
+        },
+      ],
+      items: [{ ...baseItem, code: '1.1.1' }],
+      design: {
+        plan: [],
+        training: [],
+      },
+      rules: {
+        '1.1.1': {
+          selfAssessment: true,
+          verification: true,
+          planActivity: false,
+          trainingActivity: false,
+          indicator: false,
+        },
+      },
+    });
+    const row = matrix.rows[0]!;
+    expect(row.coverage).toMatchObject({
+      evaluated: true,
+      verified: true,
+      planned: false,
+      trained: false,
+      pct: 100,
+      status: 'complete',
+      gaps: [],
+    });
+    expect(row.coverage.criteria.map((item) => item.key)).toEqual([
+      'self_assessment',
+      'verification',
+    ]);
+    expect(matrix.summary.coveragePct).toBe(100);
+  });
+
+  it('exige indicador solo cuando la regla lo declara aplicable', () => {
+    const catalog = [
+      {
+        ...baseCatalog,
+        code: '3.3.1',
+        title: 'Frecuencia de accidentalidad',
+        cycle: 'verificar',
+      },
+    ];
+    const withRule = buildCoverageMatrix({
+      year: 2027,
+      catalog,
+      items: [{ ...baseItem, code: '3.3.1', hasAutoEvidence: false }],
+      design: {
+        plan: [{ standards: ['3.3.1'], status: 'planned' }],
+        training: [{ standards: ['3.3.1'], status: 'planned' }],
+      },
+      rules: {
+        '3.3.1': {
+          selfAssessment: true,
+          verification: false,
+          planActivity: true,
+          trainingActivity: true,
+          indicator: true,
+        },
+      },
+    });
+    expect(withRule.rows[0]!.coverage.pct).toBe(75);
+    expect(withRule.rows[0]!.coverage.gaps).toContain('Indicador pendiente');
+    const withIndicator = buildCoverageMatrix({
+      year: 2027,
+      catalog,
+      items: [{ ...baseItem, code: '3.3.1', hasAutoEvidence: true }],
+      design: {
+        plan: [{ standards: ['3.3.1'], status: 'planned' }],
+        training: [{ standards: ['3.3.1'], status: 'planned' }],
+      },
+      rules: {
+        '3.3.1': {
+          selfAssessment: true,
+          verification: false,
+          planActivity: true,
+          trainingActivity: true,
+          indicator: true,
+        },
+      },
+    });
+    expect(withIndicator.rows[0]!.coverage.pct).toBe(100);
+    expect(withIndicator.rows[0]!.coverage.gaps).not.toContain(
+      'Indicador pendiente',
+    );
+  });
+
   it('trata un estándar marcado no aplica como exento y lo excluye del promedio', () => {
     const matrix = buildCoverageMatrix({
       year: 2027,

@@ -4,6 +4,9 @@ import { ecosystemYearQuerySchema } from '../../modules/tenant/sst/ecosystem-sch
 import {
   deleteLegalOverride,
   getLegalEngine,
+  getLegalNormVersions,
+  getLegalOverrideHistory,
+  getLegalRequirementVersions,
   legalNormInputSchema,
   legalNormKeySchema,
   legalOverrideInputSchema,
@@ -83,6 +86,58 @@ const sstLegalEngineRoutes: FastifyPluginAsync = async (app) => {
         input,
       );
       return reply.send(result);
+    },
+  );
+
+  app.get(
+    '/sst/legal-engine/norms/:normKey/versions',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const params = normParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await getLegalNormVersions(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        params.normKey,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/sst/legal-engine/requirements/:requirementKey/versions',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const params = requirementParamsSchema.parse(request.params);
+      const ctx = tenantContext(request);
+      const result = await getLegalRequirementVersions(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        params.requirementKey,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/sst/legal-engine/overrides/history',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const ctx = tenantContext(request);
+      const result = await getLegalOverrideHistory(app.db, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        requestId: ctx.requestId,
+      });
+      return reply.header('Cache-Control', 'no-store').send(result);
     },
   );
 

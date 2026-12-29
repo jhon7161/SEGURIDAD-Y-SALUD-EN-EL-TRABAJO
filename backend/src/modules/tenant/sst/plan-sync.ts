@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
-import { inferActivitySource } from './activity-source.js';
+import { activitySourceOf } from './activity-source.js';
+import { syncCycleActivities } from './activity-service.js';
 
 export type SyncActivityStatus = 'planned' | 'executed' | 'cancelled';
 
@@ -71,25 +72,7 @@ function normalizeDesignShape(raw: unknown): SyncDesign {
   } as SyncDesign;
 }
 
-export function activitySourceOf(item: {
-  id?: unknown;
-  source?: unknown;
-  source_ref?: unknown;
-}): { source: string; source_ref: string } | null {
-  const id = typeof item.id === 'string' ? item.id : '';
-  const explicit =
-    typeof item.source === 'string' && item.source.trim()
-      ? item.source.trim()
-      : '';
-  const ref =
-    typeof item.source_ref === 'string' && item.source_ref.trim()
-      ? item.source_ref.trim()
-      : '';
-  const inferred = id ? inferActivitySource(id) : null;
-  const source = explicit || inferred?.source || '';
-  const sourceRef = ref || inferred?.source_ref || '';
-  return source && sourceRef ? { source, source_ref: sourceRef } : null;
-}
+export { activitySourceOf } from './activity-source.js';
 
 function withoutCancel<
   T extends {
@@ -144,14 +127,26 @@ async function writeCycle(
   design: SyncDesign,
   userId?: string | null,
 ) {
-  await client.query(
+  const result = await client.query<{ id: string }>(
     `UPDATE sst.cycles
         SET design = $3::jsonb,
             updated_by = COALESCE($4::uuid, updated_by),
             updated_at = now()
-      WHERE tenant_id = $1 AND year = $2`,
+      WHERE tenant_id = $1 AND year = $2
+      RETURNING id`,
     [tenantId, year, JSON.stringify(design), userId ?? null],
   );
+  const cycleId = result.rows[0]?.id;
+  if (cycleId) {
+    await syncCycleActivities(
+      client,
+      tenantId,
+      cycleId,
+      year,
+      design as unknown as { plan?: unknown; training?: unknown },
+      userId,
+    );
+  }
 }
 
 function planLink(

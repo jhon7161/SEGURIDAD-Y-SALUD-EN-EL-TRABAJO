@@ -7,6 +7,26 @@ export interface ActivitySource {
  * Compatibilidad con actividades creadas antes de guardar `source`/`source_ref`:
  * el prefijo histórico del identificador sigue determinando su origen.
  */
+export function activitySourceOf(item: {
+  id?: unknown;
+  source?: unknown;
+  source_ref?: unknown;
+}): ActivitySource | null {
+  const id = typeof item.id === 'string' ? item.id : '';
+  const explicit =
+    typeof item.source === 'string' && item.source.trim()
+      ? item.source.trim()
+      : '';
+  const ref =
+    typeof item.source_ref === 'string' && item.source_ref.trim()
+      ? item.source_ref.trim()
+      : '';
+  const inferred = id ? inferActivitySource(id) : null;
+  const source = explicit || inferred?.source || '';
+  const sourceRef = ref || inferred?.source_ref || '';
+  return source && sourceRef ? { source, source_ref: sourceRef } : null;
+}
+
 export function inferActivitySource(id: string): ActivitySource | null {
   const patterns: Array<[RegExp, string]> = [
     [/^(?:plan|training)-inspection-(.+)$/, 'inspection'],

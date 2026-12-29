@@ -29,6 +29,23 @@
   gap: 10px;
 }
 
+.worker-health__views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.worker-health__views .field {
+  margin: 0;
+  min-width: 100px;
+}
+
+.worker-health__views .input {
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
 .worker-health__stats .stat-card {
   display: grid;
   gap: 4px;

@@ -279,6 +279,65 @@ async function loadOverrides(
   return result.rows;
 }
 
+interface LegalSnapshotRow {
+  captured_at: string;
+  context: LegalEngineContext;
+  norms: LegalNormRow[];
+  requirements: LegalRequirementRow[];
+  alerts: LegalAlertRow[];
+  overrides: LegalOverrideRow[];
+}
+
+async function loadLegalSnapshot(
+  client: PoolClient,
+  tenantId: string,
+  year: number,
+): Promise<LegalSnapshotRow | null> {
+  const result = await client.query<LegalSnapshotRow>(
+    `SELECT s.captured_at::text AS captured_at, s.context, s.norms,
+            s.requirements, s.alerts, s.overrides
+       FROM sst.cycle_legal_snapshots s
+       JOIN sst.cycles c ON c.id = s.cycle_id
+      WHERE s.tenant_id = $1 AND s.year = $2
+      ORDER BY s.captured_at DESC
+      LIMIT 1`,
+    [tenantId, year],
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function captureCycleLegalSnapshot(
+  client: PoolClient,
+  tenantId: string,
+  cycleId: string,
+  year: number,
+) {
+  const [context, norms, requirements, alerts, overrides] = await Promise.all([
+    contextForYear(client, tenantId, year),
+    loadEffectiveNorms(client, tenantId),
+    loadEffectiveRequirements(client, tenantId),
+    loadEffectiveAlerts(client, tenantId),
+    loadOverrides(client, tenantId),
+  ]);
+  await client.query(
+    `INSERT INTO sst.cycle_legal_snapshots (
+       tenant_id, cycle_id, year, context, norms, requirements, alerts, overrides
+     ) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb)
+     ON CONFLICT (cycle_id) DO NOTHING`,
+    [
+      tenantId,
+      cycleId,
+      year,
+      JSON.stringify(context),
+      JSON.stringify(norms),
+      JSON.stringify(requirements),
+      JSON.stringify(alerts),
+      JSON.stringify(overrides),
+    ],
+  );
+  return { captured: true, norms: norms.length, requirements: requirements.length, alerts: alerts.length };
+}
+
 export async function getLegalEngine(
   pool: Pool,
   actor: LegalEngineActor,
@@ -292,6 +351,36 @@ export async function getLegalEngine(
         actor.userId,
         actor.requestId,
       );
+      const cycle = await client.query<{ status: string }>(
+        `SELECT status::text AS status FROM sst.cycles
+          WHERE tenant_id = $1 AND year = $2`,
+        [actor.tenantId, year],
+      );
+      const snapshot = await loadLegalSnapshot(client, actor.tenantId, year);
+      if (
+        snapshot &&
+        (cycle.rows[0]?.status === 'closed' ||
+          cycle.rows[0]?.status === 'closing')
+      ) {
+        const snapshotContext =
+          snapshot.context &&
+          typeof snapshot.context === 'object' &&
+          typeof snapshot.context.workers === 'number'
+            ? snapshot.context
+            : await contextForYear(client, actor.tenantId, year);
+        const resolved = resolveLegalEngine({
+          context: snapshotContext,
+          norms: snapshot.norms ?? [],
+          requirements: snapshot.requirements ?? [],
+          alerts: snapshot.alerts ?? [],
+          overrides: snapshot.overrides ?? [],
+        });
+        return {
+          year,
+          ...resolved,
+          snapshot: { used: true, captured_at: snapshot.captured_at },
+        };
+      }
       const [context, norms, requirements, alerts, overrides] =
         await Promise.all([
           contextForYear(client, actor.tenantId, year),
@@ -307,7 +396,11 @@ export async function getLegalEngine(
         alerts,
         overrides,
       });
-      return { year, ...resolved };
+      return {
+        year,
+        ...resolved,
+        snapshot: { used: false, captured_at: null },
+      };
     });
   } catch (error) {
     throw mapPostgresError(error);
@@ -329,7 +422,11 @@ export async function upsertLegalNorm(
         actor.userId,
         actor.requestId,
       );
-      const result = await client.query<{ id: string; norm_key: string }>(
+      const result = await client.query<{
+        id: string;
+        norm_key: string;
+        version: number;
+      }>(
         `INSERT INTO sst.legal_norms (
            tenant_id, norm_key, name, year, category, status, base,
            official_url, source_label, note, tags, applies_rule, reviewed_at,
@@ -355,8 +452,9 @@ export async function upsertLegalNorm(
            sort_order = EXCLUDED.sort_order,
            is_active = EXCLUDED.is_active,
            updated_by = EXCLUDED.updated_by,
+           version = sst.legal_norms.version + 1,
            updated_at = now()
-         RETURNING id, norm_key`,
+         RETURNING id, norm_key, version`,
         [
           actor.tenantId,
           key,
@@ -376,7 +474,29 @@ export async function upsertLegalNorm(
           actor.userId,
         ],
       );
-      return { norm_key: result.rows[0]!.norm_key, id: result.rows[0]!.id };
+      const saved = result.rows[0]!;
+      await client.query(
+        `INSERT INTO sst.legal_norm_versions (
+           tenant_id, norm_id, norm_key, version, snapshot, created_by
+         )
+         SELECT n.tenant_id, n.id, n.norm_key, n.version,
+                jsonb_build_object(
+                  'id', n.id, 'tenant_id', n.tenant_id, 'norm_key', n.norm_key,
+                  'name', n.name, 'year', n.year, 'category', n.category,
+                  'status', n.status, 'base', n.base,
+                  'official_url', n.official_url,
+                  'source_label', n.source_label, 'note', n.note,
+                  'tags', n.tags, 'applies_rule', n.applies_rule,
+                  'reviewed_at', n.reviewed_at, 'sort_order', n.sort_order,
+                  'is_active', n.is_active
+                ),
+                $2
+           FROM sst.legal_norms n
+          WHERE n.id = $1
+         ON CONFLICT (norm_id, version) DO NOTHING`,
+        [saved.id, actor.userId],
+      );
+      return { norm_key: saved.norm_key, id: saved.id, version: saved.version };
     });
   } catch (error) {
     throw mapPostgresError(error);
@@ -413,7 +533,11 @@ export async function upsertLegalRequirement(
           400,
         );
       }
-      const result = await client.query<{ id: string; requirement_key: string }>(
+      const result = await client.query<{
+        id: string;
+        requirement_key: string;
+        version: number;
+      }>(
         `INSERT INTO sst.legal_requirements (
            tenant_id, norm_id, norm_key, requirement_key, article, requirement,
            applies_to, responsible, evidence, standard_codes, applies_rule,
@@ -437,8 +561,9 @@ export async function upsertLegalRequirement(
            sort_order = EXCLUDED.sort_order,
            is_active = EXCLUDED.is_active,
            updated_by = EXCLUDED.updated_by,
+           version = sst.legal_requirements.version + 1,
            updated_at = now()
-         RETURNING id, requirement_key`,
+         RETURNING id, requirement_key, version`,
         [
           actor.tenantId,
           norm.rows[0].id,
@@ -456,9 +581,32 @@ export async function upsertLegalRequirement(
           actor.userId,
         ],
       );
+      const savedRequirement = result.rows[0]!;
+      await client.query(
+        `INSERT INTO sst.legal_requirement_versions (
+           tenant_id, requirement_id, norm_id, requirement_key, version,
+           snapshot, created_by
+         )
+         SELECT r.tenant_id, r.id, r.norm_id, r.requirement_key, r.version,
+                jsonb_build_object(
+                  'id', r.id, 'tenant_id', r.tenant_id, 'norm_id', r.norm_id,
+                  'norm_key', r.norm_key, 'requirement_key', r.requirement_key,
+                  'article', r.article, 'requirement', r.requirement,
+                  'applies_to', r.applies_to, 'responsible', r.responsible,
+                  'evidence', r.evidence, 'standard_codes', r.standard_codes,
+                  'applies_rule', r.applies_rule, 'sort_order', r.sort_order,
+                  'is_active', r.is_active
+                ),
+                $2
+           FROM sst.legal_requirements r
+          WHERE r.id = $1
+         ON CONFLICT (requirement_id, version) DO NOTHING`,
+        [savedRequirement.id, actor.userId],
+      );
       return {
-        requirement_key: result.rows[0]!.requirement_key,
-        id: result.rows[0]!.id,
+        requirement_key: savedRequirement.requirement_key,
+        id: savedRequirement.id,
+        version: savedRequirement.version,
       };
     });
   } catch (error) {
@@ -500,16 +648,19 @@ export async function setLegalOverride(
           404,
         );
       }
-      await client.query(
+      const savedOverride = await client.query<{ version: number }>(
         `INSERT INTO sst.tenant_legal_overrides (
-           tenant_id, target_type, target_key, applies, reason, updated_by, updated_at
+           tenant_id, target_type, target_key, applies, reason, updated_by,
+           updated_at
          ) VALUES ($1, $2, $3, $4, $5, $6, now())
          ON CONFLICT (tenant_id, target_type, target_key)
          DO UPDATE SET
            applies = EXCLUDED.applies,
            reason = EXCLUDED.reason,
            updated_by = EXCLUDED.updated_by,
-           updated_at = now()`,
+           version = sst.tenant_legal_overrides.version + 1,
+           updated_at = now()
+         RETURNING version`,
         [
           actor.tenantId,
           input.target_type,
@@ -519,10 +670,27 @@ export async function setLegalOverride(
           actor.userId,
         ],
       );
+      const version = savedOverride.rows[0]?.version ?? 1;
+      await client.query(
+        `INSERT INTO sst.tenant_legal_override_history (
+           tenant_id, target_type, target_key, applies, reason, action,
+           version, changed_by
+         ) VALUES ($1, $2, $3, $4, $5, 'set', $6, $7)`,
+        [
+          actor.tenantId,
+          input.target_type,
+          input.target_key,
+          input.applies,
+          input.reason,
+          version,
+          actor.userId,
+        ],
+      );
       return {
         target_type: input.target_type,
         target_key: input.target_key,
         applies: input.applies,
+        version,
       };
     });
   } catch (error) {
@@ -544,12 +712,137 @@ export async function deleteLegalOverride(
         actor.userId,
         actor.requestId,
       );
-      await client.query(
+      const removed = await client.query<{
+        applies: boolean;
+        reason: string;
+        version: number;
+      }>(
         `DELETE FROM sst.tenant_legal_overrides
-          WHERE tenant_id = $1 AND target_type = $2 AND target_key = $3`,
+          WHERE tenant_id = $1 AND target_type = $2 AND target_key = $3
+          RETURNING applies, reason, version`,
         [actor.tenantId, targetType, targetKey],
       );
+      if (removed.rows[0]) {
+        const previous = removed.rows[0];
+        await client.query(
+          `INSERT INTO sst.tenant_legal_override_history (
+             tenant_id, target_type, target_key, applies, reason, action,
+             version, changed_by
+           ) VALUES ($1, $2, $3, $4, $5, 'removed', $6, $7)`,
+          [
+            actor.tenantId,
+            targetType,
+            targetKey,
+            previous.applies,
+            previous.reason,
+            previous.version,
+            actor.userId,
+          ],
+        );
+      }
       return { ok: true };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function getLegalNormVersions(
+  pool: Pool,
+  actor: LegalEngineActor,
+  normKey: string,
+) {
+  const key = legalNormKeySchema.parse(normKey);
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+      const result = await client.query<{
+        id: string;
+        tenant_id: string | null;
+        norm_key: string;
+        version: number;
+        snapshot: Record<string, unknown>;
+        created_at: string;
+      }>(
+        `SELECT id, tenant_id, norm_key, version, snapshot,
+                created_at::text AS created_at
+           FROM sst.legal_norm_versions
+          WHERE norm_key = $1
+            AND (tenant_id = $2 OR tenant_id IS NULL)
+          ORDER BY version DESC, created_at DESC`,
+        [key, actor.tenantId],
+      );
+      return { norm_key: key, items: result.rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function getLegalRequirementVersions(
+  pool: Pool,
+  actor: LegalEngineActor,
+  requirementKey: string,
+) {
+  const key = legalRequirementKeySchema.parse(requirementKey);
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+      const result = await client.query<{
+        id: string;
+        tenant_id: string | null;
+        requirement_key: string;
+        version: number;
+        snapshot: Record<string, unknown>;
+        created_at: string;
+      }>(
+        `SELECT id, tenant_id, requirement_key, version, snapshot,
+                created_at::text AS created_at
+           FROM sst.legal_requirement_versions
+          WHERE requirement_key = $1
+            AND (tenant_id = $2 OR tenant_id IS NULL)
+          ORDER BY version DESC, created_at DESC`,
+        [key, actor.tenantId],
+      );
+      return { requirement_key: key, items: result.rows };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function getLegalOverrideHistory(
+  pool: Pool,
+  actor: LegalEngineActor,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+      const result = await client.query(
+        `SELECT id, target_type, target_key, applies, reason, action,
+                version, changed_by, changed_at::text AS changed_at
+           FROM sst.tenant_legal_override_history
+          WHERE tenant_id = $1
+          ORDER BY changed_at DESC
+          LIMIT 200`,
+        [actor.tenantId],
+      );
+      return { items: result.rows };
     });
   } catch (error) {
     throw mapPostgresError(error);
