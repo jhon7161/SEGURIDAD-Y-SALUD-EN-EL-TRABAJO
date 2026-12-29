@@ -248,7 +248,10 @@ export function TenantEmoPage() {
   const [notifyUpcoming, notifyUpcomingState] =
     useNotifyUpcomingEmoExamsMutation();
   const [reminderNotice, setReminderNotice] = useState<string | null>(null);
-  const [updateExam] = useUpdateEmoExamMutation();
+  const [updateExam, { isLoading: updatingExam }] = useUpdateEmoExamMutation();
+  const [editingExit, setEditingExit] = useState<EmoExam | null>(null);
+  const [editStatus, setEditStatus] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
   const [createRecommendation, { isLoading: creatingRecommendation }] =
     useCreateEmoRecommendationMutation();
   const [createUploadUrl] = useCreateUploadUrlMutation();
@@ -895,7 +898,38 @@ export function TenantEmoPage() {
     );
   }
 
+  function openExitEditor(exam: EmoExam, status = exam.status) {
+    setEditError(null);
+    setEditingExit(exam);
+    setEditStatus(status);
+  }
+
+  async function saveExitDates(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingExit || updatingExam || !canManageClinical) return;
+    const data = new FormData(event.currentTarget);
+    const patch: Record<string, string | null> = {};
+    if (editStatus !== editingExit.status) patch.status = editStatus;
+    for (const field of ['scheduled_date', 'performed_date'] as const) {
+      const value = String(data.get(field) || '') || null;
+      if (value !== editingExit[field]) patch[field] = value;
+    }
+    setEditError(null);
+    try {
+      if (Object.keys(patch).length) {
+        await updateExam({ id: editingExit.id, ...patch }).unwrap();
+      }
+      setEditingExit(null);
+    } catch (err) {
+      setEditError(queryErrorMessage(err, 'No se pudo actualizar el egreso.'));
+    }
+  }
+
   async function markExamFinished(exam: EmoExam) {
+    if (exam.exam_type === 'egreso') {
+      openExitEditor(exam, 'finished');
+      return;
+    }
     setError(null);
     try {
       await updateExam({ id: exam.id, status: 'finished' }).unwrap();
@@ -1687,7 +1721,13 @@ export function TenantEmoPage() {
                 {canManageClinical && (
                   <td className="table-actions">
                     <div className="row-actions">
-                      {exam.status !== 'finished' && (
+                      {exam.exam_type === 'egreso' && (
+                        <button type="button" className="button button--ghost button--small"
+                          onClick={() => openExitEditor(exam)}>
+                          Editar fechas y estado
+                        </button>
+                      )}
+                      {exam.status !== 'finished' && !(exam.exam_type === 'egreso' && exam.status === 'cancelled') && (
                         <button
                           type="button"
                           className="button button--ghost button--small"
@@ -2029,6 +2069,41 @@ export function TenantEmoPage() {
           </div>
         </form>
       </FullScreenView>
+
+      {editingExit && canManageClinical && (
+        <FullScreenView open title="Actualizar examen de egreso" eyebrow="SST · EMO"
+          onClose={() => { if (!updatingExam) setEditingExit(null); }}>
+          <form className="form-section" onSubmit={saveExitDates}>
+            <strong>{editingExit.employee_name}</strong>
+            <label className="field"><span>Estado</span>
+              <select className="input" value={editStatus} onChange={e => setEditStatus(e.target.value)}>
+                {Object.entries(STATUS_LABELS).map(([key, label]) => (
+                  <option key={key} value={key}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <div className="form-grid form-grid--two">
+              <label className="field"><span>Fecha programada{editStatus === 'scheduled' && ' *'}</span>
+                <input className="input" type="date" name="scheduled_date"
+                  defaultValue={editingExit.scheduled_date ?? ''} required={editStatus === 'scheduled'} />
+              </label>
+              <label className="field"><span>Fecha de realización{['performed', 'pending_result', 'finished'].includes(editStatus) && ' *'}</span>
+                <input className="input" type="date" name="performed_date"
+                  defaultValue={editingExit.performed_date ?? ''}
+                  required={['performed', 'pending_result', 'finished'].includes(editStatus)} />
+              </label>
+            </div>
+            {editError && <div role="alert"><Alert tone="error">{editError}</Alert></div>}
+            <div className="form-actions">
+              <button type="button" className="button button--ghost" disabled={updatingExam}
+                onClick={() => setEditingExit(null)}>Cancelar</button>
+              <button type="submit" className="button button--primary" disabled={updatingExam}>
+                {updatingExam ? 'Guardando…' : 'Guardar cambios'}
+              </button>
+            </div>
+          </form>
+        </FullScreenView>
+      )}
 
       <FullScreenView open={examOpen} title="Nuevo examen médico ocupacional" eyebrow="SST · EMO" onClose={() => { setExamOpen(false); setExamFile(null); setRecommendationFile(null); setSelectedPerson(null); setPersonQuery(''); setPersonSearch(''); }} wide>
         <form className="form-section" onSubmit={handleCreateExam}>

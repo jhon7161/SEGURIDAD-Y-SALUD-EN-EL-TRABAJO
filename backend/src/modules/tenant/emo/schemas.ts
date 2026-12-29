@@ -26,6 +26,29 @@ export const emoConceptSchema = z.enum([
 
 export const riskLevelSchema = z.enum(['I', 'II', 'III', 'IV', 'V']);
 
+export const examDatesSchema = z.object({
+exam_type: z.string(),
+status: z.string(),
+scheduled_date: z.string().nullable().optional(),
+performed_date: z.string().nullable().optional(),
+}).superRefine((value, ctx) => {
+  if (value.exam_type !== 'egreso') return;
+  for (const field of ['scheduled_date', 'performed_date'] as const) {
+    const date = value[field];
+    const required = field === 'scheduled_date'
+      ? value.status === 'scheduled'
+      : ['performed', 'pending_result', 'finished'].includes(value.status);
+    if ((required && !date) || (date && !z.string().date().safeParse(date).success)) {
+      ctx.addIssue({
+        code: 'custom', path: [field],
+        message: field === 'scheduled_date'
+          ? 'Indica una fecha de programación válida.'
+          : 'Indica una fecha de realización válida.',
+      });
+    }
+  }
+});
+
 export const createExamSchema = z
   .object({
     employee_id: z.string().uuid().optional().nullable(),
@@ -54,19 +77,10 @@ export const createExamSchema = z
     path: ['employee_id'],
   })
   .superRefine((value, ctx) => {
-    if (value.exam_type !== 'egreso') return;
-    for (const field of ['scheduled_date', 'performed_date'] as const) {
-      const date = value[field];
-      const required = field === 'scheduled_date'
-        ? value.status === 'scheduled'
-        : ['performed', 'pending_result', 'finished'].includes(value.status);
-      if ((required && !date) || (date && !z.string().date().safeParse(date).success)) {
-        ctx.addIssue({
-          code: 'custom', path: [field],
-          message: field === 'scheduled_date'
-            ? 'Indica una fecha de programación válida.'
-            : 'Indica una fecha de realización válida.',
-        });
+    const result = examDatesSchema.safeParse(value);
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        ctx.addIssue({ code: 'custom', path: issue.path, message: issue.message });
       }
     }
   });

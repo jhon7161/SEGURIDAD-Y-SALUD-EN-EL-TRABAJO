@@ -4,6 +4,7 @@ import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { assertTenantStoragePath } from '../../../lib/storage-path.js';
 import { logMedicalAccess } from './access-log.js';
+import { examDatesSchema } from './schemas.js';
 import type {
   CreateExamInput,
   RecommendationInput,
@@ -664,6 +665,31 @@ export async function updateExam(
         actor.tenantId,
         input.recommendations_document_path,
       );
+      if (input.status !== undefined || input.scheduled_date !== undefined ||
+          input.performed_date !== undefined) {
+        // El bloqueo mantiene estable la versión que completa los campos omitidos del PATCH.
+        const existing = await client.query<{
+          exam_type: string; status: string;
+          scheduled_date: string | null; performed_date: string | null;
+        }>(
+          `SELECT exam_type::text, status::text, scheduled_date::text, performed_date::text
+             FROM sst.occupational_exams
+            WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+            FOR UPDATE`,
+          [id, actor.tenantId],
+        );
+        const row = existing.rows[0];
+        if (!row) throw new AppError('not_found', 'Examen no encontrado', 404);
+        const dates = examDatesSchema.safeParse({
+          exam_type: row.exam_type,
+          status: input.status ?? row.status,
+          scheduled_date: input.scheduled_date === undefined ? row.scheduled_date : input.scheduled_date,
+          performed_date: input.performed_date === undefined ? row.performed_date : input.performed_date,
+        });
+        if (!dates.success) {
+          throw new AppError('bad_request', dates.error.issues[0]!.message, 400);
+        }
+      }
       const fields: string[] = [];
       const vals: unknown[] = [];
       let i = 1;
