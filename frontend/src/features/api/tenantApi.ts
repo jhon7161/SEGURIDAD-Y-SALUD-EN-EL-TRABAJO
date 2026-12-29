@@ -343,6 +343,7 @@ export const {
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,
   useUpdateMyEmployeePhotoMutation,
+  useGetTerminationReviewQuery,
   useTerminateEmployeeMutation,
   useRehireEmployeeMutation,
   useCreateEmployeeAccountMutation,

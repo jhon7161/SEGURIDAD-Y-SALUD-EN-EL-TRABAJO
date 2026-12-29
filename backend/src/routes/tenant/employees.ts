@@ -1,3 +1,4 @@
+import { reviewTermination, terminationReviewQuery } from '../../modules/tenant/employees/termination-review.js';
 import type { FastifyPluginAsync } from 'fastify';
 import {
   createEmployee,
@@ -264,6 +265,17 @@ const tenantEmployeeRoutes: FastifyPluginAsync = async (app) => {
         requestId: context.requestId,
       });
       return reply.send(result);
+    },
+  );
+
+  app.get(
+    '/employees/:id/termination-review',
+    tenantDbGuard('employee.terminate'),
+    async (request, reply) => {
+      const { id } = employeeParamsSchema.parse(request.params);
+      const { date } = terminationReviewQuery.parse(request.query);
+      const result = await reviewTermination(app.db, tenantContext(request), id, date);
+      return reply.header('Cache-Control', 'no-store').send(result);
     },
   );
 

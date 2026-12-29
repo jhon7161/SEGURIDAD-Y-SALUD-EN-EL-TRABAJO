@@ -4,6 +4,7 @@ import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
 import {
   useGetEppReturnContextQuery,
+  useGetTerminationReviewQuery,
   useTerminateEmployeeMutation,
   type TenantEmployee,
 } from '../api/tenantApi';
@@ -26,10 +27,16 @@ const REASONS = [
 ];
 
 function today(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
 }
+
+const examStatus: Record<string, string> = {
+  pending: 'Pendiente',
+  scheduled: 'Programado',
+  performed: 'Realizado',
+  pending_result: 'Resultado pendiente',
+  finished: 'Finalizado',
+};
 
 export function EmployeeTerminationDialog({
   open,
@@ -38,12 +45,18 @@ export function EmployeeTerminationDialog({
   onSuccess,
 }: EmployeeTerminationDialogProps) {
   const [terminate, { isLoading }] = useTerminateEmployeeMutation();
-  const { data: eppReturns } = useGetEppReturnContextQuery(
+  const { currentData: eppReturns, isError: eppError, isFetching: checkingEpp } = useGetEppReturnContextQuery(
     employee?.id ?? '',
-    { skip: !open || !employee },
+    { skip: !open || !employee, refetchOnMountOrArgChange: true },
   );
-  const pendingUniforms = eppReturns?.outstanding ?? [];
+  const pendingReturns = eppReturns?.outstanding ?? [];
   const [date, setDate] = useState(today());
+  const validDate = Boolean(date && date <= today() && (!employee?.hire_date || date >= employee.hire_date));
+  const { currentData: review, isFetching: checking, isError: reviewError } =
+    useGetTerminationReviewQuery({ id: employee?.id ?? '', date }, {
+      skip: !open || !employee || !validDate,
+      refetchOnMountOrArgChange: true,
+    });
   const [reason, setReason] = useState(REASONS[0]!);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -105,10 +118,38 @@ export function EmployeeTerminationDialog({
           acceso del usuario. El colaborador, su historial y su cuenta se
           conservan para un futuro reingreso.
         </Alert>
-        {pendingUniforms.length > 0 && (
-          <Alert tone="warning" title="EPP uniforme pendiente de devolución">
-            {pendingUniforms.length} EPP uniforme(s) pendiente(s):{' '}
-            {pendingUniforms
+        <section className="field" aria-label="Revisión de egreso" aria-live="polite">
+          <strong>Revisión de egreso</strong>
+          {!validDate ? <span>Selecciona una fecha válida entre el ingreso y hoy.</span>
+            : checking ? <span>Consultando turnos y seguimiento de SST…</span>
+            : reviewError ? <Alert tone="warning">No se pudo consultar el seguimiento. Verifica los pendientes con Nómina y SST.</Alert>
+            : review && (
+              <>
+                {review.shifts === null ? <span>Turnos posteriores al egreso · Sin acceso</span>
+                  : review.shifts > 0 ? (
+                    <Alert tone="warning" title="Reprogramación pendiente">
+                      Turnos programados después del egreso en tus sedes: {review.shifts}.
+                      Coordina su reasignación. El egreso no los cancela automáticamente.
+                    </Alert>
+                  ) : <span>Sin turnos posteriores programados en tus sedes.</span>}
+                {review.medical ? (
+                  <>
+                    <span>Examen de egreso · {review.medical.exam
+                      ? examStatus[review.medical.exam] ?? 'Por revisar'
+                      : 'Sin registro visible en esta vinculación'}</span>
+                    <span>Restricciones activas en la fecha de egreso · {review.medical.restrictions}</span>
+                  </>
+                ) : <span>Seguimiento médico · Consulta con SST</span>}
+              </>
+            )}
+          {checkingEpp ? <span>Verificando devoluciones de EPP…</span>
+            : eppError ? <Alert tone="warning">No se pudo comprobar la devolución de EPP. Consulta con SST.</Alert>
+            : eppReturns && !pendingReturns.length && <span>Sin EPP pendientes de devolución.</span>}
+        </section>
+        {!checkingEpp && !eppError && pendingReturns.length > 0 && (
+          <Alert tone="warning" title="EPP pendientes de devolución">
+            {' '}
+            {pendingReturns
               .map((item) => `${item.name} (${item.pending_quantity})`)
               .join(', ')}
             . El paz y salvo SST se genera en EPP → Devoluciones y paz y salvo
@@ -160,7 +201,7 @@ export function EmployeeTerminationDialog({
           <button
             type="submit"
             className="button button--primary"
-            disabled={isLoading}
+            disabled={isLoading || !validDate}
           >
             {isLoading ? 'Registrando…' : 'Confirmar egreso'}
           </button>

@@ -209,6 +209,17 @@ export const employeesEndpoints = (builder: TenantBuilder) => ({
     }),
     invalidatesTags: ['EmployeeProfile'],
   }),
+  getTerminationReview: builder.query<
+    { shifts: number | null; medical: { exam: string | null; restrictions: number } | null },
+    { id: string; date: string }
+  >({
+    query: ({ id, date }) => ({
+      url: `/v1/tenant/employees/${id}/termination-review`,
+      params: { date },
+    }),
+    keepUnusedDataFor: 0,
+    providesTags: ['Employees', 'Shifts', 'EmoExams', 'EmoRecommendations'],
+  }),
   terminateEmployee: builder.mutation<
     TenantEmployee,
     {
