@@ -152,6 +152,9 @@ function CoverageRuleEditor({
   const [save, saveState] = useSaveSstEcosystemCoverageRuleMutation();
   const [remove, removeState] = useDeleteSstEcosystemCoverageRuleMutation();
 
+  const hasCriteria = form.require_self_assessment || form.require_verification ||
+    form.require_plan_activity || form.require_training_activity || form.require_indicator;
+
   async function handleSave() {
     setError(null);
     setNotice(null);
@@ -160,7 +163,7 @@ function CoverageRuleEditor({
         code,
         body: {
           ...form,
-          notes: form.notes.trim() || undefined,
+          notes: form.notes.trim(),
         },
       }).unwrap();
       setNotice(`Criterios de ${code} actualizados para la empresa.`);
@@ -241,11 +244,12 @@ function CoverageRuleEditor({
           }
         />
       </label>
+      {!hasCriteria && <p role="alert">Selecciona al menos un criterio de cobertura.</p>}
       <div className="row-actions" style={{ marginTop: 10 }}>
         <button
           type="button"
           className="button button--primary button--small"
-          disabled={saveState.isLoading}
+          disabled={!hasCriteria || saveState.isLoading}
           onClick={() => void handleSave()}
         >
           {saveState.isLoading ? 'Guardando…' : 'Guardar criterios'}

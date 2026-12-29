@@ -2736,6 +2736,11 @@ export async function saveCoverageRule(
           input.require_indicator ?? base?.require_indicator ?? false,
         notes: input.notes ?? base?.notes ?? null,
       };
+      if (!merged.require_self_assessment && !merged.require_verification &&
+          !merged.require_plan_activity && !merged.require_training_activity &&
+          !merged.require_indicator) {
+        throw new AppError('bad_request', 'Selecciona al menos un criterio de cobertura.', 400);
+      }
       await client.query(
         `INSERT INTO sst.standard_coverage_rules (
            tenant_id, standard_code, require_self_assessment,

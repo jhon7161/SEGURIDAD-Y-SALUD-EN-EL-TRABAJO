@@ -5,6 +5,19 @@ import {
 } from '../src/modules/tenant/risks/emergency-indicators.js';
 
 describe('indicadores de emergencias', () => {
+  it('limita actividades antiguas por sede y amenaza sin sumar orígenes desconocidos', () => {
+    const design = { plan: [
+      { id: 'plan-threat-a-people', site_id: 'norte' },
+      { id: 'plan-threat-b-people', site_id: 'sur' },
+      { id: 'plan-threat-a-resources', source_ref: 'a-resources' },
+      { id: 'plan-threat-b-processes' },
+      { id: 'plan-threat-unknown-people' },
+    ] };
+    const scope = { sites: new Set(['norte']), threats: new Set(['a']) };
+    expect(emergencyDesignMetrics(design, 2027, scope).interventions.planned).toBe(2);
+    expect(emergencyDesignMetrics(design, 2027).interventions.planned).toBe(5);
+  });
+
   it('cuenta solo intervenciones y capacitaciones de amenazas de la vigencia', () => {
     const metrics = emergencyDesignMetrics(
       {

@@ -32,6 +32,20 @@ const baseItem = {
 };
 
 describe('matriz de cobertura de los 60 estándares', () => {
+  it('una regla vacía no concede cobertura automática', () => {
+    const matrix = buildCoverageMatrix({
+      year: 2027,
+      catalog: [{ ...baseCatalog, code: '1.1.1', title: 'Responsable', cycle: 'planear' }],
+      items: [],
+      design: { plan: [], training: [] },
+      rules: { '1.1.1': {
+        selfAssessment: false, verification: false, planActivity: false,
+        trainingActivity: false, indicator: false,
+      } },
+    });
+    expect(matrix.rows[0]?.coverage).toMatchObject({ pct: 0, status: 'gap' });
+  });
+
   it('cruza autoevaluación, evidencia, plan y capacitación sin contar canceladas', () => {
     const matrix = buildCoverageMatrix({
       year: 2027,

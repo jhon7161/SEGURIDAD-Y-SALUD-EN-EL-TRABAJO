@@ -12,7 +12,9 @@ export interface ActivityActor {
 }
 
 export const activityExecutionInputSchema = z.object({
-  executed_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  executed_on: z.string().refine((date) => isoDate(date) === date, {
+    message: 'La fecha de ejecución no es válida.',
+  }),
   participants: z.number().int().min(0).max(100_000).optional().default(0),
   responsible: z.string().trim().max(200).optional(),
   evidence_path: z.string().trim().max(600).optional(),
@@ -98,6 +100,8 @@ function numberArray(value: unknown): number[] {
 function isoDate(value: unknown, year?: number): string | null {
   const candidate = text(value);
   if (!candidate || !/^\d{4}-\d{2}-\d{2}$/.test(candidate)) return null;
+  const parsed = new Date(candidate + 'T00:00:00Z');
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== candidate) return null;
   if (year && !candidate.startsWith(`${year}-`)) return null;
   return candidate;
 }
@@ -217,7 +221,7 @@ function reviewOutcome(
 }
 
 /**
- * Mantiene sincronizadas las tablas normalizadas de actividades con el dise��o
+ * Mantiene sincronizadas las tablas normalizadas de actividades con el diseño
  * anual existente. Es idempotente y conserva las ejecuciones manuales que no
  * tengan `external_key = 'legacy'`.
  */
@@ -535,7 +539,10 @@ export async function syncCycleActivities(
       return {
         kind: item.kind,
         legacy_id: item.legacyId,
-        executed_on: legacyExecutionDate(item, year),
+        executed_on: legacyExecutionDate({
+          months: item.months,
+          execution_review: item.executionReview,
+        }, year),
         responsible: item.responsible,
         evidence_path: item.evidencePath,
         evidence_name: item.evidenceName,
@@ -743,11 +750,12 @@ export async function createActivityExecution(
         legacy_id: string;
         responsible: string | null;
         site_id: string | null;
+        activity_status: string;
         cycle_status: string;
         design: unknown;
       }>(
         `SELECT a.id, a.cycle_id, a.year, a.kind, a.legacy_id,
-                a.responsible, a.site_id, c.status::text AS cycle_status,
+                a.responsible, a.site_id, a.status AS activity_status, c.status::text AS cycle_status,
                 c.design
            FROM sst.activities a
            JOIN sst.cycles c ON c.id = a.cycle_id
@@ -768,6 +776,9 @@ export async function createActivityExecution(
           'La actividad no existe o no está disponible en tu ámbito.',
           404,
         );
+      }
+      if (activity.activity_status === 'cancelled') {
+        throw new AppError('conflict', 'No se puede ejecutar una actividad cancelada.', 409);
       }
       if (activity.cycle_status === 'closed' || activity.cycle_status === 'closing') {
         throw new AppError(

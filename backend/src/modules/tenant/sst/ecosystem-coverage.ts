@@ -232,12 +232,15 @@ export function buildCoverageMatrix(input: {
         met: hasIndicator,
       });
     }
+    if (!noAplica && criteria.length === 0) {
+      gaps.push('Configurar al menos un criterio de cobertura');
+    }
     const met = criteria.filter((criterion) => criterion.met).length;
     const pct = noAplica
       ? 100
       : criteria.length > 0
         ? Math.round((met / criteria.length) * 100)
-        : 100;
+        : 0;
     const status: CoverageStatus = noAplica
       ? 'not_applicable'
       : pct === 100

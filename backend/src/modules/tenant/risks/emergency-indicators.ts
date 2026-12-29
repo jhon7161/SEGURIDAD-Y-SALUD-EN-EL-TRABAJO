@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { emergencyMetricsFromActivities } from '../sst/activity-service.js';
+import { activitySourceOf } from '../sst/activity-source.js';
 import type { RiskActor } from './service.js';
 
 // Group by local execution month. Follow-up reflects current progress on that cohort.
@@ -51,7 +52,10 @@ WITH sites AS (
  SELECT month,count(distinct entry_id)::int AS simulated
  FROM simulated GROUP BY month
 )
-SELECT (SELECT count(*) FROM sites)::int AS sites,
+SELECT app.has_tenant_wide_access() AS tenant_wide,
+ ARRAY(SELECT id::text FROM sites) AS visible_sites,
+ ARRAY(SELECT entry_id::text FROM threats) AS visible_threats,
+ (SELECT count(*) FROM sites)::int AS sites,
  (SELECT count(*) FROM threats)::int AS threats,
  (SELECT count(distinct site) FROM threats)::int AS covered,
  (SELECT count(*) FROM brigade_sites)::int AS brigade_sites,
@@ -188,10 +192,28 @@ export function summarizePerformance(
   };
 }
 
+interface EmergencyScope {
+  sites: ReadonlySet<string>;
+  threats: ReadonlySet<string>;
+}
+
+function visibleActivity(item: Record<string, unknown>, scope?: EmergencyScope) {
+  if (!scope) return true;
+  if (item.site_id) return scope.sites.has(String(item.site_id));
+  const source = activitySourceOf(item);
+  if (source?.source !== 'threat') return false;
+  // La migración inicial conservaba la dimensión en source_id.
+  const ref = source.source_ref;
+  const legacy = typeof item.id === 'string' && item.id.endsWith('-threat-' + ref);
+  return scope.threats.has(ref) || (legacy &&
+    scope.threats.has(ref.replace(/-(people|resources|processes)$/, '')));
+}
+
 function countDesignItems(
   items: unknown,
   prefix: string,
   year: number,
+  scope?: EmergencyScope,
 ): EmergencyDesignMetric {
   const result: EmergencyDesignMetric = { planned: 0, executed: 0, months: {} };
   if (!Array.isArray(items)) return result;
@@ -199,7 +221,7 @@ function countDesignItems(
     if (!value || typeof value !== 'object') continue;
     const item = value as Record<string, unknown>;
     if (typeof item.id !== 'string' || !item.id.startsWith(prefix)) continue;
-    if (item.status === 'cancelled') continue;
+    if (item.status === 'cancelled' || !visibleActivity(item, scope)) continue;
     const executed = item.status === 'executed';
     result.planned += 1;
     if (executed) result.executed += 1;
@@ -255,14 +277,15 @@ function countDesignItems(
 export function emergencyDesignMetrics(
   design: unknown,
   year: number,
+  scope?: EmergencyScope,
 ): EmergencyDesignMetrics {
   const root =
     design && typeof design === 'object'
       ? (design as Record<string, unknown>)
       : {};
   return {
-    interventions: countDesignItems(root.plan, 'plan-threat-', year),
-    training: countDesignItems(root.training, 'training-threat-', year),
+    interventions: countDesignItems(root.plan, 'plan-threat-', year, scope),
+    training: countDesignItems(root.training, 'training-threat-', year, scope),
   };
 }
 
@@ -279,6 +302,9 @@ export async function emergencyIndicators(
       actor.requestId,
     );
     const metrics = await client.query<{
+      tenant_wide: boolean;
+      visible_sites: string[];
+      visible_threats: string[];
       sites: number;
       threats: number;
       covered: number;
@@ -302,12 +328,15 @@ export async function emergencyIndicators(
       [actor.tenantId, year],
     );
     const activityRows = await client.query<{
+      legacy_id: string;
+      source_id: string | null;
+      site_id: string | null;
       kind: string;
       status: string;
       months: number[];
       execution_months: number[];
     }>(
-      `SELECT a.kind, a.status,
+      `SELECT a.kind, a.status, a.legacy_id, a.source_id, a.site_id,
               coalesce(array_agg(DISTINCT sc.month)
                 FILTER (WHERE sc.month IS NOT NULL), '{}') AS months,
               coalesce(array_agg(DISTINCT extract(month FROM ex.executed_on)::int)
@@ -348,9 +377,20 @@ export async function emergencyIndicators(
     const perfMonths = new Map(
       performanceRows.rows.map((item) => [Number(item.month), item]),
     );
+    const scope = row.tenant_wide ? undefined : {
+      sites: new Set(row.visible_sites),
+      threats: new Set(row.visible_threats),
+    };
     const design = hasActivityModel.rowCount
-      ? emergencyMetricsFromActivities(activityRows.rows)
-      : emergencyDesignMetrics(designRows.rows[0]?.design, year);
+      ? emergencyMetricsFromActivities(activityRows.rows.filter((activity) =>
+          visibleActivity({
+            id: activity.legacy_id,
+            site_id: activity.site_id,
+            source: 'threat',
+            source_ref: activity.source_id,
+          }, scope),
+        ))
+      : emergencyDesignMetrics(designRows.rows[0]?.design, year, scope);
     const months = Array.from({ length: 12 }, (_, index) => {
       const month = index + 1;
       const drill = drillMonths.get(month);
