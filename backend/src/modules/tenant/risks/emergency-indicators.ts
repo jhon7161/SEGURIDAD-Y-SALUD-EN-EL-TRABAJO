@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
-import { emergencyMetricsFromActivities } from '../sst/activity-service.js';
+import { activityScopeSql, emergencyMetricsFromActivities } from '../sst/activity-service.js';
 import { activitySourceOf } from '../sst/activity-source.js';
 import type { RiskActor } from './service.js';
 
@@ -328,15 +328,12 @@ export async function emergencyIndicators(
       [actor.tenantId, year],
     );
     const activityRows = await client.query<{
-      legacy_id: string;
-      source_id: string | null;
-      site_id: string | null;
       kind: string;
       status: string;
       months: number[];
       execution_months: number[];
     }>(
-      `SELECT a.kind, a.status, a.legacy_id, a.source_id, a.site_id,
+      `SELECT a.kind, a.status,
               coalesce(array_agg(DISTINCT sc.month)
                 FILTER (WHERE sc.month IS NOT NULL), '{}') AS months,
               coalesce(array_agg(DISTINCT extract(month FROM ex.executed_on)::int)
@@ -352,9 +349,7 @@ export async function emergencyIndicators(
           AND (a.source_module = 'threat'
                OR a.legacy_id LIKE 'plan-threat-%'
                OR a.legacy_id LIKE 'training-threat-%')
-          AND (a.site_id IS NULL
-               OR app.has_tenant_wide_access()
-               OR app.is_site_accessible(a.site_id))
+          AND ${activityScopeSql}
         GROUP BY a.id, a.kind, a.status`,
       [actor.tenantId, year],
     );
@@ -382,14 +377,7 @@ export async function emergencyIndicators(
       threats: new Set(row.visible_threats),
     };
     const design = hasActivityModel.rowCount
-      ? emergencyMetricsFromActivities(activityRows.rows.filter((activity) =>
-          visibleActivity({
-            id: activity.legacy_id,
-            site_id: activity.site_id,
-            source: 'threat',
-            source_ref: activity.source_id,
-          }, scope),
-        ))
+      ? emergencyMetricsFromActivities(activityRows.rows)
       : emergencyDesignMetrics(designRows.rows[0]?.design, year, scope);
     const months = Array.from({ length: 12 }, (_, index) => {
       const month = index + 1;

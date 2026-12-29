@@ -651,6 +651,39 @@ export async function syncCycleActivities(
   }
 }
 
+// Resolver la revisión más reciente antes de comprobar la sede.
+export const activityScopeSql = `(
+  app.has_tenant_wide_access()
+  OR CASE
+    WHEN a.site_id IS NOT NULL THEN app.is_site_accessible(a.site_id)
+    WHEN a.source_module = 'threat'
+      OR a.legacy_id LIKE 'plan-threat-%'
+      OR a.legacy_id LIKE 'training-threat-%'
+    THEN EXISTS (
+      SELECT 1 FROM core.sites visible_site
+       WHERE visible_site.tenant_id = a.tenant_id
+         AND visible_site.deleted_at IS NULL
+         AND app.is_site_accessible(visible_site.id)
+         AND visible_site.id::text = (
+           SELECT r.payload->>'site' FROM sst.annual_reviews r
+            WHERE r.tenant_id = a.tenant_id AND r.year = a.year
+              AND r.kind = 'threat'
+              AND r.entry_id::text = CASE
+                WHEN a.source_id IS NOT NULL
+                  AND a.legacy_id <> a.kind || '-threat-' || a.source_id
+                THEN a.source_id
+                ELSE regexp_replace(
+                  regexp_replace(a.legacy_id, '^(plan|training)-threat-', ''),
+                  '-(people|resources|processes)$', ''
+                )
+              END
+            ORDER BY r.revision DESC LIMIT 1
+         )
+    )
+    ELSE true
+  END
+)`;
+
 export async function listActivities(
   pool: Pool,
   actor: ActivityActor,
@@ -713,11 +746,7 @@ export async function listActivities(
              ON ar.id = a.area_id AND ar.deleted_at IS NULL
           WHERE a.tenant_id = $1 AND a.year = $2
             AND a.deleted_at IS NULL
-            AND (
-              a.site_id IS NULL
-              OR app.has_tenant_wide_access()
-              OR app.is_site_accessible(a.site_id)
-            )
+            AND ${activityScopeSql}
           ORDER BY a.kind, a.created_at, a.id`,
         [actor.tenantId, year],
       );
@@ -761,11 +790,7 @@ export async function createActivityExecution(
            JOIN sst.cycles c ON c.id = a.cycle_id
           WHERE a.tenant_id = $1 AND a.id = $2::uuid
             AND a.deleted_at IS NULL
-            AND (
-              a.site_id IS NULL
-              OR app.has_tenant_wide_access()
-              OR app.is_site_accessible(a.site_id)
-            )
+            AND ${activityScopeSql}
           FOR UPDATE OF a, c`,
         [actor.tenantId, activityId],
       );

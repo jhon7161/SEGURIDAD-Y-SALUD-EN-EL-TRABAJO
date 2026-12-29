@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   activityExecutionInputSchema,
+  activityScopeSql,
+  listActivities,
   syncCycleActivities,
   createActivityExecution,
   emergencyMetricsFromActivities,
@@ -9,6 +11,25 @@ import {
 import { activitySourceOf } from '../src/modules/tenant/sst/activity-source.js';
 
 describe('modelo normalizado de actividades', () => {
+  it('usa el mismo alcance en el listado y al bloquear la actividad para ejecutar', async () => {
+    const queries: string[] = [];
+    const client = {
+      release() {},
+      async query(sql: string) {
+        queries.push(sql);
+        return { rows: [] };
+      },
+    };
+    const pool = { connect: async () => client } as unknown as Parameters<typeof listActivities>[0];
+    const actor = { tenantId: 'demo', userId: 'test', requestId: 'test' };
+    await listActivities(pool, actor, 2027);
+    await expect(createActivityExecution(pool, actor, 'activity', {
+      executed_on: '2027-04-15', participants: 1,
+    })).rejects.toMatchObject({ code: 'not_found' });
+    expect(queries.filter((sql) => sql.includes(activityScopeSql))).toHaveLength(2);
+    expect(queries.some((sql) => sql.includes('INSERT INTO'))).toBe(false);
+  });
+
   it('rechaza ejecuciones sobre actividades canceladas antes de insertar', async () => {
     const queries: string[] = [];
     const client = {
