@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { Alert } from '../../components/Alert';
 import { FullScreenView } from '../../components/FullScreenView';
@@ -45,6 +45,7 @@ export function EppReturnsPanel() {
     !authContext?.read_only &&
     ((authContext?.permissions.includes('employee.update') ?? false) ||
       (authContext?.permissions.includes('sst.manage') ?? false));
+  const selection = useRef(0);
   const [params] = useSearchParams();
   const exitId = params.get('egreso');
   useEffect(() => {
@@ -64,7 +65,7 @@ export function EppReturnsPanel() {
   const [certificate, setCertificate] = useState<CertificateView | null>(null);
 
   const term = search.trim();
-  const { data: employeesData, isFetching: searching } = useGetEmployeesQuery(
+  const { currentData: employeesData, isFetching: searching } = useGetEmployeesQuery(
     { search: term },
     { skip: term.length < 2 },
   );
@@ -72,7 +73,7 @@ export function EppReturnsPanel() {
     () => (employeesData?.items ?? []).slice(0, 10),
     [employeesData?.items],
   );
-  const { currentData: context, isLoading, isError, refetch } =
+  const { currentData: context, isLoading, isFetching, isError, refetch } =
     useGetEppReturnContextQuery(selectedEmployeeId, {
       skip: !selectedEmployeeId,
       refetchOnMountOrArgChange: true,
@@ -84,9 +85,21 @@ export function EppReturnsPanel() {
 
   const outstanding = context?.outstanding ?? [];
   const returns = context?.returns ?? [];
-  const canIssue = Boolean(context?.can_issue_clearance);
+  const canIssue = Boolean(context?.can_issue_clearance && !outstanding.length && !context.clearance);
+  const busy = saving || issuing || isFetching || isError;
+  const units = outstanding.reduce((total, item) => total + item.pending_quantity, 0);
+  const selected = outstanding.map(item => ({
+    epp_id: item.epp_id,
+    quantity: Number(quantities[item.epp_id] ?? 0),
+    condition: conditions[item.epp_id] ?? 'bueno',
+  }));
+  const invalidQuantity = selected.some(({ quantity }, index) =>
+    !Number.isInteger(quantity) || quantity < 0 || quantity > outstanding[index].pending_quantity,
+  );
+  const selectedUnits = selected.reduce((total, item) => total + item.quantity, 0);
 
   function selectEmployee(employeeId: string) {
+    selection.current += 1;
     setSelectedEmployeeId(employeeId);
     setReturnNotes('');
     setClearanceNotes('');
@@ -99,30 +112,12 @@ export function EppReturnsPanel() {
   }
 
   async function submitReturn() {
-    if (!context) return;
+    if (!context || busy || !canManage || invalidQuantity || !returnDate) return;
+    const revision = selection.current;
     setError(null);
     setNotice(null);
-    const items = outstanding
-      .map((item) => ({
-        epp_id: item.epp_id,
-        quantity: Number(
-          quantities[item.epp_id] ?? String(item.pending_quantity),
-        ),
-        condition: conditions[item.epp_id] ?? 'bueno',
-      }))
-      .filter((item) => item.quantity > 0);
-    if (items.length === 0) {
-      setError('Indica al menos una cantidad a devolver.');
-      return;
-    }
-    const invalid = items.find((item) => {
-      const source = outstanding.find((row) => row.epp_id === item.epp_id);
-      return !source || item.quantity > source.pending_quantity;
-    });
-    if (invalid) {
-      setError('La cantidad a devolver no puede superar lo pendiente.');
-      return;
-    }
+    const items = selected.filter(item => item.quantity > 0);
+    if (!items.length) return;
     try {
       await registerReturn({
         employee_id: context.worker.id,
@@ -130,24 +125,28 @@ export function EppReturnsPanel() {
         notes: returnNotes.trim() || null,
         items,
       }).unwrap();
+      if (revision !== selection.current) return;
       setQuantities({});
       setConditions({});
       setReturnNotes('');
-      setNotice('Devolución registrada. Puedes generar el paz y salvo SST.');
+      setNotice('Devolución registrada.');
     } catch (err) {
+      if (revision !== selection.current) return;
       setError(queryErrorMessage(err, 'No se pudo registrar la devolución.'));
     }
   }
 
   async function submitClearance() {
-    if (!context) return;
+    if (!context || busy || !canIssue || !canManage) return;
+    const revision = selection.current;
     if (
       !(await confirmAction(
-        '¿Confirmas que el trabajador devolvió todos los EPP uniformes y que se puede emitir el paz y salvo SST?',
+        `¿Confirmas que ${context.worker.employee_name} devolvió todos los EPP retornables y que se puede emitir el paz y salvo SST?`,
       ))
     ) {
       return;
     }
+    if (revision !== selection.current) return;
     setError(null);
     setNotice(null);
     try {
@@ -155,6 +154,7 @@ export function EppReturnsPanel() {
         employeeId: context.worker.id,
         observations: clearanceNotes.trim() || null,
       }).unwrap();
+      if (revision !== selection.current) return;
       setCertificate({
         number: result.certificate_number,
         html: result.certificate_html,
@@ -163,6 +163,7 @@ export function EppReturnsPanel() {
         `Paz y salvo SST generado: ${result.certificate_number}.`,
       );
     } catch (err) {
+      if (revision !== selection.current) return;
       setError(
         queryErrorMessage(err, 'No se pudo generar el paz y salvo SST.'),
       );
@@ -309,7 +310,7 @@ export function EppReturnsPanel() {
             </div>
             <div>
               <span className="stat-label">Pendientes de devolución</span>
-              <strong>{outstanding.length}</strong>
+              <strong aria-live="polite">{units} {units === 1 ? 'unidad pendiente' : 'unidades pendientes'}</strong>
             </div>
           </div>
 
@@ -320,6 +321,23 @@ export function EppReturnsPanel() {
               dotación retornable.
             </p>
           </div>
+
+          {outstanding.length > 0 && canManage && (
+            <div className="row-actions">
+              <button type="button" className="button button--ghost button--small"
+                disabled={busy} onClick={() => setQuantities(Object.fromEntries(
+                  outstanding.map(item => [item.epp_id, String(item.pending_quantity)]),
+                ))}>
+                Seleccionar todo
+              </button>
+              <button type="button" className="button button--ghost button--small"
+                disabled={busy} onClick={() => setQuantities({})}>Limpiar cantidades</button>
+              <span role="status">
+                {invalidQuantity ? 'Usa cantidades enteras entre cero y el saldo pendiente.' :
+                  `A devolver: ${selectedUnits} de ${units}. Saldo restante: ${units - selectedUnits}.`}
+              </span>
+            </div>
+          )}
 
           {outstanding.length === 0 ? (
             <Alert tone="success">
@@ -361,11 +379,10 @@ export function EppReturnsPanel() {
                           min={0}
                           max={item.pending_quantity}
                           step={1}
-                          disabled={!canManage}
-                          value={
-                            quantities[item.epp_id] ??
-                            String(item.pending_quantity)
-                          }
+                          disabled={busy || !canManage}
+                          aria-label={`Cantidad a devolver de ${item.name}`}
+                          placeholder="0"
+                          value={quantities[item.epp_id] ?? ''}
                           onChange={(event) =>
                             setQuantities((prev) => ({
                               ...prev,
@@ -377,7 +394,8 @@ export function EppReturnsPanel() {
                       <td>
                         <select
                           className="input"
-                          disabled={!canManage}
+                          disabled={busy || !canManage}
+                          aria-label={`Estado de ${item.name}`}
                           value={conditions[item.epp_id] ?? 'bueno'}
                           onChange={(event) =>
                             setConditions((prev) => ({
@@ -415,7 +433,7 @@ export function EppReturnsPanel() {
                 <input
                   className="input"
                   type="date"
-                  disabled={!canManage}
+                  disabled={busy || !canManage}
                   value={returnDate}
                   onChange={(event) => setReturnDate(event.target.value)}
                 />
@@ -425,7 +443,7 @@ export function EppReturnsPanel() {
                 <textarea
                   className="input"
                   rows={2}
-                  disabled={!canManage}
+                  disabled={busy || !canManage}
                   value={returnNotes}
                   onChange={(event) => setReturnNotes(event.target.value)}
                 />
@@ -438,7 +456,7 @@ export function EppReturnsPanel() {
               <button
                 type="button"
                 className="button button--primary"
-                disabled={saving || !canManage}
+                disabled={busy || !canManage || invalidQuantity || !selectedUnits || !returnDate}
                 onClick={() => void submitReturn()}
               >
                 {saving ? 'Registrando…' : 'Registrar devolución'}
@@ -527,7 +545,7 @@ export function EppReturnsPanel() {
                   <textarea
                     className="input"
                     rows={2}
-                    disabled={!canManage}
+                    disabled={busy || !canManage}
                     value={clearanceNotes}
                     onChange={(event) => setClearanceNotes(event.target.value)}
                   />
@@ -535,7 +553,7 @@ export function EppReturnsPanel() {
                 <button
                   type="button"
                   className="button button--primary"
-                  disabled={issuing || !canManage}
+                  disabled={busy || !canManage}
                   onClick={() => void submitClearance()}
                 >
                   {issuing ? 'Generando…' : 'Generar paz y salvo SST'}
@@ -545,7 +563,9 @@ export function EppReturnsPanel() {
               <Alert tone="info">
                 {context.worker.employment_status !== 'terminated'
                   ? 'El paz y salvo SST se habilita cuando el colaborador finaliza su relación laboral.'
-                  : 'Primero registra la devolución de todos los EPP uniformes pendientes.'}
+                  : !context.worker.termination_date
+                    ? 'Registra la fecha de egreso antes de generar el certificado.'
+                    : 'Primero registra la devolución de todos los EPP uniformes pendientes.'}
               </Alert>
             )}
           </div>
