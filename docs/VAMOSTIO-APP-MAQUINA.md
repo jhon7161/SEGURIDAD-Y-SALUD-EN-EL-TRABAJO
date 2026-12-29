@@ -1,7 +1,7 @@
 # VAMOSTIO · inventario completo de la aplicación
 
-> Archivo generado automáticamente el 2026-12-26T16:48:03.642Z por `frontend/scripts/export-app-machine.mjs`.  
-> No editar a mano: ejecuta `npm run export:app-machine` en `frontend` para regenerarlo.  
+> Archivo generado automáticamente el 2026-12-29T23:12:21.006Z por `frontend/scripts/export-app-machine.mjs`.
+> No editar a mano: ejecuta `npm run export:app-machine` en `frontend` para regenerarlo.
 > Inventario completo legible por máquina: [`VAMOSTIO-APP-MAQUINA.json`](VAMOSTIO-APP-MAQUINA.json).
 
 Archivo generado automáticamente desde el código y las migraciones. No contiene secretos ni datos reales de empresas. No editar a mano: ejecutar `npm run export:app-machine` en frontend.
@@ -15,11 +15,11 @@ Archivo generado automáticamente desde el código y las migraciones. No contien
 | Redirecciones | 67 |
 | Rutas con permisos | 55 |
 | Grupos de navegación | 0 |
-| Endpoints frontend (RTK Query) | 438 |
-| Endpoints backend (Fastify) | 457 |
-| Tablas de base de datos | 213 |
+| Endpoints frontend (RTK Query) | 447 |
+| Endpoints backend (Fastify) | 485 |
+| Tablas de base de datos | 234 |
 | Esquemas de base de datos | 8 |
-| Migraciones SQL | 201 |
+| Migraciones SQL | 216 |
 | Buckets de Storage | 6 |
 | Roles del sistema/demo | 14 |
 | Permisos identificados | 86 |
@@ -35,9 +35,9 @@ Archivo generado automáticamente desde el código y las migraciones. No contien
 | Fichas de módulos de la app | 44 |
 | Preguntas frecuentes | 30 |
 | Documentos exigidos del SG-SST | 16 |
-| Documentos en docs/ | 52 |
-| Especificaciones E2E / pruebas E2E | 31 / 246 |
-| Pruebas backend unitarias / integración | 184 / 142 |
+| Documentos en docs/ | 54 |
+| Especificaciones E2E / pruebas E2E | 37 / 263 |
+| Pruebas backend unitarias / integración | 280 / 143 |
 
 ## 1. Aplicación y arquitectura
 
@@ -45,8 +45,8 @@ Archivo generado automáticamente desde el código y las migraciones. No contien
 - **Descripción:** Plataforma multiempresa de gestión de Talento Humano, Seguridad y Salud en el Trabajo (SG-SST), nómina/turnos y cumplimiento jurídico para empresas colombianas.
 - **Frontend:** React + TypeScript + Vite + Redux Toolkit + RTK Query + React Router + Supabase Auth.
 - **Backend:** Fastify + TypeScript + Zod + PostgreSQL (Supabase) + RLS + Supabase Storage.
-- **Fuente frontend:** 419 archivos TS/TSX/CSS; api, auth, compliance, platform, tenant, th.
-- **Fuente backend:** 190 archivos TS.
+- **Fuente frontend:** 519 archivos TS/TSX/CSS; api, auth, compliance, platform, tenant, th.
+- **Fuente backend:** 217 archivos TS.
 
 ### Reglas de arquitectura y acceso
 
@@ -255,11 +255,11 @@ Total: **107** rutas (40 páginas, 67 redirecciones). Acceso: authenticated (2),
 
 ### Endpoints frontend (RTK Query)
 
-Total: **438** endpoints definidos en `tenantApi.ts` y `platformApi.ts`. Por alcance: platform (15), public (4), tenant (419).
+Total: **447** endpoints definidos en los módulos de `tenantApi.ts` y en `platformApi.ts`. Por alcance: platform (15), public (4), tenant (428).
 
 ### Endpoints backend (Fastify)
 
-Total: **457** endpoints registrados. Por alcance: auth (2), other (2), platform (17), public (7), tenant (429).
+Total: **485** endpoints registrados. Por alcance: auth (2), other (2), platform (17), public (7), tenant (457).
 
 | Área | Endpoints |
 | --- | --- |
@@ -267,8 +267,8 @@ Total: **457** endpoints registrados. Por alcance: auth (2), other (2), platform
 | health | 2 |
 | platform | 17 |
 | public | 7 |
-| sst | 170 |
-| tenant | 246 |
+| sst | 197 |
+| tenant | 247 |
 | th | 13 |
 
 ### Prefijos registrados en `backend/src/app.ts`
@@ -302,7 +302,9 @@ Total: **457** endpoints registrados. Por alcance: auth (2), other (2), platform
 | tenantProfesiogramRoutes | /v1/tenant | backend/src/routes/tenant/profesiograms.ts |
 | tenantEppRoutes | /v1/tenant | backend/src/routes/tenant/epp.ts |
 | tenantSstRoutes | /v1/tenant | backend/src/routes/tenant/sst.ts |
+| tenantSstActivitiesRoutes | /v1/tenant | backend/src/routes/tenant/sst-activities.ts |
 | tenantSstEcosystemRoutes | /v1/tenant | backend/src/routes/tenant/sst-ecosystem.ts |
+| tenantSstLegalEngineRoutes | /v1/tenant | backend/src/routes/tenant/sst-legal-engine.ts |
 | tenantSstStandardsRoutes | /v1/tenant | backend/src/routes/tenant/sst-standards.ts |
 | tenantSstCourseRoutes | /v1/tenant | backend/src/routes/tenant/sst-courses.ts |
 | tenantSstCampaignRoutes | /v1/tenant | backend/src/routes/tenant/sst-campaign.ts |
@@ -335,7 +337,7 @@ Total: **457** endpoints registrados. Por alcance: auth (2), other (2), platform
 
 ## 5. Base de datos
 
-Migraciones: **201** (`20261024000000_init.sql` a `20261224230000_sst_demo_413_matrix.sql`). Tablas: **213** en **8** esquemas con tablas. Esquemas declarados: app, audit, billing, compliance, core, hr, nm, ops, pesv, sst.
+Migraciones: **216** (`20261024000000_init.sql` a `20261230000200_sst_legal_versioning.sql`). Tablas: **234** en **8** esquemas con tablas. Esquemas declarados: app, audit, billing, compliance, core, hr, nm, ops, pesv, sst.
 
 | Esquema | Tablas | Con RLS explícito |
 | --- | --- | --- |
@@ -346,7 +348,7 @@ Migraciones: **201** (`20261024000000_init.sql` a `20261224230000_sst_demo_413_m
 | hr | 31 | 30 |
 | nm | 20 | 20 |
 | pesv | 12 | 0 |
-| sst | 117 | 85 |
+| sst | 138 | 106 |
 
 | Bucket | Público | Límite | MIME permitidos |
 | --- | --- | --- | --- |
@@ -605,6 +607,7 @@ Temas de la base de conocimiento: **14**.
 | docs/archive/ui-v2/tokens/TASK_1_2_COMPLETION.md | Tarea 1.2: Define Typography System and Spacing Scale - Completada | **Fecha de completación:** 2024 | 207 |
 | docs/archive/ui-v2/tokens/USAGE_EXAMPLES.md | Design Tokens - Usage Examples | Ejemplos prácticos de cómo usar los tokens de tipografía y espaciado en la aplicación. | 340 |
 | docs/ARQUITECTURA-MODULAR-TH-SST-NM-JR.md | Arquitectura modular TH · SST · Nómina · Jurídica | Documento de diagnóstico, diseño y plan por fases. Basado en el estado real del repositorio y de la base de datos (Supabase `rsvxxzleljbnczsmplrw`) al 2026-10-27. | 352 |
+| docs/AUDITORIA-LIMPIEZA-2026-12-29.md | Auditoría de código y limpieza del 29 de diciembre de 2026 | La revisión partió de `4eed6b9` en `main`. Se inventariaron 1.266 archivos | 77 |
 | docs/CI-CD.md | CI/CD y automatización | El repositorio incluye tres workflows de GitHub Actions: | 129 |
 | docs/CUMPLIMIENTO-ANUAL.md | Cumplimiento anual, PESV, AT/EL y Convivencia laboral | Este documento describe la implementación full-stack del **motor de cumplimiento anual** | 266 |
 | docs/DISENO-INTERFAZ.md | Diseño de interfaz | Este documento describe el sistema visual de OPTIMUS y las reglas para mantener | 147 |
@@ -621,7 +624,8 @@ Temas de la base de conocimiento: **14**.
 | docs/SST-COMITES-ELECCIONES.md | Comités: conformación, elecciones y próxima renovación | Este documento explica cómo la plataforma presenta el proceso de conformación | 171 |
 | docs/SST-COMPONENTES-ESTANDARES.md | Componentes dedicados de los 60 estándares SST | Este documento describe cómo OPTIMUS demuestra cada estándar mínimo de SST con | 385 |
 | docs/SST-CONDICIONALES.md | Requisitos condicionales y cierre de brechas | Este documento describe los apoyos añadidos para obligaciones de la Resolución | 70 |
-| docs/SST-CONSOLIDADO-DIARIO.md | Consolidado SG-SST · Dashboard | El Consolidado es un **Dashboard SG-SST** para gestionar los 60 estándares | 173 |
+| docs/SST-CONSOLIDACION-ARQUITECTONICA.md | Consolidación arquitectónica SG-SST | Esta etapa conserva las rutas, componentes y contratos existentes, y fortalece | 80 |
+| docs/SST-CONSOLIDADO-DIARIO.md | Consolidado SG-SST · Dashboard | El Consolidado es un **Dashboard SG-SST** para gestionar los 60 estándares | 175 |
 | docs/SST-CONSOLIDADO.md | Consolidado SG-SST | El **Consolidado SG-SST** es un **Dashboard SG-SST** que permite gestionar los | 428 |
 | docs/SST-CURSOS-RESPONSABLES.md | Cursos de responsables y comités (1.2.3) | El estándar **1.2.3 — Responsables del SG-SST con curso de 50 horas** ya no se | 124 |
 | docs/SST-ECOSISTEMA-CICLO-ANUAL.md | Ecosistema SG-SST: ciclo anual, diseño guiado y estándares conectados | La ruta canónica del SG-SST sigue siendo **`/app/sst`**, ahora con el **Ciclo | 363 |
@@ -636,18 +640,18 @@ Temas de la base de conocimiento: **14**.
 | docs/SST-NORMA-COLOMBIANA.md | SG-SST y norma colombiana | Este documento resume cómo la aplicación traduce los requisitos colombianos de | 427 |
 | docs/SST-OPERACION-EQUIPOS-COMITES.md | SST · Operación de equipos de emergencia y comités | Actualizado: 2026-12-07. | 69 |
 | docs/SST-PRIVACIDAD-EXPEDIENTE-MEDICO.md | Privacidad del expediente médico ocupacional | El EMO tiene tres niveles de acceso. El nivel se resuelve en el backend, no en | 151 |
-| docs/SST-RESPONSABLE-ESTANDAR.md | Responsable por estándar | Cada estándar conserva un responsable porque el auditor, el Ministerio o el | 64 |
+| docs/SST-RESPONSABLE-ESTANDAR.md | Responsable por estándar | Cada estándar conserva un responsable porque el auditor, el Ministerio o el | 45 |
 | docs/SST-REVISION-ANUAL.md | Normas y prevención por vigencia | Abrir SG-SST → Normas y prevención en `/app/sst?seccion=revision&year=2027`. Guardar primero el diseño anual. El permiso sst.read permite consultar. Las altas requieren sst.manage y empresa habilitada para escritura. | 49 |
 | docs/SST-REVISION-ESTANDARES.md | Revisión de estándares SG-SST: experiencia de registro y base normativa | Fecha de corte: 21 de diciembre de 2026. | 105 |
-| docs/SST-RUTA-INICIO.md | Ruta SST (documento histórico) | La **Ruta SST** fue la guía del SG-SST por fases del Decreto 1072 de 2015 y | 226 |
+| docs/SST-RUTA-INICIO.md | Ruta SST (documento histórico) | La **Ruta SST** fue la guía del SG-SST por fases del Decreto 1072 de 2015 y | 228 |
 | docs/SST-SVE.md | Vigilancia epidemiológica · SVE | La página `/app/sst/salud/sve` es el **gran componente de vigilancia | 171 |
 | docs/TEMA-MANGA.md | Tema editorial manga | La interfaz usa una capa visual **tipo manga editorial**: papel cálido, tinta | 117 |
 
 ## 10. Pruebas
 
-- **E2E frontend:** 31 especificaciones, 246 pruebas.
-- **Backend unitarias:** 25 archivos, 184 pruebas.
-- **Backend integración:** 22 archivos, 142 pruebas.
+- **E2E frontend:** 37 especificaciones, 263 pruebas.
+- **Backend unitarias:** 47 archivos, 280 pruebas.
+- **Backend integración:** 23 archivos, 143 pruebas.
 
 ### Especificaciones E2E
 
@@ -666,12 +670,16 @@ Temas de la base de conocimiento: **14**.
 | frontend/e2e/optimus-navigation.spec.ts | 1 |
 | frontend/e2e/profile-info.spec.ts | 1 |
 | frontend/e2e/sgsst.spec.ts | 19 |
+| frontend/e2e/sst-architecture-consolidation.spec.ts | 2 |
 | frontend/e2e/sst-assistant.spec.ts | 4 |
 | frontend/e2e/sst-campaign.spec.ts | 5 |
 | frontend/e2e/sst-courses.spec.ts | 2 |
+| frontend/e2e/sst-coverage-matrix.spec.ts | 1 |
 | frontend/e2e/sst-ecosystem.spec.ts | 7 |
 | frontend/e2e/sst-epp-acceptance.spec.ts | 7 |
+| frontend/e2e/sst-legal-engine.spec.ts | 2 |
 | frontend/e2e/sst-pinned-standards.spec.ts | 7 |
+| frontend/e2e/sst-plan-activity-sync.spec.ts | 2 |
 | frontend/e2e/sst-planning-chain.spec.ts | 2 |
 | frontend/e2e/sst-profesiograma.spec.ts | 1 |
 | frontend/e2e/sst-resource-budget.spec.ts | 12 |
@@ -682,8 +690,10 @@ Temas de la base de conocimiento: **14**.
 | frontend/e2e/sst-standard-controls.spec.ts | 1 |
 | frontend/e2e/sst-standards-workspace.spec.ts | 11 |
 | frontend/e2e/sst-sve.spec.ts | 2 |
-| frontend/e2e/sst-workspaces-ux.spec.ts | 20 |
-| frontend/e2e/standard-workspaces.spec.ts | 68 |
+| frontend/e2e/sst-ux-consistency.spec.ts | 3 |
+| frontend/e2e/sst-worker-health.spec.ts | 1 |
+| frontend/e2e/sst-workspaces-ux.spec.ts | 24 |
+| frontend/e2e/standard-workspaces.spec.ts | 70 |
 
 ## 11. Límites y mantenimiento
 

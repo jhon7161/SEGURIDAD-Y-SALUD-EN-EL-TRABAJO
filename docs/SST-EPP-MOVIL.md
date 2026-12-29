@@ -173,7 +173,7 @@ también funciona en pantalla completa desde el celular.
 - `frontend/src/features/tenant/TenantEppDeliveryPage.tsx`
 - `frontend/src/features/tenant/TenantEppPage.tsx`
 - `frontend/src/features/tenant/EmployeeSizesList.tsx`
-- `frontend/src/features/tenant/TenantSizesPage.tsx`
+- `frontend/src/App.tsx` redirige `/app/tallas` a `/app/sst/operacion/epp?tab=sizes`.
 - `frontend/src/components/InstallAppButton.tsx`
 - `frontend/public/manifest.webmanifest`
 - `frontend/public/sw.js`

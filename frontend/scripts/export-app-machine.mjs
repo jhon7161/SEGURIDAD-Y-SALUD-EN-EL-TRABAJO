@@ -69,15 +69,10 @@ function roundBytes(bytes) {
 /* -------------------------------------------------------------------------- */
 
 function loadKnowledgePayload() {
-  const tsxCli = path.join(repoRoot, 'backend', 'node_modules', 'tsx', 'dist', 'cli.mjs');
   const dataScript = path.join(here, 'export-app-machine.data.ts');
-  if (!fs.existsSync(tsxCli)) {
-    throw new Error(
-      'No se encontró backend/node_modules/tsx. Ejecuta `npm install` en backend antes de exportar.',
-    );
-  }
-  const result = spawnSync(process.execPath, [tsxCli, dataScript], {
-    cwd: frontendRoot,
+  // tsx está instalado en backend. Node resuelve el módulo desde ese directorio.
+  const result = spawnSync(process.execPath, ['--import', 'tsx', dataScript], {
+    cwd: path.join(repoRoot, 'backend'),
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,
   });
@@ -261,13 +256,6 @@ function directRouteChildren(node) {
     node.children.forEach(visit);
   }
   return result;
-}
-
-function jsxChildren(node) {
-  if (!node) return [];
-  if (ts.isJsxElement(node)) return node.children;
-  if (ts.isJsxSelfClosingElement(node)) return [];
-  return [];
 }
 
 function getRouteOpening(routeNode) {
@@ -656,29 +644,29 @@ function resolveRequestInfo(expression, kind, sourceFile) {
   return { url: `{${value.getText(sourceFile).slice(0, 60)}}`, method: kind === 'mutation' ? 'POST' : 'GET' };
 }
 
-function collectTags(expression, sourceFile) {
+function collectTags(expression) {
   const value = unwrapExpression(expression);
   if (!value) return [];
   if (ts.isArrayLiteralExpression(value)) {
-    return unique(value.elements.flatMap((element) => collectTags(element, sourceFile)));
+    return unique(value.elements.flatMap((element) => collectTags(element)));
   }
   if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) {
     if (ts.isBlock(value.body)) {
-      return unique(value.body.statements.flatMap((statement) => collectTags(statement, sourceFile)));
+      return unique(value.body.statements.flatMap((statement) => collectTags(statement)));
     }
-    return collectTags(value.body, sourceFile);
+    return collectTags(value.body);
   }
   if (ts.isObjectLiteralExpression(value)) {
     const type = getStringValue(getPropertyInitializer(value, 'type'));
     return type ? [type] : [];
   }
   if (ts.isConditionalExpression(value)) {
-    return unique([...collectTags(value.whenTrue, sourceFile), ...collectTags(value.whenFalse, sourceFile)]);
+    return unique([...collectTags(value.whenTrue), ...collectTags(value.whenFalse)]);
   }
   const literal = getStringValue(value);
   if (literal) return [literal];
   if (ts.isCallExpression(value)) {
-    return unique(value.arguments.flatMap((argument) => collectTags(argument, sourceFile)));
+    return unique(value.arguments.flatMap((argument) => collectTags(argument)));
   }
   return [];
 }
@@ -758,8 +746,8 @@ function extractFrontendEndpoints() {
           path: request.url,
           scope: endpointScope(request.url),
           area: endpointArea(request.url),
-          providesTags: provides ? collectTags(provides, sourceFile) : [],
-          invalidatesTags: invalidates ? collectTags(invalidates, sourceFile) : [],
+          providesTags: provides ? collectTags(provides) : [],
+          invalidatesTags: invalidates ? collectTags(invalidates) : [],
           ...(request.hasParams ? { hasParams: true } : {}),
           ...(request.hasBody ? { hasBody: true } : {}),
           source: rel(file),
@@ -1771,8 +1759,8 @@ function buildMarkdown(json) {
   push(
     '# VAMOSTIO · inventario completo de la aplicación',
     '',
-    `> Archivo generado automáticamente el ${json.generatedAt} por \`${json.generator}\`.  `,
-    '> No editar a mano: ejecuta `npm run export:app-machine` en `frontend` para regenerarlo.  ',
+    `> Archivo generado automáticamente el ${json.generatedAt} por \`${json.generator}\`.`,
+    '> No editar a mano: ejecuta `npm run export:app-machine` en `frontend` para regenerarlo.',
     `> Inventario completo legible por máquina: [\`${path.basename(jsonOut)}\`](${path.basename(jsonOut)}).`,
     '',
     json.notice,

@@ -693,7 +693,6 @@ try {
                   responsible: follow?.responsible,
                 },
               ],
-              active: 2,
               inspections: [
                 {
                   id: 'x',
