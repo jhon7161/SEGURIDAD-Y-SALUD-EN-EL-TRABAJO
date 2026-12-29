@@ -8,6 +8,7 @@ import {
 } from '../../api/tenantApi';
 import { linksOf, dateOf } from './eventIndex';
 import { groupControls } from './followUp';
+import { cancelledActivityText, reactivateActivity } from './planOrigin';
 
 export function AtelPrevention({
   record,
@@ -184,11 +185,28 @@ export function AtelPlan({
             Ver investigación de origen
           </Link>
           {existing ? (
-            <p role="status">
-              Ya incluida ·{' '}
-              {'topic' in existing ? existing.topic : existing.activity}. Guarda
-              el plan para conservar los cambios.
-            </p>
+            existing.status === 'cancelled' ? (
+              <div role="status">
+                <p>{cancelledActivityText(existing)}.</p>
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  onClick={() =>
+                    mutate((d) =>
+                      reactivateActivity(d, training ? 'training' : 'plan', id),
+                    )
+                  }
+                >
+                  Reactivar en el borrador
+                </button>
+              </div>
+            ) : (
+              <p role="status">
+                Ya incluida ·{' '}
+                {'topic' in existing ? existing.topic : existing.activity}.
+                Guarda el plan para conservar los cambios.
+              </p>
+            )
           ) : (
             <>
               <p>
@@ -226,6 +244,8 @@ export function AtelPlan({
                       months,
                       standards: [],
                       status: 'planned' as const,
+                      source: 'atel',
+                      source_ref: eventId,
                     };
                     return training
                       ? {

@@ -1,6 +1,13 @@
 import { LegalPlanAction } from './AnnualReviews';
 import { DeadlineAccount } from './DeadlineAccount';
 import { ExecutionFollowUp } from './ExecutionFollowUp';
+import {
+  PlanCancelControl,
+  PlanEvidenceEditor,
+  PlanReevaluationStatus,
+  PlanRescheduleEditor,
+  PlanSourceTag,
+} from './PlanActivityExtras';
 import { ExecutionReview } from './ExecutionReview';
 import { BulletinSource } from './BulletinPlan';
 import { RiskPlanPicker } from './RiskPlanPicker';
@@ -484,10 +491,19 @@ export function SstDesignPage() {
     new Set([...data.availableYears, year].map(Number)),
   ).sort((a, b) => b - a);
   const busy = saveState.isLoading || publishState.isLoading;
-  const planExecuted = currentDesign.plan.filter(
+  const planActive = currentDesign.plan.filter(
+    (item) => item.status !== 'cancelled',
+  );
+  const trainingActive = currentDesign.training.filter(
+    (item) => item.status !== 'cancelled',
+  );
+  const planCancelled = currentDesign.plan.length - planActive.length;
+  const trainingCancelled =
+    currentDesign.training.length - trainingActive.length;
+  const planExecuted = planActive.filter(
     (item) => item.status === 'executed',
   ).length;
-  const trainingExecuted = currentDesign.training.filter(
+  const trainingExecuted = trainingActive.filter(
     (item) => item.status === 'executed',
   ).length;
 
@@ -1419,11 +1435,16 @@ export function SstDesignPage() {
           )}
           <div className="eco-plan-summary">
             <span className="badge badge--none">
-              {currentDesign.plan.length} actividad(es)
+              {planActive.length} actividad(es)
             </span>
             <span className="badge badge--self-compliant">
               {planExecuted} ejecutada(s)
             </span>
+            {planCancelled > 0 && (
+              <span className="badge badge--inactive">
+                {planCancelled} cancelada(s)
+              </span>
+            )}
             <span className="table-secondary">
               Las actividades marcadas como ejecutadas suman al cumplimiento del
               plan.
@@ -1450,14 +1471,19 @@ export function SstDesignPage() {
           >
             {(matrix) =>
               currentDesign.plan.map((item, index) => {
+                const locked = readOnly || item.status === 'cancelled';
                 const cellActividadyestado = (
                   <div className="eco-edit-item__head">
                     <div>
                       <strong>Actividad {index + 1}</strong>
+                      <PlanSourceTag source={item.source} />
                       {item.id.startsWith('legal-') && <Link to={'/app/sst?seccion=diseno&paso=plan&year='+year+'&requisito='+encodeURIComponent(item.id.slice(6))}>Consultar requisito legal</Link>}
                       {item.status === 'executed' && (
-                        <ExecutionReview year={year} disabled={readOnly} value={item.execution_review}
+                        <ExecutionReview year={year} disabled={locked} value={item.execution_review}
                           change={(execution_review) => mutate(d => ({ ...d, plan: d.plan.map(x => x.id === item.id ? { ...x, execution_review } : x) }))} />
+                      )}
+                      {item.reevaluation && (
+                        <PlanReevaluationStatus reevaluation={item.reevaluation} year={year} />
                       )}
                       <span id={'aviso-' + item.id}>{noticeItem === item.id && <strong className="badge badge--pending">Desde mis avisos</strong>}</span>
                       <BulletinSource id={item.id} />
@@ -1484,13 +1510,103 @@ export function SstDesignPage() {
                           · {item.standards.join(', ')}
                         </span>
                       )}
+                      <PlanEvidenceEditor
+                        path={item.evidence_path}
+                        name={item.evidence_name}
+                        readOnly={locked}
+                        onChange={({ path, name }) =>
+                          mutate((draft) => ({
+                            ...draft,
+                            plan: draft.plan.map((row) =>
+                              row.id === item.id
+                                ? {
+                                    ...row,
+                                    evidence_path: path,
+                                    evidence_name: name,
+                                  }
+                                : row,
+                            ),
+                          }))
+                        }
+                      />
+                      <PlanRescheduleEditor
+                        key={item.months.join('-')}
+                        months={item.months}
+                        reschedules={item.reschedules}
+                        readOnly={locked}
+                        onApply={(months, reason) =>
+                          mutate((draft) => ({
+                            ...draft,
+                            plan: draft.plan.map((row) =>
+                              row.id === item.id
+                                ? {
+                                    ...row,
+                                    months,
+                                    reschedules: [
+                                      ...(row.reschedules ?? []),
+                                      {
+                                        at: new Date().toISOString(),
+                                        previous: row.months,
+                                        months,
+                                        reason,
+                                      },
+                                    ],
+                                  }
+                                : row,
+                            ),
+                          }))
+                        }
+                      />
+                      <PlanCancelControl
+                        cancelled={item.status === 'cancelled'}
+                        reason={item.cancel_reason}
+                        cancelSource={item.cancel_source}
+                        readOnly={readOnly}
+                        onCancel={(reason) =>
+                          mutate((draft) => ({
+                            ...draft,
+                            plan: draft.plan.map((row) =>
+                              row.id === item.id
+                                ? {
+                                    ...row,
+                                    status: 'cancelled',
+                                    cancel_reason: reason,
+                                    cancelled_at: new Date().toISOString(),
+                                    cancel_source: 'user',
+                                    execution_review: undefined,
+                                    reevaluation: undefined,
+                                  }
+                                : row,
+                            ),
+                          }))
+                        }
+                        onReactivate={() =>
+                          mutate((draft) => ({
+                            ...draft,
+                            plan: draft.plan.map((row) =>
+                              row.id === item.id
+                                ? {
+                                    ...row,
+                                    status: 'planned',
+                                    progress: 0,
+                                    cancel_reason: undefined,
+                                    cancelled_at: undefined,
+                                    cancel_source: undefined,
+                                    execution_review: undefined,
+                                    reevaluation: undefined,
+                                  }
+                                : row,
+                            ),
+                          }))
+                        }
+                      />
                     </div>
                     <div className="row-actions">
                       <label className="eco-inline-field">
                         <span>Estado</span>
                         <select
                           className="input input--compact"
-                          disabled={readOnly}
+                          disabled={locked}
                           aria-label={`Estado de la actividad ${index + 1}`}
                           value={item.status}
                           onChange={(event) => {
@@ -1503,7 +1619,11 @@ export function SstDesignPage() {
                                   ? {
                                       ...planItem,
                                       status,
+                                      cancel_reason: undefined,
+                                      cancelled_at: undefined,
+                                      cancel_source: undefined,
                                       execution_review: undefined,
+                                      reevaluation: undefined,
                                       progress:
                                         status === 'executed'
                                           ? 100
@@ -1516,6 +1636,9 @@ export function SstDesignPage() {
                         >
                           <option value="planned">Programada</option>
                           <option value="executed">Ejecutada</option>
+                          <option value="cancelled" disabled>
+                            Cancelada
+                          </option>
                         </select>
                       </label>
                       {!readOnly && (
@@ -1543,7 +1666,7 @@ export function SstDesignPage() {
                     <span>Actividad *</span>
                     <input
                       className="input"
-                      disabled={readOnly}
+                      disabled={locked}
                       value={item.activity}
                       placeholder="Ej.: Actualizar la matriz de peligros con participación"
                       onChange={(event) =>
@@ -1564,7 +1687,7 @@ export function SstDesignPage() {
                   <StandardsInput
                     value={item.standards}
                     label={`Estándares de la actividad ${index + 1}`}
-                    disabled={readOnly}
+                    disabled={locked}
                     onChange={(standards) =>
                       mutate((draft) => ({
                         ...draft,
@@ -1583,7 +1706,7 @@ export function SstDesignPage() {
                     <span>Responsable</span>
                     <input
                       className="input"
-                      disabled={readOnly}
+                      disabled={locked}
                       value={item.responsible}
                       onChange={(event) =>
                         mutate((draft) => ({
@@ -1601,7 +1724,7 @@ export function SstDesignPage() {
                       }
                     />
                   </label>
-                  <DeadlineAccount disabled={readOnly} value={item.notify_user_id}
+                  <DeadlineAccount disabled={locked} value={item.notify_user_id}
                     change={notify_user_id => mutate(d => ({...d, plan:d.plan.map(x => x.id === item.id ? {...x, notify_user_id} : x)}))} />
                   </>
                 );
@@ -1610,7 +1733,7 @@ export function SstDesignPage() {
                     <span>Meta / recurso</span>
                     <input
                       className="input"
-                      disabled={readOnly}
+                      disabled={locked}
                       value={item.resource}
                       onChange={(event) =>
                         mutate((draft) => ({
@@ -1631,7 +1754,7 @@ export function SstDesignPage() {
                     <MonthsPicker
                       label="Meses programados"
                       value={item.months}
-                      disabled={readOnly}
+                      disabled={locked}
                       onChange={(months) =>
                         mutate((draft) => ({
                           ...draft,
@@ -1647,7 +1770,14 @@ export function SstDesignPage() {
                   </div>
                 );
                 return matrix ? (
-                  <tr key={item.id}>
+                  <tr
+                    key={item.id}
+                    className={
+                      item.status === 'cancelled'
+                        ? 'eco-status-cancelled'
+                        : undefined
+                    }
+                  >
                     <td>{cellActividadyestado}</td>
                     <td>{cellActividad}</td>
                     <td>{cellEstandares}</td>
@@ -1656,7 +1786,15 @@ export function SstDesignPage() {
                     <td>{cellMesesprogramados}</td>
                   </tr>
                 ) : (
-                  <article key={item.id} className="eco-edit-item">
+                  <article
+                    key={item.id}
+                    className={
+                      'eco-edit-item' +
+                      (item.status === 'cancelled'
+                        ? ' eco-status-cancelled'
+                        : '')
+                    }
+                  >
                     {cellActividadyestado}
                     <div className="eco-form-grid">
                       {cellActividad}
@@ -1752,11 +1890,16 @@ export function SstDesignPage() {
           )}
           <div className="eco-plan-summary">
             <span className="badge badge--none">
-              {currentDesign.training.length} tema(s)
+              {trainingActive.length} tema(s)
             </span>
             <span className="badge badge--self-compliant">
               {trainingExecuted} ejecutado(s)
             </span>
+            {trainingCancelled > 0 && (
+              <span className="badge badge--inactive">
+                {trainingCancelled} cancelado(s)
+              </span>
+            )}
           </div>
 
           <RecordViews
@@ -1773,13 +1916,18 @@ export function SstDesignPage() {
           >
             {(matrix) =>
               currentDesign.training.map((item, index) => {
+                const locked = readOnly || item.status === 'cancelled';
                 const cellRegistroyestado = (
                   <div className="eco-edit-item__head">
                     <div>
                       <strong>Tema {index + 1}</strong>
+                      <PlanSourceTag source={item.source} />
                       {item.status === 'executed' && (
-                        <ExecutionReview year={year} disabled={readOnly} value={item.execution_review}
+                        <ExecutionReview year={year} disabled={locked} value={item.execution_review}
                           change={(execution_review) => mutate(d => ({ ...d, training: d.training.map(x => x.id === item.id ? { ...x, execution_review } : x) }))} />
+                      )}
+                      {item.reevaluation && (
+                        <PlanReevaluationStatus reevaluation={item.reevaluation} year={year} />
                       )}
                       <span id={'aviso-' + item.id}>{noticeItem === item.id && <strong className="badge badge--pending">Desde mis avisos</strong>}</span>
                       <BulletinSource id={item.id} />
@@ -1796,13 +1944,102 @@ export function SstDesignPage() {
                           · {item.standards.join(', ')}
                         </span>
                       )}
+                      <PlanEvidenceEditor
+                        path={item.evidence_path}
+                        name={item.evidence_name}
+                        readOnly={locked}
+                        onChange={({ path, name }) =>
+                          mutate((draft) => ({
+                            ...draft,
+                            training: draft.training.map((row) =>
+                              row.id === item.id
+                                ? {
+                                    ...row,
+                                    evidence_path: path,
+                                    evidence_name: name,
+                                  }
+                                : row,
+                            ),
+                          }))
+                        }
+                      />
+                      <PlanRescheduleEditor
+                        key={item.months.join('-')}
+                        months={item.months}
+                        reschedules={item.reschedules}
+                        readOnly={locked}
+                        onApply={(months, reason) =>
+                          mutate((draft) => ({
+                            ...draft,
+                            training: draft.training.map((row) =>
+                              row.id === item.id
+                                ? {
+                                    ...row,
+                                    months,
+                                    reschedules: [
+                                      ...(row.reschedules ?? []),
+                                      {
+                                        at: new Date().toISOString(),
+                                        previous: row.months,
+                                        months,
+                                        reason,
+                                      },
+                                    ],
+                                  }
+                                : row,
+                            ),
+                          }))
+                        }
+                      />
+                      <PlanCancelControl
+                        cancelled={item.status === 'cancelled'}
+                        reason={item.cancel_reason}
+                        cancelSource={item.cancel_source}
+                        readOnly={readOnly}
+                        onCancel={(reason) =>
+                          mutate((draft) => ({
+                            ...draft,
+                            training: draft.training.map((row) =>
+                              row.id === item.id
+                                ? {
+                                    ...row,
+                                    status: 'cancelled',
+                                    cancel_reason: reason,
+                                    cancelled_at: new Date().toISOString(),
+                                    cancel_source: 'user',
+                                    execution_review: undefined,
+                                    reevaluation: undefined,
+                                  }
+                                : row,
+                            ),
+                          }))
+                        }
+                        onReactivate={() =>
+                          mutate((draft) => ({
+                            ...draft,
+                            training: draft.training.map((row) =>
+                              row.id === item.id
+                                ? {
+                                    ...row,
+                                    status: 'planned',
+                                    cancel_reason: undefined,
+                                    cancelled_at: undefined,
+                                    cancel_source: undefined,
+                                    execution_review: undefined,
+                                    reevaluation: undefined,
+                                  }
+                                : row,
+                            ),
+                          }))
+                        }
+                      />
                     </div>
                     <div className="row-actions">
                       <label className="eco-inline-field">
                         <span>Estado</span>
                         <select
                           className="input input--compact"
-                          disabled={readOnly}
+                          disabled={locked}
                           aria-label={`Estado del tema ${index + 1}`}
                           value={item.status}
                           onChange={(event) => {
@@ -1812,7 +2049,15 @@ export function SstDesignPage() {
                               ...draft,
                               training: draft.training.map((trainingItem) =>
                                 trainingItem.id === item.id
-                                  ? { ...trainingItem, status, execution_review: undefined }
+                                  ? {
+                                      ...trainingItem,
+                                      status,
+                                      cancel_reason: undefined,
+                                      cancelled_at: undefined,
+                                      cancel_source: undefined,
+                                      execution_review: undefined,
+                                      reevaluation: undefined,
+                                    }
                                   : trainingItem,
                               ),
                             }));
@@ -1820,6 +2065,9 @@ export function SstDesignPage() {
                         >
                           <option value="planned">Programado</option>
                           <option value="executed">Ejecutado</option>
+                          <option value="cancelled" disabled>
+                            Cancelado
+                          </option>
                         </select>
                       </label>
                       {!readOnly && (
@@ -1847,7 +2095,7 @@ export function SstDesignPage() {
                     <span>Tema *</span>
                     <input
                       className="input"
-                      disabled={readOnly}
+                      disabled={locked}
                       value={item.topic}
                       placeholder="Ej.: Uso y cuidado de EPP"
                       onChange={(event) =>
@@ -1869,7 +2117,7 @@ export function SstDesignPage() {
                     <span>Población objetivo</span>
                     <input
                       className="input"
-                      disabled={readOnly}
+                      disabled={locked}
                       value={item.population}
                       placeholder="Ej.: Todos, brigada, COPASST"
                       onChange={(event) =>
@@ -1893,7 +2141,7 @@ export function SstDesignPage() {
                   <StandardsInput
                     value={item.standards}
                     label={`Estándares del tema ${index + 1}`}
-                    disabled={readOnly}
+                    disabled={locked}
                     onChange={(standards) =>
                       mutate((draft) => ({
                         ...draft,
@@ -1912,7 +2160,7 @@ export function SstDesignPage() {
                     <span>Facilitador</span>
                     <input
                       className="input"
-                      disabled={readOnly}
+                      disabled={locked}
                       value={item.facilitator}
                       placeholder="Por asignar"
                       onChange={(event) =>
@@ -1931,7 +2179,7 @@ export function SstDesignPage() {
                       }
                     />
                   </label>
-                  <DeadlineAccount disabled={readOnly} value={item.notify_user_id}
+                  <DeadlineAccount disabled={locked} value={item.notify_user_id}
                     change={notify_user_id => mutate(d => ({...d, training:d.training.map(x => x.id === item.id ? {...x, notify_user_id} : x)}))} />
                   </>
                 );
@@ -1940,7 +2188,7 @@ export function SstDesignPage() {
                     <MonthsPicker
                       label="Meses programados"
                       value={item.months}
-                      disabled={readOnly}
+                      disabled={locked}
                       onChange={(months) =>
                         mutate((draft) => ({
                           ...draft,
@@ -1956,7 +2204,14 @@ export function SstDesignPage() {
                   </div>
                 );
                 return matrix ? (
-                  <tr key={item.id}>
+                  <tr
+                    key={item.id}
+                    className={
+                      item.status === 'cancelled'
+                        ? 'eco-status-cancelled'
+                        : undefined
+                    }
+                  >
                     <td>{cellRegistroyestado}</td>
                     <td>{cellTema}</td>
                     <td>{cellPoblacionobjetivo}</td>
@@ -1965,7 +2220,15 @@ export function SstDesignPage() {
                     <td>{cellMesesprogramados}</td>
                   </tr>
                 ) : (
-                  <article key={item.id} className="eco-edit-item">
+                  <article
+                    key={item.id}
+                    className={
+                      'eco-edit-item' +
+                      (item.status === 'cancelled'
+                        ? ' eco-status-cancelled'
+                        : '')
+                    }
+                  >
                     {cellRegistroyestado}
                     <div className="eco-form-grid">
                       {cellTema}
@@ -2093,13 +2356,13 @@ export function SstDesignPage() {
                 <StepCheck complete={completion.plan} label="Plan" />
               </div>
               <p>
-                {currentDesign.plan.length} actividad(es) · {planExecuted}{' '}
+                {planActive.length} actividad(es) · {planExecuted}{' '}
                 ejecutada(s) ·{' '}
                 {
-                  currentDesign.plan.filter((item) => item.months.length > 0)
-                    .length
+                  planActive.filter((item) => item.months.length > 0).length
                 }{' '}
-                con cronograma.
+                con cronograma
+                {planCancelled > 0 ? ` · ${planCancelled} cancelada(s)` : ''}.
               </p>
               <button
                 type="button"
@@ -2119,14 +2382,18 @@ export function SstDesignPage() {
                 />
               </div>
               <p>
-                {currentDesign.training.length} tema(s) · {trainingExecuted}{' '}
+                {trainingActive.length} tema(s) · {trainingExecuted}{' '}
                 ejecutado(s) ·{' '}
                 {
                   new Set(
-                    currentDesign.training.flatMap((item) => item.standards),
+                    trainingActive.flatMap((item) => item.standards),
                   ).size
                 }{' '}
-                estándar(es) conectados.
+                estándar(es) conectados
+                {trainingCancelled > 0
+                  ? ` · ${trainingCancelled} cancelado(s)`
+                  : ''}
+                .
               </p>
               <button
                 type="button"

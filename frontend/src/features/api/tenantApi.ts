@@ -5133,6 +5133,28 @@ export interface SstEcosystemObjective {
   due_date: string;
 }
 
+export interface SstEcosystemReschedule {
+  at: string;
+  by?: string;
+  previous: number[];
+  months: number[];
+  reason: string;
+}
+
+export type SstEcosystemActivityStatus = 'planned' | 'executed' | 'cancelled';
+
+export interface SstEcosystemReevaluation {
+  action_id: string;
+  status: 'planned' | 'in_progress' | 'completed' | 'verified' | 'cancelled';
+  effectiveness?: string;
+  follow_up?: string;
+  evidence_path?: string;
+  evidence_name?: string;
+  due_date?: string;
+  responsible?: string;
+  updated_at?: string;
+}
+
 export interface SstEcosystemPlanItem {
   id: string;
   activity: string;
@@ -5140,8 +5162,17 @@ export interface SstEcosystemPlanItem {
   responsible: string;
   resource: string;
   months: number[];
-  status: 'planned' | 'executed';
+  status: SstEcosystemActivityStatus;
   progress: number;
+  source?: string;
+  source_ref?: string;
+  evidence_path?: string | null;
+  evidence_name?: string | null;
+  reschedules?: SstEcosystemReschedule[];
+  cancel_reason?: string;
+  cancelled_at?: string;
+  cancel_source?: 'user' | 'origin';
+  reevaluation?: SstEcosystemReevaluation;
 }
 
 export interface SstEcosystemTrainingItem {
@@ -5151,7 +5182,16 @@ export interface SstEcosystemTrainingItem {
   standards: string[];
   facilitator: string;
   months: number[];
-  status: 'planned' | 'executed';
+  status: SstEcosystemActivityStatus;
+  source?: string;
+  source_ref?: string;
+  evidence_path?: string | null;
+  evidence_name?: string | null;
+  reschedules?: SstEcosystemReschedule[];
+  cancel_reason?: string;
+  cancelled_at?: string;
+  cancel_source?: 'user' | 'origin';
+  reevaluation?: SstEcosystemReevaluation;
 }
 
 export interface SstEcosystemDesign {
@@ -7881,6 +7921,7 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: [
         'SstManagement',
+        'SstEcosystem',
         'SstSelfAssessment',
         'SstCampaign',
         'EmployeeRequestInbox',
@@ -7918,6 +7959,7 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: [
         'SstManagement',
+        'SstEcosystem',
         'SstSelfAssessment',
         'SstCampaign',
         'EmployeeRequestInbox',
@@ -7932,6 +7974,7 @@ export const tenantApi = createApi({
       }),
       invalidatesTags: [
         'SstManagement',
+        'SstEcosystem',
         'SstSelfAssessment',
         'SstCampaign',
         'EmployeeRequestInbox',
@@ -10273,7 +10316,7 @@ export const tenantApi = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['RiskMatrix', 'StandardWorkspace'],
+      invalidatesTags: ['RiskMatrix', 'StandardWorkspace', 'SstEcosystem'],
     }),
     updateRiskControl: builder.mutation<
       { id: string },
@@ -10284,7 +10327,7 @@ export const tenantApi = createApi({
         method: 'PATCH',
         body,
       }),
-      invalidatesTags: ['RiskMatrix', 'StandardWorkspace'],
+      invalidatesTags: ['RiskMatrix', 'StandardWorkspace', 'SstEcosystem'],
     }),
     getProfesiograms: builder.query<
       SstProfesiogramOverview,

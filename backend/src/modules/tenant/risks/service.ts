@@ -5,6 +5,7 @@ import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { syncStandard412 } from './standard-sync.js';
+import { syncControlToPlan } from '../sst/plan-sync.js';
 import type {
   CreateRiskAssessmentInput,
   CreateRiskControlInput,
@@ -626,7 +627,18 @@ export async function createRiskControl(
         ],
       );
       await syncStandard412(client, actor.tenantId, actor.userId);
-      return { id: result.rows[0]!.id };
+      const controlId = result.rows[0]!.id;
+      await syncControlToPlan(
+        client,
+        actor.tenantId,
+        {
+          id: controlId,
+          status: input.status ?? 'pendiente',
+          evidence_path: input.evidence_path ?? null,
+        },
+        actor.userId,
+      );
+      return { id: controlId };
     });
   } catch (error) {
     throw mapPostgresError(error);
@@ -691,6 +703,16 @@ export async function updateRiskControl(
         ],
       );
       await syncStandard412(client, actor.tenantId, actor.userId);
+      await syncControlToPlan(
+        client,
+        actor.tenantId,
+        {
+          id: controlId,
+          status: merged.status,
+          evidence_path: merged.evidence_path ?? null,
+        },
+        actor.userId,
+      );
       return { id: controlId };
     });
   } catch (error) {

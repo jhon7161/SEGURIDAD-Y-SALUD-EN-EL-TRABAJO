@@ -30,29 +30,72 @@ export const executionReviewSchema = z.object({
   note: z.string().trim().max(600),
 }).refine(r => r.outcome === 'pending' || r.note.length >= 10, 'Justifica la valoración de eficacia con al menos 10 caracteres.');
 
+const rescheduleSchema = z.object({
+  at: z.string().trim().min(1).max(40),
+  by: z.string().trim().max(200).optional(),
+  previous: z
+    .array(z.number().int().min(1).max(12))
+    .max(12)
+    .default([]),
+  months: z.array(z.number().int().min(1).max(12)).max(12).default([]),
+  reason: z.string().trim().min(3).max(500),
+});
+
+export const reevaluationSchema = z.object({
+  action_id: z.string().trim().min(1).max(120),
+  status: z.enum(['planned', 'in_progress', 'completed', 'verified', 'cancelled']),
+  effectiveness: z.string().trim().max(120).optional(),
+  follow_up: z.string().trim().max(600).optional(),
+  evidence_path: z.string().trim().max(600).optional(),
+  evidence_name: z.string().trim().max(255).optional(),
+  due_date: z.string().trim().max(20).optional(),
+  responsible: z.string().trim().max(200).optional(),
+  updated_at: z.string().trim().max(40).optional(),
+});
+
+export type EcosystemReevaluation = z.infer<typeof reevaluationSchema>;
+
+const sourceFields = {
+  source: z.string().trim().max(40).optional(),
+  source_ref: z.string().trim().max(160).optional(),
+  evidence_path: z.string().trim().max(600).nullable().optional(),
+  evidence_name: z.string().trim().max(255).nullable().optional(),
+  reschedules: z.array(rescheduleSchema).max(30).optional(),
+  cancel_reason: z.string().trim().max(500).optional(),
+  cancelled_at: z.string().trim().max(40).optional(),
+  cancel_source: z.enum(['user', 'origin']).optional(),
+  reevaluation: reevaluationSchema.optional(),
+};
+
+const activityStatusSchema = z
+  .enum(['planned', 'executed', 'cancelled'])
+  .default('planned');
+
 const planItemSchema = z.object({
-  id: z.string().trim().min(1).max(90),
+  id: z.string().trim().min(1).max(120),
   activity: z.string().trim().min(1).max(260),
   standards: z.array(standardCode).max(24).default([]),
   responsible: z.string().trim().max(200).default(''),
   resource: z.string().trim().max(400).default(''),
   months: z.array(z.number().int().min(1).max(12)).max(12).default([]),
-  status: z.enum(['planned', 'executed']).default('planned'),
+  status: activityStatusSchema,
   execution_review: executionReviewSchema.optional(),
   notify_user_id: z.string().uuid().optional(),
   progress: z.number().min(0).max(100).optional(),
+  ...sourceFields,
 });
 
 const trainingItemSchema = z.object({
-  id: z.string().trim().min(1).max(90),
+  id: z.string().trim().min(1).max(120),
   topic: z.string().trim().min(1).max(260),
   population: z.string().trim().max(200).default(''),
   standards: z.array(standardCode).max(24).default([]),
   facilitator: z.string().trim().max(200).default(''),
   months: z.array(z.number().int().min(1).max(12)).max(12).default([]),
-  status: z.enum(['planned', 'executed']).default('planned'),
+  status: activityStatusSchema,
   execution_review: executionReviewSchema.optional(),
   notify_user_id: z.string().uuid().optional(),
+  ...sourceFields,
 });
 
 const objectiveSchema = z.object({

@@ -9,6 +9,7 @@ import { useSstIndicatorData } from './useSstIndicatorData';
 import { buildIndicatorMonthSnapshot } from './indicatorMonthly';
 import { monthLabel } from './indicatorData';
 import { compareMonth } from './bulletinComparison';
+import { cancelledActivityText, reactivateActivity } from './planOrigin';
 
 export function BulletinSource({ id }: { id: string }) {
   const match = /^(?:plan|training)-epi-(\d{4})-(\d\d)-(\d{4})$/.exec(id);
@@ -94,6 +95,8 @@ export function BulletinPlan({
         months: [when],
         status: 'planned' as const,
         standards: [],
+        source: 'epi',
+        source_ref: source,
       };
       return training
         ? {
@@ -133,11 +136,28 @@ export function BulletinPlan({
         {!valid ? (
           <p>Revisa la vigencia y los permisos de salud ocupacional.</p>
         ) : existing ? (
-          <p>
-            Ya incluida ·{' '}
-            {'topic' in existing ? existing.topic : existing.activity}. Guarda
-            el plan si tienes cambios pendientes.
-          </p>
+          existing.status === 'cancelled' ? (
+            <div role="status">
+              <p>{cancelledActivityText(existing)}.</p>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() =>
+                  mutate((d) =>
+                    reactivateActivity(d, training ? 'training' : 'plan', id),
+                  )
+                }
+              >
+                Reactivar en el borrador
+              </button>
+            </div>
+          ) : (
+            <p>
+              Ya incluida ·{' '}
+              {'topic' in existing ? existing.topic : existing.activity}. Guarda
+              el plan si tienes cambios pendientes.
+            </p>
+          )
         ) : data.isError || prior.isError ? (
           <p role="alert">No se pudo comprobar la alerta.</p>
         ) : data.isLoading || prior.isFetching ? (

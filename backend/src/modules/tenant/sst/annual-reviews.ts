@@ -6,6 +6,7 @@ import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { codePattern, linkedCodes } from './standard-trace.js';
 import { riskFactorSchema } from '../risks/schemas.js';
+import { syncAnnualReviewToPlan } from './plan-sync.js';
 
 type Actor = { tenantId: string; userId: string; requestId: string };
 const text = z.string().trim().min(2).max(500);
@@ -173,6 +174,10 @@ export function readReviews(
            (SELECT jsonb_object_agg(item->>'id', jsonb_build_object(
               'activity', item->>'activity', 'responsible', item->>'responsible',
               'progress', item->'progress', 'status', item->>'status',
+              'cancel_reason', item->>'cancel_reason',
+              'cancel_source', item->>'cancel_source',
+              'cancelled_at', item->>'cancelled_at',
+              'source', item->>'source',
               'execution_review', CASE WHEN item->>'status'='executed'
                 THEN item->'execution_review' END))
             FROM jsonb_array_elements(CASE WHEN jsonb_typeof(design->'plan')='array'
@@ -325,6 +330,15 @@ export function writeReview(
       `INSERT INTO sst.annual_reviews(tenant_id,year,entry_id,revision,kind,payload,author_id)
       VALUES($1,$2,$3,$4,$5,$6::jsonb,$7)`,
       [...args, revision + 1, d.kind, JSON.stringify(payload), a.userId],
+    );
+    await syncAnnualReviewToPlan(
+      c,
+      a.tenantId,
+      year,
+      id,
+      d.kind,
+      payload as Record<string, unknown>,
+      a.userId,
     );
     return { id, revision: revision + 1 };
   });

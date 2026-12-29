@@ -6,6 +6,7 @@ import { InspectionPlan } from './InspectionPlan';
 import { areaResultsApi } from './areaResultsApi';
 import { useAppSelector } from '../../../app/hooks';
 import { openControl } from './followUp';
+import { cancelledActivityText, reactivateActivity } from './planOrigin';
 import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useGuideContext } from './useGuideContext';
@@ -130,15 +131,35 @@ function PlanControl({
       <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
         <strong>Control de riesgos · {year}</strong>
         {existing ? (
-          <p role="status">
-            Ya incluido ·{' '}
-            {'topic' in existing
-              ? existing.topic +
-                ' · ' +
-                (existing.status === 'executed' ? 'Ejecutada' : 'Programada')
-              : existing.activity + ' · ' + existing.progress + '% de avance'}
-            . Guarda el plan si tienes cambios pendientes.
-          </p>
+          existing.status === 'cancelled' ? (
+            <div role="status">
+              <p>{cancelledActivityText(existing)}.</p>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() =>
+                  mutate((d) =>
+                    reactivateActivity(d, training ? 'training' : 'plan', id),
+                  )
+                }
+              >
+                Reactivar en el borrador
+              </button>
+            </div>
+          ) : (
+            <p role="status">
+              Ya incluido ·{' '}
+              {'topic' in existing
+                ? existing.topic +
+                  ' · ' +
+                  (existing.status === 'executed' ? 'Ejecutada' : 'Programada')
+                : existing.activity +
+                  ' · ' +
+                  existing.progress +
+                  '% de avance'}
+              . Guarda el plan si tienes cambios pendientes.
+            </p>
+          )
         ) : q.isError ? (
           <p role="alert">
             No se pudo consultar el control.{' '}
@@ -203,6 +224,8 @@ function PlanControl({
                                 standards: [],
                                 months,
                                 status: 'planned',
+                                source: 'control',
+                                source_ref: control,
                               },
                             ],
                           }
@@ -224,6 +247,8 @@ function PlanControl({
                                 standards: [],
                                 progress: 0,
                                 status: 'planned',
+                                source: 'control',
+                                source_ref: control,
                               },
                             ],
                           },
@@ -353,7 +378,16 @@ function AllSources({ year, training, design, mutate }: Props) {
       )}
       {choices.map((c) => {
         const id = (training ? 'training-' : 'plan-') + c.id;
-        const added = list.some((x) => x.id === id);
+        const existing = list.find((x) => x.id === id);
+        const added = !!existing;
+        const originFields =
+          c.id.startsWith('control-')
+            ? { source: 'control', source_ref: c.id.slice('control-'.length) }
+            : c.id.startsWith('atel-')
+              ? { source: 'atel', source_ref: c.id.slice('atel-'.length) }
+              : c.id.startsWith('guide-')
+                ? { source: 'guide', source_ref: c.id.slice('guide-'.length) }
+                : {};
         return (
           <p key={id}>
             <button
@@ -371,6 +405,7 @@ function AllSources({ year, training, design, mutate }: Props) {
                       : [],
                     standards: [],
                     status: 'planned' as const,
+                    ...originFields,
                   };
                   return training
                     ? {
@@ -401,7 +436,11 @@ function AllSources({ year, training, design, mutate }: Props) {
                 })
               }
             >
-              {added ? 'Agregado' : '+ Agregar'}
+              {existing?.status === 'cancelled'
+                ? 'Cancelada en el plan'
+                : added
+                  ? 'Agregado'
+                  : '+ Agregar'}
             </button>{' '}
             {c.title}
           </p>

@@ -1,8 +1,260 @@
 import { describe, expect, it } from 'vitest';
 import {
+  inferActivitySource,
+  mergeDesign,
+  mergeRescheduleHistory,
   missingDesignRequirements,
+  normalizeDesign,
   resolveVerifiedStandard,
 } from '../src/modules/tenant/sst/ecosystem-service.js';
+import { ecosystemDesignSchema } from '../src/modules/tenant/sst/ecosystem-schemas.js';
+
+describe('ecosistema SG-SST - campos de origen y reprogramacion', () => {
+  it('valida origen, evidencia e historial en plan y capacitacion', () => {
+    const parsed = ecosystemDesignSchema.parse({
+      plan: [
+        {
+          id: 'plan-inspection-11111111-1111-4111-8111-111111111111',
+          activity: 'Corregir hallazgo',
+          source: 'inspection',
+          source_ref: '11111111-1111-4111-8111-111111111111',
+          evidence_path: 'tenant/standards/evidence.pdf',
+          evidence_name: 'evidence.pdf',
+          reschedules: [
+            {
+              at: '2026-12-28T10:00:00.000Z',
+              previous: [1],
+              months: [2],
+              reason: 'Cambio de sede',
+            },
+          ],
+        },
+      ],
+      training: [
+        {
+          id: 'training-threat-11111111-1111-4111-8111-111111111111-people',
+          topic: 'Preparar brigada',
+          source: 'threat',
+          source_ref: '11111111-1111-4111-8111-111111111111',
+        },
+      ],
+    });
+    expect(parsed.plan?.[0]?.source).toBe('inspection');
+    expect(parsed.plan?.[0]?.reschedules?.[0]?.reason).toBe('Cambio de sede');
+    expect(parsed.training?.[0]?.evidence_path).toBeUndefined();
+  });
+});
+
+describe('ecosistema SG-SST - origen de actividades del plan', () => {
+  it('infiere la fuente y la referencia desde los identificadores existentes', () => {
+    expect(inferActivitySource('plan-control-abc-123')).toEqual({
+      source: 'control',
+      source_ref: 'abc-123',
+    });
+    expect(inferActivitySource('plan-atel-22222222-2222-4222-8222-222222222222'))
+      .toEqual({
+        source: 'atel',
+        source_ref: '22222222-2222-4222-8222-222222222222',
+      });
+    expect(
+      inferActivitySource(
+        'plan-threat-11111111-1111-4111-8111-111111111111-resources',
+      ),
+    ).toEqual({
+      source: 'threat',
+      source_ref: '11111111-1111-4111-8111-111111111111',
+    });
+    expect(inferActivitySource('legal-33333333-3333-4333-8333-333333333333'))
+      .toEqual({
+        source: 'legal',
+        source_ref: '33333333-3333-4333-8333-333333333333',
+      });
+    expect(inferActivitySource('2026-plan-1')).toBeNull();
+  });
+
+  it('conserva el historial de reprogramacion y registra cambios de meses', () => {
+    const previous = {
+      months: [2, 3],
+      reschedules: [
+        {
+          at: '2026-12-01T10:00:00.000Z',
+          previous: [2],
+          months: [2, 3],
+          reason: 'Ampliar cobertura',
+        },
+      ],
+    };
+    expect(mergeRescheduleHistory(previous, previous.reschedules, [2, 3]))
+      .toEqual(previous.reschedules);
+    const changed = mergeRescheduleHistory(previous, [], [4]);
+    expect(changed).toHaveLength(2);
+    expect(changed.at(-1)).toMatchObject({
+      previous: [2, 3],
+      months: [4],
+      reason: 'Ajuste de cronograma',
+    });
+    const explicit = mergeRescheduleHistory(previous, [
+      {
+        at: '2026-12-02T10:00:00.000Z',
+        previous: [2, 3],
+        months: [4],
+        reason: 'Cambio de sede',
+      },
+    ], [4]);
+    expect(explicit).toHaveLength(2);
+    expect(explicit.at(-1)?.reason).toBe('Cambio de sede');
+  });
+});
+
+describe('ecosistema SG-SST - cancelacion, reevaluacion y evidencia', () => {
+  const inspectionId = '11111111-1111-4111-8111-111111111111';
+
+  it('normaliza cancelacion de origen, reevaluacion y evidencia legacy', () => {
+    const design = normalizeDesign(
+      {
+        plan: [
+          {
+            id: `plan-inspection-${inspectionId}`,
+            activity: 'Corregir hallazgo',
+            status: 'cancelled',
+            cancel_reason: 'El hallazgo ya no aplica',
+            cancel_source: 'origin',
+            evidence_path: 'tenant/e.pdf',
+            evidence_name: 'e.pdf',
+            reschedules: [
+              {
+                at: '2026-12-28T10:00:00.000Z',
+                previous: [1],
+                months: [2],
+                reason: 'Cambio de cronograma',
+              },
+            ],
+          },
+          {
+            id: 'plan-1',
+            activity: 'Actividad ejecutada',
+            status: 'executed',
+            reevaluation: {
+              action_id: 'accion-1',
+              status: 'verified',
+              effectiveness: 'Eficaz',
+              evidence_path: 'tenant/accion.pdf',
+            },
+          },
+          {
+            id: 'plan-2',
+            activity: 'Sin origen',
+            status: 'planned',
+          },
+        ],
+      },
+      null,
+      null,
+    );
+    expect(design.plan[0]).toMatchObject({
+      source: 'inspection',
+      source_ref: inspectionId,
+      status: 'cancelled',
+      cancel_reason: 'El hallazgo ya no aplica',
+      cancel_source: 'origin',
+      evidence_path: 'tenant/e.pdf',
+      evidence_name: 'e.pdf',
+    });
+    expect(design.plan[0]?.reschedules).toHaveLength(1);
+    expect(design.plan[1]?.reevaluation).toMatchObject({
+      action_id: 'accion-1',
+      status: 'verified',
+      effectiveness: 'Eficaz',
+    });
+    expect(design.plan[2]?.source).toBeUndefined();
+  });
+
+  it('mergeDesign conserva la cancelacion y la reevaluacion, y limpia campos al reactivar', () => {
+    const existing = normalizeDesign(
+      {
+        plan: [
+          {
+            id: `plan-inspection-${inspectionId}`,
+            activity: 'Corregir hallazgo',
+            status: 'cancelled',
+            cancel_reason: 'Cancelada por el origen',
+            cancel_source: 'origin',
+            cancelled_at: '2026-12-27T09:00:00.000Z',
+          },
+          {
+            id: 'plan-1',
+            activity: 'Actividad ejecutada',
+            status: 'executed',
+            evidence_path: 'tenant/e.pdf',
+            evidence_name: 'e.pdf',
+            reevaluation: { action_id: 'accion-1', status: 'planned' },
+          },
+        ],
+      },
+      null,
+      null,
+    );
+    const merged = mergeDesign(
+      existing,
+      ecosystemDesignSchema.parse({
+        plan: [
+          {
+            id: `plan-inspection-${inspectionId}`,
+            activity: 'Corregir hallazgo',
+            status: 'cancelled',
+          },
+          {
+            id: 'plan-1',
+            activity: 'Actividad ejecutada',
+            status: 'executed',
+            evidence_path: null,
+          },
+          {
+            id: 'plan-2',
+            activity: 'Reactivada',
+            status: 'planned',
+            cancel_reason: 'Motivo anterior',
+            cancel_source: 'origin',
+          },
+        ],
+      }),
+    );
+    expect(merged.plan[0]).toMatchObject({
+      status: 'cancelled',
+      cancel_reason: 'Cancelada por el origen',
+      cancel_source: 'origin',
+      cancelled_at: '2026-12-27T09:00:00.000Z',
+    });
+    expect(merged.plan[1]).toMatchObject({
+      status: 'executed',
+      reevaluation: { action_id: 'accion-1', status: 'planned' },
+    });
+    expect(merged.plan[1]?.evidence_path).toBeUndefined();
+    expect(merged.plan[1]?.evidence_name).toBeUndefined();
+    expect(merged.plan[2]?.cancel_reason).toBeUndefined();
+    expect(merged.plan[2]?.cancel_source).toBeUndefined();
+  });
+
+  it('no exige plan ni capacitacion cuando todas las actividades estan canceladas', () => {
+    const missing = missingDesignRequirements({
+      context: {
+        scope: 'Sede principal',
+        sites: [],
+        processes: [],
+        worker_count: 10,
+      },
+      direction: {
+        policy: 'Política SST',
+        objectives: [{ id: 'obj-1' }],
+      },
+      plan: [{ id: 'plan-1', status: 'cancelled' }],
+      training: [{ id: 'training-1', status: 'cancelled' }],
+    });
+    expect(missing).toHaveLength(2);
+    expect(missing.join(' | ')).toContain('plan de trabajo');
+    expect(missing.join(' | ')).toContain('capacitación');
+  });
+});
 
 describe('ecosistema SG-SST · puntaje verificado con evidencia', () => {
   it('verifica un estándar declarado cumple con evidencia vigente', () => {

@@ -10,7 +10,11 @@ import {
   SST_ECOSYSTEM_SECTOR_PACKAGES,
   SST_ECOSYSTEM_STANDARD_BY_CODE,
 } from './ecosystem-catalog.generated.js';
-import { executionReviewSchema, type EcosystemDesignInput } from './ecosystem-schemas.js';
+import { executionReviewSchema, reevaluationSchema, type EcosystemDesignInput, type EcosystemReevaluation } from './ecosystem-schemas.js';
+import { inferActivitySource } from './activity-source.js';
+import { syncPlanToOrigins } from './plan-sync.js';
+
+export { inferActivitySource } from './activity-source.js';
 
 export interface EcosystemActor {
   tenantId: string;
@@ -128,6 +132,145 @@ function executionFields(item: Record<string, unknown>) {
   return parsed.success ? { execution_review: parsed.data } : {};
 }
 
+function normalizeReschedules(raw: unknown): EcosystemReschedule[] {
+  if (!Array.isArray(raw)) return [];
+  const parsed: EcosystemReschedule[] = [];
+  for (const value of raw) {
+    const item = asRecord(value);
+    const at = asString(item.at).trim().slice(0, 40);
+    const reason = asString(item.reason).trim().slice(0, 500);
+    if (!at || reason.length < 3) continue;
+    parsed.push({
+      at,
+      ...(asString(item.by).trim()
+        ? { by: asString(item.by).trim().slice(0, 200) }
+        : {}),
+      previous: asNumberArray(item.previous),
+      months: asNumberArray(item.months),
+      reason,
+    });
+  }
+  return parsed.slice(-30);
+}
+
+function sameMonths(a: number[], b: number[]) {
+  return JSON.stringify([...a].sort((x, y) => x - y)) ===
+    JSON.stringify([...b].sort((x, y) => x - y));
+}
+
+export function mergeRescheduleHistory(
+  previous: { months: number[]; reschedules?: EcosystemReschedule[] } | undefined,
+  incoming: EcosystemReschedule[],
+  months: number[],
+): EcosystemReschedule[] {
+  const merged: EcosystemReschedule[] = [];
+  const seen = new Set<string>();
+  const prior = previous?.reschedules ?? [];
+  for (const entry of [...prior, ...incoming]) {
+    const key = [
+      entry.at,
+      entry.reason,
+      entry.previous.join(','),
+      entry.months.join(','),
+    ].join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(entry);
+  }
+  if (
+    previous &&
+    previous.months.length > 0 &&
+    !sameMonths(previous.months, months) &&
+    !incoming.some(
+      (entry) =>
+        sameMonths(entry.previous, previous.months) &&
+        sameMonths(entry.months, months),
+    )
+  ) {
+    merged.push({
+      at: new Date().toISOString(),
+      previous: [...previous.months],
+      months: [...months],
+      reason: 'Ajuste de cronograma',
+    });
+  }
+  return merged.slice(-30);
+}
+
+function normalizeReevaluation(raw: unknown): EcosystemReevaluation | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const parsed = reevaluationSchema.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function normalizeCancelFields(
+  item: Record<string, unknown>,
+  status: EcosystemActivityStatus,
+): Pick<EcosystemPlanItem, 'cancel_reason' | 'cancelled_at' | 'cancel_source'> {
+  if (status !== 'cancelled') return {};
+  const reason = asString(item.cancel_reason).trim().slice(0, 500);
+  const at = asString(item.cancelled_at).trim().slice(0, 40);
+  const source = item.cancel_source;
+  return {
+    ...(reason ? { cancel_reason: reason } : {}),
+    ...(at ? { cancelled_at: at } : {}),
+    ...(source === 'user' || source === 'origin'
+      ? { cancel_source: source }
+      : {}),
+  };
+}
+
+function activitySourceFields(
+  item: Record<string, unknown>,
+  id: string,
+): Pick<
+  EcosystemPlanItem,
+  | 'source'
+  | 'source_ref'
+  | 'evidence_path'
+  | 'evidence_name'
+  | 'reschedules'
+  | 'cancel_reason'
+  | 'cancelled_at'
+  | 'cancel_source'
+  | 'reevaluation'
+> {
+  const inferred = inferActivitySource(id);
+  const source = asString(item.source).trim().slice(0, 40) || inferred?.source;
+  const sourceRef =
+    asString(item.source_ref).trim().slice(0, 160) || inferred?.source_ref;
+  const evidencePath = asString(item.evidence_path).trim().slice(0, 600);
+  const evidenceName = asString(item.evidence_name).trim().slice(0, 255);
+  const reschedules = normalizeReschedules(item.reschedules);
+  const status: EcosystemActivityStatus =
+    item.status === 'executed'
+      ? 'executed'
+      : item.status === 'cancelled'
+        ? 'cancelled'
+        : 'planned';
+  const reevaluation =
+    status === 'executed' ? normalizeReevaluation(item.reevaluation) : undefined;
+  return {
+    ...(source ? { source } : {}),
+    ...(sourceRef ? { source_ref: sourceRef } : {}),
+    ...(evidencePath ? { evidence_path: evidencePath } : {}),
+    ...(evidenceName && evidencePath ? { evidence_name: evidenceName } : {}),
+    ...(reschedules.length ? { reschedules } : {}),
+    ...normalizeCancelFields(item, status),
+    ...(reevaluation ? { reevaluation } : {}),
+  };
+}
+
+export interface EcosystemReschedule {
+  at: string;
+  by?: string;
+  previous: number[];
+  months: number[];
+  reason: string;
+}
+
+export type EcosystemActivityStatus = 'planned' | 'executed' | 'cancelled';
+
 export interface EcosystemPlanItem {
   id: string;
   activity: string;
@@ -135,10 +278,19 @@ export interface EcosystemPlanItem {
   responsible: string;
   resource: string;
   months: number[];
-  status: 'planned' | 'executed';
+  status: EcosystemActivityStatus;
   execution_review?: EcosystemDesignInputReview;
   notify_user_id?: string;
   progress: number;
+  source?: string;
+  source_ref?: string;
+  evidence_path?: string | null;
+  evidence_name?: string | null;
+  reschedules?: EcosystemReschedule[];
+  cancel_reason?: string;
+  cancelled_at?: string;
+  cancel_source?: 'user' | 'origin';
+  reevaluation?: EcosystemReevaluation;
 }
 
 export interface EcosystemTrainingItem {
@@ -148,9 +300,18 @@ export interface EcosystemTrainingItem {
   standards: string[];
   facilitator: string;
   months: number[];
-  status: 'planned' | 'executed';
+  status: EcosystemActivityStatus;
   execution_review?: EcosystemDesignInputReview;
   notify_user_id?: string;
+  source?: string;
+  source_ref?: string;
+  evidence_path?: string | null;
+  evidence_name?: string | null;
+  reschedules?: EcosystemReschedule[];
+  cancel_reason?: string;
+  cancelled_at?: string;
+  cancel_source?: 'user' | 'origin';
+  reevaluation?: EcosystemReevaluation;
 }
 
 export interface EcosystemObjective {
@@ -312,10 +473,19 @@ export function missingDesignRequirements(design: {
   if (design.direction.objectives.length === 0) {
     missing.push('Define al menos un objetivo medible');
   }
-  if (design.plan.length === 0) {
+  const activeCount = (rows: unknown[]) =>
+    rows.filter(
+      (row) =>
+        !(
+          row &&
+          typeof row === 'object' &&
+          (row as { status?: unknown }).status === 'cancelled'
+        ),
+    ).length;
+  if (activeCount(design.plan) === 0) {
     missing.push('Agrega actividades al plan de trabajo anual');
   }
-  if (design.training.length === 0) {
+  if (activeCount(design.training) === 0) {
     missing.push('Agrega temas al plan de capacitación');
   }
   return missing;
@@ -460,9 +630,15 @@ function normalizePlanItem(raw: unknown, index: number): EcosystemPlanItem | nul
   const item = asRecord(raw);
   const activity = asString(item.activity).trim();
   if (!activity) return null;
-  const status = item.status === 'executed' ? 'executed' : 'planned';
+  const status: EcosystemActivityStatus =
+    item.status === 'executed'
+      ? 'executed'
+      : item.status === 'cancelled'
+        ? 'cancelled'
+        : 'planned';
+  const id = asString(item.id) || `plan-${index + 1}`;
   return {
-    id: asString(item.id) || `plan-${index + 1}`,
+    id,
     activity: activity.slice(0, 260),
     standards: asStringArray(item.standards)
       .filter((code) => /^\d+\.\d+\.\d+$/.test(code))
@@ -471,6 +647,7 @@ function normalizePlanItem(raw: unknown, index: number): EcosystemPlanItem | nul
     resource: asString(item.resource).slice(0, 400),
     months: asNumberArray(item.months),
     ...(item.notify_user_id ? { notify_user_id: String(item.notify_user_id) } : {}),
+    ...activitySourceFields(item, id),
     ...executionFields(item),
     status,
     progress: Math.min(
@@ -487,18 +664,26 @@ function normalizeTrainingItem(
   const item = asRecord(raw);
   const topic = asString(item.topic).trim();
   if (!topic) return null;
+  const status: EcosystemActivityStatus =
+    item.status === 'executed'
+      ? 'executed'
+      : item.status === 'cancelled'
+        ? 'cancelled'
+        : 'planned';
+  const id = asString(item.id) || `training-${index + 1}`;
   return {
-    id: asString(item.id) || `training-${index + 1}`,
+    id,
     topic: topic.slice(0, 260),
     population: asString(item.population).slice(0, 200),
     standards: asStringArray(item.standards)
       .filter((code) => /^\d+\.\d+\.\d+$/.test(code))
       .slice(0, 24),
-    facilitator: asString(item.facilitator).slice(0, 200),
+    facilitator: asString(item.facilitator).slice(0,200),
     months: asNumberArray(item.months),
     ...(item.notify_user_id ? { notify_user_id: String(item.notify_user_id) } : {}),
+    ...activitySourceFields(item, id),
     ...executionFields(item),
-    status: item.status === 'executed' ? 'executed' : 'planned',
+    status,
   };
 }
 
@@ -535,7 +720,7 @@ function normalizeRaci(raw: unknown): Record<string, Record<string, string>> {
   return result;
 }
 
-function normalizeDesign(
+export function normalizeDesign(
   raw: unknown,
   cycle: CycleRow | null,
   profile: ProfileRow | null,
@@ -588,7 +773,7 @@ function normalizeDesign(
   };
 }
 
-function mergeDesign(
+export function mergeDesign(
   existing: EcosystemDesignShape,
   input: EcosystemDesignInput,
 ): EcosystemDesignShape {
@@ -651,32 +836,147 @@ function mergeDesign(
       objectives: direction.objectives,
     },
     plan: input.plan
-      ? input.plan.map((item, index) => ({
-          id: item.id || `plan-${index + 1}`,
-          activity: item.activity,
-          standards: item.standards,
-          responsible: item.responsible,
-          resource: item.resource,
-          months: [...new Set(item.months)].sort((a, b) => a - b),
-          status: item.status,
-          notify_user_id: item.notify_user_id,
-          ...executionFields(item),
-          progress:
-            item.progress ?? (item.status === 'executed' ? 100 : 0),
-        }))
+      ? input.plan.map((item, index) => {
+          const id = item.id || `plan-${index + 1}`;
+          const previous = existing.plan.find((row) => row.id === id);
+          const months = [...new Set(item.months)].sort((a, b) => a - b);
+          const reschedules = mergeRescheduleHistory(
+            previous,
+            normalizeReschedules(item.reschedules),
+            months,
+          );
+          const inferred = inferActivitySource(id);
+          const source = item.source || previous?.source || inferred?.source;
+          const sourceRef =
+            item.source_ref || previous?.source_ref || inferred?.source_ref;
+          const evidencePath =
+            item.evidence_path !== undefined
+              ? item.evidence_path?.trim() || null
+              : previous?.evidence_path ?? null;
+          const evidenceName = evidencePath
+            ? item.evidence_name !== undefined
+              ? item.evidence_name?.trim() || null
+              : previous?.evidence_name ?? null
+            : null;
+          const status: EcosystemActivityStatus = item.status;
+          const wasCancelled = previous?.status === 'cancelled';
+          const cancelSource =
+            status === 'cancelled'
+              ? (item.cancel_source ??
+                (wasCancelled ? previous?.cancel_source : undefined) ??
+                'user')
+              : undefined;
+          const cancelReason =
+            status === 'cancelled'
+              ? item.cancel_reason?.trim() ||
+                (wasCancelled ? previous?.cancel_reason : undefined)
+              : undefined;
+          const cancelledAt =
+            status === 'cancelled'
+              ? item.cancelled_at ||
+                (wasCancelled ? previous?.cancelled_at : undefined) ||
+                new Date().toISOString()
+              : undefined;
+          const reevaluation =
+            status === 'executed'
+              ? item.reevaluation !== undefined
+                ? normalizeReevaluation(item.reevaluation)
+                : previous?.reevaluation
+              : undefined;
+          return {
+            id,
+            activity: item.activity,
+            standards: item.standards,
+            responsible: item.responsible,
+            resource: item.resource,
+            months,
+            status,
+            ...(cancelReason ? { cancel_reason: cancelReason } : {}),
+            ...(cancelledAt ? { cancelled_at: cancelledAt } : {}),
+            ...(cancelSource ? { cancel_source: cancelSource } : {}),
+            notify_user_id: item.notify_user_id,
+            ...(source ? { source } : {}),
+            ...(sourceRef ? { source_ref: sourceRef } : {}),
+            ...(evidencePath ? { evidence_path: evidencePath } : {}),
+            ...(evidenceName ? { evidence_name: evidenceName } : {}),
+            ...(reschedules.length ? { reschedules } : {}),
+            ...(reevaluation ? { reevaluation } : {}),
+            ...executionFields(item),
+            progress:
+              item.progress ??
+              (status === 'executed' ? 100 : previous?.progress ?? 0),
+          };
+        })
       : existing.plan,
     training: input.training
-      ? input.training.map((item, index) => ({
-          id: item.id || `training-${index + 1}`,
-          topic: item.topic,
-          population: item.population,
-          standards: item.standards,
-          facilitator: item.facilitator,
-          months: [...new Set(item.months)].sort((a, b) => a - b),
-          status: item.status,
-          notify_user_id: item.notify_user_id,
-          ...executionFields(item),
-        }))
+      ? input.training.map((item, index) => {
+          const id = item.id || `training-${index + 1}`;
+          const previous = existing.training.find((row) => row.id === id);
+          const months = [...new Set(item.months)].sort((a, b) => a - b);
+          const reschedules = mergeRescheduleHistory(
+            previous,
+            normalizeReschedules(item.reschedules),
+            months,
+          );
+          const inferred = inferActivitySource(id);
+          const source = item.source || previous?.source || inferred?.source;
+          const sourceRef =
+            item.source_ref || previous?.source_ref || inferred?.source_ref;
+          const evidencePath =
+            item.evidence_path !== undefined
+              ? item.evidence_path?.trim() || null
+              : previous?.evidence_path ?? null;
+          const evidenceName = evidencePath
+            ? item.evidence_name !== undefined
+              ? item.evidence_name?.trim() || null
+              : previous?.evidence_name ?? null
+            : null;
+          const status: EcosystemActivityStatus = item.status;
+          const wasCancelled = previous?.status === 'cancelled';
+          const cancelSource =
+            status === 'cancelled'
+              ? (item.cancel_source ??
+                (wasCancelled ? previous?.cancel_source : undefined) ??
+                'user')
+              : undefined;
+          const cancelReason =
+            status === 'cancelled'
+              ? item.cancel_reason?.trim() ||
+                (wasCancelled ? previous?.cancel_reason : undefined)
+              : undefined;
+          const cancelledAt =
+            status === 'cancelled'
+              ? item.cancelled_at ||
+                (wasCancelled ? previous?.cancelled_at : undefined) ||
+                new Date().toISOString()
+              : undefined;
+          const reevaluation =
+            status === 'executed'
+              ? item.reevaluation !== undefined
+                ? normalizeReevaluation(item.reevaluation)
+                : previous?.reevaluation
+              : undefined;
+          return {
+            id,
+            topic: item.topic,
+            population: item.population,
+            standards: item.standards,
+            facilitator: item.facilitator,
+            months,
+            status,
+            ...(cancelReason ? { cancel_reason: cancelReason } : {}),
+            ...(cancelledAt ? { cancelled_at: cancelledAt } : {}),
+            ...(cancelSource ? { cancel_source: cancelSource } : {}),
+            notify_user_id: item.notify_user_id,
+            ...(source ? { source } : {}),
+            ...(sourceRef ? { source_ref: sourceRef } : {}),
+            ...(evidencePath ? { evidence_path: evidencePath } : {}),
+            ...(evidenceName ? { evidence_name: evidenceName } : {}),
+            ...(reschedules.length ? { reschedules } : {}),
+            ...(reevaluation ? { reevaluation } : {}),
+            ...executionFields(item),
+          };
+        })
       : existing.training,
     raci: input.raci ? normalizeRaci(input.raci) : existing.raci,
     sector_packages:
@@ -1146,23 +1446,27 @@ async function buildSnapshot(
       : today,
   );
   const month = Number(today.slice(5, 7));
+  const activePlan = design.plan.filter((item) => item.status !== 'cancelled');
+  const activeTraining = design.training.filter(
+    (item) => item.status !== 'cancelled',
+  );
   const planProgressPct = (() => {
-    const total = design.plan.reduce(
+    const total = activePlan.reduce(
       (sum, item) => sum + Math.max(1, item.months.length),
       0,
     );
-    const executed = design.plan.reduce((sum, item) => {
+    const executed = activePlan.reduce((sum, item) => {
       if (item.status === 'executed') return sum + Math.max(1, item.months.length);
       return sum + (item.progress / 100) * Math.max(1, item.months.length);
     }, 0);
     return total > 0 ? round2((executed / total) * 100) : 0;
   })();
   const trainingProgressPct = (() => {
-    if (design.training.length === 0) return 0;
-    const executed = design.training.filter(
+    if (activeTraining.length === 0) return 0;
+    const executed = activeTraining.filter(
       (item) => item.status === 'executed',
     ).length;
-    return round2((executed / design.training.length) * 100);
+    return round2((executed / activeTraining.length) * 100);
   })();
 
   const summary = {
@@ -1200,11 +1504,11 @@ async function buildSnapshot(
     closedActions: actions.length - openActionRows.length,
     planCompliancePct: planProgressPct,
     trainingCompliancePct: trainingProgressPct,
-    planActivities: design.plan.length,
-    trainingActivities: design.training.length,
-    planThisMonth: design.plan.filter((item) => item.months.includes(month))
+    planActivities: activePlan.length,
+    trainingActivities: activeTraining.length,
+    planThisMonth: activePlan.filter((item) => item.months.includes(month))
       .length,
-    trainingThisMonth: design.training.filter((item) =>
+    trainingThisMonth: activeTraining.filter((item) =>
       item.months.includes(month),
     ).length,
     today,
@@ -1263,19 +1567,19 @@ async function buildSnapshot(
     {
       key: 'plan',
       label: 'Plan de trabajo anual',
-      complete: design.plan.length > 0,
+      complete: activePlan.length > 0,
       detail:
-        design.plan.length > 0
-          ? `${design.plan.length} actividad(es) · ${planProgressPct}% ejecutado`
+        activePlan.length > 0
+          ? `${activePlan.length} actividad(es) · ${planProgressPct}% ejecutado`
           : 'Agrega actividades con responsables y cronograma.',
     },
     {
       key: 'capacitacion',
       label: 'Plan de capacitación',
-      complete: design.training.length > 0,
+      complete: activeTraining.length > 0,
       detail:
-        design.training.length > 0
-          ? `${design.training.length} tema(s) · ${trainingProgressPct}% ejecutado`
+        activeTraining.length > 0
+          ? `${activeTraining.length} tema(s) · ${trainingProgressPct}% ejecutado`
           : 'Programa temas, población y meses.',
     },
     {
@@ -1718,11 +2022,13 @@ export async function getEcosystemStandard(
           metadata: action.metadata,
         }));
       const designMentions = {
-        plan: snapshot.design.plan.filter((entry) =>
-          entry.standards.includes(code),
+        plan: snapshot.design.plan.filter(
+          (entry) =>
+            entry.status !== 'cancelled' && entry.standards.includes(code),
         ),
-        training: snapshot.design.training.filter((entry) =>
-          entry.standards.includes(code),
+        training: snapshot.design.training.filter(
+          (entry) =>
+            entry.status !== 'cancelled' && entry.standards.includes(code),
         ),
       };
       const sectorPackages = SST_ECOSYSTEM_SECTOR_PACKAGES.filter((pkg) =>
@@ -1806,8 +2112,30 @@ export async function saveEcosystemDesign(
         if (item.execution_review && (item.status !== 'executed' || !item.execution_review.date.startsWith(year + '-'))) {
           throw new AppError('bad_request', 'La ejecución debe pertenecer al ciclo y la actividad debe estar ejecutada.', 400);
         }
+        if (
+          item.status === 'cancelled' &&
+          (item.cancel_reason ?? '').trim().length < 3
+        ) {
+          throw new AppError(
+            'bad_request',
+            'Indica el motivo de cancelación de la actividad.',
+            400,
+          );
+        }
       }
       const design = mergeDesign(existingDesign, input);
+      for (const item of [...design.plan, ...design.training]) {
+        if (
+          item.evidence_path &&
+          !item.evidence_path.startsWith(actor.tenantId + '/')
+        ) {
+          throw new AppError(
+            'bad_request',
+            'La evidencia de la actividad no pertenece a la empresa.',
+            400,
+          );
+        }
+      }
       const assigned: (string | undefined)[] = [];
       for (const kind of ['plan', 'training'] as const) {
         const old = new Map(existingDesign[kind].map(row => [row.id, row.notify_user_id]));
@@ -1816,6 +2144,14 @@ export async function saveEcosystemDesign(
         }
       }
       await validateDeadlineAccounts(client, actor.tenantId, assigned);
+      await syncPlanToOrigins(
+        client,
+        actor.tenantId,
+        year,
+        existingDesign,
+        design,
+        actor.userId,
+      );
       if (design.context.responsible_name && !design.direction.responsible_name) {
         design.direction.responsible_name = design.context.responsible_name;
       }

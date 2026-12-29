@@ -3,6 +3,7 @@ import {
   useGetSstManagementRecordsQuery,
   type SstEcosystemDesign,
 } from '../../api/tenantApi';
+import { cancelledActivityText, reactivateActivity } from './planOrigin';
 
 export function inspectionPlanUrl(action: string, year: number) {
   return (
@@ -124,10 +125,25 @@ export function InspectionPlan({ year, action, clear, design, mutate }: Props) {
             Ver acción correctiva
           </Link>
           {existing ? (
-            <p role="status">
-              Ya incluida · {existing.activity} · {existing.progress ?? 0} % de
-              avance. Guarda el plan para conservar los cambios.
-            </p>
+            existing.status === 'cancelled' ? (
+              <div role="status">
+                <p>{cancelledActivityText(existing)}.</p>
+                <button
+                  type="button"
+                  className="button button--ghost button--small"
+                  onClick={() =>
+                    mutate((d) => reactivateActivity(d, 'plan', id))
+                  }
+                >
+                  Reactivar en el borrador
+                </button>
+              </div>
+            ) : (
+              <p role="status">
+                Ya incluida · {existing.activity} · {existing.progress ?? 0} %
+                de avance. Guarda el plan para conservar los cambios.
+              </p>
+            )
           ) : closed ? (
             <p>Acción cerrada o cancelada. No se programará nuevamente.</p>
           ) : later ? (
@@ -169,6 +185,8 @@ export function InspectionPlan({ year, action, clear, design, mutate }: Props) {
                               standards: row.standard_codes,
                               progress: 0,
                               status: 'planned',
+                              source: 'inspection',
+                              source_ref: action,
                             },
                           ],
                         },

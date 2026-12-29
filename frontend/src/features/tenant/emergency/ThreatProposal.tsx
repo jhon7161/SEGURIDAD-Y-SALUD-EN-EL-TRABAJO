@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { useAppSelector } from '../../../app/hooks';
 import type { SstEcosystemDesign } from '../../api/tenantApi';
 import {
+  cancelledActivityText,
+  reactivateActivity,
+} from '../sst/planOrigin';
+import {
   useReadiness,
   type Dimension,
   type Site,
@@ -85,7 +89,7 @@ function Proposal({
 }: Props & { site: Site; threat: Threat; dimension: Dimension }) {
   const kind = training ? 'training' : 'plan';
   const id = kind + '-threat-' + threat.id + '-' + dimension;
-  const existing = design[kind].findIndex((i) => i.id === id);
+  const existing = design[kind].find((i) => i.id === id);
   const measure = threat[`${dimension}Measure`] || threat.action;
   const target = site.name + ' · ' + threat.title + ' · ' + labels[dimension];
   const brigades = site.brigades.map((b) => b.name).join(', ');
@@ -125,6 +129,8 @@ function Proposal({
         months: [Number(month)],
         status: 'planned' as const,
         standards: training ? ['5.1.2'] : ['5.1.1'],
+        source: 'threat',
+        source_ref: threat.id,
       };
       return training
         ? {
@@ -170,11 +176,27 @@ function Proposal({
           Revisa la conformación de la brigada y define a quién convocar.
         </p>
       )}
-      {existing >= 0 ? (
-        <p role="status">
-          Ya incluida en la fila {existing + 1}. Guarda los cambios pendientes
-          del plan.
-        </p>
+      {existing ? (
+        existing.status === 'cancelled' ? (
+          <div role="status">
+            <p>{cancelledActivityText(existing)}.</p>
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() =>
+                mutate((d) => reactivateActivity(d, kind, id))
+              }
+            >
+              Reactivar en el borrador
+            </button>
+          </div>
+        ) : (
+          <p role="status">
+            Ya incluida en la fila{' '}
+            {design[kind].findIndex((i) => i.id === id) + 1}. Guarda los cambios
+            pendientes del plan.
+          </p>
+        )
       ) : design[kind].length >= 150 ? (
         <p>El plan alcanzó el límite de 150 actividades.</p>
       ) : (

@@ -56,7 +56,13 @@ const outcomes = {
 };
 type PlanSummary = Pick<
   SstEcosystemPlanItem,
-  'status' | 'activity' | 'responsible' | 'progress'
+  | 'status'
+  | 'activity'
+  | 'responsible'
+  | 'progress'
+  | 'cancel_reason'
+  | 'cancel_source'
+  | 'source'
 > & {
   execution_review?: {
     date: string;
@@ -65,19 +71,31 @@ type PlanSummary = Pick<
   } | null;
 };
 function LegalProgress({ item }: { item: PlanSummary }) {
+  const cancelled = item.status === 'cancelled';
   const executed = item.status === 'executed';
   const review = executed ? item.execution_review : null;
   return (
     <section aria-label="Seguimiento del plan anual">
       <strong>
         Plan anual ·{' '}
-        {executed
-          ? 'Ejecutada · 100 %'
-          : 'Programada · ' + (item.progress ?? 0) + ' %'}
+        {cancelled
+          ? 'Cancelada'
+          : executed
+            ? 'Ejecutada · 100 %'
+            : 'Programada · ' + (item.progress ?? 0) + ' %'}
       </strong>
       <p>
         {item.activity} · {item.responsible || 'Sin responsable'}
       </p>
+      {cancelled && (
+        <p>
+          Motivo ·{' '}
+          {item.cancel_reason ||
+            (item.cancel_source === 'origin'
+              ? 'Cancelada desde la matriz legal'
+              : 'Sin motivo registrado')}
+        </p>
+      )}
       {executed && (
         <p>
           Eficacia · {outcomes[review?.outcome ?? 'pending']}
@@ -241,7 +259,8 @@ export function LegalPlanAction({
     return <p role="alert">Requisito no disponible en esta vigencia.</p>;
   const d = row.data;
   const id = 'legal-' + row.id;
-  const index = plan.findIndex((p) => p.id === id);
+  const existing = plan.find((p) => p.id === id);
+  const index = existing ? plan.findIndex((p) => p.id === id) : -1;
   const standards = codes(String(d.standard)).filter((code) =>
     currentData.standards?.some((s) => s.code === code),
   );
@@ -272,11 +291,20 @@ export function LegalPlanAction({
         Verificación legal · {d.verified ? 'Verificada' : 'Pendiente'} · Soporte
         · {d.evidence || 'Sin referencia'}
       </p>
-      {index >= 0 ? (
-        <p role="status">
-          Vinculada a la actividad {index + 1}. Revisa los cambios y guarda el
-          plan.
-        </p>
+      {index >= 0 && existing ? (
+        existing.status === 'cancelled' ? (
+          <p role="status">
+            Actividad {index + 1} cancelada en el plan
+            {existing.cancel_source === 'origin' ? ' desde la matriz legal' : ''}
+            {existing.cancel_reason ? ` · ${existing.cancel_reason}` : ''}.
+            Reactívala desde el plan si el requisito vuelve a aplicar.
+          </p>
+        ) : (
+          <p role="status">
+            Vinculada a la actividad {index + 1}. Revisa los cambios y guarda el
+            plan.
+          </p>
+        )
       ) : restricted ? (
         <p>
           Solo se pueden incorporar requisitos aplicables y pendientes en un
@@ -307,6 +335,8 @@ export function LegalPlanAction({
               resource: '',
               status: 'planned',
               progress: 0,
+              source: 'legal',
+              source_ref: row.id,
             })
           }
         >

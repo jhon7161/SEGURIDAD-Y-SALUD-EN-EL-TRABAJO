@@ -1,4 +1,5 @@
 import { validateExecutionAction } from './execution-follow-up.js';
+import { syncManagementRecordToPlan } from './plan-sync.js';
 import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
@@ -624,6 +625,12 @@ export async function createManagementRecord(
         evidencePath: input.evidence_path ?? null,
         evidenceName: input.evidence_name ?? null,
       });
+      await syncManagementRecordToPlan(
+        client,
+        actor.tenantId,
+        recordId,
+        actor.userId,
+      );
       return { id: recordId };
     });
   } catch (error) {
@@ -752,6 +759,7 @@ export async function updateManagementRecord(
         evidencePath: merged.evidence_path ?? null,
         evidenceName: merged.evidence_name ?? null,
       });
+      await syncManagementRecordToPlan(client, actor.tenantId, id, actor.userId);
       return { id };
     });
   } catch (error) {
@@ -813,6 +821,7 @@ export async function deleteManagementRecord(
         evidenceName: current.evidence_name,
         deleted: true,
       });
+      await syncManagementRecordToPlan(client, actor.tenantId, id, actor.userId);
       return { ok: true };
     });
   } catch (error) {

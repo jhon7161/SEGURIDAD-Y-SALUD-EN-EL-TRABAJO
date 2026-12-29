@@ -198,6 +198,7 @@ function countDesignItems(
     if (!value || typeof value !== 'object') continue;
     const item = value as Record<string, unknown>;
     if (typeof item.id !== 'string' || !item.id.startsWith(prefix)) continue;
+    if (item.status === 'cancelled') continue;
     const executed = item.status === 'executed';
     result.planned += 1;
     if (executed) result.executed += 1;

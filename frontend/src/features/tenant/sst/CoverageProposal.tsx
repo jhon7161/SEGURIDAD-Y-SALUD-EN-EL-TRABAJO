@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAppSelector } from '../../../app/hooks';
 import type { SstEcosystemDesign } from '../../api/tenantApi';
 import { api, coverageGaps, type Task } from './SurveillanceCoverage';
+import { cancelledActivityText, reactivateActivity } from './planOrigin';
 
 type Props = {
   year: number;
@@ -56,7 +57,7 @@ export function CoverageProposal(props: Props) {
 function Draft({ task, training, design, mutate }: Props & { task: Task }) {
   const kind = training ? 'training' : 'plan';
   const id = kind + '-sve-' + task.id;
-  const existing = design[kind].findIndex((item) => item.id === id);
+  const existing = design[kind].find((item) => item.id === id);
   const gaps = coverageGaps(task);
   const target = [task.area, task.position, task.task, task.hazard]
     .filter(Boolean)
@@ -109,6 +110,8 @@ function Draft({ task, training, design, mutate }: Props & { task: Task }) {
         months: [Number(month)],
         status: 'planned' as const,
         standards: [],
+        source: 'sve',
+        source_ref: task.id,
       };
       return training
         ? {
@@ -144,11 +147,25 @@ function Draft({ task, training, design, mutate }: Props & { task: Task }) {
   return (
     <>
       <strong>{target}</strong>
-      {existing >= 0 ? (
-        <p role="status">
-          Ya incluida en la fila {existing + 1}. Revisa el plan y guarda los
-          cambios pendientes.
-        </p>
+      {existing ? (
+        existing.status === 'cancelled' ? (
+          <div role="status">
+            <p>{cancelledActivityText(existing)}.</p>
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() => mutate((d) => reactivateActivity(d, kind, id))}
+            >
+              Reactivar en el borrador
+            </button>
+          </div>
+        ) : (
+          <p role="status">
+            Ya incluida en la fila{' '}
+            {design[kind].findIndex((item) => item.id === id) + 1}. Revisa el
+            plan y guarda los cambios pendientes.
+          </p>
+        )
       ) : !gaps.length ? (
         <p>Ya no hay brechas detectadas en la tarea.</p>
       ) : design[kind].length >= 150 ? (
