@@ -2770,10 +2770,22 @@ try {
       await followUp.getByText(/Del último EMO/).waitFor();
       const scope = followUp.getByLabel('Programa de seguimiento');
       await scope.selectOption('visual');
+      await p.waitForFunction(
+        () =>
+          document.querySelectorAll(
+            '[aria-label="Seguimiento EMO y SVE"] tbody tr',
+          ).length === 1,
+      );
       assert.equal(await followUp.locator('tbody tr').count(), 1);
       await btn('Medida vigente sin vínculo · 1').click();
       await followUp.getByText('Persona ejemplo').waitFor();
       await scope.selectOption('auditivo');
+      await p.waitForFunction(
+        () =>
+          !document
+            .querySelector('[aria-label="Seguimiento EMO y SVE"]')
+            ?.textContent?.includes('Persona ejemplo'),
+      );
       assert(!(await followUp.innerText()).includes('Persona ejemplo'));
       await scope.selectOption('');
       await btn('EMO sin registro · 1').click();

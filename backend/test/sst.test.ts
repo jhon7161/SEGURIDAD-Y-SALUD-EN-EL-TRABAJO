@@ -77,6 +77,12 @@ const assessmentRows = [
 const fakeHandler: FakeQueryHandler = (sql, params) => {
   if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return ok();
   if (sql.includes('set_tenant_context')) return ok();
+  if (
+    sql.includes('FROM sst.risk_matrix_levels') &&
+    sql.includes('FROM sst.hazard_catalog')
+  ) {
+    return ok([{ manage: allowManage, levels: levelRows, hazards: hazardRows }]);
+  }
   if (sql.includes('app.has_permission(')) {
     const permission = params?.[0];
     return ok([{ allowed: permission === 'sst.manage' ? allowManage : true }]);
