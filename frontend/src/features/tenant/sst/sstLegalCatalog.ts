@@ -23,8 +23,17 @@ export type SstLegalCategory =
 
 export type SstLegalStatus = 'vigente' | 'vigente_modificada' | 'guia';
 
+export interface SstLegalApplicability {
+  applies: boolean;
+  reason: string;
+  source: 'override' | 'rule' | 'base' | 'always' | 'requirement';
+  matchedBy: string;
+  forced?: boolean;
+}
+
 export interface SstLegalCatalogItem {
   id: string;
+  normKey?: string;
   norm: string;
   year: number;
   article: string;
@@ -39,12 +48,15 @@ export interface SstLegalCatalogItem {
   sourceLabel: string;
   note?: string;
   tags?: string[];
+  appliesRule?: Record<string, unknown>;
+  applicability?: SstLegalApplicability;
 }
 
 /** Una norma del catálogo con todos sus requisitos agrupados. */
 export interface SstLegalCatalogNorm extends SstLegalCatalogItem {
   requirementCount: number;
   requirements?: Array<{ article: string; requirement: string }>;
+  applicability?: SstLegalApplicability;
 }
 
 export type SstLegalAlertSeverity = 'critical' | 'warning' | 'info';

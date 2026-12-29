@@ -1,5 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
-import { type SstMatrixRow } from '../../../api/tenantApi';
+import {
+  useDeleteSstLegalOverrideMutation,
+  useGetSstLegalEngineQuery,
+  useSaveSstLegalOverrideMutation,
+  type SstMatrixRow,
+} from '../../../api/tenantApi';
 import { Alert } from '../../../../components/Alert';
 import { newMatrixRowId } from '../matrices/matrixUtils';
 import {
@@ -19,11 +24,13 @@ import {
   type SstLegalCategory,
   type SstLegalStatus,
 } from '../sstLegalCatalog';
+import './SstLegalCatalogPanel.css';
 
 interface SstLegalCatalogPanelProps {
   rows: SstMatrixRow[];
   canEdit: boolean;
   appendRows: (rows: SstMatrixRow[]) => void;
+  year?: number;
 }
 
 type CatalogNotice = {
@@ -90,7 +97,27 @@ export function SstLegalCatalogPanel({
   rows,
   canEdit,
   appendRows,
+  year,
 }: SstLegalCatalogPanelProps) {
+  const { currentData: engine, isError: engineError } = useGetSstLegalEngineQuery(
+    { year: year ?? new Date().getFullYear() },
+    { refetchOnMountOrArgChange: true },
+  );
+  const [saveOverride, saveOverrideState] = useSaveSstLegalOverrideMutation();
+  const [deleteOverride, deleteOverrideState] =
+    useDeleteSstLegalOverrideMutation();
+  const hasEngine = Boolean(
+    engine &&
+      Array.isArray(engine.norms) &&
+      Array.isArray(engine.catalog) &&
+      Array.isArray(engine.alerts),
+  );
+  const norms: SstLegalCatalogNorm[] = useMemo(
+    () => (hasEngine ? engine!.norms : SST_LEGAL_CATALOG_NORMS),
+    [engine, hasEngine],
+  );
+  const alerts = hasEngine ? engine!.alerts : SST_LEGAL_ALERTS;
+  const reviewedAt = hasEngine ? engine!.reviewedAt : SST_LEGAL_CATALOG_REVIEWED_AT;
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<SstLegalCategory | 'all'>('all');
   const [onlyPending, setOnlyPending] = useState(false);
@@ -98,6 +125,42 @@ export function SstLegalCatalogPanel({
   const [notice, setNotice] = useState<CatalogNotice | null>(null);
   const [showAllAlerts, setShowAllAlerts] = useState(false);
   const addingRef = useRef(false);
+
+  async function toggleApplicability(norm: SstLegalCatalogNorm) {
+    if (!hasEngine || !norm.applicability || !canEdit) return;
+    setNotice(null);
+    try {
+      if (norm.applicability.source === 'override') {
+        await deleteOverride({
+          target_type: 'norm',
+          target_key: norm.normKey ?? norm.id,
+        }).unwrap();
+        setNotice({
+          text: `Se quitó el ajuste de aplicabilidad de ${norm.norm}.`,
+          tone: 'info',
+        });
+      } else {
+        const applies = !norm.applicability.applies;
+        await saveOverride({
+          target_type: 'norm',
+          target_key: norm.normKey ?? norm.id,
+          applies,
+          reason: applies
+            ? 'Incluida por configuración de la empresa'
+            : 'Excluida por configuración de la empresa',
+        }).unwrap();
+        setNotice({
+          text: `${norm.norm} quedó ${applies ? 'incluida' : 'excluida'} para tu empresa.`,
+          tone: 'success',
+        });
+      }
+    } catch {
+      setNotice({
+        text: 'No se pudo guardar el ajuste de aplicabilidad. Reintenta.',
+        tone: 'info',
+      });
+    }
+  }
 
   const existingIds = useMemo(() => {
     const result = new Set<string>();
@@ -127,15 +190,15 @@ export function SstLegalCatalogPanel({
   }
 
   const addedCount = useMemo(
-    () => SST_LEGAL_CATALOG_NORMS.filter((item) => isAdded(item)).length,
+    () => norms.filter((item) => isAdded(item)).length,
     // `isAdded` depende de los dos conjuntos memoizados.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [existingIds, existingKeys],
+    [existingIds, existingKeys, norms],
   );
 
   const filtered = useMemo(() => {
     const normalizedQuery = normalize(query);
-    return SST_LEGAL_CATALOG_NORMS.filter((item) => {
+    return norms.filter((item) => {
       if (category !== 'all' && item.category !== category) return false;
       if (onlyPending && isAdded(item)) return false;
       if (!normalizedQuery) return true;
@@ -155,7 +218,7 @@ export function SstLegalCatalogPanel({
       ).includes(normalizedQuery);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [category, existingIds, existingKeys, onlyPending, query]);
+  }, [category, existingIds, existingKeys, onlyPending, query, norms]);
 
   const grouped = useMemo(
     () =>
@@ -168,22 +231,22 @@ export function SstLegalCatalogPanel({
   );
 
   const selectedItems = useMemo(
-    () => SST_LEGAL_CATALOG_NORMS.filter((item) => selected.has(item.id)),
-    [selected],
+    () => norms.filter((item) => selected.has(item.id)),
+    [norms, selected],
   );
 
   const pendingBase = useMemo(
     () =>
-      SST_LEGAL_CATALOG_NORMS.filter(
+      norms.filter(
         (item) => item.base && !isAdded(item),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [existingIds, existingKeys],
+    [existingIds, existingKeys, norms],
   );
 
   const sortedAlerts = useMemo(
     () =>
-      [...SST_LEGAL_ALERTS].sort((left, right) => {
+      [...alerts].sort((left, right) => {
         const severityOrder: Record<SstLegalAlertSeverity, number> = {
           critical: 0,
           warning: 1,
@@ -194,14 +257,14 @@ export function SstLegalCatalogPanel({
           right.date.localeCompare(left.date)
         );
       }),
-    [],
+    [alerts],
   );
 
   const visibleAlerts = showAllAlerts
     ? sortedAlerts
     : sortedAlerts.slice(0, 4);
 
-  const reviewedDate = new Date(`${SST_LEGAL_CATALOG_REVIEWED_AT}T00:00:00`);
+  const reviewedDate = new Date(`${reviewedAt}T00:00:00`);
   const daysSinceReview = Number.isNaN(reviewedDate.getTime())
     ? 0
     : Math.floor((Date.now() - reviewedDate.getTime()) / 86_400_000);
@@ -272,7 +335,7 @@ export function SstLegalCatalogPanel({
   }
 
   function addBase() {
-    addRows(SST_LEGAL_CATALOG_NORMS.filter((item) => item.base));
+    addRows(norms.filter((item) => item.base));
   }
 
   return (
@@ -288,19 +351,31 @@ export function SstLegalCatalogPanel({
           </p>
         </div>
         <div className="legal-catalog__meta">
-          <span className="badge badge--active">
-            {SST_LEGAL_CATALOG_NORMS.length} normas
-          </span>
+          <span className="badge badge--active">{norms.length} normas</span>
+          {hasEngine && <span className="badge badge--system">Motor normativo</span>}
           <span className="badge">
-            Verificado {formatSstLegalDate(SST_LEGAL_CATALOG_REVIEWED_AT)}
+            Verificado {formatSstLegalDate(reviewedAt)}
           </span>
         </div>
       </div>
 
+      {hasEngine && (
+        <p className="table-secondary legal-catalog__engine-note">
+          Aplicabilidad para {engine!.profile.worker_count}{' '}
+          trabajador(es) · riesgo {engine!.profile.risk_level} ·{' '}
+          {engine!.summary.applicable} de {engine!.summary.requirements}{' '}
+          requisitos aplican según el perfil de la empresa.
+        </p>
+      )}
+      {engineError && !hasEngine && (
+        <Alert tone="warning" title="Motor normativo no disponible">
+          Se muestra el catálogo local curado mientras se recupera la conexión.
+        </Alert>
+      )}
+
       {reviewIsStale && (
         <Alert tone="warning" title="Revisión pendiente del catálogo">
-          El catálogo no se revisa desde{' '}
-          {formatSstLegalDate(SST_LEGAL_CATALOG_REVIEWED_AT)}. Antes de una
+          El catálogo no se revisa desde {formatSstLegalDate(reviewedAt)}. Antes de una
           inspección o de actualizar la matriz, confirma la vigencia en el
           Gestor Normativo o en el Ministerio del Trabajo.
         </Alert>
@@ -317,9 +392,9 @@ export function SstLegalCatalogPanel({
           </div>
           <div className="legal-catalog__alerts-actions">
             <span className="badge badge--pending">
-              {SST_LEGAL_ALERTS.length} alertas
+              {alerts.length} alertas
             </span>
-            {SST_LEGAL_ALERTS.length > 4 && (
+            {alerts.length > 4 && (
               <button
                 type="button"
                 className="link-button"
@@ -327,7 +402,7 @@ export function SstLegalCatalogPanel({
               >
                 {showAllAlerts
                   ? 'Ver menos'
-                  : `Ver todas (${SST_LEGAL_ALERTS.length})`}
+                  : `Ver todas (${alerts.length})`}
               </button>
             )}
           </div>
@@ -436,7 +511,7 @@ export function SstLegalCatalogPanel({
           </button>
         )}
         <span className="table-secondary">
-          {SST_LEGAL_CATALOG_NORMS.length - addedCount} pendientes de agregar
+          {norms.length - addedCount} pendientes de agregar
         </span>
       </div>
 
@@ -533,6 +608,51 @@ export function SstLegalCatalogPanel({
                       <p className="legal-catalog__item-note">
                         <strong>Novedad:</strong> {item.note}
                       </p>
+                    )}
+                    {hasEngine && item.applicability && (
+                      <div
+                        className={`legal-catalog__applicability ${
+                          item.applicability.applies
+                            ? 'is-applicable'
+                            : 'is-excluded'
+                        }`}
+                      >
+                        <span
+                          className={`badge ${
+                            item.applicability.applies
+                              ? 'badge--active'
+                              : 'badge--blocked'
+                          }`}
+                        >
+                          {item.applicability.applies
+                            ? item.applicability.source === 'override'
+                              ? 'Incluida por la empresa'
+                              : 'Aplica a tu empresa'
+                            : item.applicability.source === 'override'
+                              ? 'Excluida por la empresa'
+                              : 'No aplica a tu empresa'}
+                        </span>
+                        <span className="table-secondary">
+                          {item.applicability.reason}
+                        </span>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            className="link-button"
+                            disabled={
+                              saveOverrideState.isLoading ||
+                              deleteOverrideState.isLoading
+                            }
+                            onClick={() => void toggleApplicability(item)}
+                          >
+                            {item.applicability.source === 'override'
+                              ? 'Quitar ajuste'
+                              : item.applicability.applies
+                                ? 'Excluir de mi empresa'
+                                : 'Incluir para mi empresa'}
+                          </button>
+                        )}
+                      </div>
                     )}
                     <div className="legal-catalog__item-links">
                       <a

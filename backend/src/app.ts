@@ -32,6 +32,7 @@ import tenantProfesiogramRoutes from './routes/tenant/profesiograms.js';
 import tenantEppRoutes from './routes/tenant/epp.js';
 import tenantSstRoutes from './routes/tenant/sst.js';
 import tenantSstEcosystemRoutes from './routes/tenant/sst-ecosystem.js';
+import tenantSstLegalEngineRoutes from './routes/tenant/sst-legal-engine.js';
 import tenantSstStandardsRoutes from './routes/tenant/sst-standards.js';
 import tenantSstCourseRoutes from './routes/tenant/sst-courses.js';
 import tenantSstCampaignRoutes from './routes/tenant/sst-campaign.js';
@@ -174,6 +175,7 @@ export async function buildApp(
   await app.register(tenantEppRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstEcosystemRoutes, { prefix: '/v1/tenant' });
+  await app.register(tenantSstLegalEngineRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstStandardsRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstCourseRoutes, { prefix: '/v1/tenant' });
   await app.register(tenantSstCampaignRoutes, { prefix: '/v1/tenant' });

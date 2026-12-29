@@ -1,0 +1,28 @@
+.legal-catalog__engine-note {
+  margin: 0;
+  padding: 0 16px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.legal-catalog__applicability {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #344b77);
+  border-radius: 10px;
+  background: var(--surface-2, #112448);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.legal-catalog__applicability.is-excluded {
+  border-color: #8a4b5c;
+}
+
+.legal-catalog__applicability .link-button {
+  margin-left: auto;
+}

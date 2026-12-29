@@ -5483,6 +5483,91 @@ export interface SstEcosystemCoverageResponse {
   rows: SstEcosystemCoverageRow[];
 }
 
+export type SstLegalEngineCategory =
+  | 'marco'
+  | 'comites'
+  | 'riesgos'
+  | 'peligrosas'
+  | 'salud'
+  | 'emergencias'
+  | 'ambiente'
+  | 'conexas';
+
+export interface SstLegalEngineApplicability {
+  applies: boolean;
+  reason: string;
+  source: 'override' | 'rule' | 'base' | 'always' | 'requirement';
+  matchedBy: string;
+  forced?: boolean;
+}
+
+export interface SstLegalEngineItem {
+  id: string;
+  normKey: string;
+  norm: string;
+  year: number;
+  article: string;
+  requirement: string;
+  appliesTo: string;
+  responsible: string;
+  evidence: string;
+  category: SstLegalEngineCategory;
+  status: 'vigente' | 'vigente_modificada' | 'guia';
+  base?: boolean;
+  officialUrl?: string;
+  sourceLabel: string;
+  note?: string;
+  tags?: string[];
+  appliesRule: Record<string, unknown>;
+  applicability: SstLegalEngineApplicability;
+}
+
+export interface SstLegalEngineNorm extends SstLegalEngineItem {
+  requirementCount: number;
+  requirements?: Array<{ article: string; requirement: string }>;
+}
+
+export interface SstLegalEngineAlert {
+  id: string;
+  date: string;
+  severity: 'critical' | 'warning' | 'info';
+  title: string;
+  summary: string;
+  norm: string;
+  sourceUrl: string;
+  action?: string;
+}
+
+export interface SstLegalEngineResponse {
+  year: number;
+  reviewedAt: string;
+  profile: {
+    worker_count: number;
+    risk_level: string;
+    sector_packages: string[];
+    features: string[];
+  };
+  summary: {
+    norms: number;
+    requirements: number;
+    applicable: number;
+    notApplicable: number;
+    overrides: number;
+    alerts: number;
+    groups: number;
+  };
+  catalog: SstLegalEngineItem[];
+  norms: SstLegalEngineNorm[];
+  alerts: SstLegalEngineAlert[];
+}
+
+export interface SstLegalEngineOverrideInput {
+  target_type: 'norm' | 'requirement';
+  target_key: string;
+  applies: boolean;
+  reason?: string;
+}
+
 export interface SstEcosystemAction {
   id: string;
   title: string;
@@ -6947,6 +7032,7 @@ export const tenantApi = createApi({
     'HygieneConfig',
     'SstSelfAssessment',
     'SstEcosystem',
+    'SstLegalEngine',
     'SstStandards',
     'SstManagement',
     'SstEquipment',
@@ -7456,6 +7542,37 @@ export const tenantApi = createApi({
         params: args ?? {},
       }),
       providesTags: ecosystemSources,
+    }),
+    getSstLegalEngine: builder.query<
+      SstLegalEngineResponse,
+      { year?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/legal-engine',
+        params: args ?? {},
+      }),
+      providesTags: ['SstLegalEngine', 'SstEcosystem'],
+    }),
+    saveSstLegalOverride: builder.mutation<
+      { target_type: string; target_key: string; applies: boolean },
+      SstLegalEngineOverrideInput
+    >({
+      query: (body) => ({
+        url: '/v1/tenant/sst/legal-engine/overrides',
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['SstLegalEngine', 'SstEcosystem'],
+    }),
+    deleteSstLegalOverride: builder.mutation<
+      { ok: boolean },
+      { target_type: 'norm' | 'requirement'; target_key: string }
+    >({
+      query: ({ target_type, target_key }) => ({
+        url: `/v1/tenant/sst/legal-engine/overrides/${target_type}/${encodeURIComponent(target_key)}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['SstLegalEngine', 'SstEcosystem'],
     }),
     getSstEcosystemStandard: builder.query<
       SstEcosystemStandardDetail,
@@ -11298,6 +11415,9 @@ export const {
   useGetSstEcosystemOverviewQuery,
   useListSstEcosystemStandardsQuery,
   useGetSstEcosystemCoverageQuery,
+  useGetSstLegalEngineQuery,
+  useSaveSstLegalOverrideMutation,
+  useDeleteSstLegalOverrideMutation,
   useGetSstEcosystemStandardQuery,
   useSaveSstEcosystemDesignMutation,
   usePublishSstEcosystemCycleMutation,

@@ -16,6 +16,7 @@ import { useAppSelector } from '../../../app/hooks';
 import { queryErrorMessage } from '../../../lib/api';
 import {
   tenantApi,
+  useGetSstLegalEngineQuery,
   useGetTenantSitesQuery,
   useGetAllRiskControlsQuery,
 } from '../../api/tenantApi';
@@ -432,6 +433,24 @@ function LegalStarter({
           ? 21
           : 7
       : null;
+  const { currentData: legalEngine } = useGetSstLegalEngineQuery(
+    { year },
+    { refetchOnMountOrArgChange: true },
+  );
+  const hasEngine = Boolean(
+    legalEngine &&
+      Array.isArray(legalEngine.catalog) &&
+      Array.isArray(legalEngine.norms),
+  );
+  const catalogItems: SstLegalCatalogItem[] = hasEngine
+    ? legalEngine!.catalog
+    : SST_LEGAL_CATALOG;
+  const catalogNormsCount = hasEngine
+    ? legalEngine!.norms.length
+    : SST_LEGAL_CATALOG_NORMS.length;
+  const reviewedAt = hasEngine
+    ? legalEngine!.reviewedAt
+    : SST_LEGAL_CATALOG_REVIEWED_AT;
   const selected = new Set(
     Array.isArray(cycle.sector_packages) ? cycle.sector_packages : [],
   );
@@ -440,16 +459,32 @@ function LegalStarter({
   );
   const sector = (item: SstLegalCatalogItem) =>
     packages.find((pkg) => pkg.id === packageByRequirement[item.id]);
-  const available = SST_LEGAL_CATALOG.filter((item) => item.year <= year);
-  const suggested = available
-    .filter((item) => item.base || sector(item))
-    .sort((a, b) => Number(!!sector(b)) - Number(!!sector(a)));
-  const sectorItems = suggested.filter(sector);
+  const matchedActivity = (item: SstLegalCatalogItem) =>
+    item.applicability?.matchedBy === 'package' ||
+    item.applicability?.matchedBy === 'feature';
+  const available = catalogItems.filter((item) => item.year <= year);
+  const suggested = hasEngine
+    ? available
+        .filter((item) => item.applicability?.applies !== false)
+        .sort(
+          (a, b) =>
+            Number(matchedActivity(b)) - Number(matchedActivity(a)),
+        )
+    : available
+        .filter((item) => item.base || sector(item))
+        .sort((a, b) => Number(!!sector(b)) - Number(!!sector(a)));
+  const sectorItems = hasEngine
+    ? available.filter(matchedActivity)
+    : suggested.filter(sector);
   const unmatched = packages.filter(
     (pkg) =>
-      !sectorItems.some((item) => packageByRequirement[item.id] === pkg.id),
+      !sectorItems.some((item) =>
+        hasEngine
+          ? (item.applicability?.reason ?? '').includes(pkg.name)
+          : packageByRequirement[item.id] === pkg.id,
+      ),
   );
-  const choices = { all: SST_LEGAL_CATALOG, suggested, sector: sectorItems };
+  const choices = { all: catalogItems, suggested, sector: sectorItems };
   const results = choices[mode].filter((item) =>
     normalize(
       [
@@ -457,7 +492,7 @@ function LegalStarter({
         item.article,
         item.requirement,
         item.appliesTo,
-        sector(item)?.name,
+        hasEngine ? item.applicability?.reason : sector(item)?.name,
         ...(item.tags ?? []),
       ].join(' '),
     ).includes(normalize(query)),
@@ -465,8 +500,7 @@ function LegalStarter({
   return (
     <details>
       <summary>
-        Crear desde el catálogo · {SST_LEGAL_CATALOG_NORMS.length} normas y
-        guías
+        Crear desde el catálogo · {catalogNormsCount} normas y guías
       </summary>
       <section aria-label="Perfil de revisión legal">
         <strong>
@@ -523,11 +557,11 @@ function LegalStarter({
         </nav>
       </section>
       <p>
-        Última revisión del catálogo · {SST_LEGAL_CATALOG_REVIEWED_AT}. Confirma
-        en la fuente las fechas, el alcance y los cambios para {year}.
+        Última revisión del catálogo · {reviewedAt}. Confirma en la fuente las
+        fechas, el alcance y los cambios para {year}.
       </p>
       <label>
-        Buscar en {SST_LEGAL_CATALOG.length} requisitos
+        Buscar en {catalogItems.length} requisitos
         <input
           type="search"
           value={query}
@@ -554,7 +588,12 @@ function LegalStarter({
               <p>{item.requirement}</p>
               <p>Ámbito · {item.appliesTo}</p>
               {mode !== 'all' && (
-                <p>Motivo · {sector(item)?.name ?? 'Base del catálogo'}</p>
+                <p>
+                  Motivo ·{' '}
+                  {hasEngine
+                    ? (item.applicability?.reason ?? 'Sin evaluación')
+                    : (sector(item)?.name ?? 'Base del catálogo')}
+                </p>
               )}
               <nav>
                 <a href={legalNormUrl(item)} target="_blank" rel="noreferrer">

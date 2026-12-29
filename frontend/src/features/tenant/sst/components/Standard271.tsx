@@ -18,6 +18,7 @@ export function Standard271(props: StandardComponentProps) {
           rows={rows}
           canEdit={canEdit}
           appendRows={appendRows}
+          year={props.workspace.year}
         />
       )}
     />
