@@ -62,6 +62,12 @@ async function ctx(client: PoolClient, actor: EppActor) {
   await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
 }
 
+async function lockReturns(client: PoolClient, tenantId: string, employeeId: string) {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1), 0)', [
+    `epp_return:${tenantId}:${employeeId}`,
+  ]);
+}
+
 async function fetchWorker(
   client: PoolClient,
   tenantId: string,
@@ -96,6 +102,7 @@ async function fetchOutstanding(
   client: PoolClient,
   tenantId: string,
   employeeId: string,
+  activeOnly = false,
 ): Promise<OutstandingReturnItem[]> {
   const result = await client.query<OutstandingReturnItem>(
     `WITH delivered AS (
@@ -103,7 +110,7 @@ async function fetchOutstanding(
               sum(di.quantity)::int AS delivered_quantity,
               max(d.delivered_at) AS last_delivered_at
          FROM sst.epp_delivery_items di
-         JOIN sst.epp_deliveries d ON d.id = di.delivery_id
+         JOIN sst.epp_deliveries d ON d.id = di.delivery_id AND d.tenant_id = di.tenant_id
         WHERE d.tenant_id = $1
           AND d.employee_id = $2
           AND d.status::text IN ('completada', 'pendiente_aceptacion')
@@ -112,7 +119,7 @@ async function fetchOutstanding(
      returned AS (
        SELECT ri.epp_id, sum(ri.quantity)::int AS returned_quantity
          FROM sst.epp_return_items ri
-         JOIN sst.epp_returns r ON r.id = ri.return_id
+         JOIN sst.epp_returns r ON r.id = ri.return_id AND r.tenant_id = ri.tenant_id
         WHERE r.tenant_id = $1
           AND r.employee_id = $2
         GROUP BY ri.epp_id
@@ -125,12 +132,12 @@ async function fetchOutstanding(
               AS pending_quantity,
             d.last_delivered_at
        FROM delivered d
-       JOIN sst.epp_catalog e ON e.id = d.epp_id
+       JOIN sst.epp_catalog e ON e.id = d.epp_id AND e.tenant_id = $1
        LEFT JOIN returned r ON r.epp_id = d.epp_id
-      WHERE e.is_returnable
+      WHERE e.is_returnable AND (NOT $3::boolean OR e.deleted_at IS NULL)
         AND d.delivered_quantity - coalesce(r.returned_quantity, 0) > 0
       ORDER BY e.name`,
-    [tenantId, employeeId],
+    [tenantId, employeeId, activeOnly],
   );
   return result.rows;
 }
@@ -167,7 +174,7 @@ export async function getEppReturnContext(
            FROM sst.epp_returns r
            LEFT JOIN sst.epp_return_items ri
              ON ri.return_id = r.id AND ri.tenant_id = r.tenant_id
-           LEFT JOIN sst.epp_catalog c ON c.id = ri.epp_id
+           LEFT JOIN sst.epp_catalog c ON c.id = ri.epp_id AND c.tenant_id = ri.tenant_id
            LEFT JOIN core.memberships m
              ON m.user_id = r.received_by
             AND m.tenant_id = r.tenant_id
@@ -215,15 +222,17 @@ export async function registerEppReturn(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      await lockReturns(client, actor.tenantId, input.employee_id);
       await fetchWorker(client, actor.tenantId, input.employee_id);
-      await client.query('SELECT pg_advisory_xact_lock(hashtext($1), 0)', [
-        `epp_return:${actor.tenantId}:${input.employee_id}`,
-      ]);
 
       const quantities = new Map<string, { quantity: number; condition: string; notes: string | null }>();
       for (const item of input.items) {
         const current = quantities.get(item.epp_id);
         if (current) {
+          if (current.condition !== item.condition || current.notes !== (item.notes ?? null)) {
+            throw new AppError('bad_request',
+              'Registra por separado las devoluciones del mismo EPP con distinto estado u observaciones.', 400);
+          }
           current.quantity += item.quantity;
         } else {
           quantities.set(item.epp_id, {
@@ -231,6 +240,17 @@ export async function registerEppReturn(
             condition: item.condition,
             notes: item.notes ?? null,
           });
+        }
+      }
+
+      const outstanding = await fetchOutstanding(client, actor.tenantId, input.employee_id, true);
+      const balances = new Map(outstanding.map(item => [item.epp_id, item]));
+      for (const [id, item] of quantities) {
+        const balance = balances.get(id);
+        if (!balance || item.quantity > balance.pending_quantity) {
+          throw new AppError('conflict', balance
+            ? `La devolución de ${balance.name} supera lo pendiente (${balance.pending_quantity}).`
+            : 'El EPP ya no tiene saldo retornable. Actualiza las devoluciones.', 409);
         }
       }
 
@@ -249,65 +269,18 @@ export async function registerEppReturn(
       );
       const returnId = header.rows[0]!.id;
 
-      for (const [eppId, item] of quantities) {
-        const catalog = await client.query<{ id: string; name: string }>(
-          `SELECT id, name
-             FROM sst.epp_catalog
-            WHERE id = $1 AND tenant_id = $2
-              AND is_returnable AND deleted_at IS NULL`,
-          [eppId, actor.tenantId],
-        );
-        if (!catalog.rows[0]) {
-          throw new AppError(
-            'bad_request',
-            'Solo se pueden devolver EPP marcados como uniforme o dotación retornable.',
-            400,
-          );
-        }
-        const pending = await client.query<{ pending: number }>(
-          `SELECT (
-             coalesce((
-               SELECT sum(di.quantity)::int
-                 FROM sst.epp_delivery_items di
-                 JOIN sst.epp_deliveries d ON d.id = di.delivery_id
-                WHERE d.tenant_id = $1
-                  AND d.employee_id = $2
-                  AND di.epp_id = $3
-                  AND d.status::text IN ('completada', 'pendiente_aceptacion')
-             ), 0)
-             - coalesce((
-               SELECT sum(ri.quantity)::int
-                 FROM sst.epp_return_items ri
-                 JOIN sst.epp_returns r ON r.id = ri.return_id
-                WHERE r.tenant_id = $1
-                  AND r.employee_id = $2
-                  AND ri.epp_id = $3
-             ), 0)
-           )::int AS pending`,
-          [actor.tenantId, input.employee_id, eppId],
-        );
-        const pendingQuantity = pending.rows[0]?.pending ?? 0;
-        if (item.quantity > pendingQuantity) {
-          throw new AppError(
-            'conflict',
-            `La devolución de ${catalog.rows[0].name} supera lo pendiente (${pendingQuantity}).`,
-            409,
-          );
-        }
-        await client.query(
-          `INSERT INTO sst.epp_return_items (
-             tenant_id, return_id, epp_id, quantity, condition, notes
-           ) VALUES ($1, $2, $3, $4, $5, $6)`,
-          [
-            actor.tenantId,
-            returnId,
-            eppId,
-            item.quantity,
-            item.condition,
-            item.notes,
-          ],
-        );
-      }
+      const values: unknown[] = [actor.tenantId, returnId];
+      const tuples = Array.from(quantities, ([id, item]) => {
+        const n = values.length;
+        values.push(id, item.quantity, item.condition, item.notes);
+        return `($1, $2, $${n + 1}, $${n + 2}, $${n + 3}, $${n + 4})`;
+      });
+      await client.query(
+        `INSERT INTO sst.epp_return_items
+           (tenant_id, return_id, epp_id, quantity, condition, notes)
+         VALUES ${tuples.join(', ')}`,
+        values,
+      );
 
       return { id: returnId };
     });
@@ -379,6 +352,7 @@ export async function issueSstClearance(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      await lockReturns(client, actor.tenantId, employeeId);
       const worker = await fetchWorker(client, actor.tenantId, employeeId);
       if (worker.employment_status !== 'terminated') {
         throw new AppError(
@@ -405,9 +379,10 @@ export async function issueSstClearance(
 
       const company = await client.query<{
         company_name: string;
+        hire_date: string | null;
         termination_date: string | null;
       }>(
-        `SELECT t.display_name AS company_name,
+        `SELECT t.display_name AS company_name, e.hire_date::text AS hire_date,
                 e.termination_date::text AS termination_date
            FROM core.tenants t
            JOIN hr.employees e ON e.tenant_id = t.id
@@ -432,12 +407,13 @@ export async function issueSstClearance(
                   else 'bueno'
                 end AS condition
            FROM sst.epp_return_items ri
-           JOIN sst.epp_returns r ON r.id = ri.return_id
-           JOIN sst.epp_catalog c ON c.id = ri.epp_id
+           JOIN sst.epp_returns r ON r.id = ri.return_id AND r.tenant_id = ri.tenant_id
+           JOIN sst.epp_catalog c ON c.id = ri.epp_id AND c.tenant_id = ri.tenant_id
           WHERE r.tenant_id = $1 AND r.employee_id = $2
-          GROUP BY c.name
-          ORDER BY c.name`,
-        [actor.tenantId, employeeId],
+            AND ($3::date IS NULL OR r.returned_at >= $3::date)
+          GROUP BY c.id, c.name
+          ORDER BY c.name, c.id`,
+        [actor.tenantId, employeeId, companyRow.hire_date],
       );
 
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1), 0)', [
