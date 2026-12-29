@@ -89,6 +89,8 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+      - name: Verificar el destino de pruebas y las variables necesarias
+        run: node ${{ github.workspace }}/.github/scripts/check-sst-target.mjs integration
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -134,6 +136,8 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
       E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+      E2E_AUDITOR_PASSWORD: ${{ secrets.E2E_AUDITOR_PASSWORD }}
+      E2E_TENANT_SLUG: demo-integral
       E2E_COMPANY_NAME: ${{ vars.E2E_COMPANY_NAME || 'Clínica Demo Integral' }}
       E2E_API_URL: http://localhost:3000
       PLAYWRIGHT_BASE_URL: http://localhost:5173
@@ -143,6 +147,8 @@ jobs:
       VITE_API_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
+      - name: Verificar el destino de pruebas y las variables necesarias
+        run: node ${{ github.workspace }}/.github/scripts/check-sst-target.mjs e2e
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}

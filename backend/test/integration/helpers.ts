@@ -40,6 +40,11 @@ export function loadDbUrls(): DbUrls {
   };
 
   const backend = get('DATABASE_URL_APP_BACKEND');
+  const dbUrl = new URL(backend);
+  if (decodeURIComponent(dbUrl.username).toLowerCase().endsWith('.rsvxxzleljbnczsmplrw') ||
+      dbUrl.hostname === 'db.rsvxxzleljbnczsmplrw.supabase.co') {
+    throw new Error('Las pruebas multiempresa requieren una base aislada. SSTOPENCODE está excluido.');
+  }
   const password = get('SUPABASE_DB_PASSWORD');
   const superuser = backend.replace(
     /^postgresql:\/\/[^@]+@/,
