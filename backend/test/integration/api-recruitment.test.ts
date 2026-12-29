@@ -767,6 +767,19 @@ describeDb('integración HTTP: reclutamiento, selección y contratación', () =>
       },
     );
 
+    await expectStatus(
+      h,
+      'POST',
+      `/v1/tenant/recruitment/applications/${applicationId}/hire`,
+      409,
+      {
+        token: adminToken,
+        body: {
+          ...hireBody,
+          employee: { ...hireBody.employee, document_number: 'OTHER' + suffix },
+        },
+      },
+    );
     const hired = await expectStatus(
       h,
       'POST',

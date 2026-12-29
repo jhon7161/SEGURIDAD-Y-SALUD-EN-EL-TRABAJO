@@ -284,13 +284,13 @@ async function assertSiteExists(
        FROM core.sites
       WHERE id = $1
         AND tenant_id = $2
-        AND deleted_at IS NULL`,
+        AND status = 'active' AND deleted_at IS NULL`,
     [siteId, tenantId],
   );
   if (result.rowCount === 0) {
     throw new AppError(
       'bad_request',
-      'La sede indicada no existe en la empresa',
+      'La sede indicada no existe o está inactiva',
       400,
     );
   }
@@ -312,12 +312,12 @@ async function resolveRehireProfile(
     const area = await client.query<{ id: string; site_id: string | null }>(
       `SELECT id, site_id
          FROM core.areas
-        WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        WHERE id = $1 AND tenant_id = $2 AND status = 'active' AND deleted_at IS NULL`,
       [input.areaId, tenantId],
     );
     const row = area.rows[0];
     if (!row) {
-      throw new AppError('bad_request', 'El área indicada no existe', 400);
+      throw new AppError('bad_request', 'El área indicada no existe o está inactiva', 400);
     }
     if (row.site_id && row.site_id !== input.siteId) {
       throw new AppError(
@@ -347,7 +347,15 @@ async function resolveRehireProfile(
   }
 
   if (input.jobProfileId) {
-    await assertProfileExists(client, tenantId, input.jobProfileId);
+    const selected = await client.query(
+      `SELECT 1 FROM hr.job_profiles
+        WHERE id = $1 AND tenant_id = $2 AND position_id = $3
+          AND is_active AND deleted_at IS NULL`,
+      [input.jobProfileId, tenantId, input.positionId],
+    );
+    if (!selected.rowCount) {
+      throw new AppError('bad_request', 'El perfil no está activo o no corresponde al cargo de reingreso.', 400);
+    }
     return input.jobProfileId;
   }
 
@@ -358,7 +366,7 @@ async function resolveRehireProfile(
         AND position_id = $2
         AND is_active
         AND deleted_at IS NULL
-      ORDER BY updated_at DESC
+      ORDER BY updated_at DESC, id
       LIMIT 1`,
     [tenantId, input.positionId],
   );
@@ -1303,7 +1311,7 @@ export async function terminateEmployee(
         );
       }
       const today = await client.query<{ today: string }>(
-        'SELECT CURRENT_DATE::text AS today',
+        "SELECT (now() AT TIME ZONE 'America/Bogota')::date::text AS today",
       );
       if (input.termination_date > today.rows[0]!.today) {
         throw new AppError(
@@ -1474,7 +1482,7 @@ export async function rehireEmployee(
         );
       }
       const today = await client.query<{ today: string }>(
-        'SELECT CURRENT_DATE::text AS today',
+        "SELECT (now() AT TIME ZONE 'America/Bogota')::date::text AS today",
       );
       if (input.start_date > today.rows[0]!.today) {
         throw new AppError(

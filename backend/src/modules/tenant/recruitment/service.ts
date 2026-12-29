@@ -905,10 +905,19 @@ export async function hire(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
-      const app = await client.query<{ candidate_id: string; status: string }>(
-        `SELECT candidate_id, status::text AS status
-           FROM hr.applications
-          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+      const app = await client.query<{
+        candidate_id: string;
+        status: string;
+        document_type: string | null;
+        document_number: string | null;
+      }>(
+        `SELECT a.candidate_id, a.status::text AS status,
+                c.document_type::text AS document_type, c.document_number
+           FROM hr.applications a
+           JOIN hr.candidates c ON c.id = a.candidate_id AND c.tenant_id = a.tenant_id
+          WHERE a.id = $1 AND a.tenant_id = $2
+            AND a.deleted_at IS NULL AND c.deleted_at IS NULL
+          FOR UPDATE OF a`,
         [applicationId, actor.tenantId],
       );
       if (app.rowCount === 0) throw new AppError('not_found', 'Postulación no encontrada', 404);
@@ -937,30 +946,57 @@ export async function hire(
         );
       }
 
+      const candidate = app.rows[0]!;
+      const checkIdentity = (person: { document_type: string; document_number: string }) => {
+        if (!candidate.document_type || !candidate.document_number?.trim()) {
+          throw new AppError('conflict', 'Completa la identificación del candidato antes de contratar.', 409);
+        }
+        if (candidate.document_type !== person.document_type ||
+            candidate.document_number.trim() !== person.document_number?.trim()) {
+          throw new AppError('conflict', 'El documento del colaborador no coincide con la postulación seleccionada.', 409);
+        }
+      };
+
       let employeeId = input.employee_id ?? null;
       let siteId: string;
 
       if (employeeId) {
-        const employee = await client.query<{ site_id: string }>(
-          `SELECT site_id FROM hr.employees WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        const employee = await client.query<{
+          site_id: string;
+          document_type: string;
+          document_number: string;
+          employment_status: string;
+        }>(
+          `SELECT site_id, document_type::text AS document_type, document_number,
+                  employment_status::text AS employment_status
+             FROM hr.employees
+            WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+            FOR UPDATE`,
           [employeeId, actor.tenantId],
         );
-        if (employee.rowCount === 0) throw new AppError('not_found', 'Colaborador no encontrado', 404);
-        siteId = employee.rows[0]!.site_id;
+        const current = employee.rows[0];
+        if (!current) throw new AppError('not_found', 'Colaborador no encontrado', 404);
+        checkIdentity(current);
+        if (current.employment_status === 'terminated') {
+          throw new AppError('conflict', 'El colaborador está desvinculado. Utiliza el proceso de reingreso.', 409);
+        }
+        siteId = current.site_id;
       } else {
-        const emp = input.employee!;
+        const emp = { ...input.employee! };
+        checkIdentity(emp);
         const site = await client.query<{ id: string }>(
-          `SELECT id FROM core.sites WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+          `SELECT id FROM core.sites WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL AND status = 'active'`,
           [emp.site_id, actor.tenantId],
         );
-        if (site.rowCount === 0) throw new AppError('bad_request', 'La sede no existe en la empresa', 400);
+        if (site.rowCount === 0) throw new AppError('bad_request', 'La sede no existe o está inactiva', 400);
 
         if (emp.area_id) {
           const area = await client.query<{ id: string }>(
-            `SELECT id FROM core.areas WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
-            [emp.area_id, actor.tenantId],
+            `SELECT id FROM core.areas WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+                AND status = 'active' AND (site_id IS NULL OR site_id = $3)`,
+            [emp.area_id, actor.tenantId, emp.site_id],
           );
-          if (area.rowCount === 0) throw new AppError('bad_request', 'El área no existe en la empresa', 400);
+          if (area.rowCount === 0) throw new AppError('bad_request', 'El área no está activa o no pertenece a la sede seleccionada', 400);
         }
         if (emp.position_id) {
           const pos = await client.query<{
@@ -972,35 +1008,28 @@ export async function hire(
                LEFT JOIN hr.job_profiles jp
                  ON jp.position_id = p.id
                 AND jp.tenant_id = p.tenant_id
-                AND jp.deleted_at IS NULL
+                AND jp.deleted_at IS NULL AND jp.is_active
               WHERE p.id = $1
                 AND p.tenant_id = $2
-                AND p.deleted_at IS NULL`,
+                AND p.deleted_at IS NULL AND p.status = 'active'
+              ORDER BY jp.updated_at DESC, jp.id
+              LIMIT 1`,
             [emp.position_id, actor.tenantId],
           );
-          if (pos.rowCount === 0) throw new AppError('bad_request', 'El cargo no existe en la empresa', 400);
+          if (pos.rowCount === 0) throw new AppError('bad_request', 'El cargo no existe o está inactivo', 400);
           const positionProfile = pos.rows[0]!.job_profile_id;
-          if (
-            positionProfile &&
-            emp.job_profile_id &&
-            positionProfile !== emp.job_profile_id
-          ) {
-            throw new AppError(
-              'bad_request',
-              'El perfil de cargo no coincide con el perfil configurado para el puesto',
-              400,
-            );
-          }
           if (!emp.job_profile_id && positionProfile) {
             emp.job_profile_id = positionProfile;
           }
         }
         if (emp.job_profile_id) {
           const profile = await client.query<{ id: string }>(
-            `SELECT id FROM hr.job_profiles WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
-            [emp.job_profile_id, actor.tenantId],
+            `SELECT id FROM hr.job_profiles WHERE id = $1 AND tenant_id = $2
+                AND deleted_at IS NULL AND is_active
+                AND ($3::uuid IS NULL OR position_id = $3)`,
+            [emp.job_profile_id, actor.tenantId, emp.position_id ?? null],
           );
-          if (profile.rowCount === 0) throw new AppError('bad_request', 'El perfil de cargo no existe', 400);
+          if (profile.rowCount === 0) throw new AppError('bad_request', 'El perfil no está activo o no corresponde al cargo', 400);
         }
 
         const duplicate = await client.query<{ id: string }>(
@@ -1024,7 +1053,7 @@ export async function hire(
           [actor.tenantId, emp.site_id, emp.area_id ?? null, emp.position_id ?? null,
            emp.job_profile_id ?? null, emp.document_type, emp.document_number,
            emp.first_name, emp.last_name ?? null, emp.email ?? null,
-           emp.phone ?? null, emp.hire_date ?? null, actor.userId],
+           emp.phone ?? null, emp.hire_date ?? input.start_date, actor.userId],
         );
         employeeId = created.rows[0]!.id;
         siteId = emp.site_id;
@@ -1091,8 +1120,8 @@ export async function hire(
       );
 
       await client.query(
-        `UPDATE hr.applications SET status = 'hired', updated_at = now() WHERE id = $1`,
-        [applicationId],
+        `UPDATE hr.applications SET status = 'hired', updated_at = now() WHERE id = $1 AND tenant_id = $2`,
+        [applicationId, actor.tenantId],
       );
       await client.query(
         `UPDATE hr.selection_disc_assessments
