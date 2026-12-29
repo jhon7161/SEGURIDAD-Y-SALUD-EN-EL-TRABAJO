@@ -255,15 +255,19 @@ export async function pushActivityToOrigin(
                 ELSE status
               END,
               progress = CASE
-                WHEN $3::boolean THEN GREATEST(progress, 100)
+                WHEN $3::boolean AND status <> 'cancelled' THEN GREATEST(progress, 100)
                 ELSE progress
               END,
               evidence_path = CASE
-                WHEN $4::boolean THEN $5::text
+                WHEN $4::boolean AND status NOT IN ('verified', 'cancelled')
+                  AND (evidence_path IS NULL OR evidence_path = $9::text)
+                  THEN $5::text
                 ELSE evidence_path
               END,
               evidence_name = CASE
-                WHEN $4::boolean THEN $6::text
+                WHEN $4::boolean AND status NOT IN ('verified', 'cancelled')
+                  AND (evidence_path IS NULL OR evidence_path = $9::text)
+                  THEN $6::text
                 ELSE evidence_name
               END,
               metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object(
@@ -284,6 +288,7 @@ export async function pushActivityToOrigin(
         item.evidence_name ?? null,
         item.id,
         JSON.stringify(link),
+        before?.evidence_path ?? null,
       ],
     );
     return;

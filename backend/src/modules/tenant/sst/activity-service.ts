@@ -1,5 +1,7 @@
 ﻿import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { executionReviewSchema } from './ecosystem-schemas.js';
+import type { SyncActivity } from './plan-sync.js';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
@@ -211,7 +213,7 @@ function reviewOutcome(
     return direct;
   }
   const status = text(reevaluation?.status);
-  if (status === 'verified' || status === 'completed') return 'effective';
+  // Cerrar la tarea no demuestra que la medida haya sido eficaz.
   if (status === 'in_progress' || status === 'planned') return 'pending';
   if (status === 'cancelled') return 'inconclusive';
   const effectiveness = text(reevaluation?.effectiveness);
@@ -621,9 +623,16 @@ export async function syncCycleActivities(
            LEFT JOIN LATERAL (
              SELECT id FROM sst.activity_executions ex
               WHERE ex.activity_id = a.id AND ex.deleted_at IS NULL
-              ORDER BY ex.executed_on DESC, ex.created_at DESC
+              ORDER BY (ex.executed_on = x.executed_on) DESC, ex.executed_on DESC, ex.created_at DESC
               LIMIT 1
            ) ex ON true
+          WHERE NOT EXISTS (
+            SELECT 1 FROM sst.activity_reviews saved
+             WHERE saved.activity_id = a.id AND saved.execution_id = ex.id
+               AND saved.reviewed_on = x.executed_on AND saved.outcome = x.outcome
+               AND coalesce(saved.notes, '') = coalesce(x.review_notes, '')
+               AND saved.external_key IS DISTINCT FROM 'legacy'
+          )
          ON CONFLICT (activity_id, external_key) DO UPDATE SET
            execution_id = EXCLUDED.execution_id,
            reviewed_on = EXCLUDED.reviewed_on,
@@ -819,6 +828,31 @@ export async function createActivityExecution(
           400,
         );
       }
+      const path = input.evidence_path?.trim() || null;
+      if (path && (!path.startsWith(actor.tenantId + '/') ||
+          path.split('/').some(part => !part || part === '.' || part === '..'))) {
+        throw new AppError('bad_request', 'La evidencia debe pertenecer a la empresa.', 400);
+      }
+      const review = executionReviewSchema.safeParse({
+        date: input.executed_on,
+        outcome: input.outcome ?? 'pending',
+        note: input.review_notes ?? '',
+      });
+      if (!review.success) {
+        throw new AppError('bad_request', review.error.issues[0]!.message, 400);
+      }
+      const design = isRecord(activity.design) ? structuredClone(activity.design) : {};
+      const list = design[activity.kind];
+      const index = Array.isArray(list)
+        ? list.findIndex(value => isRecord(value) && value.id === activity.legacy_id)
+        : -1;
+      const before = Array.isArray(list) && index >= 0 ? list[index] as SyncActivity : null;
+      if (before?.status === 'cancelled') {
+        throw new AppError('conflict', 'La actividad fue cancelada en el plan.', 409);
+      }
+      const previousDate = isRecord(before?.execution_review)
+        ? isoDate(before.execution_review.date, activity.year)
+        : null;
       const execution = await client.query<{
         id: string;
         executed_on: string;
@@ -845,15 +879,15 @@ export async function createActivityExecution(
           input.executed_on,
           input.participants ?? 0,
           input.responsible ?? activity.responsible,
-          input.evidence_path ?? null,
-          input.evidence_name ?? null,
+          path,
+          path ? input.evidence_name || null : null,
           input.result_summary ?? null,
           JSON.stringify({ source: 'manual_activity_execution' }),
           actor.userId,
         ],
       );
       const executionRow = execution.rows[0]!;
-      if (input.outcome) {
+      if (input.outcome || input.review_notes) {
         await client.query(
           `INSERT INTO sst.activity_reviews (
              tenant_id, activity_id, execution_id, reviewed_on, outcome,
@@ -864,44 +898,44 @@ export async function createActivityExecution(
             activity.id,
             executionRow.id,
             input.executed_on,
-            input.outcome,
-            input.review_notes ?? null,
+            review.data.outcome,
+            review.data.note || null,
             JSON.stringify({ source: 'manual_activity_execution' }),
             actor.userId,
           ],
         );
       }
+      // Conservar la ejecución retroactiva sin reemplazar el resumen vigente.
+      if (previousDate && previousDate > input.executed_on) {
+        return { activity_id: activity.id, execution: executionRow };
+      }
       await client.query(
         `UPDATE sst.activities
             SET status = 'executed', progress = 100,
+                evidence_path = coalesce($3::text, evidence_path),
+                evidence_name = CASE WHEN $3::text IS NULL THEN evidence_name ELSE $4::text END,
                 updated_by = $2, updated_at = now()
           WHERE id = $1`,
-        [activity.id, actor.userId],
+        [activity.id, actor.userId, path, input.evidence_name || null],
       );
-      // Mantener el dise��o anual compatible con la ejecución registrada.
-      const design = isRecord(activity.design)
-        ? structuredClone(activity.design)
-        : {};
-      const list = Array.isArray(design[activity.kind])
-        ? (design[activity.kind] as unknown[])
-        : [];
-      let changed = false;
-      const nextList = list.map((value) => {
-        if (!isRecord(value) || value.id !== activity.legacy_id) return value;
-        changed = true;
-        return {
-          ...value,
+      if (Array.isArray(list) && before) {
+        const after: SyncActivity = {
+          ...before,
           status: 'executed',
           progress: 100,
+          execution_review: review.data,
+          ...(path ? { evidence_path: path, evidence_name: input.evidence_name || null } : {}),
         };
-      });
-      if (changed) {
-        design[activity.kind] = nextList;
+        list[index] = after;
+        const { pushActivityToOrigin } = await import('./plan-sync.js');
+        await pushActivityToOrigin(
+          client, actor.tenantId, activity.year, activity.kind, after, before, actor.userId,
+        );
         await client.query(
           `UPDATE sst.cycles
               SET design = $2::jsonb, updated_by = $3, updated_at = now()
-            WHERE id = $1`,
-          [activity.cycle_id, JSON.stringify(design), actor.userId],
+            WHERE id = $1 AND tenant_id = $4`,
+          [activity.cycle_id, JSON.stringify(design), actor.userId, actor.tenantId],
         );
       }
       return {

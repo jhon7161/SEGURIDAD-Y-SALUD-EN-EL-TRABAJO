@@ -150,3 +150,78 @@ describe('modelo normalizado de actividades', () => {
     expect(activitySourceOf({ id: 'custom-2' })).toBeNull();
   });
 });
+
+describe('ejecución y eficacia del plan', () => {
+  it('no confunde cierre con eficacia ni ignora una valoración negativa', async () => {
+    let rows: Array<{ outcome: string }> = [];
+    const client = {
+      async query(sql: string, args: unknown[]) {
+        if (sql.includes('INSERT INTO sst.activity_reviews')) rows = JSON.parse(String(args[3]));
+        return { rows: [] };
+      },
+    };
+    const plan = [
+      { status: 'completed' },
+      { status: 'verified', effectiveness: 'No eficaz' },
+      { status: 'verified', effectiveness: 'Eficaz' },
+    ].map((reevaluation, i) => ({ id: String(i), status: 'executed', reevaluation }));
+    await syncCycleActivities(client as unknown as Parameters<typeof syncCycleActivities>[0],
+      'demo', 'cycle', 2025, { plan });
+    expect(rows.map(row => row.outcome)).toEqual(['pending', 'ineffective', 'effective']);
+  });
+
+  function fixture(kind: 'plan' | 'training', previousDate?: string) {
+    const origin = '00000000-0000-4000-8000-000000000001';
+    const id = kind + '-' + (kind === 'plan' ? 'control' : 'inspection') + '-' + origin;
+    const design = { [kind]: [{
+      id, status: previousDate ? 'executed' : 'planned',
+      execution_review: previousDate ? { date: previousDate } : undefined,
+    }] };
+    const calls: Array<{ sql: string; args: unknown[] }> = [];
+    const client = {
+      release() {},
+      async query(sql: string, args: unknown[]) {
+        calls.push({ sql, args });
+        if (sql.includes('FOR UPDATE')) return { rows: [{
+          id: 'a', cycle_id: 'c', kind, legacy_id: id, year: 2025, design,
+          activity_status: 'planned', cycle_status: 'active',
+        }] };
+        return { rows: [{ id: 'exec' }] };
+      },
+    };
+    const execute = (path: string) => createActivityExecution(
+      { connect: async () => client } as unknown as Parameters<typeof createActivityExecution>[0],
+      { tenantId: 'demo', userId: 'test', requestId: 'test' }, 'a',
+      { executed_on: '2025-04-17', participants: 2, evidence_path: path,
+        evidence_name: 'acta.pdf', outcome: 'ineffective', review_notes: 'Repetir la intervención' },
+    );
+    return { calls, execute };
+  }
+
+  it.each(['plan', 'training'] as const)('sincroniza %s con su origen', async kind => {
+    const { calls, execute } = fixture(kind);
+    await execute('demo/acta.pdf');
+    const saved = calls.find(c => c.sql.includes('UPDATE sst.cycles'))!;
+    expect(JSON.parse(String(saved.args[1]))[kind][0]).toMatchObject({
+      status: 'executed', progress: 100, evidence_path: 'demo/acta.pdf',
+      execution_review: { date: '2025-04-17', outcome: 'ineffective' },
+    });
+    const target = kind === 'plan' ? 'risk_controls' : 'management_records';
+    expect(calls.find(c => c.sql.includes('UPDATE sst.' + target))?.args).toContain('demo/acta.pdf');
+    expect(calls.at(-1)?.sql).toBe('COMMIT');
+  });
+
+  it('conserva una ejecución tardía sin sustituir el resumen más reciente', async () => {
+    const { calls, execute } = fixture('plan', '2025-08-20');
+    await execute('demo/abril.pdf');
+    expect(calls.some(c => c.sql.includes('INSERT INTO sst.activity_executions'))).toBe(true);
+    expect(calls.some(c => c.sql.includes('UPDATE sst.'))).toBe(false);
+    expect(calls.at(-1)?.sql).toBe('COMMIT');
+  });
+
+  it('descarta una evidencia ajena antes de insertar la ejecución', async () => {
+    const { calls, execute } = fixture('plan');
+    await expect(execute('otra/acta.pdf')).rejects.toMatchObject({ code: 'bad_request' });
+    expect(calls.some(c => c.sql.includes('INSERT INTO'))).toBe(false);
+  });
+});
