@@ -18,6 +18,7 @@ test('la devolución parcial no habilita el paz y salvo', async ({ page, baseURL
     if (url.origin !== baseURL) return route.abort();
     if (!url.pathname.startsWith('/api/')) return route.continue();
     const path = url.pathname;
+    if (path.endsWith("/epp/overview")) return route.fulfill({ json: { alerts: { stock: [], inspections: [] } } });
     const units = balances.Casco + balances.Botas;
     if (path.endsWith('/exit-follow-up')) {
       return route.fulfill({ json: { items: issued ? [] : [{
@@ -72,4 +73,62 @@ test('la devolución parcial no habilita el paz y salvo', async ({ page, baseURL
   await expect(page.getByRole('heading', { name: 'Paz y salvo PYS-DEMO' })).toBeVisible();
   expect(receipts).toHaveLength(2);
   expect(issued).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Notificaciones/ }).click();
+  await expect(page.getByRole("region", { name: "Egresos pendientes" })).toContainText("· 0");
+});
+
+test('al cambiar de trabajador se restablece el formulario y se puede reintentar la búsqueda', async ({ page, baseURL }) => {
+  let failed = false;
+  let mismatch = true;
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== baseURL) return route.abort();
+    if (!url.pathname.startsWith('/api/')) return route.continue();
+    if (url.pathname.endsWith('/epp/overview')) {
+      return route.fulfill({ json: { alerts: { stock: [], inspections: [] } } });
+    }
+    if (url.pathname.endsWith('/employees')) {
+      if (!failed) {
+        failed = true;
+        return route.fulfill({ status: 503, json: {} });
+      }
+      return route.fulfill({ json: { items: [{ id: 'two', first_name: 'Segunda', last_name: 'Persona' }] } });
+    }
+    if (url.pathname.includes('/returns/context/')) {
+      let id = url.pathname.split('/').pop();
+      if (id === 'two' && mismatch) {
+        mismatch = false;
+        id = 'one';
+      }
+      return route.fulfill({ json: {
+        worker: { id, employee_name: id === 'one' ? 'Primera Persona' : 'Segunda Persona', employment_status: 'active' },
+        outstanding: [{ name: 'Botas', epp_id: 'boots', pending_quantity: 2 }], returns: [],
+      } });
+    }
+    return route.fulfill({ json: { items: [], unread_count: 0 } });
+  });
+  await page.goto('/sst-check/');
+  await page.evaluate(() => {
+    history.pushState({}, '', '/app/sst/operacion/epp?tab=returns&egreso=one&year=2026');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  const quantity = page.getByLabel('Cantidad a devolver de Botas');
+  await quantity.fill('1');
+  await page.getByLabel('Observaciones de la devolución').fill('Primera entrega');
+  await page.getByLabel('Buscar trabajador').fill('Segunda');
+  await page.getByRole('button', { name: 'Reintentar búsqueda' }).click();
+  await page.getByRole('button', { name: /Segunda Persona/ }).click();
+  await expect(page).toHaveURL(/egreso=two/);
+  await expect(page.getByText('No se pudo cargar la información de devoluciones.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Primera Persona')).toHaveCount(0);
+  await expect(quantity).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
+  await expect(quantity).toHaveValue('');
+  await expect(page.getByLabel('Observaciones de la devolución')).toHaveValue('');
+  await page.getByRole('button', { name: 'Inventario', exact: true }).click();
+  await expect(page).toHaveURL(/tab=inventory&year=2026/);
+  await page.goBack();
+  await expect(page).toHaveURL(/egreso=two/);
+  await expect(quantity).toHaveValue('');
 });

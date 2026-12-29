@@ -1,4 +1,4 @@
-import { EppReturnsPanel } from '../src/features/tenant/EppReturnsPanel';
+import { TenantEppPage } from '../src/features/tenant/TenantEppPage';
 import '../src/index.css';
 import '../src/styles/manga-theme.css';
 import '../src/features/compliance/compliance.css';
@@ -33,7 +33,7 @@ function Demo() {
   return <main className="app-shell">
     <NotificationsPanel />
     {pathname === '/app/sst/salud' && <TenantEmoPage />}
-    {pathname === '/app/sst/operacion/epp' && <EppReturnsPanel />}
+    {pathname === '/app/sst/operacion/epp' && <TenantEppPage />}
   </main>;
 }
 

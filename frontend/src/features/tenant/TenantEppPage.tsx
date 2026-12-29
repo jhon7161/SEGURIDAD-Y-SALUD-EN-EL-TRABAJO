@@ -2,7 +2,7 @@ import { EppCoverage } from './sst/EppCoverage';
 import { readYear, years } from './sst/prevention';
 import { GuideSuggestions } from './sst/GuideSuggestions';
 import { Subnav } from '../../components/Subnav';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
@@ -169,9 +169,9 @@ function EppOperations() {
   const canSeeEmployeeProfile =
     context?.permissions.includes('employee.read') ?? false;
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
-  const [tab, setTab] = useState<TabId>(() =>
+  const tab: TabId =
     requestedTab === 'special' ||
     requestedTab === 'deliveries' ||
     requestedTab === 'returns' ||
@@ -179,21 +179,16 @@ function EppOperations() {
     requestedTab === 'sizes' ||
     requestedTab === 'purchases'
       ? requestedTab
-      : 'inventory',
-  );
-  useEffect(() => {
-    if (
-      requestedTab === 'special' ||
-      requestedTab === 'deliveries' ||
-      requestedTab === 'returns' ||
-      requestedTab === 'matrix' ||
-      requestedTab === 'sizes' ||
-      requestedTab === 'purchases' ||
-      requestedTab === 'inventory'
-    ) {
-      setTab(requestedTab);
-    }
-  }, [requestedTab]);
+      : 'inventory';
+
+  function selectTab(next: TabId) {
+    if (next === tab) return;
+    const params = new URLSearchParams(searchParams);
+    params.set('tab', next);
+    params.delete('egreso');
+    setSearchParams(params);
+  }
+
   const [siteFilter, setSiteFilter] = useState('');
   const [deliveryMonth, setDeliveryMonth] = useState('');
   const [deliveryYear, setDeliveryYear] = useState(() => String(readYear(searchParams.toString())));
@@ -853,7 +848,8 @@ function EppOperations() {
                   key={id}
                   type="button"
                   className={`button button--small ${tab === id ? 'button--primary' : 'button--ghost'}`}
-                  onClick={() => setTab(id)}
+                  aria-pressed={tab === id}
+                  onClick={() => selectTab(id)}
                 >
                   {label}
                 </button>

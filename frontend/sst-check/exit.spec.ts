@@ -18,6 +18,7 @@ test('egreso desde notificaciones con teclado', async ({ page, baseURL }) => {
       changes.push(request.postDataJSON());
       return route.fulfill({ json: { id: exam.id } });
     }
+    if (url.pathname.endsWith("/epp/overview")) return route.fulfill({ json: { alerts: { stock: [], inspections: [] } } });
     const items = url.pathname.endsWith('/exit-follow-up') ? [worker] :
       url.pathname.endsWith('/occupational-exams') ? [exam] : [];
     return route.fulfill({ json: { items, access: 'clinical', unread_count: 0, total: items.length } });
@@ -54,6 +55,7 @@ test('sin permiso médico solo se ofrece la devolución de EPP', async ({ page, 
     const url = new URL(route.request().url());
     if (url.origin !== baseURL) return route.abort();
     if (!url.pathname.startsWith('/api/')) return route.continue();
+    if (url.pathname.endsWith("/epp/overview")) return route.fulfill({ json: { alerts: { stock: [], inspections: [] } } });
     const items = url.pathname.endsWith('/exit-follow-up')
       ? [{ id: 'demo', name: 'Persona Demo', date: '2026-12-22', units: 2, exam: 'scheduled' }]
       : [];

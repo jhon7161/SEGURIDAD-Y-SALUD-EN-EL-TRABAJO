@@ -40,19 +40,26 @@ interface CertificateView {
 }
 
 export function EppReturnsPanel() {
+  const [params] = useSearchParams();
+  const employeeId = params.get('egreso') ?? '';
+  const context = useAppSelector(state => state.auth.context);
+  const scope = JSON.stringify([context?.tenant_id, context?.user_id, employeeId]);
+  return <WorkerReturns key={scope} selectedEmployeeId={employeeId} />;
+}
+
+function WorkerReturns({ selectedEmployeeId }: { selectedEmployeeId: string }) {
   const authContext = useAppSelector((state) => state.auth.context);
   const canManage =
     !authContext?.read_only &&
     ((authContext?.permissions.includes('employee.update') ?? false) ||
       (authContext?.permissions.includes('sst.manage') ?? false));
-  const selection = useRef(0);
-  const [params] = useSearchParams();
-  const exitId = params.get('egreso');
-  useEffect(() => {
-    if (exitId) selectEmployee(exitId);
-  }, [exitId]);
+  const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [returnDate, setReturnDate] = useState(todayLocal());
   const [returnNotes, setReturnNotes] = useState('');
   const [quantities, setQuantities] = useState<Record<string, string>>({});
@@ -65,7 +72,7 @@ export function EppReturnsPanel() {
   const [certificate, setCertificate] = useState<CertificateView | null>(null);
 
   const term = search.trim();
-  const { currentData: employeesData, isFetching: searching } = useGetEmployeesQuery(
+  const { currentData: employeesData, isFetching: searching, isError: searchFailed, refetch: retrySearch } = useGetEmployeesQuery(
     { search: term },
     { skip: term.length < 2 },
   );
@@ -73,7 +80,7 @@ export function EppReturnsPanel() {
     () => (employeesData?.items ?? []).slice(0, 10),
     [employeesData?.items],
   );
-  const { currentData: context, isLoading, isFetching, isError, refetch } =
+  const { currentData: result, isFetching, isError, refetch } =
     useGetEppReturnContextQuery(selectedEmployeeId, {
       skip: !selectedEmployeeId,
       refetchOnMountOrArgChange: true,
@@ -83,6 +90,8 @@ export function EppReturnsPanel() {
   const [issueClearance, { isLoading: issuing }] =
     useIssueSstClearanceMutation();
 
+  const mismatch = Boolean(result && result.worker.id !== selectedEmployeeId);
+  const context = !isError && !mismatch && selectedEmployeeId ? result : undefined;
   const outstanding = context?.outstanding ?? [];
   const returns = context?.returns ?? [];
   const canIssue = Boolean(context?.can_issue_clearance && !outstanding.length && !context.clearance);
@@ -99,21 +108,17 @@ export function EppReturnsPanel() {
   const selectedUnits = selected.reduce((total, item) => total + item.quantity, 0);
 
   function selectEmployee(employeeId: string) {
-    selection.current += 1;
-    setSelectedEmployeeId(employeeId);
-    setReturnNotes('');
-    setClearanceNotes('');
-    setReturnDate(todayLocal());
-    setQuantities({});
-    setConditions({});
-    setError(null);
-    setNotice(null);
-    setCertificate(null);
+    setSearch('');
+    if (employeeId === selectedEmployeeId) return;
+    const next = new URLSearchParams(params);
+    next.set('tab', 'returns');
+    if (employeeId) next.set('egreso', employeeId);
+    else next.delete('egreso');
+    setParams(next);
   }
 
   async function submitReturn() {
     if (!context || busy || !canManage || invalidQuantity || !returnDate) return;
-    const revision = selection.current;
     setError(null);
     setNotice(null);
     const items = selected.filter(item => item.quantity > 0);
@@ -125,20 +130,19 @@ export function EppReturnsPanel() {
         notes: returnNotes.trim() || null,
         items,
       }).unwrap();
-      if (revision !== selection.current) return;
+      if (!mounted.current) return;
       setQuantities({});
       setConditions({});
       setReturnNotes('');
       setNotice('Devolución registrada.');
     } catch (err) {
-      if (revision !== selection.current) return;
+      if (!mounted.current) return;
       setError(queryErrorMessage(err, 'No se pudo registrar la devolución.'));
     }
   }
 
   async function submitClearance() {
     if (!context || busy || !canIssue || !canManage) return;
-    const revision = selection.current;
     if (
       !(await confirmAction(
         `¿Confirmas que ${context.worker.employee_name} devolvió todos los EPP retornables y que se puede emitir el paz y salvo SST?`,
@@ -146,7 +150,7 @@ export function EppReturnsPanel() {
     ) {
       return;
     }
-    if (revision !== selection.current) return;
+    if (!mounted.current) return;
     setError(null);
     setNotice(null);
     try {
@@ -154,7 +158,7 @@ export function EppReturnsPanel() {
         employeeId: context.worker.id,
         observations: clearanceNotes.trim() || null,
       }).unwrap();
-      if (revision !== selection.current) return;
+      if (!mounted.current) return;
       setCertificate({
         number: result.certificate_number,
         html: result.certificate_html,
@@ -163,7 +167,7 @@ export function EppReturnsPanel() {
         `Paz y salvo SST generado: ${result.certificate_number}.`,
       );
     } catch (err) {
-      if (revision !== selection.current) return;
+      if (!mounted.current) return;
       setError(
         queryErrorMessage(err, 'No se pudo generar el paz y salvo SST.'),
       );
@@ -225,7 +229,11 @@ export function EppReturnsPanel() {
           </label>
           <div className="field">
             <span>Colaborador seleccionado</span>
-            <strong>{context?.worker.employee_name ?? 'Ninguno'}</strong>
+            <strong>{context?.worker.employee_name ?? (selectedEmployeeId ? 'Sin datos disponibles' : 'Ninguno')}</strong>
+            {selectedEmployeeId && (
+              <button type="button" className="button button--ghost button--small"
+                onClick={() => selectEmployee('')}>Quitar selección</button>
+            )}
           </div>
         </div>
 
@@ -234,12 +242,19 @@ export function EppReturnsPanel() {
             {searching && (
               <p className="table-secondary">Buscando colaboradores…</p>
             )}
-            {!searching && employees.length === 0 && (
+            {searchFailed && (
+              <Alert tone="error">
+                No se pudo consultar la lista de trabajadores.
+                <button type="button" className="button button--ghost button--small"
+                  onClick={() => retrySearch()}>Reintentar búsqueda</button>
+              </Alert>
+            )}
+            {!searching && !searchFailed && employees.length === 0 && (
               <p className="table-secondary">
                 No hay colaboradores con ese criterio.
               </p>
             )}
-            {employees.map((employee) => (
+            {!searchFailed && !searching && employees.map((employee) => (
               <button
                 key={employee.id}
                 type="button"
@@ -263,12 +278,12 @@ export function EppReturnsPanel() {
         )}
       </div>
 
-      {selectedEmployeeId && isLoading && (
+      {selectedEmployeeId && isFetching && !context && (
         <p className="table-secondary" style={{ padding: '0 16px 16px' }}>
           Cargando devoluciones del colaborador…
         </p>
       )}
-      {selectedEmployeeId && isError && (
+      {selectedEmployeeId && (isError || mismatch) && (
         <div style={{ padding: '0 16px 16px' }}>
           <Alert tone="error">
             No se pudo cargar la información de devoluciones.
@@ -513,8 +528,7 @@ export function EppReturnsPanel() {
               <h3>Paz y salvo SST</h3>
               <p>
                 Se emite cuando el colaborador está desvinculado y no tiene EPP
-                uniforme pendiente. El certificado queda firmado con hash
-                SHA-256.
+                uniforme pendiente. El certificado incluye un código de verificación SHA-256.
               </p>
             </div>
             {context.clearance ? (
