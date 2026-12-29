@@ -713,7 +713,19 @@ function extractFrontendEndpoints() {
   for (const file of files) {
     const sourceFile = parseSource(file, ts.ScriptKind.TS);
     walk(sourceFile, (node) => {
-      if (!ts.isPropertyAssignment(node) || propertyNameText(node.name) !== 'endpoints') return;
+      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+        // Sigue los módulos que realmente componen la API, sin contar archivos huérfanos.
+        const spec = node.moduleSpecifier.text;
+        if (path.basename(file) === 'tenantApi.ts' && spec.startsWith('./tenant/')) {
+          const target = path.resolve(path.dirname(file), spec + '.ts');
+          if (!files.includes(target)) files.push(target);
+        }
+        return;
+      }
+      const inline = ts.isPropertyAssignment(node) && propertyNameText(node.name) === 'endpoints';
+      const factory = ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)
+        && node.name.text.endsWith('Endpoints') && node.initializer;
+      if (!inline && !factory) return;
       const fn = unwrapExpression(node.initializer);
       let bodyObject = null;
       if (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) {
@@ -1666,7 +1678,7 @@ function buildMachineInventory() {
     routes,
     navigation,
     frontendApi: {
-      sourceFiles: ['frontend/src/features/api/tenantApi.ts', 'frontend/src/features/api/platformApi.ts'],
+      sourceFiles: [...new Set(['frontend/src/features/api/tenantApi.ts', ...frontendEndpoints.map((item) => item.source)])].sort(),
       count: frontendEndpoints.length,
       byScope: frontendEndpointsByScope,
       endpoints: frontendEndpoints,
@@ -1862,7 +1874,7 @@ function buildMarkdown(json) {
     '',
     '### Endpoints frontend (RTK Query)',
     '',
-    `Total: **${s.frontendApiEndpoints}** endpoints definidos en \`tenantApi.ts\` y \`platformApi.ts\`. Por alcance: ${Object.entries(s.frontendApiByScope).map(([key, value]) => `${key} (${value})`).join(', ')}.`,
+    `Total: **${s.frontendApiEndpoints}** endpoints definidos en los módulos de \`tenantApi.ts\` y en \`platformApi.ts\`. Por alcance: ${Object.entries(s.frontendApiByScope).map(([key, value]) => `${key} (${value})`).join(', ')}.`,
     '',
     '### Endpoints backend (Fastify)',
     '',
