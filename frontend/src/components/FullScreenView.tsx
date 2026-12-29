@@ -1,4 +1,4 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useId, type ReactNode } from 'react';
 
 let openFullScreenViews = 0;
 let bodyOverflowBefore = '';
@@ -30,15 +30,24 @@ export function FullScreenView({
 }: FullScreenViewProps) {
   const titleId = useId();
 
-  useEffect(() => {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const close = useRef(onClose);
+  useLayoutEffect(() => { close.current = onClose; }, [onClose]);
+
+  useLayoutEffect(() => {
     if (!open) return;
+
+    const trigger = document.activeElement;
+    const view = heading.current?.closest('section');
+    // Respetar el autofoco de un campo cuando el formulario ya lo haya establecido.
+    if (!view?.contains(trigger)) heading.current?.focus({ preventScroll: true });
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
         event.key === 'Escape' &&
         openViewStack[openViewStack.length - 1] === titleId
       ) {
-        onClose();
+        close.current();
       }
     };
 
@@ -51,6 +60,8 @@ export function FullScreenView({
     document.addEventListener('keydown', handleKeyDown);
 
     return () => {
+      const restore = openViewStack.at(-1) === titleId &&
+        (view?.contains(document.activeElement) || document.activeElement === document.body);
       const index = openViewStack.lastIndexOf(titleId);
       if (index >= 0) openViewStack.splice(index, 1);
       openFullScreenViews = Math.max(0, openFullScreenViews - 1);
@@ -58,8 +69,11 @@ export function FullScreenView({
         document.body.style.overflow = bodyOverflowBefore;
       }
       document.removeEventListener('keydown', handleKeyDown);
+      if (restore && trigger instanceof HTMLElement && trigger.isConnected) {
+        trigger.focus({ preventScroll: true });
+      }
     };
-  }, [open, onClose, titleId]);
+  }, [open, titleId]);
 
   if (!open) return null;
 
@@ -68,7 +82,7 @@ export function FullScreenView({
       <header className="full-screen-view__header">
         <div className="full-screen-view__heading">
           {eyebrow && <span className="eyebrow">{eyebrow}</span>}
-          <h2 id={titleId}>{title}</h2>
+          <h2 id={titleId} ref={heading} tabIndex={-1}>{title}</h2>
         </div>
         <button
           type="button"

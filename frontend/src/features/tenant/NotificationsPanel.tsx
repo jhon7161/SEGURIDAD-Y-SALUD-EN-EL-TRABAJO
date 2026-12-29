@@ -245,14 +245,14 @@ export function NotificationsPanel() {
                   <ul className="notifications-items">
                     {pending.slice(0, exitLimit).map(worker => (
                       <li key={worker.id}>
-                        <strong>{worker.name}</strong> · {worker.date}
+                        <span id={`exit-${worker.id}`}><strong>{worker.name}</strong> · {worker.date}</span>
                         {(worker.units > 0 || worker.clearance_pending) && (
-                          <button type="button" className="notification-item" onClick={() => openExit(worker.id, false)}>
+                          <button type="button" className="notification-item" aria-describedby={`exit-${worker.id}`} onClick={() => openExit(worker.id, false)}>
                             {worker.units > 0 ? 'Devolver EPP · ' + worker.units + ' ud.' : 'Revisar paz y salvo SST'}
                           </button>
                         )}
-                        {worker.exam && examLabels[worker.exam] && (
-                          <button type="button" className="notification-item" onClick={() => openExit(worker.id, true)}>
+                        {ctx?.permissions.includes('sst.medical.read') && worker.exam && examLabels[worker.exam] && (
+                          <button type="button" className="notification-item" aria-describedby={`exit-${worker.id}`} onClick={() => openExit(worker.id, true)}>
                             Examen de egreso · {examLabels[worker.exam]}
                           </button>
                         )}

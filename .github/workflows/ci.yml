@@ -99,6 +99,24 @@ jobs:
       - run: npm ci
       - run: npm run test:integration
 
+  sst-browser:
+    name: SST · teclado y accesibilidad en egresos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --config=playwright.sst.config.ts
+
   frontend:
     name: Frontend · typecheck y build
     runs-on: ubuntu-latest
