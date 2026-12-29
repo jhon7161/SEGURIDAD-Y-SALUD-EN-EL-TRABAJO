@@ -13,6 +13,7 @@ import {
 import { executionReviewSchema, reevaluationSchema, type EcosystemDesignInput, type EcosystemReevaluation } from './ecosystem-schemas.js';
 import { inferActivitySource } from './activity-source.js';
 import { syncPlanToOrigins } from './plan-sync.js';
+import { buildCoverageMatrix } from './ecosystem-coverage.js';
 
 export { inferActivitySource } from './activity-source.js';
 
@@ -1932,6 +1933,99 @@ export async function listEcosystemStandards(
         summary: snapshot.summary,
         phases: snapshot.phases,
         items: snapshot.items,
+      };
+    });
+  } catch (error) {
+    throw mapPostgresError(error);
+  }
+}
+
+export async function getEcosystemCoverage(
+  pool: Pool,
+  actor: EcosystemActor,
+  year: number,
+) {
+  try {
+    return await withTransaction(pool, async (client) => {
+      await setTenantContext(
+        client,
+        actor.tenantId,
+        actor.userId,
+        actor.requestId,
+      );
+      const snapshot = await buildSnapshot(client, actor.tenantId, year);
+      const standardSet =
+        snapshot.cycle?.standard_set ??
+        snapshot.profile?.standard_set ??
+        snapshot.design.context.standard_set;
+      const catalogResult = await client.query<{
+        code: string;
+        title: string;
+        description: string;
+        cycle: string;
+        weight: number;
+        sort_order: number;
+        module_hint: string | null;
+        action_path: string | null;
+        action_label: string | null;
+        module_path: string | null;
+        has_workspace: boolean;
+        default_applicable: boolean;
+        item_applicable: boolean | null;
+        item_status: string | null;
+      }>(
+        `SELECT sc.code, sc.title, sc.description, sc.cycle::text,
+                sc.weight::float8, sc.sort_order,
+                sc.module_hint, sc.action_path, sc.action_label,
+                d.module_path,
+                (d.standard_code IS NOT NULL) AS has_workspace,
+                CASE $3::text
+                  WHEN 'small_7' THEN sc.std_set_small
+                  WHEN 'medium_21' THEN sc.std_set_medium
+                  ELSE sc.std_set_large
+                END AS default_applicable,
+                i.is_applicable AS item_applicable,
+                i.status::text AS item_status
+           FROM sst.standards_catalog sc
+           LEFT JOIN sst.standard_workspace_definitions d
+             ON d.standard_code = sc.code AND d.is_active
+           LEFT JOIN sst.self_assessment_items i
+             ON i.standard_id = sc.id AND i.tenant_id = $1
+            AND i.assessment_id = $2::uuid
+          WHERE sc.deleted_at IS NULL
+          ORDER BY sc.sort_order`,
+        [actor.tenantId, snapshot.assessment?.id ?? null, standardSet],
+      );
+      const matrix = buildCoverageMatrix({
+        year,
+        catalog: catalogResult.rows.map((row) => ({
+          code: row.code,
+          title: row.title,
+          description: row.description,
+          cycle: row.cycle,
+          weight: num(row.weight),
+          sort_order: num(row.sort_order),
+          module_hint: row.module_hint,
+          action_path: row.action_path,
+          action_label: row.action_label,
+          module_path: row.module_path,
+          has_workspace: Boolean(row.has_workspace),
+          applicable: Boolean(
+            row.item_applicable ?? row.default_applicable,
+          ),
+        })),
+        items: snapshot.items,
+        design: snapshot.design,
+      });
+      return {
+        year,
+        cycle: {
+          id: snapshot.cycle?.id ?? null,
+          status: snapshot.cycle?.status ?? 'draft',
+          standard_set: standardSet,
+        },
+        summary: matrix.summary,
+        rows: matrix.rows,
       };
     });
   } catch (error) {

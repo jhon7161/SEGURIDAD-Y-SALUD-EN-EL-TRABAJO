@@ -5410,6 +5410,79 @@ export interface SstEcosystemStandardsResponse {
   items: SstEcosystemItem[];
 }
 
+export interface SstEcosystemCoverageRow {
+  code: string;
+  title: string;
+  description: string;
+  cycle: string;
+  cycleLabel: string;
+  weight: number;
+  sort_order: number;
+  moduleHint: string | null;
+  actionPath: string | null;
+  actionLabel: string | null;
+  modulePath: string | null;
+  legalNorm: string;
+  hasWorkspace: boolean;
+  hasGuide: boolean;
+  applicable: boolean;
+  declaredStatus: string;
+  declaredLabel: string;
+  verifiedStatus: SstEcosystemVerifiedStatus;
+  verifiedLabel: string;
+  verifiedScore: number;
+  verifiedPct: number;
+  evidenceValid: number;
+  evidenceExpiring: number;
+  evidenceExpired: number;
+  evidenceTotal: number;
+  hasValidEvidence: boolean;
+  hasAutoEvidence: boolean;
+  openActions: number;
+  overdueActions: number;
+  dueDate: string | null;
+  missingEvidence: boolean;
+  planActivities: number;
+  planExecuted: number;
+  trainingActivities: number;
+  trainingExecuted: number;
+  standardLink: string;
+  coverage: {
+    evaluated: boolean;
+    verified: boolean;
+    planned: boolean;
+    trained: boolean;
+    pct: number;
+    status: 'complete' | 'partial' | 'gap' | 'not_applicable';
+    statusLabel: string;
+    gaps: string[];
+  };
+}
+
+export interface SstEcosystemCoverageResponse {
+  year: number;
+  cycle: { id: string | null; status: string; standard_set: string };
+  summary: {
+    totalStandards: number;
+    applicableStandards: number;
+    notApplicable: number;
+    evaluated: number;
+    verified: number;
+    withPlan: number;
+    withTraining: number;
+    withOpenActions: number;
+    withOverdueActions: number;
+    withoutEvidence: number;
+    complete: number;
+    partial: number;
+    gap: number;
+    workspaceCovered: number;
+    guideCovered: number;
+    coveragePct: number;
+  };
+  rows: SstEcosystemCoverageRow[];
+}
+
 export interface SstEcosystemAction {
   id: string;
   title: string;
@@ -7370,6 +7443,16 @@ export const tenantApi = createApi({
     >({
       query: (args) => ({
         url: '/v1/tenant/sst/ecosystem/standards',
+        params: args ?? {},
+      }),
+      providesTags: ecosystemSources,
+    }),
+    getSstEcosystemCoverage: builder.query<
+      SstEcosystemCoverageResponse,
+      { year?: number } | void
+    >({
+      query: (args) => ({
+        url: '/v1/tenant/sst/ecosystem/coverage',
         params: args ?? {},
       }),
       providesTags: ecosystemSources,
@@ -11214,6 +11297,7 @@ export const {
   useGetSstSelfAssessmentQuery,
   useGetSstEcosystemOverviewQuery,
   useListSstEcosystemStandardsQuery,
+  useGetSstEcosystemCoverageQuery,
   useGetSstEcosystemStandardQuery,
   useSaveSstEcosystemDesignMutation,
   usePublishSstEcosystemCycleMutation,

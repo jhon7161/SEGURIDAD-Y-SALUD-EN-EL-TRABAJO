@@ -341,6 +341,12 @@ export function SstCyclePage() {
               ))}
             </select>
           </label>
+          <Link
+            to={`/app/sst?seccion=mapa&year=${year}&vista=cobertura`}
+            className="button button--ghost button--small"
+          >
+            Matriz de cobertura
+          </Link>
           <button
             type="button"
             className="button button--ghost button--small"

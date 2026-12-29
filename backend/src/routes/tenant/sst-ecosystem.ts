@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import {
   closeEcosystemCycle,
+  getEcosystemCoverage,
   getEcosystemOverview,
   getEcosystemStandard,
   listEcosystemStandards,
@@ -42,6 +43,25 @@ const sstEcosystemRoutes: FastifyPluginAsync = async (app) => {
       const query = ecosystemYearQuerySchema.parse(request.query);
       const ctx = tenantContext(request);
       const result = await listEcosystemStandards(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        query.year ?? new Date().getFullYear(),
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/sst/ecosystem/coverage',
+    tenantDbGuard('sst.read'),
+    async (request, reply) => {
+      const query = ecosystemYearQuerySchema.parse(request.query);
+      const ctx = tenantContext(request);
+      const result = await getEcosystemCoverage(
         app.db,
         {
           tenantId: ctx.tenantId,

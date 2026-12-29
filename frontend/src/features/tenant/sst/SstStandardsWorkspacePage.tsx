@@ -8,6 +8,7 @@ import {
 import { useSearchParams } from 'react-router-dom';
 import { confirmAction } from '../../../lib/confirm';
 import { useGetSstSelfAssessmentQuery } from '../../api/tenantApi';
+import { SstCoverageMatrix } from './SstCoverageMatrix';
 import { SstDocumentaryRequirementsView } from './SstDocumentaryRequirementsView';
 import { SstGlossaryView } from './SstGlossaryView';
 import { SstStandardsMapPage } from './SstStandardsMapPage';
@@ -57,6 +58,7 @@ export function SstStandardsWorkspacePage() {
   const standardCode =
     rawStandard && STANDARD_CODE.test(rawStandard) ? rawStandard : null;
   const tabParam = searchParams.get('tab');
+  const coverageView = searchParams.get('vista') === 'cobertura';
   const rawComponent = searchParams.get('componente');
   const urlComponent = getSstComponent(rawComponent);
 
@@ -177,6 +179,14 @@ export function SstStandardsWorkspacePage() {
     setSearchParams(next, { replace: true });
   }
 
+  function handleBackFromCoverage() {
+    const next = new URLSearchParams(searchParams);
+    next.delete('vista');
+    next.set('seccion', 'mapa');
+    next.set('year', String(year));
+    setSearchParams(next, { replace: true });
+  }
+
   async function handleSelectComponent(id: SstComponentId | null) {
     if (!(await confirmLeaveStandard())) return;
     const wasStandardOpen = Boolean(standardCode);
@@ -262,6 +272,12 @@ export function SstStandardsWorkspacePage() {
             onDirtyChange={handleDirtyChange}
           />
         </div>
+      ) : coverageView ? (
+        <SstCoverageMatrix
+          year={year}
+          initialComponent={urlComponent?.id ?? null}
+          onBack={handleBackFromCoverage}
+        />
       ) : (
         <SstStandardsMapPage
           componentId={urlComponent?.id ?? null}

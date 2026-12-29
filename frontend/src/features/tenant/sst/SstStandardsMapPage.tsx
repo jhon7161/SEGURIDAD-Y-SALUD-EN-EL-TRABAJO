@@ -546,6 +546,20 @@ export function SstStandardsMapPage({
           </p>
         </div>
         <div className="row-actions">
+          <Link
+            to={
+              '/app/sst?' +
+              new URLSearchParams({
+                seccion: 'mapa',
+                year: String(year),
+                vista: 'cobertura',
+                ...(component ? { componente: component.id } : {}),
+              })
+            }
+            className="button button--ghost button--small"
+          >
+            Matriz de cobertura
+          </Link>
           {!component && criticalComponent && onSelectComponent && (
             <button
               type="button"
