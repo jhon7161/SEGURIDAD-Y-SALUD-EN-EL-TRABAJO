@@ -17,6 +17,41 @@ env:
   NODE_VERSION: '22'
 
 jobs:
+  sst-postgres:
+    name: SST · concurrencia de EPP y exámenes de egreso
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: sst_test
+          POSTGRES_PASSWORD: sst_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sst_test"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Probar duplicados y reingresos en una base vacía
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGPASSWORD: sst_test
+        run: psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d sst_test -f tests/sql/exit_exam_empty_db.sql
+      - run: npm ci
+        working-directory: backend
+      - name: Probar dos conexiones independientes
+        working-directory: backend
+        env:
+          EPP_LOCK_TEST_DATABASE_URL: postgresql://postgres:sst_test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/sst_test
+        run: npm test -- test/epp-worker-lock.test.ts
+
   backend:
     name: Backend · typecheck, unitarias y build
     runs-on: ubuntu-latest

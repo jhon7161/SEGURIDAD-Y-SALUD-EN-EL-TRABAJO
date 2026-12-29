@@ -3,34 +3,43 @@ import { Pool } from 'pg';
 import { expect, it } from 'vitest';
 import { lockEppWorker } from '../src/modules/tenant/epp/worker-lock.js';
 
-// Requiere dos conexiones PostgreSQL. Solo utiliza claves sintéticas, sin tablas de negocio.
+// Solo claves sintéticas. No se consultan ni modifican tablas empresariales.
 const connectionString = process.env.EPP_LOCK_TEST_DATABASE_URL;
-it.skipIf(!connectionString)('serializa al mismo trabajador sin bloquear otro trabajador', async () => {
-  const pool = new Pool({ connectionString, max: 2, connectionTimeoutMillis: 4000 });
-  const worker = randomUUID();
-  const first = await pool.connect();
-  try {
-    await first.query('BEGIN');
-    await lockEppWorker(first, 'demo', worker);
-    const second = await pool.connect();
+
+it.skipIf(!connectionString).each(['COMMIT', 'ROLLBACK'] as const)(
+  'el bloqueo de EPP aísla al trabajador y se libera tras %s',
+  async end => {
+    const pool = new Pool({ connectionString, max: 2, connectionTimeoutMillis: 4000 });
+    const worker = randomUUID();
     try {
-      await second.query('BEGIN');
-      const attempt = async (id: string) => {
-        const result = await second.query<{ acquired: boolean }>(
-          'SELECT pg_try_advisory_xact_lock(hashtext($1), 0) AS acquired',
-          [`epp_return:demo:${id}`],
-        );
-        return result.rows[0]?.acquired;
-      };
-      expect(await attempt(worker)).toBe(false);
-      expect(await attempt(randomUUID())).toBe(true);
-      await first.query('COMMIT');
-      expect(await attempt(worker)).toBe(true);
+      const first = await pool.connect();
+      try {
+        const second = await pool.connect();
+        try {
+          await first.query('BEGIN');
+          await second.query('BEGIN');
+          const pid = 'SELECT pg_backend_pid() AS id';
+          expect((await first.query(pid)).rows[0].id).not.toBe((await second.query(pid)).rows[0].id);
+          await second.query("SET LOCAL lock_timeout = '500ms'");
+          await lockEppWorker(first, 'demo', worker);
+          await lockEppWorker(second, 'demo', randomUUID());
+          await lockEppWorker(second, 'otra-demo', worker);
+          await second.query('SAVEPOINT intento');
+          await expect(lockEppWorker(second, 'demo', worker))
+            .rejects.toMatchObject({ code: '55P03' });
+          await second.query('ROLLBACK TO SAVEPOINT intento');
+          await first.query(end);
+          await lockEppWorker(second, 'demo', worker);
+          await second.query('ROLLBACK');
+        } finally {
+          second.release(true);
+        }
+      } finally {
+        first.release(true);
+      }
     } finally {
-      await second.query('ROLLBACK').finally(() => second.release(true));
+      await pool.end();
     }
-  } finally {
-    first.release(true);
-    await pool.end();
-  }
-}, 15000);
+  },
+  15000,
+);
