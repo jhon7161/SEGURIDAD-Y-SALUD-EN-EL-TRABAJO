@@ -655,6 +655,10 @@ export function TenantEmoPage() {
     setPersonSearch('');
   }
 
+  const needsSchedule = examForm.exam_type === 'egreso' && examForm.status === 'scheduled';
+  const needsPerformed = examForm.exam_type === 'egreso' &&
+    ['performed', 'pending_result', 'finished'].includes(examForm.status);
+
   async function handleCreateExam(event: React.FormEvent) {
     event.preventDefault();
     if (savingExam) return;
@@ -1044,6 +1048,7 @@ export function TenantEmoPage() {
               setPersonSearch('');
               setExamFile(null);
               setRecommendationFile(null);
+              setError(null);
               setExamOpen(true);
             }}
           >
@@ -1106,7 +1111,7 @@ export function TenantEmoPage() {
         )}
       </div>
 
-      {error && (
+      {error && !examOpen && (
         <div style={{ padding: '0 16px 12px' }}>
           <Alert tone="error" onClose={() => setError(null)}>{error}</Alert>
         </div>
@@ -2156,11 +2161,11 @@ export function TenantEmoPage() {
                 ))}
               </select>
             </label>
-            <label className="field"><span>Programado</span>
-              <input className="input" type="date" value={examForm.scheduled_date} onChange={(e) => setExamForm({ ...examForm, scheduled_date: e.target.value })} />
+            <label className="field"><span>Programado{needsSchedule && ' *'}</span>
+              <input className="input" type="date" required={needsSchedule} value={examForm.scheduled_date} onChange={(e) => setExamForm({ ...examForm, scheduled_date: e.target.value })} />
             </label>
-            <label className="field"><span>Realizado</span>
-              <input className="input" type="date" value={examForm.performed_date} onChange={(e) => setExamForm({ ...examForm, performed_date: e.target.value })} />
+            <label className="field"><span>Realizado{needsPerformed && ' *'}</span>
+              <input className="input" type="date" required={needsPerformed} value={examForm.performed_date} onChange={(e) => setExamForm({ ...examForm, performed_date: e.target.value })} />
             </label>
             <label className="field"><span>Próximo examen</span>
               <input className="input" type="date" value={examForm.next_exam_date} onChange={(e) => setExamForm({ ...examForm, next_exam_date: e.target.value })} />
@@ -2178,6 +2183,7 @@ export function TenantEmoPage() {
               <input className="input" type="file" accept="application/pdf" onChange={(e) => setRecommendationFile(e.target.files?.[0] ?? null)} />
             </label>
           </div>
+          {error && <div role="alert"><Alert tone="error" onClose={() => setError(null)}>{error}</Alert></div>}
           <div className="form-actions">
             <button type="button" className="button button--ghost" onClick={() => { setExamOpen(false); setExamFile(null); setRecommendationFile(null); setSelectedPerson(null); setPersonQuery(''); setPersonSearch(''); }}>Cancelar</button>
             <button type="submit" className="button button--primary" disabled={savingExam || creatingExam || (!!exitId && !canCreateExit)}>

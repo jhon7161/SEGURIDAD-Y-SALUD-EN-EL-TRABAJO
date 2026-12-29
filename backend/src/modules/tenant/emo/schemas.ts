@@ -52,6 +52,23 @@ export const createExamSchema = z
   .refine((value) => Boolean(value.employee_id || value.candidate_id), {
     message: 'Debes indicar el colaborador o el candidato',
     path: ['employee_id'],
+  })
+  .superRefine((value, ctx) => {
+    if (value.exam_type !== 'egreso') return;
+    for (const field of ['scheduled_date', 'performed_date'] as const) {
+      const date = value[field];
+      const required = field === 'scheduled_date'
+        ? value.status === 'scheduled'
+        : ['performed', 'pending_result', 'finished'].includes(value.status);
+      if ((required && !date) || (date && !z.string().date().safeParse(date).success)) {
+        ctx.addIssue({
+          code: 'custom', path: [field],
+          message: field === 'scheduled_date'
+            ? 'Indica una fecha de programación válida.'
+            : 'Indica una fecha de realización válida.',
+        });
+      }
+    }
   });
 
 export type CreateExamInput = z.infer<typeof createExamSchema>;
