@@ -189,6 +189,7 @@ function SvePrograms() {
   const [searchParams, setSearchParams] = useSearchParams();
   const guide = useGuideContext();
   const focused = searchParams.get('seguimiento');
+  const employeeFilter = searchParams.get('empleado');
   const review = !!guide.id || !!focused || searchParams.get('revisionEmo') === '1';
   const guides = useGuides(guide.year);
   const requestedProgram = searchParams.get('program');
@@ -440,13 +441,32 @@ function SvePrograms() {
     PROGRAMS.find((item) => item.key === program) ?? PROGRAMS[0];
   const candidates = candidatesByProgram[program];
   const currentRecords = recordsByProgram[program];
+  const recordEmployeeId = (record: SstManagementRecord) =>
+    metaText(record, 'employee_id') || record.responsible_employee_id || '';
+  const employeeRecords = employeeFilter
+    ? currentRecords.filter(
+        (record) => recordEmployeeId(record) === employeeFilter,
+      )
+    : currentRecords;
+  const employeeCandidates = employeeFilter
+    ? candidates.filter((candidate) => candidate.employee_id === employeeFilter)
+    : candidates;
+  const employeeLabel =
+    employeeRecords[0]?.metadata?.employee_name
+      ? metaText(employeeRecords[0], 'employee_name')
+      : employeeCandidates[0]?.employee_name ?? 'el colaborador seleccionado';
 
-  const enrolled = new Set(currentRecords.map(r => metaText(r, 'employee_id') || r.responsible_employee_id));
-  const pendingReview = candidates.filter(c => !enrolled.has(c.employee_id));
+  const enrolled = new Set(currentRecords.map(recordEmployeeId));
+  const pendingReview = employeeCandidates.filter(
+    (c) => !enrolled.has(c.employee_id),
+  );
   const visibleRecords = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return currentRecords
+    return employeeRecords
       .filter((record) => {
+        if (employeeFilter && recordEmployeeId(record) !== employeeFilter) {
+          return false;
+        }
         if (focused && record.id !== focused) return false;
         if (statusFilter !== 'all' && record.status !== statusFilter) {
           return false;
@@ -471,25 +491,25 @@ function SvePrograms() {
           metaText(b, 'employee_name'),
         );
       });
-  }, [currentRecords, search, statusFilter, focused]);
+  }, [employeeFilter, employeeRecords, search, statusFilter, focused]);
 
   const stats = useMemo(() => {
-    const included = currentRecords.filter(
+    const included = employeeRecords.filter(
       (record) => record.status !== 'cancelled',
     ).length;
-    const due = currentRecords.filter(
+    const due = employeeRecords.filter(
       (record) =>
         (record.status === 'planned' || record.status === 'in_progress') &&
         record.due_date &&
         record.due_date < today(),
     ).length;
     return {
-      candidates: candidates.length,
+      candidates: employeeCandidates.length,
       included,
       due,
-      evidence: currentRecords.filter((record) => record.evidence_path).length,
+      evidence: employeeRecords.filter((record) => record.evidence_path).length,
     };
-  }, [candidates.length, currentRecords]);
+  }, [employeeCandidates.length, employeeRecords]);
 
   async function generateProgram(
     target: SveProgram,
@@ -801,6 +821,27 @@ function SvePrograms() {
         }))}
       />
 
+      {employeeFilter && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <Alert tone="info">
+            Mostrando el seguimiento individual de{' '}
+            <strong>{employeeLabel}</strong> en {programConfig.label}.{' '}
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() => {
+                const next = new URLSearchParams(searchParams);
+                next.delete('empleado');
+                next.delete('seguimiento');
+                setSearchParams(next, { replace: true });
+              }}
+            >
+              Ver todo el programa
+            </button>
+          </Alert>
+        </div>
+      )}
+
       <div className="sve-programs" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,210px),1fr))', gap: 10 }}>
         {PROGRAMS.map((item) => {
           const itemRecords = recordsByProgram[item.key];
@@ -939,7 +980,7 @@ function SvePrograms() {
           <option value="cancelled">Retirado</option>
         </select>
         <span className="self-assessment-filter-count">
-          {visibleRecords.length} de {currentRecords.length}
+          {visibleRecords.length} de {employeeRecords.length}
         </span>
       </div>
 
@@ -962,7 +1003,7 @@ function SvePrograms() {
           ))}
         </details>
       )}
-      {currentRecords.length === 0 && candidates.length === 0 && (
+      {currentRecords.length === 0 && employeeCandidates.length === 0 && (
         <div style={{ padding: '0 16px 14px' }}>
           <Alert tone="info" title="Aún no hay candidatos para este programa">
             Configura el profesiograma del cargo con los exámenes o riesgos
@@ -1007,6 +1048,17 @@ function SvePrograms() {
                     </div>
                     <div className="table-secondary">
                       {metaText(record, 'document_number') || 'Sin documento'}
+                      {recordEmployeeId(record) &&
+                        context?.permissions.includes('employee.read') && (
+                          <>
+                            {' · '}
+                            <Link
+                              to={`/app/colaboradores/${recordEmployeeId(record)}`}
+                            >
+                              Ver ficha
+                            </Link>
+                          </>
+                        )}
                       {metaText(record, 'adjustment_status') && (
                         <p>Ajuste · {metaText(record, 'adjustment_status') === 'verified' ? 'Verificado' : 'Pendiente'} · {metaText(record, 'adjustment_owner')}</p>
                       )}

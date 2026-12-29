@@ -1,0 +1,112 @@
+.worker-health {
+  margin-block: 12px;
+}
+
+.worker-health__summary {
+  cursor: pointer;
+  padding: 16px;
+  color: var(--text, #f2f6ff);
+  font-weight: 700;
+}
+
+.worker-health__body {
+  display: grid;
+  gap: 14px;
+  padding: 0 16px 16px;
+}
+
+.worker-health__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.worker-health__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.worker-health__stats .stat-card {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.worker-health__value {
+  font-size: 18px;
+}
+
+.worker-health__gaps {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.worker-health__table td,
+.worker-health__table th {
+  vertical-align: top;
+}
+
+.worker-health__paraclinicals {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  color: var(--muted, #bfceeb);
+}
+
+.worker-health__paraclinicals .badge {
+  margin-left: 6px;
+}
+
+.worker-health__list,
+.worker-health__sve-list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.worker-health__sve-list > li {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--line, #344b77);
+  border-radius: 10px;
+  background: var(--surface-2, #112448);
+}
+
+.worker-health__sve-list p {
+  margin: 0;
+}
+
+.worker-health__sve-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.worker-health__sve-link {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.worker-health__body h3 {
+  margin: 0 0 6px;
+}
+
+@media (max-width: 640px) {
+  .worker-health__stats {
+    grid-template-columns: 1fr;
+  }
+
+  .worker-health__sve-link {
+    margin-left: 0;
+  }
+}

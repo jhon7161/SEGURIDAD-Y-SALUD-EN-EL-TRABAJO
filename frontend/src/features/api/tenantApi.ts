@@ -1945,6 +1945,124 @@ export interface EmoRecommendation {
   created_at: string;
 }
 
+export interface WorkerOccupationalExam {
+  id: string;
+  exam_type: string;
+  status: string;
+  scheduled_date: string | null;
+  performed_date: string | null;
+  provider_name: string | null;
+  concept: string | null;
+  result_summary: string | null;
+  document_path: string | null;
+  recommendations_document_path: string | null;
+  next_exam_date: string | null;
+  notes: string | null;
+  created_at: string;
+  paraclinicals: Array<{
+    name: string;
+    result: string | null;
+    abnormal: boolean;
+    performed_at: string | null;
+    document_path: string | null;
+  }>;
+}
+
+export interface WorkerOccupationalRecommendation {
+  id: string;
+  exam_id: string | null;
+  kind: 'restriction' | 'recommendation';
+  description: string;
+  is_permanent: boolean;
+  start_date: string | null;
+  end_date: string | null;
+  max_risk_level: string | null;
+  status: string;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface WorkerSveRecord {
+  id: string;
+  program: string;
+  record_kind: string | null;
+  sve_year: number | null;
+  status: string;
+  progress: number;
+  title: string;
+  description: string | null;
+  start_date: string | null;
+  due_date: string | null;
+  evidence_path: string | null;
+  evidence_name: string | null;
+  inclusion_criteria: string | null;
+  last_evaluation_date: string | null;
+  next_evaluation_date: string | null;
+  findings: string | null;
+  restrictions: string | null;
+  recommendations: string | null;
+  application_date: string | null;
+  next_application_date: string | null;
+  risk_level: string | null;
+  coverage: string | null;
+  provider: string | null;
+  sst_responsible: string | null;
+  intervention_plan: string | null;
+  created_at: string;
+}
+
+export interface WorkerConfirmedExposure {
+  assessment_id: string;
+  hazard: string;
+  factor: string;
+  task: string;
+  exposure_route: string | null;
+  risk_score: number | null;
+  decision: string;
+  frequency: string | null;
+  minutes: number | null;
+  rationale: string;
+  revision: number;
+  recorded_at: string;
+}
+
+export interface WorkerOccupationalHealth {
+  year: number;
+  today: string;
+  employee: {
+    id: string;
+    name: string;
+    document_number: string | null;
+    employment_status: string | null;
+    site_id: string | null;
+    site_name: string | null;
+    area_id: string | null;
+    area_name: string | null;
+    position_id: string | null;
+    position_name: string | null;
+  };
+  exams: WorkerOccupationalExam[];
+  recommendations: WorkerOccupationalRecommendation[];
+  sve: { records: WorkerSveRecord[] };
+  exposure: { confirmed: WorkerConfirmedExposure[]; count: number };
+  summary: {
+    latest_exam_date: string | null;
+    latest_exam_concept: string | null;
+    latest_exam_status: string | null;
+    next_exam_date: string | null;
+    total_exams: number;
+    performed_exams: number;
+    pending_exams: number;
+    active_restrictions: number;
+    active_recommendations: number;
+    sve_active: number;
+    sve_programs: string[];
+    sve_due: number;
+    confirmed_exposures: number;
+    gaps: string[];
+  };
+}
+
 export interface MedicalAccessLogEntry {
   id: string;
   occurred_at: string;
@@ -7206,6 +7324,16 @@ export const tenantApi = createApi({
       }),
       providesTags: ['EmoRecommendations'],
     }),
+    getWorkerOccupationalHealth: builder.query<
+      WorkerOccupationalHealth,
+      { employeeId: string; year?: number }
+    >({
+      query: ({ employeeId, year }) => ({
+        url: `/v1/tenant/sst/workers/${employeeId}/occupational-health`,
+        params: year ? { year } : undefined,
+      }),
+      providesTags: ['EmoExams', 'EmoRecommendations', 'SstManagement', 'RiskMatrix'],
+    }),
     getMedicalAccessLog: builder.query<
       { items: MedicalAccessLogEntry[] },
       { limit?: number } | void
@@ -11384,6 +11512,7 @@ export const {
   useCreateTenantUserMutation,
   useGetEmoPeopleQuery,
   useGetEmoExamsQuery,
+  useGetWorkerOccupationalHealthQuery,
   useCreateEmoExamMutation,
   useNotifyUpcomingEmoExamsMutation,
   useUpdateEmoExamMutation,

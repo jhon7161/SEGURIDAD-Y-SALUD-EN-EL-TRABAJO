@@ -11,6 +11,11 @@ import {
   updateRecommendation,
 } from '../../modules/tenant/emo/service.js';
 import {
+  getWorkerOccupationalHealth,
+  workerHealthParamsSchema,
+  workerHealthQuerySchema,
+} from '../../modules/tenant/emo/worker-health.js';
+import {
   createExamSchema,
   emoListQuerySchema,
   emoParamsSchema,
@@ -26,6 +31,27 @@ import {
 import { tenantContext, tenantDbGuard } from './guards.js';
 
 const emoRoutes: FastifyPluginAsync = async (app) => {
+  app.get(
+    '/sst/workers/:employeeId/occupational-health',
+    tenantDbGuard('sst.medical.read'),
+    async (request, reply) => {
+      const params = workerHealthParamsSchema.parse(request.params);
+      const query = workerHealthQuerySchema.parse(request.query);
+      const ctx = tenantContext(request);
+      const result = await getWorkerOccupationalHealth(
+        app.db,
+        {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          requestId: ctx.requestId,
+        },
+        params.employeeId,
+        query.year,
+      );
+      return reply.header('Cache-Control', 'no-store').send(result);
+    },
+  );
+
   app.get('/sst/occupational-exams', tenantDbGuard('sst.read'), async (request, reply) => {
     const ctx = tenantContext(request);
     const query = emoListQuerySchema.parse(request.query);

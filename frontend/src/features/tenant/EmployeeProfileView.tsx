@@ -1,4 +1,5 @@
 import {EmployeeExposure} from './hygiene/EmployeeExposure';
+import { WorkerOccupationalHealth } from './sst/WorkerOccupationalHealth';
 import { confirmAction } from '../../lib/confirm';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -471,6 +472,12 @@ export function EmployeeProfileView({
             </summary>
             {exposureOpen && <EmployeeExposure employeeId={employee.id} />}
           </details>
+        )}
+      {employeeId && employee.id === employeeId &&
+        permissions.includes('sst.read') &&
+        permissions.includes('employee.read') &&
+        permissions.includes('sst.medical.read') && (
+          <WorkerOccupationalHealth employeeId={employee.id} />
         )}
       {!employeeId && <ComplianceMyPendingCard />}
 
