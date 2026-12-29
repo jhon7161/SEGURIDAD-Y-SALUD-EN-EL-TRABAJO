@@ -1,3 +1,4 @@
+import { lockEppWorker } from './worker-lock.js';
 import type { Pool, PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
 import { env } from '../../../config/env.js';
@@ -61,7 +62,8 @@ async function assertSite(
 ): Promise<void> {
   const result = await client.query<{ id: string }>(
     `SELECT id FROM core.sites
-      WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+      WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+        AND (app.has_tenant_wide_access() OR app.is_site_accessible(id))`,
     [siteId, tenantId],
   );
   if (result.rowCount === 0) {
@@ -73,6 +75,7 @@ async function assertEmployee(
   client: PoolClient,
   tenantId: string,
   employeeId: string,
+  forWrite = false,
 ) {
   const result = await client.query<{
     id: string;
@@ -93,7 +96,9 @@ async function assertEmployee(
        FROM hr.employees e
        LEFT JOIN core.areas a ON a.id = e.area_id
        LEFT JOIN core.positions p ON p.id = e.position_id
-      WHERE e.id = $1 AND e.tenant_id = $2 AND e.deleted_at IS NULL`,
+      WHERE e.id = $1 AND e.tenant_id = $2 AND e.deleted_at IS NULL
+        AND (app.has_tenant_wide_access() OR app.is_site_accessible(e.site_id))
+      ${forWrite ? 'FOR SHARE OF e' : ''}`,
     [employeeId, tenantId],
   );
   const row = result.rows[0];
@@ -1846,12 +1851,20 @@ export async function createEppDelivery(
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
 
-      const existing = await client.query<{ id: string; status: string }>(
-        `SELECT id, status::text AS status FROM sst.epp_deliveries
+      await lockEppWorker(client, actor.tenantId, input.employee_id);
+      await assertSite(client, actor.tenantId, input.site_id);
+      const existing = await client.query<{ id: string; status: string; matches: boolean }>(
+        `SELECT id, status::text AS status,
+                (employee_id = $3 AND site_id = $4 AND
+                 (app.has_tenant_wide_access() OR app.is_site_accessible(site_id))) AS matches
+           FROM sst.epp_deliveries
           WHERE tenant_id = $1 AND idempotency_key = $2`,
-        [actor.tenantId, input.idempotency_key],
+        [actor.tenantId, input.idempotency_key, input.employee_id, input.site_id],
       );
       if (existing.rows[0]) {
+        if (!existing.rows[0].matches) {
+          throw new AppError('conflict', 'La solicitud ya corresponde a otra entrega de EPP.', 409);
+        }
         if (existing.rows[0].status === 'pendiente_aceptacion') {
           return {
             delivery_id: existing.rows[0].id,
@@ -1867,8 +1880,7 @@ export async function createEppDelivery(
         return getEppReceiptForDelivery(client, actor.tenantId, existing.rows[0].id);
       }
 
-      const employee = await assertEmployee(client, actor.tenantId, input.employee_id);
-      await assertSite(client, actor.tenantId, input.site_id);
+      const employee = await assertEmployee(client, actor.tenantId, input.employee_id, true);
       const remoteAcceptance = input.acceptance_mode === 'remote';
       if (remoteAcceptance && !employee.user_id) {
         throw new AppError(

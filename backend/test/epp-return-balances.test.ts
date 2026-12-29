@@ -1,3 +1,4 @@
+import { createEppDelivery } from '../src/modules/tenant/epp/service.js';
 import type { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
 import { issueSstClearance, registerEppReturn } from '../src/modules/tenant/epp/returns-service.js';
@@ -53,5 +54,44 @@ describe('devoluciones y paz y salvo SST', () => {
     const steps = calls.filter(c => /pg_advisory_xact_lock|WITH delivered/.test(c.sql));
     expect(steps.map(c => c.sql.includes('WITH delivered') ? 'saldo' : c.args[0]))
       .toEqual(['epp_return:demo:worker', 'saldo', 'epp_return:demo:worker', 'saldo']);
+  });
+});
+
+describe('entregas durante un retiro', () => {
+  const input = {
+    employee_id: 'worker', site_id: 'site', idempotency_key: 'delivery-demo',
+    acceptance_mode: 'remote' as const, emo_acknowledged: false, delivery_reason: 'dotacion' as const,
+    items: [{ epp_id: 'helmet', quantity: 1 }], checklist: [{ item_code: 'uso', completed: true }],
+  };
+
+  it('consulta la situación laboral bajo el mismo bloqueo que devoluciones y paz y salvo', async () => {
+    const { pool, calls } = fixture();
+    await expect(createEppDelivery(pool, actor, input)).rejects.toMatchObject({
+      code: 'conflict', message: 'El colaborador no está activo',
+    });
+    const lock = calls.findIndex(c => c.sql.includes('pg_advisory_xact_lock'));
+    expect(calls[lock]?.args).toEqual(['epp_return:demo:worker']);
+    expect(calls.findIndex(c => c.sql.includes('idempotency_key'))).toBeGreaterThan(lock);
+    expect(calls.findIndex(c => c.sql.includes('FOR SHARE OF e'))).toBeGreaterThan(lock);
+    expect(calls.some(c => c.sql.includes('INSERT INTO'))).toBe(false);
+    expect(calls.at(-1)?.sql).toBe('ROLLBACK');
+  });
+
+  it.each([true, false])('comprueba trabajador y sede antes de reutilizar un comprobante (%s)', async matches => {
+    const client = {
+      release() {},
+      async query(sql: string, args: unknown[]) {
+        if (sql.includes('idempotency_key')) {
+          expect(args).toEqual(['demo', 'delivery-demo', 'worker', 'site']);
+          return { rows: [{ id: 'delivery', status: 'pendiente_aceptacion', matches }] };
+        }
+        if (sql.includes('INSERT INTO')) throw new Error('No debe duplicar la entrega');
+        return { rows: [], rowCount: 1 };
+      },
+    };
+    const pool = { connect: async () => client } as unknown as Pool;
+    const result = createEppDelivery(pool, actor, input);
+    if (matches) await expect(result).resolves.toMatchObject({ delivery_id: 'delivery' });
+    else await expect(result).rejects.toMatchObject({ code: 'conflict' });
   });
 });

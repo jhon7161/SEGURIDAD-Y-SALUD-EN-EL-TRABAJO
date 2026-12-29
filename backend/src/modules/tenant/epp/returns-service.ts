@@ -1,3 +1,4 @@
+import { lockEppWorker } from './worker-lock.js';
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
@@ -62,16 +63,11 @@ async function ctx(client: PoolClient, actor: EppActor) {
   await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
 }
 
-async function lockReturns(client: PoolClient, tenantId: string, employeeId: string) {
-  await client.query('SELECT pg_advisory_xact_lock(hashtext($1), 0)', [
-    `epp_return:${tenantId}:${employeeId}`,
-  ]);
-}
-
 async function fetchWorker(
   client: PoolClient,
   tenantId: string,
   employeeId: string,
+  forWrite = false,
 ): Promise<EppReturnWorker> {
   const result = await client.query<EppReturnWorker>(
     `SELECT e.id,
@@ -88,7 +84,8 @@ async function fetchWorker(
        LEFT JOIN core.areas a ON a.id = e.area_id
        LEFT JOIN core.positions p ON p.id = e.position_id
       WHERE e.id = $1 AND e.tenant_id = $2 AND e.deleted_at IS NULL
-        AND (app.has_tenant_wide_access() OR app.is_site_accessible(e.site_id))`,
+        AND (app.has_tenant_wide_access() OR app.is_site_accessible(e.site_id))
+      ${forWrite ? 'FOR SHARE OF e' : ''}`,
     [employeeId, tenantId],
   );
   const worker = result.rows[0];
@@ -222,8 +219,8 @@ export async function registerEppReturn(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
-      await lockReturns(client, actor.tenantId, input.employee_id);
-      await fetchWorker(client, actor.tenantId, input.employee_id);
+      await lockEppWorker(client, actor.tenantId, input.employee_id);
+      await fetchWorker(client, actor.tenantId, input.employee_id, true);
 
       const quantities = new Map<string, { quantity: number; condition: string; notes: string | null }>();
       for (const item of input.items) {
@@ -352,8 +349,8 @@ export async function issueSstClearance(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
-      await lockReturns(client, actor.tenantId, employeeId);
-      const worker = await fetchWorker(client, actor.tenantId, employeeId);
+      await lockEppWorker(client, actor.tenantId, employeeId);
+      const worker = await fetchWorker(client, actor.tenantId, employeeId, true);
       if (worker.employment_status !== 'terminated') {
         throw new AppError(
           'conflict',
