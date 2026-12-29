@@ -129,6 +129,29 @@ describe('Conexiones anuales', () => {
       hasValidEvidence: false,
     });
   });
+  it('distingue estándares sin gestión, con gestión parcial y con soporte válido', async () => {
+    const rows = [
+      { code: '1.1.1', total: 0, completed: 0, evidenced: 0 },
+      { code: '1.1.2', total: 2, completed: 1, evidenced: 0 },
+      { code: '1.1.3', total: 3, completed: 2, evidenced: 1 },
+    ];
+    const client = {
+      async query(sql: string, args: unknown[]) {
+        if (!sql.includes("sc.auto_rule LIKE 'management_record:%'")) return { rows: [] };
+        expect(args).toEqual(['empresa', 2027]);
+        return { rows };
+      },
+    } as unknown as PoolClient;
+    const result = await loadAutoEvidence(client, 'empresa', 2027);
+    const states = ['non_compliant', 'partial', 'compliant'];
+    rows.forEach(({ code, ...metrics }, index) => {
+      expect(result.get('management_record:' + code)).toMatchObject({
+        status: states[index],
+        metrics,
+      });
+    });
+  });
+
   it('envía la empresa y el año a todas las consultas, sin acreditar controles en ejecución', async () => {
     let calls = 0;
     const client = {

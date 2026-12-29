@@ -395,34 +395,45 @@ export async function loadAutoEvidence(
 
   const results = new Map<string, AutoResult>();
 
+  // Filtrar una vez por empresa y vigencia. DISTINCT se aplica por registro:
+  // un código repetido dentro del mismo soporte solo cuenta una vez.
   const management = await client.query<{
     code: string;
     total: number;
     completed: number;
     evidenced: number;
   }>(
-    `SELECT sc.code,
-            count(r.id)::int AS total,
-            count(r.id) FILTER (
-              WHERE r.status IN ('completed', 'verified')
-            )::int AS completed,
-            count(r.id) FILTER (
-              WHERE r.status IN ('completed', 'verified')
-                AND NULLIF(btrim(r.evidence_path), '') IS NOT NULL
-            )::int AS evidenced
+    `WITH eligible AS MATERIALIZED (
+       SELECT r.standard_codes,
+              r.status IN ('completed', 'verified') AS done,
+              NULLIF(btrim(r.evidence_path), '') IS NOT NULL AS has_file
+         FROM sst.management_records r
+        WHERE r.tenant_id = $1
+          AND r.deleted_at IS NULL
+          AND r.status <> 'cancelled'
+          AND COALESCE(
+                CASE WHEN (r.metadata->>'year') ~ '^[0-9]{4}$' THEN (r.metadata->>'year')::int END,
+                EXTRACT(YEAR FROM COALESCE(r.due_date, r.start_date, (r.created_at AT TIME ZONE 'America/Bogota')::date))::int
+              ) = $2
+     ), totals AS (
+       SELECT codes.code,
+              count(*)::int AS total,
+              count(*) FILTER (WHERE e.done)::int AS completed,
+              count(*) FILTER (WHERE e.done AND e.has_file)::int AS evidenced
+         FROM eligible e
+         CROSS JOIN LATERAL (
+           SELECT DISTINCT unnest(e.standard_codes) AS code
+         ) codes
+        GROUP BY codes.code
+     )
+     SELECT sc.code,
+            coalesce(t.total, 0) AS total,
+            coalesce(t.completed, 0) AS completed,
+            coalesce(t.evidenced, 0) AS evidenced
        FROM sst.standards_catalog sc
-       LEFT JOIN sst.management_records r
-         ON r.tenant_id = $1
-        AND r.deleted_at IS NULL
-        AND r.status <> 'cancelled'
-        AND COALESCE(
-              CASE WHEN (r.metadata->>'year') ~ '^[0-9]{4}$' THEN (r.metadata->>'year')::int END,
-              EXTRACT(YEAR FROM COALESCE(r.due_date, r.start_date, (r.created_at AT TIME ZONE 'America/Bogota')::date))::int
-            ) = $2
-        AND sc.code = ANY(r.standard_codes)
+       LEFT JOIN totals t ON t.code = sc.code
       WHERE sc.deleted_at IS NULL
         AND sc.auto_rule LIKE 'management_record:%'
-      GROUP BY sc.code
       ORDER BY sc.code`,
     [tenantId, year],
   );
