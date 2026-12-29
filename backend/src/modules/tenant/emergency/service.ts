@@ -166,8 +166,9 @@ export async function getEmergencyOverview(
         `SELECT d.id, d.site_id, s.name AS site_name, d.plan_id,
                 p.title AS plan_title, d.brigade_id, b.name AS brigade_name,
                 d.drill_type, d.title, d.scheduled_date::text, d.executed_at,
-                d.status, d.scenario, d.participants_count, d.findings,
-                d.actions, d.notes,
+                d.status, d.scenario, d.participants_count,
+                d.objective, d.response_time_seconds, d.evacuation_time_seconds,
+                d.expected_participants, d.findings, d.actions, d.notes,
                 (SELECT count(*)::int FROM sst.emergency_evidence e
                   WHERE e.drill_id = d.id AND e.deleted_at IS NULL) AS evidence_count
            FROM sst.emergency_drills d
@@ -605,8 +606,11 @@ export async function createEmergencyDrill(
         `INSERT INTO sst.emergency_drills
            (tenant_id, site_id, plan_id, brigade_id, drill_type, title,
             scheduled_date, executed_at, status, scenario, participants_count,
-            findings, actions, notes, created_by, updated_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15)
+            findings, actions, notes, created_by, updated_by,
+            objective, response_time_seconds, evacuation_time_seconds,
+            expected_participants)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15,
+                 $16,$17,$18,$19)
          RETURNING id`,
         [
           actor.tenantId,
@@ -624,6 +628,10 @@ export async function createEmergencyDrill(
           input.actions ?? null,
           input.notes ?? null,
           actor.userId,
+          input.objective ?? null,
+          input.response_time_seconds ?? null,
+          input.evacuation_time_seconds ?? null,
+          input.expected_participants ?? null,
         ],
       );
       return { id: result.rows[0]!.id };
@@ -674,6 +682,16 @@ export async function updateEmergencyDrill(
       if (input.scenario !== undefined) push('scenario', input.scenario);
       if (input.participants_count !== undefined) {
         push('participants_count', input.participants_count);
+      }
+      if (input.objective !== undefined) push('objective', input.objective);
+      if (input.response_time_seconds !== undefined) {
+        push('response_time_seconds', input.response_time_seconds);
+      }
+      if (input.evacuation_time_seconds !== undefined) {
+        push('evacuation_time_seconds', input.evacuation_time_seconds);
+      }
+      if (input.expected_participants !== undefined) {
+        push('expected_participants', input.expected_participants);
       }
       if (input.findings !== undefined) push('findings', input.findings);
       if (input.actions !== undefined) push('actions', input.actions);

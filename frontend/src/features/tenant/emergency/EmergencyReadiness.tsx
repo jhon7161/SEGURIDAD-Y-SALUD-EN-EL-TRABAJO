@@ -50,6 +50,10 @@ export type Site = {
     participants: number | null;
     findings: string | null;
     actions: string | null;
+    objective?: string | null;
+    response?: number | null;
+    evacuation?: number | null;
+    expected?: number | null;
     actionId: string | null;
     status: string | null;
     due: string | null;
@@ -589,6 +593,39 @@ export function EmergencyReadiness() {
                             {d.title} · {d.date}
                           </h4>
                           <p>Participantes · {d.participants ?? 'Sin dato'}</p>
+                          <p>Objetivo · {d.objective || 'Sin registro'}</p>
+                          <p>
+                            Tiempos · respuesta{' '}
+                            {d.response != null
+                              ? d.response + ' s'
+                              : 'Sin dato'}{' '}
+                            · evacuación{' '}
+                            {d.evacuation != null
+                              ? d.evacuation + ' s'
+                              : 'Sin dato'}
+                          </p>
+                          <p>
+                            Participación ·{' '}
+                            {d.participants != null
+                              ? d.participants
+                              : 'Sin dato'}{' '}
+                            de{' '}
+                            {d.expected != null
+                              ? d.expected
+                              : 'Sin esperados'}
+                            {d.expected != null &&
+                            d.expected > 0 &&
+                            d.participants != null
+                              ? ' (' +
+                                (
+                                  (100 * d.participants) /
+                                  d.expected
+                                ).toLocaleString('es-CO', {
+                                  maximumFractionDigits: 1,
+                                }) +
+                                ' %)'
+                              : ''}
+                          </p>
                           <p>Hallazgos · {d.findings || 'Sin registro'}</p>
                           <p>Propuesta · {d.actions || 'Sin registro'}</p>
                           {d.actionId ? (

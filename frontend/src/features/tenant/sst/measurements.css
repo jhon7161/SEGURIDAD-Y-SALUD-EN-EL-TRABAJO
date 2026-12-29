@@ -180,3 +180,64 @@ body .app-shell .measure-cards h3 {
   background: #eef9f7;
   color: #123948;
 }
+
+/* Indicadores de emergencias: tarjetas y matriz mensual */
+.emergency-indicators {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.emergency-indicators .measure-tools h3 {
+  margin: 2px 0 0;
+}
+.emergency-indicator-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 10px;
+}
+.emergency-indicator-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line, #344b77);
+  border-radius: 12px;
+  background: var(--surface-2, #112448);
+  color: var(--text, #f5f7ff);
+  overflow-wrap: anywhere;
+}
+.emergency-indicator-card > small {
+  color: var(--muted, #bfceeb);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.emergency-indicator-card > strong {
+  color: #f5f8ff;
+  font-size: 1.15rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.emergency-indicator-card p {
+  margin: 0;
+  color: var(--muted, #bfceeb);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.emergency-indicator-card a {
+  color: var(--brand-strong, #ccadff);
+  font-size: 12px;
+  font-weight: 650;
+}
+.emergency-indicators__note {
+  margin: 0;
+  color: var(--muted, #bfceeb);
+  font-size: 12px;
+}
+.emergency-indicator-matrix {
+  margin-top: 4px;
+}
+.emergency-indicator-matrix td {
+  vertical-align: top;
+}

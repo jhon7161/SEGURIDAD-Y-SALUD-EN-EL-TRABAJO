@@ -2077,6 +2077,10 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
           scheduled_date: dateOffset(-5),
           status: 'executed',
           participants_count: 40,
+          objective: 'Evacuar en menos de cuatro minutos',
+          response_time_seconds: 45,
+          evacuation_time_seconds: 120,
+          expected_participants: 50,
         },
       },
     );
@@ -2151,6 +2155,12 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
     expect(overview.body.brigades).toHaveLength(1);
     expect(overview.body.members).toHaveLength(1);
     expect(overview.body.drills).toHaveLength(1);
+    expect(overview.body.drills[0].objective).toBe(
+      'Evacuar en menos de cuatro minutos',
+    );
+    expect(overview.body.drills[0].response_time_seconds).toBe(45);
+    expect(overview.body.drills[0].evacuation_time_seconds).toBe(120);
+    expect(overview.body.drills[0].expected_participants).toBe(50);
     expect(overview.body.evidence).toHaveLength(1);
     expect(overview.body.brigades[0].name).toBe('Brigada integral actualizada');
     expect(overview.body.members[0].role).toBe('jefe_brigada');

@@ -60,6 +60,10 @@ export function EmergencyDrillDialog({
   const [status, setStatus] = useState<EmergencyDrillStatus>('planned');
   const [scenario, setScenario] = useState('');
   const [participants, setParticipants] = useState('');
+  const [expectedParticipants, setExpectedParticipants] = useState('');
+  const [responseTime, setResponseTime] = useState('');
+  const [evacuationTime, setEvacuationTime] = useState('');
+  const [objective, setObjective] = useState('');
   const [findings, setFindings] = useState('');
   const [actions, setActions] = useState('');
   const [notes, setNotes] = useState('');
@@ -89,6 +93,25 @@ export function EmergencyDrillDialog({
         ? String(drill.participants_count)
         : '',
     );
+    setExpectedParticipants(
+      drill?.expected_participants !== null &&
+        drill?.expected_participants !== undefined
+        ? String(drill.expected_participants)
+        : '',
+    );
+    setResponseTime(
+      drill?.response_time_seconds !== null &&
+        drill?.response_time_seconds !== undefined
+        ? String(drill.response_time_seconds)
+        : '',
+    );
+    setEvacuationTime(
+      drill?.evacuation_time_seconds !== null &&
+        drill?.evacuation_time_seconds !== undefined
+        ? String(drill.evacuation_time_seconds)
+        : '',
+    );
+    setObjective(drill?.objective ?? '');
     setFindings(drill?.findings ?? '');
     setActions(drill?.actions ?? '');
     setNotes(drill?.notes ?? '');
@@ -115,7 +138,13 @@ export function EmergencyDrillDialog({
       executed_at: executedAt || null,
       status,
       scenario: scenario.trim() || null,
-      participants_count: participants ? Number(participants) : null,
+      participants_count: participants === '' ? null : Number(participants),
+      objective: objective.trim() || null,
+      response_time_seconds: responseTime === '' ? null : Number(responseTime),
+      evacuation_time_seconds:
+        evacuationTime === '' ? null : Number(evacuationTime),
+      expected_participants:
+        expectedParticipants === '' ? null : Number(expectedParticipants),
       findings: findings.trim() || null,
       actions: actions.trim() || null,
       notes: notes.trim() || null,
@@ -284,7 +313,49 @@ export function EmergencyDrillDialog({
               onChange={(event) => setParticipants(event.target.value)}
             />
           </label>
+          <label className="field">
+            <span>Participantes esperados</span>
+            <input
+              className="input"
+              type="number"
+              min={0}
+              value={expectedParticipants}
+              onChange={(event) => setExpectedParticipants(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Tiempo de respuesta (segundos)</span>
+            <input
+              className="input"
+              type="number"
+              min={0}
+              max={86400}
+              value={responseTime}
+              onChange={(event) => setResponseTime(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Tiempo de evacuación (segundos)</span>
+            <input
+              className="input"
+              type="number"
+              min={0}
+              max={86400}
+              value={evacuationTime}
+              onChange={(event) => setEvacuationTime(event.target.value)}
+            />
+          </label>
         </div>
+        <label className="field">
+          <span>Objetivo del simulacro</span>
+          <textarea
+            className="input textarea"
+            value={objective}
+            onChange={(event) => setObjective(event.target.value)}
+            maxLength={4000}
+            placeholder="Ej.: Evacuar el área de urgencias en menos de 4 minutos."
+          />
+        </label>
         <label className="field">
           <span>Escenario</span>
           <textarea

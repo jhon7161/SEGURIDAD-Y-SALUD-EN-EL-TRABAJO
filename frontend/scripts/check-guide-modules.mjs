@@ -599,9 +599,63 @@ try {
         json: {
           sites: 4,
           covered: 3,
+          brigadeSites: 1,
+          threats: 4,
+          simulatedThreats: 1,
+          interventions: { planned: 2, executed: 1 },
+          training: { planned: 1, executed: 1 },
+          performance: {
+            drills: 2,
+            objectives: 1,
+            averageResponseSeconds: 90,
+            averageEvacuationSeconds: 150,
+            participationRate: 0.8,
+            expectedParticipants: 100,
+            participants: 80,
+          },
           months: [
-            { month: 1, eligible: 1, linked: 1, actions: 1, effective: 1 },
-            { month: 2, eligible: 3, linked: 1, actions: 1, effective: 0 },
+            {
+              month: 1,
+              eligible: 1,
+              linked: 1,
+              actions: 1,
+              effective: 1,
+              simulated: 1,
+              interventionsPlanned: 1,
+              interventionsExecuted: 1,
+              trainingPlanned: 1,
+              trainingExecuted: 1,
+              performance: {
+                drills: 1,
+                objectives: 1,
+                averageResponseSeconds: 90,
+                averageEvacuationSeconds: 150,
+                participationRate: 0.8,
+                expectedParticipants: 100,
+                participants: 80,
+              },
+            },
+            {
+              month: 2,
+              eligible: 3,
+              linked: 1,
+              actions: 1,
+              effective: 0,
+              simulated: 0,
+              interventionsPlanned: 1,
+              interventionsExecuted: 0,
+              trainingPlanned: 0,
+              trainingExecuted: 0,
+              performance: {
+                drills: 1,
+                objectives: 0,
+                averageResponseSeconds: null,
+                averageEvacuationSeconds: null,
+                participationRate: 0.8,
+                expectedParticipants: 100,
+                participants: 80,
+              },
+            },
           ],
         },
       });
@@ -2438,7 +2492,23 @@ try {
       await p.getByText(/75\s*% · 3 de 4/).waitFor();
       await p.getByText(/50\s*% · 2 de 4/).waitFor();
       await p.getByText(/^0\s*% · 0 de 1/).waitFor();
-      assert.equal(await p.locator('table td').count(), 12);
+      await p
+        .locator('[data-indicator="brigades"]')
+        .getByText(/25\s*% · 1 de 4/)
+        .waitFor();
+      await p
+        .locator('[data-indicator="simulated"]')
+        .getByText(/25\s*% · 1 de 4/)
+        .waitFor();
+      await p
+        .locator('[data-indicator="training"]')
+        .getByText(/100\s*% · 1 de 1/)
+        .waitFor();
+      await p
+        .locator('[data-indicator="performance"]')
+        .getByText(/Participación · 80 de 100 · 80 %/)
+        .waitFor();
+      assert.equal(await p.locator('table td').count(), 39);
       assert.equal(
         reads.filter((x) => x.includes('emergency-indicators/2027')).length,
         1,

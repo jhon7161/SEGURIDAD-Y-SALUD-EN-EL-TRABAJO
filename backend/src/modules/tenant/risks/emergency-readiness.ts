@@ -43,6 +43,8 @@ WITH latest AS (
  SELECT d.site_id,jsonb_agg(jsonb_build_object('id',d.id,'title',d.title,
  'date',(d.executed_at AT TIME ZONE 'America/Bogota')::date,
  'participants',d.participants_count,'findings',d.findings,'actions',d.actions,
+ 'objective',d.objective,'response',d.response_time_seconds,
+ 'evacuation',d.evacuation_time_seconds,'expected',d.expected_participants,
  'actionId',m.id,'status',m.status,'due',m.due_date,'responsible',m.metadata->>'responsible',
  'effectiveness',m.metadata->>'effectiveness') ORDER BY d.executed_at DESC,d.id) AS items
  FROM sst.emergency_drills d

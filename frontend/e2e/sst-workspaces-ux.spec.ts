@@ -656,6 +656,60 @@ test('Emergencias: permite registrar eventos reales ademas de simulacros', async
   await expect(dialog).toHaveCount(0);
 });
 
+test('Emergencias: mide desempeño del simulacro y muestra los indicadores por grupo', async ({
+  page,
+}) => {
+  await page.goto('/app/sst/emergencias', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Registrar simulacro' }).click();
+  const dialog = page.locator('.full-screen-view');
+  await expect(
+    dialog.getByRole('heading', { name: 'Registrar simulacro' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByLabel('Objetivo del simulacro')).toBeVisible();
+  await expect(
+    dialog.getByLabel('Tiempo de respuesta (segundos)'),
+  ).toBeVisible();
+  await expect(
+    dialog.getByLabel('Tiempo de evacuación (segundos)'),
+  ).toBeVisible();
+  await expect(dialog.getByLabel('Participantes esperados')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.goto('/app/sst?seccion=mediciones&year=2026', {
+    waitUntil: 'networkidle',
+  });
+  const panel = page.locator('.emergency-indicators');
+  await expect(panel).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Estructura', exact: true }).click();
+  await expect(
+    panel.getByText('Cobertura de brigadas', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText('Cobertura de amenazas', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Proceso', exact: true }).click();
+  await expect(
+    panel.getByText('Amenazas simuladas', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText('Intervenciones ejecutadas', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText('Capacitación ejecutada', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText('Simulacros con seguimiento', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Resultado', exact: true }).click();
+  await expect(
+    panel.getByText('Acciones verificadas como eficaces', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.locator('[data-indicator="performance"]'),
+  ).toContainText('Desempeño de simulacros');
+});
+
 test('Botiquines: formulario propio sin campos de equipo generico', async ({
   page,
 }) => {

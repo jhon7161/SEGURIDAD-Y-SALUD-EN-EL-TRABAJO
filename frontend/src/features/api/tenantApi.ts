@@ -3703,6 +3703,10 @@ export interface EmergencyDrill {
   status: EmergencyDrillStatus;
   scenario: string | null;
   participants_count: number | null;
+  objective: string | null;
+  response_time_seconds: number | null;
+  evacuation_time_seconds: number | null;
+  expected_participants: number | null;
   findings: string | null;
   actions: string | null;
   notes: string | null;
@@ -3833,6 +3837,10 @@ export interface CreateEmergencyDrillInput {
   status?: EmergencyDrillStatus;
   scenario?: string | null;
   participants_count?: number | null;
+  objective?: string | null;
+  response_time_seconds?: number | null;
+  evacuation_time_seconds?: number | null;
+  expected_participants?: number | null;
   findings?: string | null;
   actions?: string | null;
   notes?: string | null;
