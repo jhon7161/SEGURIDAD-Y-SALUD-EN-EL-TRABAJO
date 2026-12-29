@@ -136,6 +136,22 @@ describeDb('integración HTTP: nómina', () => {
       },
     );
     expect(adjustment.statusCode).toBe(201);
+    const pendingDetail = await h.call(
+      'GET',
+      `/v1/tenant/nm/payroll/periods/${periodId}`,
+      { token },
+    );
+    expect(pendingDetail.body.period).toMatchObject({
+      status: 'draft', calculated_at: null, reviewed_at: null, totals: {},
+    });
+    expect(pendingDetail.body.items).toEqual([]);
+    expect(pendingDetail.body.lines).toEqual([]);
+    const prematureApproval = await h.call(
+      'POST',
+      `/v1/tenant/nm/payroll/periods/${periodId}/approve`,
+      { token, body: {} },
+    );
+    expect(prematureApproval.statusCode).toBe(409);
 
     const recalculatedWithAdjustment = await h.call(
       'POST',

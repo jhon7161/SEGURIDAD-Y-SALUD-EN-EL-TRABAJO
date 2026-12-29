@@ -608,8 +608,8 @@ export async function getPayrollPeriod(
       );
       return {
         period: period.rows[0],
-        items: items.rows,
-        lines: lines.rows,
+        items: period.rows[0].status === 'draft' ? [] : items.rows,
+        lines: period.rows[0].status === 'draft' ? [] : lines.rows,
         adjustments: adjustments.rows,
         approvals: approvals.rows,
       };
@@ -628,11 +628,13 @@ export async function calculatePayrollPeriod(
     const context = await withTransaction(pool, async (client) => {
       await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
       const periodResult = await client.query<{
+        version: number;
+        started_at: string;
         year: number;
         month: number;
         status: string;
       }>(
-        `SELECT year, month, status
+        `SELECT year, month, status, version, now()::text AS started_at
            FROM nm.payroll_periods
           WHERE id = $1 AND tenant_id = $2`,
         [id, actor.tenantId],
@@ -692,6 +694,10 @@ export async function calculatePayrollPeriod(
       result: ReturnType<typeof calculatePayroll>;
     }> = [];
 
+    const employees = new Set(context.employees.map(employee => employee.id));
+    if (context.adjustments.some(item => !employees.has(item.employee_id))) {
+      throw new AppError('conflict', 'Hay ajustes de colaboradores fuera de la liquidación. Revisa sus contratos y ajustes.', 409);
+    }
     for (const employee of context.employees) {
       const settlement = await getEmployeeSettlement(
         pool,
@@ -715,8 +721,8 @@ export async function calculatePayrollPeriod(
 
     return await withTransaction(pool, async (client) => {
       await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
-      const current = await client.query<{ status: string }>(
-        `SELECT status FROM nm.payroll_periods
+      const current = await client.query<{ status: string; version: number }>(
+        `SELECT status, version FROM nm.payroll_periods
           WHERE id = $1 AND tenant_id = $2 FOR UPDATE`,
         [id, actor.tenantId],
       );
@@ -725,6 +731,14 @@ export async function calculatePayrollPeriod(
       }
       if (['approved', 'paid', 'closed'].includes(current.rows[0].status)) {
         throw new AppError('conflict', 'El periodo cambió de estado', 409);
+      }
+
+      if (
+        current.rows[0].version !== context.period.version ||
+        await payrollSourcesChanged(client, actor.tenantId, id, context.period.year,
+          context.period.month, context.period.started_at)
+      ) {
+        throw new AppError('conflict', 'Los datos cambiaron durante el cálculo. Vuelve a calcular la nómina.', 409);
       }
 
       await client.query(
@@ -832,10 +846,11 @@ export async function calculatePayrollPeriod(
 
       await client.query(
         `UPDATE nm.payroll_periods
-            SET status = 'calculated', calculated_at = now(), calculated_by = $3,
+            SET status = 'calculated', calculated_at = $5::timestamptz, calculated_by = $3,
+                reviewed_at = NULL, reviewed_by = NULL,
                 totals = $4::jsonb, version = version + 1, updated_at = now()
           WHERE id = $1 AND tenant_id = $2`,
-        [id, actor.tenantId, actor.userId, JSON.stringify(totals)],
+        [id, actor.tenantId, actor.userId, JSON.stringify(totals), context.period.started_at],
       );
       await client.query(
         `INSERT INTO nm.payroll_approvals
@@ -916,77 +931,59 @@ export async function reviewPayrollPeriod(
   }
 }
 
-async function markPeriodStaleIfNeeded(
-  pool: Pool,
-  actor: PayrollActor,
-  id: string,
-): Promise<void> {
-  const stale = await withTransaction(pool, async (client) => {
-    await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
-    const period = await client.query<{
-      status: string;
-      year: number;
-      month: number;
-      calculated_at: Date | null;
-    }>(
-      `SELECT status, year, month, calculated_at
-         FROM nm.payroll_periods
-        WHERE id = $1 AND tenant_id = $2`,
-      [id, actor.tenantId],
-    );
-    const row = period.rows[0];
-    if (!row) {
-      throw new AppError('not_found', 'Periodo de nómina no encontrado', 404);
-    }
-    if (!row.calculated_at || !['calculated', 'reviewed'].includes(row.status)) {
-      return false;
-    }
-    const { start, end } = monthBounds(row.year, row.month);
-    const freshness = await client.query<{ source_max: string | null }>(
-      `SELECT max(source.updated_at)::text AS source_max
-         FROM (
-           SELECT updated_at
-             FROM nm.shift_assignments
-            WHERE tenant_id = $1
-              AND deleted_at IS NULL
-              AND shift_date BETWEEN $2::date AND $3::date
-           UNION ALL
-           SELECT c.updated_at
-             FROM hr.contracts c
-            WHERE c.tenant_id = $1
-              AND c.deleted_at IS NULL
-              AND c.start_date <= $3::date
-              AND (c.end_date IS NULL OR c.end_date >= $2::date)
-           UNION ALL
-           SELECT er.updated_at
-             FROM hr.employee_requests er
-            WHERE er.tenant_id = $1
-              AND er.deleted_at IS NULL
-              AND er.start_date <= $3::date
-              AND coalesce(er.end_date, er.start_date) >= $2::date
-         ) source`,
-      [actor.tenantId, start, end],
-    );
-    const sourceMax = freshness.rows[0]?.source_max;
-    if (!sourceMax || new Date(sourceMax) <= row.calculated_at) {
-      return false;
-    }
-    await client.query(
-      `UPDATE nm.payroll_periods
-          SET status = 'draft', calculated_at = NULL, totals = '{}'::jsonb,
-              updated_at = now()
-        WHERE id = $1 AND tenant_id = $2`,
-      [id, actor.tenantId],
-    );
-    return true;
-  });
-  if (stale) {
-    throw new AppError(
-      'conflict',
-      'La nómina cambió desde el cálculo; recalcula antes de aprobar',
-      409,
-    );
-  }
+async function payrollSourcesChanged(
+  client: PoolClient,
+  tenantId: string,
+  periodId: string,
+  year: number,
+  month: number,
+  since: string,
+): Promise<boolean> {
+  const { start, end } = monthBounds(year, month);
+  // Comparar en PostgreSQL para conservar microsegundos e incluir bajas lógicas.
+  const result = await client.query<{ changed: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM nm.shift_assignments
+        WHERE tenant_id = $1 AND shift_date BETWEEN $2::date AND $3::date
+          AND greatest(updated_at, deleted_at) > $4::timestamptz
+       UNION ALL
+       SELECT 1 FROM hr.contracts c
+        WHERE c.tenant_id = $1 AND greatest(c.updated_at, c.deleted_at) > $4::timestamptz
+          AND ((c.start_date <= $3::date AND (c.end_date IS NULL OR c.end_date >= $2::date))
+               OR EXISTS (
+                 SELECT 1 FROM nm.payroll_items i
+                  WHERE i.tenant_id = $1 AND i.period_id = $5 AND i.contract_id = c.id
+               ))
+       UNION ALL
+       SELECT 1 FROM hr.employee_requests
+        WHERE tenant_id = $1 AND start_date <= $3::date
+          AND coalesce(end_date, start_date) >= $2::date
+          AND greatest(updated_at, deleted_at) > $4::timestamptz
+       UNION ALL
+       SELECT 1 FROM nm.payroll_adjustments
+        WHERE tenant_id = $1 AND period_id = $5
+          AND greatest(updated_at, deleted_at) > $4::timestamptz
+       UNION ALL
+       SELECT 1 FROM nm.payroll_settings
+        WHERE tenant_id = $1 AND year = $6 AND updated_at > $4::timestamptz
+       UNION ALL
+       SELECT 1 FROM nm.payroll_concepts
+        WHERE tenant_id = $1 AND greatest(updated_at, deleted_at) > $4::timestamptz
+     ) AS changed`,
+    [tenantId, start, end, since, periodId, year],
+  );
+  return result.rows[0]!.changed;
+}
+
+async function invalidateCalculation(client: PoolClient, tenantId: string, id: string) {
+  await client.query(
+    `UPDATE nm.payroll_periods
+        SET status = 'draft', calculated_at = NULL, calculated_by = NULL,
+            reviewed_at = NULL, reviewed_by = NULL, totals = '{}'::jsonb,
+            version = version + 1, updated_at = now()
+      WHERE id = $1 AND tenant_id = $2 AND status IN ('draft','calculated','reviewed')`,
+    [id, tenantId],
+  );
 }
 
 export async function approvePayrollPeriod(
@@ -995,18 +992,17 @@ export async function approvePayrollPeriod(
   id: string,
 ) {
   try {
-    await markPeriodStaleIfNeeded(pool, actor, id);
-    return await withTransaction(pool, async (client) => {
+    const approved = await withTransaction(pool, async (client) => {
       await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
       const period = await client.query<{
         id: string;
         status: string;
         year: number;
         month: number;
-        calculated_at: Date | null;
+        calculated_at: string | null;
         totals: Record<string, unknown>;
       }>(
-        `SELECT id, status, year, month, calculated_at, totals
+        `SELECT id, status, year, month, calculated_at::text AS calculated_at, totals
            FROM nm.payroll_periods
           WHERE id = $1 AND tenant_id = $2 FOR UPDATE`,
         [id, actor.tenantId],
@@ -1019,9 +1015,15 @@ export async function approvePayrollPeriod(
         throw new AppError('conflict', 'El periodo no está listo para aprobar', 409);
       }
 
+      if (!row.calculated_at || await payrollSourcesChanged(
+        client, actor.tenantId, id, row.year, row.month, row.calculated_at,
+      )) {
+        await invalidateCalculation(client, actor.tenantId, id);
+        return null;
+      }
       const items = await client.query(
-        `SELECT * FROM nm.payroll_items WHERE period_id = $1`,
-        [id],
+        `SELECT * FROM nm.payroll_items WHERE period_id = $1 AND tenant_id = $2`,
+        [id, actor.tenantId],
       );
       if (items.rows.length === 0) {
         throw new AppError('conflict', 'No hay colaboradores calculados', 409);
@@ -1029,8 +1031,8 @@ export async function approvePayrollPeriod(
       const lines = await client.query(
         `SELECT l.* FROM nm.payroll_lines l
           JOIN nm.payroll_items i ON i.id = l.item_id
-         WHERE i.period_id = $1`,
-        [id],
+         WHERE i.period_id = $1 AND i.tenant_id = $2 AND l.tenant_id = $2`,
+        [id, actor.tenantId],
       );
       const snapshot = JSON.stringify({
         period: row,
@@ -1052,6 +1054,11 @@ export async function approvePayrollPeriod(
       );
       return { status: 'approved' };
     });
+    // El borrador debe quedar confirmado antes de devolver el conflicto.
+    if (!approved) {
+      throw new AppError('conflict', 'La nómina cambió desde el cálculo. Recalcula antes de aprobar.', 409);
+    }
+    return approved;
   } catch (error) {
     throw mapPostgresError(error);
   }
@@ -1134,7 +1141,7 @@ export async function addPayrollAdjustment(
       await setTenantContext(client, actor.tenantId, actor.userId, actor.requestId);
       const period = await client.query<{ status: string }>(
         `SELECT status FROM nm.payroll_periods
-          WHERE id = $1 AND tenant_id = $2`,
+          WHERE id = $1 AND tenant_id = $2 FOR UPDATE`,
         [periodId, actor.tenantId],
       );
       const row = period.rows[0];
@@ -1184,13 +1191,7 @@ export async function addPayrollAdjustment(
           actor.userId,
         ],
       );
-      await client.query(
-        `UPDATE nm.payroll_periods
-            SET status = CASE WHEN status = 'reviewed' THEN 'calculated' ELSE status END,
-                updated_at = now()
-          WHERE id = $1 AND tenant_id = $2`,
-        [periodId, actor.tenantId],
-      );
+      await invalidateCalculation(client, actor.tenantId, periodId);
       return { id: inserted.rows[0]!.id };
     });
   } catch (error) {
@@ -1215,7 +1216,8 @@ export async function getPayrollItem(
                 i.net_pay::float8, i.employer_cost::float8
            FROM nm.payroll_items i
            JOIN hr.employees e ON e.id = i.employee_id
-          WHERE i.id = $1 AND i.tenant_id = $2`,
+          JOIN nm.payroll_periods p ON p.id = i.period_id AND p.tenant_id = i.tenant_id
+          WHERE i.id = $1 AND i.tenant_id = $2 AND p.status <> 'draft'`,
         [id, actor.tenantId],
       );
       const row = item.rows[0];
