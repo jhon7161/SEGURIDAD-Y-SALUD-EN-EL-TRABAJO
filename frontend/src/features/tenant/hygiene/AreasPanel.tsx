@@ -476,7 +476,7 @@ export function AreasPanel({
                       className="button button--ghost button--small"
                       onClick={() => setDetailArea(area)}
                     >
-                      Ficha integral
+                      Ver ficha
                     </button>
                     <button
                       type="button"

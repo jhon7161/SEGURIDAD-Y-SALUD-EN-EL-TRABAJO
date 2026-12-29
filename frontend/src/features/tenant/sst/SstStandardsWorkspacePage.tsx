@@ -100,7 +100,8 @@ export function SstStandardsWorkspacePage() {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
 
-  // La altura real de la botonera alimenta los offsets sticky del estándar.
+  // La altura real de la botonera y de las pestañas alimenta los offsets
+  // sticky del estándar para que la barra de guardado quede justo debajo.
   useEffect(() => {
     const root = rootRef.current;
     const nav = navRef.current;
@@ -115,6 +116,44 @@ export function SstStandardsWorkspacePage() {
     const observer = new ResizeObserver(apply);
     observer.observe(nav);
     return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let tabbar: HTMLElement | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+    const applyTabbar = () => {
+      if (!tabbar) {
+        root.style.removeProperty('--sst-tabbar-height');
+        return;
+      }
+      const height = Math.round(tabbar.getBoundingClientRect().height);
+      if (height > 0) {
+        root.style.setProperty('--sst-tabbar-height', `${height}px`);
+      }
+    };
+    const attachTabbar = () => {
+      const next = root.querySelector<HTMLElement>(
+        '.sst-embedded-standard .standard-tabbar',
+      );
+      if (next === tabbar) return;
+      resizeObserver?.disconnect();
+      tabbar = next;
+      if (tabbar) {
+        resizeObserver = new ResizeObserver(applyTabbar);
+        resizeObserver.observe(tabbar);
+      }
+      applyTabbar();
+    };
+    attachTabbar();
+    const mutationObserver = new MutationObserver(attachTabbar);
+    mutationObserver.observe(root, { childList: true, subtree: true });
+    return () => {
+      mutationObserver.disconnect();
+      resizeObserver?.disconnect();
+      root.style.removeProperty('--sst-tabbar-height');
+    };
   }, []);
 
   const dirtyRef = useRef(false);

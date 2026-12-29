@@ -373,7 +373,9 @@
 /* Barra de guardado fija: queda bajo la botonera y la barra de pestañas. */
 .sst-embedded-standard .standard-matrix-toolbar {
   position: sticky;
-  top: calc(var(--sst-nav-top) + var(--sst-nav-height) + 40px);
+  top: calc(
+    var(--sst-nav-top) + var(--sst-nav-height) + var(--sst-tabbar-height, 40px)
+  );
   z-index: 11;
   margin-inline: -18px;
   padding: 8px 18px;

@@ -3,7 +3,7 @@ import { CommitteeIndicators } from './CommitteeIndicators';
 import { EmergencyIndicators } from './EmergencyIndicators';
 import { Subnav } from '../../../components/Subnav';
 import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { formatDateOnly, formatDateTime } from '../../../lib/format';
 import { useGetSstYearHoursQuery } from '../../api/tenantApi';
@@ -406,8 +406,19 @@ export function TenantSstMeasurementsPage() {
     setOffset(0);
     setSearchParams(next, { replace: true });
   }
+  useEffect(() => {
+    if (!hash || hash.slice(1) !== group) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(group)?.scrollIntoView({ block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [group, hash]);
   return (
-    <section className="panel measure-board" aria-label="Indicadores SG-SST">
+    <section
+      id={group}
+      className="panel measure-board"
+      aria-label="Indicadores SG-SST"
+    >
       {compareOpen && (
         <SstIndicatorComparisonView
           open
