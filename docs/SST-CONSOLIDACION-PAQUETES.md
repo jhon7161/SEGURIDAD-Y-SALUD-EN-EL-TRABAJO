@@ -252,3 +252,14 @@ Los seis controles requieren una ficha completa o verificada de la misma empresa
 | 2.5.1 | Documento, tipo, ubicación o caja, fecha de archivo no futura, retención y responsable. La vista de soportes filtra por año y admisibilidad. |
 | 2.6.1 | Informes con fecha del periodo hasta hoy, audiencia, resultados, decisiones, responsable, referencia de evidencia y soporte anual admisible. |
 | 2.7.1 | Norma, requisito, responsable, resultado y evidencia por fila. Las últimas revisiones legales registradas para el año deben estar verificadas y sin alcance pendiente. Un resultado negativo documentado puede acreditar la evaluación de la matriz y sigue siendo un incumplimiento de la norma correspondiente. |
+
+### Comunicación, adquisición, terceros y cambios
+
+En ciclos abiertos, 2.8.1 a 2.11.1 requieren ficha completa, responsable y soporte por fila. Se admite una ruta adjunta en la fila o una referencia escrita acompañada de evidencia anual admisible. Una acción de mejora vencida y abierta del mismo estándar, empresa y año deja la verificación pendiente. La valoración declarada se conserva. Es un criterio interno de la aplicación.
+
+- **2.8.1.** Registrar propósito, frecuencia y opción de autorreporte. Al menos una fila con «Sí» debe coincidir por nombre con un canal activo con destino configurado.
+- **2.9.1.** Documentar fecha, bien o servicio, uso, necesidad, especificaciones SST, alternativas, evaluación y decisión. Una compra rechazada documenta una decisión y no equivale a una autorización.
+- **2.10.1.** Una aprobación requiere coincidencia única de razón social y número del contrato u orden con el expediente verificado. Se revisan NIT, fechas y rutas de soportes. Para contratistas se añaden ARL, plan de trabajo y seguridad social. Si el producto requiere registro, se contrasta el número, entidad, soporte y vencimiento informado. Los rechazos requieren cierre.
+- **2.11.1.** Registrar fecha, cambio, tipo, origen, impacto, controles y aprobador. Un cierre requiere aprobación. El rechazo corresponde a cancelación.
+
+Desde cada ficha se puede consultar GTC 45 y las conexiones del año, o abrir el formulario de mejora con el estándar de origen y 7.1.4. Solo se crea la acción al guardar. El acceso a GTC 45 es de consulta y no vincula automáticamente una fila a un peligro. Estos controles no comprueban el contenido de los archivos ni certifican el estado jurídico de un tercero.

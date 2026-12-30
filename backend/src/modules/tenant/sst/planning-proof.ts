@@ -10,6 +10,10 @@ export const planningCodes = [
   '2.5.1',
   '2.6.1',
   '2.7.1',
+  '2.8.1',
+  '2.9.1',
+  '2.10.1',
+  '2.11.1',
 ];
 
 // No exigir 2.3.1 como prerrequisito de sí mismo.
@@ -32,12 +36,24 @@ export const planningSql = `WITH legal AS (
   WHERE tenant_id=$1 AND year=$2 AND deleted_at IS NULL AND standard_code=ANY($3::text[])
 )
 SELECT evaluation.*,
+  ARRAY(SELECT label FROM sst.communication_channels
+    WHERE tenant_id=$1 AND deleted_at IS NULL AND is_active AND btrim(value)<>'') AS channels,
+  (SELECT payload->'procurement_documents' FROM sst.standard_records_annual
+    WHERE tenant_id=$1 AND year=$2 AND deleted_at IS NULL AND standard_code='2.10.1') AS providers,
+  ARRAY(SELECT DISTINCT code FROM sst.management_records r
+    CROSS JOIN LATERAL unnest(r.standard_codes) AS link(code)
+    WHERE r.tenant_id=$1 AND r.deleted_at IS NULL AND r.record_type='mejora'
+      AND code IN ('2.8.1','2.9.1','2.10.1','2.11.1')
+      AND r.status NOT IN ('completed','verified','cancelled')
+      AND r.due_date < (now() AT TIME ZONE 'America/Bogota')::date
+      AND coalesce(CASE WHEN r.metadata->>'year' ~ '^[0-9]{4}$' THEN (r.metadata->>'year')::int END,
+        extract(year FROM r.due_date)::int)=$2) AS overdue_codes,
   (SELECT jsonb_object_agg(standard_code,jsonb_build_object('status',status,'data',data)) FROM records) AS records,
   (SELECT count(*)::int FROM legal) AS legal_total,
   (SELECT count(*)::int FROM legal WHERE payload->'verified'='true'::jsonb
     AND payload->>'scope' IS DISTINCT FROM 'pending') AS legal_checked,
   ARRAY(SELECT DISTINCT e.standard_code FROM sst.standard_evidence e
-    WHERE e.tenant_id=$1 AND e.deleted_at IS NULL AND e.standard_code IN ('2.4.1','2.6.1')
+    WHERE e.tenant_id=$1 AND e.deleted_at IS NULL AND e.standard_code IN ('2.4.1','2.6.1','2.8.1','2.9.1','2.10.1','2.11.1')
       AND ${evidenceYearSql}=$2 AND (${evidenceBlockSql}) IS NULL) AS files
 FROM (${evaluationSql}) evaluation`;
 
@@ -48,6 +64,9 @@ export type Snapshot = Evaluation & {
   legal_total: number;
   legal_checked: number;
   files: string[];
+  channels: string[];
+  providers: unknown;
+  overdue_codes: string[];
 };
 
 const object = (v: unknown): Fields =>
@@ -223,6 +242,163 @@ export function planningResults(s: Snapshot, year: number, today: string) {
       s.legal_checked === s.legal_total,
     `${reviewed}/${norms.length} requisitos evaluados con responsable y evidencia. ${s.legal_total - s.legal_checked} revisiones legales pendientes. Se verifica la evaluación, no el cumplimiento de cada norma.`,
     { total: norms.length, reviewed, pending: s.legal_total - s.legal_checked },
+  );
+  const cutoff = today < year + '-12-31' ? today : year + '-12-31';
+  const inYear = (v: unknown) =>
+    date(v) && v.startsWith(year + '-') && v <= cutoff;
+  const normalized = (v: unknown) =>
+    typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').toLowerCase() : '';
+  const channels = new Set(s.channels.map(normalized));
+  const key = (name: unknown, number: unknown) =>
+    JSON.stringify([normalized(name), normalized(number)]);
+  const documents = new Map<string, Fields | null>();
+  for (const doc of list(s.providers)) {
+    const id = key(doc.provider_legal_name, doc.document_number);
+    documents.set(id, documents.has(id) ? null : doc);
+  }
+  function providerChecked(c: Fields) {
+    if (c.result === 'Rechazado') return c.status === 'Cerrado';
+    if (
+      !filled(c.contract) ||
+      !['Aprobado', 'Aprobado con condiciones'].includes(String(c.result))
+    )
+      return false;
+    const d = documents.get(key(c.provider, c.contract));
+    if (
+      !d ||
+      d.legal_status !== 'Verificado' ||
+      !fields(d, 'provider_tax_id', 'file_path') ||
+      !date(d.document_date) ||
+      d.document_date > cutoff ||
+      !date(d.legal_verified_at) ||
+      d.legal_verified_at > cutoff
+    )
+      return false;
+    const paths = new Set(
+      list(d.legal_documents)
+        .filter((f) => filled(f.path))
+        .map((f) => f.kind),
+    );
+    if (!['chamber', 'rut', 'sgsst'].every((k) => paths.has(k))) return false;
+    const type =
+      d.provider_type ||
+      (d.document_type === 'Factura' ? 'Proveedor' : 'Contratista');
+    if (
+      !['Proveedor', 'Contratista', 'Proveedor y contratista'].includes(
+        String(type),
+      )
+    )
+      return false;
+    if (
+      type !== 'Proveedor' &&
+      (!paths.has('arl') ||
+        !fields(d, 'work_plan_path', 'social_security_path'))
+    )
+      return false;
+    if (
+      type !== 'Contratista' &&
+      (d.product_registration_required === true ||
+        d.product_registration_required === 'true')
+    ) {
+      if (
+        !fields(
+          d,
+          'product_registration_path',
+          'product_registration_number',
+          'product_registration_entity',
+        )
+      )
+        return false;
+      const until = d.product_registration_valid_until;
+      if (until && (!date(until) || until < cutoff)) return false;
+    }
+    return true;
+  }
+  function check(
+    code: string,
+    test: (c: Fields) => boolean,
+    hint: string,
+    extra = true,
+  ) {
+    const entries = rows(code);
+    const checked = entries.filter((r) => {
+      const c = object(r.cells);
+      return (
+        filled(c.responsible) &&
+        (filled(object(r.attachment).path) ||
+          (filled(c.evidence) && s.files.includes(code))) &&
+        test(c)
+      );
+    }).length;
+    const overdue = s.overdue_codes.includes(code);
+    const ready =
+      checked > 0 && checked === entries.length && extra && !overdue;
+    add(
+      code,
+      ready,
+      `${checked}/${entries.length} filas verificadas. ${ready ? '' : hint + ' Adjunta el soporte por fila o registra la evidencia y el PDF anual.'}${overdue ? ' Hay acciones de mejora vencidas vinculadas a este estándar.' : ''}`,
+      { total: entries.length, checked, overdue: Number(overdue) },
+    );
+  }
+  check(
+    '2.8.1',
+    (c) =>
+      fields(c, 'channel', 'purpose', 'frequency') &&
+      ['Sí', 'No', 'Parcial'].includes(String(c.auto_report)),
+    'Vincula al menos un canal de autorreporte con el mismo nombre de un canal activo.',
+    rows('2.8.1').some(
+      (r) =>
+        object(r.cells).auto_report === 'Sí' &&
+        channels.has(normalized(object(r.cells).channel)),
+    ),
+  );
+  check(
+    '2.9.1',
+    (c) =>
+      inYear(c.request_date) &&
+      fields(
+        c,
+        'item',
+        'intended_use',
+        'need',
+        'sst_specifications',
+        'alternatives',
+        'evaluation',
+      ) &&
+      ['Aprobada', 'Aprobada con condiciones', 'Rechazada'].includes(
+        String(c.decision),
+      ),
+    'Revisa fecha, necesidad, uso, especificaciones SST, alternativas, evaluación y decisión.',
+  );
+  check(
+    '2.10.1',
+    (c) =>
+      inYear(c.evaluation_date) &&
+      fields(c, 'provider', 'service', 'criteria') &&
+      ['Vigente', 'En seguimiento', 'Cerrado'].includes(String(c.status)) &&
+      providerChecked(c),
+    'Comprueba razón social, número de documento y expediente verificado. Los rechazos deben quedar cerrados.',
+  );
+  check(
+    '2.11.1',
+    (c) =>
+      inYear(c.change_date) &&
+      fields(
+        c,
+        'change',
+        'change_type',
+        'origin',
+        'impact',
+        'actions',
+        'approval',
+      ) &&
+      ['Alto', 'Medio', 'Bajo'].includes(String(c.impact_level)) &&
+      ((c.status === 'Cerrado' &&
+        ['Aprobado', 'Aprobado con condiciones'].includes(
+          String(c.approval_status),
+        )) ||
+        (c.status === 'Cancelado' && c.approval_status === 'Rechazado')),
+    'Revisa impacto, controles, responsable y aprobación antes de cerrar el cambio.',
   );
   return result;
 }

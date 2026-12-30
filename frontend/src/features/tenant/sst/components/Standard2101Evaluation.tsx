@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
 import type { StandardMatrixExtraContext } from '../StandardMatrixRecord';
@@ -14,7 +15,7 @@ const PROVIDER_CRITERIA = [
 ];
 
 function normalized(value: unknown): string {
-  return String(value ?? '').trim().toLowerCase();
+  return String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 function text(value: unknown): string {
@@ -52,7 +53,7 @@ function legalKinds(document: Record<string, unknown>): Set<string> {
   return new Set(
     document.legal_documents
       .map((item) =>
-        item && typeof item === 'object'
+        item && typeof item === 'object' && text((item as Record<string, unknown>).path)
           ? text((item as Record<string, unknown>).kind)
           : '',
       )
@@ -83,8 +84,9 @@ function missingRequirementCount(document: Record<string, unknown>): number {
 }
 
 export function Standard2101Evaluation({
-  context,
+  context, year,
 }: {
+  year: number;
   context: StandardMatrixExtraContext;
 }) {
   const rows = context.rows.filter((row) =>
@@ -101,22 +103,35 @@ export function Standard2101Evaluation({
   const documents = Array.isArray(rawDocuments)
     ? (rawDocuments as Array<Record<string, unknown>>)
     : [];
-  const verifiedProviders = new Set(
-    documents
-      .filter((document) => document.legal_status === 'Verificado')
-      .map((document) =>
-        normalized(document.provider_legal_name || document.supplier),
-      )
-      .filter(Boolean),
-  );
+  const key = (name: unknown, number: unknown) =>
+    JSON.stringify([normalized(name), normalized(number)]);
+  const indexed = new Map<string, Record<string, unknown> | null>();
+  for (const document of documents) {
+    const id = key(document.provider_legal_name, document.document_number);
+    indexed.set(id, indexed.has(id) ? null : document);
+  }
+  const [today] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date()));
+  const cutoff = today < year + '-12-31' ? today : year + '-12-31';
+  const validDate = (value: unknown) => {
+    const day = text(value);
+    const parsed = new Date(day);
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
+  };
   const approvedRows = rows.filter((row) =>
     ['Aprobado', 'Aprobado con condiciones'].includes(
       String(row.cells.result ?? ''),
     ),
   );
-  const approvedWithoutLegal = approvedRows.filter(
-    (row) => !verifiedProviders.has(normalized(row.cells.provider)),
-  ).length;
+  const approvedWithoutLegal = approvedRows.filter(({ cells }) => {
+    const doc = indexed.get(key(cells.provider, cells.contract));
+    if (!text(cells.contract) || !doc || doc.legal_status !== 'Verificado' ||
+      !text(doc.file_path) || missingRequirementCount(doc) ||
+      !validDate(doc.document_date) || text(doc.document_date) > cutoff ||
+      !validDate(doc.legal_verified_at) || text(doc.legal_verified_at) > cutoff) return true;
+    const expiry = text(doc.product_registration_valid_until);
+    return isSupplier(providerType(doc)) && bool(doc.product_registration_required) &&
+      Boolean(expiry) && (!validDate(expiry) || expiry < cutoff);
+  }).length;
 
   const contractorDocuments = documents.filter((document) =>
     isContractor(providerType(document)),
@@ -184,7 +199,7 @@ export function Standard2101Evaluation({
         </div>
         <div>
           <span className="stat-label">Verificación legal</span>
-          <strong>{verifiedProviders.size}</strong>
+          <strong>{approvedRows.length - approvedWithoutLegal} / {approvedRows.length}</strong>
         </div>
         <div>
           <span className="stat-label">Contratistas con plan</span>
@@ -216,8 +231,8 @@ export function Standard2101Evaluation({
       {approvedWithoutLegal > 0 && (
         <Alert tone="warning">
           Hay {approvedWithoutLegal} proveedor(es) aprobado(s) sin verificación
-          legal completa. Antes de contratar, adjunta Cámara de Comercio, RUT y
-          certificado SG-SST, y registra la verificación.
+          legal completa. Comprueba que la razón social y el contrato u orden coincidan
+          con un único expediente verificado y revisa sus fechas y soportes.
         </Alert>
       )}
 

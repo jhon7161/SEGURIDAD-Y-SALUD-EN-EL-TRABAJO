@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import {
   useCallback,
   useEffect,
@@ -577,6 +578,23 @@ export function StandardMatrixRecord({
             <p>{template.description}</p>
           </details>
         </div>
+
+        {['2.8.1', '2.9.1', '2.10.1', '2.11.1'].includes(template.code) && !workspace.cycle_closed && (
+          <div className="form-section">
+            <strong>Verificación del último registro guardado · {workspace.year}</strong>
+            <p role="status">{workspace.auto_evidence?.summary ?? 'Guarda el registro para comprobar los requisitos.'}</p>
+            <div className="row-actions">
+              <Link className="button button--ghost button--small"
+                to={`/app/sst/riesgos?seccion=gtc45&year=${workspace.year}`}>Consultar GTC 45</Link>
+              <Link className="button button--ghost button--small"
+                to={`/app/sst?seccion=estandares&estandar=${template.code}&year=${workspace.year}&tab=conexiones`}>Ver acciones vinculadas</Link>
+              {canEdit && (
+                <Link className="button button--primary button--small"
+                  to={`/app/sst/mejora?type=mejora&standard=${template.code}&year=${workspace.year}&new=1`}>Crear acción de mejora</Link>
+              )}
+            </div>
+          </div>
+        )}
 
         <StandardRecordMeta form={form} canEdit={canEdit} />
 

@@ -309,7 +309,7 @@ describeDb('integración HTTP: ecosistema SG-SST por ciclo anual', () => {
       { token: adminToken },
     );
     // Casos documentales y un caso estructurado. El orden del catálogo puede cambiar.
-    const [first, second, third, structured] = ['2.8.1', '2.9.1', '2.10.1', '2.4.1'].map(code => {
+    const [first, second, third, structured] = ['3.1.8', '3.1.9', '3.2.1', '2.4.1'].map(code => {
       const item = assessment.body.items.find((entry: { code: string }) => entry.code === code);
       expect(item, code).toBeDefined();
       return item as { id: string; code: string };

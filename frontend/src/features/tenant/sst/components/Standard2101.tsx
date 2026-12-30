@@ -28,7 +28,7 @@ export function Standard2101(props: StandardComponentProps) {
       headerContent={headerContent}
       renderExtraContent={(context) => (
         <>
-          <Standard2101Evaluation context={context} />
+          <Standard2101Evaluation context={context} year={props.workspace.year} />
           <Standard2101Documents context={context} />
         </>
       )}

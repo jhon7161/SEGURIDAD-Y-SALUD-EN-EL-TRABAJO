@@ -300,7 +300,9 @@ export function TenantSstManagementPage() {
     ) {
       openCreate(
         (type in TYPE_META ? type : 'mejora') as SstManagementRecordType,
-        standard ? [standard] : undefined,
+        standard && type === 'mejora'
+          ? Array.from(new Set([standard, '7.1.4']))
+          : standard ? [standard] : undefined,
         {
           title: searchParams.get('title') ?? undefined,
           description: searchParams.get('description') ?? undefined,
@@ -329,10 +331,17 @@ export function TenantSstManagementPage() {
     return employee ? employeeOptionFromTenant(employee) : null;
   }, [employees, form.responsible_employee_id]);
   const sites = sitesData?.items ?? [];
-  const records = (recordsData?.items ?? []).filter(
-    (item) =>
-      !item.metadata?.sve_program && item.metadata?.kind !== 'arl_contract',
-  );
+  const records = (recordsData?.items ?? []).filter((item) => {
+    if (item.metadata?.sve_program || item.metadata?.kind === 'arl_contract') return false;
+    if (item.record_type !== 'mejora' || !searchParams.has('year')) return true;
+    const explicit = String(item.metadata?.year ?? '');
+    const year = /^\d{4}$/.test(explicit)
+      ? explicit
+      : (item.due_date || item.start_date)?.slice(0, 4) ??
+        new Intl.DateTimeFormat('en-CA', { year: 'numeric', timeZone: 'America/Bogota' })
+          .format(new Date(item.created_at));
+    return Number(year) === currentYear;
+  });
 
   const standardTitle = useMemo(
     () => new Map(standards.map((item) => [item.code, item.title])),
@@ -540,7 +549,10 @@ export function TenantSstManagementPage() {
         evidence_path: evidencePath,
         evidence_name: evidenceName,
         signed_date: form.signed_date || null,
-        ...(investigationMetadata ? { metadata: investigationMetadata } : {}),
+        ...(investigationMetadata ? { metadata: investigationMetadata }
+          : !editing && form.record_type === 'mejora' && searchParams.has('year')
+            ? { metadata: { year: currentYear } }
+            : {}),
       };
       if (editing) {
         await updateRecord({ id: editing.id, body }).unwrap();

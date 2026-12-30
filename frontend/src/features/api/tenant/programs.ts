@@ -278,7 +278,7 @@ export const programsEndpoints = (builder: TenantBuilder) => ({
       method: 'POST',
       body,
     }),
-    invalidatesTags: ['SstCommunication'],
+    invalidatesTags: ['SstCommunication', 'StandardWorkspace', 'SstEcosystem', 'SstSelfAssessment', 'SstStandards'],
   }),
   updateSstCommunicationChannel: builder.mutation<
     SstCommunicationChannel,
@@ -297,7 +297,7 @@ export const programsEndpoints = (builder: TenantBuilder) => ({
       method: 'PATCH',
       body,
     }),
-    invalidatesTags: ['SstCommunication'],
+    invalidatesTags: ['SstCommunication', 'StandardWorkspace', 'SstEcosystem', 'SstSelfAssessment', 'SstStandards'],
   }),
   deleteSstCommunicationChannel: builder.mutation<
     { ok: boolean },
@@ -307,7 +307,7 @@ export const programsEndpoints = (builder: TenantBuilder) => ({
       url: `/v1/tenant/sst/communication/channels/${id}`,
       method: 'DELETE',
     }),
-    invalidatesTags: ['SstCommunication'],
+    invalidatesTags: ['SstCommunication', 'StandardWorkspace', 'SstEcosystem', 'SstSelfAssessment', 'SstStandards'],
   }),
   getMySstCommunicationReports: builder.query<
     { items: SstCommunicationReport[] },

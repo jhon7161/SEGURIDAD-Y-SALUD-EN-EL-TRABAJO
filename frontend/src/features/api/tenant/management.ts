@@ -89,6 +89,8 @@ export const managementEndpoints = (builder: TenantBuilder) => ({
     }),
     invalidatesTags: [
       'SstManagement',
+      'StandardWorkspace',
+      'SstStandards',
       'SstEcosystem',
       'SstSelfAssessment',
       'SstCampaign',
@@ -127,6 +129,8 @@ export const managementEndpoints = (builder: TenantBuilder) => ({
     }),
     invalidatesTags: [
       'SstManagement',
+      'StandardWorkspace',
+      'SstStandards',
       'SstEcosystem',
       'SstSelfAssessment',
       'SstCampaign',
@@ -142,6 +146,8 @@ export const managementEndpoints = (builder: TenantBuilder) => ({
     }),
     invalidatesTags: [
       'SstManagement',
+      'StandardWorkspace',
+      'SstStandards',
       'SstEcosystem',
       'SstSelfAssessment',
       'SstCampaign',
