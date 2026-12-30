@@ -391,10 +391,23 @@ export async function listEppOverview(
   pool: Pool,
   actor: EppActor,
   siteId?: string,
+  year?: number,
 ) {
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      let selectedYear = year;
+      if (!selectedYear) {
+        const cycle = await client.query<{ year: number }>(
+          `SELECT year FROM sst.cycles
+            WHERE tenant_id = $1 AND status IN ('active', 'draft')
+            ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END,
+                     year DESC
+            LIMIT 1`,
+          [actor.tenantId],
+        );
+        selectedYear = cycle.rows[0]?.year ?? new Date().getFullYear();
+      }
 
       const catalog = await client.query(
         `SELECT id, code, name, category::text, unit, is_special,
@@ -487,13 +500,14 @@ export async function listEppOverview(
       const purchases = await client.query(
         `SELECT pr.id, pr.request_number, pr.status::text, pr.site_id,
                 pr.supplier, pr.quote_number, pr.expected_delivery::text,
-                pr.total::text, pr.notes, pr.created_at,
+                pr.total::text, pr.notes, pr.created_at, pr.year,
+                pr.budget_id, pr.budget_applied_at,
                 s.name AS site_name
            FROM sst.purchase_requests pr
            LEFT JOIN core.sites s ON s.id = pr.site_id
-          WHERE pr.tenant_id = $1
+          WHERE pr.tenant_id = $1 AND pr.year = $2
           ORDER BY pr.created_at DESC`,
-        [actor.tenantId],
+        [actor.tenantId, selectedYear],
       );
 
       const purchaseItems = await client.query(
@@ -502,9 +516,10 @@ export async function listEppOverview(
                 e.code AS epp_code, e.name AS epp_name
            FROM sst.purchase_request_items pi
            JOIN sst.epp_catalog e ON e.id = pi.epp_id
-          WHERE pi.tenant_id = $1
+           JOIN sst.purchase_requests pr ON pr.id = pi.request_id
+          WHERE pi.tenant_id = $1 AND pr.year = $2
           ORDER BY e.name`,
-        [actor.tenantId],
+        [actor.tenantId, selectedYear],
       );
 
       const budget = await client.query(
@@ -513,7 +528,7 @@ export async function listEppOverview(
            FROM sst.epp_budgets
           WHERE tenant_id = $1 AND year = $2
           LIMIT 1`,
-        [actor.tenantId, new Date().getFullYear()],
+        [actor.tenantId, selectedYear],
       );
 
       const itemsByRequest = new Map<string, unknown[]>();
@@ -524,6 +539,7 @@ export async function listEppOverview(
       }
 
       return {
+        year: selectedYear,
         catalog: catalog.rows,
         matrix: matrix.rows,
         inventory: inventory.rows,
@@ -1044,14 +1060,60 @@ export async function createPurchaseRequest(
         await assertEpp(client, actor.tenantId, item.epp_id);
       }
 
-      const count = await client.query<{ count: number }>(
-        `SELECT count(*)::int AS count
+      let budgetId = input.budget_id ?? null;
+      let budgetYear: number | null = null;
+      if (budgetId) {
+        const budget = await client.query<{ id: string; year: number }>(
+          `SELECT id, year FROM sst.epp_budgets
+            WHERE id = $1 AND tenant_id = $2
+            FOR SHARE`,
+          [budgetId, actor.tenantId],
+        );
+        if (!budget.rows[0]) {
+          throw new AppError(
+            'bad_request',
+            'El presupuesto indicado no existe para la empresa',
+            400,
+          );
+        }
+        budgetYear = budget.rows[0].year;
+      }
+      const year =
+        budgetYear ??
+        input.year ??
+        (input.expected_delivery
+          ? Number(input.expected_delivery.slice(0, 4))
+          : new Date().getFullYear());
+      if (budgetYear !== null && input.year && input.year !== budgetYear) {
+        throw new AppError(
+          'bad_request',
+          'El presupuesto pertenece a otra vigencia.',
+          400,
+        );
+      }
+      if (!budgetId) {
+        const currentBudget = await client.query<{ id: string }>(
+          `SELECT id FROM sst.epp_budgets
+            WHERE tenant_id = $1 AND category = 'epp' AND year = $2
+            FOR SHARE`,
+          [actor.tenantId, year],
+        );
+        budgetId = currentBudget.rows[0]?.id ?? null;
+      }
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        `epp-purchase:${actor.tenantId}:${year}`,
+      ]);
+      const next = await client.query<{ next: number }>(
+        `SELECT coalesce(
+           max(substring(request_number from '([0-9]+)$')::int), 0
+         )::int + 1 AS next
            FROM sst.purchase_requests
-          WHERE tenant_id = $1 AND request_number LIKE $2`,
-        [actor.tenantId, `SOL-${new Date().getFullYear()}-%`],
+          WHERE tenant_id = $1 AND year = $2
+            AND request_number ~ ('^SOL-' || $2 || '-[0-9]+$')`,
+        [actor.tenantId, year],
       );
-      const requestNumber = `SOL-${new Date().getFullYear()}-${String(
-        (count.rows[0]?.count ?? 0) + 1,
+      const requestNumber = `SOL-${year}-${String(
+        next.rows[0]?.next ?? 1,
       ).padStart(4, '0')}`;
       const total = input.items.reduce(
         (sum, item) => sum + item.quantity * item.unit_cost,
@@ -1061,20 +1123,22 @@ export async function createPurchaseRequest(
       const inserted = await client.query<{ id: string }>(
         `INSERT INTO sst.purchase_requests (
            tenant_id, request_number, site_id, status, requested_by,
-           budget_id, supplier, quote_number, expected_delivery, total, notes
-         ) VALUES ($1, $2, $3, 'solicitado', $4, $5, $6, $7, $8::date, $9, $10)
+           budget_id, supplier, quote_number, expected_delivery, total, notes,
+           year
+         ) VALUES ($1, $2, $3, 'solicitado', $4, $5, $6, $7, $8::date, $9, $10, $11)
          RETURNING id`,
         [
           actor.tenantId,
           requestNumber,
           input.site_id ?? null,
           actor.userId,
-          input.budget_id ?? null,
+          budgetId,
           input.supplier ?? null,
           input.quote_number ?? null,
           input.expected_delivery ?? null,
           total,
           input.notes ?? null,
+          year,
         ],
       );
       const requestId = inserted.rows[0]!.id;
@@ -1086,7 +1150,7 @@ export async function createPurchaseRequest(
           [actor.tenantId, requestId, item.epp_id, item.quantity, item.unit_cost],
         );
       }
-      return { id: requestId, request_number: requestNumber, total };
+      return { id: requestId, request_number: requestNumber, total, year, budget_id: budgetId };
     });
   } catch (error) {
     throw mapPostgresError(error);
@@ -1110,8 +1174,11 @@ export async function updatePurchaseStatus(
         total: string;
         site_id: string | null;
         budget_id: string | null;
+        year: number;
+        budget_applied_at: string | null;
       }>(
-        `SELECT id, status::text, total::text, site_id, budget_id
+        `SELECT id, status::text, total::text, site_id, budget_id, year,
+                budget_applied_at::text AS budget_applied_at
            FROM sst.purchase_requests
           WHERE id = $1 AND tenant_id = $2
           FOR UPDATE`,
@@ -1130,6 +1197,13 @@ export async function updatePurchaseStatus(
       }
       if (row.status === status) {
         return { id: requestId, status };
+      }
+      if (row.status === 'en_bodega') {
+        throw new AppError(
+          'conflict',
+          'La solicitud ya ingresó a bodega y no puede cambiar de estado.',
+          409,
+        );
       }
       const order = ['solicitado', 'cotizado', 'aprobado', 'comprado', 'en_bodega'];
       const currentIndex = order.indexOf(row.status);
@@ -1218,24 +1292,33 @@ export async function updatePurchaseStatus(
             WHERE request_id = $1 AND tenant_id = $2`,
           [requestId, actor.tenantId],
         );
-        let budgetId = row.budget_id;
-        if (!budgetId) {
-          const currentBudget = await client.query<{ id: string }>(
-            `SELECT id FROM sst.epp_budgets
-              WHERE tenant_id = $1
-                AND category = 'epp'
-                AND year = EXTRACT(year FROM current_date)::int
-              LIMIT 1`,
-            [actor.tenantId],
-          );
-          budgetId = currentBudget.rows[0]?.id ?? null;
-        }
-        if (budgetId) {
+        if (!row.budget_applied_at) {
+          let budgetId = row.budget_id;
+          if (!budgetId) {
+            const currentBudget = await client.query<{ id: string }>(
+              `SELECT id FROM sst.epp_budgets
+                WHERE tenant_id = $1
+                  AND category = 'epp'
+                  AND year = $2
+                FOR UPDATE`,
+              [actor.tenantId, row.year],
+            );
+            budgetId = currentBudget.rows[0]?.id ?? null;
+          }
+          if (budgetId) {
+            await client.query(
+              `UPDATE sst.epp_budgets
+                  SET executed_amount = executed_amount + $2
+                WHERE id = $1 AND tenant_id = $3 AND year = $4`,
+              [budgetId, Number(row.total), actor.tenantId, row.year],
+            );
+          }
           await client.query(
-            `UPDATE sst.epp_budgets
-                SET executed_amount = executed_amount + $2
-              WHERE id = $1 AND tenant_id = $3`,
-            [budgetId, Number(row.total), actor.tenantId],
+            `UPDATE sst.purchase_requests
+                SET budget_id = COALESCE($2, budget_id),
+                    budget_applied_at = now()
+              WHERE id = $1`,
+            [requestId, budgetId],
           );
         }
       }
@@ -2333,10 +2416,22 @@ async function getEppReceiptForDelivery(
   return row;
 }
 
+export interface EppDeliveryFilters {
+  employeeId?: string;
+  siteId?: string;
+  year?: number;
+  month?: number;
+  areaId?: string;
+  positionId?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}
+
 export async function listEppDeliveries(
   pool: Pool,
   actor: EppActor,
-  filters: { employeeId?: string; siteId?: string } = {},
+  filters: EppDeliveryFilters = {},
 ) {
   try {
     return await withTransaction(pool, async (client) => {
@@ -2351,10 +2446,59 @@ export async function listEppDeliveries(
         params.push(filters.siteId);
         where.push(`d.site_id = $${params.length}`);
       }
+      if (filters.year) {
+        params.push(filters.year);
+        where.push(
+          `EXTRACT(YEAR FROM d.delivered_at AT TIME ZONE 'America/Bogota')::int = $${params.length}`,
+        );
+      }
+      if (filters.month) {
+        params.push(filters.month);
+        where.push(
+          `EXTRACT(MONTH FROM d.delivered_at AT TIME ZONE 'America/Bogota')::int = $${params.length}`,
+        );
+      }
+      if (filters.areaId) {
+        params.push(filters.areaId);
+        where.push(`coalesce(d.area_id, e.area_id) = $${params.length}`);
+      }
+      if (filters.positionId) {
+        params.push(filters.positionId);
+        where.push(
+          `coalesce(d.position_id, e.position_id) = $${params.length}`,
+        );
+      }
+      if (filters.search?.trim()) {
+        params.push(
+          `%${filters.search.trim().replace(/[\\%_]/g, (match) => `\\${match}`)}%`,
+        );
+        const placeholder = `$${params.length}`;
+        where.push(
+          `(trim(e.first_name || ' ' || coalesce(e.last_name, '')) ILIKE ${placeholder}
+            OR e.document_number ILIKE ${placeholder}
+            OR coalesce(r.receipt_number, '') ILIKE ${placeholder})`,
+        );
+      }
+      const fromSql = `
+           FROM sst.epp_deliveries d
+           JOIN hr.employees e ON e.id = d.employee_id
+           JOIN core.sites s ON s.id = d.site_id
+           LEFT JOIN core.areas a ON a.id = e.area_id
+           LEFT JOIN core.positions p ON p.id = coalesce(d.position_id, e.position_id)
+           LEFT JOIN sst.epp_receipts r ON r.delivery_id = d.id
+          WHERE ${where.join(' AND ')}`;
+      const count = await client.query<{ total: number }>(
+        `SELECT count(*)::int AS total ${fromSql}`,
+        params,
+      );
+      const page = Math.max(1, filters.page ?? 1);
+      const pageSize = Math.max(1, Math.min(100, filters.pageSize ?? 20));
+      const limitIndex = params.length + 1;
+      const offsetIndex = params.length + 2;
       const result = await client.query(
         `SELECT d.id, d.employee_id, d.site_id,
                 coalesce(d.position_id, e.position_id) AS position_id,
-                e.area_id,
+                coalesce(d.area_id, e.area_id) AS area_id,
                 d.delivered_at,
                 d.status::text, d.device_id, d.emo_acknowledged,
                 d.delivery_reason,
@@ -2377,18 +2521,19 @@ export async function listEppDeliveries(
                    WHERE i.tenant_id = d.tenant_id AND i.delivery_id = d.id
                 ) AS items,
                 (SELECT count(*)::int FROM sst.epp_delivery_items i WHERE i.delivery_id = d.id) AS item_count
-           FROM sst.epp_deliveries d
-           JOIN hr.employees e ON e.id = d.employee_id
-           JOIN core.sites s ON s.id = d.site_id
-           LEFT JOIN core.areas a ON a.id = e.area_id
-           LEFT JOIN core.positions p ON p.id = coalesce(d.position_id, e.position_id)
-           LEFT JOIN sst.epp_receipts r ON r.delivery_id = d.id
-          WHERE ${where.join(' AND ')}
-          ORDER BY d.delivered_at DESC
-          LIMIT 200`,
-        params,
+           ${fromSql}
+          ORDER BY d.delivered_at DESC, d.id DESC
+          LIMIT $${limitIndex} OFFSET $${offsetIndex}`,
+        [...params, pageSize, (page - 1) * pageSize],
       );
-      return { items: result.rows };
+      const total = count.rows[0]?.total ?? 0;
+      return {
+        items: result.rows,
+        total,
+        page,
+        page_size: pageSize,
+        has_more: page * pageSize < total,
+      };
     });
   } catch (error) {
     throw mapPostgresError(error);

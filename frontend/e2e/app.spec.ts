@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 
 test('carga el panel principal de la empresa', async ({ page }) => {
   await page.goto('/app');
-  await expect(page.locator('.workspace-company strong')).toHaveText(
+  await expect(page.locator('.header-surface')).toHaveText(
     e2eCompanyName,
   );
   await expect(page.locator('.app-header .prime-claim')).toBeVisible();

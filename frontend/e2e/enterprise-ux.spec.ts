@@ -187,7 +187,7 @@ test('dashboard colorido: empresa, sedes y accesos sin scroll de página', async
   await expect(page.locator('.home-dashboard .stat-label').first()).toHaveCSS('font-size', '12px');
   await expect(page.locator('.home-dashboard h1')).toHaveCSS('text-shadow', 'none');
   await expect(page.locator('.workspace-group-toggle svg').first()).toBeVisible();
-  await expect(page.locator('.workspace-company__avatar')).toBeVisible();
+  await expect(page.locator('.header-surface')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Accesos rápidos de gestión' }).getByRole('link')).toHaveCount(4);
   await expect(page.locator('.home-dashboard .stat-value').first()).not.toHaveText('—');
   await expect(page.locator('.home-dashboard .stat-value').nth(1)).toHaveCSS('color', 'rgb(15, 23, 42)');

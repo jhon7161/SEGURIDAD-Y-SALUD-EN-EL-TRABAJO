@@ -6,7 +6,7 @@ import type {
   CreateEppSpecialItemInput,
   CreatePurchaseRequestInput,
   EppBiometricIdentification,
-  EppDelivery,
+  EppDeliveriesResponse,
   EppDeliveryContext,
   EppDeliveryReceipt,
   EppInspectionInput,
@@ -24,7 +24,10 @@ import type {
 } from './types/epp';
 
 export const eppEndpoints = (builder: TenantBuilder) => ({
-  getEppOverview: builder.query<EppOverview, { site_id?: string } | void>({
+  getEppOverview: builder.query<
+    EppOverview,
+    { site_id?: string; year?: number } | void
+  >({
     query: (args) => ({
       url: '/v1/tenant/sst/epp/overview',
       params: args ?? {},
@@ -137,7 +140,13 @@ export const eppEndpoints = (builder: TenantBuilder) => ({
     providesTags: ['EppOverview'],
   }),
   createPurchaseRequest: builder.mutation<
-    { id: string; request_number: string; total: number },
+    {
+      id: string;
+      request_number: string;
+      total: number;
+      year?: number;
+      budget_id?: string | null;
+    },
     CreatePurchaseRequestInput
   >({
     query: (body) => ({
@@ -228,8 +237,18 @@ export const eppEndpoints = (builder: TenantBuilder) => ({
     invalidatesTags: ['EppOverview', 'EppDeliveries'],
   }),
   getEppDeliveries: builder.query<
-    { items: EppDelivery[] },
-    { employee_id?: string; site_id?: string } | void
+    EppDeliveriesResponse,
+    {
+      employee_id?: string;
+      site_id?: string;
+      year?: number;
+      month?: number;
+      area_id?: string;
+      position_id?: string;
+      search?: string;
+      page?: number;
+      page_size?: number;
+    } | void
   >({
     query: (args) => ({
       url: '/v1/tenant/sst/epp/deliveries',

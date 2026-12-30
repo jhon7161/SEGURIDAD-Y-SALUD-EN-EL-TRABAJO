@@ -110,6 +110,9 @@ export interface EppPurchase {
   total: string;
   notes: string | null;
   created_at: string;
+  year?: number;
+  budget_id?: string | null;
+  budget_applied_at?: string | null;
   site_name: string | null;
   items: EppPurchaseItem[];
 }
@@ -130,6 +133,7 @@ export interface EppChecklistTemplateItem {
 }
 
 export interface EppOverview {
+  year?: number;
   catalog: EppCatalogItem[];
   matrix: EppMatrixItem[];
   inventory: EppInventoryItem[];
@@ -377,6 +381,14 @@ export interface EppMyDelivery {
   }> | null;
 }
 
+export interface EppDeliveriesResponse {
+  items: EppDelivery[];
+  total: number;
+  page: number;
+  page_size: number;
+  has_more: boolean;
+}
+
 export interface EppDelivery {
   id: string;
   employee_id: string;
@@ -485,6 +497,7 @@ export interface EppInspectionInput {
 export interface CreatePurchaseRequestInput {
   site_id?: string | null;
   budget_id?: string | null;
+  year?: number;
   supplier?: string | null;
   quote_number?: string | null;
   expected_delivery?: string | null;

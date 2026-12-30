@@ -32,6 +32,7 @@ import {
   eppCatalogSchema,
   eppClearanceSchema,
   eppMatrixSchema,
+  eppOverviewQuerySchema,
   eppParamsSchema,
   eppReturnSchema,
   eppWorkerSearchSchema,
@@ -61,7 +62,7 @@ const eppRoutes: FastifyPluginAsync = async (app) => {
     tenantDbGuard('sst.read'),
     async (request, reply) => {
       const ctx = tenantContext(request);
-      const siteId = (request.query as { site_id?: string })?.site_id;
+      const query = eppOverviewQuerySchema.parse(request.query ?? {});
       const result = await listEppOverview(
         app.db,
         {
@@ -70,7 +71,8 @@ const eppRoutes: FastifyPluginAsync = async (app) => {
           requestId: ctx.requestId,
           employeeId: ctx.employeeId,
         },
-        siteId,
+        query.site_id,
+        query.year,
       );
       return reply.header('Cache-Control', 'no-store').send(result);
     },
@@ -519,7 +521,17 @@ const eppRoutes: FastifyPluginAsync = async (app) => {
           requestId: ctx.requestId,
           employeeId: ctx.employeeId,
         },
-        { employeeId: query.employee_id, siteId: query.site_id },
+        {
+          employeeId: query.employee_id,
+          siteId: query.site_id,
+          year: query.year,
+          month: query.month,
+          areaId: query.area_id,
+          positionId: query.position_id,
+          search: query.search,
+          page: query.page,
+          pageSize: query.page_size,
+        },
       );
       return reply.header('Cache-Control', 'no-store').send(result);
     },

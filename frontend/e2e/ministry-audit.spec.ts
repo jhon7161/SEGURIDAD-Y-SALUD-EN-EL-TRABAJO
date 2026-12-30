@@ -15,7 +15,7 @@ test('el auditor del Ministerio evalúa un estándar y deja recomendación', asy
   await page.getByRole('button', { name: 'Entrar' }).click();
 
   await expect(page).toHaveURL(/\/app\/sst\?seccion=auditoria/, { timeout: 20_000 });
-  await expect(page.locator('.workspace-company strong')).toHaveText(
+  await expect(page.locator('.header-surface')).toHaveText(
     e2eCompanyName,
   );
   await expect(

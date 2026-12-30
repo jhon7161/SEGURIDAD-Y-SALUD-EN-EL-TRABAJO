@@ -2,7 +2,7 @@ import { EppCoverage } from './sst/EppCoverage';
 import { readYear, years } from './sst/prevention';
 import { GuideSuggestions } from './sst/GuideSuggestions';
 import { Subnav } from '../../components/Subnav';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
@@ -182,7 +182,6 @@ function EppOperations() {
       : 'inventory';
 
   function selectTab(next: TabId) {
-    if (next === tab) return;
     const params = new URLSearchParams(searchParams);
     params.set('tab', next);
     params.delete('egreso');
@@ -195,10 +194,21 @@ function EppOperations() {
   const [deliveryArea, setDeliveryArea] = useState('');
   const [deliveryPosition, setDeliveryPosition] = useState('');
   const [deliverySearch, setDeliverySearch] = useState('');
-  const [deliveryShowAll, setDeliveryShowAll] = useState(false);
+  const [deliveryPage, setDeliveryPage] = useState(1);
+  const selectedYear = Number(deliveryYear) || CURRENT_YEAR;
+  useEffect(() => {
+    setDeliveryPage(1);
+  }, [
+    siteFilter,
+    deliveryMonth,
+    deliveryYear,
+    deliveryArea,
+    deliveryPosition,
+    deliverySearch,
+  ]);
   const queryArgs = useMemo(
-    () => ({ site_id: siteFilter || undefined }),
-    [siteFilter],
+    () => ({ site_id: siteFilter || undefined, year: selectedYear }),
+    [siteFilter, selectedYear],
   );
   const { data, isLoading, isError } = useGetEppOverviewQuery(queryArgs);
   const { data: sitesData } = useGetTenantSitesQuery();
@@ -217,46 +227,24 @@ function EppOperations() {
   const budget = data?.budget;
   const { data: deliveriesData, isLoading: deliveriesLoading } =
     useGetEppDeliveriesQuery(
-      { site_id: siteFilter || undefined },
+      {
+        site_id: siteFilter || undefined,
+        year: selectedYear,
+        month: deliveryMonth ? Number(deliveryMonth) : undefined,
+        area_id: deliveryArea || undefined,
+        position_id: deliveryPosition || undefined,
+        search: deliverySearch.trim() || undefined,
+        page: deliveryPage,
+        page_size: 20,
+      },
       { skip: tab !== 'deliveries' },
     );
   const deliveries = deliveriesData?.items ?? (EMPTY_LIST as EppDelivery[]);
-  const filteredDeliveries = useMemo(() => {
-    const term = deliverySearch.trim().toLowerCase();
-    return deliveries.filter((delivery) => {
-      if (siteFilter && delivery.site_id !== siteFilter) return false;
-      if (deliveryYear && delivery.delivered_at.slice(0, 4) !== deliveryYear) {
-        return false;
-      }
-      if (
-        deliveryMonth &&
-        delivery.delivered_at.slice(5, 7) !== deliveryMonth
-      ) {
-        return false;
-      }
-      if (deliveryArea && delivery.area_id !== deliveryArea) return false;
-      if (deliveryPosition && delivery.position_id !== deliveryPosition) {
-        return false;
-      }
-      if (!term) return true;
-      return (
-        delivery.employee_name.toLowerCase().includes(term) ||
-        delivery.document_number.toLowerCase().includes(term) ||
-        (delivery.receipt_number ?? '').toLowerCase().includes(term)
-      );
-    });
-  }, [
-    deliveries,
-    deliveryArea,
-    deliveryMonth,
-    deliveryPosition,
-    deliverySearch,
-    deliveryYear,
-    siteFilter,
-  ]);
-  const visibleDeliveries = deliveryShowAll
-    ? filteredDeliveries
-    : filteredDeliveries.slice(0, 20);
+  const deliveriesTotal = deliveriesData?.total ?? deliveries.length;
+  const deliveriesHasMore = deliveriesData?.has_more ?? false;
+  const deliveriesPage = deliveriesData?.page ?? deliveryPage;
+  const deliveriesPageSize = deliveriesData?.page_size ?? 20;
+  const visibleDeliveries = deliveries;
 
   const [createCatalog, { isLoading: savingCatalog }] =
     useCreateEppCatalogItemMutation();
@@ -696,6 +684,7 @@ function EppOperations() {
     try {
       const result = await createPurchase({
         site_id: purchaseForm.site_id || null,
+        year: selectedYear,
         supplier: purchaseForm.supplier.trim() || null,
         quote_number: purchaseForm.quote_number.trim() || null,
         expected_delivery: purchaseForm.expected_delivery || null,
@@ -1127,23 +1116,35 @@ function EppOperations() {
             </div>
             <div className="row-actions" style={{ marginTop: 8 }}>
               <span className="table-secondary">
-                {filteredDeliveries.length} entrega
-                {filteredDeliveries.length === 1 ? '' : 's'}
-                {!deliveryShowAll && filteredDeliveries.length > 20
-                  ? ' · mostrando 20'
+                {deliveriesTotal} entrega
+                {deliveriesTotal === 1 ? '' : 's'}
+                {deliveriesTotal > 0
+                  ? ` · mostrando ${
+                      (deliveriesPage - 1) * deliveriesPageSize + 1
+                    }–${Math.min(
+                      deliveriesPage * deliveriesPageSize,
+                      deliveriesTotal,
+                    )}`
                   : ''}
               </span>
-              {filteredDeliveries.length > 20 && (
-                <button
-                  type="button"
-                  className="button button--ghost button--small"
-                  onClick={() => setDeliveryShowAll((current) => !current)}
-                >
-                  {deliveryShowAll
-                    ? 'Mostrar solo 20'
-                    : `Ver todas (${filteredDeliveries.length})`}
-                </button>
-              )}
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                disabled={deliveriesPage <= 1}
+                onClick={() =>
+                  setDeliveryPage((current) => Math.max(1, current - 1))
+                }
+              >
+                Anterior
+              </button>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                disabled={!deliveriesHasMore}
+                onClick={() => setDeliveryPage((current) => current + 1)}
+              >
+                Siguiente
+              </button>
               <button
                 type="button"
                 className="button button--ghost button--small"
@@ -1153,7 +1154,6 @@ function EppOperations() {
                   setDeliveryArea('');
                   setDeliveryPosition('');
                   setDeliverySearch('');
-                  setDeliveryShowAll(false);
                   setSiteFilter('');
                 }}
               >
@@ -1530,40 +1530,57 @@ function EppOperations() {
       {tab === 'purchases' && (
         <>
           <div className="form-section" style={{ padding: '0 16px 8px' }}>
-            {canManage && (
-              <div className="row-actions">
-                <button
-                  type="button"
-                  className="button button--primary button--small"
-                  onClick={() => {
-                    setFormError(null);
-                    setPurchaseOpen(true);
-                  }}
+            <div className="row-actions">
+              <label className="field field--compact">
+                <span>Vigencia</span>
+                <select
+                  className="input"
+                  aria-label="Vigencia del presupuesto EPP"
+                  value={deliveryYear}
+                  onChange={(event) => setDeliveryYear(event.target.value)}
                 >
-                  Nueva solicitud de compra
-                </button>
-                <button
-                  type="button"
-                  className="button button--ghost button--small"
-                  onClick={() => {
-                    setBudgetForm({
-                      year: String(CURRENT_YEAR),
-                      projected_amount: budget?.projected_amount ?? '0',
-                      notes: budget?.notes ?? '',
-                    });
-                    setFormError(null);
-                    setBudgetOpen(true);
-                  }}
-                >
-                  {budget ? 'Editar presupuesto' : 'Definir presupuesto'}
-                </button>
-              </div>
-            )}
+                  {years.map((year) => (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {canManage && (
+                <>
+                  <button
+                    type="button"
+                    className="button button--primary button--small"
+                    onClick={() => {
+                      setFormError(null);
+                      setPurchaseOpen(true);
+                    }}
+                  >
+                    Nueva solicitud de compra
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--ghost button--small"
+                    onClick={() => {
+                      setBudgetForm({
+                        year: String(selectedYear),
+                        projected_amount: budget?.projected_amount ?? '0',
+                        notes: budget?.notes ?? '',
+                      });
+                      setFormError(null);
+                      setBudgetOpen(true);
+                    }}
+                  >
+                    {budget ? 'Editar presupuesto' : 'Definir presupuesto'}
+                  </button>
+                </>
+              )}
+            </div>
           </div>
 
           <div className="form-section">
             <div className="form-section-heading">
-              <h3>Presupuesto {budget?.year ?? CURRENT_YEAR}</h3>
+              <h3>Presupuesto {budget?.year ?? selectedYear}</h3>
             </div>
             <div className="budget-grid">
               <div>

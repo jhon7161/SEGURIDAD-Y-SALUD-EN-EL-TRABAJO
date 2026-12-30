@@ -152,6 +152,7 @@ export const inspectionSchema = z.object({
 export const purchaseRequestSchema = z.object({
   site_id: z.string().uuid().optional().nullable(),
   budget_id: z.string().uuid().optional().nullable(),
+  year: z.coerce.number().int().min(2020).max(2100).optional(),
   supplier: z.string().trim().max(160).optional().nullable(),
   quote_number: z.string().trim().max(80).optional().nullable(),
   expected_delivery: z
@@ -297,9 +298,21 @@ export const eppClearanceSchema = z.object({
 
 export type EppClearanceInput = z.infer<typeof eppClearanceSchema>;
 
+export const eppOverviewQuerySchema = z.object({
+  site_id: z.string().uuid().optional(),
+  year: z.coerce.number().int().min(2020).max(2100).optional(),
+});
+
 export const deliveryQuerySchema = z.object({
   employee_id: z.string().uuid().optional(),
   site_id: z.string().uuid().optional(),
+  year: z.coerce.number().int().min(2020).max(2100).optional(),
+  month: z.coerce.number().int().min(1).max(12).optional(),
+  area_id: z.string().uuid().optional(),
+  position_id: z.string().uuid().optional(),
+  search: z.string().trim().max(160).optional(),
+  page: z.coerce.number().int().min(1).max(100000).optional().default(1),
+  page_size: z.coerce.number().int().min(1).max(100).optional().default(20),
 });
 
 export const eppWorkerSearchSchema = z.object({

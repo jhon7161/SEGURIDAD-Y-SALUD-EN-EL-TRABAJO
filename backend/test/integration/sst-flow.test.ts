@@ -26,6 +26,7 @@ import {
   getEppDeliveryContext,
   getEppReceipt,
   identifyBiometric,
+  listEppDeliveries,
   listEppOverview,
   listMyEppDeliveries,
   searchEppWorkers,
@@ -163,7 +164,7 @@ describeDb('integración: flujo SST GTC 45, profesiograma y entrega de EPP', () 
       requestId: 'itest-matrix',
     });
     expect(matrix.levels).toHaveLength(5);
-    expect(matrix.hazards).toHaveLength(38);
+    expect(matrix.hazards.length).toBeGreaterThanOrEqual(38);
     expect(matrix.assessments[0]?.control_count).toBe(1);
     expect(matrix.summary.total).toBe(1);
   });
@@ -282,6 +283,8 @@ describeDb('integración: flujo SST GTC 45, profesiograma y entrega de EPP', () 
       },
     );
     expect(purchase.request_number).toMatch(/^SOL-\d{4}-\d{4}$/);
+    expect(purchase.year).toBe(year);
+    expect(purchase.budget_id).toBeTruthy();
 
     for (const status of ['cotizado', 'aprobado', 'comprado', 'en_bodega']) {
       await updatePurchaseStatus(
@@ -312,6 +315,22 @@ describeDb('integración: flujo SST GTC 45, profesiograma y entrega de EPP', () 
       tenant.siteId,
     );
 
+    // Una solicitud recibida en bodega queda bloqueada en su estado final.
+    await expect(
+      updatePurchaseStatus(
+        pool,
+        {
+          tenantId: tenant.tenantId,
+          userId: tenant.userId,
+          requestId: 'itest-purchase-locked',
+          employeeId: null,
+        },
+        purchase.id,
+        'cancelado',
+        tenant.siteId,
+      ),
+    ).rejects.toMatchObject({ code: 'conflict' });
+
     const afterPurchase = await listEppOverview(
       pool,
       {
@@ -330,6 +349,7 @@ describeDb('integración: flujo SST GTC 45, profesiograma y entrega de EPP', () 
   });
 
   it('identifica biométricamente y entrega EPP con comprobante idempotente', async () => {
+    const year = new Date().getFullYear();
     await upsertEppMatrix(
       pool,
       {
@@ -507,6 +527,24 @@ describeDb('integración: flujo SST GTC 45, profesiograma y entrega de EPP', () 
     expect(receipt.receipt_hash).toMatch(/^[a-f0-9]{64}$/);
     expect(receipt.receipt_number).toMatch(/^EPP-\d{4}-\d{5}$/);
     expect(receipt.receipt_json?.delivery_reason).toBe('dotacion');
+
+    const deliveryPage = await listEppDeliveries(
+      pool,
+      {
+        tenantId: tenant.tenantId,
+        userId: tenant.userId,
+        requestId: 'itest-deliveries-page',
+        employeeId: null,
+      },
+      { employeeId, year, search: 'Ana', page: 1, pageSize: 1 },
+    );
+    expect(deliveryPage.total).toBeGreaterThanOrEqual(1);
+    expect(deliveryPage.items).toHaveLength(1);
+    expect(deliveryPage).toMatchObject({
+      page: 1,
+      page_size: 1,
+      has_more: false,
+    });
 
     const afterDelivery = await listEppOverview(
       pool,

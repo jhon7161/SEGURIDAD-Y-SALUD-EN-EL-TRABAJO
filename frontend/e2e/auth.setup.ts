@@ -17,7 +17,7 @@ setup('autentica al administrador de la demo', async ({ page }) => {
   await page.getByLabel('Contraseña').fill(e2ePassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/app(\/|$)/);
-  await expect(page.locator('.workspace-company strong')).toHaveText(
+  await expect(page.locator('.header-surface')).toHaveText(
     e2eCompanyName,
   );
 
