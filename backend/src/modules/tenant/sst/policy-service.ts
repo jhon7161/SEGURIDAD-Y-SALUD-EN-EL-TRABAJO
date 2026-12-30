@@ -3,6 +3,7 @@ import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { saveStandardRecordWithClient } from './workspace-service.js';
+import { colombiaYear } from '../../../lib/dates.js';
 import type { SaveStandardRecordInput } from './workspace-schemas.js';
 
 export interface PolicyActor {
@@ -260,7 +261,7 @@ export async function publishPolicy(
         actor,
         standardCode,
         { ...input, payload, status: 'complete' },
-        new Date().getUTCFullYear(),
+        colombiaYear(),
       );
 
       const summary =

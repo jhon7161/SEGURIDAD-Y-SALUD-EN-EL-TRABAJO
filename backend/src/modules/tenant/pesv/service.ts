@@ -2,6 +2,7 @@ import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
+import { colombiaYear } from '../../../lib/dates.js';
 import type {
   CreateDriverInput,
   CreateIncidentInput,
@@ -549,7 +550,7 @@ export async function createPlanActivity(
       await validateParentRefs(client, actor, input as Record<string, unknown>);
       let planId = input.plan_id ?? null;
       if (!planId) {
-        const year = input.year ?? new Date().getUTCFullYear();
+        const year = input.year ?? colombiaYear();
         const planResult = await client.query<{ id: string }>(
           `SELECT id FROM pesv.plans WHERE tenant_id = $1 AND year = $2`,
           [actor.tenantId, year],

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { colombiaYear } from '../../../lib/dates.js';
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const uuidSchema = z.string().uuid();
@@ -32,11 +33,11 @@ export const complianceYearSchema = z.coerce
   .max(2100);
 
 export const complianceYearQuerySchema = z.object({
-  year: complianceYearSchema.default(() => new Date().getFullYear()),
+  year: complianceYearSchema.default(() => colombiaYear()),
 });
 
 export const complianceListQuerySchema = z.object({
-  year: complianceYearSchema.default(() => new Date().getFullYear()),
+  year: complianceYearSchema.default(() => colombiaYear()),
   area: complianceAreaSchema.optional(),
   status: complianceEffectiveStatusSchema.optional(),
   responsible_user_id: uuidSchema.optional(),
@@ -191,7 +192,7 @@ export const complianceTemplateUpdateSchema = z
 export const complianceTemplateParamsSchema = z.object({ id: uuidSchema });
 
 export const convivenciaOverviewQuerySchema = z.object({
-  year: complianceYearSchema.default(() => new Date().getFullYear()),
+  year: complianceYearSchema.default(() => colombiaYear()),
 });
 
 export const convivenciaCaseCreateSchema = z.object({

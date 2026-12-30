@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
+import { colombiaYear } from '../../../lib/dates.js';
 import type {
   CreateAuditInput,
   UpdateAuditInput,
@@ -38,7 +39,7 @@ const AUDIT_COLUMNS = `id, standard_code, year, auditor_user_id,
   status, created_at::text, updated_at::text`;
 
 function currentYear(): number {
-  return new Date().getFullYear();
+  return colombiaYear();
 }
 
 async function loadAuditRow(

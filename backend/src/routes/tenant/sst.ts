@@ -127,7 +127,7 @@ const sstRoutes: FastifyPluginAsync = async (app) => {
           userId: ctx.userId,
           requestId: ctx.requestId,
         },
-        query.year ?? new Date().getFullYear(),
+        query.year,
         input,
       );
       return reply.header('Cache-Control', 'no-store').send(result);

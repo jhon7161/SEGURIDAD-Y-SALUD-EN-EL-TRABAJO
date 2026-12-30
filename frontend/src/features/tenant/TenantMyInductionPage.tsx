@@ -1,3 +1,4 @@
+import { currentYear } from '../../lib/year';
 import { useState } from 'react';
 import { Alert } from '../../components/Alert';
 import { FullScreenView } from '../../components/FullScreenView';
@@ -18,7 +19,7 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 
 export function TenantMyInductionPage() {
   const { data, isError } = useGetMyInductionCoursesQuery();

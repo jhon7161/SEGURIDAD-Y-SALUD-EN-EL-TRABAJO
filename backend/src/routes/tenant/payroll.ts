@@ -34,6 +34,7 @@ import {
   tenantContext,
   tenantDbGuard,
 } from './guards.js';
+import { colombiaYear } from '../../lib/dates.js';
 
 const payrollRoutes: FastifyPluginAsync = async (app) => {
   app.get(
@@ -41,7 +42,7 @@ const payrollRoutes: FastifyPluginAsync = async (app) => {
     tenantDbGuard('nm.payroll.read'),
     async (request, reply) => {
       const query = (request.query ?? {}) as { year?: string };
-      const year = Number(query.year ?? new Date().getFullYear());
+      const year = Number(query.year ?? colombiaYear());
       const ctx = tenantContext(request);
       const result = await getPayrollSettings(
         app.db,

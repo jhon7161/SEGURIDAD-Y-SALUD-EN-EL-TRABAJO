@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import type {
   SstSelfAssessmentCycle,
   SstSelfAssessmentItemStatus,
@@ -21,7 +22,7 @@ export function readSstMapState(): SstMapViewState | null {
     const parsed = JSON.parse(raw) as Partial<SstMapViewState> | null;
     if (!parsed || typeof parsed !== 'object') return null;
     return {
-      year: typeof parsed.year === 'number' ? parsed.year : new Date().getFullYear(),
+      year: typeof parsed.year === 'number' ? parsed.year : currentYear,
       search: typeof parsed.search === 'string' ? parsed.search : '',
       statusFilter: parsed.statusFilter ?? 'all',
       cycleFilter: parsed.cycleFilter ?? 'all',

@@ -66,14 +66,13 @@ export const suggestions: Record<string, [GtcControlType, string]> = {
   'NAT-09': ['administrativo', 'Coordinar alertas y evacuación con organismos de respuesta'],
 };
 
-export const currentYear = Number(new Intl.DateTimeFormat('es-CO', {
-  year: 'numeric', timeZone: 'America/Bogota',
-}).format(new Date()));
-export const years = Array.from({ length: currentYear - 2018 }, (_, i) => currentYear + 1 - i);
-export function readYear(search: string) {
-  const n = Number(new URLSearchParams(search).get('year'));
-  return years.includes(n) ? n : currentYear;
-}
+import {
+  availableYears as years,
+  currentYear,
+} from '../../../lib/year';
+
+export { currentYear, readYear } from '../../../lib/year';
+export { years };
 export function inPeriod(row: {evaluation_date: string; status: string}, period: string) {
   if (!period) return true;
   if (period === 'pending') return row.status !== 'cerrado' && row.evaluation_date.slice(0,4) < String(currentYear);

@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { Link, useSearchParams } from 'react-router-dom';
 import { StandardWorkspace } from './StandardWorkspacePage';
 
@@ -32,7 +33,7 @@ const HEALTHY_STANDARDS: HealthyStandardOption[] = [
 ];
 
 const DEFAULT_STANDARD: HealthyStandardCode = '3.1.8';
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 
 /**
  * Entorno saludable dentro de Medicina laboral.

@@ -16,14 +16,7 @@ import {
 } from '../../api/tenantApi';
 import { SstDashboardAttentionView } from './SstDashboardAttentionView';
 import { formatDate, formatDateTime } from './standardUi';
-
-function defaultCycleYear(): number {
-  const now = new Date();
-  const month = now.getMonth();
-  return month === 10 || month === 11
-    ? now.getFullYear() + 1
-    : now.getFullYear();
-}
+import { readYear } from './prevention';
 
 function statusLabel(status: string): string {
   if (status === 'active') return 'Ciclo activo';
@@ -208,13 +201,7 @@ function AttentionTable({ items }: { items: SstEcosystemItem[] }) {
 export function SstCyclePage() {
   const context = useAppSelector((state) => state.auth.context);
   const [searchParams, setSearchParams] = useSearchParams();
-  const requestedYear = Number(searchParams.get('year'));
-  const year =
-    Number.isInteger(requestedYear) &&
-    requestedYear >= 2020 &&
-    requestedYear <= 2100
-      ? requestedYear
-      : defaultCycleYear();
+  const year = readYear(searchParams.toString());
   const {
     currentData: data,
     isFetching,

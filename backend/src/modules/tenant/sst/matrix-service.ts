@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
+import { colombiaYear } from '../../../lib/dates.js';
 import type {
   CreateMatrixInput,
   MatrixColumn,
@@ -167,7 +168,7 @@ const SUMMARY_COLUMNS = `id, name, description, source_key, source_label,
 const DETAIL_COLUMNS = `${SUMMARY_COLUMNS}, columns, rows`;
 
 function currentYear(): number {
-  return new Date().getFullYear();
+  return colombiaYear();
 }
 
 function sourceDefinition(key: SourceKey): SourceDefinition {

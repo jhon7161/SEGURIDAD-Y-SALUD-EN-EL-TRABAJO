@@ -1,3 +1,4 @@
+import { currentYear } from '../../lib/year';
 import { useRef, useState } from 'react';
 import { Alert } from '../../components/Alert';
 import { queryErrorMessage } from '../../lib/api';
@@ -12,7 +13,7 @@ import {
 import { allowedMime, uploadFileToSignedUrl } from './files';
 import { OpenFileButton } from './OpenFileButton';
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
 const STATUS_LABELS: Record<SstCourseStatus, string> = {

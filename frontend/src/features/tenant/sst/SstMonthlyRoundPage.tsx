@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
@@ -12,7 +13,7 @@ import {
   monthlyActivityDefinition,
 } from './monthlyActivities';
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 const CURRENT_MONTH = new Date().getMonth() + 1;
 
 const INSPECTIONS = [

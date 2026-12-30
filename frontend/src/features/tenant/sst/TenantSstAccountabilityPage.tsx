@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
@@ -5,7 +6,7 @@ import { queryErrorMessage } from '../../../lib/api';
 import { useGetSstStandardWorkspaceQuery } from '../../api/tenantApi';
 import { Standard261 } from './components/Standard261';
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 
 /**
  * Rendición de cuentas del estándar 2.6.1 cargada en línea dentro de Dirección.

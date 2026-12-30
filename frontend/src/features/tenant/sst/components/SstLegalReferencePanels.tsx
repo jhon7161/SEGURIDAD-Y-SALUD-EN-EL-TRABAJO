@@ -1,3 +1,4 @@
+import { currentYear } from '../../../../lib/year';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -11,7 +12,7 @@ import {
   SST_LEGAL_OBLIGATIONS,
 } from '../sstLegalCatalog';
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 
 function normalize(value: unknown): string {
   return String(value ?? '')

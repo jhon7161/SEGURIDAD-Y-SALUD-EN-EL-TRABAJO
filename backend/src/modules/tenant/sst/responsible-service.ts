@@ -6,6 +6,7 @@ import type {
 } from './standards-schemas.js';
 import type { StandardsActor } from './standards-service.js';
 import { saveStandardRecordWithClient } from './workspace-service.js';
+import { assertCycleEditable } from './year.js';
 
 export async function lockSstResponsible(
   client: PoolClient,
@@ -21,6 +22,12 @@ async function assertEditable(
   actor: StandardsActor,
   year: number,
 ) {
+  await assertCycleEditable(
+    client,
+    actor.tenantId,
+    year,
+    `La vigencia ${year} está cerrada; el responsable SG-SST está en solo lectura.`,
+  );
   const result = await client.query(
     `SELECT 1 FROM sst.self_assessments
       WHERE tenant_id = $1 AND year = $2 AND status = 'finalized'`,

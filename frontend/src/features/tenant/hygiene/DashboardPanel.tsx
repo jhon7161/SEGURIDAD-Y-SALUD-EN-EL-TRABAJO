@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { useMemo, useState } from 'react';
 import { queryErrorMessage } from '../../../lib/api';
 import { FullScreenView } from '../../../components/FullScreenView';
@@ -65,7 +66,7 @@ function chartSummary(series: ChartSeries[]): string[] {
   ];
 }
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 const EMPTY_LIST: never[] = [];
 
 export function DashboardPanel({

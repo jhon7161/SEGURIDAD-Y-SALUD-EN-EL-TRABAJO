@@ -1,3 +1,4 @@
+import { currentYear } from '../../../../lib/year';
 import { useMemo, useState } from 'react';
 import { Alert } from '../../../../components/Alert';
 import { OpenFileButton } from '../../OpenFileButton';
@@ -25,7 +26,7 @@ function monthLabel(key: string): string {
   }).format(new Date(year, (month ?? 1) - 1, 1));
 }
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 
 export function Standard314Exams({
   workspace,

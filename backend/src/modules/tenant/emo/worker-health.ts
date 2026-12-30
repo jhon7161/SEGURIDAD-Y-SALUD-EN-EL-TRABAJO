@@ -495,7 +495,7 @@ export async function getWorkerOccupationalHealth(
       const today = new Intl.DateTimeFormat('sv-SE', {
         timeZone: 'America/Bogota',
       }).format(new Date());
-      const currentYear = yearOfDate(today) ?? new Date().getFullYear();
+      const currentYear = yearOfDate(today) ?? Number(today.slice(0, 4));
       const selectedYear = options.year ?? currentYear;
       const summary = buildWorkerHealthSummary({
         exams: loaded.exams,

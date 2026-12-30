@@ -1,3 +1,4 @@
+import { currentYear } from '../../../../lib/year';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../../components/Alert';
@@ -83,7 +84,7 @@ const numberFormatter = new Intl.NumberFormat('es-CO', {
   maximumFractionDigits: 0,
 });
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 
 function evidenceType(item: SstStandardEvidence): AtelEventType | null {
   const text = `${item.title} ${item.notes ?? ''} ${item.file_name ?? ''}`.toLowerCase();

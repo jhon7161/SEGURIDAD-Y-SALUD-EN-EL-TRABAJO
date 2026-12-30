@@ -34,7 +34,7 @@ const sstEcosystemRoutes: FastifyPluginAsync = async (app) => {
           userId: ctx.userId,
           requestId: ctx.requestId,
         },
-        query.year ?? new Date().getFullYear(),
+        query.year,
       );
       return reply.header('Cache-Control', 'no-store').send(result);
     },
@@ -53,7 +53,7 @@ const sstEcosystemRoutes: FastifyPluginAsync = async (app) => {
           userId: ctx.userId,
           requestId: ctx.requestId,
         },
-        query.year ?? new Date().getFullYear(),
+        query.year,
       );
       return reply.header('Cache-Control', 'no-store').send(result);
     },
@@ -72,7 +72,7 @@ const sstEcosystemRoutes: FastifyPluginAsync = async (app) => {
           userId: ctx.userId,
           requestId: ctx.requestId,
         },
-        query.year ?? new Date().getFullYear(),
+        query.year,
       );
       return reply.header('Cache-Control', 'no-store').send(result);
     },
@@ -147,7 +147,7 @@ const sstEcosystemRoutes: FastifyPluginAsync = async (app) => {
           requestId: ctx.requestId,
         },
         params.code,
-        query.year ?? new Date().getFullYear(),
+        query.year,
       );
       return reply.header('Cache-Control', 'no-store').send(result);
     },

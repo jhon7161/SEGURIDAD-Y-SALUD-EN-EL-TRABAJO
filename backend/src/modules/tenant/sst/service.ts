@@ -7,6 +7,11 @@ import type {
   UpdateSelfAssessmentPopulationInput,
 } from './schemas.js';
 import { loadAutoEvidence } from './auto-evidence.js';
+import {
+  assertCycleEditable,
+  isCycleLocked,
+  resolveSstYear,
+} from './year.js';
 
 export interface SelfAssessmentActor {
   tenantId: string;
@@ -623,7 +628,18 @@ export async function getSelfAssessment(
       // La lectura puede crear el borrador y refrescar los automáticos; la
       // escritura manual sigue exigiendo sst.manage en la ruta.
       await ctx(client, actor, true);
-      const year = input.year ?? new Date().getFullYear();
+      const year = await resolveSstYear(client, actor.tenantId, input.year);
+      if (await isCycleLocked(client, actor.tenantId, year)) {
+        const existing = await getAssessment(client, actor.tenantId, year);
+        if (!existing) {
+          throw new AppError(
+            'self_assessment_not_found',
+            'No existe una autoevaluación histórica para esa vigencia cerrada.',
+            404,
+          );
+        }
+        return buildResponse(client, actor.tenantId, existing.id);
+      }
       const { assessmentId, finalized, autoRefreshedAt, needsRecalc } =
         await ensureAssessment(client, actor, year);
       const stale =
@@ -679,6 +695,7 @@ export async function updateSelfAssessmentItem(
           409,
         );
       }
+      await assertCycleEditable(client, actor.tenantId, row.year);
 
       await client.query(
         `UPDATE sst.self_assessment_items
@@ -729,6 +746,7 @@ export async function recalculateSelfAssessment(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor, true);
+      await assertCycleEditable(client, actor.tenantId, year);
       const assessment = await getAssessment(client, actor.tenantId, year);
       if (!assessment) {
         throw new AppError(
@@ -756,13 +774,26 @@ export async function recalculateSelfAssessment(
 export async function updateSelfAssessmentPopulation(
   pool: Pool,
   actor: SelfAssessmentActor,
-  year: number,
+  year: number | undefined,
   input: UpdateSelfAssessmentPopulationInput,
 ) {
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
-      const { assessmentId } = await ensureAssessment(client, actor, year);
+      year = await resolveSstYear(client, actor.tenantId, year);
+      await assertCycleEditable(client, actor.tenantId, year);
+      const { assessmentId, finalized } = await ensureAssessment(
+        client,
+        actor,
+        year,
+      );
+      if (finalized) {
+        throw new AppError(
+          'self_assessment_finalized',
+          'La autoevaluación ya está finalizada y no se puede modificar',
+          409,
+        );
+      }
       await client.query(
         `UPDATE sst.self_assessments
             SET independent_worker_count = $2,
@@ -798,6 +829,7 @@ export async function finalizeSelfAssessment(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      await assertCycleEditable(client, actor.tenantId, year);
       const assessment = await getAssessment(client, actor.tenantId, year);
       if (!assessment) {
         throw new AppError(

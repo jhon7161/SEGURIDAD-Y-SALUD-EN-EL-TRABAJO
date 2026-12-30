@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
@@ -9,7 +10,7 @@ import {
   usePinnedSstStandards,
 } from './SstPinnedStandardsContext';
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 
 function readCodes(value: unknown): string[] {
   if (!Array.isArray(value)) return [];

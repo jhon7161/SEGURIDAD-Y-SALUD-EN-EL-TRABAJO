@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 /**
  * Catálogo curado de normas colombianas de Seguridad y Salud en el Trabajo.
  *
@@ -183,7 +184,7 @@ export function gestorNormativoSearchUrl(query: string): string {
   return `https://www.funcionpublica.gov.co/dafpIndexerBGN/norma/index?${params.toString()}`;
 }
 
-export function sstLegalNewsUrl(year = new Date().getFullYear()): string {
+export function sstLegalNewsUrl(year = currentYear): string {
   const params = new URLSearchParams({
     find: 'FindNext',
     query: 'seguridad y salud en el trabajo',

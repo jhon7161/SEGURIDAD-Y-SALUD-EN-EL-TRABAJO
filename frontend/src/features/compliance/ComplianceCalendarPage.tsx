@@ -1,3 +1,4 @@
+import { currentYear as colombiaYear } from '../../lib/year';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -270,7 +271,7 @@ export function ComplianceCalendarPage({ hideNav = false }: { hideNav?: boolean 
   const [searchParams, setSearchParams] = useSearchParams();
   const [year, setYear] = useComplianceYear(defaultAnnualYear);
   const currentMonth = new Date().getMonth() + 1;
-  const nowYear = new Date().getFullYear();
+  const nowYear = colombiaYear;
 
   const viewParam = searchParams.get('view');
   const view: CalendarView =

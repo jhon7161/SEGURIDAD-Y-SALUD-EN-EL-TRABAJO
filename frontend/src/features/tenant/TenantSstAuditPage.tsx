@@ -1,3 +1,4 @@
+import { currentYear as colombiaCurrentYear } from '../../lib/year';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -28,7 +29,7 @@ const RESULT_OPTIONS: Array<{ value: SstAuditResult; label: string }> = [
 ];
 
 function currentYear(): number {
-  return new Date().getFullYear();
+  return colombiaCurrentYear;
 }
 
 function recordStatusLabel(item: SstAuditOverviewItem): string {

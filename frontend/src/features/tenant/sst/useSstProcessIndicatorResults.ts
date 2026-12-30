@@ -1,3 +1,4 @@
+import { currentYear as colombiaCurrentYear } from '../../../lib/year';
 import { useMemo } from 'react';
 import {
   useGetAllRiskControlsQuery,
@@ -192,7 +193,7 @@ export function useSstProcessIndicatorResults(
 
   const computed = useMemo(() => {
     const workersCount = accountability?.workers.count ?? 0;
-    const currentYear = new Date().getFullYear();
+    const currentYear = colombiaCurrentYear;
     const today = new Date().toISOString().slice(0, 10);
     const periodCutoff =
       year < currentYear ? `${year}-12-31` : today;

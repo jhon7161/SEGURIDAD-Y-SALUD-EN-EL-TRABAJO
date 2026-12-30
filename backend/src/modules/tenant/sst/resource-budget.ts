@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { AppError } from '../../../lib/errors.js';
 import type { SaveStandardRecordInput } from './workspace-schemas.js';
+import { assertCycleEditable } from './year.js';
 
 const amount = z.number().finite().min(0).max(999999999999.99).multipleOf(0.01);
 const resourceRowSchema = z
@@ -387,6 +388,7 @@ export async function prepareResourceBudget(
   previous: Record<string, unknown> | null,
   year: number,
 ) {
+  await assertCycleEditable(client, actor.tenantId, year);
   const finalized = await client.query(
     `SELECT 1 FROM sst.self_assessments WHERE tenant_id = $1 AND year = $2 AND status = 'finalized'`,
     [actor.tenantId, year],

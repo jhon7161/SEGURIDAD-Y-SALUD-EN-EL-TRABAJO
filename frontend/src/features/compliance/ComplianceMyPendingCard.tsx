@@ -1,3 +1,4 @@
+import { currentYear as colombiaYear } from '../../lib/year';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../components/Alert';
@@ -21,7 +22,7 @@ import {
  * obligaciones asignadas pueden cruzar el cambio de año.
  */
 export function ComplianceMyPendingCard() {
-  const currentYear = new Date().getFullYear();
+  const currentYear = colombiaYear;
   const annualYear = defaultAnnualYear();
   const currentQuery = useGetComplianceMyQuery({ year: currentYear });
   const nextQuery = useGetComplianceMyQuery(

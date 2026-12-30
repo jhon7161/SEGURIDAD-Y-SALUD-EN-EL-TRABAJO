@@ -68,9 +68,15 @@ export function NotificationsPanel() {
     missing: 'Sin registro visible', pending: 'Pendiente',
     scheduled: 'Programado', pending_result: 'Resultado pendiente',
   };
-  function openExit(id: string, medical: boolean) {
-    const path = medical ? '/app/sst/salud?seccion=emo' : '/app/sst/operacion/epp?tab=returns';
-    navigate(path + '&egreso=' + encodeURIComponent(id));
+  function openExit(id: string, medical: boolean, date: string) {
+    const params = new URLSearchParams(
+      medical ? { seccion: 'emo' } : { tab: 'returns' },
+    );
+    params.set('egreso', id);
+    if (/^\d{4}/.test(date)) params.set('year', date.slice(0, 4));
+    navigate(
+      `${medical ? '/app/sst/salud' : '/app/sst/operacion/epp'}?${params.toString()}`,
+    );
     setOpen(false);
   }
   const deadlines = api.useMySstDeadlinesQuery(
@@ -247,12 +253,12 @@ export function NotificationsPanel() {
                       <li key={worker.id}>
                         <span id={`exit-${worker.id}`}><strong>{worker.name}</strong> · {worker.date}</span>
                         {(worker.units > 0 || worker.clearance_pending) && (
-                          <button type="button" className="notification-item" aria-describedby={`exit-${worker.id}`} onClick={() => openExit(worker.id, false)}>
+                          <button type="button" className="notification-item" aria-describedby={`exit-${worker.id}`} onClick={() => openExit(worker.id, false, worker.date)}>
                             {worker.units > 0 ? 'Devolver EPP · ' + worker.units + ' ud.' : 'Revisar paz y salvo SST'}
                           </button>
                         )}
                         {ctx?.permissions.includes('sst.medical.read') && worker.exam && examLabels[worker.exam] && (
-                          <button type="button" className="notification-item" aria-describedby={`exit-${worker.id}`} onClick={() => openExit(worker.id, true)}>
+                          <button type="button" className="notification-item" aria-describedby={`exit-${worker.id}`} onClick={() => openExit(worker.id, true, worker.date)}>
                             Examen de egreso · {examLabels[worker.exam]}
                           </button>
                         )}

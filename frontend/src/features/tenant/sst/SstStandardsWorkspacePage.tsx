@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import {
   useCallback,
   useEffect,
@@ -28,7 +29,7 @@ import type { SstComponentId } from './sstComponentsCatalog';
 import { StandardWorkspace } from './StandardWorkspacePage';
 
 const STANDARD_CODE = /^\d+\.\d+\.\d+$/;
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 
 type MapFiltersState = Omit<SstMapViewState, 'scrollY'>;
 

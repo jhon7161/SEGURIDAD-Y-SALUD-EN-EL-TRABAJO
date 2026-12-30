@@ -4,6 +4,7 @@ import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { assertTenantStoragePath } from '../../../lib/storage-path.js';
+import { colombiaYear } from '../../../lib/dates.js';
 import type {
   ComplianceCloseInput,
   ComplianceEvidenceInput,
@@ -1248,7 +1249,7 @@ export async function createConvivenciaCase(
           403,
         );
       }
-      const year = new Date().getFullYear();
+      const year = colombiaYear();
       const countResult = await client.query<{ count: number }>(
         `SELECT count(*)::int AS count
            FROM compliance.convivencia_cases
@@ -1356,7 +1357,7 @@ export async function createSexualHarassmentReport(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
-      const year = new Date().getFullYear();
+      const year = colombiaYear();
       const countResult = await client.query<{ count: number }>(
         `SELECT count(*)::int AS count
            FROM compliance.sexual_harassment_reports

@@ -6,6 +6,7 @@ import {
   resourceBudgetPayload,
   resourceBudgetView,
 } from './resource-budget.js';
+import { resolveSstYear } from './year.js';
 
 export interface AccountabilityActor {
   tenantId: string;
@@ -195,7 +196,7 @@ function parseTrainingProgram(
 export async function getAccountability(
   pool: Pool,
   actor: AccountabilityActor,
-  year: number,
+  yearInput?: number,
 ) {
   try {
     return await withTransaction(pool, async (client) => {
@@ -205,6 +206,7 @@ export async function getAccountability(
         actor.userId,
         actor.requestId,
       );
+      const year = await resolveSstYear(client, actor.tenantId, yearInput);
 
       const absenceMonths = await client.query<AbsenceMonthRow>(
         `SELECT * FROM app.sst_monthly_absence_summary($1, $2)`,

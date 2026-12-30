@@ -1,3 +1,4 @@
+import { currentYear } from '../../../../lib/year';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../../../app/hooks';
@@ -293,7 +294,7 @@ export function Standard311Sociodemographic({
       await form.saveRecord({
         payload: {
           ...form.payload,
-          diagnosis_year: new Date().getFullYear(),
+          diagnosis_year: currentYear,
           population: total,
           variables: fields.map((field) => field.label).join(', '),
           findings,

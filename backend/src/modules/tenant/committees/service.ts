@@ -3,6 +3,7 @@ import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { assertTenantStoragePath } from '../../../lib/storage-path.js';
+import { colombiaYear } from '../../../lib/dates.js';
 import { createSignedUrlForPath } from '../storage/service.js';
 import { hashVotes } from './evidence.js';
 import {
@@ -775,7 +776,7 @@ export async function listCommittees(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
-      const year = input.year ?? new Date().getFullYear();
+      const year = input.year ?? colombiaYear();
       const isManager = await hasPermission(client, 'sst.manage');
       const canRead = await hasPermission(client, 'sst.read');
       const employeeId = await resolveEmployeeId(client, actor);

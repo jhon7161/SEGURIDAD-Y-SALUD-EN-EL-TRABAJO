@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { AtelPrevention } from './AtelPrevention';
 import { CausePicker } from './CausePicker';
 import { linksOf, type CauseLink } from './eventIndex';
@@ -168,7 +169,7 @@ function recordYear(record: SstManagementRecord): number {
     recordEventDate(record) ||
     metaText(record.metadata ?? {}, 'report_date') ||
     record.created_at;
-  return Number(date.slice(0, 4)) || new Date().getFullYear();
+  return Number(date.slice(0, 4)) || currentYear;
 }
 
 function isReported(record: SstManagementRecord): boolean {
@@ -342,7 +343,7 @@ export function SstAtelPage() {
 
   const years = useMemo(
     () =>
-      [...new Set([new Date().getFullYear(), ...records.map(recordYear)])].sort(
+      [...new Set([currentYear, ...records.map(recordYear)])].sort(
         (a, b) => b - a,
       ),
     [records],

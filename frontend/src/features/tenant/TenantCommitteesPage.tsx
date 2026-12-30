@@ -1,3 +1,4 @@
+import { currentYear } from '../../lib/year';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../app/hooks';
@@ -146,7 +147,7 @@ function CandidateGrid({
   );
 }
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 
 interface TenantCommitteesPageProps {
   fixedType?: CommitteeType;

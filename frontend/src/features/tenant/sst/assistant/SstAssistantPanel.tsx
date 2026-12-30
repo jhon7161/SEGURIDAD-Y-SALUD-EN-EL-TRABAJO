@@ -1,3 +1,4 @@
+import { currentYear } from '../../../../lib/year';
 import {
   useEffect,
   useMemo,
@@ -105,7 +106,7 @@ function parseYear(search: string): number {
   ) {
     return requested;
   }
-  return new Date().getFullYear();
+  return currentYear;
 }
 
 function confidenceLabel(confidence: AssistantAnswer['confidence']): string {

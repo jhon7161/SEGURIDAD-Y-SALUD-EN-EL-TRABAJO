@@ -1,3 +1,4 @@
+import { currentYear as colombiaYear } from '../../lib/year';
 import { useState, type FormEvent } from 'react';
 import {
   Link,
@@ -33,7 +34,7 @@ function loginDestination(
   return '/app';
 }
 
-const currentYear = new Date().getFullYear();
+const currentYear = colombiaYear;
 
 export function LoginPage() {
   const dispatch = useAppDispatch();

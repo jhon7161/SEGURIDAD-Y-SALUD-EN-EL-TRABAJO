@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
@@ -80,7 +81,7 @@ const PLAN_LABELS: Record<string, string> = {
   large_60: 'Plan de 60 estándares',
 };
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 const NOW = new Date();
 
 interface CycleGroup {

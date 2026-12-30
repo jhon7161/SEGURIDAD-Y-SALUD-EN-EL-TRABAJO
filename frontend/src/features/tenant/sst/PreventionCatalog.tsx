@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { useEffect, useRef, useState } from 'react';
 import { useMatrixFullscreen } from '../../../components/MatrixFullscreen';
 import './masterBoard.css';
@@ -122,7 +123,7 @@ export function PreventionCatalog({
   const [year, setYear] = useState(() =>
     /^[0-9]{4}$/.test(params.get('year') || '')
       ? params.get('year')!
-      : String(new Date().getFullYear()),
+      : String(currentYear),
   );
   const [kind, setKind] = useState<keyof typeof categories>('hazard');
   const [search, filter] = useState('');

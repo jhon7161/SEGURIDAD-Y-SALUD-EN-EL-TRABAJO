@@ -1,3 +1,4 @@
+import { currentYear } from '../../lib/year';
 import { EppCoverage } from './sst/EppCoverage';
 import { readYear, years } from './sst/prevention';
 import { GuideSuggestions } from './sst/GuideSuggestions';
@@ -153,7 +154,7 @@ const emptySpecialForm = {
   certificate_file: null as File | null,
 };
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 const EMPTY_LIST: never[] = [];
 
 export function TenantEppPage() {

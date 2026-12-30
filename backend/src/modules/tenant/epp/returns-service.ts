@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
+import { colombiaYear } from '../../../lib/dates.js';
 import type { EppActor } from './service.js';
 import type { EppClearanceInput, EppReturnInput } from './schemas.js';
 
@@ -414,7 +415,7 @@ export async function issueSstClearance(
       );
 
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1), 0)', [
-        `sst_clearance:${actor.tenantId}:${new Date().getFullYear()}`,
+        `sst_clearance:${actor.tenantId}:${colombiaYear()}`,
       ]);
       const previous = await client.query(
         `SELECT 1 FROM sst.sst_clearances WHERE tenant_id=$1 AND employee_id=$2
@@ -428,9 +429,9 @@ export async function issueSstClearance(
         `SELECT count(*)::int AS count
            FROM sst.sst_clearances
           WHERE tenant_id = $1 AND certificate_number LIKE $2`,
-        [actor.tenantId, `PYS-${new Date().getFullYear()}-%`],
+        [actor.tenantId, `PYS-${colombiaYear()}-%`],
       );
-      const certificateNumber = `PYS-${new Date().getFullYear()}-${String(
+      const certificateNumber = `PYS-${colombiaYear()}-${String(
         (count.rows[0]?.count ?? 0) + 1,
       ).padStart(5, '0')}`;
       const issuedAt = new Date().toISOString();

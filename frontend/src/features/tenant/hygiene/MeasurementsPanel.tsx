@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { MeasurementReview } from './MeasurementReview';
 import { useGuideContext } from '../sst/useGuideContext';
 import { GuideSuggestions } from '../sst/GuideSuggestions';
@@ -62,7 +63,7 @@ function emptyForm() {
   };
 }
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 const EMPTY_LIST: never[] = [];
 
 export function MeasurementsPanel({

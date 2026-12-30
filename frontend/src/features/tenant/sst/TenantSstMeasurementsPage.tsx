@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { useAppSelector } from '../../../app/hooks';
 import { CommitteeIndicators } from './CommitteeIndicators';
 import { EmergencyIndicators } from './EmergencyIndicators';
@@ -130,7 +131,7 @@ function countLabel(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 
 export function TenantSstMeasurementsPage() {
   const [searchParams, setSearchParams] = useSearchParams();

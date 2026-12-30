@@ -4,12 +4,7 @@ import { getAccountability } from '../../modules/tenant/sst/accountability-servi
 import { tenantContext, tenantDbGuard } from './guards.js';
 
 const accountabilityQuerySchema = z.object({
-  year: z.coerce
-    .number()
-    .int()
-    .min(2000)
-    .max(2100)
-    .default(new Date().getFullYear()),
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
 });
 
 const sstAccountabilityRoutes: FastifyPluginAsync = async (app) => {

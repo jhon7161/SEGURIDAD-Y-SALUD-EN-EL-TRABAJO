@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
 import { FullScreenView } from '../../../components/FullScreenView';
@@ -39,7 +40,7 @@ export function SstSiteDashboardView({
   site,
   onClose,
 }: SstSiteDashboardViewProps) {
-  const year = new Date().getFullYear();
+  const year = currentYear;
   const management = useGetSstManagementRecordsQuery({ site_id: site.id });
   const cases = useGetSstCasesQuery({ year });
   const equipment = useGetSstEquipmentQuery({ site_id: site.id });

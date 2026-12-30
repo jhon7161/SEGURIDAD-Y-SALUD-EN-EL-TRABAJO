@@ -15,6 +15,7 @@ import {
   type LegalOverrideRow,
   type LegalRequirementRow,
 } from './legal-engine-core.js';
+import { resolveSstYear } from './year.js';
 
 export interface LegalEngineActor {
   tenantId: string;
@@ -341,7 +342,7 @@ export async function captureCycleLegalSnapshot(
 export async function getLegalEngine(
   pool: Pool,
   actor: LegalEngineActor,
-  year: number,
+  year?: number,
 ) {
   try {
     return await withTransaction(pool, async (client) => {
@@ -351,6 +352,7 @@ export async function getLegalEngine(
         actor.userId,
         actor.requestId,
       );
+      year = await resolveSstYear(client, actor.tenantId, year);
       const cycle = await client.query<{ status: string }>(
         `SELECT status::text AS status FROM sst.cycles
           WHERE tenant_id = $1 AND year = $2`,

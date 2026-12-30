@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
@@ -102,7 +103,7 @@ function sveRecordUrl(record: WorkerSveRecord, employeeId: string) {
     seccion: 'sve',
     empleado: employeeId,
     seguimiento: record.id,
-    year: String(record.sve_year ?? new Date().getFullYear()),
+    year: String(record.sve_year ?? currentYear),
   });
   if (record.program && record.program !== 'visual') {
     params.set('program', record.program);
@@ -115,7 +116,7 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
   const [view, setView] = useState<'year' | 'history' | 'current' | 'upcoming'>(
     'year',
   );
-  const [year, setYear] = useState(new Date().getFullYear());
+  const [year, setYear] = useState(currentYear);
   const [page, setPage] = useState(1);
   const query = useGetWorkerOccupationalHealthQuery(
     { employeeId, year, view, page, pageSize: 20 },

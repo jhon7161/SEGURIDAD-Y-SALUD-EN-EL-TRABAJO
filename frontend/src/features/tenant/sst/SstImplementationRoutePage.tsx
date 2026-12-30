@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
@@ -12,7 +13,7 @@ import {
 } from '../../api/tenantApi';
 import type { SstLegalPhase } from './sstLegalCatalog';
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 
 const CYCLE_ORDER: SstSelfAssessmentCycle[] = [
   'planear',

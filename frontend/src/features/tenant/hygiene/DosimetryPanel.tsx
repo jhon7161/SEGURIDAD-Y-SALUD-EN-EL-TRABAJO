@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { useEffect, useMemo, useState } from 'react';
 import { queryErrorMessage } from '../../../lib/api';
 import { FullScreenView } from '../../../components/FullScreenView';
@@ -37,7 +38,7 @@ function emptyForm() {
   };
 }
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 const EMPTY_LIST: never[] = [];
 
 export function DosimetryPanel({ canManage }: DosimetryPanelProps) {

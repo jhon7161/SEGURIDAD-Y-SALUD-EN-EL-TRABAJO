@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { colombiaYear } from '../../../lib/dates.js';
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida AAAA-MM-DD');
 const uuidSchema = z.string().uuid();
@@ -12,7 +13,7 @@ const nullableTime = timeSchema.nullable().optional();
 
 export const pesvIdParamsSchema = z.object({ id: uuidSchema });
 export const pesvYearQuerySchema = z.object({
-  year: z.coerce.number().int().min(2020).max(2100).default(() => new Date().getFullYear()),
+  year: z.coerce.number().int().min(2020).max(2100).default(() => colombiaYear()),
 });
 
 export const pesvPlanSchema = z.object({

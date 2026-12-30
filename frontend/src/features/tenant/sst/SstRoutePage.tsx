@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Link,
@@ -22,7 +23,7 @@ import {
   type SstLegalPhase,
 } from './sstLegalCatalog';
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 const CURRENT_MONTH = new Date().getMonth() + 1;
 
 const PHASE_MODULES: Record<

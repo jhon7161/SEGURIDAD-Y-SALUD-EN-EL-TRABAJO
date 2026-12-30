@@ -1,3 +1,4 @@
+import { readYear } from './prevention';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
@@ -620,14 +621,8 @@ export function SstConditionalRequirementsPage() {
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) &&
     !context?.read_only;
-  const currentYear = new Date().getFullYear();
-  const requestedYear = Number(searchParams.get('year'));
-  const year =
-    Number.isInteger(requestedYear) &&
-    requestedYear >= 2020 &&
-    requestedYear <= 2100
-      ? requestedYear
-      : currentYear;
+  const year = readYear(searchParams.toString());
+  const currentYear = year;
   const yearOptions = Array.from(
     new Set([year, currentYear, currentYear - 1, currentYear - 2]),
   ).sort((a, b) => b - a);

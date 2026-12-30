@@ -18,6 +18,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
 import { queryErrorMessage } from '../../../lib/api';
+import { readYear } from './prevention';
 import {
   useGetSstEcosystemOverviewQuery,
   useGetTenantSitesQuery,
@@ -89,14 +90,6 @@ const MONTHS = [
 const STANDARD_OPTIONS = [...SST_ECOSYSTEM_STANDARDS].sort((a, b) =>
   a.code.localeCompare(b.code, undefined, { numeric: true }),
 );
-
-function defaultCycleYear(): number {
-  const now = new Date();
-  const month = now.getMonth();
-  return month === 10 || month === 11
-    ? now.getFullYear() + 1
-    : now.getFullYear();
-}
 
 function cloneDesign(design: SstEcosystemDesign): SstEcosystemDesign {
   return JSON.parse(JSON.stringify(design)) as SstEcosystemDesign;
@@ -300,13 +293,7 @@ function StepCheck({ complete, label }: { complete: boolean; label: string }) {
 export function SstDesignPage() {
   const context = useAppSelector((state) => state.auth.context);
   const [searchParams, setSearchParams] = useSearchParams();
-  const requestedYear = Number(searchParams.get('year'));
-  const year =
-    Number.isInteger(requestedYear) &&
-    requestedYear >= 2020 &&
-    requestedYear <= 2100
-      ? requestedYear
-      : defaultCycleYear();
+  const year = readYear(searchParams.toString());
   const { data, isLoading, isError, error, refetch } =
     useGetSstEcosystemOverviewQuery({ year });
   const [saveDesign, saveState] = useSaveSstEcosystemDesignMutation();

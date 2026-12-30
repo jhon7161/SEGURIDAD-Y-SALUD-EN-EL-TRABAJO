@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { useMemo, useState, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useGetSstManagementRecordsQuery } from '../../api/tenantApi';
@@ -143,8 +144,8 @@ export function EventNote({ events }: { events: Index }) {
 }
 export function EventSummary() {
   const [params] = useSearchParams();
-  const [currentYear] = useState(() => String(new Date().getFullYear()));
-  const [year, setYear] = useState(params.get('year') || currentYear);
+  const [baseYear] = useState(() => String(currentYear));
+  const [year, setYear] = useState(params.get('year') || String(currentYear));
   const [filters, setFilters] = useState<Filters>({});
   const [kind, setKind] = useState('hazard');
   const events = useEventIndex(year, false, filters);
@@ -167,7 +168,7 @@ export function EventSummary() {
           Periodo
           <select value={year} onChange={(e) => setYear(e.target.value)}>
             <option value="">Histórico</option>
-            {[...new Set([...events.years, year, currentYear])]
+            {[...new Set([...events.years, year, baseYear])]
               .filter(Boolean)
               .sort()
               .reverse()

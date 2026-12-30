@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
+import { colombiaYear } from '../../../lib/dates.js';
 import type {
   CourseEvidenceInput,
   CourseReviewInput,
@@ -85,7 +86,7 @@ function asIso(value: Date | string | null): string | null {
 }
 
 function currentYear(year?: number): number {
-  return year ?? new Date().getFullYear();
+  return year ?? colombiaYear();
 }
 
 async function ctx(client: PoolClient, actor: CourseActor) {

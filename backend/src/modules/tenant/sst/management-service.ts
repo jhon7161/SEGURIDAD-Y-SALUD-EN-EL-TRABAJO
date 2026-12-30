@@ -8,6 +8,8 @@ import type {
   CreateManagementRecordInput,
   UpdateManagementRecordInput,
 } from './management-schemas.js';
+import { assertCycleEditable } from './year.js';
+import { colombiaYear } from '../../../lib/dates.js';
 
 export interface ManagementActor {
   tenantId: string;
@@ -563,6 +565,25 @@ export async function validateRelocationFollowUp(
   return move.site;
 }
 
+function managementRecordYear(record: {
+  metadata?: Record<string, unknown> | null;
+  due_date?: string | null;
+  start_date?: string | null;
+  created_at?: string | null;
+}): number {
+  const rawYear = record.metadata?.year;
+  const metaYear =
+    typeof rawYear === 'number'
+      ? rawYear
+      : typeof rawYear === 'string' && /^\d{4}$/.test(rawYear)
+        ? Number(rawYear)
+        : null;
+  if (metaYear && metaYear >= 2020 && metaYear <= 2100) return metaYear;
+  const date = record.due_date || record.start_date || record.created_at || '';
+  const year = Number(date.slice(0, 4));
+  return year >= 2020 && year <= 2100 ? year : colombiaYear();
+}
+
 export async function createManagementRecord(
   pool: Pool,
   actor: ManagementActor,
@@ -578,6 +599,15 @@ export async function createManagementRecord(
       );
       if (input.metadata?.source === 'document_review') throw new AppError('forbidden', 'Usa el registro documental.', 403);
       await validateExecutionAction(client, actor.tenantId, input);
+      await assertCycleEditable(
+        client,
+        actor.tenantId,
+        managementRecordYear({
+          metadata: input.metadata,
+          due_date: input.due_date,
+          start_date: input.start_date,
+        }),
+      );
       const destination = await validateRelocationFollowUp(client, actor.tenantId, input);
       if (destination) input = { ...input, site_id: destination };
       await assertStandardCodes(client, input.standard_codes);
@@ -664,11 +694,13 @@ export async function updateManagementRecord(
         evidence_name: string | null;
         signed_date: string | null;
         metadata: Record<string, unknown>;
+        created_at: string;
       }>(
         `SELECT id, site_id, record_type, standard_codes, title, description,
                 responsible_user_id, responsible_employee_id,
                 start_date::text, due_date::text, status, progress,
-                evidence_path, evidence_name, signed_date::text, metadata
+                evidence_path, evidence_name, signed_date::text, metadata,
+                created_at::text
            FROM sst.management_records
           WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL AND metadata->>'source' IS DISTINCT FROM 'document_review'`,
         [id, actor.tenantId],
@@ -697,6 +729,16 @@ export async function updateManagementRecord(
       }
       if (merged.metadata?.source === 'document_review') throw new AppError('forbidden', 'Usa el registro documental.', 403);
       await validateExecutionAction(client, actor.tenantId, merged, current);
+      await assertCycleEditable(
+        client,
+        actor.tenantId,
+        managementRecordYear({
+          metadata: merged.metadata,
+          due_date: merged.due_date,
+          start_date: merged.start_date,
+          created_at: current.created_at,
+        }),
+      );
       const destination = await validateRelocationFollowUp(client, actor.tenantId, merged, { ...current.metadata, status: current.status });
       if (destination) merged.site_id = destination;
       await assertStandardCodes(client, merged.standard_codes);
@@ -784,9 +826,12 @@ export async function deleteManagementRecord(
         site_id: string | null;
         evidence_path: string | null;
         evidence_name: string | null;
+        due_date: string | null;
+        created_at: string;
       }>(
-        `SELECT record_type, title, metadata, start_date::text,
-                responsible_employee_id, site_id, evidence_path, evidence_name
+        `SELECT record_type, title, metadata, start_date::text, due_date::text,
+                responsible_employee_id, site_id, evidence_path, evidence_name,
+                created_at::text
            FROM sst.management_records
           WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL AND metadata->>'source' IS DISTINCT FROM 'document_review'`,
         [id, actor.tenantId],
@@ -799,6 +844,16 @@ export async function deleteManagementRecord(
         client,
         current.record_type,
         current.metadata,
+      );
+      await assertCycleEditable(
+        client,
+        actor.tenantId,
+        managementRecordYear({
+          metadata: current.metadata,
+          due_date: current.due_date,
+          start_date: current.start_date,
+          created_at: current.created_at,
+        }),
       );
       const result = await client.query(
         `UPDATE sst.management_records

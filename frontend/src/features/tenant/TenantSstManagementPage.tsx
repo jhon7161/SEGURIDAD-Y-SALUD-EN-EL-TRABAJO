@@ -1,3 +1,4 @@
+import { readYear } from './sst/prevention';
 import { confirmAction } from '../../lib/confirm';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -247,7 +248,7 @@ function typeForStandard(code: string): SstManagementRecordType {
 export function TenantSstManagementPage() {
   const context = useAppSelector((state) => state.auth.context);
   const [searchParams] = useSearchParams();
-  const currentYear = new Date().getFullYear();
+  const currentYear = readYear(searchParams.toString());
   const { data: assessment, isError: assessmentError } =
     useGetSstSelfAssessmentQuery({ year: currentYear });
   const { data: employeesData } = useGetEmployeesQuery({});

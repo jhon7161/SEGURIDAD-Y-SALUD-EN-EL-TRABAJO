@@ -17,6 +17,7 @@ import { syncCycleActivities } from './activity-service.js';
 import { syncPlanToOrigins } from './plan-sync.js';
 import { captureCycleLegalSnapshot } from './legal-engine.js';
 import { buildCoverageMatrix } from './ecosystem-coverage.js';
+import { resolveSstYear } from './year.js';
 
 export { inferActivitySource } from './activity-source.js';
 
@@ -1399,7 +1400,7 @@ async function buildSnapshot(
     loadProfileAndAssessment(client, tenantId, year),
   ]);
   const design = normalizeDesign(cycle?.design, cycle, profile);
-  const [rows, evidenceMap, actions, autoMap, availableYears, medicalPermission] =
+  const [rows, evidenceMap, liveActions, autoMap, availableYears, medicalPermission] =
     await Promise.all([
       loadStandardRows(client, tenantId, assessment, cycle ?? profile),
       loadEvidenceAggregates(client, tenantId, year),
@@ -1415,6 +1416,10 @@ async function buildSnapshot(
   const frozen = cycle?.status === 'closed' && cycle.closure.version === 1
     && Array.isArray(cycle.closure.standards)
     ? cycle.closure.standards as EcosystemItem[] : null;
+  const frozenActions = cycle?.status === 'closed'
+    && Array.isArray(cycle.closure.actions)
+    ? cycle.closure.actions as ActionRow[] : null;
+  const actions = frozenActions ?? liveActions;
   const items = frozen ?? rows.map((row) =>
     computeItem(
       row,
@@ -1914,7 +1919,7 @@ function serializeOverview(snapshot: EcosystemSnapshot) {
 export async function getEcosystemOverview(
   pool: Pool,
   actor: EcosystemActor,
-  year: number,
+  year?: number,
 ) {
   try {
     return await withTransaction(pool, async (client) => {
@@ -1924,7 +1929,12 @@ export async function getEcosystemOverview(
         actor.userId,
         actor.requestId,
       );
-      const snapshot = await buildSnapshot(client, actor.tenantId, year);
+      const resolvedYear = await resolveSstYear(client, actor.tenantId, year);
+      const snapshot = await buildSnapshot(
+        client,
+        actor.tenantId,
+        resolvedYear,
+      );
       return serializeOverview(snapshot);
     });
   } catch (error) {
@@ -1935,7 +1945,7 @@ export async function getEcosystemOverview(
 export async function listEcosystemStandards(
   pool: Pool,
   actor: EcosystemActor,
-  year: number,
+  year?: number,
 ) {
   try {
     return await withTransaction(pool, async (client) => {
@@ -1945,9 +1955,14 @@ export async function listEcosystemStandards(
         actor.userId,
         actor.requestId,
       );
-      const snapshot = await buildSnapshot(client, actor.tenantId, year);
+      const resolvedYear = await resolveSstYear(client, actor.tenantId, year);
+      const snapshot = await buildSnapshot(
+        client,
+        actor.tenantId,
+        resolvedYear,
+      );
       return {
-        year,
+        year: resolvedYear,
         cycle: {
           id: snapshot.cycle?.id ?? null,
           status: snapshot.cycle?.status ?? 'draft',
@@ -2095,7 +2110,7 @@ function publicClosure(cycle: CycleRow | null) {
 export async function getEcosystemCoverage(
   pool: Pool,
   actor: EcosystemActor,
-  year: number,
+  year?: number,
 ) {
   try {
     return await withTransaction(pool, async (client) => {
@@ -2105,6 +2120,7 @@ export async function getEcosystemCoverage(
         actor.userId,
         actor.requestId,
       );
+      year = await resolveSstYear(client, actor.tenantId, year);
       const cycle = await loadCycle(client, actor.tenantId, year);
       if (cycle?.status === 'closed' && cycle.closure.coverageMatrix) {
         const matrix = cycle.closure.coverageMatrix as CoverageMatrix;
@@ -2132,7 +2148,7 @@ export async function getEcosystemStandard(
   pool: Pool,
   actor: EcosystemActor,
   code: string,
-  year: number,
+  year?: number,
 ) {
   try {
     return await withTransaction(pool, async (client) => {
@@ -2142,6 +2158,7 @@ export async function getEcosystemStandard(
         actor.userId,
         actor.requestId,
       );
+      year = await resolveSstYear(client, actor.tenantId, year);
       const snapshot = await buildSnapshot(client, actor.tenantId, year);
       const item = snapshot.items.find((entry) => entry.code === code);
       if (!item) {
@@ -2494,6 +2511,7 @@ export async function closeEcosystemCycle(
       const closure = {
         version: 1,
         standards,
+        actions: snapshot.actions,
         coverageMatrix: { summary, rows },
         closedAt: new Date().toISOString(),
         summary: snapshot.summary,

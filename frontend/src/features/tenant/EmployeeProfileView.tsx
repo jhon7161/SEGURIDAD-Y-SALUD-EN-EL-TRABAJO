@@ -1,3 +1,4 @@
+import { currentYear } from '../../lib/year';
 import {EmployeeExposure} from './hygiene/EmployeeExposure';
 import { WorkerOccupationalHealth } from './sst/WorkerOccupationalHealth';
 import { confirmAction } from '../../lib/confirm';
@@ -179,7 +180,7 @@ function RequirementRow({
   );
 }
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 const CURRENT_UTC_YEAR = new Date().getUTCFullYear();
 
 export function EmployeeProfileView({

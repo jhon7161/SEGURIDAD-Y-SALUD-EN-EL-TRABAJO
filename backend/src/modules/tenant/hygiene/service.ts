@@ -3,6 +3,7 @@ import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { assertTenantStoragePath } from '../../../lib/storage-path.js';
+import { colombiaYear } from '../../../lib/dates.js';
 import {
   DEFAULT_ENABLED_FACTORS,
   DOSIMETRY_LIMITS,
@@ -1016,7 +1017,7 @@ export async function getDashboard(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
-      const year = filters.year ?? new Date().getFullYear();
+      const year = filters.year ?? colombiaYear();
       const areaParam = filters.areaId ?? null;
 
       const monthly = await client.query(

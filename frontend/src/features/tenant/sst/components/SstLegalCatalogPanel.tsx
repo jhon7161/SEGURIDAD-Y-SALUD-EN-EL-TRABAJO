@@ -1,3 +1,4 @@
+import { currentYear } from '../../../../lib/year';
 import { useMemo, useRef, useState } from 'react';
 import {
   useDeleteSstLegalOverrideMutation,
@@ -100,7 +101,7 @@ export function SstLegalCatalogPanel({
   year,
 }: SstLegalCatalogPanelProps) {
   const { currentData: engine, isError: engineError } = useGetSstLegalEngineQuery(
-    { year: year ?? new Date().getFullYear() },
+    { year: year ?? currentYear },
     { refetchOnMountOrArgChange: true },
   );
   const [saveOverride, saveOverrideState] = useSaveSstLegalOverrideMutation();

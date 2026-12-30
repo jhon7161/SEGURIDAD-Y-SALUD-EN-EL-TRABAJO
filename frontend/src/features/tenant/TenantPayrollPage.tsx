@@ -1,3 +1,4 @@
+import { currentYear } from '../../lib/year';
 import { useMemo, useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { queryErrorMessage } from '../../lib/api';
@@ -54,7 +55,7 @@ function monthLabel(year: number, month: number): string {
   }).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 const CURRENT_MONTH = new Date().getMonth() + 1;
 const EMPTY_LIST: never[] = [];
 

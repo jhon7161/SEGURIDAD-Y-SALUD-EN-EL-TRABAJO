@@ -16,6 +16,11 @@ import {
   STANDARD_BY_CODE,
   type StandardFieldDefinition,
 } from "./standard-definitions.generated.js";
+import {
+  assertCycleEditable,
+  isCycleLocked,
+  resolveSstYear,
+} from "./year.js";
 import type {
   OverrideStandardInput,
   SaveStandardRecordInput,
@@ -113,10 +118,6 @@ interface HistoryRow {
   changed_by: string | null;
   changed_by_name: string | null;
   created_at: string;
-}
-
-function currentYear(): number {
-  return new Date().getFullYear();
 }
 
 function mapRecordStatus(status: string): WorkspaceStatus {
@@ -351,6 +352,7 @@ async function buildWorkspace(
   code: string,
   year: number,
 ) {
+  const cycleLocked = await isCycleLocked(client, actor.tenantId, year);
   const standard = await loadStandard(client, code);
   const record = await loadRecord(client, actor.tenantId, code);
   const item = await loadAssessmentItem(client, actor.tenantId, year, code);
@@ -453,8 +455,10 @@ async function buildWorkspace(
     resource_budget: resourceBudget,
     high_risk_workers: highRiskWorkers,
     effective_status: status,
+    cycle_closed: cycleLocked,
     assessment_finalized: item?.assessment_status === "finalized",
-    can_edit: item?.assessment_status !== "finalized",
+    can_edit:
+      item?.assessment_status !== "finalized" && !cycleLocked,
   };
 }
 
@@ -462,7 +466,7 @@ export async function getStandardWorkspace(
   pool: Pool,
   actor: WorkspaceActor,
   code: string,
-  year = currentYear(),
+  year?: number,
 ) {
   try {
     return await withTransaction(pool, async (client) => {
@@ -472,7 +476,8 @@ export async function getStandardWorkspace(
         actor.userId,
         actor.requestId,
       );
-      return buildWorkspace(client, actor, code, year);
+      const resolvedYear = await resolveSstYear(client, actor.tenantId, year);
+      return buildWorkspace(client, actor, code, resolvedYear);
     });
   } catch (error) {
     throw mapPostgresError(error);
@@ -484,8 +489,11 @@ export async function saveStandardRecordWithClient(
   actor: WorkspaceActor,
   code: string,
   input: SaveStandardRecordInput,
-  year = currentYear(),
+  year?: number,
 ) {
+  const resolvedYear =
+    year ?? (await resolveSstYear(client, actor.tenantId));
+  await assertCycleEditable(client, actor.tenantId, resolvedYear);
   const standard = await loadStandard(client, code);
   if (code === "1.1.1" || code === "1.1.3") {
     await client.query(
@@ -502,7 +510,7 @@ export async function saveStandardRecordWithClient(
       actor,
       input,
       previous?.payload ?? null,
-      year,
+      resolvedYear,
     );
   } else if (input.resource_approval) {
     throw new AppError(
@@ -541,7 +549,7 @@ export async function saveStandardRecordWithClient(
       (input.responsible_employee_id ?? null) &&
     previous.due_date === (input.due_date ?? null)
   ) {
-    return buildWorkspace(client, actor, code, year);
+    return buildWorkspace(client, actor, code, resolvedYear);
   }
 
   const upsert = await client.query<{ id: string }>(
@@ -611,14 +619,14 @@ export async function saveStandardRecordWithClient(
     client,
     actor,
     standard,
-    year,
+    resolvedYear,
     itemStatus,
     summary,
     true,
     `Evidencia registrada en el componente ${code}`,
   );
 
-  return buildWorkspace(client, actor, code, year);
+  return buildWorkspace(client, actor, code, resolvedYear);
 }
 
 export async function saveStandardRecord(
@@ -626,7 +634,7 @@ export async function saveStandardRecord(
   actor: WorkspaceActor,
   code: string,
   input: SaveStandardRecordInput,
-  year = currentYear(),
+  year?: number,
 ) {
   try {
     if (code === "1.1.1") {
@@ -675,7 +683,10 @@ export async function overrideStandardStatus(
           422,
         );
       }
-      const year = input.year ?? currentYear();
+      const year =
+        input.year ??
+        (await resolveSstYear(client, actor.tenantId));
+      await assertCycleEditable(client, actor.tenantId, year);
       const existing = await loadRecord(client, actor.tenantId, code);
       let recordId = existing?.id;
       if (!recordId) {
@@ -771,7 +782,7 @@ export async function getMinistryPackage(
   pool: Pool,
   actor: WorkspaceActor,
   code: string,
-  year = currentYear(),
+  year?: number,
 ) {
   try {
     return await withTransaction(pool, async (client) => {
@@ -781,7 +792,13 @@ export async function getMinistryPackage(
         actor.userId,
         actor.requestId,
       );
-      const workspace = await buildWorkspace(client, actor, code, year);
+      const resolvedYear = await resolveSstYear(client, actor.tenantId, year);
+      const workspace = await buildWorkspace(
+        client,
+        actor,
+        code,
+        resolvedYear,
+      );
       return {
         generated_at: new Date().toISOString(),
         tenant_id: actor.tenantId,

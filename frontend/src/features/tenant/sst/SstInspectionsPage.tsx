@@ -1,3 +1,4 @@
+import { currentYear } from '../../../lib/year';
 import { DeadlineAccount } from './DeadlineAccount';
 import { inspectionPlanUrl } from './InspectionPlan';
 import { areaResultsApi } from './areaResultsApi';
@@ -31,7 +32,7 @@ type RoundTab =
   | 'especiales'
   | 'areas';
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = currentYear;
 const CURRENT_MONTH = new Date().getMonth() + 1;
 
 interface RoundDefinition {

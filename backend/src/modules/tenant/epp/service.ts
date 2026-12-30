@@ -6,6 +6,8 @@ import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { assertTenantStoragePath } from '../../../lib/storage-path.js';
+import { colombiaYear } from '../../../lib/dates.js';
+import { resolveSstYear } from '../sst/year.js';
 import type {
   BiometricIdentifyInput,
   DeliveryInput,
@@ -396,18 +398,7 @@ export async function listEppOverview(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
-      let selectedYear = year;
-      if (!selectedYear) {
-        const cycle = await client.query<{ year: number }>(
-          `SELECT year FROM sst.cycles
-            WHERE tenant_id = $1 AND status IN ('active', 'draft')
-            ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END,
-                     year DESC
-            LIMIT 1`,
-          [actor.tenantId],
-        );
-        selectedYear = cycle.rows[0]?.year ?? new Date().getFullYear();
-      }
+      const selectedYear = await resolveSstYear(client, actor.tenantId, year);
 
       const catalog = await client.query(
         `SELECT id, code, name, category::text, unit, is_special,
@@ -1083,7 +1074,7 @@ export async function createPurchaseRequest(
         input.year ??
         (input.expected_delivery
           ? Number(input.expected_delivery.slice(0, 4))
-          : new Date().getFullYear());
+          : colombiaYear());
       if (budgetYear !== null && input.year && input.year !== budgetYear) {
         throw new AppError(
           'bad_request',
@@ -1686,12 +1677,12 @@ async function lockEppReceiptSequence(
   tenantId: string,
 ): Promise<void> {
   await client.query('SELECT pg_advisory_xact_lock(hashtext($1), 0)', [
-    `epp_receipt:${tenantId}:${new Date().getFullYear()}`,
+    `epp_receipt:${tenantId}:${colombiaYear()}`,
   ]);
 }
 
 function buildReceiptNumber(count: number): string {
-  const year = new Date().getFullYear();
+  const year = colombiaYear();
   return `EPP-${year}-${String(count + 1).padStart(5, '0')}`;
 }
 
@@ -1849,7 +1840,7 @@ async function buildReceiptForDelivery(
     `SELECT count(*)::int AS count
        FROM sst.epp_receipts
       WHERE tenant_id = $1 AND receipt_number LIKE $2`,
-    [actor.tenantId, `EPP-${new Date().getFullYear()}-%`],
+    [actor.tenantId, `EPP-${colombiaYear()}-%`],
   );
   const receiptNumber = buildReceiptNumber(receiptCount.rows[0]?.count ?? 0);
   const receiptJson = {
@@ -2304,7 +2295,7 @@ export async function createEppDelivery(
         `SELECT count(*)::int AS count
            FROM sst.epp_receipts
           WHERE tenant_id = $1 AND receipt_number LIKE $2`,
-        [actor.tenantId, `EPP-${new Date().getFullYear()}-%`],
+        [actor.tenantId, `EPP-${colombiaYear()}-%`],
       );
       const receiptNumber = buildReceiptNumber(receiptCount.rows[0]?.count ?? 0);
       const signedAt = new Date().toISOString();

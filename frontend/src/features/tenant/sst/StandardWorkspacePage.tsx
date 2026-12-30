@@ -1,3 +1,4 @@
+import { currentYear as colombiaCurrentYear } from '../../../lib/year';
 import {
   createElement,
   Suspense,
@@ -67,7 +68,7 @@ const TABS: Array<{ id: WorkspaceTab; label: string }> = [
 ];
 
 function currentYear(): number {
-  return new Date().getFullYear();
+  return colombiaCurrentYear;
 }
 
 function WorkspaceLoading() {

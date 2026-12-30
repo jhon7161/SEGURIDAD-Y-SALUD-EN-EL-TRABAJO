@@ -6,6 +6,7 @@ import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { activitySourceOf, type ActivitySource } from './activity-source.js';
+import { resolveSstYear } from './year.js';
 
 export interface ActivityActor {
   tenantId: string;
@@ -696,7 +697,7 @@ export const activityScopeSql = `(
 export async function listActivities(
   pool: Pool,
   actor: ActivityActor,
-  year: number,
+  year?: number,
 ) {
   try {
     return await withTransaction(pool, async (client) => {
@@ -706,6 +707,7 @@ export async function listActivities(
         actor.userId,
         actor.requestId,
       );
+      year = await resolveSstYear(client, actor.tenantId, year);
       const result = await client.query(
         `SELECT a.id, a.kind, a.status, a.legacy_id, a.title, a.description,
                 a.year, a.site_id, s.name AS site_name, a.area_id,

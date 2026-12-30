@@ -1,3 +1,4 @@
+import { currentYear as colombiaYear } from '../../../../lib/year';
 import {
   INDICATOR_CATALOG,
   indicatorCatalogKey,
@@ -1060,7 +1061,7 @@ function searchDocs(query: ParsedQuery, pathname: string): ScoredDoc[] {
 /* -------------------------------------------------------------------------- */
 
 function currentYear(context?: AssistantCompanyContext | null): number {
-  return context?.year ?? new Date().getFullYear();
+  return context?.year ?? colombiaYear;
 }
 
 function standardHref(code: string, year: number, tab: 'registro' | 'guia' = 'registro'): string {
