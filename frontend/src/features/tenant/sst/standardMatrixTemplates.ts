@@ -650,7 +650,7 @@ const TEMPLATES: StandardMatrixTemplate[] = [
     code: '3.2.1',
     title: 'Reporte de accidentes de trabajo y enfermedades laborales',
     description:
-      'Registra los eventos y sus reportes a la ARL. Los PDF de FURAT y FUREL se cargan en evidencias y se filtran automáticamente por trabajador.',
+      'Registra los eventos y sus reportes a la ARL. Los PDF de FURAT y FUREL se cargan en evidencias, se filtran por trabajador y solo acreditan el caso al que estén vinculados; no crean eventos por sí solos.',
     columns: [
       { key: 'event_date', label: 'Fecha del evento', type: 'date', width: 140 },
       {

@@ -132,6 +132,13 @@ test('el ciclo 2026 cerrado conserva su foto y enlaza al ciclo siguiente', async
   await expect(
     page.getByRole('button', { name: /Cerrar ciclo 2026/ }),
   ).toHaveCount(0);
+  await expect(page.getByText('Detalle histórico incompleto')).toBeVisible();
+  await expect(
+    page.getByText(/Solo se muestran los datos conservados al cierre/),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/El cierre no conserva el desglose por estándar/),
+  ).toBeVisible();
   await expect(page.getByText('No se pudo cargar el ciclo SG-SST')).toHaveCount(0);
 });
 

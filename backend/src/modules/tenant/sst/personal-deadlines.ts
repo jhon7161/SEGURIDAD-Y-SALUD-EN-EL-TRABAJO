@@ -17,10 +17,52 @@ SELECT CASE r.metadata->>'source'
  WHERE r.tenant_id=$1 AND r.deleted_at IS NULL AND r.record_type='mejora'
  AND r.status IN ('planned','in_progress') AND r.due_date<=c.today+30
  AND (app.has_tenant_wide_access() OR app.is_site_accessible(r.site_id))
- AND (r.responsible_user_id=$2 OR (r.responsible_user_id IS NULL AND EXISTS (
-   SELECT 1 FROM hr.employees e WHERE e.tenant_id=r.tenant_id AND e.id=r.responsible_employee_id
-   AND e.user_id=$2 AND e.deleted_at IS NULL AND e.employment_status NOT IN ('terminated','inactive')
- )))
+ AND (
+   r.responsible_user_id = $2
+   OR (
+     r.responsible_user_id IS NULL
+     AND EXISTS (
+       SELECT 1 FROM hr.employees e
+        WHERE e.tenant_id = r.tenant_id
+          AND e.id = r.responsible_employee_id
+          AND e.user_id = $2
+          AND e.deleted_at IS NULL
+          AND e.employment_status NOT IN ('terminated', 'inactive')
+     )
+   )
+   OR (
+     app.has_permission('sst.manage')
+     AND (
+       (
+         r.responsible_user_id IS NOT NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM core.memberships m
+            WHERE m.tenant_id = r.tenant_id
+              AND m.user_id = r.responsible_user_id
+              AND m.status = 'active'
+              AND m.deleted_at IS NULL
+         )
+       )
+       OR (
+         r.responsible_user_id IS NULL
+         AND r.responsible_employee_id IS NOT NULL
+         AND NOT EXISTS (
+           SELECT 1
+             FROM hr.employees e
+             JOIN core.memberships m
+               ON m.tenant_id = e.tenant_id
+              AND m.user_id = e.user_id
+              AND m.status = 'active'
+              AND m.deleted_at IS NULL
+            WHERE e.tenant_id = r.tenant_id
+              AND e.id = r.responsible_employee_id
+              AND e.deleted_at IS NULL
+              AND e.employment_status NOT IN ('terminated', 'inactive')
+         )
+       )
+     )
+   )
+ )
  UNION ALL
  SELECT k.kind, item->>'id',coalesce(item->>'activity',item->>'topic'),deadline.d::text,
  y.year,(deadline.d-c.today)::int
@@ -33,7 +75,20 @@ SELECT CASE r.metadata->>'source'
  WHERE m ~ '^([1-9]|1[0-2])$'
  ) deadline
  WHERE y.tenant_id=$1 AND y.status<>'closed' AND item->>'status'='planned'
- AND item->>'notify_user_id'=($2::uuid)::text AND deadline.d<=c.today+30
+ AND deadline.d<=c.today+30
+ AND (
+   item->>'notify_user_id'=($2::uuid)::text
+   OR (
+     app.has_permission('sst.manage')
+     AND NOT EXISTS (
+       SELECT 1 FROM core.memberships m
+        WHERE m.tenant_id = y.tenant_id
+          AND m.user_id::text = coalesce(item->>'notify_user_id', '')
+          AND m.status = 'active'
+          AND m.deleted_at IS NULL
+     )
+   )
+ )
 )
 SELECT * FROM tasks ORDER BY due,kind,id`;
 

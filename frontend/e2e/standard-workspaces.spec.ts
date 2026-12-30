@@ -793,6 +793,9 @@ test('3.2.1 registra eventos y filtra soportes FURAT y FUREL', async ({
   await expect(
     page.getByRole('heading', { name: 'Soportes FURAT y FUREL' }),
   ).toBeVisible();
+  await expect(
+    page.getByText(/no crean eventos por sí solos/),
+  ).toBeVisible();
   await page.getByLabel('Tipo de soporte').selectOption('FURAT');
   await expect(page.getByLabel('Buscar por trabajador o archivo')).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
@@ -875,7 +878,7 @@ test('3.2.1 y 3.2.2 muestran las investigaciones AT/EL cargadas por el usuario',
   ).toBeVisible();
   await expect(page.getByText(/AT-2026-0142/).first()).toBeVisible();
   await expect(
-    page.getByText(/Se cargaron automáticamente \d+ fila\(s\) desde los soportes FURAT\/FUREL y las investigaciones AT\/EL/),
+    page.getByText(/Se cargaron automáticamente \d+ fila\(s\) desde las investigaciones AT\/EL/),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 

@@ -16,6 +16,7 @@ import {
   AtelInvestigationsPanel,
   buildAtelReportRows,
 } from './AtelInvestigationsPanel';
+import { splitAtelEvidence } from '../indicatorData';
 
 function evidenceKind(item: SstStandardEvidence): 'FURAT' | 'FUREL' | 'Otro' {
   const text = `${item.title} ${item.notes ?? ''} ${item.file_name ?? ''}`.toLowerCase();
@@ -65,51 +66,18 @@ export function Standard321Accidents({
     [investigationData?.items],
   );
 
-  const seedRows = useMemo<SstMatrixRow[]>(() => {
-    const investigationRows = buildAtelReportRows(investigationRecords);
-    const investigationIds = new Set(investigationRecords.map((item) => item.id));
-    const seenKeys = new Set(
-      investigationRows.map(
-        (row) =>
-          `${String(row.cells.event_date ?? '')}|${String(row.cells.event_type ?? '')}|${String(row.cells.worker ?? '').trim().toLowerCase()}`,
-      ),
-    );
-    const seenSources = new Set<string>();
-    const evidenceRows: SstMatrixRow[] = [];
-    for (const item of (data?.items ?? [])
-      .filter((entry) => evidenceKind(entry) !== 'Otro')
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))) {
-      const kind = evidenceKind(item);
-      const eventDate = item.signed_date ?? item.created_at.slice(0, 10);
-      const eventType = kind === 'FURAT' ? 'AT' : 'EL';
-      const sourceId = item.source_id?.trim();
-      if (sourceId) {
-        if (investigationIds.has(sourceId) || seenSources.has(sourceId)) {
-          continue;
-        }
-        seenSources.add(sourceId);
-      }
-      const worker = item.entity_name ?? 'Trabajador';
-      const eventKey = `${eventDate}|${eventType}|${worker.trim().toLowerCase()}`;
-      if (seenKeys.has(eventKey)) continue;
-      seenKeys.add(eventKey);
-      evidenceRows.push({
-        id: `evidence-${item.id}`,
-        source_ref: `evidence:${item.id}`,
-        cells: {
-          event_date: eventDate,
-          event_type: eventType,
-          worker,
-          report_date: item.created_at.slice(0, 10),
-          arl_report_number: item.notes ?? '',
-          furat_reference: kind === 'FURAT' ? item.title : '',
-          furel_reference: kind === 'FUREL' ? item.title : '',
-          notes: `${item.title}${item.notes ? ` · ${item.notes}` : ''}`,
-        },
-      });
-    }
-    return [...investigationRows, ...evidenceRows];
-  }, [data?.items, investigationRecords]);
+  const seedRows = useMemo<SstMatrixRow[]>(
+    () => buildAtelReportRows(investigationRecords),
+    [investigationRecords],
+  );
+  const reconciliation = useMemo(
+    () => splitAtelEvidence(investigationRecords, data?.items ?? []),
+    [data?.items, investigationRecords],
+  );
+  const pendingEvidenceIds = useMemo(
+    () => new Set(reconciliation.pending.map((item) => item.id)),
+    [reconciliation.pending],
+  );
 
   if (!template) return null;
 
@@ -118,10 +86,10 @@ export function Standard321Accidents({
       <div className="form-section-heading">
         <h4>Soportes FURAT y FUREL</h4>
         <p>
-          Los PDF cargados en evidencias se incorporan automáticamente a la
-          matriz como eventos del trabajador. Revisa la fecha, el tipo y el
-          número de reporte antes de guardar. Escribe FURAT o FUREL en el título
-          de la evidencia y el nombre del trabajador para encontrarlo después.
+          Los soportes FURAT y FUREL son evidencias y no crean eventos por sí
+          solos. Solo acreditan una investigación AT/EL cuando su vínculo
+          coincide con el caso; los soportes sin vínculo quedan para revisión y
+          conciliación.
         </p>
       </div>
       <div className="form-grid form-grid--two">
@@ -172,6 +140,7 @@ export function Standard321Accidents({
                 <th>Evidencia</th>
                 <th>Trabajador / referencia</th>
                 <th>Fecha de firma</th>
+                <th>Conciliación</th>
                 <th>Archivo</th>
               </tr>
             </thead>
@@ -187,6 +156,15 @@ export function Standard321Accidents({
                   </td>
                   <td>{item.entity_name ?? 'Sin referencia'}</td>
                   <td>{formatDate(item.signed_date)}</td>
+                  <td>
+                    {evidenceKind(item) === 'Otro'
+                      ? 'No aplica'
+                      : pendingEvidenceIds.has(item.id)
+                        ? item.source_id
+                          ? 'Vínculo sin investigación vigente'
+                          : 'Sin vínculo · por conciliar'
+                        : 'Vinculado al caso'}
+                  </td>
                   <td>
                     <OpenFileButton
                       bucket="sst-evidence"
@@ -230,7 +208,7 @@ export function Standard321Accidents({
       }
       footerContent={footerContent}
       seedRows={seedRows}
-      seedLabel="los soportes FURAT/FUREL y las investigaciones AT/EL"
+      seedLabel="las investigaciones AT/EL"
     />
   );
 }

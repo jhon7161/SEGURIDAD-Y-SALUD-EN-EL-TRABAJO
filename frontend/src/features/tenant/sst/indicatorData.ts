@@ -270,3 +270,39 @@ export function classifyAtelEvidence(
       }];
     });
 }
+
+export function evidenceEventType(
+  item: SstStandardEvidence,
+): AtelEventType | null {
+  const text =
+    `${item.title} ${item.notes ?? ''} ${item.file_name ?? ''}`.toLowerCase();
+  if (text.includes('furat')) return 'AT';
+  if (text.includes('furel')) return 'EL';
+  return null;
+}
+
+/**
+ * Un soporte FURAT/FUREL solo acredita un evento si su source_id coincide con
+ * una investigacion AT/EL vigente del mismo tipo. Los demas quedan pendientes
+ * de conciliacion y nunca crean eventos por si solos.
+ */
+export function splitAtelEvidence(
+  records: SstManagementRecord[],
+  evidence: SstStandardEvidence[],
+): { linked: SstStandardEvidence[]; pending: SstStandardEvidence[] } {
+  const eventTypes = new Map(
+    getAtelEvents(records).map((event) => [event.id, event.type]),
+  );
+  const linked: SstStandardEvidence[] = [];
+  const pending: SstStandardEvidence[] = [];
+  for (const item of Array.from(
+    new Map(evidence.map((entry) => [entry.id, entry])).values(),
+  )) {
+    const type = evidenceEventType(item);
+    if (!type) continue;
+    const sourceId = item.source_id?.trim();
+    if (sourceId && eventTypes.get(sourceId) === type) linked.push(item);
+    else pending.push(item);
+  }
+  return { linked, pending };
+}

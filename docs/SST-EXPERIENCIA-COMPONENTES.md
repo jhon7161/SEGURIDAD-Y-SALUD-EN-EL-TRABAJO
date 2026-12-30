@@ -237,9 +237,9 @@ la aplicación, sin crear listas nuevas:
   conserva el acta con audiencia, resultados, decisiones y responsables.
 - **3.1.3** toma los perfiles de cargo, el profesiograma, los riesgos y el EPP
   por cargo.
-- **3.2.1** convierte los soportes FURAT/FUREL cargados en eventos de la matriz y
-  muestra las investigaciones AT/EL registradas desde el colaborador, con su
-  informe firmado.
+- **3.2.1** muestra las investigaciones AT/EL registradas desde el colaborador,
+  con su informe firmado. Los soportes FURAT/FUREL se listan para conciliación
+  con el caso vinculado y no crean eventos por sí solos.
 - **3.2.2** toma las investigaciones AT/EL de `sst.management_records`, incluye
   causas, acciones y participación del COPASST, y calcula la oportunidad de la
   investigación frente a los 15 días de la Resolución 1401 de 2007.

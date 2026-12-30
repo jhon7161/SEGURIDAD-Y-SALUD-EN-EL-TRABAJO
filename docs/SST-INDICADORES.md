@@ -273,10 +273,13 @@ línea base y su criterio en la ficha del indicador.
 ### 5.3 Análisis estadístico de AT/EL
 
 El tablero **Análisis estadístico de AT/EL** (`AtelStatisticsPanel`) toma los
-eventos investigados de 3.2.1 y los soportes FURAT/FUREL y calcula:
+eventos de `sst.management_records` de 3.2.1 y 3.2.2 como única definición de
+evento y calcula:
 
 - Indicadores de eventos, AT, EL, incidentes, días perdidos, investigaciones y
-  soportes.
+  soportes por conciliar. Los soportes FURAT/FUREL no crean eventos por sí
+  solos: solo acreditan una investigación cuando su vínculo coincide y los
+  demás quedan pendientes de revisión.
 - Evolución por **mes, trimestre o semestre**, con selección de meses y
   comparación entre años.
 - Días perdidos por periodo, distribución por tipo de evento y por severidad.
@@ -286,9 +289,9 @@ El tablero vive en el módulo de indicadores, en
 `/app/sst/cumplimiento/mediciones?year=<año>#analisis-atel`, con el año de la
 página y el año anterior preseleccionados para comparar. Los estándares quedan
 limpios de tableros: **2.3.1** conserva la evaluación inicial y la comparación
-de indicadores; **3.2.1** conserva el registro de investigaciones y soportes
-FURAT/FUREL; **3.2.3** conserva su matriz. Los tres enlazan al análisis en
-Mediciones.
+de indicadores; **3.2.1** conserva las investigaciones AT/EL y el listado de
+soportes FURAT/FUREL para conciliación; **3.2.3** conserva su matriz. Los tres
+enlazan al análisis en Mediciones.
 
 ## 6. Fuentes de datos
 

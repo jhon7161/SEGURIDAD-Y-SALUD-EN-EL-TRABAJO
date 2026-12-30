@@ -54,6 +54,10 @@ export function DeadlineAccount({
           </option>
         ))}
       </select>
+      <small>
+        Si el responsable no tiene cuenta, deja “Sin aviso personal”: el equipo
+        con permiso para gestionar SST verá el vencimiento.
+      </small>
       {users.isError && <small>No se pudo consultar el directorio.</small>}
     </label>
   );

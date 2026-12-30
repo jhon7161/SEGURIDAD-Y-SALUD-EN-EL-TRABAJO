@@ -1793,7 +1793,9 @@ async function buildReceiptForDelivery(
     position_name: string | null;
     delivery_reason: string | null;
   }>(
-    `SELECT d.id, d.employee_id, d.site_id, d.area_id, d.position_id,
+    `SELECT d.id, d.employee_id, d.site_id,
+            coalesce(d.area_id, e.area_id) AS area_id,
+            coalesce(d.position_id, e.position_id) AS position_id,
             d.delivery_reason,
             trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
             e.document_number, s.name AS site_name,

@@ -407,19 +407,42 @@ export function SstCoverageMatrix({
   }
 
   if (isError || !data) {
+    const errorText = queryErrorMessage(
+      error,
+      'Revisa la conexión e inténtalo de nuevo.',
+    );
+    const missingMatrix = /no conserva una matriz de cobertura/i.test(
+      errorText,
+    );
     return (
       <section className="panel panel--module sst-coverage-matrix">
-        <Alert tone="error" title="No se pudo cargar la matriz de cobertura">
-          {queryErrorMessage(error, 'Revisa la conexión e inténtalo de nuevo.')}
-          <div className="row-actions" style={{ marginTop: 10 }}>
-            <button
-              type="button"
+        <Alert
+          tone={missingMatrix ? 'warning' : 'error'}
+          title={
+            missingMatrix
+              ? 'Cierre histórico sin matriz de cobertura'
+              : 'No se pudo cargar la matriz de cobertura'
+          }
+        >
+          <p>{errorText}</p>
+          {missingMatrix ? (
+            <Link
+              to={`/app/sst?seccion=ciclo&year=${year}`}
               className="button button--ghost button--small"
-              onClick={() => void refetch()}
             >
-              Reintentar
-            </button>
-          </div>
+              Ver resumen del ciclo {year}
+            </Link>
+          ) : (
+            <div className="row-actions" style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => void refetch()}
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
         </Alert>
       </section>
     );

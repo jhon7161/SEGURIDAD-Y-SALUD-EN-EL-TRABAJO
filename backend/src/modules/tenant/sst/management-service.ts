@@ -10,6 +10,7 @@ import type {
 } from './management-schemas.js';
 import { assertCycleEditable } from './year.js';
 import { colombiaYear } from '../../../lib/dates.js';
+import { resolveResponsibilityIdentity } from './responsibility-identity.js';
 
 export interface ManagementActor {
   tenantId: string;
@@ -614,6 +615,17 @@ export async function createManagementRecord(
       await assertSite(client, actor.tenantId, input.site_id);
       await assertEmployee(client, actor.tenantId, input.responsible_employee_id);
       await assertMembership(client, actor.tenantId, input.responsible_user_id);
+      const responsibility = await resolveResponsibilityIdentity(
+        client,
+        actor.tenantId,
+        input.responsible_employee_id,
+        input.responsible_user_id,
+      );
+      input = {
+        ...input,
+        responsible_employee_id: responsibility.employeeId,
+        responsible_user_id: responsibility.userId,
+      };
       const result = await client.query<{ id: string }>(
         `INSERT INTO sst.management_records
            (tenant_id, site_id, record_type, standard_codes, title, description,
@@ -745,6 +757,14 @@ export async function updateManagementRecord(
       await assertSite(client, actor.tenantId, merged.site_id);
       await assertEmployee(client, actor.tenantId, merged.responsible_employee_id);
       await assertMembership(client, actor.tenantId, merged.responsible_user_id);
+      const responsibility = await resolveResponsibilityIdentity(
+        client,
+        actor.tenantId,
+        merged.responsible_employee_id,
+        merged.responsible_user_id,
+      );
+      merged.responsible_employee_id = responsibility.employeeId;
+      merged.responsible_user_id = responsibility.userId;
 
       const progress =
         input.progress !== undefined

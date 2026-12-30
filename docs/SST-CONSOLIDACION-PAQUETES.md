@@ -63,8 +63,10 @@ empresas temporales o datos simulados y nunca a empresas reales.
 - Restaurado el análisis estadístico AT/EL en Mediciones (`#analisis-atel`),
   accesible desde los enlaces de 1.2.2, 2.3.1, 3.2.1 y 3.2.3, con año y
   comparación anual.
-- Los soportes FURAT/FUREL se deduplican por identificador de caso y clave de
-  evento; adjuntar dos soportes al mismo caso no incrementa el total de eventos.
+- Los eventos AT/EL se definen únicamente por `sst.management_records`; los
+  soportes FURAT/FUREL vinculados no crean eventos y los no vinculados quedan
+  en la cola de conciliación. Dos eventos distintos con la misma persona, fecha
+  y tipo se conservan separados.
 - Escrituras GTC 45 (valoraciones y controles) bloqueadas en vigencias cerradas
   y fechas por defecto en hora de Colombia.
 
@@ -76,8 +78,8 @@ empresas temporales o datos simulados y nunca a empresas reales.
   de controles/seguimiento y eliminación de campos duplicados. Migración
   `20261231000200_sgsst_catalog_reconcile.sql` aplicada sin alterar registros
   ni historial.
-- Verificado: 218 archivos de migración = 218 versiones registradas, sin
-  duplicados de políticas RLS ni índices equivalentes.
+- Verificado al cierre: 220 archivos de migración = 220 versiones registradas,
+  sin duplicados de políticas RLS ni índices equivalentes.
 
 ## 08. Auditoría funcional integral
 
@@ -96,3 +98,56 @@ empresas temporales o datos simulados y nunca a empresas reales.
   pantallas retiradas en la refactorización de interfaz previa (por ejemplo
   `.module-tab--active` en `sst-ecosystem.spec.ts`), así como las pruebas de
   integración multiempresa hasta contar con el proyecto Supabase aislado.
+
+## 09. Correcciones del dictamen técnico
+
+- EPP: vigencias cerradas bloquean presupuesto, compras y transiciones;
+  recibir en bodega exige presupuesto EPP vigente y aplica el gasto antes del
+  inventario, una sola vez e idempotentemente. Entregas y comprobantes usan el
+  área y el cargo históricos del empleado cuando la entrega no los copió.
+- Migración `20261231000300_epp_budget_reconciliation.sql`: concilió
+  recepciones históricas únicas sin duplicar el gasto; en la demo
+  `SOL-2026-0001` quedó marcada con `budget_applied_at` y el presupuesto 2026
+  conserva `1.120.000` ejecutado.
+- EPP en UI: la URL es la fuente única de la vigencia en entregas, compras,
+  presupuesto y cobertura; el formulario de presupuesto ya no cambia de año
+  por fuera de la vigencia seleccionada.
+- Cierres históricos: los cierres sin foto completa de estándares y acciones
+  exponen `missingStandards`/`missingActions`, conservan solo el resumen y las
+  brechas guardados y no consultan catálogos, evidencias ni acciones vivas. La
+  API rechaza la matriz o el detalle de estándar no conservados y la UI muestra
+  un aviso con enlace al resumen del ciclo. Las fichas de estándares de años
+  cerrados leen la versión histórica anterior al `closed_at`, filtran
+  evidencias del año y del corte, y no recalculan reglas automáticas.
+- Planes de 5.000 actividades: guardado parcial por actividad
+  (`plan_changes`/`training_changes`) con `expected_revision`, conservando
+  orden, bajas y filas intactas en una sola transacción; el frontend envía solo
+  deltas y la ruta de diseño admite el payload inicial completo de 5.000
+  actividades. La prueba de prevención verifica que una edición sobre 5.000
+  actividades reduzca el cuerpo a menos de la décima parte.
+- AT/EL: los `sst.management_records` son la única definición de evento. El
+  panel y los indicadores comparten `classifyAtelEvidence`; los soportes
+  FURAT/FUREL vinculados no crean eventos y los no vinculados quedan pendientes
+  de conciliación. En 3.2.1 la matriz se siembra solo con investigaciones y la
+  tabla de soportes muestra su estado de conciliación; dos eventos distintos
+  con la misma persona, fecha y tipo se conservan separados.
+- Responsables sin cuenta: las tareas y vencimientos asignados a
+  colaboradores sin usuario activo se delegan al rol con permiso `sst.manage`
+  (también en el plan y la capacitación sin `notify_user_id`), sin completar
+  identidades ni usuarios inexistentes. Las fichas de estándar avisan cuando
+  el responsable no tiene cuenta y los formularios explican la delegación.
+- Higiene Supabase: migración `20261231000400_sst_supabase_hygiene.sql`
+  completó los nombres de tres migraciones históricas y retiró la tabla
+  residual `public.diag_child`; quedan 220 archivos y 220 versiones
+  registradas sin duplicados ni nombres nulos.
+- Validación local de este cierre: backend 405 pruebas aprobadas (146 omitidas
+  por integración aislada), typecheck, ESLint y build correctos; frontend
+  typecheck, build, estándares (60/60), prevención (peligros, AT/EL y edición
+  parcial de 5.000) y lint sin errores; PGlite de aislamiento anual y propiedad
+  de riesgos PASS; `sst-check` 12/12 en escritorio y móvil. E2E verdes:
+  análisis AT/EL (4 escenarios), matriz de cobertura y cierre incompleto,
+  ciclo 2026 cerrado y vigencia EPP.
+- Bloqueos externos mantenidos: proyecto Supabase aislado y secretos de CI,
+  protección de contraseñas filtradas en Supabase Auth y advertencias del
+  asesor de rendimiento. Los E2E históricos de `standard-workspaces` siguen
+  apuntando a 2026 cerrado/finalizado y a selectores de pantallas retiradas.

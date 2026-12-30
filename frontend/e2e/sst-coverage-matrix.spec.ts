@@ -76,3 +76,20 @@ test('la matriz de cobertura cruza los 60 estándares con sus fuentes', async ({
   await expect(page).not.toHaveURL(/vista=cobertura/);
   expect(errors).toEqual([]);
 });
+
+test('un cierre antiguo sin matriz no reconstruye cobertura con datos vivos', async ({
+  page,
+}) => {
+  await page.goto('/app/sst?seccion=mapa&year=2026&vista=cobertura');
+  await expect(
+    page.getByText('Cierre histórico sin matriz de cobertura'),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText(/no conserva una matriz de cobertura/),
+  ).toBeVisible();
+  await expect(page.locator('.sst-coverage-summary')).toHaveCount(0);
+  await expect(page.locator('[data-standard-code]')).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: 'Ver resumen del ciclo 2026' }),
+  ).toBeVisible();
+});
