@@ -150,7 +150,7 @@ export const programsEndpoints = (builder: TenantBuilder) => ({
       method: 'POST',
       body: { answers },
     }),
-    invalidatesTags: ['Induction', 'Compliance', 'EmployeeProfile'],
+    invalidatesTags: ['Induction', 'Compliance', 'EmployeeProfile', 'StandardWorkspace', 'SstEcosystem', 'SstSelfAssessment', 'SstStandards'],
   }),
   getMyInductionCertificates: builder.query<
     { items: InductionCertificate[] },
@@ -188,7 +188,7 @@ export const programsEndpoints = (builder: TenantBuilder) => ({
       method: 'POST',
       body,
     }),
-    invalidatesTags: ['SstCourses'],
+    invalidatesTags: ['SstCourses', 'StandardWorkspace', 'SstEcosystem', 'SstSelfAssessment', 'SstStandards'],
   }),
   registerMySstCourseEvidence: builder.mutation<
     { id: string },
@@ -199,7 +199,7 @@ export const programsEndpoints = (builder: TenantBuilder) => ({
       method: 'POST',
       body,
     }),
-    invalidatesTags: ['SstCourses'],
+    invalidatesTags: ['SstCourses', 'StandardWorkspace', 'SstEcosystem', 'SstSelfAssessment', 'SstStandards'],
   }),
   reviewSstCourseEvidence: builder.mutation<
     { id: string; status: SstCourseStatus },
@@ -210,7 +210,7 @@ export const programsEndpoints = (builder: TenantBuilder) => ({
       method: 'POST',
       body,
     }),
-    invalidatesTags: ['SstCourses'],
+    invalidatesTags: ['SstCourses', 'StandardWorkspace', 'SstEcosystem', 'SstSelfAssessment', 'SstStandards'],
   }),
   getSstCampaign: builder.query<
     SstCampaignResponse,

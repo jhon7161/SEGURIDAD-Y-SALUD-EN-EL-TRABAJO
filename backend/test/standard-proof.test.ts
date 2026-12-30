@@ -4,7 +4,7 @@ import { resolveVerifiedStandard } from '../src/modules/tenant/sst/ecosystem-ser
 import { requiredGroups, standardProofSql } from '../src/modules/tenant/sst/standard-proof.js';
 
 const declared = {declaredStatus:'compliant', weight:2, validCount:1, expiringCount:0};
-it.each(['1.1.1','1.1.2','1.1.4','1.1.5','1.1.6','1.1.8','2.1.1','3.1.5'])('un PDF no sustituye la validación de %s', code => {
+it.each(['1.1.1','1.1.2','1.1.4','1.1.5','1.1.6','1.1.8','1.1.7','1.2.1','1.2.2','1.2.3','2.1.1','3.1.5'])('un PDF no sustituye la validación de %s', code => {
   for (const autoStatus of ['partial','non_compliant',undefined]) {
     expect(resolveVerifiedStandard({...declared,code,autoStatus})).toMatchObject({
       verifiedScore:0, verifiedStatus:'declared_only', hasValidEvidence:true,

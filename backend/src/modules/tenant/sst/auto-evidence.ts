@@ -1,3 +1,5 @@
+import { trainingProofSql, trainingResults, type TrainingProof } from './training-proof.js';
+import { colombiaToday } from '../../../lib/dates.js';
 import { affiliationsSql, committeesSql, highRiskSql } from './coverage-proof.js';
 import { requiredGroups, standardProofSql } from './standard-proof.js';
 import type { PoolClient } from 'pg';
@@ -63,7 +65,7 @@ export async function loadAutoEvidence(
   tenantId: string,
   year: number,
 ): Promise<Map<string, AutoResult>> {
-  const stats = await client.query<AutoStatsRow>(
+  const stats = await client.query<AutoStatsRow & TrainingProof>(
     `WITH active AS (
        SELECT DISTINCT
               e.id, e.birth_date, e.gender, e.hire_date, e.job_profile_id
@@ -228,10 +230,11 @@ export async function loadAutoEvidence(
              AND sr.course_expires_at >= current_date
         )::int AS evidence_1_1_1,
         proof.*,
-        risks.*
+        risks.*, training.*
        FROM (${committeesSql}) committees
        CROSS JOIN (${highRiskSql}) risks
-       CROSS JOIN (${standardProofSql}) proof`,
+       CROSS JOIN (${standardProofSql}) proof
+       CROSS JOIN (${trainingProofSql}) training`,
     [tenantId, year],
   );
 
@@ -331,6 +334,12 @@ export async function loadAutoEvidence(
         evidenced: item.evidenced,
       },
     });
+  }
+
+  if (stats.rows[0]) {
+    for (const [key, result] of trainingResults(stats.rows[0], row.emp_total, year, colombiaToday())) {
+      results.set(key, result);
+    }
   }
 
   const risk = await client.query<{

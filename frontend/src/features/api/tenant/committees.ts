@@ -134,7 +134,7 @@ export const committeesEndpoints = (builder: TenantBuilder) => ({
       method: 'POST',
       body,
     }),
-    invalidatesTags: ['Committees'],
+    invalidatesTags: ['Committees', 'StandardWorkspace', 'SstEcosystem', 'SstSelfAssessment', 'SstStandards'],
   }),
   createCommitteeInspection: builder.mutation<
     Committee,

@@ -226,3 +226,16 @@ Para 1.1.4, 1.1.5, 1.1.6 y 1.1.8, un PDF por sí solo no concede puntaje verific
 - En 1.1.6 y 1.1.8 el comité debe estar conformado y vigente al corte, con acta de conformación de la empresa fechada a más tardar ese día. La fecha de vencimiento mostrada corresponde a un comité que satisface los mismos criterios.
 
 Las consultas de vigencias abiertas utilizan estados activos del sistema. No reconstruyen la nómina histórica ni certifican pagos, firmas o contenido de las actas.
+
+### Capacitación y certificados en ciclos abiertos
+
+El motor reemplaza la regla genérica de gestión para cuatro estándares. El puntaje verificado exige la regla específica aunque haya un PDF vigente. Los criterios siguientes son controles de la aplicación y requieren revisión del responsable.
+
+| Estándar | Criterio para la verificación automática |
+| --- | --- |
+| 1.1.7 | Al menos una capacitación de COPASST del año y del periodo del comité conformado, fecha al corte, duración positiva, cantidad de participantes positiva y ruta de soporte. La cantidad no identifica asistentes individuales. |
+| 1.2.1 | Al menos una fila no cancelada del programa anual y todas las filas con tema o actividad no canceladas ejecutadas, con fecha programada válida del año hasta hoy, responsable, público y referencia de evidencia. Además se exige un soporte anual admisible. La fecha programada no prueba la fecha real de ejecución. |
+| 1.2.2 | Cada empleado activo con contrato vigente debe tener un certificado de inducción o reinducción emitido en el año, vigente al corte, asociado a su intento aprobado del mismo curso y con igual puntaje. Se cuenta una vez por persona. No acredita oportunidad frente a la fecha de ingreso. |
+| 1.2.3 | Cada asignación activa de responsable SST requiere certificado de 50 horas o más aprobado, con archivo, expedición y vencimiento vigentes. Si no hay registro individual del curso se acepta el soporte de curso de la designación con fechas vigentes. Una revisión pendiente o rechazada tiene prioridad sobre el soporte anterior. Los demás miembros del listado de capacitación no amplían el denominador. |
+
+La ficha de inducción conserva el resumen completo de certificados emitidos en el año, aun al buscar o filtrar por tipo. El conteo de certificados emitidos incluye históricos de ese año. La cobertura verificada solo considera personas activas y certificados válidos. No se recalculan cierres anuales.

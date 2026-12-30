@@ -31,8 +31,9 @@ export function Standard122Induction({
   const {
     data: certificatesData,
     isLoading: loadingCertificates,
+    isError: certificatesError,
   } = useGetInductionCertificatesQuery(
-    kindFilter ? { kind: kindFilter } : undefined,
+    undefined,
     {
       refetchOnMountOrArgChange: true,
       refetchOnFocus: true,
@@ -46,30 +47,32 @@ export function Standard122Induction({
 
   const canEdit = canManage && workspace.can_edit;
   const courses = coursesData?.items ?? [];
-  const certificates = certificatesData?.items ?? EMPTY_LIST;
+  const certificates = useMemo(() => (certificatesData?.items ?? EMPTY_LIST)
+    .filter(cert => cert.issued_at.startsWith(`${workspace.year}-`)),
+    [certificatesData, workspace.year]);
   const filteredCourses = kindFilter
     ? courses.filter((course) => course.kind === kindFilter)
     : courses;
   const filteredCertificates = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return certificates;
+
     return certificates.filter(
-      (certificate) =>
+      (certificate) => (!kindFilter || certificate.kind === kindFilter) && (!term ||
         certificate.employee_name.toLowerCase().includes(term) ||
         certificate.course_title.toLowerCase().includes(term) ||
-        certificate.certificate_number.toLowerCase().includes(term),
+        certificate.certificate_number.toLowerCase().includes(term)),
     );
-  }, [certificates, search]);
+  }, [certificates, search, kindFilter]);
   const certifiedWorkers = new Set(
-    filteredCertificates.map((certificate) => certificate.employee_id),
+    certificates.map((certificate) => certificate.employee_id),
   ).size;
-  const latestCertificate = filteredCertificates[0] ?? null;
+  const latestCertificate = certificates[0] ?? null;
   const courseTitles = Array.from(
-    new Set(filteredCourses.map((course) => course.title)),
+    new Set(courses.map((course) => course.title)),
   );
   const summary = [
-    `${filteredCourses.length} curso(s) de inducción/reinducción configurado(s).`,
-    `${filteredCertificates.length} certificado(s) emitido(s) a ${certifiedWorkers} trabajador(es).`,
+    `${courses.length} curso(s) de inducción/reinducción configurado(s).`,
+    `${certificates.length} certificado(s) emitido(s) a ${certifiedWorkers} trabajador(es).`,
     latestCertificate
       ? `Último certificado: ${formatDate(latestCertificate.issued_at)}.`
       : 'Aún no hay certificados emitidos.',
@@ -78,7 +81,15 @@ export function Standard122Induction({
   async function save(complete: boolean) {
     setError(null);
     setNotice(null);
-    if (complete && filteredCourses.length === 0) {
+    if (loadingCertificates || loadingCourses || certificatesError || isError) {
+      setError('Espera a que se carguen los cursos y certificados antes de guardar.');
+      return;
+    }
+    if (complete && (!certifiedWorkers || workspace.auto_evidence?.status !== 'compliant')) {
+      setError(workspace.auto_evidence?.summary ?? 'Revisa la cobertura de certificados vigentes en este año.');
+      return;
+    }
+    if (complete && courses.length === 0) {
       setError('Configura al menos un curso o cuestionario antes de marcar completo.');
       return;
     }
@@ -151,9 +162,9 @@ export function Standard122Induction({
             {form.error}
           </Alert>
         )}
-        {isError && (
+        {(isError || certificatesError) && (
           <Alert tone="error">
-            No se pudieron cargar los cursos. Revisa el módulo de inducción.
+            No se pudieron cargar los cursos o certificados. Revisa el módulo de inducción.
           </Alert>
         )}
         {!canEdit && (
@@ -162,17 +173,19 @@ export function Standard122Induction({
           </Alert>
         )}
 
+        <p className="table-secondary">Resumen de {workspace.year}. Los filtros solo afectan las tablas.</p>
+        {workspace.auto_evidence && <p>{workspace.auto_evidence.summary}</p>}
         <div className="induction-summary">
           <div>
             <span className="stat-label">Cursos configurados</span>
-            <strong>{filteredCourses.length}</strong>
+            <strong>{courses.length}</strong>
           </div>
           <div>
             <span className="stat-label">Certificados emitidos</span>
-            <strong>{filteredCertificates.length}</strong>
+            <strong>{certificates.length}</strong>
           </div>
           <div>
-            <span className="stat-label">Trabajadores aprobados</span>
+            <span className="stat-label">Personas con certificado emitido</span>
             <strong>{certifiedWorkers}</strong>
           </div>
           <div>
@@ -375,7 +388,7 @@ export function Standard122Induction({
               <button
                 type="button"
                 className="button button--ghost"
-                disabled={form.saving}
+                disabled={form.saving || loadingCertificates || loadingCourses || isError || certificatesError}
                 data-standard-save="primary"
                 onClick={() => void save(false)}
               >
@@ -384,7 +397,7 @@ export function Standard122Induction({
               <button
                 type="button"
                 className="button button--primary"
-                disabled={form.saving}
+                disabled={form.saving || loadingCertificates || loadingCourses || isError || certificatesError}
                 data-standard-save="complete"
                 onClick={() => void save(true)}
               >
