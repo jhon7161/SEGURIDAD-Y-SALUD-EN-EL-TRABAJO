@@ -8,6 +8,10 @@ it('cruza todos los ámbitos definidos y separa valoración, clase del cargo y c
   try {
     await db.exec(`
  create schema hr;create schema core;create schema sst;
+ create table sst.profesiograms(id int,tenant_id int,position_id int,status text,effective_from date,effective_to date,deleted_at timestamp);
+ create table sst.profesiogram_exams(profesiogram_id int,tenant_id int,exam_type text,is_required boolean,frequency_months int);
+ insert into sst.profesiograms values(1,1,100,'vigente','2020-01-01',null,null),(2,2,100,'vigente','2020-01-01',null,null);
+ insert into sst.profesiogram_exams values(1,1,'periodica',true,9),(2,2,'periodica',true,3),(1,1,'ingreso',true,4);
  create table hr.employees(id int,tenant_id int,site_id int,area_id int,position_id int, employment_status text default 'active',first_name text,last_name text,document_number text,deleted_at timestamp);
  create table core.positions(id int,tenant_id int,risk_level text,name text,deleted_at timestamp);
  create table core.areas(id int,tenant_id int,name text,deleted_at timestamp);
@@ -41,9 +45,12 @@ it('cruza todos los ámbitos definidos y separa valoración, clase del cargo y c
         employee_id: 1,
         arl_class: 'V',
         risk_level: 'importante',
+        periodic_months: 9,
         assessment_id: 1,
       }),
     ]);
+    await db.exec("update sst.profesiograms set effective_to='2020-12-31' where id=1");
+    expect((await run())[0]).toMatchObject({ periodic_months: null });
     await db.exec(
       "update sst.risk_assessments set position_id=null,status='revisado' where id=1",
     );

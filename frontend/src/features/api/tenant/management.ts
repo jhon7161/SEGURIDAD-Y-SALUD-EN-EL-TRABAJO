@@ -375,7 +375,7 @@ export const managementEndpoints = (builder: TenantBuilder) => ({
     void
   >({
     query: () => '/v1/tenant/sst/high-risk-candidates',
-    providesTags: ['StandardWorkspace'],
+    providesTags: ['StandardWorkspace', 'Profesiograms'],
   }),
   createSstCriticalActivity: builder.mutation<
     { id: string },

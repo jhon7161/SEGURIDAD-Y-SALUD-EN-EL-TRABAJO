@@ -278,3 +278,9 @@ Desde cada ficha se puede consultar GTC 45 y las conexiones del año, o abrir el
 - La sugerencia usa valoraciones importantes o intolerables activas o revisadas hasta hoy, según Bogotá. Deben coincidir la empresa y todos los criterios definidos de sede, área y cargo. Se conserva la valoración de mayor puntaje por persona y actividad, con desempate por fecha e identificador.
 - 1.1.5 y vigilancia comparten el filtro de clase IV o V del cargo o, si falta, de la sede. Se excluyen pares de persona y actividad ya activos al corte. El responsable confirma la exposición real. La sugerencia usa la asignación actual y no reconstruye vigencias pasadas.
 - El profesiograma compara identificadores de cargo. Las valoraciones sin cargo específico quedan disponibles para que SST confirme su pertinencia según área y tarea. El guardado valida el conjunto completo dentro de la transacción antes de aceptar la versión.
+
+### Agenda de exámenes periódicos
+
+La vista de alto riesgo agrupa las actividades sugeridas por la matriz por trabajador. Usa la fecha registrada en el último examen finalizado al día de Bogotá, salvo egreso. En ausencia de fecha propone el intervalo del examen periódico obligatorio del profesiograma vigente del cargo. La propuesta se calcula al consultar, sin atribuir cobertura.
+
+La programación para hoy requiere una fecha alcanzada y ausencia de examen periódico abierto. Los casos sin fecha, con egreso o con cita abierta requieren revisión individual. Las altas de exámenes conservan la próxima fecha explícita y dejan el campo vacío si no se informa. Las fechas guardadas por versiones anteriores no se modifican.

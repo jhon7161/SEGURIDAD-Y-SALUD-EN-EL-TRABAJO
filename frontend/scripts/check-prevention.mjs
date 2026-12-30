@@ -7,12 +7,13 @@ const server = await createServer({
   server: { middlewareMode: true, hmr: false },
   optimizeDeps: { noDiscovery: true },
 });
-const [prevention, calendar, indicator, editor, health] = await Promise.all([
+const [prevention, calendar, indicator, editor, health, schedule] = await Promise.all([
   server.ssrLoadModule('/src/features/tenant/sst/prevention.ts'),
   server.ssrLoadModule('/src/lib/year.ts'),
   server.ssrLoadModule('/src/features/tenant/sst/indicatorData.ts'),
   server.ssrLoadModule('/src/features/tenant/sst/designChanges.ts'),
   server.ssrLoadModule('/src/features/tenant/sst/healthCoverage.ts'),
+  server.ssrLoadModule('/src/features/tenant/sst/examSchedule.ts'),
 ]).finally(() => server.close());
 const { suggestions, scenarios, readYear, currentYear, inPeriod, years } = prevention;
 assert.equal(calendar.suggestedCycleYear(2026, 10), 2026);
@@ -86,3 +87,23 @@ const second = {...pair,critical_activity_code:'HEAT',arl_class:'IV',risk_level:
 assert.deepEqual(health.pendingExposures([pair,second],[pair]),[second]);
 assert.deepEqual(health.pendingExposures([pair,second],[]),[pair,second]);
 assert.deepEqual(health.pendingExposures([{...pair,arl_class:null},{...pair,arl_class:'III'}],[]),[]);
+
+const occupational = {employee_id:'w1',periodic_months:1,critical_activity_code:'NOISE'};
+const lastExam = {id:'x1',employee_id:'w1',exam_type:'periodica',status:'finished',performed_date:'2024-01-31'};
+const appointment = {...lastExam,id:'x2',performed_date:null,scheduled_date:'2024-03-05',status:'scheduled'};
+const follow = (exams,person=occupational) => schedule.examSchedule(
+  [person,{...person,critical_activity_code:'HEAT'}],exams,'2024-02-29',
+)[0];
+assert.equal(follow([lastExam]).activities.length,2);
+assert.equal(follow([lastExam]).dueDate,'2024-02-29');
+assert.equal(follow([lastExam]).canSchedule,true);
+assert.equal(follow([{...lastExam,next_exam_date:'2024-09-30'}]).dueDate,'2024-09-30');
+assert.equal(follow([lastExam,appointment]).statusLabel,'Cita posterior al plazo');
+assert.equal(follow([lastExam,appointment]).canSchedule,false);
+assert.equal(follow([lastExam,{...appointment,status:'cancelled'}]).canSchedule,true);
+assert.equal(follow([lastExam,{...appointment,status:'pending_result'}]).canSchedule,false);
+assert.equal(follow([lastExam,{...appointment,exam_type:'ingreso'}]).canSchedule,true);
+assert.equal(follow([lastExam,{...lastExam,performed_date:'2025-01-01'}]).dueDate,'2024-02-29');
+assert.equal(follow([lastExam,{...lastExam,exam_type:'egreso',performed_date:'2024-02-01'}]).canSchedule,false);
+assert.equal(follow([lastExam],{...occupational,periodic_months:null}).canSchedule,false);
+assert.equal(follow([]).canSchedule,false);

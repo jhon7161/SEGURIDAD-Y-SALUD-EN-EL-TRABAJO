@@ -201,10 +201,10 @@ async function loadCompliance(
             x.next_exam_date::text,
             x.concept::text,
             CASE
-              WHEN x.id IS NULL THEN 'sin_examen'
+              WHEN x.id IS NULL OR x.exam_type = 'egreso' THEN 'sin_examen'
               WHEN x.next_exam_date IS NULL THEN 'sin_proximo'
-              WHEN x.next_exam_date < current_date THEN 'vencido'
-              WHEN x.next_exam_date <= current_date + 30 THEN 'por_vencer'
+              WHEN x.next_exam_date < (now() AT TIME ZONE 'America/Bogota')::date THEN 'vencido'
+              WHEN x.next_exam_date <= (now() AT TIME ZONE 'America/Bogota')::date + 30 THEN 'por_vencer'
               ELSE 'al_dia'
             END AS exam_status,
             EXISTS (
@@ -214,7 +214,8 @@ async function loadCompliance(
                  AND r.kind = 'restriction'
                  AND r.status = 'active'
                  AND r.deleted_at IS NULL
-                 AND (r.end_date IS NULL OR r.end_date >= current_date)
+                 AND (r.start_date IS NULL OR r.start_date <= (now() AT TIME ZONE 'America/Bogota')::date)
+                 AND (r.end_date IS NULL OR r.end_date >= (now() AT TIME ZONE 'America/Bogota')::date)
             ) AS has_restriction
        FROM hr.employees e
        LEFT JOIN LATERAL (
@@ -224,7 +225,8 @@ async function loadCompliance(
             AND x1.tenant_id = e.tenant_id
             AND x1.deleted_at IS NULL
             AND x1.status = 'finished'
-          ORDER BY x1.performed_date DESC NULLS LAST, x1.created_at DESC
+            AND x1.performed_date <= (now() AT TIME ZONE 'America/Bogota')::date
+          ORDER BY x1.performed_date DESC NULLS LAST, x1.created_at DESC, x1.id DESC
           LIMIT 1
        ) x ON true
       WHERE e.tenant_id = $1

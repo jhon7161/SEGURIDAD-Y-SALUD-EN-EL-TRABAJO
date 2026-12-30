@@ -36,7 +36,7 @@ export const exposureCandidatesSql = `WITH high_risks AS (
                 e.area_id, a.name AS area_name,
                 m.critical_activity_code,
                 c.name AS critical_activity_name,
-                m.risk_level, m.hazard_name, m.assessment_id, m.task,
+                m.risk_level, m.hazard_name, m.assessment_id, m.task, pe.frequency_months AS periodic_months,
                 coalesce(p.risk_level::text, site.risk_level::text) AS arl_class
            FROM hr.employees e
            JOIN mapped m ON (m.area_id IS NOT NULL OR m.position_id IS NOT NULL)
@@ -45,6 +45,12 @@ export const exposureCandidatesSql = `WITH high_risks AS (
             AND (m.position_id IS NULL OR m.position_id = e.position_id)
            JOIN sst.critical_activity_catalog c
              ON c.code = m.critical_activity_code AND c.is_active
+           LEFT JOIN sst.profesiograms pg ON pg.tenant_id = e.tenant_id
+            AND pg.position_id = e.position_id AND pg.status = 'vigente' AND pg.deleted_at IS NULL
+            AND pg.effective_from <= (now() AT TIME ZONE 'America/Bogota')::date
+            AND (pg.effective_to IS NULL OR pg.effective_to >= (now() AT TIME ZONE 'America/Bogota')::date)
+           LEFT JOIN sst.profesiogram_exams pe ON pe.profesiogram_id = pg.id
+            AND pe.tenant_id = e.tenant_id AND pe.exam_type = 'periodica' AND pe.is_required
            LEFT JOIN core.positions p ON p.id = e.position_id AND p.tenant_id = e.tenant_id AND p.deleted_at IS NULL
            LEFT JOIN core.areas a ON a.id = e.area_id AND a.tenant_id = e.tenant_id AND a.deleted_at IS NULL
            LEFT JOIN core.sites site ON site.id = e.site_id AND site.tenant_id = e.tenant_id AND site.deleted_at IS NULL

@@ -500,7 +500,6 @@ export async function createExam(
       let areaId = input.area_id ?? null;
       const employeeId = input.employee_id ?? null;
       const candidateId = input.candidate_id ?? null;
-      let candidateRiskLevel: string | null = null;
 
       if (employeeId && candidateId) {
         throw new AppError(
@@ -526,11 +525,10 @@ export async function createExam(
           candidate_id: string;
           site_id: string | null;
           area_id: string | null;
-          risk_level: string | null;
           vacancy_title: string | null;
           application_status: string | null;
         }>(
-          `SELECT candidate_id, site_id, area_id, risk_level,
+          `SELECT candidate_id, site_id, area_id,
                   vacancy_title, application_status
              FROM app.emo_candidate_info($1, $2)`,
           [candidateId, actor.tenantId],
@@ -565,34 +563,11 @@ export async function createExam(
         }
         siteId = siteId ?? row.site_id;
         areaId = areaId ?? row.area_id;
-        candidateRiskLevel = row.risk_level;
       }
 
-      let nextExamDate = input.next_exam_date ?? null;
-      if (
-        input.exam_type === 'periodica' &&
-        !nextExamDate &&
-        (employeeId || candidateId)
-      ) {
-        let level = candidateRiskLevel;
-        if (employeeId) {
-          const risk = await client.query<{ risk_level: string | null }>(
-            `SELECT COALESCE(p.risk_level::text, s.risk_level::text) AS risk_level
-               FROM hr.employees e
-               JOIN core.sites s ON s.id = e.site_id
-               LEFT JOIN core.positions p ON p.id = e.position_id
-              WHERE e.id = $1 AND e.tenant_id = $2`,
-            [employeeId, actor.tenantId],
-          );
-          level = risk.rows[0]?.risk_level ?? null;
-        }
-        const months = level === 'IV' || level === 'V' ? 6 : 12;
-        const base = input.performed_date
-          ? new Date(`${input.performed_date}T00:00:00`)
-          : new Date();
-        base.setMonth(base.getMonth() + months);
-        nextExamDate = base.toISOString().slice(0, 10);
-      }
+      // La fecha sugerida por el profesiograma se calcula en la agenda.
+      // Solo una fecha explícita puede alimentar la cobertura documental.
+      const nextExamDate = input.next_exam_date ?? null;
 
       const r = await client.query<{ id: string }>(
         `INSERT INTO sst.occupational_exams

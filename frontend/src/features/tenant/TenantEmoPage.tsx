@@ -1,3 +1,4 @@
+import { examSchedule } from './sst/examSchedule';
 import { useExitFollowUpQuery } from './exitFollowUpApi';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -21,7 +22,6 @@ import {
   useUpdateEmoExamMutation,
   type EmoExam,
   type EmoPerson,
-  type SstHighRiskCandidate,
 } from '../api/tenantApi';
 import { OpenFileButton } from './OpenFileButton';
 import { MedicalAccessLogPanel } from './MedicalAccessLogPanel';
@@ -99,13 +99,7 @@ const RECOMMENDATION_STATUS: Record<string, string> = {
 };
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function addMonthsIso(value: string, months = 6): string {
-  const base = new Date(`${value}T00:00:00`);
-  base.setMonth(base.getMonth() + months);
-  return base.toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('sv-SE', {timeZone: 'America/Bogota'}).format(new Date());
 }
 
 const emptyExam = {
@@ -227,11 +221,11 @@ export function TenantEmoPage() {
   const { currentData: examsData, isError } = useGetEmoExamsQuery(examArgs, {
     skip: !canSeeMedicalStatus,
   });
-  const { data: allExamsData, refetch: refetchAllExams } = useGetEmoExamsQuery(
+  const { data: allExamsData, isFetching: examsBusy, isError: examsFailed, refetch: refetchAllExams } = useGetEmoExamsQuery(
     {},
     { skip: !canSeeMedicalStatus },
   );
-  const { data: highRiskData } = useGetSstHighRiskCandidatesQuery(undefined, {
+  const { data: highRiskData, isFetching: risksBusy, isError: risksFailed } = useGetSstHighRiskCandidatesQuery(undefined, {
     skip: !canViewClinical,
   });
   const { data: sitesData } = useGetTenantSitesQuery();
@@ -473,58 +467,12 @@ export function TenantEmoPage() {
     setRecommendationStatus('active');
   }
 
-  const highRiskRows = useMemo(() => {
-    const allExams = allExamsData?.items ?? [];
-    const seen = new Set<string>();
-    return (highRiskData?.items ?? [])
-      .filter((candidate) => {
-        if (seen.has(candidate.employee_id)) return false;
-        seen.add(candidate.employee_id);
-        return true;
-      })
-      .map((candidate: SstHighRiskCandidate) => {
-        const employeeExams = allExams.filter(
-          (exam) => exam.employee_id === candidate.employee_id,
-        );
-        const latestPerformed =
-          employeeExams
-            .filter((exam) => exam.performed_date)
-            .sort((a, b) =>
-              (b.performed_date ?? '').localeCompare(a.performed_date ?? ''),
-            )[0] ?? null;
-        const pendingExam =
-          employeeExams
-            .filter(
-              (exam) =>
-                ['pending', 'scheduled'].includes(exam.status) &&
-                exam.scheduled_date,
-            )
-            .sort((a, b) =>
-              (a.scheduled_date ?? '').localeCompare(b.scheduled_date ?? ''),
-            )[0] ?? null;
-        const currentDate = todayIso();
-        const dueDate =
-          pendingExam?.scheduled_date ??
-          (latestPerformed?.performed_date
-            ? addMonthsIso(latestPerformed.performed_date, 6)
-            : currentDate);
-        const covered =
-          Boolean(
-            pendingExam && (pendingExam.scheduled_date ?? '') >= currentDate,
-          ) ||
-          Boolean(latestPerformed && dueDate >= currentDate);
-        return {
-          candidate,
-          latestPerformed,
-          pendingExam,
-          dueDate,
-          covered,
-        };
-      })
-      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  }, [allExamsData?.items, highRiskData?.items]);
-
-  const pendingHighRisk = highRiskRows.filter((row) => !row.covered);
+  const currentDay = todayIso();
+  const highRiskRows = useMemo(() => examSchedule(
+    highRiskData?.items ?? [], allExamsData?.items ?? [], currentDay,
+  ), [allExamsData?.items, highRiskData?.items, currentDay]);
+  const scheduleReady = !examsBusy && !risksBusy && !examsFailed && !risksFailed;
+  const pendingHighRisk = highRiskRows.filter(row => row.canSchedule);
 
   async function uploadPdf(
     person: { employee_id?: string | null; candidate_id?: string | null },
@@ -596,30 +544,28 @@ export function TenantEmoPage() {
   }
 
   async function programHighRisk(rows: typeof highRiskRows) {
-    if (!canManageClinical || rows.length === 0) return;
+    if (!scheduleReady || !canManageClinical || rows.length === 0) return;
     setProgrammingHighRisk(true);
     setError(null);
     setHighRiskNotice(null);
     try {
       for (const row of rows) {
-        const scheduledDate =
-          row.dueDate < todayIso() ? todayIso() : row.dueDate;
+        const scheduledDate = todayIso();
         await createExam({
           employee_id: row.candidate.employee_id,
           exam_type: 'periodica',
           status: 'scheduled',
           scheduled_date: scheduledDate,
-          next_exam_date: addMonthsIso(scheduledDate, 6),
-          notes: `Programa semestral de alto riesgo: ${row.candidate.critical_activity_name} (riesgo ${row.candidate.risk_level}). Generado desde EMO.`,
+          notes: `Seguimiento EMO · ${row.source} · ${row.dueDate}`,
         }).unwrap();
       }
       await refetchAllExams();
       setHighRiskNotice(
-        `Se programaron ${rows.length} EMO semestral(es) para trabajadores de alto riesgo.`,
+        `Se programaron ${rows.length} EMO periódico(s) para trabajadores de alto riesgo.`,
       );
     } catch (err) {
       setError(
-        queryErrorMessage(err, 'No se pudo programar el EMO semestral.'),
+        queryErrorMessage(err, 'No se pudo programar el EMO periódico.'),
       );
     } finally {
       setProgrammingHighRisk(false);
@@ -1218,12 +1164,9 @@ export function TenantEmoPage() {
           <div className="form-section-heading">
             <div>
               <span className="module-chip">SST · Alto riesgo</span>
-              <h3>Programa semestral de trabajadores de alto riesgo</h3>
-              <p>
-                Los trabajadores se detectan automáticamente desde el estándar
-                1.1.5, la actividad crítica y la matriz GTC 45. El EMO periódico
-                se programa cada 6 meses.
-              </p>
+              <h3>Seguimiento de exámenes periódicos</h3>
+              <p>Se prioriza la fecha registrada en el último examen finalizado. Si falta, se sugiere
+                la fecha según el profesiograma vigente del cargo. Revisa las exposiciones antes de programar para hoy.</p>
             </div>
             <div className="row-actions">
               <Link
@@ -1232,7 +1175,7 @@ export function TenantEmoPage() {
               >
                 Abrir 1.1.5
               </Link>
-              {canManageClinical && pendingHighRisk.length > 0 && (
+              {canManageClinical && scheduleReady && pendingHighRisk.length > 0 && (
                 <button
                   type="button"
                   className="button button--primary button--small"
@@ -1241,12 +1184,13 @@ export function TenantEmoPage() {
                 >
                   {programmingHighRisk
                     ? 'Programando…'
-                    : `Programar pendientes (${pendingHighRisk.length})`}
+                    : `Programar hoy (${pendingHighRisk.length})`}
                 </button>
               )}
             </div>
           </div>
 
+          {!scheduleReady && <p role="status">{examsFailed || risksFailed ? 'No se pudo verificar el historial. Programación deshabilitada.' : 'Verificando historial y citas…'}</p>}
           {highRiskNotice && (
             <Alert tone="success" onClose={() => setHighRiskNotice(null)}>
               {highRiskNotice}
@@ -1267,12 +1211,7 @@ export function TenantEmoPage() {
                 </tr>
               </thead>
               <tbody>
-                {highRiskRows.map((row) => {
-                  const statusLabel = row.covered
-                    ? row.pendingExam
-                      ? 'Programado'
-                      : 'Vigente'
-                    : 'Requiere programación';
+                {scheduleReady && highRiskRows.map((row) => {
                   return (
                     <tr key={row.candidate.employee_id}>
                       <td>
@@ -1283,10 +1222,10 @@ export function TenantEmoPage() {
                           {row.candidate.document_number}
                         </div>
                       </td>
-                      <td>{row.candidate.critical_activity_name}</td>
+                      <td>{row.activities.map(a => <div key={a.critical_activity_code}>{a.critical_activity_name} · {a.risk_level}</div>)}</td>
                       <td>
                         <span className="badge badge--sst">
-                          Riesgo {row.candidate.risk_level}
+                          Clase ARL {row.candidate.arl_class ?? 'sin definir'}
                         </span>
                       </td>
                       <td>
@@ -1294,27 +1233,28 @@ export function TenantEmoPage() {
                           row.latestPerformed?.performed_date ?? null,
                         )}
                       </td>
-                      <td>{formatDateOnly(row.dueDate)}</td>
+                      <td>{formatDateOnly(row.dueDate)}<div className="table-secondary">{row.source}</div>
+                        {row.appointment && <div>Cita · {formatDateOnly(row.appointment)}</div>}</td>
                       <td>
                         <span
                           className={
-                            row.covered
+                            row.statusLabel === 'Próximo control'
                               ? 'badge badge--self-compliant'
                               : 'badge badge--self-partial'
                           }
                         >
-                          {statusLabel}
+                          {row.statusLabel}
                         </span>
                       </td>
                       <td>
-                        {canManageClinical && !row.covered ? (
+                        {canManageClinical && scheduleReady && row.canSchedule ? (
                           <button
                             type="button"
                             className="button button--primary button--small"
                             disabled={programmingHighRisk}
                             onClick={() => void programHighRisk([row])}
                           >
-                            Programar semestral
+                            Programar hoy
                           </button>
                         ) : (
                           <span className="table-secondary">—</span>
@@ -1323,7 +1263,7 @@ export function TenantEmoPage() {
                     </tr>
                   );
                 })}
-                {highRiskRows.length === 0 && (
+                {scheduleReady && highRiskRows.length === 0 && (
                   <tr>
                     <td colSpan={7} className="table-empty">
                       No hay trabajadores de alto riesgo pendientes de
