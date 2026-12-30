@@ -377,6 +377,7 @@ export function Standard111Responsible({
       ]) {
         if (item.file)
           await createEvidence({
+            year: workspace.year,
             standard_code: '1.1.1',
             title: `${item.title} · ${form.full_name.trim()}`,
             entity_name: item.title,

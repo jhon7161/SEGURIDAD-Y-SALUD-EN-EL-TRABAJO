@@ -1,3 +1,4 @@
+import { evidenceStatus } from './evidenceStatus';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
@@ -24,12 +25,6 @@ function verifiedTone(status: SstEcosystemVerifiedStatus): string {
   if (status === 'in_progress') return 'info';
   if (status === 'non_compliant') return 'error';
   return 'neutral';
-}
-
-function validityLabel(value?: string): string {
-  if (value === 'expired') return 'Vencida';
-  if (value === 'expiring') return 'Por vencer';
-  return 'Vigente';
 }
 
 function LinkedStandardList({
@@ -409,16 +404,8 @@ export function EstandarConexionesPanel({
                         </div>
                       </td>
                       <td>
-                        <span
-                          className={`badge eco-badge eco-badge--${
-                            entry.validity === 'expired'
-                              ? 'error'
-                              : entry.validity === 'expiring'
-                                ? 'warning'
-                                : 'success'
-                          }`}
-                        >
-                          {validityLabel(entry.validity)}
+                        <span className={`badge eco-badge eco-badge--${evidenceStatus(entry).tone}`}>
+                          {evidenceStatus(entry).label}
                         </span>
                       </td>
                       <td>

@@ -12,6 +12,7 @@ export const standardEvidenceQuerySchema = z.object({
 });
 
 export const createStandardEvidenceSchema = z.object({
+  year: z.number().int().min(2020).max(2100).optional(),
   standard_code: standardCodeSchema,
   title: z.string().trim().min(3).max(240),
   entity_name: z.string().trim().max(200).optional().nullable(),
@@ -23,6 +24,8 @@ export const createStandardEvidenceSchema = z.object({
   related_standard_codes: z.array(standardCodeSchema).max(12).optional(),
   source_type: z.string().trim().max(80).optional().nullable(),
   source_id: z.string().uuid().optional().nullable(),
+}).refine(input => !input.signed_date || !input.expires_at || input.expires_at >= input.signed_date, {
+  path: ['expires_at'], message: 'El vencimiento no puede ser anterior a la firma.',
 });
 
 export const standardEvidenceParamsSchema = z.object({

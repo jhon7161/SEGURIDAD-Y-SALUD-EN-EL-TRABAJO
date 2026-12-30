@@ -238,6 +238,7 @@ export const ecosystemEndpoints = (builder: TenantBuilder) => ({
   createSstStandardEvidence: builder.mutation<
     { id: string },
     {
+      year?: number;
       standard_code: string;
       title: string;
       entity_name?: string | null;
@@ -256,14 +257,14 @@ export const ecosystemEndpoints = (builder: TenantBuilder) => ({
       method: 'POST',
       body,
     }),
-    invalidatesTags: ['SstStandards', 'SstSelfAssessment'],
+    invalidatesTags: ['SstStandards', 'SstSelfAssessment', 'SstEcosystem', 'StandardWorkspace'],
   }),
   deleteSstStandardEvidence: builder.mutation<{ ok: boolean }, string>({
     query: (id) => ({
       url: `/v1/tenant/sst/standard-evidence/${id}`,
       method: 'DELETE',
     }),
-    invalidatesTags: ['SstStandards', 'SstSelfAssessment'],
+    invalidatesTags: ['SstStandards', 'SstSelfAssessment', 'SstEcosystem', 'StandardWorkspace'],
   }),
   getSstStandardWorkspace: builder.query<
     SstStandardWorkspaceResponse,

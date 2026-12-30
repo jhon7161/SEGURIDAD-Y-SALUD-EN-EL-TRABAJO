@@ -4,7 +4,7 @@ import {
   applyDocumentReview,
   reviewInput,
 } from '../src/modules/tenant/sst/document-review.js';
-const file = { id: 'pdf', standard_code: '2.1.1', expired: false };
+const file = { id: 'pdf', year: 2026, standard_code: '2.1.1', expired: false };
 function mock(...sets: unknown[][]) {
   const query = vi.fn(async (..._args: unknown[]) => ({
     rows: sets.shift() ?? [],

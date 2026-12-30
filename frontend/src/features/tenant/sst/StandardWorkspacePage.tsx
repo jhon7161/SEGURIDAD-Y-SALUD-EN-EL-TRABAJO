@@ -1,3 +1,4 @@
+import { evidenceStatus } from './evidenceStatus';
 import { currentYear as colombiaCurrentYear } from '../../../lib/year';
 import {
   createElement,
@@ -260,8 +261,12 @@ function OverviewTab({
           </span>
         </div>
         <div className="stat-card">
-          <span className="stat-label">Evidencias firmadas</span>
-          <span className="stat-value">{workspace.evidence.length}</span>
+          <span className="stat-label">{workspace.cycle_closed ? 'Soportes históricos' : 'Soportes válidos en ' + workspace.year}</span>
+          <span className="stat-value">
+            {workspace.cycle_closed ? workspace.evidence.length : (
+              <>{workspace.evidence.filter(item => item.year === workspace.year && evidenceStatus(item).eligible).length} de {workspace.evidence.length}</>
+            )}
+          </span>
           <span className="stat-hint">
             {workspace.history.length} cambio(s) trazados
           </span>

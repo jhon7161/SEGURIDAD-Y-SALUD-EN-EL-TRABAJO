@@ -1,3 +1,4 @@
+import { evidenceBlockSql } from './evidence-policy.js';
 import type { PoolClient } from 'pg';
 
 export type AutoStatus =
@@ -308,19 +309,19 @@ export async function loadAutoEvidence(
           SELECT count(*) FROM sst.standard_evidence e
            WHERE e.tenant_id = $1 AND e.standard_code = '1.1.2' AND e.deleted_at IS NULL
              AND COALESCE(e.year, EXTRACT(YEAR FROM COALESCE(e.signed_date, (e.created_at AT TIME ZONE 'America/Bogota')::date))::int) = $2
-             AND (e.expires_at IS NULL OR e.expires_at >= (now() AT TIME ZONE 'America/Bogota')::date)
+             AND (${evidenceBlockSql}) IS NULL
         )::int AS evidence_1_1_2,
         (
           SELECT count(*) FROM sst.standard_evidence e
            WHERE e.tenant_id = $1 AND e.standard_code = '2.1.1' AND e.deleted_at IS NULL
              AND COALESCE(e.year, EXTRACT(YEAR FROM COALESCE(e.signed_date, (e.created_at AT TIME ZONE 'America/Bogota')::date))::int) = $2
-             AND (e.expires_at IS NULL OR e.expires_at >= (now() AT TIME ZONE 'America/Bogota')::date)
+             AND (${evidenceBlockSql}) IS NULL
         )::int AS evidence_2_1_1,
         (
           SELECT count(*) FROM sst.standard_evidence e
            WHERE e.tenant_id = $1 AND e.standard_code = '3.1.5' AND e.deleted_at IS NULL
              AND COALESCE(e.year, EXTRACT(YEAR FROM COALESCE(e.signed_date, (e.created_at AT TIME ZONE 'America/Bogota')::date))::int) = $2
-             AND (e.expires_at IS NULL OR e.expires_at >= (now() AT TIME ZONE 'America/Bogota')::date)
+             AND (${evidenceBlockSql}) IS NULL
         )::int AS evidence_3_1_5,
         (
           SELECT count(*) FROM sst.high_risk_workers w

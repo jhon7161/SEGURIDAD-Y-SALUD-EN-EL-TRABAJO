@@ -37,7 +37,7 @@ const api = tenantApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['SstStandards'],
+      invalidatesTags: ['SstStandards', 'SstSelfAssessment', 'SstEcosystem', 'StandardWorkspace'],
     }),
   }),
 });

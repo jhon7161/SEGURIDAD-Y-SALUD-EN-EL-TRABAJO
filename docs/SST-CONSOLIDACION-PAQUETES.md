@@ -188,3 +188,11 @@ guardadas en autoevaluaciones anteriores no se modifican automáticamente.
 La prueba `backend/test/annual-standard-records.test.ts` ejecuta la migración
 en una base temporal y comprueba el aislamiento de las revisiones, el ajuste
 manual, la lectura entre empresas y el bloqueo tras el cierre.
+
+### Vigencia y revisión de soportes del SG-SST
+
+La ficha envía el año seleccionado incluso si la firma pertenece a otro año. Para solicitudes antiguas sin año se utiliza el año de firma y, en su ausencia, la vigencia resuelta para la empresa. El cierre impide registrar, retirar o revisar soportes de esa vigencia.
+
+En el ciclo abierto el tablero separa el total registrado de los soportes admisibles. Excluye rutas vacías, firmas futuras y archivos vencidos según la fecha de Bogotá. Los soportes directos sin revisión siguen admitidos. Al iniciar control documental se exige aprobación. Una versión pendiente o devuelta conserva la anterior aprobada. Una aprobación posterior con firma vigente la sustituye dentro de la misma empresa, estándar, código y año. Si la nueva versión vence, la anterior no se reactiva. La numeración continúa entre años y una revisión pendiente solo bloquea otra de su vigencia.
+
+El conteo usa los metadatos registrados. La existencia física del archivo, su contenido y la suficiencia técnica deben verificarse por separado. La calificación declarada se conserva separada del cumplimiento verificado.

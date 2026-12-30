@@ -1,3 +1,4 @@
+import { evidenceStatus } from './evidenceStatus';
 import {
   useGetSstCourseRosterQuery,
   useGetSstResponsibilitiesQuery,
@@ -48,10 +49,10 @@ export function StandardRecordStatus({ workspace }: StandardRecordStatusProps) {
       targetId: 'standard-meta-section',
     },
     {
-      label: isCourseStandard ? 'Certificados aprobados' : 'PDF firmado cargado',
+      label: isCourseStandard ? 'Certificados aprobados' : 'PDF vigente y admisible',
       done: isCourseStandard
         ? courseRosterComplete
-        : workspace.evidence.length > 0,
+        : workspace.evidence.some(item => evidenceStatus(item).eligible && item.year === workspace.year && Boolean(item.file_path)),
       targetId: isCourseStandard
         ? 'course-review-title'
         : 'standard-evidence-button',

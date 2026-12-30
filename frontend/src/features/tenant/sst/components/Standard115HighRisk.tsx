@@ -611,6 +611,7 @@ export function Standard115HighRisk({
       if (configDraft.pension_file) {
         pensionEvidencePath = await uploadPdf(configDraft.pension_file);
         await createEvidence({
+          year: workspace.year,
           standard_code: '1.1.5',
           title: `Pensión especial · ${employee.full_name}`,
           entity_name: configDraft.pension_entity || null,
@@ -685,6 +686,7 @@ export function Standard115HighRisk({
       if (measurementFile) {
         evidencePath = await uploadPdf(measurementFile);
         await createEvidence({
+          year: workspace.year,
           standard_code: '1.1.5',
           title: `Medición ${measurementDraft.type} · ${worker.employee_name}`,
           entity_name: measurementDraft.provider || null,
@@ -821,6 +823,7 @@ export function Standard115HighRisk({
     try {
       const path = await uploadPdf(file);
       await createEvidence({
+        year: workspace.year,
         standard_code: '1.1.5',
         title: `Pensión especial · ${worker.employee_name}`,
         entity_name: worker.pension_entity || null,

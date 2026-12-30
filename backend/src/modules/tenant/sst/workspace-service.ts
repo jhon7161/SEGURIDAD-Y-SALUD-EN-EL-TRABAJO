@@ -1,3 +1,4 @@
+import { evidenceBlockSql, evidenceYearSql } from './evidence-policy.js';
 import { SHARED_STANDARD_CODES } from "./standard-scope.js";
 import { isDeepStrictEqual } from "node:util";
 import type { Pool, PoolClient } from "pg";
@@ -109,6 +110,7 @@ interface EvidenceRow {
   source_type: string | null;
   source_id: string | null;
   validity: 'valid' | 'expiring' | 'expired';
+  verification_block?: string | null;
   notes: string | null;
   created_at: string;
 }
@@ -266,8 +268,9 @@ async function loadEvidence(
   cutoff: string | null,
 ): Promise<EvidenceRow[]> {
   const result = await client.query<EvidenceRow>(
-    `SELECT id, title, entity_name, file_path, file_name,
-            signed_date::text, expires_at::text, year,
+    `SELECT ${cutoff ? "NULL::text" : evidenceBlockSql} AS verification_block,
+            id, title, entity_name, file_path, file_name,
+            signed_date::text, expires_at::text, ${evidenceYearSql} AS year,
             retention_until::text, related_standard_codes, source_type,
             source_id, notes, created_at::text,
             CASE
@@ -276,7 +279,7 @@ async function loadEvidence(
               WHEN expires_at <= reference_day + 30 THEN 'expiring'
               ELSE 'valid'
             END AS validity
-       FROM sst.standard_evidence
+       FROM sst.standard_evidence e
       CROSS JOIN (SELECT (coalesce($3::timestamptz, now()) AT TIME ZONE 'America/Bogota')::date AS reference_day) AS dates
       WHERE tenant_id = $1 AND standard_code = $2 AND deleted_at IS NULL
         AND ($3::timestamptz IS NULL OR (created_at <= $3 AND updated_at <= $3))
@@ -430,6 +433,7 @@ async function buildWorkspace(
     const approval = resourceBudget.approval;
     resourceBudget.approval_current &&= evidence.some(
       (entry) =>
+        !entry.verification_block && entry.validity !== "expired" &&
         entry.id === approval.evidence_id &&
         entry.signed_date === approval.approved_date &&
         entry.file_path,

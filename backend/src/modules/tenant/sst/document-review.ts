@@ -1,3 +1,4 @@
+import { evidenceYearSql } from './evidence-policy.js';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { AppError } from '../../../lib/errors.js';
@@ -19,7 +20,7 @@ export const reviewInput = z.discriminatedUnion('decision', [
   }),
 ]);
 type Input = z.infer<typeof reviewInput>;
-type Evidence = { id: string; standard_code: string; expired: boolean };
+type Evidence = { id: string; standard_code: string; year: number; expired: boolean };
 export async function applyDocumentReview(
   client: PoolClient,
   tenant: string,
@@ -44,10 +45,13 @@ export async function applyDocumentReview(
       tenant + ':document:' + file.standard_code + ':' + input.code,
     ]);
     const series = await client.query(
-      `SELECT count(*)::int AS n,bool_or(status='in_progress') AS pending
- FROM sst.management_records WHERE tenant_id=$1 AND record_type='archivo' AND deleted_at IS NULL
+      `SELECT count(*)::int AS n,bool_or(status='in_progress' AND EXISTS (
+   SELECT 1 FROM sst.standard_evidence e WHERE e.tenant_id=$1 AND e.deleted_at IS NULL
+   AND e.id::text=dr.metadata->>'evidence_id' AND ${evidenceYearSql}=$4
+ )) AS pending
+ FROM sst.management_records dr WHERE tenant_id=$1 AND record_type='archivo' AND deleted_at IS NULL
  AND metadata->>'source'='document_review' AND metadata->>'standard'=$2 AND metadata->>'code'=$3`,
-      [tenant, file.standard_code, input.code],
+      [tenant, file.standard_code, input.code, file.year],
     );
     if (series.rows[0].pending)
       throw new AppError(

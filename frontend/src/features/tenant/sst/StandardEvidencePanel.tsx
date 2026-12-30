@@ -1,3 +1,4 @@
+import { evidenceStatus } from './evidenceStatus';
 import { confirmAction } from '../../../lib/confirm';
 import { useState } from 'react';
 import { queryErrorMessage } from '../../../lib/api';
@@ -52,6 +53,7 @@ export function StandardEvidencePanel({
   const [createEvidence, createState] = useCreateSstStandardEvidenceMutation();
   const [deleteEvidence, deleteState] = useDeleteSstStandardEvidenceMutation();
   const { uploadPdf } = useStandardEvidenceUpload();
+  const eligible = workspace.evidence.filter(item => evidenceStatus(item).eligible && item.year === workspace.year).length;
   const canEdit = canManage && workspace.can_edit;
   const guidance = STANDARD_GUIDANCE.find(
     (item) => item.code === workspace.standard.code,
@@ -71,9 +73,14 @@ export function StandardEvidencePanel({
       setError('Escribe un título descriptivo para la evidencia.');
       return;
     }
+    if (form.expires_at && form.signed_date && form.expires_at < form.signed_date) {
+      setError('El vencimiento no puede ser anterior a la firma.');
+      return;
+    }
     try {
       const path = await uploadPdf(form.file);
       await createEvidence({
+        year: workspace.year,
         standard_code: workspace.standard.code,
         title: form.title.trim(),
         entity_name: form.entity_name.trim() || null,
@@ -84,7 +91,7 @@ export function StandardEvidencePanel({
         notes: form.notes.trim() || null,
       }).unwrap();
       setForm(emptyEvidence());
-      setNotice('Evidencia firmada cargada y vinculada al estándar.');
+      setNotice(`Evidencia vinculada al estándar en la vigencia ${workspace.year}.`);
       onChanged();
     } catch (err) {
       setError(queryErrorMessage(err, 'No se pudo cargar la evidencia.'));
@@ -129,10 +136,9 @@ export function StandardEvidencePanel({
           </p>
         </div>
         <span
-          className={`badge ${workspace.evidence.length > 0 ? 'badge--self-compliant' : 'badge--none'}`}
+          className={`badge ${eligible > 0 ? 'badge--self-compliant' : 'badge--none'}`}
         >
-          {workspace.evidence.length}{' '}
-          {workspace.evidence.length === 1 ? 'PDF cargado' : 'PDF cargados'}
+          {eligible} de {workspace.evidence.length} soportes válidos para {workspace.year}
         </span>
       </div>
 
@@ -233,8 +239,7 @@ export function StandardEvidencePanel({
                 }
               />
               <span className="form-note">
-                Sin vencimiento se considera vigente. La retención es de 20 años
-                desde la firma.
+                El PDF se registra en {workspace.year}. La fecha de firma no cambia la vigencia seleccionada.
               </span>
             </label>
             <label className="field">
@@ -317,22 +322,10 @@ export function StandardEvidencePanel({
                   <div className="table-secondary">{item.notes ?? 'Sin notas'}</div>
                 </td>
                 <td>{item.entity_name ?? '—'}</td>
-                <td>{formatDate(item.signed_date)}</td>
+                <td>{formatDate(item.signed_date)}<div className="table-secondary">Vigencia {item.year ?? workspace.year}</div></td>
                 <td>
-                  <span
-                    className={`badge eco-badge eco-badge--${
-                      item.validity === 'expired'
-                        ? 'error'
-                        : item.validity === 'expiring'
-                          ? 'warning'
-                          : 'success'
-                    }`}
-                  >
-                    {item.validity === 'expired'
-                      ? 'Vencida'
-                      : item.validity === 'expiring'
-                        ? 'Por vencer'
-                        : 'Vigente'}
+                  <span className={`badge eco-badge eco-badge--${evidenceStatus(item).tone}`}>
+                    {evidenceStatus(item).label}
                   </span>
                   <div className="table-secondary">
                     {item.expires_at

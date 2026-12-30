@@ -577,6 +577,7 @@ export function TenantEmoPage() {
       });
       if (!response.ok) throw new Error('No se pudo subir el PDF');
       await createCustody({
+        year: searchParams.get('year') ? Number(searchParams.get('year')) : undefined,
         standard_code: '3.1.5',
         title: 'Custodia de historias clínicas ocupacionales',
         entity_name: custodyForm.entity_name.trim() || null,

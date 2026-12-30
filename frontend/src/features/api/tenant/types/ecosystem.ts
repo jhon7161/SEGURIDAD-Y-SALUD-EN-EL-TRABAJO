@@ -82,6 +82,7 @@ export interface SstStandardEvidence {
   source_type?: string | null;
   source_id?: string | null;
   validity?: 'valid' | 'expiring' | 'expired';
+  verification_block?: 'missing_file' | 'future' | 'expired' | 'returned' | 'pending' | 'superseded' | null;
   notes: string | null;
   uploaded_by?: string | null;
   uploaded_by_name?: string | null;

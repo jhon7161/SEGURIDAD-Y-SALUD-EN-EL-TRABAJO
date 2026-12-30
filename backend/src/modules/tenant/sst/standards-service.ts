@@ -1,3 +1,5 @@
+import { assertCycleEditable, resolveSstYear } from './year.js';
+import { evidenceYearSql, evidenceBlockSql, bogotaDateSql } from './evidence-policy.js';
 import { applyDocumentReview, type reviewInput } from './document-review.js';
 import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
@@ -150,11 +152,12 @@ export async function reviewEvidence(pool: Pool, actor: StandardsActor, id: stri
   return withTransaction(pool, async client => {
     await ctx(client, actor);
     const { rows } = await client.query(
-      `SELECT id, standard_code, expires_at < (now() AT TIME ZONE 'America/Bogota')::date AS expired
-       FROM sst.standard_evidence WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL FOR UPDATE`,
+      `SELECT id, standard_code, ${evidenceYearSql} AS year, expires_at < ${bogotaDateSql} AS expired
+       FROM sst.standard_evidence e WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL FOR UPDATE`,
       [actor.tenantId,id]);
     if (!rows[0]) throw new AppError('not_found','Evidencia no encontrada',404);
     await assertClinicalEvidenceAccess(client, rows[0].standard_code);
+    await assertCycleEditable(client, actor.tenantId, rows[0].year);
     return applyDocumentReview(client, actor.tenantId, actor.userId, rows[0], input);
   });
 }
@@ -186,12 +189,12 @@ export async function listStandardEvidence(
                   'status',dr.status,'owner',coalesce(own.full_name,own.email),
                   'reviewer',coalesce(rev.full_name,rev.email),'note',dr.metadata->>'note',
                   'decided_at',dr.metadata->>'decided_at') END AS document_review,
-                e.expires_at::text, e.year, e.retention_until::text,
+                e.expires_at::text, e.year, e.retention_until::text, ${evidenceBlockSql} AS verification_block,
                 e.related_standard_codes, e.source_type, e.source_id,
                 CASE
                   WHEN e.expires_at IS NULL THEN 'valid'
-                  WHEN e.expires_at < CURRENT_DATE THEN 'expired'
-                  WHEN e.expires_at <= CURRENT_DATE + 30 THEN 'expiring'
+                  WHEN e.expires_at < ${bogotaDateSql} THEN 'expired'
+                  WHEN e.expires_at <= ${bogotaDateSql} + 30 THEN 'expiring'
                   ELSE 'valid'
                 END AS validity,
                 coalesce(m.full_name, 'Usuario SST') AS uploaded_by_name
@@ -226,6 +229,10 @@ export async function createStandardEvidence(
       await ctx(client, actor);
       await assertStandard(client, input.standard_code);
       await assertClinicalEvidenceAccess(client, input.standard_code);
+      const year = input.year ?? (input.signed_date
+        ? Number(input.signed_date.slice(0, 4))
+        : await resolveSstYear(client, actor.tenantId));
+      await assertCycleEditable(client, actor.tenantId, year);
       const result = await client.query<{ id: string }>(
         `INSERT INTO sst.standard_evidence
            (tenant_id, standard_code, title, entity_name, file_path, file_name,
@@ -234,8 +241,8 @@ export async function createStandardEvidence(
          VALUES (
            $1, $2, $3, $4, $5, $6, 'application/pdf', $7::date, $8::date, $9,
            $10,
-           EXTRACT(YEAR FROM COALESCE($7::date, CURRENT_DATE))::int,
-           (COALESCE($7::date, CURRENT_DATE) + interval '20 years')::date,
+           $14::integer,
+           (COALESCE($7::date, ${bogotaDateSql}) + interval '20 years')::date,
            $11::text[], $12, $13
          )
          RETURNING id`,
@@ -253,6 +260,7 @@ export async function createStandardEvidence(
           input.related_standard_codes ?? [],
           input.source_type ?? null,
           input.source_id ?? null,
+          year,
         ],
       );
       return { id: result.rows[0]!.id };
@@ -270,9 +278,9 @@ export async function deleteStandardEvidence(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
-      const existing = await client.query<{ standard_code: string }>(
-        `SELECT standard_code
-           FROM sst.standard_evidence
+      const existing = await client.query<{ standard_code: string; year: number }>(
+        `SELECT standard_code, ${evidenceYearSql} AS year
+           FROM sst.standard_evidence e
           WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL FOR UPDATE`,
         [id, actor.tenantId],
       );
@@ -283,6 +291,7 @@ export async function deleteStandardEvidence(
         client,
         existing.rows[0]!.standard_code,
       );
+      await assertCycleEditable(client, actor.tenantId, existing.rows[0]!.year);
       const tracked = await client.query(
         `SELECT 1 FROM sst.management_records WHERE tenant_id=$1 AND deleted_at IS NULL
          AND record_type='archivo' AND metadata->>'source'='document_review' AND metadata->>'evidence_id'=$2 LIMIT 1`,

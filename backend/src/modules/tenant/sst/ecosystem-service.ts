@@ -1,3 +1,4 @@
+import { evidenceBlockSql } from './evidence-policy.js';
 import { validateDeadlineAccounts } from './deadline-accounts.js';
 import { loadReviewTrace, reviewTrace, operationalDestination } from './standard-trace.js';
 import type { Pool, PoolClient } from 'pg';
@@ -1116,7 +1117,7 @@ async function loadStandardRows(
   return result.rows;
 }
 
-async function loadEvidenceAggregates(
+export async function loadEvidenceAggregates(
   client: PoolClient,
   tenantId: string,
   year: number,
@@ -1130,8 +1131,9 @@ async function loadEvidenceAggregates(
        FROM (
          SELECT e.standard_code,
                 CASE
-                  WHEN e.expires_at IS NULL THEN 'valid'
                   WHEN e.expires_at < (now() AT TIME ZONE 'America/Bogota')::date THEN 'expired'
+                  WHEN (${evidenceBlockSql}) IS NOT NULL THEN 'blocked'
+                  WHEN e.expires_at IS NULL THEN 'valid'
                   WHEN e.expires_at <= (now() AT TIME ZONE 'America/Bogota')::date + 30 THEN 'expiring'
                   ELSE 'valid'
                 END AS validity
@@ -1184,7 +1186,8 @@ async function loadEvidenceRows(
   cutoff: string | null,
 ): Promise<EvidenceRow[]> {
   const result = await client.query<EvidenceRow>(
-    `SELECT e.id, e.standard_code, e.title, e.entity_name, e.file_path,
+    `SELECT ${cutoff ? "NULL::text" : evidenceBlockSql} AS verification_block,
+            e.id, e.standard_code, e.title, e.entity_name, e.file_path,
             e.file_name, e.signed_date::text, e.expires_at::text,
             e.year, e.retention_until::text, e.related_standard_codes,
             e.source_type, e.source_id, e.notes, e.created_at::text,
