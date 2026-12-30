@@ -172,8 +172,11 @@ test('el presupuesto y las entregas conservan la vigencia de la URL al navegar',
       const year = Number(url.searchParams.get('year')) || 2027;
       return route.fulfill({json:{
         year,cycle_closed:year===2026,alerts:{stock:[],inspections:[]},
+        reconciliation:year===2026 ? {
+          received:'800',marked:'800',executed:'500',difference:'300',pending:0,invalid_links:0,needs_review:true,
+        } : undefined,
         purchases:year===2026 ? [{
-          id:'demo',request_number:'COMPRA-1',status:'en_bodega',total:50,created_at:'2026-05-02',items:[],
+          id:'demo',request_number:'COMPRA-1',status:'en_bodega',total:800,budget_applied_at:'2026-05-02',created_at:'2026-05-02',items:[],
         }] : [],
       }});
     }
@@ -191,6 +194,7 @@ test('el presupuesto y las entregas conservan la vigencia de la URL al navegar',
   await year.selectOption('2026');
   await expect(page).toHaveURL(/year=2026/);
   await expect(page.getByText('Recepciones por conciliar')).toBeVisible();
+  await expect(page.getByText(/Diferencia entre recibido y ejecutado/)).toContainText('300');
   await expect(edit).toHaveCount(0);
   await page.goBack();
   await expect(year).toHaveValue('2027');

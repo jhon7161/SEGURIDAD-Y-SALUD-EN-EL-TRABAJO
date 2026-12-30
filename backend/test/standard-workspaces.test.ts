@@ -270,3 +270,45 @@ describe('componentes dedicados de estándares SST', () => {
     ).toBe(true);
   });
 });
+
+describe('fichas y matrices flexibles sin campos escalares obligatorios', () => {
+  it('no declara cumplimiento automático al guardar una ficha vacía', async () => {
+    const fake = recordDatabase({empty:true,code:'5.1.2'});
+    const result = await saveStandardRecord(fake.pool, actor, '5.1.2', {payload:{}}, 2026);
+    expect(result.record?.status).toBe('draft');
+    expect(result.effective_status).not.toBe('compliant');
+  });
+
+  it.each(['complete','verified'] as const)('rechaza el estado %s sin contenido y conserva el borrador', async status => {
+    const fake = recordDatabase({empty:true,code:'5.1.2'});
+    const payload = {
+      responsible_name:'Responsable',matrix_columns:[{key:'a'}],
+      matrix_rows:[{id:'row',cells:{a:'  ',b:null}}], matrix_summary:'0 filas',
+    };
+    await expect(saveStandardRecord(fake.pool,actor,'5.1.2',{payload:{},status},2026)).rejects.toThrow(/Diligencia/);
+    await expect(saveStandardRecord(fake.pool,actor,'5.1.2',{payload,status},2026)).rejects.toThrow(/fila/);
+    expect(fake.history).toHaveLength(0);
+    await saveStandardRecord(fake.pool,actor,'5.1.2',{payload,status:'in_progress'},2026);
+    expect(fake.history).toHaveLength(1);
+  });
+
+  it.each([0,false])('respeta el valor %s de una celda', async value => {
+    const fake = recordDatabase({empty:true,code:'3.3.2'});
+    const payload = { matrix_rows:[{id:'r',cells:{valor:value}}] };
+    const saved = await saveStandardRecord(fake.pool,actor,'3.3.2',{payload,status:'complete'},2026);
+    expect(saved.record?.status).toBe('complete');
+  });
+
+  it('permite custodia sin matriz al verificar la IPS, el contrato y las fechas', async () => {
+    const fake = recordDatabase({empty:true,code:'3.1.5'});
+    const save = (payload: Record<string,unknown>) =>
+      saveStandardRecord(fake.pool,actor,'3.1.5',{payload,status:'complete'},2026);
+    const registration = {
+      matrix_rows:[],ips_name:'IPS Demo',contract_number:'1',contract_start_date:'2026-02-01',
+      custodian:'Demo',agreement_date:'2026-02-01',storage_location:'Archivo',access_policy:'Restringido',
+    };
+    await expect(save({...registration,custodian:'  '})).rejects.toThrow(/custodia/);
+    await expect(save({...registration,contract_end_date:'2026-01-01'})).rejects.toThrow(/anterior/);
+    expect((await save(registration)).record?.status).toBe('complete');
+  });
+});

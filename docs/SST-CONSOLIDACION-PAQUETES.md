@@ -106,7 +106,7 @@ empresas temporales o datos simulados y nunca a empresas reales.
   inventario, una sola vez e idempotentemente. Entregas y comprobantes usan el
   área y el cargo históricos del empleado cuando la entrega no los copió.
 - Migración `20261231000300_epp_budget_reconciliation.sql`: concilió
-  recepciones históricas únicas sin duplicar el gasto; en la demo
+  recepciones históricas con una comparación que podía dar falsos positivos. En la demo
   `SOL-2026-0001` quedó marcada con `budget_applied_at` y el presupuesto 2026
   conserva `1.120.000` ejecutado.
 - EPP en UI: la URL es la fuente única de la vigencia en entregas, compras,
@@ -151,3 +151,16 @@ empresas temporales o datos simulados y nunca a empresas reales.
   protección de contraseñas filtradas en Supabase Auth y advertencias del
   asesor de rendimiento. Los E2E históricos de `standard-workspaces` siguen
   apuntando a 2026 cerrado/finalizado y a selectores de pantallas retiradas.
+
+## Control posterior de las recepciones históricas
+
+La marca de la migración 20261231000300 no demuestra por sí sola la imputación.
+Compras y presupuesto compara por empresa y vigencia todas las recepciones con
+costo contra el ejecutado EPP, sin descontar de nuevo las ya marcadas. Una
+diferencia positiva significa que el recibido supera el ejecutado. Una negativa
+requiere comprobar si existen otros gastos. Con diferencia cero también se
+revisan marcas ausentes y referencias a otro presupuesto.
+
+Para conciliar, contrastar pedidos y comprobantes con el registro de gasto.
+No repetir la recepción, ni inferir cuál pedido ajustar por la mera igualdad de
+importes. El control es de lectura y no modifica cierres, saldos ni existencias.

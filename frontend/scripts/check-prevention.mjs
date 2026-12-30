@@ -56,3 +56,14 @@ assert.ok(Buffer.byteLength(JSON.stringify(change)) < Buffer.byteLength(JSON.str
 assert.deepEqual(editor.designChanges(base, {...design,training:[]}).training_changes, {order:[],rows:[]});
 assert.equal(editor.designChanges({...base,designRevision:undefined},next),next);
 console.log('OK · registros AT/EL, soportes sin vínculo y edición parcial de 5.000 actividades');
+
+const docs = [support, support, {...support,id:'2',source_id:null},
+  {...support,id:'3',title:'FUREL'}, {...support,id:'4',source_id:'cancelled'},
+  {...support,id:'5',title:'Acta'}];
+const investigations = [entry, {...entry,id:'cancelled',status:'cancelled'}];
+const reconciled = indicator.splitAtelEvidence(investigations, docs);
+assert.deepEqual(reconciled.linked.map(x=>x.id), ['1']);
+assert.deepEqual(reconciled.pending.map(x=>x.id), ['2','3','4']);
+const classified = indicator.classifyAtelEvidence(indicator.getAtelEvents(investigations),docs);
+assert.equal(classified.filter(x=>x.linked).length,reconciled.linked.length);
+assert.equal(classified.filter(x=>!x.linked).length,reconciled.pending.length);

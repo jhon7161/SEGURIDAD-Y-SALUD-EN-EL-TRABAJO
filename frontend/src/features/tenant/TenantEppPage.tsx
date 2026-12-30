@@ -231,6 +231,7 @@ function EppOperations() {
   const specialItems = data?.special_items ?? EMPTY_LIST;
   const purchases = data?.purchases ?? EMPTY_LIST;
   const budget = data?.budget;
+  const reconciliation = data?.reconciliation;
   const unconfirmedReceipts = purchases.filter(purchase =>
     purchase.status === 'en_bodega' && Number(purchase.total) > 0 && !purchase.budget_applied_at,
   );
@@ -1600,7 +1601,16 @@ function EppOperations() {
           {data?.cycle_closed && (
             <Alert tone="info">La vigencia {selectedYear} está en cierre o cerrada. El presupuesto y las compras son de solo lectura.</Alert>
           )}
-          {unconfirmedReceipts.length > 0 && (
+          {reconciliation?.needs_review ? (
+            <Alert tone="warning" title="Recepciones por conciliar">
+              <p>Recibido en {selectedYear} · {currency(reconciliation.received)}.
+                {' '}Con marca de imputación · {currency(reconciliation.marked)}.
+                {' '}Ejecutado · {currency(reconciliation.executed)}.</p>
+              <p>Diferencia entre recibido y ejecutado · {Number(reconciliation.difference).toLocaleString('es-CO', {style:'currency',currency:'COP'})}.
+                {' '}Sin marca · {reconciliation.pending}. Con presupuesto inconsistente · {reconciliation.invalid_links}.</p>
+              Revisa los comprobantes antes de ajustar el gasto. La consulta conserva los importes y el inventario.
+            </Alert>
+          ) : unconfirmedReceipts.length > 0 && (
             <Alert tone="warning" title="Recepciones por conciliar">
               {unconfirmedReceipts.length} sin confirmación de imputación por{' '}
               {currency(unconfirmedReceipts.reduce((sum, row) => sum + Number(row.total), 0))}.
@@ -1711,7 +1721,7 @@ function EppOperations() {
                         >
                           {PURCHASE_LABELS[purchase.status] ?? purchase.status}
                         </span>
-                        {purchase.status === 'en_bodega' && Number(purchase.total) > 0 && !purchase.budget_applied_at && (
+                        {purchase.status === 'en_bodega' && Number(purchase.total) > 0 && (!purchase.budget_applied_at || !budget || purchase.budget_id !== budget.id) && (
                           <div className="table-secondary">Por conciliar</div>
                         )}
                       </td>

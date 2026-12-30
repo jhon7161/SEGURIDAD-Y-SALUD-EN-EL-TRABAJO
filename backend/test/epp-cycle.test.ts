@@ -1,3 +1,4 @@
+import { readEppReconciliation } from '../src/modules/tenant/epp/reconciliation.js';
 import { PGlite } from '@electric-sql/pglite';
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -117,4 +118,33 @@ describe('EPP por vigencia', () => {
       expect(seen.size).toBe(2500);
     }
   }, 30000);
+});
+
+describe('conciliación anual sin modificar la contabilidad', () => {
+  it('detecta la imputación histórica de 800 frente a 500 aunque no falten marcas', async () => {
+    const client = await pool.connect();
+    const read = () => readEppReconciliation(client, '3', 2026);
+    try {
+      await db.exec(`
+        INSERT INTO sst.epp_budgets(tenant_id,year,category,projected_amount,executed_amount)
+          VALUES(3,2026,'epp',900,500),(3,2027,'epp',700,200),(3,2026,'otra',700,100);
+        INSERT INTO sst.purchase_requests(id,tenant_id,year,status,total,budget_id,budget_applied_at)
+          SELECT n,3,2026,'en_bodega',amount,id,now()
+            FROM sst.epp_budgets CROSS JOIN (VALUES (11,500),(12,300)) p(n,amount)
+           WHERE tenant_id=3 AND year=2026 AND category='epp';
+        INSERT INTO sst.purchase_requests(id,tenant_id,year,status,total)
+          VALUES(13,3,2026,'cancelado',50),(14,3,2026,'en_bodega',0),(15,4,2026,'en_bodega',100);`);
+      const mismatch = await read();
+      expect(mismatch).toMatchObject({received:'800',marked:'800',executed:'500',difference:'300',pending:0,needs_review:true});
+      expect(await read()).toEqual(mismatch);
+      expect(await readEppReconciliation(client,'4',2026)).toMatchObject({received:'100',pending:1,needs_review:true});
+      expect(await readEppReconciliation(client,'3',2027)).toMatchObject({difference:'-200',needs_review:true});
+      await db.exec("UPDATE sst.epp_budgets SET executed_amount=800 WHERE tenant_id=3 AND category='epp' AND year=2026");
+      expect(await read()).toMatchObject({difference:'0',needs_review:false});
+      await db.exec("UPDATE sst.purchase_requests SET budget_id=NULL WHERE tenant_id=3 AND id=12");
+      expect(await read()).toMatchObject({invalid_links:1,needs_review:true});
+    } finally {
+      client.release();
+    }
+  });
 });

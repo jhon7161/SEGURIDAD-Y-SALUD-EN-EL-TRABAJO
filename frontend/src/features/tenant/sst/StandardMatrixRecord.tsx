@@ -424,7 +424,7 @@ export function StandardMatrixRecord({
     setNotice(null);
     const rowsWithData = rows.filter((row) =>
       Object.values(row.cells).some(
-        (value) => value !== null && value !== undefined && value !== '',
+        (value) => typeof value === 'string' ? value.trim() !== '' : value != null,
       ),
     );
     if (complete && !allowCompleteWithoutRows && rowsWithData.length === 0) {

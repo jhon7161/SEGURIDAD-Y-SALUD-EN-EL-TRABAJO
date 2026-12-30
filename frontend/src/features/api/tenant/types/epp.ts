@@ -141,6 +141,15 @@ export interface EppOverview {
   special_items: EppSpecialItem[];
   purchases: EppPurchase[];
   budget: EppBudget | null;
+  reconciliation?: {
+    received: string;
+    marked: string;
+    executed: string;
+    difference: string;
+    pending: number;
+    invalid_links: number;
+    needs_review: boolean;
+  };
   checklist_template: EppChecklistTemplateItem[];
   alerts: {
     stock: EppInventoryItem[];

@@ -256,18 +256,20 @@ export function classifyAtelEvidence(
   events: AtelEvent[],
   evidence: SstStandardEvidence[],
 ) {
+  return reconcileAtelEvidence(events, evidence).map(({item, linked}) => {
+    const date = item.signed_date || item.created_at;
+    return {year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)), linked};
+  });
+}
+
+function reconcileAtelEvidence(events: AtelEvent[], evidence: SstStandardEvidence[]) {
   const types = new Map(events.map(({ id, type }) => [id, type]));
-  return Array.from(new Map(evidence.map((item) => [item.id, item])).values())
-    .flatMap((item) => {
-      const label = [item.title, item.notes, item.file_name].join(' ').toLowerCase();
-      const type = label.includes('furat') ? 'AT' : label.includes('furel') ? 'EL' : null;
+  return Array.from(new Map(evidence.map(item => [item.id, item])).values())
+    .flatMap(item => {
+      const type = evidenceEventType(item);
       if (!type) return [];
-      const date = item.signed_date || item.created_at;
-      return [{
-        year: Number(date.slice(0, 4)),
-        month: Number(date.slice(5, 7)),
-        linked: types.get(item.source_id?.trim() ?? '') === type,
-      }];
+      const id = item.source_id?.trim();
+      return [{item, linked: Boolean(id && types.get(id) === type)}];
     });
 }
 
@@ -290,19 +292,11 @@ export function splitAtelEvidence(
   records: SstManagementRecord[],
   evidence: SstStandardEvidence[],
 ): { linked: SstStandardEvidence[]; pending: SstStandardEvidence[] } {
-  const eventTypes = new Map(
-    getAtelEvents(records).map((event) => [event.id, event.type]),
-  );
   const linked: SstStandardEvidence[] = [];
   const pending: SstStandardEvidence[] = [];
-  for (const item of Array.from(
-    new Map(evidence.map((entry) => [entry.id, entry])).values(),
-  )) {
-    const type = evidenceEventType(item);
-    if (!type) continue;
-    const sourceId = item.source_id?.trim();
-    if (sourceId && eventTypes.get(sourceId) === type) linked.push(item);
-    else pending.push(item);
+  for (const result of reconcileAtelEvidence(getAtelEvents(records), evidence)) {
+    if (result.linked) linked.push(result.item);
+    else pending.push(result.item);
   }
   return { linked, pending };
 }

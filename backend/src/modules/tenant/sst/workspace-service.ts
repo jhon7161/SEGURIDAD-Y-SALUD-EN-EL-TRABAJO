@@ -21,6 +21,7 @@ import {
   isCycleLocked,
   resolveSstYear,
 } from "./year.js";
+import { assertRecordContent, hasRecordData } from "./workspace-completion.js";
 import { resolveResponsibilityIdentity } from "./responsibility-identity.js";
 import type {
   OverrideStandardInput,
@@ -566,11 +567,13 @@ export async function saveStandardRecordWithClient(
   }
   const payload = input.payload ?? {};
   const required = standard.required_fields ?? [];
-  const hasAll = payloadHasRequired(payload, required);
-  const hasAny = payloadHasAny(payload, required);
+  const hasAll = required.length > 0 && payloadHasRequired(payload, required);
+  const hasAny = required.length > 0 ? payloadHasAny(payload, required) : hasRecordData(payload);
   const status =
     input.status ?? (hasAll ? "complete" : hasAny ? "in_progress" : "draft");
-  if ((status === "complete" || status === "verified") && !hasAll) {
+  const completing = status === "complete" || status === "verified";
+  if (completing && !required.length) assertRecordContent(code, payload);
+  if (completing && required.length && !hasAll) {
     const labels = (standard.field_schema ?? [])
       .filter((field) => required.includes(field.key))
       .map((field) => field.label);

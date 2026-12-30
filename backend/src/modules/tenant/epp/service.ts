@@ -1,3 +1,4 @@
+import { readEppReconciliation } from './reconciliation.js';
 import { lockEppWorker } from './worker-lock.js';
 import type { Pool, PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
@@ -541,6 +542,7 @@ export async function listEppOverview(
           items: itemsByRequest.get(purchase.id) ?? [],
         })),
         budget: budget.rows[0] ?? null,
+        reconciliation: await readEppReconciliation(client, actor.tenantId, selectedYear),
         checklist_template: CHECKLIST_TEMPLATE,
         alerts: {
           stock: inventory.rows.filter((row) => row.alert_level !== 'ok'),
