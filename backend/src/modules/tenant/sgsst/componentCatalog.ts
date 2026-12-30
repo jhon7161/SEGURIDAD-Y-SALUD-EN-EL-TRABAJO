@@ -110,22 +110,24 @@ function section(
   extra: SgsstFieldDefinition[] = [],
   titleLabel = 'Nombre del registro',
 ): SgsstSectionDefinition {
-  return {
-    code,
-    title,
-    description,
-    fields: [
-      { ...TITLE, label: titleLabel },
-      DESCRIPTION,
-      RESPONSIBLE,
-      STATUS,
-      START_DATE,
-      DUE_DATE,
-      ...extra,
-      EVIDENCE,
-      NOTES,
-    ],
-  };
+  const fields: SgsstFieldDefinition[] = [
+    { ...TITLE, label: titleLabel },
+    DESCRIPTION,
+    RESPONSIBLE,
+    STATUS,
+    START_DATE,
+    DUE_DATE,
+  ];
+  for (const field of extra) {
+    const existing = fields.findIndex((item) => item.key === field.key);
+    if (existing >= 0) {
+      fields[existing] = { ...fields[existing], ...field };
+    } else {
+      fields.push(field);
+    }
+  }
+  fields.push(EVIDENCE, NOTES);
+  return { code, title, description, fields };
 }
 
 export const SGSST_COMPONENTS: SgsstComponentDefinition[] = [
