@@ -18,8 +18,13 @@ import { createClient } from '@supabase/supabase-js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const backendRoot = path.resolve(here, '..');
 const envPath = path.join(backendRoot, '.env.local');
-const rawEnv = fs.readFileSync(envPath, 'utf8');
-const env = Object.fromEntries(
+const ci = process.env.SST_CI_LOCAL === '1';
+if (ci && (process.env.GITHUB_ACTIONS !== 'true' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted' ||
+    process.env.SUPABASE_URL !== 'http://127.0.0.1:54321' ||
+    !/^postgresql:\/\/app_backend:[a-f0-9]{48}@127\.0\.0\.1:54322\/postgres$/.test(process.env.DATABASE_URL_APP_BACKEND ?? '') ||
+    !process.env.E2E_PASSWORD)) throw new Error('Destino CI no permitido');
+const rawEnv = ci ? '' : fs.readFileSync(envPath, 'utf8');
+const env = ci ? process.env : Object.fromEntries(
   rawEnv
     .split(/\r?\n/)
     .filter((line) => line.trim() && !line.trim().startsWith('#') && line.includes('='))
@@ -37,8 +42,8 @@ if (!SUPABASE_URL || !SERVICE_ROLE || !BACKEND_URL || !DB_PASSWORD) {
   throw new Error('Faltan variables en backend/.env.local');
 }
 const projectRef = BACKEND_URL.match(/^postgresql:\/\/[^:]+\.([^:]+):/)?.[1];
-if (!projectRef) throw new Error('No se pudo extraer el project ref');
-const superuserUrl = BACKEND_URL.replace(
+if (!ci && !projectRef) throw new Error('No se pudo extraer el project ref');
+const superuserUrl = ci ? 'postgresql://postgres:' + encodeURIComponent(DB_PASSWORD) + '@127.0.0.1:54322/postgres' : BACKEND_URL.replace(
   /^postgresql:\/\/[^@]+@/,
   `postgresql://postgres.${projectRef}:${encodeURIComponent(DB_PASSWORD)}@`,
 );
@@ -47,7 +52,7 @@ const DEMO = {
   slug: 'demo-integral',
   email: 'admin@demo-integral.com',
   domain: '@demo-integral.com',
-  password: 'DemoVamostio2026!',
+  password: ci ? env.E2E_PASSWORD : 'DemoVamostio2026!',
   legalName: 'Clínica Demo Integral S.A.S.',
   displayName: 'Clínica Demo Integral',
   taxId: '901987654-3',
@@ -105,12 +110,7 @@ function buildPdf() {
   return Buffer.from(pdf, 'latin1');
 }
 
-async function main() {
-  const superuser = new Client({ connectionString: superuserUrl });
-  await superuser.connect();
-  const pool = new (await import('pg')).Pool({ connectionString: BACKEND_URL, max: 5 });
-
-  log('empresa', 'Limpiando empresa demo anterior');
+async function cleanDemo(superuser) {
   const existing = await superuser.query(
     `SELECT id FROM core.tenants WHERE slug = $1`,
     [DEMO.slug],
@@ -131,6 +131,17 @@ async function main() {
   await superuser
     .query(`DELETE FROM auth.users WHERE email LIKE $1`, [`%${DEMO.domain}`])
     .catch(() => {});
+}
+
+async function main() {
+  const superuser = new Client({ connectionString: superuserUrl });
+  await superuser.connect();
+  const pool = new (await import('pg')).Pool({ connectionString: BACKEND_URL, max: 5 });
+
+  if (ci && (await superuser.query('SELECT 1 FROM core.tenants LIMIT 1')).rowCount) {
+    throw new Error('La demostración de CI requiere una base nueva.');
+  }
+  if (!ci) await cleanDemo(superuser);
 
   log('empresa', 'Creando usuario administrador en Supabase Auth');
   const created = await admin.auth.admin.createUser({
@@ -1952,7 +1963,6 @@ main()
     console.log('\nListo. Empresa demo creada.');
     console.log(`  Portal:  http://localhost:5173/empresa/${DEMO.slug}/login`);
     console.log(`  Admin:   ${DEMO.email}`);
-    console.log(`  Clave:   ${DEMO.password}`);
     console.log(`  Usuarios: sst@, th@, nomina@, auditor@, medico@, enfermera@, empleado@, laboratorio@, sst.coordinador@ (todos ${DEMO.domain} con la misma clave)`);
     process.exit(0);
   })

@@ -192,7 +192,7 @@ BEGIN
 
   PERFORM set_config('app.system_update', '', true);
   RETURN v_membership_id;
-END $function$
+END; $function$;
 
 
 COMMIT;

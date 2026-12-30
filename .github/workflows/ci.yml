@@ -76,27 +76,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: backend
-    # Los secretos no están disponibles en PR de forks; se omiten allí.
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     defaults:
       run:
         working-directory: backend
-    env:
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      DATABASE_URL_APP_BACKEND: ${{ secrets.DATABASE_URL_APP_BACKEND }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
-      - name: Verificar el destino de pruebas y las variables necesarias
-        run: node ${{ github.workspace }}/.github/scripts/check-sst-target.mjs integration
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.72.7
+      - name: Preparar Supabase local y datos de prueba
+        working-directory: backend
+        run: node scripts/ci/supabase.mjs integration
       - run: npm run test:integration
 
   sst-browser:
@@ -147,26 +144,12 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     env:
       CI: 'true'
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      DATABASE_URL_APP_BACKEND: ${{ secrets.DATABASE_URL_APP_BACKEND }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
-      E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
-      E2E_AUDITOR_PASSWORD: ${{ secrets.E2E_AUDITOR_PASSWORD }}
-      E2E_TENANT_SLUG: demo-integral
-      E2E_COMPANY_NAME: ${{ vars.E2E_COMPANY_NAME || 'Clínica Demo Integral' }}
       E2E_API_URL: http://localhost:3000
       PLAYWRIGHT_BASE_URL: http://localhost:5173
       RATE_LIMIT_MAX: '1000'
-      VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
       VITE_API_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
-      - name: Verificar el destino de pruebas y las variables necesarias
-        run: node ${{ github.workspace }}/.github/scripts/check-sst-target.mjs e2e
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -179,6 +162,12 @@ jobs:
         run: |
           npm ci
           npm run build
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.72.7
+      - name: Preparar Supabase local y datos de prueba
+        working-directory: backend
+        run: node scripts/ci/supabase.mjs e2e
       - name: Instalar y compilar frontend
         working-directory: frontend
         run: |

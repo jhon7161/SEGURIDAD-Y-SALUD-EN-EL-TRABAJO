@@ -22,6 +22,19 @@ export interface DbUrls {
  * - `superuser`: rol postgres con el project ref en el usuario (requerido por el pooler).
  */
 export function loadDbUrls(): DbUrls {
+  if (process.env.SST_CI_LOCAL === '1') {
+    const db = new URL(process.env.DATABASE_URL_APP_BACKEND ?? '');
+    if (process.env.GITHUB_ACTIONS !== 'true' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted' ||
+        process.env.SUPABASE_URL !== 'http://127.0.0.1:54321' || db.protocol !== 'postgresql:' ||
+        db.host !== '127.0.0.1:54322' || db.username !== 'app_backend' ||
+        db.pathname !== '/postgres' || db.search || db.hash || !process.env.SUPABASE_DB_PASSWORD) {
+      throw new Error('La integración temporal solo puede usar Supabase local de CI.');
+    }
+    const backend = db.href;
+    db.username = 'postgres';
+    db.password = process.env.SUPABASE_DB_PASSWORD;
+    return { backend, superuser: db.href };
+  }
   const envPath = path.join(backendRoot, '.env.local');
   const raw = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
   const get = (key: string): string => {
@@ -44,6 +57,12 @@ export function loadDbUrls(): DbUrls {
   if (decodeURIComponent(dbUrl.username).toLowerCase().endsWith('.rsvxxzleljbnczsmplrw') ||
       dbUrl.hostname === 'db.rsvxxzleljbnczsmplrw.supabase.co') {
     throw new Error('Las pruebas multiempresa requieren una base aislada. SSTOPENCODE está excluido.');
+  }
+  const ref = projectRef(backend);
+  if (ref === 'twcxbdyquhzjwvdbzvqc' || dbUrl.protocol !== 'postgresql:' ||
+      dbUrl.username !== 'app_backend.' + ref || !dbUrl.hostname.endsWith('.pooler.supabase.com') ||
+      dbUrl.search || dbUrl.hash || new URL(get('SUPABASE_URL')).origin !== 'https://' + ref + '.supabase.co') {
+    throw new Error('La API y la base deben pertenecer al mismo proyecto exclusivo de pruebas.');
   }
   const password = get('SUPABASE_DB_PASSWORD');
   const superuser = backend.replace(
@@ -68,7 +87,7 @@ export function newClient(url: string): Client {
 export const runId = `itest${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
 
 /** UUID del superadministrador real; el trigger de roles exige contexto de plataforma. */
-export const PLATFORM_ADMIN_ID = 'f0fe6c4d-c1eb-40cc-b225-d8689139e725';
+export const PLATFORM_ADMIN_ID = process.env.SST_TEST_ADMIN_ID ?? 'f0fe6c4d-c1eb-40cc-b225-d8689139e725';
 
 export interface TenantFixture {
   tenantId: string;

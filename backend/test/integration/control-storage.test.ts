@@ -29,13 +29,10 @@ function blankPdf() {
   );
 }
 
-const project = 'rsvxxzleljbnczsmplrw';
-const origin = 'https://' + project + '.supabase.co';
 const integration = process.env.RUN_DB_INTEGRATION === '1';
-const url = process.env.SUPABASE_URL?.replace(/\/+$/, '');
-const otherProject = url && url !== origin;
+const origin = process.env.SUPABASE_URL?.replace(/\/+$/, '');
 
-it.skipIf(!integration || Boolean(otherProject))(
+it.skipIf(!integration)(
   'Clínica Demo Integral · carga, lectura y retiro de PDF privado de controles',
   async () => {
     const missing = [
@@ -53,7 +50,7 @@ it.skipIf(!integration || Boolean(otherProject))(
     const { createUploadUrl, createDownloadUrl } =
       await import('../../src/modules/tenant/storage/service.js');
     const urls = loadDbUrls();
-    if (!urls.backend.startsWith('postgresql://app_backend.' + project + ':'))
+    if (!origin || (process.env.SST_CI_LOCAL !== '1' && !urls.backend.startsWith('postgresql://app_backend.' + new URL(origin).hostname.split('.')[0] + ':')))
       throw new Error('La base de prueba no corresponde al proyecto demo');
     const admin = getSupabaseAdmin();
     if (!admin) throw new Error('Storage no configurado');
