@@ -215,3 +215,14 @@ En ciclos abiertos, una declaración de cumplimiento en los siguientes estándar
 | 3.1.5 | Soporte admisible del año con fecha de firma y entidad de custodia identificada. Se mantienen los permisos clínicos. |
 
 La coincidencia de fechas es un criterio interno de vinculación. No demuestra que el documento corresponda a una versión específica si hay varias del mismo día. Los nombres y fechas registrados no autentican firmas ni sustituyen la revisión del contenido.
+
+### Recursos y cobertura del personal en ciclos abiertos
+
+Para 1.1.4, 1.1.5, 1.1.6 y 1.1.8, un PDF por sí solo no concede puntaje verificado. Se evalúa la operación al día de Bogotá o al 31 de diciembre del año seleccionado si ya terminó. Los cortes futuros no anticipan cobertura. Los cierres guardados no se recalculan.
+
+- En 1.1.3 la aprobación del presupuesto detallado y su revalidación requieren un soporte admisible del mismo año y fecha de firma igual a la fecha de aprobación. Se conserva la modalidad simple.
+- En 1.1.4 se comprueban las tres afiliaciones activas de cada empleado con contrato activo. La falta de población no genera cumplimiento automático.
+- En 1.1.5 se exige por registro activo una medición durante la exposición sin próxima fecha vencida, régimen pensional registrado y dosimetría del año si hay radiación ionizante.
+- En 1.1.6 y 1.1.8 el comité debe estar conformado y vigente al corte, con acta de conformación de la empresa fechada a más tardar ese día. La fecha de vencimiento mostrada corresponde a un comité que satisface los mismos criterios.
+
+Las consultas de vigencias abiertas utilizan estados activos del sistema. No reconstruyen la nómina histórica ni certifican pagos, firmas o contenido de las actas.

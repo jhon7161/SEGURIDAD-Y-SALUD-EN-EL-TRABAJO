@@ -1,3 +1,4 @@
+import { affiliationsSql, committeesSql, highRiskSql } from './coverage-proof.js';
 import { requiredGroups, standardProofSql } from './standard-proof.js';
 import type { PoolClient } from 'pg';
 
@@ -140,37 +141,7 @@ export async function loadAutoEvidence(
            FROM active
           WHERE job_profile_id IS NOT NULL
        )::int AS emp_profiles,
-       (
-         SELECT count(*)
-           FROM active
-          WHERE EXISTS (
-            SELECT 1
-              FROM hr.social_security_affiliations a
-             WHERE a.tenant_id = $1
-               AND a.employee_id = active.id
-               AND a.entity_type = 'eps'
-               AND a.status = 'active'
-               AND a.deleted_at IS NULL
-          )
-            AND EXISTS (
-              SELECT 1
-                FROM hr.social_security_affiliations a
-               WHERE a.tenant_id = $1
-                 AND a.employee_id = active.id
-                 AND a.entity_type = 'arl'
-                 AND a.status = 'active'
-                 AND a.deleted_at IS NULL
-            )
-            AND EXISTS (
-              SELECT 1
-                FROM hr.social_security_affiliations a
-               WHERE a.tenant_id = $1
-                 AND a.employee_id = active.id
-                 AND a.entity_type = 'pension'
-                 AND a.status = 'active'
-                 AND a.deleted_at IS NULL
-            )
-       )::int AS arl_covered,
+       (${affiliationsSql}) AS arl_covered,
        (
          SELECT count(*)
            FROM active
@@ -221,56 +192,7 @@ export async function loadAutoEvidence(
             SELECT 1 FROM measured m WHERE m.factor_code = t.factor_code
           )
        )::int AS hygiene_covered,
-       (
-         SELECT count(*)
-           FROM sst.committees c
-          WHERE c.tenant_id = $1
-            AND c.type = 'copasst'
-            AND c.status = 'conformed'
-            AND c.deleted_at IS NULL
-            AND c.period_start <= make_date($2, 12, 31)
-            AND c.period_end >= make_date($2, 1, 1)
-            AND EXISTS (
-              SELECT 1 FROM sst.committee_acts a
-               WHERE a.committee_id = c.id
-                 AND a.act_type = 'conformacion'
-            )
-       )::int AS copasst_conformed,
-       (
-         SELECT count(*)
-           FROM sst.committees c
-          WHERE c.tenant_id = $1
-            AND c.type = 'convivencia'
-            AND c.status = 'conformed'
-            AND c.deleted_at IS NULL
-            AND c.period_start <= make_date($2, 12, 31)
-            AND c.period_end >= make_date($2, 1, 1)
-            AND EXISTS (
-              SELECT 1 FROM sst.committee_acts a
-               WHERE a.committee_id = c.id
-                 AND a.act_type = 'conformacion'
-            )
-       )::int AS convivencia_conformed,
-        (
-          SELECT to_char(max(c.period_end), 'YYYY-MM-DD')
-            FROM sst.committees c
-           WHERE c.tenant_id = $1
-             AND c.type = 'copasst'
-             AND c.status = 'conformed'
-             AND c.deleted_at IS NULL
-             AND c.period_start <= make_date($2, 12, 31)
-             AND c.period_end >= make_date($2, 1, 1)
-        ) AS copasst_period_end,
-        (
-          SELECT to_char(max(c.period_end), 'YYYY-MM-DD')
-            FROM sst.committees c
-           WHERE c.tenant_id = $1
-             AND c.type = 'convivencia'
-             AND c.status = 'conformed'
-             AND c.deleted_at IS NULL
-             AND c.period_start <= make_date($2, 12, 31)
-             AND c.period_end >= make_date($2, 1, 1)
-        ) AS convivencia_period_end,
+       committees.*,
         (
           SELECT count(*) FROM sst.responsibility_assignments r
            WHERE r.tenant_id = $1 AND r.status = 'active' AND r.deleted_at IS NULL
@@ -306,44 +228,10 @@ export async function loadAutoEvidence(
              AND sr.course_expires_at >= current_date
         )::int AS evidence_1_1_1,
         proof.*,
-        (
-          SELECT count(*) FROM sst.high_risk_workers w
-           WHERE w.tenant_id = $1 AND w.deleted_at IS NULL
-             AND w.status = 'active' AND w.end_date IS NULL
-        )::int AS high_risk_active,
-        (
-          SELECT count(*) FROM sst.high_risk_workers w
-           WHERE w.tenant_id = $1 AND w.deleted_at IS NULL
-             AND w.status = 'active' AND w.end_date IS NULL
-             AND EXISTS (
-               SELECT 1 FROM sst.special_measurements m
-                WHERE m.worker_id = w.id AND m.deleted_at IS NULL
-             )
-        )::int AS high_risk_with_measurements,
-        (
-          SELECT count(*) FROM sst.high_risk_workers w
-           WHERE w.tenant_id = $1 AND w.deleted_at IS NULL
-             AND w.status = 'active' AND w.end_date IS NULL
-             AND w.pension_scheme IN ('Pensión especial', 'Régimen general')
-        )::int AS high_risk_with_pension,
-        (
-          SELECT count(*) FROM sst.high_risk_workers w
-           WHERE w.tenant_id = $1 AND w.deleted_at IS NULL
-             AND w.status = 'active' AND w.end_date IS NULL
-             AND w.critical_activity_code = 'IONIZING_RADIATION'
-        )::int AS high_risk_radiation,
-        (
-          SELECT count(*) FROM sst.high_risk_workers w
-           WHERE w.tenant_id = $1 AND w.deleted_at IS NULL
-             AND w.status = 'active' AND w.end_date IS NULL
-             AND w.critical_activity_code = 'IONIZING_RADIATION'
-             AND EXISTS (
-               SELECT 1 FROM sst.dosimetry_records d
-                WHERE d.tenant_id = $1 AND d.employee_id = w.employee_id
-                  AND d.year = $2 AND d.deleted_at IS NULL
-             )
-        )::int AS high_risk_with_dosimetry
-       FROM (${standardProofSql}) proof`,
+        risks.*
+       FROM (${committeesSql}) committees
+       CROSS JOIN (${highRiskSql}) risks
+       CROSS JOIN (${standardProofSql}) proof`,
     [tenantId, year],
   );
 
@@ -639,7 +527,7 @@ export async function loadAutoEvidence(
   results.set('arl_affiliation', {
     status:
       row.emp_total === 0
-        ? 'compliant'
+        ? 'non_compliant'
         : row.arl_covered === row.emp_total
           ? 'compliant'
           : row.arl_covered > 0
@@ -647,7 +535,7 @@ export async function loadAutoEvidence(
             : 'non_compliant',
     summary:
       row.emp_total === 0
-        ? 'Sin colaboradores activos con contrato vigente.'
+        ? 'Sin contratos activos para comprobar las afiliaciones.'
         : `${row.arl_covered} de ${row.emp_total} colaboradores con EPS, ARL y pensión activas.`,
     metrics: { total: row.emp_total, covered: row.arl_covered },
   });
@@ -785,7 +673,7 @@ export async function loadAutoEvidence(
   const highRiskComplete =
     highRiskActive > 0 &&
     row.high_risk_with_measurements >= highRiskActive &&
-    row.high_risk_with_pension > 0 &&
+    row.high_risk_with_pension >= highRiskActive &&
     row.high_risk_with_dosimetry >= row.high_risk_radiation;
   results.set('high_risk_workers', {
     status:
@@ -798,7 +686,7 @@ export async function loadAutoEvidence(
       highRiskActive === 0
         ? 'No hay trabajadores de alto riesgo registrados en el estándar 1.1.5.'
         : highRiskComplete
-          ? `${highRiskActive} trabajador(es) de alto riesgo con mediciones, pensión y dosimetría vigente.`
+          ? `${highRiskActive} trabajador(es) de alto riesgo con mediciones y régimen pensional registrado, y dosimetría cuando aplica.`
           : `${highRiskActive} trabajador(es) de alto riesgo; ${row.high_risk_with_measurements} con mediciones, ${row.high_risk_with_pension} con pensión y ${row.high_risk_with_dosimetry}/${row.high_risk_radiation} con dosimetría del año.`,
     metrics: {
       active: highRiskActive,

@@ -434,7 +434,7 @@ async function buildWorkspace(
     resourceBudget.approval_current &&= evidence.some(
       (entry) =>
         !entry.verification_block && entry.validity !== "expired" &&
-        entry.id === approval.evidence_id &&
+        entry.year === year && entry.id === approval.evidence_id &&
         entry.signed_date === approval.approved_date &&
         entry.file_path,
     );

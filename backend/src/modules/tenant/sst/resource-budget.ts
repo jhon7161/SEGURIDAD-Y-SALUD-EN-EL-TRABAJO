@@ -1,3 +1,4 @@
+import { evidenceBlockSql, evidenceYearSql } from './evidence-policy.js';
 import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -381,6 +382,11 @@ export function resourceBudgetView(
   };
 }
 
+export const budgetSupportSql = `SELECT id FROM sst.standard_evidence e
+  WHERE id = $1 AND tenant_id = $2 AND standard_code = '1.1.3'
+    AND deleted_at IS NULL AND signed_date IS NOT NULL AND signed_date = $3::date
+    AND ${evidenceYearSql} = $4 AND (${evidenceBlockSql}) IS NULL`;
+
 export async function prepareResourceBudget(
   client: PoolClient,
   actor: { tenantId: string; userId: string },
@@ -493,20 +499,17 @@ export async function prepareResourceBudget(
         400,
       );
     const evidence = await client.query(
-      `SELECT id FROM sst.standard_evidence
-        WHERE id = $1 AND tenant_id = $2 AND standard_code = '1.1.3'
-          AND deleted_at IS NULL AND signed_date IS NOT NULL AND signed_date = $3::date
-          AND file_path <> ''`,
+      budgetSupportSql,
       [
         input.resource_approval.evidence_id,
         actor.tenantId,
-        input.resource_approval.approved_date,
+        input.resource_approval.approved_date, year,
       ],
     );
     if (!evidence.rowCount)
       throw new AppError(
         'bad_request',
-        'Selecciona un soporte firmado del estándar con la misma fecha de aprobación.',
+        'Selecciona un soporte firmado y vigente de este estándar y año, con la misma fecha de aprobación.',
         400,
       );
     if (
@@ -527,10 +530,8 @@ export async function prepareResourceBudget(
   }
   const support = approval
     ? await client.query(
-        `SELECT id FROM sst.standard_evidence
-      WHERE id = $1 AND tenant_id = $2 AND standard_code = '1.1.3'
-        AND deleted_at IS NULL AND signed_date = $3::date AND file_path <> ''`,
-        [approval.evidence_id, actor.tenantId, approval.approved_date],
+        budgetSupportSql,
+        [approval.evidence_id, actor.tenantId, approval.approved_date, year],
       )
     : null;
   const current = Boolean(

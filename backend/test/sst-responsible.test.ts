@@ -455,7 +455,8 @@ describe('responsable SG-SST', () => {
   );
   it.each([
     [0, 0, 0, 0, 0, 'non_compliant'],
-    [2, 2, 1, 1, 1, 'compliant'],
+    [2, 2, 1, 1, 1, 'partial'],
+    [2, 2, 2, 1, 1, 'compliant'],
     [2, 1, 1, 1, 0, 'partial'],
   ])(
     'evalúa trabajadores de alto riesgo, mediciones y dosimetría: %s/%s/%s/%s/%s',

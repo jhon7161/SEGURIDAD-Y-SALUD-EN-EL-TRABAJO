@@ -1,6 +1,6 @@
 import { evidenceBlockSql, evidenceYearSql } from './evidence-policy.js';
 
-export const structuredStandards = new Set(['1.1.1', '1.1.2', '2.1.1', '3.1.5']);
+export const structuredStandards = new Set(['1.1.1', '1.1.2', '1.1.4', '1.1.5', '1.1.6', '1.1.8', '2.1.1', '3.1.5']);
 
 export function requiredGroups(sst: number, manager: number, workers: number) {
   return [sst, manager, workers].filter(count => count > 0).length;

@@ -111,6 +111,7 @@ function database(
           : [
               {
                 id: approval.evidence_id,
+                year: 2026,
                 signed_date: approval.approved_date,
                 file_path: "test/budget.pdf",
               },
@@ -275,6 +276,7 @@ describe("presupuesto SST integrado", () => {
       approval.evidence_id,
       actor.tenantId,
       approval.approved_date,
+      2026,
     ]);
     expect(check.sql).toContain("standard_code = '1.1.3'");
   });

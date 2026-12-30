@@ -289,7 +289,7 @@ export function Standard115HighRisk({
     );
     setResponsibleName(textValue(payload.responsible_name));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspace.record?.updated_at]);
+  }, [workspace.record?.updated_at, workspace.year]);
 
   const filteredWorkers = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -309,10 +309,18 @@ export function Standard115HighRisk({
     });
   }, [workers, search, riskFilter, activityFilter, statusFilter]);
 
-  const activeWorkers = workers.filter((worker) => !worker.end_date);
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
+  const cutoff = today < `${workspace.year}-12-31` ? today : `${workspace.year}-12-31`;
+  const activeWorkers = workers.filter(worker =>
+    cutoff >= `${workspace.year}-01-01` && worker.start_date && worker.start_date <= cutoff &&
+    (!worker.end_date || worker.end_date >= cutoff),
+  );
   const closedWorkers = workers.filter((worker) => worker.end_date);
   const withMeasurements = activeWorkers.filter(
-    (worker) => worker.measurements.length > 0,
+    (worker) => worker.measurements.some(measurement =>
+      measurement.date >= worker.start_date && measurement.date <= cutoff &&
+      (!measurement.next_date || measurement.next_date >= cutoff),
+    ),
   );
   const withPension = activeWorkers.filter(
     (worker) =>
@@ -380,7 +388,7 @@ export function Standard115HighRisk({
   const complete =
     activeWorkers.length > 0 &&
     withMeasurements.length === activeWorkers.length &&
-    withPension.length > 0 &&
+    withPension.length === activeWorkers.length &&
     missingDosimetry.length === 0;
 
   const configuredEmployeeIds = new Set(
@@ -789,7 +797,7 @@ export function Standard115HighRisk({
     setNotice(null);
     if (status === 'complete' && !complete) {
       setError(
-        'Para completar el estándar registra trabajadores activos, pensión especial, al menos una medición por trabajador y dosimetría del año para quienes están expuestos a radiaciones ionizantes.',
+        'Para completar el estándar registra trabajadores activos, régimen pensional y al menos una medición vigente por trabajador y dosimetría del año para quienes están expuestos a radiaciones ionizantes.',
       );
       return;
     }
@@ -803,7 +811,7 @@ export function Standard115HighRisk({
           workers_initialized: true,
         },
         status,
-        summary: `${activeWorkers.length} trabajador(es) de alto riesgo; ${withMeasurements.length} con mediciones; ${withPension.length} con pensión especial; ${radiationWorkers.length - missingDosimetry.length}/${radiationWorkers.length} con dosimetría.`,
+        summary: `${activeWorkers.length} trabajador(es) de alto riesgo; ${withMeasurements.length} con mediciones; ${withPension.length} con régimen pensional; ${radiationWorkers.length - missingDosimetry.length}/${radiationWorkers.length} con dosimetría.`,
       });
       setNotice(
         status === 'complete'
@@ -913,11 +921,11 @@ export function Standard115HighRisk({
             <strong>{activeWorkers.length}</strong>
           </div>
           <div>
-            <span className="stat-label">Con mediciones</span>
+            <span className="stat-label">Con mediciones vigentes</span>
             <strong>{withMeasurements.length}</strong>
           </div>
           <div>
-            <span className="stat-label">Con pensión especial</span>
+            <span className="stat-label">Con régimen pensional</span>
             <strong>{withPension.length}</strong>
           </div>
           <div>
