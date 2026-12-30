@@ -66,28 +66,49 @@ export function Standard321Accidents({
   );
 
   const seedRows = useMemo<SstMatrixRow[]>(() => {
-    const evidenceRows: SstMatrixRow[] = (data?.items ?? [])
-      .filter((item) => evidenceKind(item) !== 'Otro')
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))
-      .map((item) => {
-        const kind = evidenceKind(item);
-        const eventDate = item.signed_date ?? item.created_at.slice(0, 10);
-        return {
-          id: `evidence-${item.id}`,
-          source_ref: `evidence:${item.id}`,
-          cells: {
-            event_date: eventDate,
-            event_type: kind === 'FURAT' ? 'AT' : 'EL',
-            worker: item.entity_name ?? 'Trabajador',
-            report_date: item.created_at.slice(0, 10),
-            arl_report_number: item.notes ?? '',
-            furat_reference: kind === 'FURAT' ? item.title : '',
-            furel_reference: kind === 'FUREL' ? item.title : '',
-            notes: `${item.title}${item.notes ? ` · ${item.notes}` : ''}`,
-          },
-        };
+    const investigationRows = buildAtelReportRows(investigationRecords);
+    const investigationIds = new Set(investigationRecords.map((item) => item.id));
+    const seenKeys = new Set(
+      investigationRows.map(
+        (row) =>
+          `${String(row.cells.event_date ?? '')}|${String(row.cells.event_type ?? '')}|${String(row.cells.worker ?? '').trim().toLowerCase()}`,
+      ),
+    );
+    const seenSources = new Set<string>();
+    const evidenceRows: SstMatrixRow[] = [];
+    for (const item of (data?.items ?? [])
+      .filter((entry) => evidenceKind(entry) !== 'Otro')
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))) {
+      const kind = evidenceKind(item);
+      const eventDate = item.signed_date ?? item.created_at.slice(0, 10);
+      const eventType = kind === 'FURAT' ? 'AT' : 'EL';
+      const sourceId = item.source_id?.trim();
+      if (sourceId) {
+        if (investigationIds.has(sourceId) || seenSources.has(sourceId)) {
+          continue;
+        }
+        seenSources.add(sourceId);
+      }
+      const worker = item.entity_name ?? 'Trabajador';
+      const eventKey = `${eventDate}|${eventType}|${worker.trim().toLowerCase()}`;
+      if (seenKeys.has(eventKey)) continue;
+      seenKeys.add(eventKey);
+      evidenceRows.push({
+        id: `evidence-${item.id}`,
+        source_ref: `evidence:${item.id}`,
+        cells: {
+          event_date: eventDate,
+          event_type: eventType,
+          worker,
+          report_date: item.created_at.slice(0, 10),
+          arl_report_number: item.notes ?? '',
+          furat_reference: kind === 'FURAT' ? item.title : '',
+          furel_reference: kind === 'FUREL' ? item.title : '',
+          notes: `${item.title}${item.notes ? ` · ${item.notes}` : ''}`,
+        },
       });
-    return [...buildAtelReportRows(investigationRecords), ...evidenceRows];
+    }
+    return [...investigationRows, ...evidenceRows];
   }, [data?.items, investigationRecords]);
 
   if (!template) return null;

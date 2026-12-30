@@ -19,6 +19,7 @@ import {
 } from './indicatorPeriods';
 import { useSstIndicatorData } from './useSstIndicatorData';
 import { SstIndicatorComparisonView } from './SstIndicatorComparisonView';
+import { AtelStatisticsPanel } from './components/AtelStatisticsPanel';
 import { SstIndicatorPopulationPanel } from './SstIndicatorPopulationPanel';
 import { useSstIndicatorFamilies } from './useSstIndicatorFamilies';
 import { DOMAIN_STATUS_META } from './sstDomains';
@@ -386,6 +387,7 @@ export function TenantSstMeasurementsPage() {
     ['proceso', 'Proceso'],
     ['resultado', 'Resultado'],
     ['resultado-decreto', 'Otros'],
+    ['analisis-atel', 'Análisis AT/EL'],
   ] as const;
   const requested = searchParams.get('grupo') ?? hash.slice(1);
   const group = groups.find(([key]) => key === requested)?.[0] ?? 'resultado';
@@ -451,7 +453,7 @@ export function TenantSstMeasurementsPage() {
             ))}
           </select>
         </label>
-        {!annual && (
+        {!annual && group !== 'analisis-atel' && (
           <IndicatorMonthSelect
             variant="field"
             year={year}
@@ -461,20 +463,24 @@ export function TenantSstMeasurementsPage() {
             ariaLabel="Periodo mensual"
           />
         )}
-        <button
-          type="button"
-          className="button button--primary button--small"
-          onClick={() => setAnnual(!annual)}
-        >
-          {annual ? 'Ver tarjetas' : 'Matriz anual'}
-        </button>
-        <button
-          type="button"
-          className="button button--ghost button--small"
-          onClick={() => setCompareOpen(true)}
-        >
-          Comparar con {previousYear}
-        </button>
+        {group !== 'analisis-atel' && (
+          <>
+            <button
+              type="button"
+              className="button button--primary button--small"
+              onClick={() => setAnnual(!annual)}
+            >
+              {annual ? 'Ver tarjetas' : 'Matriz anual'}
+            </button>
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              onClick={() => setCompareOpen(true)}
+            >
+              Comparar con {previousYear}
+            </button>
+          </>
+        )}
       </header>
       <Subnav>
         <nav className="measure-groups" aria-label="Grupos de indicadores">
@@ -507,7 +513,14 @@ export function TenantSstMeasurementsPage() {
           </div>
         </div>
       )}
-      {annual ? (
+      {group === 'analisis-atel' ? (
+        <div className="measure-atel-analysis">
+          <AtelStatisticsPanel
+            initialYear={year}
+            initialCompareYear={year - 1}
+          />
+        </div>
+      ) : annual ? (
         <div className="panel measure-year" data-expanded={full.expanded}>
           <div className="measure-tools">
             <h3>Matriz anual · {year}</h3>

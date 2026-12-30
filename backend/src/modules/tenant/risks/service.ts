@@ -6,6 +6,8 @@ import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { syncStandard412 } from './standard-sync.js';
 import { syncControlToPlan } from '../sst/plan-sync.js';
+import { assertCycleEditable } from '../sst/year.js';
+import { colombiaToday } from '../../../lib/dates.js';
 import type {
   CreateRiskAssessmentInput,
   CreateRiskControlInput,
@@ -267,6 +269,14 @@ export async function createRiskAssessment(
         input.position_id,
         input.site_id,
       );
+      const evaluationDate = input.evaluation_date ?? colombiaToday();
+      const evaluationYear = Number(evaluationDate.slice(0, 4));
+      await assertCycleEditable(
+        client,
+        actor.tenantId,
+        evaluationYear,
+        `La vigencia ${evaluationYear} está cerrada; la matriz GTC 45 no admite cambios.`,
+      );
 
       if (input.area_link) {
         const source = await client.query(
@@ -282,7 +292,7 @@ export async function createRiskAssessment(
             input.area_id,
             input.area_link.profile,
             input.site_id,
-            input.evaluation_date,
+            evaluationDate,
             input.area_link.task,
             input.position_id,
             input.process,
@@ -303,7 +313,7 @@ export async function createRiskAssessment(
            existing_controls, evaluation_date, review_date, status, evaluated_by, notes,area_profile_id,area_task_id
          ) VALUES (
            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
-           COALESCE($13::date, current_date), $14::date, COALESCE($15, 'activo'),
+           $13::date, $14::date, COALESCE($15, 'activo'),
            $16, $17, $18, $19
          ) RETURNING id`,
         [
@@ -319,7 +329,7 @@ export async function createRiskAssessment(
           input.probability,
           input.consequence,
           input.existing_controls ?? null,
-          input.evaluation_date ?? null,
+          evaluationDate,
           input.review_date ?? null,
           input.status ?? 'activo',
           actor.userId,
@@ -423,6 +433,15 @@ export async function updateRiskAssessment(
         );
         return getAssessment(client, actor.tenantId, id);
       }
+      if (!input.evaluation) {
+        const currentYear = Number(existing.evaluation_date.slice(0, 4));
+        await assertCycleEditable(
+          client,
+          actor.tenantId,
+          currentYear,
+          `La vigencia ${currentYear} está cerrada; la matriz GTC 45 no admite cambios.`,
+        );
+      }
       // La aceptación solo puede actualizar la propuesta. No reutilizar valores
       // de exposición de una pestaña antigua ni aplicar defaults del esquema.
       const merged = input.catalog_link
@@ -517,19 +536,33 @@ export async function deleteRiskAssessment(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
-      const result = await client.query(
-        `UPDATE sst.risk_assessments
-            SET deleted_at = now()
-          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+      const existing = await client.query<{ evaluation_date: string }>(
+        `SELECT evaluation_date::text
+           FROM sst.risk_assessments
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+          FOR UPDATE`,
         [id, actor.tenantId],
       );
-      if (result.rowCount === 0) {
+      if (!existing.rows[0]) {
         throw new AppError(
           'risk_assessment_not_found',
           'Evaluación de riesgo no encontrada',
           404,
         );
       }
+      const year = Number(existing.rows[0].evaluation_date.slice(0, 4));
+      await assertCycleEditable(
+        client,
+        actor.tenantId,
+        year,
+        `La vigencia ${year} está cerrada; la matriz GTC 45 no admite cambios.`,
+      );
+      await client.query(
+        `UPDATE sst.risk_assessments
+            SET deleted_at = now()
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+        [id, actor.tenantId],
+      );
       await syncStandard412(client, actor.tenantId, actor.userId);
       return { ok: true };
     });
@@ -606,7 +639,18 @@ export async function createRiskControl(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
-      await getAssessment(client, actor.tenantId, assessmentId);
+      const assessment = await getAssessment(
+        client,
+        actor.tenantId,
+        assessmentId,
+      );
+      const year = Number(assessment.evaluation_date.slice(0, 4));
+      await assertCycleEditable(
+        client,
+        actor.tenantId,
+        year,
+        `La vigencia ${year} está cerrada; la matriz GTC 45 no admite cambios.`,
+      );
       const result = await client.query<{ id: string }>(
         `INSERT INTO sst.risk_controls (
            tenant_id, risk_assessment_id, control_type, description,
@@ -677,6 +721,18 @@ export async function updateRiskControl(
         throw new AppError('not_found', 'Control no encontrado', 404);
       }
       checkControlVersion(row, input);
+      const assessment = await getAssessment(
+        client,
+        actor.tenantId,
+        row.risk_assessment_id,
+      );
+      const year = Number(assessment.evaluation_date.slice(0, 4));
+      await assertCycleEditable(
+        client,
+        actor.tenantId,
+        year,
+        `La vigencia ${year} está cerrada; la matriz GTC 45 no admite cambios.`,
+      );
       const merged = { ...row, ...input };
       await client.query(
         `UPDATE sst.risk_controls SET

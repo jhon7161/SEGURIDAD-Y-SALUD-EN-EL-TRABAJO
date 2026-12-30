@@ -390,11 +390,20 @@ export function AtelStatisticsPanel({
         record.standard_codes.includes('3.2.2'),
     );
     const investigations = getAtelEvents(atelRecords);
+    const investigationIds = new Set(investigations.map((event) => event.id));
     const seen = new Set(investigations.map(eventKey));
+    const seenSources = new Set<string>();
     const evidenceEvents: AtelEvent[] = [];
     for (const item of evidenceData?.items ?? []) {
       const event = evidenceEvent(item);
       if (!event) continue;
+      const sourceId = item.source_id?.trim();
+      if (sourceId) {
+        if (investigationIds.has(sourceId) || seenSources.has(sourceId)) {
+          continue;
+        }
+        seenSources.add(sourceId);
+      }
       const key = eventKey(event);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -407,10 +416,16 @@ export function AtelStatisticsPanel({
 
   const years = useMemo(
     () =>
-      [...new Set(events.map((event) => event.year))].sort(
-        (a, b) => b - a,
-      ),
-    [events],
+      [
+        ...new Set([
+          ...events.map((event) => event.year),
+          ...(initialYear != null ? [initialYear] : []),
+          ...(typeof initialCompareYear === 'number'
+            ? [initialCompareYear]
+            : []),
+        ]),
+      ].sort((a, b) => b - a),
+    [events, initialCompareYear, initialYear],
   );
   const [selectedYear, setSelectedYear] = useState(
     initialYear ?? CURRENT_YEAR,
