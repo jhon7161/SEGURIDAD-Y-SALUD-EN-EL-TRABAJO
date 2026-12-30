@@ -1,7 +1,11 @@
+import Fastify from "fastify";
+import sstEcosystemRoutes from "../src/routes/tenant/sst-ecosystem.js";
 import { describe, expect, it } from 'vitest';
 import {
   inferActivitySource,
   mergeDesign,
+  mergeActivityChanges,
+  checkDesignRevision,
   mergeRescheduleHistory,
   missingDesignRequirements,
   normalizeDesign,
@@ -502,5 +506,52 @@ describe('planes escalables SG-SST', () => {
         plan: [...plan, { id: 'p-extra', activity: 'Extra' }],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('guardado de planes y capacitaciones', () => {
+  it('admite 5.000 actividades en la ruta del diseño y conserva el límite en otras rutas', async () => {
+    const app = Fastify({ bodyLimit: 1024 * 1024 });
+    // Comprobar el parser real sin invocar servicios, autenticación ni BD.
+    app.addHook('preValidation', async (request, reply) => {
+      return reply.send({ rows: ecosystemDesignSchema.parse(request.body).plan?.length });
+    });
+    app.register(sstEcosystemRoutes);
+    app.put('/other', async () => ({}));
+    const plan = Array.from({ length: 5000 }, (_, i) => ({ id: String(i), activity: 'a'.repeat(220) }));
+    const payload = { plan };
+    try {
+      const response = await app.inject({ method: 'PUT', url: '/sst/ecosystem/cycles/2026/design', payload });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ rows: 5000 });
+      expect((await app.inject({ method: 'PUT', url: '/other', payload })).statusCode).toBe(413);
+      expect(ecosystemDesignSchema.safeParse({plan:[...plan, plan[0]]}).success).toBe(false);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('conserva filas intactas al editar, reordenar y eliminar en una sola operación', () => {
+    const previous = normalizeDesign({
+      plan: [{id:'a',activity:'Sin modificar'}, {id:'b',activity:'Baja'}, {id:'c',activity:'Anterior'}],
+      training: [{id:'t',topic:'Inducción'}],
+    }, null, null);
+    const change = ecosystemDesignSchema.parse({
+      expected_revision:'r1',
+      plan_changes:{order:['c','a'], rows:[{id:'c',activity:'Revisada'}]},
+      training_changes:{order:[],rows:[]},
+    });
+    expect(() => checkDesignRevision(change,'r1')).not.toThrow();
+    expect(() => checkDesignRevision(change,'r2')).toThrow(/cambió/);
+    expect(() => checkDesignRevision({...change,expected_revision:undefined},'r1')).toThrow(/versión/);
+    const merged = mergeActivityChanges(previous, change);
+    expect(merged.plan.map(row => row.activity)).toEqual(['Revisada','Sin modificar']);
+    expect(merged.plan[1]).toEqual(previous.plan[0]);
+    expect(merged.training).toEqual([]);
+    expect(previous.training).toHaveLength(1);
+    expect(() => mergeActivityChanges(previous, {...change,plan:[]})).toThrow(/ambos/);
+    for (const order of [['c','c'], ['c','x'], ['a']]) {
+      expect(() => mergeActivityChanges(previous, {...change,plan_changes:{order,rows:change.plan_changes!.rows}})).toThrow();
+    }
   });
 });

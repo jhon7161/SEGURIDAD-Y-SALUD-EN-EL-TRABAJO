@@ -115,7 +115,14 @@ const raciCellSchema = z
   .enum(['R', 'A', 'C', 'I', '-', ''])
   .transform((value) => (value === '' ? '-' : value));
 
+// Solo esta ruta recibe el diseño completo en la primera carga.
+export const DESIGN_BODY_LIMIT = 16 * 1024 * 1024;
+const orderedIds = z.array(z.string().trim().min(1).max(120)).max(5_000);
+
 export const ecosystemDesignSchema = z.object({
+  expected_revision: z.string().min(1).max(64).optional(),
+  plan_changes: z.object({ order: orderedIds, rows: z.array(planItemSchema).max(5_000) }).optional(),
+  training_changes: z.object({ order: orderedIds, rows: z.array(trainingItemSchema).max(5_000) }).optional(),
   context: z
     .object({
       scope: z.string().trim().max(4000).optional(),

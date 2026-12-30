@@ -507,4 +507,7 @@ export interface SstStandardWorkspaceResponse {
   effective_status: SstStandardWorkspaceStatus;
   assessment_finalized: boolean;
   can_edit: boolean;
+  cycle_closed?: boolean;
+  historical_source?: 'record' | 'history' | 'unavailable' | null;
+  historical_cutoff?: string | null;
 }

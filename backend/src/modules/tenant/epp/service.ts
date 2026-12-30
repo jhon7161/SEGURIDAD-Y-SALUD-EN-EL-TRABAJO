@@ -7,7 +7,7 @@ import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import { assertTenantStoragePath } from '../../../lib/storage-path.js';
 import { colombiaYear } from '../../../lib/dates.js';
-import { resolveSstYear } from '../sst/year.js';
+import { assertCycleEditable, isCycleLocked, resolveSstYear } from '../sst/year.js';
 import type {
   BiometricIdentifyInput,
   DeliveryInput,
@@ -517,7 +517,7 @@ export async function listEppOverview(
         `SELECT id, year, category, projected_amount::text,
                 executed_amount::text, currency, notes
            FROM sst.epp_budgets
-          WHERE tenant_id = $1 AND year = $2
+          WHERE tenant_id = $1 AND year = $2 AND category = 'epp'
           LIMIT 1`,
         [actor.tenantId, selectedYear],
       );
@@ -531,6 +531,7 @@ export async function listEppOverview(
 
       return {
         year: selectedYear,
+        cycle_closed: await isCycleLocked(client, actor.tenantId, selectedYear),
         catalog: catalog.rows,
         matrix: matrix.rows,
         inventory: inventory.rows,
@@ -1056,7 +1057,7 @@ export async function createPurchaseRequest(
       if (budgetId) {
         const budget = await client.query<{ id: string; year: number }>(
           `SELECT id, year FROM sst.epp_budgets
-            WHERE id = $1 AND tenant_id = $2
+            WHERE id = $1 AND tenant_id = $2 AND category = 'epp'
             FOR SHARE`,
           [budgetId, actor.tenantId],
         );
@@ -1074,7 +1075,7 @@ export async function createPurchaseRequest(
         input.year ??
         (input.expected_delivery
           ? Number(input.expected_delivery.slice(0, 4))
-          : colombiaYear());
+          : await resolveSstYear(client, actor.tenantId));
       if (budgetYear !== null && input.year && input.year !== budgetYear) {
         throw new AppError(
           'bad_request',
@@ -1082,6 +1083,7 @@ export async function createPurchaseRequest(
           400,
         );
       }
+      await assertCycleEditable(client, actor.tenantId, year);
       if (!budgetId) {
         const currentBudget = await client.query<{ id: string }>(
           `SELECT id FROM sst.epp_budgets
@@ -1196,6 +1198,7 @@ export async function updatePurchaseStatus(
           409,
         );
       }
+      await assertCycleEditable(client, actor.tenantId, row.year);
       const order = ['solicitado', 'cotizado', 'aprobado', 'comprado', 'en_bodega'];
       const currentIndex = order.indexOf(row.status);
       const nextIndex = order.indexOf(status);
@@ -1222,6 +1225,32 @@ export async function updatePurchaseStatus(
           );
         }
         await assertSite(client, actor.tenantId, siteId);
+        // El cargo y el movimiento de inventario se confirman juntos. No se
+        // reimputan recepciones históricas que ya están en bodega.
+        if (!row.budget_applied_at && Number(row.total) > 0) {
+          const charged = await client.query<{ id: string }>(
+            `UPDATE sst.epp_budgets
+                SET executed_amount = executed_amount + $1::numeric
+              WHERE tenant_id = $2 AND year = $3 AND category = 'epp'
+                AND ($4::uuid IS NULL OR id = $4::uuid)
+              RETURNING id`,
+            [row.total, actor.tenantId, row.year, row.budget_id],
+          );
+          const budget = charged.rows[0];
+          if (!budget || charged.rowCount !== 1) {
+            throw new AppError(
+              'conflict',
+              `Define el presupuesto de EPP de ${row.year} antes de recibir la compra. No se modificó el inventario.`,
+              409,
+            );
+          }
+          await client.query(
+            `UPDATE sst.purchase_requests
+                SET budget_id = $2, budget_applied_at = now()
+              WHERE id = $1 AND tenant_id = $3`,
+            [requestId, budget.id, actor.tenantId],
+          );
+        }
         const items = await client.query<{
           epp_id: string;
           quantity: number;
@@ -1283,35 +1312,6 @@ export async function updatePurchaseStatus(
             WHERE request_id = $1 AND tenant_id = $2`,
           [requestId, actor.tenantId],
         );
-        if (!row.budget_applied_at) {
-          let budgetId = row.budget_id;
-          if (!budgetId) {
-            const currentBudget = await client.query<{ id: string }>(
-              `SELECT id FROM sst.epp_budgets
-                WHERE tenant_id = $1
-                  AND category = 'epp'
-                  AND year = $2
-                FOR UPDATE`,
-              [actor.tenantId, row.year],
-            );
-            budgetId = currentBudget.rows[0]?.id ?? null;
-          }
-          if (budgetId) {
-            await client.query(
-              `UPDATE sst.epp_budgets
-                  SET executed_amount = executed_amount + $2
-                WHERE id = $1 AND tenant_id = $3 AND year = $4`,
-              [budgetId, Number(row.total), actor.tenantId, row.year],
-            );
-          }
-          await client.query(
-            `UPDATE sst.purchase_requests
-                SET budget_id = COALESCE($2, budget_id),
-                    budget_applied_at = now()
-              WHERE id = $1`,
-            [requestId, budgetId],
-          );
-        }
       }
 
       await client.query(
@@ -1341,6 +1341,7 @@ export async function upsertEppBudget(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      await assertCycleEditable(client, actor.tenantId, year);
       const result = await client.query<{ id: string }>(
         `INSERT INTO sst.epp_budgets (
            tenant_id, year, category, projected_amount, notes
@@ -2474,7 +2475,7 @@ export async function listEppDeliveries(
            FROM sst.epp_deliveries d
            JOIN hr.employees e ON e.id = d.employee_id
            JOIN core.sites s ON s.id = d.site_id
-           LEFT JOIN core.areas a ON a.id = e.area_id
+           LEFT JOIN core.areas a ON a.id = coalesce(d.area_id, e.area_id)
            LEFT JOIN core.positions p ON p.id = coalesce(d.position_id, e.position_id)
            LEFT JOIN sst.epp_receipts r ON r.delivery_id = d.id
           WHERE ${where.join(' AND ')}`;

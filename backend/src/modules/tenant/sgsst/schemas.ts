@@ -60,7 +60,7 @@ export const createSgsstCatalogItemSchema = z.object({
 export const updateSgsstCatalogItemSchema = createSgsstCatalogItemSchema
   .partial()
   .refine((value) => Object.keys(value).length > 0, {
-    message: 'Envía al menos un campo',
+    message: 'EnvÃ­a al menos un campo',
   });
 
 export const updateSgsstComponentSettingSchema = z.object({

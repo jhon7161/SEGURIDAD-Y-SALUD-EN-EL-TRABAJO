@@ -14,6 +14,7 @@ import {
 import {
   coverageRuleInputSchema,
   ecosystemCodeParamsSchema,
+  DESIGN_BODY_LIMIT,
   ecosystemDesignSchema,
   ecosystemYearQuerySchema,
   ecosystemYearSchema,
@@ -155,7 +156,7 @@ const sstEcosystemRoutes: FastifyPluginAsync = async (app) => {
 
   app.put(
     '/sst/ecosystem/cycles/:year/design',
-    tenantDbGuard('sst.manage'),
+    { ...tenantDbGuard('sst.manage'), bodyLimit: DESIGN_BODY_LIMIT },
     async (request, reply) => {
       const params = ecosystemYearSchema.parse(request.params);
       const input = ecosystemDesignSchema.parse(request.body ?? {});

@@ -90,8 +90,8 @@ function WorkerReturns({ selectedEmployeeId }: { selectedEmployeeId: string }) {
   const [issueClearance, { isLoading: issuing }] =
     useIssueSstClearanceMutation();
 
-  const mismatch = Boolean(result && result.worker.id !== selectedEmployeeId);
-  const context = !isError && !mismatch && selectedEmployeeId ? result : undefined;
+  const mismatch = Boolean(selectedEmployeeId && !isFetching && result?.worker?.id !== selectedEmployeeId);
+  const context = !isError && selectedEmployeeId && result?.worker?.id === selectedEmployeeId ? result : undefined;
   const outstanding = context?.outstanding ?? [];
   const returns = context?.returns ?? [];
   const canIssue = Boolean(context?.can_issue_clearance && !outstanding.length && !context.clearance);

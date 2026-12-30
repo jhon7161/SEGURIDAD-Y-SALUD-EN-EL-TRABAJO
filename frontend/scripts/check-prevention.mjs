@@ -1,9 +1,23 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
+import { createServer } from 'vite';
 const read = path => readFileSync(new URL(path,import.meta.url),'utf8');
-const src = read('../src/features/tenant/sst/prevention.ts');
-const {suggestions,scenarios,readYear,currentYear,inPeriod,years} = await import('data:text/javascript,'+encodeURIComponent(stripTypeScriptTypes(src)));
+const server = await createServer({
+  configFile: false,
+  server: { middlewareMode: true, hmr: false },
+  optimizeDeps: { noDiscovery: true },
+});
+const [prevention, calendar, indicator, editor] = await Promise.all([
+  server.ssrLoadModule('/src/features/tenant/sst/prevention.ts'),
+  server.ssrLoadModule('/src/lib/year.ts'),
+  server.ssrLoadModule('/src/features/tenant/sst/indicatorData.ts'),
+  server.ssrLoadModule('/src/features/tenant/sst/designChanges.ts'),
+]).finally(() => server.close());
+const { suggestions, scenarios, readYear, currentYear, inPeriod, years } = prevention;
+assert.equal(calendar.suggestedCycleYear(2026, 10), 2026);
+assert.equal(calendar.suggestedCycleYear(2026, 11), 2027);
+assert.equal(calendar.suggestedCycleYear(2026, 12), 2027);
+assert.equal(calendar.suggestedCycleYear(2027, 1), 2027);
 const sql = ['20261029000700_sst_risk_profesiogram_epp','20261224000100_sst_peligros'].map(name=>read('../../supabase/migrations/'+name+'.sql').split('INSERT INTO sst.hazard_catalog')[1].split('ON CONFLICT')[0]).join('\n');
 const ids = [...sql.matchAll(/\('([^']+)'/g)].map(m=>m[1]);
 assert.equal(ids.length,64);
@@ -13,7 +27,7 @@ for(const [kind,text] of Object.values(suggestions)){
   assert.ok(text.length>=3);
 }
 assert.equal(new Set(scenarios.map(s=>s[0])).size,15);
-assert.equal(readYear('?year=invalid'),currentYear);
+assert.equal(readYear('?year=invalid'), calendar.defaultCycleYear);
 assert.equal(readYear('?year=2022'),2022);
 assert.equal(years[0],currentYear+1);
 const row={evaluation_date:'2023-12-31',status:'activo'};
@@ -21,3 +35,24 @@ assert.ok(inPeriod(row,'2023') && !inPeriod(row,'2024') && inPeriod(row,'pending
 assert.ok(!inPeriod({...row,status:'cerrado'},'pending'));
 assert.ok(!inPeriod({...row,evaluation_date:currentYear+'-01-01'},'pending'));
 console.log('OK · 64 peligros con propuesta, 15 escenarios, vigencias y pendientes');
+
+const entry = { id:'a', title:'AT', metadata:{event_type:'AT'}, status:'in_progress', start_date:'2026-05-03', employee_name:'Demo' };
+const cases = indicator.getAtelEvents([entry, entry, {...entry,id:'b'}, {...entry,id:'c',status:'cancelled'}]);
+assert.equal(cases.length,2);
+const support = {id:'1',title:'FURAT',source_id:'a',signed_date:'2026-05-04'};
+assert.deepEqual(indicator.classifyAtelEvidence(cases, [
+  support, support, {...support,id:'2',source_id:null}, {...support,id:'3',title:'FUREL'},
+]).map(item => item.linked), [true,false,false]);
+
+const plan = Array.from({ length: 5000 }, (_, i) => ({ id:String(i), activity:'a'.repeat(220) }));
+const design = { plan, training:[{id:'cap',topic:'Emergencias'}] };
+const base = { cycle:{exists:true}, design, designRevision:'127' };
+const next = { ...design, plan:plan.map((item,i) => i === 10 ? {...item,activity:'Revisión'} : item) };
+const change = editor.designChanges(base, next);
+assert.equal(change.expected_revision,'127');
+assert.deepEqual(change.plan_changes.rows,[next.plan[10]]);
+assert.equal(change.training_changes,undefined);
+assert.ok(Buffer.byteLength(JSON.stringify(change)) < Buffer.byteLength(JSON.stringify(next)) / 10);
+assert.deepEqual(editor.designChanges(base, {...design,training:[]}).training_changes, {order:[],rows:[]});
+assert.equal(editor.designChanges({...base,designRevision:undefined},next),next);
+console.log('OK · registros AT/EL, soportes sin vínculo y edición parcial de 5.000 actividades');

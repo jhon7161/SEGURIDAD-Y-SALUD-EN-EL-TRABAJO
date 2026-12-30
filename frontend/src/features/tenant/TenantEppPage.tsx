@@ -1,4 +1,3 @@
-import { currentYear } from '../../lib/year';
 import { EppCoverage } from './sst/EppCoverage';
 import { readYear, years } from './sst/prevention';
 import { GuideSuggestions } from './sst/GuideSuggestions';
@@ -154,7 +153,6 @@ const emptySpecialForm = {
   certificate_file: null as File | null,
 };
 
-const CURRENT_YEAR = currentYear;
 const EMPTY_LIST: never[] = [];
 
 export function TenantEppPage() {
@@ -191,27 +189,34 @@ function EppOperations() {
 
   const [siteFilter, setSiteFilter] = useState('');
   const [deliveryMonth, setDeliveryMonth] = useState('');
-  const [deliveryYear, setDeliveryYear] = useState(() => String(readYear(searchParams.toString())));
+  const requestedYear = Number(searchParams.get('year'));
+  const yearParam = Number.isInteger(requestedYear) && requestedYear >= 2020 && requestedYear <= 2100
+    ? requestedYear : undefined;
+  function selectYear(value: string) {
+    const params = new URLSearchParams(searchParams);
+    params.set('year', value);
+    setSearchParams(params);
+  }
   const [deliveryArea, setDeliveryArea] = useState('');
   const [deliveryPosition, setDeliveryPosition] = useState('');
   const [deliverySearch, setDeliverySearch] = useState('');
-  const [deliveryPage, setDeliveryPage] = useState(1);
-  const selectedYear = Number(deliveryYear) || CURRENT_YEAR;
+
+  const { currentData: data, isLoading, isError } = useGetEppOverviewQuery({
+    site_id: siteFilter || undefined,
+    year: yearParam,
+  });
+  // La API elige el ciclo activo cuando se abre la ruta sin año.
+  const selectedYear = yearParam ?? data?.year ?? readYear(searchParams.toString());
   useEffect(() => {
-    setDeliveryPage(1);
-  }, [
-    siteFilter,
-    deliveryMonth,
-    deliveryYear,
-    deliveryArea,
-    deliveryPosition,
-    deliverySearch,
-  ]);
-  const queryArgs = useMemo(
-    () => ({ site_id: siteFilter || undefined, year: selectedYear }),
-    [siteFilter, selectedYear],
-  );
-  const { data, isLoading, isError } = useGetEppOverviewQuery(queryArgs);
+    if (yearParam || !data?.year) return;
+    const params = new URLSearchParams(searchParams);
+    params.set('year', String(data.year));
+    setSearchParams(params, { replace: true });
+  }, [data?.year, yearParam, searchParams, setSearchParams]);
+  const deliveryYear = String(selectedYear);
+  const yearOptions = years.includes(selectedYear)
+    ? years : [selectedYear, ...years].sort((a, b) => b - a);
+  const canEditPurchases = canManage && !isError && data?.year === selectedYear && !data.cycle_closed;
   const { data: sitesData } = useGetTenantSitesQuery();
   const { data: areasData } = useGetAreasQuery();
   const { data: positionsData } = useGetPositionsQuery();
@@ -226,7 +231,18 @@ function EppOperations() {
   const specialItems = data?.special_items ?? EMPTY_LIST;
   const purchases = data?.purchases ?? EMPTY_LIST;
   const budget = data?.budget;
-  const { data: deliveriesData, isLoading: deliveriesLoading } =
+  const unconfirmedReceipts = purchases.filter(purchase =>
+    purchase.status === 'en_bodega' && Number(purchase.total) > 0 && !purchase.budget_applied_at,
+  );
+  const filterKey = JSON.stringify([
+    siteFilter, selectedYear, deliveryMonth, deliveryArea, deliveryPosition, deliverySearch,
+  ]);
+  const [pageState, setPageState] = useState({ filterKey, page: 1 });
+  const deliveryPage = pageState.filterKey === filterKey ? pageState.page : 1;
+  function setDeliveryPage(change: (page: number) => number) {
+    setPageState({ filterKey, page: change(deliveryPage) });
+  }
+  const { currentData: deliveriesData, isFetching: deliveriesLoading } =
     useGetEppDeliveriesQuery(
       {
         site_id: siteFilter || undefined,
@@ -238,7 +254,7 @@ function EppOperations() {
         page: deliveryPage,
         page_size: 20,
       },
-      { skip: tab !== 'deliveries' },
+      { skip: tab !== 'deliveries' || (!yearParam && !data) },
     );
   const deliveries = deliveriesData?.items ?? (EMPTY_LIST as EppDelivery[]);
   const deliveriesTotal = deliveriesData?.total ?? deliveries.length;
@@ -277,7 +293,8 @@ function EppOperations() {
   const [inspectionOpen, setInspectionOpen] = useState<EppSpecialItem | null>(
     null,
   );
-  const [purchaseOpen, setPurchaseOpen] = useState(false);
+  const [purchaseYear, setPurchaseYear] = useState<number | null>(null);
+  const purchaseOpen = purchaseYear === selectedYear && canEditPurchases;
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -348,7 +365,7 @@ function EppOperations() {
     items: [{ epp_id: '', quantity: '1', unit_cost: '0' }],
   });
   const [budgetForm, setBudgetForm] = useState({
-    year: String(CURRENT_YEAR),
+    year: String(selectedYear),
     projected_amount: budget?.projected_amount ?? '0',
     notes: budget?.notes ?? '',
   });
@@ -417,7 +434,7 @@ function EppOperations() {
       critical: data?.alerts.stock.length ?? 0,
       specialAlerts: data?.alerts.inspections.length ?? 0,
       purchasePipeline: purchases
-        .filter((purchase) => purchase.status !== 'en_bodega')
+        .filter((purchase) => !['en_bodega', 'cancelado'].includes(purchase.status))
         .reduce((sum, purchase) => sum + Number(purchase.total), 0),
       executed: Number(budget?.executed_amount ?? 0),
       projected: Number(budget?.projected_amount ?? 0),
@@ -675,6 +692,7 @@ function EppOperations() {
 
   async function submitPurchase() {
     setFormError(null);
+    if (!purchaseOpen) return;
     const items = purchaseForm.items.filter(
       (item) => item.epp_id && Number(item.quantity) > 0,
     );
@@ -696,7 +714,7 @@ function EppOperations() {
           unit_cost: Number(item.unit_cost) || 0,
         })),
       }).unwrap();
-      setPurchaseOpen(false);
+      setPurchaseYear(null);
       setSuccess(
         `Solicitud ${result.request_number} creada por ${currency(result.total)}.`,
       );
@@ -714,6 +732,7 @@ function EppOperations() {
   }
 
   async function submitBudget() {
+    if (!canEditPurchases || budgetForm.year !== deliveryYear) return;
     setFormError(null);
     try {
       await upsertBudget({
@@ -778,7 +797,7 @@ function EppOperations() {
         >
           {canSeeEmployeeProfile && (
             <Link className="button button--ghost button--small"
-              to={'?' + new URLSearchParams({ ...Object.fromEntries(searchParams), tab: 'coverage', year: String(readYear(searchParams.toString())) })}>
+              to={'?' + new URLSearchParams({ ...Object.fromEntries(searchParams), tab: 'coverage', year: String(selectedYear) })}>
               Cobertura y reposiciones
             </Link>
           )}
@@ -1073,9 +1092,9 @@ function EppOperations() {
                   className="input"
                   aria-label="Año de entregas"
                   value={deliveryYear}
-                  onChange={(event) => setDeliveryYear(event.target.value)}
+                  onChange={(event) => selectYear(event.target.value)}
                 >
-                  {years.map(
+                  {yearOptions.map(
                     (year) => (
                       <option key={year} value={year}>
                         {year}
@@ -1151,7 +1170,6 @@ function EppOperations() {
                 className="button button--ghost button--small"
                 onClick={() => {
                   setDeliveryMonth('');
-                  setDeliveryYear(String(CURRENT_YEAR));
                   setDeliveryArea('');
                   setDeliveryPosition('');
                   setDeliverySearch('');
@@ -1538,23 +1556,23 @@ function EppOperations() {
                   className="input"
                   aria-label="Vigencia del presupuesto EPP"
                   value={deliveryYear}
-                  onChange={(event) => setDeliveryYear(event.target.value)}
+                  onChange={(event) => selectYear(event.target.value)}
                 >
-                  {years.map((year) => (
+                  {yearOptions.map((year) => (
                     <option key={year} value={year}>
                       {year}
                     </option>
                   ))}
                 </select>
               </label>
-              {canManage && (
+              {canEditPurchases && (
                 <>
                   <button
                     type="button"
                     className="button button--primary button--small"
                     onClick={() => {
                       setFormError(null);
-                      setPurchaseOpen(true);
+                      setPurchaseYear(selectedYear);
                     }}
                   >
                     Nueva solicitud de compra
@@ -1564,7 +1582,7 @@ function EppOperations() {
                     className="button button--ghost button--small"
                     onClick={() => {
                       setBudgetForm({
-                        year: String(selectedYear),
+                        year: deliveryYear,
                         projected_amount: budget?.projected_amount ?? '0',
                         notes: budget?.notes ?? '',
                       });
@@ -1579,6 +1597,19 @@ function EppOperations() {
             </div>
           </div>
 
+          {data?.cycle_closed && (
+            <Alert tone="info">La vigencia {selectedYear} está en cierre o cerrada. El presupuesto y las compras son de solo lectura.</Alert>
+          )}
+          {unconfirmedReceipts.length > 0 && (
+            <Alert tone="warning" title="Recepciones por conciliar">
+              {unconfirmedReceipts.length} sin confirmación de imputación por{' '}
+              {currency(unconfirmedReceipts.reduce((sum, row) => sum + Number(row.total), 0))}.
+              Revisa el gasto ya registrado antes de hacer ajustes para evitar un doble cobro.
+            </Alert>
+          )}
+          {canEditPurchases && !budget && (
+            <Alert tone="info">Define el presupuesto de {selectedYear} antes de recibir compras con costo en bodega.</Alert>
+          )}
           <div className="form-section">
             <div className="form-section-heading">
               <h3>Presupuesto {budget?.year ?? selectedYear}</h3>
@@ -1623,14 +1654,6 @@ function EppOperations() {
               />
             </div>
           </div>
-
-          {formError && !purchaseOpen && !budgetOpen && (
-            <div style={{ padding: '0 16px 12px' }}>
-              <Alert tone="error" onClose={() => setFormError(null)}>
-                {formError}
-              </Alert>
-            </div>
-          )}
 
           <div className="table-wrap">
             <table className="data-table data-table--wide">
@@ -1688,9 +1711,12 @@ function EppOperations() {
                         >
                           {PURCHASE_LABELS[purchase.status] ?? purchase.status}
                         </span>
+                        {purchase.status === 'en_bodega' && Number(purchase.total) > 0 && !purchase.budget_applied_at && (
+                          <div className="table-secondary">Por conciliar</div>
+                        )}
                       </td>
                       <td className="table-actions">
-                        {canManage &&
+                        {canEditPurchases &&
                           nextStatus &&
                           purchase.status !== 'cancelado' && (
                             <button
@@ -2875,7 +2901,7 @@ function EppOperations() {
         title="Nueva solicitud de compra"
         eyebrow="SST · Compras"
         wide
-        onClose={() => setPurchaseOpen(false)}
+        onClose={() => setPurchaseYear(null)}
       >
         <div className="form-grid form-grid--two">
           <label className="field">
@@ -3071,7 +3097,7 @@ function EppOperations() {
           <button
             type="button"
             className="button button--ghost"
-            onClick={() => setPurchaseOpen(false)}
+            onClick={() => setPurchaseYear(null)}
           >
             Cancelar
           </button>
@@ -3087,7 +3113,7 @@ function EppOperations() {
       </FullScreenView>
 
       <FullScreenView
-        open={budgetOpen}
+        open={budgetOpen && canEditPurchases && budgetForm.year === deliveryYear}
         title="Presupuesto anual de EPP"
         eyebrow="SST · Presupuesto"
         onClose={() => setBudgetOpen(false)}
@@ -3097,13 +3123,8 @@ function EppOperations() {
             <span>Año</span>
             <input
               className="input"
-              type="number"
-              min={2020}
-              max={2100}
-              value={budgetForm.year}
-              onChange={(event) =>
-                setBudgetForm((prev) => ({ ...prev, year: event.target.value }))
-              }
+              readOnly
+              value={deliveryYear}
             />
           </label>
           <label className="field">

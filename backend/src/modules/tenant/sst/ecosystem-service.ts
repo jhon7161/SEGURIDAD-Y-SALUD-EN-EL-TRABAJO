@@ -32,6 +32,7 @@ type StandardSet = 'small_7' | 'medium_21' | 'large_60';
 type RiskLevel = 'I' | 'II' | 'III' | 'IV' | 'V';
 
 interface CycleRow {
+  revision?: string;
   id: string;
   year: number;
   status: CycleStatus;
@@ -790,6 +791,8 @@ export function mergeDesign(
   existing: EcosystemDesignShape,
   input: EcosystemDesignInput,
 ): EcosystemDesignShape {
+  const planById = new Map(existing.plan.map(row => [row.id, row]));
+  const trainingById = new Map(existing.training.map(row => [row.id, row]));
   const contextInput = input.context ?? {};
   const directionInput = input.direction ?? {};
   const context = {
@@ -851,7 +854,7 @@ export function mergeDesign(
     plan: input.plan
       ? input.plan.map((item, index) => {
           const id = item.id || `plan-${index + 1}`;
-          const previous = existing.plan.find((row) => row.id === id);
+          const previous = planById.get(id);
           const months = [...new Set(item.months)].sort((a, b) => a - b);
           const reschedules = mergeRescheduleHistory(
             previous,
@@ -934,7 +937,7 @@ export function mergeDesign(
     training: input.training
       ? input.training.map((item, index) => {
           const id = item.id || `training-${index + 1}`;
-          const previous = existing.training.find((row) => row.id === id);
+          const previous = trainingById.get(id);
           const months = [...new Set(item.months)].sort((a, b) => a - b);
           const reschedules = mergeRescheduleHistory(
             previous,
@@ -1024,7 +1027,8 @@ async function loadCycle(
 ): Promise<CycleRow | null> {
   const result = await client.query<CycleRow>(
     `SELECT id, year, status, standard_set, risk_level, worker_count,
-            design, closure, published_at::text, closed_at::text
+            design, closure, published_at::text, closed_at::text,
+            extract(epoch from updated_at)::text AS revision
        FROM sst.cycles
       WHERE tenant_id = $1 AND year = $2`,
     [tenantId, year],
@@ -1176,11 +1180,9 @@ async function loadEvidenceRows(
   client: PoolClient,
   tenantId: string,
   year: number,
-  code?: string,
+  code: string,
+  cutoff: string | null,
 ): Promise<EvidenceRow[]> {
-  const params: unknown[] = [tenantId, year];
-  const codeFilter = code ? ' AND e.standard_code = $3' : '';
-  if (code) params.push(code);
   const result = await client.query<EvidenceRow>(
     `SELECT e.id, e.standard_code, e.title, e.entity_name, e.file_path,
             e.file_name, e.signed_date::text, e.expires_at::text,
@@ -1188,8 +1190,8 @@ async function loadEvidenceRows(
             e.source_type, e.source_id, e.notes, e.created_at::text,
             CASE
               WHEN e.expires_at IS NULL THEN 'valid'
-              WHEN e.expires_at < (now() AT TIME ZONE 'America/Bogota')::date THEN 'expired'
-              WHEN e.expires_at <= (now() AT TIME ZONE 'America/Bogota')::date + 30 THEN 'expiring'
+              WHEN e.expires_at < (coalesce($4::timestamptz, now()) AT TIME ZONE 'America/Bogota')::date THEN 'expired'
+              WHEN e.expires_at <= (coalesce($4::timestamptz, now()) AT TIME ZONE 'America/Bogota')::date + 30 THEN 'expiring'
               ELSE 'valid'
             END AS validity
        FROM sst.standard_evidence e
@@ -1199,9 +1201,10 @@ async function loadEvidenceRows(
               e.year,
               EXTRACT(YEAR FROM COALESCE(e.signed_date, (e.created_at AT TIME ZONE 'America/Bogota')::date))::int
             ) = $2
-        ${codeFilter}
+        AND e.standard_code = $3
+        AND ($4::timestamptz IS NULL OR (e.created_at <= $4 AND e.updated_at <= $4))
       ORDER BY e.created_at DESC`,
-    params,
+    [tenantId, year, code, cutoff],
   );
   return result.rows;
 }
@@ -1407,13 +1410,14 @@ async function buildSnapshot(
     loadedCycle === undefined ? loadCycle(client, tenantId, year) : loadedCycle,
     loadProfileAndAssessment(client, tenantId, year),
   ]);
-  const design = normalizeDesign(cycle?.design, cycle, profile);
+  const closed = cycle?.status === 'closed';
+  const design = normalizeDesign(cycle?.design, cycle, closed ? null : profile);
   const [rows, evidenceMap, liveActions, autoMap, availableYears, medicalPermission] =
     await Promise.all([
-      loadStandardRows(client, tenantId, assessment, cycle ?? profile),
-      loadEvidenceAggregates(client, tenantId, year),
-      loadYearActions(client, tenantId, year),
-      loadAutoEvidence(client, tenantId, year),
+      closed ? [] : loadStandardRows(client, tenantId, assessment, cycle ?? profile),
+      closed ? new Map<string, EvidenceAggregateRow>() : loadEvidenceAggregates(client, tenantId, year),
+      closed ? [] : loadYearActions(client, tenantId, year),
+      closed ? new Map<string, AutoResult>() : loadAutoEvidence(client, tenantId, year),
       loadAvailableYears(client, tenantId),
       client.query<{ allowed: boolean }>(
         "SELECT app.has_permission('sst.medical.read') AS allowed",
@@ -1427,6 +1431,9 @@ async function buildSnapshot(
   const frozenActions = cycle?.status === 'closed'
     && Array.isArray(cycle.closure.actions)
     ? cycle.closure.actions as ActionRow[] : null;
+  if (closed && !frozen && !cycle.closure.summary) {
+    throw new AppError('conflict', 'El cierre no conserva un resumen ni estándares verificables. Revisa su archivo histórico.', 409);
+  }
   const actions = frozenActions ?? liveActions;
   const items = frozen ?? rows.map((row) =>
     computeItem(
@@ -1797,12 +1804,12 @@ async function buildSnapshot(
     // Las alertas de trabajo pertenecen al ciclo abierto. El resumen guardado se conserva.
     alerts.length = 0;
     nextSteps.length = 0;
-    if (!frozen) {
+    if (!frozen || !frozenActions || !Array.isArray(cycle.closure.phases)) {
       alerts.push({
         id: 'historical-criteria',
         tone: 'info',
-        title: 'Cierre histórico sin detalle por estándar',
-        detail: 'Este cierre es anterior a la captura de cada estándar. El desglose se reconstruye con los registros disponibles y puede diferir del resumen guardado.',
+        title: 'Detalle histórico incompleto',
+        detail: 'Solo se muestran los datos conservados al cierre. Las secciones ausentes no se completan con datos de la vigencia actual.',
       });
     }
     if (year < 2100) {
@@ -1815,7 +1822,7 @@ async function buildSnapshot(
     }
   }
   const undated = autoMap.get('risk_controls')?.metrics.undated_controls ?? 0;
-  if (undated > 0 && !frozen) {
+  if (undated > 0 && !closed) {
     alerts.push({
       id: 'risk-control-date',
       tone: 'warning',
@@ -1835,7 +1842,11 @@ async function buildSnapshot(
     alreadyClosed: cycle?.status === 'closed',
     closedAt: cycle?.closed_at ?? null,
     nextYear: year + 1,
-    gaps: attention.map((item) => ({
+    missingStandards: closed && !frozen,
+    missingActions: closed && !frozenActions,
+    gaps: closed && Array.isArray(cycle.closure.gaps)
+      ? cycle.closure.gaps
+      : attention.map((item) => ({
       code: item.code,
       title: item.title,
       declaredStatus: item.declaredStatus,
@@ -1860,8 +1871,9 @@ async function buildSnapshot(
     summary: cycle?.status==='closed' && cycle.closure.summary
       ? cycle.closure.summary as Record<string,unknown> : summary,
     designProgress,
-    phases: cycle?.status==='closed' && Array.isArray(cycle.closure.phases)
-      ? cycle.closure.phases : phases,
+    phases: closed
+      ? (Array.isArray(cycle.closure.phases) ? cycle.closure.phases : [])
+      : phases,
     attention,
     alerts,
     nextSteps,
@@ -1887,6 +1899,7 @@ function serializeOverview(snapshot: EcosystemSnapshot) {
   return {
     ...rest,
     year,
+    designRevision: cycle ? cycle.revision : 'new',
     cycle: {
       id: cycle?.id ?? null,
       exists: Boolean(cycle),
@@ -2140,11 +2153,14 @@ export async function getEcosystemCoverage(
           rows: matrix.rows,
         };
       }
+      if (cycle?.status === 'closed') {
+        throw new AppError('conflict', 'Este cierre no conserva una matriz de cobertura. Consulta el resumen histórico del ciclo.', 409);
+      }
       const snapshot = await buildSnapshot(client, actor.tenantId, year, cycle);
       const result = await calculateCoverage(client, actor.tenantId, snapshot);
       return {
         ...result,
-        coverageSource: snapshot.cycle?.status === 'closed' ? 'reconstructed' : 'live',
+        coverageSource: 'live' as const,
       };
     });
   } catch (error) {
@@ -2168,6 +2184,9 @@ export async function getEcosystemStandard(
       );
       year = await resolveSstYear(client, actor.tenantId, year);
       const snapshot = await buildSnapshot(client, actor.tenantId, year);
+      if (snapshot.closureInfo.missingStandards) {
+        throw new AppError('conflict', 'Este cierre no conserva el detalle por estándar. Consulta el resumen histórico del ciclo.', 409);
+      }
       const item = snapshot.items.find((entry) => entry.code === code);
       if (!item) {
         throw new AppError(
@@ -2180,7 +2199,8 @@ export async function getEcosystemStandard(
         CLINICAL_STANDARD_CODES.has(code) && !snapshot.canReadMedical;
       const evidence = evidenceRestricted
         ? []
-        : await loadEvidenceRows(client, actor.tenantId, year, code);
+        : await loadEvidenceRows(client, actor.tenantId, year, code,
+            snapshot.cycle?.status === 'closed' ? snapshot.cycle.closed_at ?? '-infinity' : null);
       const guide = SST_ECOSYSTEM_STANDARD_BY_CODE.get(code);
       const itemByCode = new Map(snapshot.items.map((entry) => [entry.code, entry]));
       const receiveSet = new Set(guide?.receivesFrom ?? []);
@@ -2294,6 +2314,53 @@ export function mergeCarryover(current: EcosystemPlanItem[], incoming: Ecosystem
   return plan;
 }
 
+// Las bajas y los cambios de orden viajan en la misma transacción que las filas.
+// La revisión se compara después de adquirir el bloqueo del ciclo.
+export function checkDesignRevision(input: EcosystemDesignInput, revision: string) {
+  if ((input.plan_changes || input.training_changes) && !input.expected_revision) {
+    throw new AppError('bad_request', 'Falta la versión del diseño de origen.', 400);
+  }
+  if (input.expected_revision && input.expected_revision !== revision) {
+    throw new AppError('conflict',
+      'El plan cambió desde que lo abriste. Conserva tus cambios y vuelve a cargar el ciclo antes de guardar.', 409);
+  }
+}
+
+function orderedRows<T extends { id: string }>(before: T[], changed: T[], order: string[]) {
+  const ids = new Set(order);
+  if (ids.size !== order.length || changed.some(row => !ids.has(row.id))) {
+    throw new AppError('bad_request', 'La lista contiene actividades repetidas o fuera de orden.', 400);
+  }
+  const byId = new Map(before.map(row => [row.id, row]));
+  for (const row of changed) byId.set(row.id, row);
+  return order.map(id => {
+    const row = byId.get(id);
+    if (!row) throw new AppError('bad_request', 'Falta una actividad del diseño.', 400);
+    return row;
+  });
+}
+
+export function mergeActivityChanges(existing: EcosystemDesignShape, input: EcosystemDesignInput) {
+  if ((input.plan && input.plan_changes) || (input.training && input.training_changes)) {
+    throw new AppError('bad_request', 'Envía la lista completa o sus cambios, no ambos.', 400);
+  }
+  const plan = input.plan_changes?.rows ?? input.plan;
+  const training = input.training_changes?.rows ?? input.training;
+  for (const rows of [plan, training]) {
+    if (rows && new Set(rows.map(row => row.id)).size !== rows.length) {
+      throw new AppError('bad_request', 'Hay identificadores repetidos en la lista de actividades.', 400);
+    }
+  }
+  const design = mergeDesign(existing, { ...input, plan, training });
+  if (input.plan_changes) {
+    design.plan = orderedRows(existing.plan, design.plan, input.plan_changes.order);
+  }
+  if (input.training_changes) {
+    design.training = orderedRows(existing.training, design.training, input.training_changes.order);
+  }
+  return design;
+}
+
 export async function saveEcosystemDesign(
   pool: Pool,
   actor: EcosystemActor,
@@ -2315,7 +2382,7 @@ export async function saveEcosystemDesign(
         year,
       );
       const existingCycle = await loadCycle(client, actor.tenantId, year);
-      if (existingCycle?.status === 'closed') {
+      if (existingCycle?.status === 'closed' || existingCycle?.status === 'closing') {
         throw new AppError(
           'conflict',
           'El ciclo ya está cerrado. Crea el siguiente año para continuar.',
@@ -2327,7 +2394,11 @@ export async function saveEcosystemDesign(
         existingCycle,
         profile,
       );
-      for (const item of [...(input.plan ?? []), ...(input.training ?? [])]) {
+      checkDesignRevision(input, existingCycle?.revision ?? 'new');
+      for (const item of [
+        ...(input.plan_changes?.rows ?? input.plan ?? []),
+        ...(input.training_changes?.rows ?? input.training ?? []),
+      ]) {
         if (item.execution_review && (item.status !== 'executed' || !item.execution_review.date.startsWith(year + '-'))) {
           throw new AppError('bad_request', 'La ejecución debe pertenecer al ciclo y la actividad debe estar ejecutada.', 400);
         }
@@ -2342,7 +2413,7 @@ export async function saveEcosystemDesign(
           );
         }
       }
-      const design = mergeDesign(existingDesign, input);
+      const design = mergeActivityChanges(existingDesign, input);
       for (const item of [...design.plan, ...design.training]) {
         if (
           item.evidence_path &&

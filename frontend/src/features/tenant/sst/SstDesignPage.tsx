@@ -19,6 +19,7 @@ import { useAppSelector } from '../../../app/hooks';
 import { Alert } from '../../../components/Alert';
 import { queryErrorMessage } from '../../../lib/api';
 import { readYear } from './prevention';
+import { designChanges } from './designChanges';
 import {
   useGetSstEcosystemOverviewQuery,
   useGetTenantSitesQuery,
@@ -294,7 +295,7 @@ export function SstDesignPage() {
   const context = useAppSelector((state) => state.auth.context);
   const [searchParams, setSearchParams] = useSearchParams();
   const year = readYear(searchParams.toString());
-  const { data, isLoading, isError, error, refetch } =
+  const { currentData: data, isLoading, isError, error, refetch } =
     useGetSstEcosystemOverviewQuery({ year });
   const [saveDesign, saveState] = useSaveSstEcosystemDesignMutation();
   const [publishCycle, publishState] = usePublishSstEcosystemCycleMutation();
@@ -315,19 +316,21 @@ export function SstDesignPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const initializedKey = useRef<string | null>(null);
+  const savedDesign = useRef<SstEcosystemOverview | null>(null);
   const noticeRef = useRef<HTMLDivElement | null>(null);
 
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) &&
     !context?.read_only;
   const readOnly =
-    !canManage || Boolean(data && data.cycle.status === 'closed');
+    !canManage || !data || data.cycle.status === 'closed' || data.cycle.status === 'closing';
 
   useEffect(() => {
     if (!data || data.year !== year) return;
     const key = `${data.year}-${data.cycle.id ?? 'new'}-${data.cycle.status === 'closed' ? 'closed' : 'open'}`;
     if (initializedKey.current === key) return;
     initializedKey.current = key;
+    savedDesign.current = data;
     setDesign(prepareDesign(data));
     setDirty(false);
     setSaveError(null);
@@ -390,19 +393,31 @@ export function SstDesignPage() {
     initializedKey.current = null;
   }
 
+  async function persistDesign(draft: SstEcosystemDesign) {
+    const base = savedDesign.current;
+    if (!base || base.year !== year) throw new Error('La vigencia cambió. Recarga el diseño.');
+    const saved = await saveDesign({
+      year,
+      body: designChanges(base, cleanDesignForSave(draft)),
+    }).unwrap();
+    if (savedDesign.current === base) {
+      savedDesign.current = saved;
+      setDesign(cloneDesign(saved.design));
+    }
+  }
+
   async function handleSave(silent = false): Promise<boolean> {
     if (!currentDesign || readOnly) return false;
     setSaveError(null);
     setNotice(null);
     try {
-      await saveDesign({
-        year,
-        body: cleanDesignForSave(currentDesign),
-      }).unwrap();
+      await persistDesign(currentDesign);
       setDirty(false);
       if (!silent) {
         setNotice(
-          'Diseño guardado. El ciclo queda en borrador hasta que lo publiques.',
+          data?.cycle.status === 'active'
+            ? 'Diseño guardado en el ciclo activo.'
+            : 'Diseño guardado. El ciclo queda en borrador hasta que lo publiques.',
         );
       }
       return true;
@@ -419,11 +434,9 @@ export function SstDesignPage() {
     setSaveError(null);
     setNotice(null);
     try {
-      await saveDesign({
-        year,
-        body: cleanDesignForSave(currentDesign),
-      }).unwrap();
-      await publishCycle({ year }).unwrap();
+      await persistDesign(currentDesign);
+      const published = await publishCycle({ year }).unwrap();
+      if (savedDesign.current?.year === year) savedDesign.current = published;
       setDirty(false);
       setNotice(
         'Ciclo publicado. El diseño queda activo y ya puedes hacer seguimiento y cerrar el año.',
@@ -498,7 +511,7 @@ export function SstDesignPage() {
   ).length;
 
   return (
-    <div className="eco-page eco-design-page">
+    <div className="eco-page eco-design-page" inert={busy} aria-busy={busy}>
       <header className="panel panel--module eco-hero">
         <div className="eco-hero__copy">
           <span className="module-chip">SST · Diseño del SG-SST</span>
@@ -579,7 +592,9 @@ export function SstDesignPage() {
 
       {readOnly && (
         <Alert tone="info">
-          {cycle.status === 'closed'
+          {cycle.status === 'closing'
+            ? 'Este ciclo está en proceso de cierre y ya no admite cambios.'
+            : cycle.status === 'closed'
             ? 'Este ciclo está cerrado y se conserva como histórico. Para hacer cambios, abre o crea el ciclo del siguiente año.'
             : 'Tienes acceso de solo lectura al diseño. Se requiere el permiso sst.manage para editarlo o publicarlo.'}
         </Alert>

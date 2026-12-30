@@ -5,10 +5,10 @@ import { Alert } from '../../../../components/Alert';
 import {
   useGetSstManagementRecordsQuery,
   useGetSstStandardEvidenceQuery,
-  type SstStandardEvidence,
 } from '../../../api/tenantApi';
 import {
   getAtelEvents,
+  classifyAtelEvidence,
   sumLostDays,
   type AtelEvent,
   type AtelEventType,
@@ -85,42 +85,6 @@ const numberFormatter = new Intl.NumberFormat('es-CO', {
 });
 
 const CURRENT_YEAR = currentYear;
-
-function evidenceType(item: SstStandardEvidence): AtelEventType | null {
-  const text = `${item.title} ${item.notes ?? ''} ${item.file_name ?? ''}`.toLowerCase();
-  if (text.includes('furat')) return 'AT';
-  if (text.includes('furel')) return 'EL';
-  return null;
-}
-
-function evidenceEvent(item: SstStandardEvidence): AtelEvent | null {
-  const type = evidenceType(item);
-  if (!type) return null;
-  const date = item.signed_date ?? item.created_at.slice(0, 10);
-  const year = Number(date.slice(0, 4));
-  if (!Number.isFinite(year)) return null;
-  return {
-    id: `evidence-${item.id}`,
-    title: item.title,
-    date,
-    year,
-    month: date.slice(0, 7),
-    type,
-    worker: item.entity_name ?? 'Trabajador sin asignar',
-    diagnosis: '',
-    severity: '',
-    lostDays: 0,
-    chargedDays: 0,
-    fatal: false,
-    caseStatus: '',
-    closedDate: null,
-    status: 'evidence',
-  };
-}
-
-function eventKey(event: AtelEvent): string {
-  return `${event.date}|${event.type}|${event.worker.trim().toLowerCase()}`;
-}
 
 function monthOf(event: AtelEvent): number {
   return Number(event.date.slice(5, 7));
@@ -376,56 +340,36 @@ export function AtelStatisticsPanel({
   initialYear?: number;
   initialCompareYear?: number | '';
 }) {
-  const { data: recordData, isLoading } = useGetSstManagementRecordsQuery({
+  const { data: recordData, isLoading, isError: recordsError } = useGetSstManagementRecordsQuery({
     record_type: 'atel',
   });
-  const { data: evidenceData } = useGetSstStandardEvidenceQuery({
+  const { data: evidenceData, isError: evidenceError, isLoading: evidenceLoading } = useGetSstStandardEvidenceQuery({
     standard_code: '3.2.1',
   });
 
-  const events = useMemo(() => {
-    const atelRecords = (recordData?.items ?? []).filter(
-      (record) =>
-        record.standard_codes.includes('3.2.1') ||
-        record.standard_codes.includes('3.2.2'),
-    );
-    const investigations = getAtelEvents(atelRecords);
-    const investigationIds = new Set(investigations.map((event) => event.id));
-    const seen = new Set(investigations.map(eventKey));
-    const seenSources = new Set<string>();
-    const evidenceEvents: AtelEvent[] = [];
-    for (const item of evidenceData?.items ?? []) {
-      const event = evidenceEvent(item);
-      if (!event) continue;
-      const sourceId = item.source_id?.trim();
-      if (sourceId) {
-        if (investigationIds.has(sourceId) || seenSources.has(sourceId)) {
-          continue;
-        }
-        seenSources.add(sourceId);
-      }
-      const key = eventKey(event);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      evidenceEvents.push(event);
-    }
-    return [...investigations, ...evidenceEvents].sort((a, b) =>
-      a.date.localeCompare(b.date),
-    );
-  }, [evidenceData?.items, recordData?.items]);
+  // Usar exactamente los mismos registros e identificadores que los indicadores.
+  const events = useMemo(
+    () => getAtelEvents(recordData?.items ?? []),
+    [recordData?.items],
+  );
+  const supports = useMemo(
+    () => classifyAtelEvidence(events, evidenceData?.items ?? []),
+    [events, evidenceData?.items],
+  );
 
   const years = useMemo(
     () =>
       [
         ...new Set([
           ...events.map((event) => event.year),
+          ...supports.map((support) => support.year),
           ...(initialYear != null ? [initialYear] : []),
           ...(typeof initialCompareYear === 'number'
             ? [initialCompareYear]
             : []),
         ]),
       ].sort((a, b) => b - a),
-    [events, initialCompareYear, initialYear],
+    [events, supports, initialCompareYear, initialYear],
   );
   const [selectedYear, setSelectedYear] = useState(
     initialYear ?? CURRENT_YEAR,
@@ -552,19 +496,13 @@ export function AtelStatisticsPanel({
       el,
       incidents,
       lostDays: sumLostDays(selectedEvents),
-      investigations: selectedEvents.filter(
-        (event) => !event.id.startsWith('evidence-'),
-      ).length,
-      evidences: (evidenceData?.items ?? []).filter((item) => {
-        if (!evidenceType(item)) return false;
-        const date = item.signed_date ?? item.created_at.slice(0, 10);
-        return (
-          Number(date.slice(0, 4)) === activeYear &&
-          selectedMonths.includes(Number(date.slice(5, 7)))
-        );
-      }).length,
+      investigations: selectedEvents.length,
+      evidences: supports.filter((support) =>
+        support.year === activeYear && selectedMonths.includes(support.month),
+      ),
     };
-  }, [activeYear, evidenceData?.items, selectedEvents, selectedMonths]);
+  }, [activeYear, supports, selectedEvents, selectedMonths]);
+  const pendingEvidence = totals.evidences.filter((item) => !item.linked).length;
 
   const chartSeries: ChartSeries[] = [
     { key: 'selected', label: String(activeYear), color: '#2563eb' },
@@ -613,7 +551,10 @@ export function AtelStatisticsPanel({
     return true;
   });
 
-  if (isLoading && events.length === 0) {
+  if (recordsError) {
+    return <Alert tone="error">No se pudieron consultar los eventos AT/EL. Vuelve a intentar.</Alert>;
+  }
+  if ((isLoading || evidenceLoading) && events.length === 0) {
     return (
       <section className="atel-statistics">
         <div className="atel-filters-heading">
@@ -642,12 +583,15 @@ export function AtelStatisticsPanel({
           </div>
         </div>
         <Alert tone="info">
-          Aún no hay eventos AT/EL para analizar. Crea una investigación o
-          carga un soporte FURAT/FUREL desde{' '}
-          <Link to="/app/sst/mejora?type=atel&standard=3.2.1&new=1">
+          {evidenceError
+            ? 'No se pudieron consultar los soportes.'
+            : supports.length > 0
+              ? `Hay ${supports.length} soporte(s) pendientes de vincular. No se han contabilizado como eventos.`
+              : 'Aún no hay eventos AT/EL para analizar.'}{' '}
+          Registra el caso en{' '}
+          <Link to={`/app/sst/mejora?type=atel&standard=3.2.1&new=1&year=${activeYear}`}>
             Planes y mejora
-          </Link>
-          . Los eventos aparecerán automáticamente en este tablero.
+          </Link>.
         </Alert>
       </section>
     );
@@ -659,7 +603,7 @@ export function AtelStatisticsPanel({
         <div>
           <h3>Análisis estadístico de AT/EL</h3>
           <p className="table-secondary">
-            Toma los eventos registrados en 3.2.1 y los soportes FURAT/FUREL.
+            Cuenta los casos registrados. Los soportes FURAT y FUREL se muestran por separado.
             Selecciona el año, los meses, el periodo y la comparación entre
             años. Los gráficos y la tabla se recalculan automáticamente.
           </p>
@@ -788,10 +732,19 @@ export function AtelStatisticsPanel({
         </article>
         <article>
           <span className="stat-label">Soportes FURAT/FUREL</span>
-          <strong>{totals.evidences}</strong>
+          <strong>{evidenceError || evidenceLoading ? '—' : totals.evidences.length}</strong>
         </article>
       </div>
 
+      {evidenceError ? (
+        <Alert tone="warning">No se pudieron consultar los soportes. Los totales corresponden a los casos registrados.</Alert>
+      ) : pendingEvidence > 0 && (
+        <Alert tone="warning">
+          {pendingEvidence} soporte(s) sin un caso coincidente en el periodo. Revisa la vinculación en{' '}
+          <Link to={`/app/sst/eventos?year=${activeYear}`}>Eventos AT/EL</Link>.
+          No se suman como casos adicionales.
+        </Alert>
+      )}
       {selectedMonths.length === 0 ? (
         <Alert tone="warning">
           Selecciona al menos un mes para calcular la estadística.

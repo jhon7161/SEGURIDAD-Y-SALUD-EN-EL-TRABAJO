@@ -132,3 +132,73 @@ test('al cambiar de trabajador se restablece el formulario y se puede reintentar
   await expect(page).toHaveURL(/egreso=two/);
   await expect(quantity).toHaveValue('');
 });
+
+test('una respuesta sin trabajador permite reintentar sin cerrar el panel', async ({page, baseURL}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  let retry = false;
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== baseURL) return route.abort();
+    if (!url.pathname.startsWith('/api/')) return route.continue();
+    if (url.pathname.endsWith('/returns/context/demo')) {
+      const json = retry ? {
+        worker: { id:'demo', employee_name:'Trabajador Demo', employment_status:'active' },
+        outstanding:[], returns:[],
+      } : {};
+      retry = true;
+      return route.fulfill({json});
+    }
+    return route.fulfill({json:{items:[], unread_count:0, alerts:{stock:[],inspections:[]}}});
+  });
+  await page.goto('/sst-check/');
+  await page.evaluate(() => {
+    history.pushState({}, '', '/app/sst/operacion/epp?tab=returns&egreso=demo&year=2026');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await page.getByRole('button',{name:'Reintentar',exact:true}).click();
+  await expect(page.getByText('Trabajador Demo').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('el presupuesto y las entregas conservan la vigencia de la URL al navegar', async ({page, baseURL}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== baseURL) return route.abort();
+    if (!url.pathname.startsWith('/api/')) return route.continue();
+    if (url.pathname.endsWith('/epp/overview')) {
+      const year = Number(url.searchParams.get('year')) || 2027;
+      return route.fulfill({json:{
+        year,cycle_closed:year===2026,alerts:{stock:[],inspections:[]},
+        purchases:year===2026 ? [{
+          id:'demo',request_number:'COMPRA-1',status:'en_bodega',total:50,created_at:'2026-05-02',items:[],
+        }] : [],
+      }});
+    }
+    return route.fulfill({json:{items:[],unread_count:0,total:0}});
+  });
+  await page.goto('/sst-check/');
+  await page.evaluate(() => {
+    history.pushState({}, '', '/app/sst/operacion/epp?tab=purchases');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  const year = page.getByLabel('Vigencia del presupuesto EPP');
+  const edit = page.getByRole('button',{name:'Definir presupuesto'});
+  await expect(page).toHaveURL(/year=2027/);
+  await expect(edit).toBeVisible();
+  await year.selectOption('2026');
+  await expect(page).toHaveURL(/year=2026/);
+  await expect(page.getByText('Recepciones por conciliar')).toBeVisible();
+  await expect(edit).toHaveCount(0);
+  await page.goBack();
+  await expect(year).toHaveValue('2027');
+  await expect(edit).toBeVisible();
+  await page.getByRole('button',{name:'Entregas', exact:true}).click();
+  await page.getByLabel('Año de entregas').selectOption('2026');
+  await page.getByRole('button',{name:'Limpiar filtros'}).click();
+  await expect(page).toHaveURL(/year=2026/);
+  await expect(page.getByLabel('Año de entregas')).toHaveValue('2026');
+  expect(errors).toEqual([]);
+});

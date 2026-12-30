@@ -336,6 +336,7 @@ export interface SstEcosystemSectorPackage {
 }
 
 export interface SstEcosystemOverview {
+  designRevision?: string;
   year: number;
   cycle: SstEcosystemCycleSummary;
   profile: {
@@ -354,6 +355,8 @@ export interface SstEcosystemOverview {
   nextSteps: SstEcosystemNextStep[];
   availableYears: number[];
   closureInfo: {
+    missingStandards?: boolean;
+    missingActions?: boolean;
     canClose: boolean;
     alreadyClosed: boolean;
     closedAt: string | null;
@@ -645,6 +648,9 @@ export interface SstEcosystemStandardDetail {
 }
 
 export interface SstEcosystemDesignInput {
+  expected_revision?: string;
+  plan_changes?: { order: string[]; rows: SstEcosystemPlanItem[] };
+  training_changes?: { order: string[]; rows: SstEcosystemTrainingItem[] };
   context?: Partial<SstEcosystemDesign['context']>;
   direction?: Partial<SstEcosystemDesign['direction']>;
   plan?: SstEcosystemPlanItem[];

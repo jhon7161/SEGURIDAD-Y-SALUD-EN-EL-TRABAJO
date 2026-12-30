@@ -112,6 +112,7 @@ interface EvidenceRow {
 }
 
 interface HistoryRow {
+  record_id: string;
   id: string;
   status: string;
   summary: string | null;
@@ -206,6 +207,7 @@ async function loadRecord(
   client: PoolClient,
   tenantId: string,
   code: string,
+  cutoff: string | null = null,
 ): Promise<RecordRow | null> {
   const result = await client.query<RecordRow>(
     `SELECT id, status, payload, summary, responsible_user_id,
@@ -213,8 +215,9 @@ async function loadRecord(
             manual_override, override_status, override_reason,
             override_by, override_at::text, created_at::text, updated_at::text
        FROM sst.standard_records
-      WHERE tenant_id = $1 AND standard_code = $2 AND deleted_at IS NULL`,
-    [tenantId, code],
+      WHERE tenant_id = $1 AND standard_code = $2 AND deleted_at IS NULL
+        AND ($3::timestamptz IS NULL OR updated_at <= $3)`,
+    [tenantId, code, cutoff],
   );
   return result.rows[0] ?? null;
 }
@@ -244,6 +247,8 @@ async function loadEvidence(
   client: PoolClient,
   tenantId: string,
   code: string,
+  year: number,
+  cutoff: string | null,
 ): Promise<EvidenceRow[]> {
   const result = await client.query<EvidenceRow>(
     `SELECT id, title, entity_name, file_path, file_name,
@@ -252,14 +257,18 @@ async function loadEvidence(
             source_id, notes, created_at::text,
             CASE
               WHEN expires_at IS NULL THEN 'valid'
-              WHEN expires_at < CURRENT_DATE THEN 'expired'
-              WHEN expires_at <= CURRENT_DATE + 30 THEN 'expiring'
+              WHEN expires_at < reference_day THEN 'expired'
+              WHEN expires_at <= reference_day + 30 THEN 'expiring'
               ELSE 'valid'
             END AS validity
        FROM sst.standard_evidence
+      CROSS JOIN (SELECT (coalesce($3::timestamptz, now()) AT TIME ZONE 'America/Bogota')::date AS reference_day) AS dates
       WHERE tenant_id = $1 AND standard_code = $2 AND deleted_at IS NULL
+        AND ($3::timestamptz IS NULL OR
+             (created_at <= $3 AND updated_at <= $3 AND
+              coalesce(year, extract(year FROM coalesce(signed_date, (created_at AT TIME ZONE 'America/Bogota')::date))::int) = $4))
       ORDER BY created_at DESC`,
-    [tenantId, code],
+    [tenantId, code, cutoff, year],
   );
   return result.rows;
 }
@@ -268,9 +277,10 @@ async function loadHistory(
   client: PoolClient,
   tenantId: string,
   code: string,
+  cutoff: string | null,
 ): Promise<HistoryRow[]> {
   const result = await client.query<HistoryRow>(
-    `SELECT h.id, h.status, h.summary, h.payload, h.changed_by,
+    `SELECT h.id, h.record_id, h.status, h.summary, h.payload, h.changed_by,
             (
               SELECT COALESCE(m.full_name, m.email)
                 FROM core.memberships m
@@ -283,9 +293,10 @@ async function loadHistory(
             h.created_at::text
        FROM sst.standard_record_history h
       WHERE h.tenant_id = $1 AND h.standard_code = $2
-      ORDER BY h.created_at DESC
+        AND ($3::timestamptz IS NULL OR h.created_at <= $3)
+      ORDER BY h.created_at DESC, h.id DESC
       LIMIT 20`,
-    [tenantId, code],
+    [tenantId, code, cutoff],
   );
   return result.rows;
 }
@@ -355,16 +366,35 @@ async function buildWorkspace(
 ) {
   const cycleLocked = await isCycleLocked(client, actor.tenantId, year);
   const standard = await loadStandard(client, code);
-  const record = await loadRecord(client, actor.tenantId, code);
+  // La ficha base puede cambiar en otra vigencia. Solo usar datos anteriores al cierre.
+  const cutoff = cycleLocked
+    ? (await client.query<{ cutoff: string }>(
+        `SELECT CASE WHEN status='closing' THEN transaction_timestamp()::text
+                     ELSE closed_at::text END AS cutoff
+           FROM sst.cycles WHERE tenant_id=$1 AND year=$2`,
+        [actor.tenantId, year],
+      )).rows[0]?.cutoff ?? "-infinity"
+    : null;
+  const base = await loadRecord(client, actor.tenantId, code, cutoff);
   const item = await loadAssessmentItem(client, actor.tenantId, year, code);
-  const evidence = await loadEvidence(client, actor.tenantId, code);
-  const history = await loadHistory(client, actor.tenantId, code);
+  const evidence = await loadEvidence(client, actor.tenantId, code, year, cutoff);
+  const history = await loadHistory(client, actor.tenantId, code, cutoff);
+  const version = cycleLocked && !base ? history[0] : undefined;
+  // El historial anterior no guarda responsables ni ajustes manuales estructurados.
+  const record: RecordRow | null = version ? {
+    id: version.record_id, status: version.status, payload: version.payload,
+    summary: version.summary, created_at: version.created_at, updated_at: version.created_at,
+    responsible_user_id: null, responsible_employee_id: null, due_date: null,
+    completed_at: null, manual_override: false, override_status: null,
+    override_reason: null, override_by: null, override_at: null,
+  } : base;
   const audits = await loadStandardAudits(client, actor.tenantId, code, year);
-  const autoMap = await loadAutoEvidence(client, actor.tenantId, year);
-  const auto = standard.auto_rule ? autoMap.get(standard.auto_rule) : undefined;
+  const auto = !cycleLocked && standard.auto_rule
+    ? (await loadAutoEvidence(client, actor.tenantId, year)).get(standard.auto_rule)
+    : undefined;
   const resourcePayload = resourceBudgetPayload(record?.payload ?? {}, year);
   const resourceBudget =
-    code === "1.1.3"
+    !cycleLocked && code === "1.1.3"
       ? resourceBudgetView(
           resourcePayload,
           await loadResourceBudgetSources(client, actor.tenantId, year),
@@ -384,8 +414,9 @@ async function buildWorkspace(
     resourceBudget?.mode === "simple"
       ? resourceBudget.approved_total > 0
       : Boolean(resourceBudget?.approval_current);
-  const status =
-    code === "1.1.3" && !record?.manual_override
+  const status = cycleLocked
+    ? item?.status ?? effectiveStatus(record, undefined)
+    : code === "1.1.3" && !record?.manual_override
       ? resourceApproved
         ? "compliant"
         : record
@@ -400,7 +431,7 @@ async function buildWorkspace(
     ? highRiskPayload.workers
     : [];
   const highRiskWorkers =
-    code === "1.1.5" &&
+    !cycleLocked && code === "1.1.5" &&
     highRiskPayload?.workers_initialized !== true &&
     payloadWorkers.length === 0
       ? await loadHighRiskWorkers(client, actor.tenantId)
@@ -457,6 +488,8 @@ async function buildWorkspace(
     high_risk_workers: highRiskWorkers,
     effective_status: status,
     cycle_closed: cycleLocked,
+    historical_source: !cycleLocked ? null : version ? "history" : base ? "record" : "unavailable",
+    historical_cutoff: cutoff === "-infinity" ? null : cutoff,
     assessment_finalized: item?.assessment_status === "finalized",
     can_edit:
       item?.assessment_status !== "finalized" && !cycleLocked,

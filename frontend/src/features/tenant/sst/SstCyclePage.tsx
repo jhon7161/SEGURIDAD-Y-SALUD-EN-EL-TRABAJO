@@ -388,7 +388,7 @@ export function SstCyclePage() {
 
       <PhaseBars summary={summary} />
 
-      <section
+      {phases.length > 0 && <section
         className="form-section eco-section"
         aria-labelledby="eco-phases-title"
       >
@@ -454,7 +454,7 @@ export function SstCyclePage() {
             })
           }
         </RecordViews>
-      </section>
+      </section>}
 
       <div className="eco-two-col">
         <section
@@ -555,7 +555,20 @@ export function SstCyclePage() {
             mapa de estándares.
           </p>
         )}
-        <AttentionTable items={data.attention.slice(0, 12)} />
+        {closureInfo.missingStandards ? (
+          <>
+            <p>El cierre no conserva el desglose por estándar. Estas son las brechas archivadas que se pueden consultar.</p>
+            <ul>
+              {closureInfo.gaps.map(gap => (
+                <li key={gap.code}>
+                  <Link to={`/app/sst?seccion=estandares&estandar=${gap.code}&year=${year}`}>
+                    {gap.code} · {gap.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : <AttentionTable items={data.attention.slice(0, 12)} />}
       </section>
 
       <section

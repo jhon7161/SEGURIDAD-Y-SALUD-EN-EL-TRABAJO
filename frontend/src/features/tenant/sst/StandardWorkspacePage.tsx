@@ -30,6 +30,7 @@ import {
 import { getStandardComponent } from './standardComponents.generated';
 import { StandardGuidancePanel } from './StandardGuidancePanel';
 import { StandardHistoryPanel } from './StandardHistoryPanel';
+import { StandardPayloadView } from './StandardPayloadView';
 import { StandardMinistryPackage } from './StandardMinistryPackage';
 import { StandardOverridePanel } from './StandardOverridePanel';
 import { SstPinButton } from './SstPinnedStandards';
@@ -397,16 +398,16 @@ export function StandardWorkspace({
     () => new URLSearchParams({ year: String(year) }).toString(),
     [year],
   );
-  const { data, isLoading, isError, error, refetch } =
+  const { currentData: data, isLoading, isFetching, isError, error, refetch } =
     useGetSstStandardWorkspaceQuery(
       { code, year },
       { skip: !code || !/^\d+\.\d+\.\d+$/.test(code) },
     );
   const canManage =
-    (context?.permissions.includes('sst.manage') ?? false) &&
+    !data?.cycle_closed && (context?.permissions.includes('sst.manage') ?? false) &&
     !context?.read_only;
   const canAudit =
-    (context?.permissions.includes('sst.audit') ?? false) &&
+    !data?.cycle_closed && (context?.permissions.includes('sst.audit') ?? false) &&
     !context?.read_only;
   const canViewOverride = Boolean(
     canManage ||
@@ -504,7 +505,7 @@ export function StandardWorkspace({
     );
   }
 
-  if (isLoading) {
+  if (isLoading || (isFetching && !data)) {
     return (
       <section className="panel panel--module">
         <div className="panel-header">
@@ -597,6 +598,21 @@ export function StandardWorkspace({
         standardQuery={standardQuery}
       />
 
+      {!data.cycle_closed && data.record?.responsible_employee_id && !data.record.responsible_user_id && (
+        <Alert tone="warning" title="Responsable sin usuario asignado en la ficha">
+          La ficha identifica al colaborador, pero no tiene una cuenta para notificarle la tarea.
+          Confirma la entrega por otro canal o vincula su usuario y actualiza la asignación.
+        </Alert>
+      )}
+      {data.cycle_closed && (
+        <Alert tone="info" title={`Vigencia ${year} · Solo lectura`}>
+          {data.historical_source === 'unavailable'
+            ? 'No se conservó una versión verificable de la ficha anterior al cierre.'
+            : data.historical_source === 'history'
+              ? 'Se muestra la última versión del historial anterior al cierre. Puede faltar información del responsable o de los ajustes manuales.'
+              : 'Se muestra la ficha disponible al cierre. Los datos operativos actuales no se recalculan.'}
+        </Alert>
+      )}
       <div className="standard-workspace-layout standard-workspace-layout--full">
         <div className="standard-workspace-main">
           <div className="standard-tabbar" role="tablist" aria-label="Secciones del estándar">
@@ -644,8 +660,19 @@ export function StandardWorkspace({
                   : 'Ver evidencias del estándar'
               }
             />
-            <StandardRecordStatus workspace={data} />
-            {Component ? (
+            {!data.cycle_closed && <StandardRecordStatus workspace={data} />}
+            {data.cycle_closed ? (
+              data.record && (
+                <section className="form-section standard-panel">
+                  <h3>Ficha al cierre · {formatDateTime(data.record.updated_at)}</h3>
+                  {data.record.summary && <p>{data.record.summary}</p>}
+                  <StandardPayloadView
+                    payload={data.record.payload}
+                    fieldSchema={data.standard.field_schema}
+                  />
+                </section>
+              )
+            ) : Component ? (
               <Suspense fallback={<WorkspaceLoading />}>
                 {createElement(Component, {
                   workspace: data,

@@ -17,13 +17,16 @@ export const currentMonth = Number(MONTH_FORMATTER.format(new Date()));
  * Vigencia sugerida por defecto: en noviembre y diciembre se prepara el año
  * siguiente; el resto del año se trabaja la vigencia en curso.
  */
-export const defaultCycleYear =
-  currentMonth >= 11 ? currentYear + 1 : currentYear;
+export function suggestedCycleYear(year: number, month: number): number {
+  return month >= 11 ? year + 1 : year;
+}
+
+export const defaultCycleYear = suggestedCycleYear(currentYear, currentMonth);
 
 /** Años disponibles en los selectores, incluyendo la vigencia siguiente. */
 export const availableYears = Array.from(
-  { length: Math.max(1, defaultCycleYear - 2018) },
-  (_, index) => defaultCycleYear - index,
+  { length: currentYear + 1 - 2020 + 1 },
+  (_, index) => currentYear + 1 - index,
 );
 
 /** Lee la vigencia de la URL o usa la vigencia sugerida. */

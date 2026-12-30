@@ -133,6 +133,7 @@ export interface EppChecklistTemplateItem {
 }
 
 export interface EppOverview {
+  cycle_closed?: boolean;
   year?: number;
   catalog: EppCatalogItem[];
   matrix: EppMatrixItem[];

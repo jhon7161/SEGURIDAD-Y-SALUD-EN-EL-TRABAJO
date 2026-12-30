@@ -1,4 +1,4 @@
-import type { SstManagementRecord } from '../../api/tenantApi';
+import type { SstManagementRecord, SstStandardEvidence } from '../../api/tenantApi';
 
 export type AtelEventType = 'AT' | 'EL' | 'Incidente';
 
@@ -247,4 +247,26 @@ export function absenceDays(row: {
     overlap: row.classified_days == null ? null : sum - counted,
     unknown: row.incapacity_days == null ? null : row.incapacity_days - counted,
   };
+}
+
+
+// La fecha de firma o carga describe el soporte. Solo el registro de gestión
+// permite contabilizar un evento y determinar su fecha de ocurrencia.
+export function classifyAtelEvidence(
+  events: AtelEvent[],
+  evidence: SstStandardEvidence[],
+) {
+  const types = new Map(events.map(({ id, type }) => [id, type]));
+  return Array.from(new Map(evidence.map((item) => [item.id, item])).values())
+    .flatMap((item) => {
+      const label = [item.title, item.notes, item.file_name].join(' ').toLowerCase();
+      const type = label.includes('furat') ? 'AT' : label.includes('furel') ? 'EL' : null;
+      if (!type) return [];
+      const date = item.signed_date || item.created_at;
+      return [{
+        year: Number(date.slice(0, 4)),
+        month: Number(date.slice(5, 7)),
+        linked: types.get(item.source_id?.trim() ?? '') === type,
+      }];
+    });
 }

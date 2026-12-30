@@ -12,7 +12,7 @@ CREATE TABLE sst.occupational_exams (
 );
 INSERT INTO hr.employees VALUES (1,1,'2026-01-01'),(1,2,'2026-01-01');
 INSERT INTO sst.occupational_exams(id,tenant_id,employee_id) VALUES(1,1,1);
-\ir ../../supabase/migrations/20261229000100_sst_unique_exit_exam_per_hire.sql
+\ir ../../supabase/migrations/20261229172143_sst_unique_exit_exam_per_hire.sql
 DO $$
 BEGIN
   BEGIN
