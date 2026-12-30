@@ -102,7 +102,8 @@ test('una investigación abre una acción y exige confirmar la revisión residua
   ]);
   expect(requests).toEqual([]);
   await follow.press('Enter');
-  await dialog.getByLabel('Estado', { exact: true }).selectOption('verified');
+  await expect(dialog.getByRole('heading', { name: 'Actualizar acción de mejora' })).toBeVisible();
+  await dialog.getByRole('combobox', { name: /^Estado/ }).selectOption('verified');
   await expect(dialog.getByText('Barrera fija')).toBeVisible();
   expect(requests).toEqual([risk]);
   const update = dialog.getByRole('button', { name: 'Actualizar acción', exact: true });
@@ -110,7 +111,7 @@ test('una investigación abre una acción y exige confirmar la revisión residua
   await expect(dialog.getByText(/Confirma la revisión residual/)).toBeVisible();
   expect(changes).toHaveLength(1);
   await dialog.getByLabel(/Confirmo que esta reevaluación/).check();
-  await dialog.getByLabel('Eficacia', { exact: true }).selectOption('Eficaz');
+  await dialog.getByRole('combobox', { name: /^Eficacia/ }).selectOption('Eficaz');
   await dialog.getByLabel('Seguimiento y verificación de eficacia').fill('Se verificó la barrera.');
   await dialog.locator('input[type=file]').setInputFiles({
     name: 'soporte.pdf',
