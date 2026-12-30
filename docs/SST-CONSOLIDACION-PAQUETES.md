@@ -298,3 +298,10 @@ La programación para hoy requiere una fecha alcanzada y ausencia de examen peri
 - Los eventos con incapacidad generada por SST conservan el flujo de reversión al cancelar. El formulario y el servidor rechazan incidentes con días de incapacidad o días cargados.
 - En los indicadores de turnos se atribuye origen EPS o ARL solo si la solicitud aprobada corresponde al trabajador, empresa, tipo y fecha. Las ausencias sin coincidencia permanecen en el total sin clasificar. Los agregados de solicitudes de rendición de cuentas tienen una fuente distinta.
 - Los indicadores y la rendición reconocen etiquetas explícitas de mortalidad y usan la fecha de cierre de EL para reconstruir los años anteriores. Las descripciones libres de gravedad fuera del catálogo requieren revisión. No se modifican eventos históricos ni se deducen vínculos causales a partir de los turnos.
+
+### Investigación AT/EL y acción correctiva
+
+- Desde Eventos, en Prevención, el enlace «Acciones correctivas · 7.1.3» abre el plan de mejoramiento filtrado por investigación. Se conservan los accesos al plan anual y a capacitación.
+- Las propuestas se muestran por separado de los indicadores del plan. Para convertir una propuesta en acción vinculada se requiere causa, valoración GTC 45 confirmada en el evento, responsable y fechas. Cada par de investigación y valoración admite una acción sin cancelar.
+- Al abrir la acción se toma como referencia la última revisión de la vigencia. Para cerrarla o verificarla se exige una revisión residual posterior con controles, confirmación explícita de la revisión, seguimiento, evidencia y eficacia. Si falta la valoración inicial, primero debe registrarse en GTC 45.
+- El servidor valida el origen en la transacción de guardado. El plan conserva la revisión y el nivel de riesgo al cierre. Las propuestas históricas no se convierten automáticamente en acciones y el trabajador afectado no se asigna por defecto como responsable.

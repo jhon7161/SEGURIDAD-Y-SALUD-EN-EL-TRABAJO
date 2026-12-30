@@ -155,6 +155,7 @@ const riskRoutes: FastifyPluginAsync = async (app) => {
           requestId: ctx.requestId,
         },
         {
+          assessmentId: query.assessment_id,
           areaId: query.area_id,
           positionId: query.position_id,
           level: query.level,

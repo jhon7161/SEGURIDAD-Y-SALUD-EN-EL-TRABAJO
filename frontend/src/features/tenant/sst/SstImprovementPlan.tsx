@@ -1,3 +1,5 @@
+import { timeline } from './GtcEvaluation';
+import { AtelCorrections, type CorrectionOrigin } from './AtelCorrections';
 import { useAppSelector } from '../../../app/hooks';
 import { inspectionPlanUrl } from './InspectionPlan';
 import { confirmAction } from '../../../lib/confirm';
@@ -12,6 +14,7 @@ import {
   useCreateSstManagementRecordMutation,
   useDeleteSstManagementRecordMutation,
   useGetTenantUsersQuery,
+  useGetRiskMatrixQuery,
   useGetSstAuditsQuery,
   useGetSstManagementRecordsQuery,
   useGetSstSelfAssessmentQuery,
@@ -71,6 +74,7 @@ interface PlanAction {
   evidenceName: string | null;
   readOnly: boolean;
   originLink: string | null;
+  eventId?: string;
   riskLink?: string;
   riskLabel?: string;
 }
@@ -139,6 +143,7 @@ function progressFromStatus(
 }
 
 function sourceLabel(source: string): string {
+  if (source === 'atel_follow_up') return 'Investigación AT/EL';
   if (source === 'execution_review') return 'Reevaluación de eficacia';
   if (source === 'job_relocation') return 'Reubicación laboral';
   if (source === 'environmental_measurement') return 'Medición ambiental';
@@ -163,17 +168,22 @@ function recordToAction(record: SstManagementRecord): PlanAction {
   const assessment = metaText(record.metadata, 'risk_assessment_id');
   const control = metaText(record.metadata, 'risk_control_id');
   const year = String(record.metadata?.risk_year ?? record.start_date?.slice(0, 4) ?? '');
-  const riskLink = assessment && control && /^20[0-9]{2}$/.test(year)
+  const eventId = record.metadata?.source === 'atel_follow_up' ? metaText(record.metadata,'atel_event_id') : '';
+  const riskLink = assessment && (control || eventId) && /^20[0-9]{2}$/.test(year)
     ? '/app/sst/riesgos?' + new URLSearchParams({
         seccion: 'gtc45', year, anteriores: '1', revisionRiesgo: assessment,
-        controlMejora: control,
+        ...(eventId ? {investigacionAtel:eventId} : {controlMejora:control}),
       })
     : undefined;
   const status = STATUS_LABELS[record.status] ?? 'Abierta';
   return {
     id: `record-${record.id}`,
-    riskLink,
-    riskLabel: [metaText(record.metadata, 'hazard_name'), metaText(record.metadata, 'control_description')].filter(Boolean).join(' · '),
+    riskLink, eventId,
+    riskLabel: [metaText(record.metadata, 'hazard_name'), metaText(record.metadata, 'control_description'),
+      eventId && metaText(record.metadata,'risk_task'),
+      eventId && (record.metadata.baseline_revision ? 'NR al abrir ' + String(record.metadata.baseline_nr ?? '—') : 'Sin valoración inicial al abrir'),
+      eventId && (record.metadata.residual_revision ? 'Residual al cierre · rev. ' + String(record.metadata.residual_revision) + ' · NR ' + String(record.metadata.residual_nr ?? '—') + ' · ' + String(record.metadata.residual_level ?? '') : 'Reevaluación pendiente de verificar'),
+    ].filter(Boolean).join(' · '),
     recordId: record.id,
     title: record.title,
     description: record.description ?? '',
@@ -195,38 +205,12 @@ function recordToAction(record: SstManagementRecord): PlanAction {
     evidencePath: record.evidence_path,
     evidenceName: record.evidence_name,
     readOnly: false,
-    originLink:
+    originLink: eventId ? '/app/sst/eventos?eventoAtel=' + encodeURIComponent(eventId) :
       metaText(record.metadata, 'source') === 'equipment_inspection'
         ? '/app/sst?seccion=estandares&estandar=4.2.4&tab=registro'
         : metaText(record.metadata, 'source') === 'equipment_maintenance'
           ? '/app/sst?seccion=estandares&estandar=4.2.5&tab=registro'
           : null,
-  };
-}
-
-function atelToAction(record: SstManagementRecord): PlanAction {
-  const status = STATUS_LABELS[record.status] ?? 'Abierta';
-  return {
-    id: `atel-${record.id}`,
-    recordId: null,
-    title: record.title,
-    description: metaText(record.metadata, 'actions'),
-    standards: ['7.1.3', '7.1.4'],
-    source: 'Investigación AT/EL',
-    responsible:
-      record.employee_name ?? record.user_name ?? 'Responsable SST',
-    startDate: record.start_date,
-    dueDate: record.due_date,
-    status,
-    statusKey: managementStatusKey(record.status),
-    progress: record.progress,
-    effectiveness: metaText(record.metadata, 'effectiveness') || 'Pendiente',
-    followUp: metaText(record.metadata, 'follow_up'),
-    resources: '',
-    evidencePath: record.evidence_path,
-    evidenceName: record.evidence_name,
-    readOnly: true,
-    originLink: null,
   };
 }
 
@@ -332,9 +316,9 @@ export function SstImprovementPlan({
   onChanged,
   standardCode,
 }: StandardComponentProps & { standardCode: ImprovementStandard }) {
-  const { data: improvementsData, isLoading: loadingImprovements } =
+  const { data: improvementsData, isLoading: loadingImprovements, isError: improvementsError } =
     useGetSstManagementRecordsQuery({ record_type: 'mejora' });
-  const { data: atelData, isLoading: loadingAtel } =
+  const { data: atelData, isLoading: loadingAtel, isError: atelError } =
     useGetSstManagementRecordsQuery({ record_type: 'atel' });
   const { data: assessmentData } = useGetSstSelfAssessmentQuery({
     year: workspace.year,
@@ -368,16 +352,13 @@ export function SstImprovementPlan({
   const [legacyImported, setLegacyImported] = useState(false);
   const canEdit = canManage && workspace.can_edit;
 
+  const [approvedRevision, setApprovedRevision] = useState<number | null>(null);
+  const [origin, setOrigin] = useState<CorrectionOrigin | null>(null);
   const improvementActions = useMemo(
-    () => (improvementsData?.items ?? []).map(recordToAction),
-    [improvementsData?.items],
-  );
-  const atelActions = useMemo(
-    () =>
-      (atelData?.items ?? [])
-        .filter((record) => Boolean(metaText(record.metadata, 'actions')))
-        .map(atelToAction),
-    [atelData?.items],
+    () => (improvementsData?.items ?? [])
+      .filter(item => item.metadata?.source !== 'atel_follow_up' || Number(item.metadata.year) === workspace.year)
+      .map(recordToAction),
+    [improvementsData?.items, workspace.year],
   );
   const legacyRows = useMemo(() => {
     const stored = workspace.record?.payload?.matrix_rows;
@@ -392,12 +373,12 @@ export function SstImprovementPlan({
   );
   const actions = useMemo(
     () =>
-      [...improvementActions, ...atelActions, ...legacyActions].sort((a, b) =>
+      [...improvementActions, ...legacyActions].sort((a, b) =>
         (b.dueDate ?? b.startDate ?? '').localeCompare(
           a.dueDate ?? a.startDate ?? '',
         ),
       ),
-    [atelActions, improvementActions, legacyActions],
+    [improvementActions, legacyActions],
   );
 
   const gapCandidates = useMemo(() => {
@@ -425,9 +406,11 @@ export function SstImprovementPlan({
   }, [auditsData?.items, improvementsData?.items]);
 
   const [params, setParams] = useSearchParams();
+  const investigation = params.get('investigacionAtel');
   const focused = params.get('accionTablero') || params.get('accionEficacia') || params.get('accionReubicacion') || params.get('accionMedicion') || params.get('accionInspeccion') || params.get('accionComite') || params.get('accionSimulacro') || params.get('accionEquipo');
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
+    if (investigation) return actions.filter(action => action.eventId === investigation);
     if (focused) return actions.filter(action => action.recordId === focused);
     return actions.filter((action) => {
       if (
@@ -456,7 +439,7 @@ export function SstImprovementPlan({
         .toLowerCase()
         .includes(term);
     });
-  }, [actions, search, standardFilter, statusFilter, focused]);
+  }, [actions, search, standardFilter, statusFilter, focused, investigation]);
 
   const summary = useMemo(() => {
     const open = filtered.filter((action) => action.statusKey === 'open').length;
@@ -479,7 +462,20 @@ export function SstImprovementPlan({
     return { total: filtered.length, open, inProgress, closed, overdue, effective };
   }, [filtered]);
 
+  function startCorrection(link: CorrectionOrigin) {
+    openCreate();
+    setOrigin(link);
+    setDraft({
+      ...emptyDraft('7.1.3'),
+      title: link.proposal.slice(0,240),
+      description: link.proposal.length > 240 ? link.proposal.slice(0,5000) : '',
+      startDate: todayLocal().startsWith(link.year + '-') && todayLocal() >= link.date ? todayLocal() : '',
+    });
+  }
+
   function openCreate() {
+    setOrigin(null);
+    setApprovedRevision(null);
     setAssignment(undefined);
     setEditingId(null);
     setDraft(emptyDraft(standardCode));
@@ -489,6 +485,8 @@ export function SstImprovementPlan({
   }
 
   function openEdit(action: PlanAction) {
+    setOrigin(null);
+    setApprovedRevision(null);
     if (action.readOnly || !action.recordId) return;
     setAssignment(undefined);
     setEditingId(action.recordId);
@@ -502,6 +500,17 @@ export function SstImprovementPlan({
   const recipient=assignment??original?.responsible_user_id??'';
   const linkedControl = metaText(original?.metadata, 'risk_control_id');
 
+  const fromAtel = !!origin || original?.metadata?.source === 'atel_follow_up';
+  const closingAtel = fromAtel && ['completed','verified'].includes(draft.status);
+  const assessmentId = metaText(original?.metadata, 'risk_assessment_id');
+  const matrix = useGetRiskMatrixQuery({assessment_id: assessmentId}, {
+    skip: !modalOpen || !closingAtel || !assessmentId,
+    refetchOnMountOrArgChange: true,
+  });
+  const selectedRisk = matrix.currentData?.assessments.find(r => r.id === assessmentId);
+  const latest = selectedRisk && timeline(selectedRisk).find(e => e.year === workspace.year);
+  const residual = latest && latest.revision > Math.max(1,Number(original?.metadata?.baseline_revision)) &&
+    latest.controls?.length && !matrix.isError && !matrix.isFetching ? latest : null;
   const fromCommittee = metaText(original?.metadata, 'source') === 'committee_meeting';
   const fromMove = metaText(original?.metadata, 'source') === 'job_relocation';
   const fromReview = metaText(original?.metadata, 'source') === 'execution_review';
@@ -510,6 +519,22 @@ export function SstImprovementPlan({
   async function saveAction() {
     setError(null);
     setNotice(null);
+    if (!canEdit || (fromAtel && (origin?.year ?? original?.metadata?.year) !== workspace.year)) {
+      setError('Revisa la vigencia y los permisos de edición.');
+      return;
+    }
+    if (origin && (draft.startDate < origin.date || !draft.startDate.startsWith(workspace.year + '-'))) {
+      setError('Indica un inicio en la vigencia, a partir de la fecha del evento.');
+      return;
+    }
+    if (closingAtel && (!residual || approvedRevision !== residual.revision)) {
+      setError('Confirma la revisión residual de la acción antes del cierre.');
+      return;
+    }
+    if (fromAtel && !closingAtel && draft.status !== 'cancelled' && draft.effectiveness === 'Eficaz') {
+      setError('Confirma la eficacia al cerrar la acción con la reevaluación residual.');
+      return;
+    }
     if (editingId && !original) {
       setError('La acción ya no está disponible. Actualiza el plan.');
       return;
@@ -522,11 +547,11 @@ export function SstImprovementPlan({
       setError('Describe cómo comprobaste la eficacia y qué resultado obtuviste.');
       return;
     }
-    if ((fromMove || fromReview) && (!draft.responsible.trim() || !draft.dueDate || !draft.startDate || draft.dueDate < draft.startDate)) {
+    if ((fromMove || fromReview || fromAtel) && (!draft.responsible.trim() || !draft.dueDate || !draft.startDate || draft.dueDate < draft.startDate)) {
       setError('Indica el responsable y un plazo desde la fecha de inicio.');
       return;
     }
-    if ((fromMove || fromReview) && ['completed','verified'].includes(draft.status) && (!draft.evidencePath && !draft.evidence || draft.effectiveness !== 'Eficaz' || !draft.followUp.trim())) {
+    if ((fromMove || fromReview || fromAtel) && ['completed','verified'].includes(draft.status) && (!draft.evidencePath && !draft.evidence || draft.effectiveness !== 'Eficaz' || !draft.followUp.trim())) {
       setError('Para cerrar el seguimiento, adjunta evidencia, documenta la revisión y confirma la eficacia.');
       return;
     }
@@ -563,7 +588,9 @@ export function SstImprovementPlan({
         evidence_name: evidenceName,
         metadata: {
           ...original?.metadata,
-          source: metaText(original?.metadata, 'source') || 'improvement_plan',
+          source: origin ? 'atel_follow_up' : metaText(original?.metadata, 'source') || 'improvement_plan',
+          ...(origin ? { atel_event_id:origin.eventId, risk_assessment_id:origin.assessmentId, year:origin.year } : {}),
+          ...(fromAtel ? {residual_revision:closingAtel ? approvedRevision : null} : {}),
           responsible: draft.responsible.trim(),
           source_label: draft.source.trim() || 'Plan de mejoramiento',
           effectiveness: draft.effectiveness,
@@ -797,6 +824,15 @@ export function SstImprovementPlan({
           y verifica la eficacia del cierre.
         </Alert>
 
+        {investigation && (
+          <Alert tone="info">Acciones de la investigación seleccionada · {workspace.year}
+            <button type="button" className="button button--ghost" onClick={() => {
+              const next=new URLSearchParams(params);
+              next.delete('investigacionAtel');
+              setParams(next,{replace:true});
+            }}>Ver todo el plan</button>
+          </Alert>
+        )}
         {focused && (
           <Alert tone="info">
             {loadingImprovements ? 'Consultando acción…' : filtered.length ? (params.has('accionTablero') ? 'Acción seleccionada desde Alertas y vencimientos.' : params.has('accionEficacia') ? 'Reevaluación seleccionada desde el plan anual.' : params.has('accionReubicacion') ? 'Seguimiento de reubicación seleccionado.' : params.has('accionMedicion') ? 'Acción seleccionada desde Mediciones ambientales.' : params.has('accionInspeccion') ? 'Acción seleccionada desde Inspecciones.' : params.has('accionComite') ? 'Compromiso seleccionado desde Comités.' : 'Acción seleccionada desde Emergencias.') : 'Acción no disponible para esta empresa o usuario.'}
@@ -833,7 +869,7 @@ export function SstImprovementPlan({
 
         <div className="improvement-plan__toolbar">
           <div className="row-actions">
-            {canEdit && (
+            {canEdit && !investigation && (
               <button
                 type="button"
                 className="button button--primary"
@@ -884,6 +920,7 @@ export function SstImprovementPlan({
             <span>Filtrar por estándar</span>
             <select
               className="input"
+              disabled={!!investigation || !!focused}
               value={standardFilter}
               onChange={(event) =>
                 setStandardFilter(
@@ -906,6 +943,11 @@ export function SstImprovementPlan({
           </label>
         </div>
 
+        {!focused && (investigation || ['all','7.1.3','7.1.4'].includes(standardFilter)) && (
+          atelError || improvementsError ? <Alert tone="error">No se pudieron consultar los eventos y las acciones.</Alert> :
+          atelData && improvementsData && <AtelCorrections events={atelData.items} actions={improvementsData.items}
+            year={workspace.year} eventId={investigation} canEdit={canEdit} start={startCorrection} />
+        )}
         <div className="improvement-plan__summary">
           <div>
             <span className="stat-label">Acciones</span>
@@ -941,6 +983,7 @@ export function SstImprovementPlan({
             <input
               className="input"
               type="search"
+              disabled={!!investigation || !!focused}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Acción, causa, responsable u origen"
@@ -950,6 +993,7 @@ export function SstImprovementPlan({
             <span>Estado</span>
             <select
               className="input"
+              disabled={!!investigation || !!focused}
               value={statusFilter}
               onChange={(event) =>
                 setStatusFilter(
@@ -972,8 +1016,8 @@ export function SstImprovementPlan({
         )}
         {!loadingImprovements && !loadingAtel && filtered.length === 0 && (
           <Alert tone="info">
-            No hay acciones para el filtro seleccionado. Crea la primera acción
-            o cambia el filtro de estándar.
+            {investigation ? 'Todavía no hay acciones guardadas para esta investigación en la vigencia seleccionada.' :
+              'No hay acciones para el filtro seleccionado. Crea la primera acción o cambia el filtro de estándar.'}
           </Alert>
         )}
         {filtered.length > 0 && (
@@ -1006,6 +1050,7 @@ export function SstImprovementPlan({
                       <td>
                         <strong>{action.title}</strong>
                         <div className="table-secondary">{action.source}</div>
+                        {action.eventId && action.originLink && <Link to={action.originLink}>Ver investigación de origen</Link>}
                         {action.description && (
                           <div className="table-secondary">
                             {action.description}
@@ -1096,9 +1141,7 @@ export function SstImprovementPlan({
                               </Link>
                             ) : (
                               <span className="table-secondary">
-                                {action.source === 'Investigación AT/EL'
-                                  ? 'Se gestiona en la investigación AT/EL'
-                                  : 'Histórico'}
+                                Histórico
                               </span>
                             )
                           ) : (
@@ -1106,7 +1149,7 @@ export function SstImprovementPlan({
                               <button
                                 type="button"
                                 className="button button--primary button--small"
-                                disabled={!canEdit}
+                                disabled={!canEdit || (!!action.eventId && action.statusKey === 'cancelled')}
                                 onClick={() => openEdit(action)}
                               >
                                 Seguimiento
@@ -1155,6 +1198,26 @@ export function SstImprovementPlan({
         onClose={() => setModalOpen(false)}
       >
         {error && <Alert tone="error" onClose={() => setError(null)}>{error}</Alert>}
+        {fromAtel && <Alert tone="info">
+          {origin?.label ?? metaText(original?.metadata,'hazard_name')} · Para cerrar, guarda una reevaluación residual en GTC 45 después de abrir la acción, documenta el resultado y adjunta evidencia. Evita datos clínicos o personales.
+        </Alert>}
+        {closingAtel && (
+          <section className="panel" aria-label="Confirmación del riesgo residual">
+            {matrix.isFetching ? <p>Consultando la GTC 45…</p> :
+              residual ? <>
+                <strong>Revisión {residual.revision} · NR {residual.nr ?? '—'} · {residual.level}</strong>
+                <p>{residual.reason}</p>
+                <ul>{residual.controls.map(control => <li key={control.id}>{control.description}</li>)}</ul>
+                <label><input type="checkbox" checked={approvedRevision === residual.revision}
+                  onChange={e => setApprovedRevision(e.target.checked ? residual.revision : null)} />
+                  Confirmo que esta reevaluación corresponde a la acción correctiva.
+                </label>
+              </> : <p>{matrix.isError ? 'No se pudo consultar la matriz.' : 'Falta una reevaluación posterior a la apertura de la acción.'}</p>}
+            <button type="button" className="button button--ghost button--small"
+              disabled={matrix.isFetching || matrix.isUninitialized}
+              onClick={() => void matrix.refetch()}>Actualizar valoración</button>
+          </section>
+        )}
         {fromReview && <Alert tone="info">Registra los ajustes, el resultado de la reevaluación y la evidencia. La valoración original se conserva.</Alert>}
         {fromMove && <Alert tone="info">Verifica los ajustes del puesto y adjunta evidencia sin datos médicos ni identificadores del trabajador.</Alert>}
         {fromCommittee && <Alert tone="info">Compromiso general de comité. Omite datos confidenciales del acta y de los casos en el seguimiento y los archivos.</Alert>}
@@ -1185,6 +1248,7 @@ export function SstImprovementPlan({
             <span>Origen</span>
             <input
               className="input"
+              readOnly={fromAtel}
               value={draft.source}
               onChange={(event) =>
                 setDraft((current) => ({ ...current, source: event.target.value }))
@@ -1228,7 +1292,9 @@ export function SstImprovementPlan({
             <input
               className="input"
               type="date"
-              readOnly={fromMove || fromReview}
+              min={origin?.date}
+              max={origin ? origin.year + '-12-31' : undefined}
+              readOnly={fromMove || fromReview || (fromAtel && !origin)}
               value={draft.startDate}
               onChange={(event) =>
                 setDraft((current) => ({
@@ -1243,6 +1309,7 @@ export function SstImprovementPlan({
             <input
               className="input"
               type="date"
+              min={fromAtel ? draft.startDate : undefined}
               value={draft.dueDate}
               onChange={(event) =>
                 setDraft((current) => ({
@@ -1266,9 +1333,9 @@ export function SstImprovementPlan({
             >
               <option value="planned">Abierta</option>
               <option value="in_progress">En ejecución</option>
-              <option value="completed">Cerrada</option>
-              <option value="verified">Verificada</option>
-              <option value="cancelled">Cancelada</option>
+              <option disabled={!!origin} value="completed">Cerrada</option>
+              <option disabled={!!origin} value="verified">Verificada</option>
+              <option disabled={!!origin} value="cancelled">Cancelada</option>
             </select>
           </label>
           <label className="field">
@@ -1377,6 +1444,7 @@ export function SstImprovementPlan({
                 <label key={code} className="checkbox-field">
                   <input
                     type="checkbox"
+                    disabled={fromAtel && ['7.1.3','7.1.4'].includes(code)}
                     checked={draft.standards.includes(code)}
                     onChange={(event) =>
                       setDraft((current) => ({

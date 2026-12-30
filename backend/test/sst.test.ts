@@ -158,6 +158,22 @@ describe('API SST · matriz de riesgos y validaciones', () => {
     expect(body.summary.total).toBe(1);
   });
 
+  it('consulta una valoración por empresa e ID sin modificar el estándar de participación', async () => {
+    const start = fake.queries.length;
+    const id = assessmentRows[0]!.id;
+    const response = await app.inject({
+      method: 'GET',
+      url: '/v1/tenant/sst/risk-matrix?assessment_id=' + id,
+      headers: { authorization: `Bearer ${await token()}` },
+    });
+    expect(response.statusCode).toBe(200);
+    const queries = fake.queries.slice(start);
+    const assessment = queries.find(q => q.sql.includes('FROM sst.risk_assessments r'));
+    expect(assessment?.sql).toContain('r.id = $2');
+    expect(assessment?.params).toEqual([TENANT_ID, id]);
+    expect(queries.some(q => q.sql.includes('INSERT INTO sst.standard_records'))).toBe(false);
+  });
+
   it('rechaza un riesgo sin área ni cargo', async () => {
     const response = await app.inject({
       method: 'POST',

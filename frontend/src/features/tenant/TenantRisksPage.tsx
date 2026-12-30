@@ -1,3 +1,4 @@
+import { atelPlanUrl } from './sst/eventIndex';
 import { api as coverageApi, coverageGaps, TaskCoverage } from './sst/SurveillanceCoverage';
 import { eventReview, type EventReview } from './sst/eventReview';
 import { ControlEvidence, ControlProof } from './sst/ControlEvidence';
@@ -894,11 +895,13 @@ export function TenantRisksPage({
       </div>
       {target && (
         <div className="row-actions">
-          <strong>{riskParams.has('controlMejora') ? 'Revisión desde el plan de mejoramiento' : 'Tarea seleccionada en vigilancia epidemiológica'}</strong>
+          {riskParams.get('investigacionAtel') && <Link to={atelPlanUrl(riskParams.get('investigacionAtel')!, String(year))}>Volver a acciones correctivas</Link>}
+          <strong>{riskParams.has('investigacionAtel') ? 'Reevaluación por investigación AT/EL' : riskParams.has('controlMejora') ? 'Revisión desde el plan de mejoramiento' : 'Tarea seleccionada en vigilancia epidemiológica'}</strong>
           <button type="button" className="button button--ghost" onClick={() => {
             const next = new URLSearchParams(riskParams);
             next.delete('revisionRiesgo');
             next.delete('controlMejora');
+            next.delete('investigacionAtel');
             setRiskParams(next);
             choose('Completa');
           }}>Ver toda la matriz</button>

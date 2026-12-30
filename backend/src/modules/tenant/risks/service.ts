@@ -171,6 +171,7 @@ export async function listRiskMatrix(
   pool: Pool,
   actor: RiskActor,
   filters: {
+    assessmentId?: string;
     areaId?: string;
     positionId?: string;
     level?: string;
@@ -203,6 +204,10 @@ export async function listRiskMatrix(
 
       const params: unknown[] = [actor.tenantId];
       const where = ['r.tenant_id = $1', 'r.deleted_at IS NULL'];
+      if (filters.assessmentId) {
+        params.push(filters.assessmentId);
+        where.push(`r.id = $${params.length}`);
+      }
       if (filters.areaId) {
         params.push(filters.areaId);
         where.push(`r.area_id = $${params.length}`);

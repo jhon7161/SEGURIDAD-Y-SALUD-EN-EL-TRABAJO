@@ -6,7 +6,7 @@ import {
   type SstManagementRecord,
   type SstEcosystemDesign,
 } from '../../api/tenantApi';
-import { linksOf, dateOf } from './eventIndex';
+import { atelPlanUrl, linksOf, dateOf } from './eventIndex';
 import { groupControls } from './followUp';
 import { cancelledActivityText, reactivateActivity } from './planOrigin';
 
@@ -77,6 +77,7 @@ export function AtelPrevention({
                             year,
                             anteriores: '1',
                             revisionRiesgo: risk,
+                            investigacionAtel: record.id,
                           })
                         }
                       >
@@ -115,6 +116,7 @@ export function AtelPrevention({
             record.status !== 'cancelled' &&
             String(record.metadata.actions ?? '').trim() && (
               <div className="row-actions">
+                <Link to={atelPlanUrl(record.id,year)}>Acciones correctivas · 7.1.3</Link>
                 <Link to={target('plan')}>Programar acción preventiva</Link>
                 <Link to={target('capacitacion')}>Preparar capacitación</Link>
               </div>

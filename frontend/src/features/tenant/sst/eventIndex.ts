@@ -2,6 +2,7 @@ import type { SstManagementRecord as Event } from '../../api/tenantApi';
 export type CauseLink = {
   key: string;
   label: string;
+  association?: string;
   hazardId?: string;
   hazard?: string;
   siteId?: string;
@@ -96,4 +97,17 @@ export function matches(e: Event, type: string) {
     ? e.metadata.severity === 'Mortal' &&
         ['AT', 'EL'].includes(String(e.metadata?.event_type))
     : e.metadata.event_type === type;
+}
+
+export function atelPlanUrl(eventId: string, year: string) {
+  return (
+    '/app/sst?' +
+    new URLSearchParams({
+      seccion: 'estandares',
+      estandar: '7.1.3',
+      tab: 'registro',
+      year,
+      investigacionAtel: eventId,
+    })
+  );
 }

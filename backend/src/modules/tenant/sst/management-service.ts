@@ -1,3 +1,4 @@
+import { prepareAtelFollowUp } from './atel-follow-up.js';
 import { validateExecutionAction } from './execution-follow-up.js';
 import { syncManagementRecordToPlan } from './plan-sync.js';
 import type { Pool, PoolClient } from 'pg';
@@ -630,6 +631,7 @@ export async function createManagementRecord(
           start_date: input.start_date,
         }),
       );
+      await prepareAtelFollowUp(client, actor.tenantId, input);
       const destination = await validateRelocationFollowUp(client, actor.tenantId, input);
       if (destination) input = { ...input, site_id: destination };
       await assertStandardCodes(client, input.standard_codes);
@@ -780,6 +782,7 @@ export async function updateManagementRecord(
           created_at: current.created_at,
         }),
       );
+      await prepareAtelFollowUp(client, actor.tenantId, merged, current);
       const destination = await validateRelocationFollowUp(client, actor.tenantId, merged, { ...current.metadata, status: current.status });
       if (destination) merged.site_id = destination;
       await assertStandardCodes(client, merged.standard_codes);

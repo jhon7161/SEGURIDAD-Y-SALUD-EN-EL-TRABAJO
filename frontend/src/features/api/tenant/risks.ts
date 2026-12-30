@@ -25,6 +25,7 @@ export const risksEndpoints = (builder: TenantBuilder) => ({
   getRiskMatrix: builder.query<
     SstRiskMatrixResponse,
     {
+      assessment_id?: string;
       area_id?: string;
       position_id?: string;
       level?: string;

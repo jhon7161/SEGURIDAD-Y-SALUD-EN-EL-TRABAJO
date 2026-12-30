@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
@@ -7,7 +10,7 @@ const server = await createServer({
   server: { middlewareMode: true, hmr: false },
   optimizeDeps: { noDiscovery: true },
 });
-const [prevention, calendar, indicator, editor, health, schedule, sve] = await Promise.all([
+const [prevention, calendar, indicator, editor, health, schedule, sve, corrections, eventsIndex] = await Promise.all([
   server.ssrLoadModule('/src/features/tenant/sst/prevention.ts'),
   server.ssrLoadModule('/src/lib/year.ts'),
   server.ssrLoadModule('/src/features/tenant/sst/indicatorData.ts'),
@@ -15,6 +18,8 @@ const [prevention, calendar, indicator, editor, health, schedule, sve] = await P
   server.ssrLoadModule('/src/features/tenant/sst/healthCoverage.ts'),
   server.ssrLoadModule('/src/features/tenant/sst/examSchedule.ts'),
   server.ssrLoadModule('/src/features/tenant/sst/sveScope.ts'),
+  server.ssrLoadModule('/src/features/tenant/sst/AtelCorrections.tsx'),
+  server.ssrLoadModule('/src/features/tenant/sst/eventIndex.ts'),
 ]).finally(() => server.close());
 const { suggestions, scenarios, readYear, currentYear, inPeriod, years } = prevention;
 assert.equal(calendar.suggestedCycleYear(2026, 10), 2026);
@@ -135,3 +140,25 @@ assert.equal(oldCase.lostDays,0);
 assert.equal(indicator.isPrevalentInYear(oldCase,2027),true);
 assert.equal(indicator.isPrevalentInYear(oldCase,2028),true);
 assert.equal(indicator.isPrevalentInYear(oldCase,2029),false);
+
+const investigation = {...entry, record_type:'atel',status:'completed',site_id:'s',
+  metadata:{event_type:'AT',diagnosis:'Dato reservado',causes:'Fuente sin aislamiento',actions:'Aislar la fuente',
+    event_links:[{key:'risk:1',label:'Ruido',siteId:'s',association:'Confirmada'},
+                 {key:'risk:2',label:'Otra sede',siteId:'t',association:'Confirmada'},
+                 {key:'risk:3',label:'Por confirmar',association:'Presunta'}]}};
+const enrolledAction = {status:'planned',metadata:{source:'atel_follow_up',atel_event_id:'a',risk_assessment_id:'1'}};
+const panel = (props={})=>renderToStaticMarkup(createElement(MemoryRouter,null,
+  createElement(corrections.AtelCorrections,{events:[investigation],actions:[],year:2026,eventId:'a',canEdit:true,...props})));
+assert.match(panel(),/Crear acción correctiva/);
+assert.match(panel(),/Aislar la fuente/);
+assert.doesNotMatch(panel(),/Dato reservado|Otra sede|Por confirmar/);
+assert.doesNotMatch(panel({canEdit:false}),/Crear acción correctiva/);
+assert.equal(panel({year:2025}),'');
+assert.equal(panel({eventId:'otro'}),'');
+assert.equal(panel({events:[{...investigation,status:'cancelled'}]}),'');
+assert.equal(panel({actions:[enrolledAction]}),'');
+assert.match(panel({actions:[{...enrolledAction,status:'cancelled'}]}),/Crear acción correctiva/);
+const back = new URL(eventsIndex.atelPlanUrl('a','2026'),'https://example.com');
+assert.equal(back.searchParams.get('estandar'),'7.1.3');
+assert.equal(back.searchParams.get('investigacionAtel'),'a');
+console.log('OK · propuestas AT/EL por valoración, autorización y vigencia');

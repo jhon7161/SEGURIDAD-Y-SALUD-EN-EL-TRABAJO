@@ -27,6 +27,7 @@ export const controlTypeSchema = z.enum([
 ]);
 
 export const riskAssessmentQuerySchema = z.object({
+  assessment_id: z.string().uuid().optional(),
   area_id: z.string().uuid().optional(),
   position_id: z.string().uuid().optional(),
   level: riskLevelSchema.optional(),
