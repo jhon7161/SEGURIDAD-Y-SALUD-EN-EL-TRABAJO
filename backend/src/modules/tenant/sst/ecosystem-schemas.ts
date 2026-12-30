@@ -143,8 +143,8 @@ export const ecosystemDesignSchema = z.object({
     })
     .partial()
     .optional(),
-  plan: z.array(planItemSchema).max(150).optional(),
-  training: z.array(trainingItemSchema).max(150).optional(),
+  plan: z.array(planItemSchema).max(5_000).optional(),
+  training: z.array(trainingItemSchema).max(5_000).optional(),
   raci: z
     .record(
       z.string().trim().max(200),

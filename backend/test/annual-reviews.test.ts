@@ -86,7 +86,8 @@ describe('Revisiones anuales', () => {
       original,
       gap,
     ]);
-    expect(() => mergeCarryover(Array(150).fill(original), [gap])).toThrow();
+    expect(mergeCarryover(Array(150).fill(original), [gap])).toHaveLength(151);
+    expect(() => mergeCarryover(Array(5000).fill(original), [gap])).toThrow();
   });
 });
 

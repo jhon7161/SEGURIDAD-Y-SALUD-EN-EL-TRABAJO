@@ -104,7 +104,7 @@ function Draft({ task, training, design, mutate }: Props & { task: Task }) {
   function add() {
     if (!valid || !gaps.length) return;
     mutate((d) => {
-      if (d[kind].length >= 150 || d[kind].some((x) => x.id === id)) return d;
+      if (d[kind].length >= 5000 || d[kind].some((x) => x.id === id)) return d;
       const common = {
         id,
         months: [Number(month)],
@@ -168,8 +168,8 @@ function Draft({ task, training, design, mutate }: Props & { task: Task }) {
         )
       ) : !gaps.length ? (
         <p>Ya no hay brechas detectadas en la tarea.</p>
-      ) : design[kind].length >= 150 ? (
-        <p>Se alcanzó el límite de 150 actividades.</p>
+      ) : design[kind].length >= 5000 ? (
+        <p>Se alcanzó el límite de 5.000 actividades.</p>
       ) : (
         <>
           <p>{gaps.join(' · ')}</p>

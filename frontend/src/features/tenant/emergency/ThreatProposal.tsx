@@ -122,7 +122,7 @@ function Proposal({
   function add() {
     if (!valid) return;
     mutate((d) => {
-      if (d[kind].length >= 150 || d[kind].some((item) => item.id === id))
+      if (d[kind].length >= 5000 || d[kind].some((item) => item.id === id))
         return d;
       const common = {
         id,
@@ -197,8 +197,8 @@ function Proposal({
             pendientes del plan.
           </p>
         )
-      ) : design[kind].length >= 150 ? (
-        <p>El plan alcanzó el límite de 150 actividades.</p>
+      ) : design[kind].length >= 5000 ? (
+        <p>El plan alcanzó el límite de 5.000 actividades.</p>
       ) : (
         <>
           {(proposal.length > 260 ||

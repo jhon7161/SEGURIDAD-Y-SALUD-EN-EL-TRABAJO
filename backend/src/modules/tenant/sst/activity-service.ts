@@ -305,9 +305,10 @@ export async function syncCycleActivities(
     }
   }
 
-  const currentKeys = new Set(
-    items.map((item) => `${item.kind}:${item.legacyId}`),
+  const itemsByKey = new Map(
+    items.map((item) => [`${item.kind}:${item.legacyId}`, item]),
   );
+  const currentKeys = new Set(itemsByKey.keys());
   const stale = existingResult.rows
     .filter((row) => !currentKeys.has(`${row.kind}:${row.legacy_id}`))
     .map((row) => row.id);
@@ -409,23 +410,19 @@ export async function syncCycleActivities(
         )`,
     [tenantId, cycleId],
   );
-  const scheduled = enriched.filter((item) => {
-    const source = items.find(
-      (row) => row.kind === item.kind && row.legacyId === item.legacy_id,
-    );
-    return (source?.months.length ?? 0) > 0;
-  });
+  const scheduled = enriched
+    .map((item) => ({
+      item,
+      months:
+        itemsByKey.get(`${item.kind}:${item.legacy_id}`)?.months ?? [],
+    }))
+    .filter(({ months }) => months.length > 0);
   if (scheduled.length > 0) {
-    const payload = scheduled.map((item) => {
-      const source = items.find(
-        (row) => row.kind === item.kind && row.legacyId === item.legacy_id,
-      );
-      return {
-        kind: item.kind,
-        legacy_id: item.legacy_id,
-        months: source?.months ?? [],
-      };
-    });
+    const payload = scheduled.map(({ item, months }) => ({
+      kind: item.kind,
+      legacy_id: item.legacy_id,
+      months,
+    }));
     await client.query(
       `INSERT INTO sst.activity_schedules (tenant_id, activity_id, year, month)
        SELECT $1, a.id, $3, month

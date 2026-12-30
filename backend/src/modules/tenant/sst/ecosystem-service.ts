@@ -900,11 +900,15 @@ export function mergeDesign(
                 ? normalizeReevaluation(item.reevaluation)
                 : previous?.reevaluation
               : undefined;
+          const lockedResponsible =
+            previous?.status === 'executed' && previous.responsible
+              ? previous.responsible
+              : item.responsible;
           return {
             id,
             activity: item.activity,
             standards: item.standards,
-            responsible: item.responsible,
+            responsible: lockedResponsible,
             resource: item.resource,
             months,
             status,
@@ -979,12 +983,16 @@ export function mergeDesign(
                 ? normalizeReevaluation(item.reevaluation)
                 : previous?.reevaluation
               : undefined;
+          const lockedFacilitator =
+            previous?.status === 'executed' && previous.facilitator
+              ? previous.facilitator
+              : item.facilitator;
           return {
             id,
             topic: item.topic,
             population: item.population,
             standards: item.standards,
-            facilitator: item.facilitator,
+            facilitator: lockedFacilitator,
             months,
             status,
             ...(cancelReason ? { cancel_reason: cancelReason } : {}),
@@ -2281,8 +2289,8 @@ export function mergeCarryover(current: EcosystemPlanItem[], incoming: Ecosystem
     ids.add(row.id);
     plan.push(row);
   }
-  if (plan.length > 150) throw new AppError('conflict',
-    'El plan siguiente superaría 150 actividades. Consolida las actividades antes de cerrar.',409);
+  if (plan.length > 5_000) throw new AppError('conflict',
+    'El plan siguiente superaría 5.000 actividades. Consolida las actividades antes de cerrar.',409);
   return plan;
 }
 

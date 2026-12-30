@@ -441,3 +441,66 @@ describe('ecosistema SG-SST · requisitos para publicar el diseño', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('planes escalables SG-SST', () => {
+  it('mantiene el responsable y el facilitador de actividades ya ejecutadas', () => {
+    const existing = normalizeDesign(
+      {
+        plan: [
+          {
+            id: 'plan-1',
+            activity: 'Actividad ejecutada',
+            responsible: 'Ana SST',
+            status: 'executed',
+          },
+        ],
+        training: [
+          {
+            id: 'training-1',
+            topic: 'Capacitación ejecutada',
+            facilitator: 'Luis SST',
+            status: 'executed',
+          },
+        ],
+      },
+      null,
+      null,
+    );
+    const merged = mergeDesign(
+      existing,
+      ecosystemDesignSchema.parse({
+        plan: [
+          {
+            id: 'plan-1',
+            activity: 'Actividad ejecutada',
+            responsible: 'Otra persona',
+            status: 'executed',
+          },
+        ],
+        training: [
+          {
+            id: 'training-1',
+            topic: 'Capacitación ejecutada',
+            facilitator: 'Otra persona',
+            status: 'executed',
+          },
+        ],
+      }),
+    );
+    expect(merged.plan[0]?.responsible).toBe('Ana SST');
+    expect(merged.training[0]?.facilitator).toBe('Luis SST');
+  });
+
+  it('admite hasta 5000 actividades por lista y rechaza un elemento adicional', () => {
+    const plan = Array.from({ length: 5000 }, (_, index) => ({
+      id: `p-${index}`,
+      activity: `Actividad ${index}`,
+    }));
+    expect(ecosystemDesignSchema.safeParse({ plan }).success).toBe(true);
+    expect(
+      ecosystemDesignSchema.safeParse({
+        plan: [...plan, { id: 'p-extra', activity: 'Extra' }],
+      }).success,
+    ).toBe(false);
+  });
+});

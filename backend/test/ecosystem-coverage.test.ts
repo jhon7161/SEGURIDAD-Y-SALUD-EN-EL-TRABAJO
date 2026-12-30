@@ -385,8 +385,11 @@ describe('traslado de brechas entre vigencias', () => {
   });
 
   it('rechaza el exceso de capacidad sin modificar el plan existente', () => {
-    const current = Array.from({ length: 150 }, (_, i) => ({ ...pending, id: String(i) }));
-    expect(() => mergeCarryover(current, [pending])).toThrow(/150 actividades/);
-    expect(current).toHaveLength(150);
+    const current = Array.from({ length: 5000 }, (_, i) => ({ ...pending, id: String(i) }));
+    current[0] = { ...current[0]!, months: [4], responsible: 'Coordinación' };
+    expect(mergeCarryover(current.slice(0, 150), [pending])).toHaveLength(151);
+    expect(() => mergeCarryover(current, [pending])).toThrow(/5.000 actividades/);
+    expect(current).toHaveLength(5000);
+    expect(current[0]).toMatchObject({ months: [4], responsible: 'Coordinación' });
   });
 });

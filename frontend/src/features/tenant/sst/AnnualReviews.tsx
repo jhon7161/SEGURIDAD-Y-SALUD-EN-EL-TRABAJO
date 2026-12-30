@@ -320,8 +320,8 @@ export function LegalPlanAction({
           Ajusta la acción a 260 caracteres, el responsable a 200 y los
           estándares a 24 antes de incorporar.
         </p>
-      ) : plan.length >= 150 ? (
-        <p>El plan alcanzó el límite de 150 actividades.</p>
+      ) : plan.length >= 5000 ? (
+        <p>El plan alcanzó el límite de 5.000 actividades.</p>
       ) : (
         <button
           type="button"

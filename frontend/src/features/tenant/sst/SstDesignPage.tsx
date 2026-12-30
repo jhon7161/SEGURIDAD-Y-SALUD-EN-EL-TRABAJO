@@ -1444,7 +1444,7 @@ export function SstDesignPage() {
           {searchParams.get('requisito') && context?.tenant_id && (
             <LegalPlanAction year={year} tenant={context.tenant_id} entry={searchParams.get('requisito')!}
               plan={currentDesign.plan} disabled={readOnly || saveState.isLoading || publishState.isLoading}
-              add={(item) => mutate(draft => draft.plan.some(p => p.id === item.id) || draft.plan.length >= 150
+              add={(item) => mutate(draft => draft.plan.some(p => p.id === item.id) || draft.plan.length >= 5000
                 ? draft : { ...draft, plan: [...draft.plan, item] })} />
           )}
           <RecordViews
