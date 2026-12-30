@@ -103,6 +103,9 @@ export interface SstCriticalActivityCatalogItem {
 }
 
 export interface SstHighRiskCandidate {
+  arl_class: string | null;
+  assessment_id: string;
+  task: string;
   employee_id: string;
   employee_name: string;
   document_number: string;

@@ -1,3 +1,4 @@
+import { availableRiskSql, linkRisksSql } from './risk-links.js';
 import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
@@ -267,16 +268,15 @@ export async function getProfesiogramOverview(
         [actor.tenantId],
       );
       const risks = await client.query(
-        `SELECT r.id, h.name AS hazard_name, h.factor::text AS factor,
+        `SELECT r.id, r.position_id, h.name AS hazard_name, h.factor::text AS factor,
                 r.risk_level::text, r.risk_score, r.task,
                 a.name AS area_name, p.name AS position_name
            FROM sst.risk_assessments r
            JOIN sst.hazard_catalog h ON h.id = r.hazard_id
            LEFT JOIN core.areas a ON a.id = r.area_id
            LEFT JOIN core.positions p ON p.id = r.position_id
-          WHERE r.tenant_id = $1 AND r.deleted_at IS NULL
-          ORDER BY r.risk_score DESC, h.name
-          LIMIT 500`,
+          WHERE ${availableRiskSql}
+          ORDER BY r.risk_score DESC, h.name, r.id`,
         [actor.tenantId],
       );
       const profesiograms = await loadProfesiograms(
@@ -395,19 +395,18 @@ export async function saveProfesiogram(
         }
       }
 
-      for (const riskId of input.risk_ids ?? []) {
-        await client.query(
-          `INSERT INTO sst.profesiogram_risks (
-             tenant_id, profesiogram_id, risk_assessment_id
-           )
-           SELECT $1, $2, r.id
-             FROM sst.risk_assessments r
-            WHERE r.id = $3
-              AND r.tenant_id = $1
-              AND r.deleted_at IS NULL
-           ON CONFLICT (profesiogram_id, risk_assessment_id) DO NOTHING`,
-          [actor.tenantId, profesiogramId, riskId],
-        );
+      const riskIds = [...new Set(input.risk_ids ?? [])];
+      if (riskIds.length) {
+        const links = await client.query(linkRisksSql, [
+          actor.tenantId, profesiogramId, riskIds, input.position_id,
+        ]);
+        if (links.rowCount !== riskIds.length) {
+          throw new AppError(
+            'bad_request',
+            'Hay valoraciones no disponibles para este cargo. Actualiza la matriz y revisa la selección.',
+            400,
+          );
+        }
       }
 
       const profesiograms = await loadProfesiograms(

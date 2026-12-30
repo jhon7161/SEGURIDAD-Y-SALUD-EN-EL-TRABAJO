@@ -1,4 +1,4 @@
-import { currentExposure, hasCurrentMeasurement, healthCutoff } from '../healthCoverage';
+import { pendingExposures, currentExposure, hasCurrentMeasurement, healthCutoff } from '../healthCoverage';
 import { Alert } from '../../../../components/Alert';
 import {
   useGetSstHighRiskCandidatesQuery,
@@ -93,12 +93,7 @@ export function SstEpidemiologicalOverview({
   const highRiskWorkers = (highRiskWorkspace?.high_risk_workers ?? []).filter(
     worker => currentExposure(worker, year, cutoff),
   );
-  const registeredHighRiskIds = new Set(
-    highRiskWorkers.map((worker) => worker.employee_id),
-  );
-  const highRiskPending = (highRiskCandidates?.items ?? []).filter(
-    (candidate) => !registeredHighRiskIds.has(candidate.employee_id),
-  );
+  const highRiskPending = pendingExposures(highRiskCandidates?.items ?? [], highRiskWorkers);
   const measurementsPending = highRiskWorkers.filter(
     (worker) => !hasCurrentMeasurement(worker, cutoff),
   ).length;
@@ -143,10 +138,10 @@ export function SstEpidemiologicalOverview({
           </span>
         </article>
         <article className="stat-card">
-          <span className="stat-label">Personal expuesto</span>
+          <span className="stat-label">Exposiciones activas</span>
           <strong className="stat-value">{highRiskWorkers.length}</strong>
           <span className="stat-hint">
-            {highRiskPending.length} candidato(s) por clasificar
+            {highRiskPending.length} exposiciones IV/V por revisar
           </span>
         </article>
         <article className="stat-card">
@@ -232,7 +227,7 @@ export function SstEpidemiologicalOverview({
           ) : (
             <>
               <p className="sve-overview__lead">
-                {highRiskWorkers.length} trabajador(es) clasificado(s);{' '}
+                {highRiskWorkers.length} exposiciones registradas;{' '}
                 {measurementsPending} sin medición vigente y {pensionPending}{' '}
                 sin régimen confirmado.
               </p>

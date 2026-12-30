@@ -164,17 +164,9 @@ export function TenantProfesiogramPage() {
   );
 
   const relevantRisks = useMemo(() => {
-    if (!builderPositionId) return risks;
-    const positionName = positions.find(
-      (position) => position.id === builderPositionId,
-    )?.name;
-    return risks.filter(
-      (risk) =>
-        !risk.position_name ||
-        risk.position_name === positionName ||
-        risk.position_name === null,
-    );
-  }, [risks, builderPositionId, positions]);
+    return risks.filter(risk => !risk.position_id || risk.position_id === builderPositionId);
+  }, [risks, builderPositionId]);
+  const unavailableRisks = selectedRisks.filter(id => !relevantRisks.some(risk => risk.id === id));
 
   function openBuilder(base?: SstProfesiogram) {
     const positionId =
@@ -306,6 +298,10 @@ export function TenantProfesiogramPage() {
     }
     if (!builderPositionId) {
       setFormError('Selecciona el cargo del profesiograma.');
+      return;
+    }
+    if (unavailableRisks.length) {
+      setFormError('Revisa y retira los riesgos no disponibles antes de guardar la nueva versión.');
       return;
     }
     const exams = EXAM_ORDER.filter(
@@ -929,6 +925,14 @@ export function TenantProfesiogramPage() {
               cargo.
             </p>
           </div>
+          {unavailableRisks.length > 0 && (
+            <div role="alert">
+              Hay {unavailableRisks.length} riesgos anteriores fuera de la selección disponible para este cargo.
+              <button type="button" className="button button--ghost" onClick={() =>
+                setSelectedRisks(ids => ids.filter(id => !unavailableRisks.includes(id)))
+              }>Retirar de esta versión</button>
+            </div>
+          )}
           <div className="checkbox-grid checkbox-grid--risks">
             {relevantRisks.length === 0 && (
               <p className="table-secondary">
@@ -944,7 +948,7 @@ export function TenantProfesiogramPage() {
                 />
                 <span>
                   {risk.hazard_name} · {LEVEL_LABELS[risk.risk_level]} ·{' '}
-                  {risk.position_name ?? 'Todas las áreas'}
+                  {risk.area_name ?? 'Sin área específica'} · {risk.position_name ?? 'Todos los cargos del área'} · {risk.task}
                 </span>
               </label>
             ))}

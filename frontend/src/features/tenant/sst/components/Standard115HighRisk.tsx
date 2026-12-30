@@ -1,4 +1,4 @@
-import { currentExposure, hasCurrentMeasurement, healthCutoff } from '../healthCoverage';
+import { pendingExposures, currentExposure, hasCurrentMeasurement, healthCutoff } from '../healthCoverage';
 import { RecordViews } from '../../RecordViews';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -454,45 +454,7 @@ export function Standard115HighRisk({
     return '—';
   }
 
-  // Activities with legal right to special pension (according to Colombian law)
-  const specialPensionActivities = [
-    'minería subterránea',
-    'altas temperaturas',
-    'radiaciones ionizantes',
-    'sustancias cancerígenas',
-    'control de tránsito aéreo',
-    'extinción de incendios',
-    'custodia penitenciaria',
-    'INPEC',
-  ];
-
-  // Derive hazard areas and Risk 5 candidates for manual selection
-  const hazardRisks = specialPensionActivities;
-  const candidatesData = highRiskCandidatesData?.items ?? [];
-  const configuredCandidateIds = new Set(
-    workers.map((w) => `${w.employee_id}|${w.critical_activity_code}`),
-  );
-
-  const availableCandidates = candidatesData.filter(
-    (candidate) =>
-      !configuredCandidateIds.has(
-        `${candidate.employee_id}|${candidate.critical_activity_code}`,
-      ),
-  );
-
-  const risk5Candidates = availableCandidates.filter(
-    (candidate) => candidate.risk_level === 'V',
-  );
-
-  const uniqueAreas = Array.from(
-    new Map(
-      availableCandidates
-        .filter((c) =>
-          hazardRisks.some((h) => c.hazard_name?.toLowerCase().includes(h)),
-        )
-        .map((c) => [c.area_name, c]),
-    ).values(),
-  ).sort((a, b) => (a.area_name ?? '').localeCompare(b.area_name ?? ''));
+  const availableCandidates = pendingExposures(highRiskCandidatesData?.items ?? [], activeWorkers);
 
   function toggleCandidateSelection(candidateId: string) {
     setSelectedCandidates((current) => {
@@ -529,7 +491,7 @@ export function Standard115HighRisk({
       area_name: candidate.area_name ?? '',
       critical_activity_code: candidate.critical_activity_code,
       critical_activity_name: candidate.critical_activity_name,
-      risk_level: candidate.risk_level,
+      risk_level: candidate.arl_class!,
       start_date: todayIso(),
       end_date: '',
       closure_reason: '',
@@ -537,7 +499,7 @@ export function Standard115HighRisk({
       pension_scheme: 'Pendiente de trámite',
       pension_entity: '',
       pension_evidence_path: '',
-      notes: `Agregado manualmente desde ${candidate.hazard_name ?? 'matriz de riesgos'}.`,
+      notes: `GTC 45 · ${candidate.hazard_name} · ${candidate.task} · ${candidate.risk_level} · ${candidate.assessment_id}`,
       measurements: [] as Measurement[],
     }));
 
@@ -2291,7 +2253,7 @@ export function Standard115HighRisk({
       <FullScreenView
         open={showCandidatesModal}
         title="Seleccionar trabajadores de alto riesgo"
-        eyebrow="Actividades con derecho a pensión especial"
+        eyebrow="Revisión de exposición · Matriz GTC 45"
         wide
         onClose={() => {
           setShowCandidatesModal(false);
@@ -2299,42 +2261,14 @@ export function Standard115HighRisk({
         }}
       >
         <div className="standard-candidates-selection">
-          {uniqueAreas.length > 0 && (
+          {availableCandidates.length > 0 && (
             <div className="standard-candidates-section">
-              <h4>Áreas con actividades de alto riesgo</h4>
+              <h4>Posibles exposiciones en clases ARL IV y V</h4>
               <p className="table-secondary">
-                Estas áreas tienen trabajadores en actividades con derecho a
-                pensión especial: minería subterránea, altas temperaturas,
-                radiaciones ionizantes, sustancias cancerígenas, control de
-                tránsito aéreo, extinción de incendios, custodia penitenciaria.
-              </p>
-              <div className="standard-areas-list">
-                {uniqueAreas.map((candidate) => (
-                  <article
-                    key={`area-${candidate.area_name}`}
-                    className="standard-area-card"
-                  >
-                    <div>
-                      <strong>{candidate.area_name}</strong>
-                      <span className="table-secondary">
-                        {candidate.hazard_name}
-                      </span>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {risk5Candidates.length > 0 && (
-            <div className="standard-candidates-section">
-              <h4>Trabajadores con Riesgo V disponibles</h4>
-              <p className="table-secondary">
-                Selecciona los trabajadores que deben ser marcados para pensión
-                especial.
+                Confirma la tarea y la exposición real antes de agregar. La selección no determina el derecho a pensión especial.
               </p>
               <div className="standard-risk5-list">
-                {risk5Candidates.map((candidate) => {
+                {availableCandidates.map((candidate) => {
                   const candidateId = `${candidate.employee_id}|${candidate.critical_activity_code}`;
                   const isSelected = selectedCandidates.has(candidateId);
                   return (
@@ -2353,7 +2287,7 @@ export function Standard115HighRisk({
                         </span>
                         <div className="row-actions">
                           <span className="badge badge--sst">
-                            Riesgo {candidate.risk_level}
+                            Clase ARL {candidate.arl_class} · Valoración {candidate.risk_level}
                           </span>
                           <span className="table-secondary">
                             {candidate.critical_activity_name}
@@ -2363,7 +2297,7 @@ export function Standard115HighRisk({
                           className="table-secondary"
                           style={{ fontSize: '0.85em' }}
                         >
-                          Riesgo ARL: {candidate.hazard_name}
+                          {candidate.hazard_name} · Tarea {candidate.task}
                         </span>
                       </div>
                     </label>
@@ -2373,9 +2307,9 @@ export function Standard115HighRisk({
             </div>
           )}
 
-          {risk5Candidates.length === 0 && (
+          {availableCandidates.length === 0 && (
             <div className="empty-state empty-state--compact">
-              <p>No hay trabajadores de alto riesgo nuevos para agregar.</p>
+              <p>No hay coincidencias nuevas de clase IV o V en la matriz actual.</p>
             </div>
           )}
 

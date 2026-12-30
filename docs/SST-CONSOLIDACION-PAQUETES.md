@@ -272,3 +272,9 @@ Desde cada ficha se puede consultar GTC 45 y las conexiones del año, o abrir el
 - 3.1.6 cuenta recomendaciones y restricciones activas. El cruce automático solo reconoce reubicaciones aplicadas que incluyen la restricción concreta. Para otros ajustes se conserva la revisión por evidencia documental. Los resúmenes nuevos no atribuyen implementación por estado activo.
 - El tablero de vigilancia comparte con 1.1.5 el corte de Bogotá y la validación temporal de mediciones. Los conteos por programa pueden incluir a una misma persona varias veces.
 - Los cálculos de vigencias abiertas usan la plantilla activa actual y los estados disponibles. No reconstruyen contratos ni recomendaciones históricas. Las reglas de verificación son controles de datos de la aplicación.
+
+### Candidatos de exposición y profesiograma
+
+- La sugerencia usa valoraciones importantes o intolerables activas o revisadas hasta hoy, según Bogotá. Deben coincidir la empresa y todos los criterios definidos de sede, área y cargo. Se conserva la valoración de mayor puntaje por persona y actividad, con desempate por fecha e identificador.
+- 1.1.5 y vigilancia comparten el filtro de clase IV o V del cargo o, si falta, de la sede. Se excluyen pares de persona y actividad ya activos al corte. El responsable confirma la exposición real. La sugerencia usa la asignación actual y no reconstruye vigencias pasadas.
+- El profesiograma compara identificadores de cargo. Las valoraciones sin cargo específico quedan disponibles para que SST confirme su pertinencia según área y tarea. El guardado valida el conjunto completo dentro de la transacción antes de aceptar la versión.

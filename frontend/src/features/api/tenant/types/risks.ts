@@ -339,6 +339,7 @@ export interface SstProfesiogramOverview {
   paraclinicals: SstParaclinical[];
   risks: Array<{
     id: string;
+    position_id: string | null;
     hazard_name: string;
     factor: GtcRiskFactor;
     risk_level: GtcRiskLevel;

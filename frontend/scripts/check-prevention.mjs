@@ -80,3 +80,9 @@ assert.equal(health.currentExposure(exposed, 2027, cutoff), false);
 assert.equal(health.hasCurrentMeasurement(exposed, cutoff), false);
 exposed.measurements.push({date:cutoff,next_date:cutoff});
 assert.equal(health.hasCurrentMeasurement(exposed, cutoff), true);
+
+const pair = {employee_id:'1',critical_activity_code:'NOISE',arl_class:'V',risk_level:'importante'};
+const second = {...pair,critical_activity_code:'HEAT',arl_class:'IV',risk_level:'intolerable'};
+assert.deepEqual(health.pendingExposures([pair,second],[pair]),[second]);
+assert.deepEqual(health.pendingExposures([pair,second],[]),[pair,second]);
+assert.deepEqual(health.pendingExposures([{...pair,arl_class:null},{...pair,arl_class:'III'}],[]),[]);

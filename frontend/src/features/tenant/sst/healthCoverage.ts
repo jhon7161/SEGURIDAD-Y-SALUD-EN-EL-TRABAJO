@@ -20,3 +20,19 @@ export function hasCurrentMeasurement(worker: Exposure, cutoff: string) {
     (!measurement.next_date || measurement.next_date >= cutoff),
   );
 }
+
+interface ExposureKey {
+  employee_id: string;
+  critical_activity_code: string;
+}
+
+export function pendingExposures<T extends ExposureKey & { arl_class: string | null }>(
+  candidates: T[],
+  workers: ExposureKey[],
+) {
+  const key = (item: ExposureKey) => item.employee_id + '|' + item.critical_activity_code;
+  const registered = new Set(workers.map(key));
+  return candidates.filter(candidate =>
+    (candidate.arl_class === 'IV' || candidate.arl_class === 'V') && !registered.has(key(candidate)),
+  );
+}
