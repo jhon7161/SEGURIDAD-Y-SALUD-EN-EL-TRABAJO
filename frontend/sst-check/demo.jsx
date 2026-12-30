@@ -19,6 +19,8 @@ import {tenantApi as api} from '../src/features/api/tenantApi'
 import {NotificationsPanel} from '../src/features/tenant/NotificationsPanel'
 import {TenantEmoPage} from '../src/features/tenant/TenantEmoPage'
 import {ConfirmProvider} from '../src/lib/confirm'
+import {AtelPrevention} from '../src/features/tenant/sst/AtelPrevention'
+import {SstImprovementPlan} from '../src/features/tenant/sst/SstImprovementPlan'
 
 const permissions = ['sst.manage', 'sst.read', 'employee.read'];
 if (!location.search.includes('limited')) permissions.push('sst.medical.read');
@@ -28,8 +30,21 @@ const store = configureStore({
   middleware: defaults => defaults().concat(api.middleware),
 });
 
-function Demo() {
-  const { pathname } = useLocation();
+export function Investigation() {
+  const {data} = api.useGetSstManagementRecordsQuery({record_type: 'atel'});
+  return data?.items[0] ? <AtelPrevention record={data.items[0]} manage /> : null;
+}
+
+export function Demo() {
+  const { pathname, search } = useLocation();
+  const params = new URLSearchParams(search);
+  if (params.has('atel')) return <main className="app-shell"><Investigation /></main>;
+  if (pathname === '/app/sst' && params.get('estandar') === '7.1.3') {
+    return <main className="app-shell">
+      <SstImprovementPlan standardCode="7.1.3" canManage onChanged={() => {}}
+        workspace={{year: Number(params.get('year')), can_edit: true}} />
+    </main>;
+  }
   return <main className="app-shell">
     <NotificationsPanel />
     {pathname === '/app/sst/salud' && <TenantEmoPage />}
