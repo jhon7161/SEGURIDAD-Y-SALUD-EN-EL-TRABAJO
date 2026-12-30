@@ -1,3 +1,4 @@
+import { currentExposure, hasCurrentMeasurement, healthCutoff } from '../healthCoverage';
 import { Alert } from '../../../../components/Alert';
 import {
   useGetSstHighRiskCandidatesQuery,
@@ -88,7 +89,10 @@ export function SstEpidemiologicalOverview({
   const genderEntries = Object.entries(summary?.by_gender ?? {});
   const ageEntries = Object.entries(summary?.by_age ?? {});
 
-  const highRiskWorkers = highRiskWorkspace?.high_risk_workers ?? [];
+  const cutoff = healthCutoff(year);
+  const highRiskWorkers = (highRiskWorkspace?.high_risk_workers ?? []).filter(
+    worker => currentExposure(worker, year, cutoff),
+  );
   const registeredHighRiskIds = new Set(
     highRiskWorkers.map((worker) => worker.employee_id),
   );
@@ -96,10 +100,10 @@ export function SstEpidemiologicalOverview({
     (candidate) => !registeredHighRiskIds.has(candidate.employee_id),
   );
   const measurementsPending = highRiskWorkers.filter(
-    (worker) => worker.measurements.length === 0,
+    (worker) => !hasCurrentMeasurement(worker, cutoff),
   ).length;
   const pensionPending = highRiskWorkers.filter(
-    (worker) => !worker.pension_scheme,
+    (worker) => worker.pension_scheme !== 'Pensión especial' && worker.pension_scheme !== 'Régimen general',
   ).length;
 
   const workerPrograms = programs.filter(
@@ -146,10 +150,10 @@ export function SstEpidemiologicalOverview({
           </span>
         </article>
         <article className="stat-card">
-          <span className="stat-label">Programas SVE</span>
+          <span className="stat-label">Inscripciones en programas SVE</span>
           <strong className="stat-value">{sveIncluded}</strong>
           <span className="stat-hint">
-            {sveCandidates} candidato(s) detectado(s)
+            {sveCandidates} candidaturas sumadas por programa
           </span>
         </article>
         <article className="stat-card">
@@ -229,8 +233,8 @@ export function SstEpidemiologicalOverview({
             <>
               <p className="sve-overview__lead">
                 {highRiskWorkers.length} trabajador(es) clasificado(s);{' '}
-                {measurementsPending} sin medición registrada y {pensionPending}{' '}
-                sin pensión especial.
+                {measurementsPending} sin medición vigente y {pensionPending}{' '}
+                sin régimen confirmado.
               </p>
               <div className="table-wrap">
                 <table className="data-table">
@@ -268,7 +272,7 @@ export function SstEpidemiologicalOverview({
                         </td>
                         <td>
                           <span className="table-secondary">
-                            {worker.measurements.length} registro(s)
+                            {hasCurrentMeasurement(worker, cutoff) ? 'Vigente' : 'Pendiente'} · {worker.measurements.length} registro(s)
                           </span>
                         </td>
                       </tr>

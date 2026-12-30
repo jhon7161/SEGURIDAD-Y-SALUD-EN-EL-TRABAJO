@@ -1,3 +1,4 @@
+import { healthProofSql, preventiveSql, activityResult, type HealthRecord } from './health-proof.js';
 import { planningCodes, planningResults, planningSql, type Snapshot } from './planning-proof.js';
 import { trainingProofSql, trainingResults, type TrainingProof } from './training-proof.js';
 import { colombiaToday } from '../../../lib/dates.js';
@@ -81,24 +82,6 @@ export async function loadAutoEvidence(
           AND c.start_date <= current_date
           AND (c.end_date IS NULL OR c.end_date >= current_date)
      ),
-     restrictions AS (
-       SELECT r.id, r.employee_id, r.start_date
-         FROM sst.occupational_recommendations r
-         JOIN hr.employees e
-           ON e.id = r.employee_id AND e.deleted_at IS NULL
-         JOIN hr.contracts c
-           ON c.employee_id = e.id AND c.tenant_id = e.tenant_id
-        WHERE r.tenant_id = $1
-          AND r.kind = 'restriction'
-          AND r.status = 'active'
-          AND r.deleted_at IS NULL
-          AND (r.end_date IS NULL OR r.end_date >= current_date)
-          AND e.employment_status NOT IN ('terminated', 'inactive')
-          AND c.deleted_at IS NULL
-          AND c.status = 'active'
-          AND c.start_date <= current_date
-          AND (c.end_date IS NULL OR c.end_date >= current_date)
-     ),
      areas AS (
        SELECT a.id
          FROM core.areas a
@@ -134,10 +117,14 @@ export async function loadAutoEvidence(
        (SELECT count(*) FROM active)::int AS emp_total,
        (
          SELECT count(*)
-           FROM active
-          WHERE birth_date IS NOT NULL
-            AND gender IS NOT NULL
-            AND hire_date IS NOT NULL
+           FROM active a JOIN hr.employees e ON e.id=a.id AND e.tenant_id=$1
+           JOIN hr.employee_sociodemographic_profiles sp ON sp.employee_id=a.id AND sp.tenant_id=$1
+          WHERE e.birth_date IS NOT NULL AND btrim(e.gender::text)<>''
+            AND btrim(e.phone)<>'' AND btrim(e.city)<>'' AND btrim(e.department)<>''
+            AND btrim(sp.shirt_size)<>'' AND btrim(sp.pants_size)<>'' AND btrim(sp.boot_size)<>''
+            AND NOT EXISTS (SELECT 1 FROM hr.sociodemographic_fields f
+             WHERE f.tenant_id=$1 AND f.is_active AND f.is_required AND f.deleted_at IS NULL
+               AND nullif(btrim(sp.data->>f.code),'') IS NULL)
        )::int AS emp_demographics,
        (
          SELECT count(*)
@@ -145,34 +132,7 @@ export async function loadAutoEvidence(
           WHERE job_profile_id IS NOT NULL
        )::int AS emp_profiles,
        (${affiliationsSql}) AS arl_covered,
-       (
-         SELECT count(*)
-           FROM active
-          WHERE EXISTS (
-            SELECT 1
-              FROM sst.occupational_exams x
-             WHERE x.tenant_id = $1
-               AND x.employee_id = active.id
-               AND x.deleted_at IS NULL
-               AND x.status = 'finished'
-               AND x.concept IN ('apto', 'apto_con_restricciones')
-               AND (x.next_exam_date IS NULL OR x.next_exam_date >= current_date)
-          )
-       )::int AS emo_covered,
-       (SELECT count(*) FROM restrictions)::int AS restriction_total,
-       (
-         SELECT count(*)
-           FROM restrictions r
-          WHERE EXISTS (
-            SELECT 1
-              FROM hr.job_relocations jr
-             WHERE jr.tenant_id = $1
-               AND jr.employee_id = r.employee_id
-               AND jr.status = 'applied'
-               AND jr.deleted_at IS NULL
-               AND (r.start_date IS NULL OR jr.effective_date >= r.start_date)
-          )
-       )::int AS restriction_covered,
+       health.*,
        (SELECT count(*) FROM areas)::int AS area_total,
        (
          SELECT count(*)
@@ -235,7 +195,8 @@ export async function loadAutoEvidence(
        FROM (${committeesSql}) committees
        CROSS JOIN (${highRiskSql}) risks
        CROSS JOIN (${standardProofSql}) proof
-       CROSS JOIN (${trainingProofSql}) training`,
+       CROSS JOIN (${trainingProofSql}) training
+       CROSS JOIN (${healthProofSql}) health`,
     [tenantId, year],
   );
 
@@ -463,60 +424,24 @@ export async function loadAutoEvidence(
     metrics: { deliveries: eppRow.total, completed: eppRow.completed },
   });
 
-  const emo = await client.query<{
-    exams_year: number;
-    active_recommendations: number;
-  }>(
-    `SELECT
-       (
-         SELECT count(*) FROM sst.occupational_exams
-          WHERE tenant_id = $1
-            AND deleted_at IS NULL
-            AND status = 'finished'
-            AND performed_date >= make_date($2, 1, 1)
-            AND performed_date < make_date($2 + 1, 1, 1)
-       )::int AS exams_year,
-       (
-         SELECT count(*) FROM sst.occupational_recommendations
-          WHERE tenant_id = $1
-            AND deleted_at IS NULL
-            AND status = 'active'
-       )::int AS active_recommendations`,
-    [tenantId, year],
-  );
-  const emoRow = emo.rows[0] ?? {
-    exams_year: 0,
-    active_recommendations: 0,
-  };
-  results.set('emo_activities', {
-    status:
-      emoRow.exams_year > 0 && emoRow.active_recommendations > 0
-        ? 'compliant'
-        : emoRow.exams_year > 0
-          ? 'partial'
-          : 'non_compliant',
-    summary:
-      emoRow.exams_year > 0
-        ? `${emoRow.exams_year} examen(es) ocupacional(es) realizado(s) en el año y ${emoRow.active_recommendations} recomendación(es) activa(s).`
-        : 'No hay exámenes ocupacionales realizados en el año. Regístralos en SST → EMO.',
-    metrics: {
-      exams_year: emoRow.exams_year,
-      active_recommendations: emoRow.active_recommendations,
-    },
-  });
-
+  const health = await client.query<HealthRecord>(preventiveSql, [tenantId, year]);
+  results.set('emo_activities', activityResult(health.rows.find(r => r.standard_code === '3.1.2'), year, colombiaToday()));
+  const diagnosis = health.rows.find(r => r.standard_code === '3.1.1');
+  const consolidated = diagnosis?.findings && ['complete', 'verified'].includes(diagnosis.status)
+    && diagnosis.population === String(row.emp_total) && diagnosis.diagnosis_year === String(year)
+    && year <= Number(colombiaToday().slice(0, 4)) && row.emp_demographics === row.emp_total;
   const demographicPct = pct(row.emp_demographics, row.emp_total);
   results.set('employee_demographics', {
     status:
       row.emp_total === 0
-        ? 'not_applicable'
-        : demographicPct >= 50
+        ? 'non_compliant'
+        : consolidated ? 'compliant' : demographicPct >= 50
           ? 'partial'
           : 'non_compliant',
     summary:
       row.emp_total === 0
         ? 'Sin colaboradores activos para caracterizar.'
-        : `${row.emp_demographics} de ${row.emp_total} colaboradores con datos sociodemográficos completos. Falta consolidar el diagnóstico de condiciones de salud.`,
+        : `${row.emp_demographics} de ${row.emp_total} colaboradores con datos sociodemográficos completos. ${consolidated ? 'Diagnóstico anual registrado.' : 'Revisa los perfiles y el diagnóstico anual.'}`,
     metrics: {
       total: row.emp_total,
       covered: row.emp_demographics,
@@ -562,7 +487,7 @@ export async function loadAutoEvidence(
   results.set('emo_current', {
     status:
       row.emp_total === 0
-        ? 'compliant'
+        ? 'non_compliant'
         : row.emo_covered === row.emp_total
           ? 'compliant'
           : row.emo_covered > 0
@@ -571,21 +496,22 @@ export async function loadAutoEvidence(
     summary:
       row.emp_total === 0
         ? 'Sin colaboradores activos con contrato vigente.'
-        : `${row.emo_covered} de ${row.emp_total} colaboradores con EMO vigente y concepto apto.`,
+        : `${row.emo_covered} de ${row.emp_total} colaboradores con último EMO apto, documentado y con próxima fecha vigente.`,
     metrics: { total: row.emp_total, covered: row.emo_covered },
   });
 
   results.set('emo_restrictions', {
     status:
-      row.restriction_total === 0
-        ? 'compliant'
+      row.emp_total === 0 || year > Number(colombiaToday().slice(0, 4))
+        ? 'non_compliant'
+        : row.restriction_total === row.restriction_covered ? 'compliant'
         : row.restriction_covered > 0
           ? 'partial'
           : 'non_compliant',
     summary:
       row.restriction_total === 0
-        ? 'Sin restricciones médico-laborales activas.'
-        : `${row.restriction_covered} de ${row.restriction_total} restricciones activas con reubicación aplicada. Revisa también ajustes del puesto y readaptación.`,
+        ? 'Sin recomendaciones ni restricciones activas en la población del corte.'
+        : `${row.restriction_covered} de ${row.restriction_total} recomendaciones y restricciones activas vinculadas a una reubicación aplicada. Revisa también ajustes del puesto y readaptación.`,
     metrics: {
       total: row.restriction_total,
       covered: row.restriction_covered,

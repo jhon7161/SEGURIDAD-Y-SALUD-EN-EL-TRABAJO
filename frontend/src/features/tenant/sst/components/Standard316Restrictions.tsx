@@ -1,3 +1,4 @@
+import { healthCutoff } from '../healthCoverage';
 import { useMemo, useState } from 'react';
 import { Alert } from '../../../../components/Alert';
 import { formatDateOnly } from '../../../../lib/format';
@@ -197,7 +198,12 @@ export function Standard316Restrictions({
     return map;
   }, [examsData?.items]);
 
-  const items = data?.items ?? [];
+  const cutoff = healthCutoff(workspace.year);
+  const items = (data?.items ?? []).filter((item) =>
+    cutoff >= workspace.year + '-01-01' && (!item.start_date || item.start_date <= cutoff) &&
+    (!item.end_date || item.end_date >= cutoff),
+  );
+  const allGroups = groupByEmployee(items, examsByEmployee);
   const filtered = items.filter((item) => {
     const term = search.trim().toLowerCase();
     if (!term) return true;
@@ -211,17 +217,17 @@ export function Standard316Restrictions({
     () => groupByEmployee(filtered, examsByEmployee),
     [examsByEmployee, filtered],
   );
-  const permanent = filtered.filter((item) => item.is_permanent).length;
-  const withRiskLimit = filtered.filter((item) => item.max_risk_level).length;
-  const relocationRestrictions = filtered.filter(
+  const permanent = items.filter((item) => item.is_permanent).length;
+  const withRiskLimit = items.filter((item) => item.max_risk_level).length;
+  const relocationRestrictions = items.filter(
     (item) => item.kind === 'restriction',
   ).length;
-  const workersWithRelocation = grouped.filter(
+  const workersWithRelocation = allGroups.filter(
     (group) => group.restrictions.length > 0,
   ).length;
   const summary = [
-    `${filtered.length} recomendación(es) o restricción(es) activas en ${grouped.length} trabajador(es).`,
-    `${relocationRestrictions} restricción(es) que ocasionan reubicación en ${workersWithRelocation} trabajador(es).`,
+    `${items.length} recomendación(es) o restricción(es) activas en ${allGroups.length} trabajador(es).`,
+    `${relocationRestrictions} restricción(es) registradas en ${workersWithRelocation} trabajador(es).`,
     `${permanent} son permanentes.`,
     `${withRiskLimit} tienen límite de nivel de riesgo.`,
   ].join(' ');
@@ -229,7 +235,8 @@ export function Standard316Restrictions({
   async function save(complete: boolean) {
     setError(null);
     setNotice(null);
-    if (complete && filtered.length === 0) {
+    if (isLoading || isError) return setError('Espera a que se carguen las recomendaciones.');
+    if (complete && items.length === 0) {
       setError(
         'Registra al menos una recomendación o restricción antes de marcar completo.',
       );
@@ -239,9 +246,8 @@ export function Standard316Restrictions({
       await form.saveRecord({
         payload: {
           ...form.payload,
-          recommendations_count: filtered.length,
-          implemented_count: filtered.filter((item) => item.status === 'active')
-            .length,
+          recommendations_count: items.length,
+          implemented_count: null,
           actions: summary,
           verification_date: new Date().toISOString().slice(0, 10),
           matrix_summary: summary,
@@ -273,7 +279,7 @@ export function Standard316Restrictions({
           <p>
             Lista de trabajadores con recomendaciones o restricciones activas,
             emitidas en las evaluaciones médicas ocupacionales. Muestra la
-            restricción que ocasiona la reubicación y el tiempo restante para
+            restricción registrada y el tiempo restante para
             el próximo examen. Se alimenta del módulo EMO.
           </p>
         </div>
@@ -302,15 +308,15 @@ export function Standard316Restrictions({
         <div className="emo-summary">
           <div>
             <span className="stat-label">Recomendaciones activas</span>
-            <strong>{filtered.length}</strong>
+            <strong>{items.length}</strong>
           </div>
           <div>
             <span className="stat-label">Trabajadores</span>
-            <strong>{grouped.length}</strong>
+            <strong>{allGroups.length}</strong>
           </div>
           <div>
             <span className="stat-label">
-              Restricciones que ocasionan reubicación
+              Restricciones registradas
             </span>
             <strong>{relocationRestrictions}</strong>
           </div>
@@ -360,7 +366,7 @@ export function Standard316Restrictions({
                       {group.restrictions.length > 0
                         ? ` · ${group.restrictions.length} restricción${
                             group.restrictions.length === 1 ? '' : 'es'
-                          } que ocasiona${group.restrictions.length === 1 ? '' : 'n'} reubicación`
+                          }`
                         : ''}
                     </p>
                   </div>
@@ -392,7 +398,7 @@ export function Standard316Restrictions({
                       <tr>
                         <th>Tipo</th>
                         <th>Restricción o recomendación</th>
-                        <th>Ocasiona reubicación</th>
+                        <th>Es restricción</th>
                         <th>Permanente</th>
                         <th>Vigencia</th>
                         <th>Nivel de riesgo</th>
@@ -431,7 +437,7 @@ export function Standard316Restrictions({
         </div>
 
         <div className="standard-form-footer">
-          <span className="table-secondary">{summary}</span>
+          <span className="table-secondary">{summary} La búsqueda solo cambia la lista. Una restricción no implica reubicación.</span>
           {canEdit && (
             <div className="row-actions">
               <button

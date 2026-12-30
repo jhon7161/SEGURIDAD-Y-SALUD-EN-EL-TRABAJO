@@ -1,4 +1,3 @@
-import { currentYear } from '../../../../lib/year';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../../../app/hooks';
@@ -286,6 +285,7 @@ export function Standard311Sociodemographic({
   async function save(complete: boolean) {
     setError(null);
     setNotice(null);
+    if (isLoading || isError || !data) return setError('Espera a que se carguen los perfiles.');
     if (complete && total === 0) {
       setError('Aún no hay perfiles sociodemográficos para consolidar.');
       return;
@@ -294,7 +294,7 @@ export function Standard311Sociodemographic({
       await form.saveRecord({
         payload: {
           ...form.payload,
-          diagnosis_year: currentYear,
+          diagnosis_year: workspace.year,
           population: total,
           variables: fields.map((field) => field.label).join(', '),
           findings,

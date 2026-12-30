@@ -7,11 +7,12 @@ const server = await createServer({
   server: { middlewareMode: true, hmr: false },
   optimizeDeps: { noDiscovery: true },
 });
-const [prevention, calendar, indicator, editor] = await Promise.all([
+const [prevention, calendar, indicator, editor, health] = await Promise.all([
   server.ssrLoadModule('/src/features/tenant/sst/prevention.ts'),
   server.ssrLoadModule('/src/lib/year.ts'),
   server.ssrLoadModule('/src/features/tenant/sst/indicatorData.ts'),
   server.ssrLoadModule('/src/features/tenant/sst/designChanges.ts'),
+  server.ssrLoadModule('/src/features/tenant/sst/healthCoverage.ts'),
 ]).finally(() => server.close());
 const { suggestions, scenarios, readYear, currentYear, inPeriod, years } = prevention;
 assert.equal(calendar.suggestedCycleYear(2026, 10), 2026);
@@ -67,3 +68,15 @@ assert.deepEqual(reconciled.pending.map(x=>x.id), ['2','3','4']);
 const classified = indicator.classifyAtelEvidence(indicator.getAtelEvents(investigations),docs);
 assert.equal(classified.filter(x=>x.linked).length,reconciled.linked.length);
 assert.equal(classified.filter(x=>!x.linked).length,reconciled.pending.length);
+
+const cutoff = health.healthCutoff(2026, new Date('2026-06-01T03:00:00Z'));
+assert.equal(cutoff, '2026-05-31');
+const exposed = { start_date: '2026-01-01', measurements: [
+  {date:'2025-12-31'}, {date:'2026-02-01',next_date:'2026-05-30'}, {date:'2026-06-01'},
+]};
+assert.equal(health.currentExposure(exposed, 2026, cutoff), true);
+assert.equal(health.currentExposure({...exposed,end_date:'2026-05-30'}, 2026, cutoff), false);
+assert.equal(health.currentExposure(exposed, 2027, cutoff), false);
+assert.equal(health.hasCurrentMeasurement(exposed, cutoff), false);
+exposed.measurements.push({date:cutoff,next_date:cutoff});
+assert.equal(health.hasCurrentMeasurement(exposed, cutoff), true);

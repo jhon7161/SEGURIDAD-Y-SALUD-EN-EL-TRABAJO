@@ -1,4 +1,3 @@
-import { currentYear } from '../../../../lib/year';
 import { useMemo, useState } from 'react';
 import { Alert } from '../../../../components/Alert';
 import { OpenFileButton } from '../../OpenFileButton';
@@ -26,7 +25,7 @@ function monthLabel(key: string): string {
   }).format(new Date(year, (month ?? 1) - 1, 1));
 }
 
-const CURRENT_YEAR = currentYear;
+
 
 export function Standard314Exams({
   workspace,
@@ -38,7 +37,8 @@ export function Standard314Exams({
   const { data: recommendationsData } = useGetEmoRecommendationsQuery({
     status: 'active',
   });
-  const [yearFilter, setYearFilter] = useState(String(CURRENT_YEAR));
+  const [selection, setSelection] = useState({ year: workspace.year, value: String(workspace.year) });
+  const yearFilter = selection.year === workspace.year ? selection.value : String(workspace.year);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const canEdit = canManage && workspace.can_edit;
@@ -46,10 +46,9 @@ export function Standard314Exams({
   const exams = data?.items ?? [];
   const recommendations = recommendationsData?.items ?? [];
   const years = Array.from(
-    new Set(
-      exams
+    new Set([String(workspace.year), ...exams
         .map((exam) => (exam.performed_date ?? exam.scheduled_date ?? '').slice(0, 4))
-        .filter(Boolean),
+        .filter(Boolean)],
     ),
   ).sort((a, b) => b.localeCompare(a));
   const filtered = exams.filter((exam) => {
@@ -90,12 +89,13 @@ export function Standard314Exams({
     (exam) => exam.active_restrictions > 0,
   ).length;
   const pending = filtered.filter((exam) => exam.status === 'pending').length;
-  const nextExams = filtered
-    .filter((exam) => exam.next_exam_date)
-    .sort((a, b) =>
-      (a.next_exam_date ?? '').localeCompare(b.next_exam_date ?? ''),
-    )
-    .slice(0, 5);
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
+  const annual = exams.filter((exam) =>
+    exam.status === 'finished' && exam.employee_id && exam.exam_type !== 'egreso' &&
+    exam.performed_date?.startsWith(workspace.year + '-') && exam.performed_date <= today,
+  );
+  const workers = new Set(annual.map((exam) => exam.employee_id)).size;
+  const annualSummary = `Registro ${workspace.year} · ${annual.length} evaluaciones finalizadas de ${workers} trabajadores, excluidos egresos.`;
   const summary = [
     `${filtered.length} evaluación(es) médica(s) ocupacional(es) en ${yearFilter === 'all' ? 'todo el historial' : yearFilter}.`,
     `${pending} pendiente(s) y ${withRestrictions} con restricciones activas.`,
@@ -105,26 +105,20 @@ export function Standard314Exams({
   async function save(complete: boolean) {
     setError(null);
     setNotice(null);
-    if (complete && filtered.length === 0) {
-      setError('Registra al menos una evaluación médica antes de marcar completo.');
+    if (isLoading || isError) return setError('Espera a que se carguen los exámenes.');
+    if (complete && workers === 0) {
+      setError('Registra al menos una evaluación finalizada de un trabajador en el año del registro antes de marcar completo.');
       return;
     }
     try {
       await form.saveRecord({
         payload: {
           ...form.payload,
-          exam_year: Number(yearFilter) || CURRENT_YEAR,
-          workers_evaluated: new Set(
-            filtered.map((exam) => exam.employee_id ?? exam.candidate_id),
-          ).size,
-          aptitude_results: summary,
-          next_exams: nextExams
-            .map(
-              (exam) =>
-                `${exam.employee_name}: ${formatDate(exam.next_exam_date)}`,
-            )
-            .join('\n'),
-          matrix_summary: summary,
+          exam_year: workspace.year,
+          workers_evaluated: workers,
+          aptitude_results: annualSummary,
+          next_exams: String(annual.filter((exam) => exam.next_exam_date && exam.next_exam_date >= today).length),
+          matrix_summary: annualSummary,
         },
         status: complete ? 'complete' : 'in_progress',
       });
@@ -204,7 +198,7 @@ export function Standard314Exams({
             <select
               className="input"
               value={yearFilter}
-              onChange={(event) => setYearFilter(event.target.value)}
+              onChange={(event) => setSelection({ year: workspace.year, value: event.target.value })}
             >
               <option value="all">Todo el historial</option>
               {years.map((year) => (
@@ -314,7 +308,7 @@ export function Standard314Exams({
         )}
 
         <div className="standard-form-footer">
-          <span className="table-secondary">{summary}</span>
+          <span className="table-secondary">{summary}<br />{annualSummary} Los filtros solo cambian la vista.</span>
           {canEdit && (
             <div className="row-actions">
               <button

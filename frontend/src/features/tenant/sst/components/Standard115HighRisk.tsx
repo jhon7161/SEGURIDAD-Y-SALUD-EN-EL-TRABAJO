@@ -1,3 +1,4 @@
+import { currentExposure, hasCurrentMeasurement, healthCutoff } from '../healthCoverage';
 import { RecordViews } from '../../RecordViews';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -309,19 +310,10 @@ export function Standard115HighRisk({
     });
   }, [workers, search, riskFilter, activityFilter, statusFilter]);
 
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
-  const cutoff = today < `${workspace.year}-12-31` ? today : `${workspace.year}-12-31`;
-  const activeWorkers = workers.filter(worker =>
-    cutoff >= `${workspace.year}-01-01` && worker.start_date && worker.start_date <= cutoff &&
-    (!worker.end_date || worker.end_date >= cutoff),
-  );
+  const cutoff = healthCutoff(workspace.year);
+  const activeWorkers = workers.filter(worker => currentExposure(worker, workspace.year, cutoff));
   const closedWorkers = workers.filter((worker) => worker.end_date);
-  const withMeasurements = activeWorkers.filter(
-    (worker) => worker.measurements.some(measurement =>
-      measurement.date >= worker.start_date && measurement.date <= cutoff &&
-      (!measurement.next_date || measurement.next_date >= cutoff),
-    ),
-  );
+  const withMeasurements = activeWorkers.filter(worker => hasCurrentMeasurement(worker, cutoff));
   const withPension = activeWorkers.filter(
     (worker) =>
       worker.pension_scheme === 'Pensión especial' ||

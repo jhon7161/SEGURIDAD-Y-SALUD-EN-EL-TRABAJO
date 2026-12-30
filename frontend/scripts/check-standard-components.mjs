@@ -430,7 +430,10 @@ const restrictions316Source = readFileSync(
 );
 for (const token of [
   'Próximo examen',
-  'Ocasiona reubicación',
+  'Es restricción',
+  'Una restricción no implica reubicación',
+  'recommendations_count: items.length',
+  'implemented_count: null',
   'relativeExamLabel',
   'useGetEmoExamsQuery',
 ]) {

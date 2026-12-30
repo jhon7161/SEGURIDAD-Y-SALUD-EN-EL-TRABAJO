@@ -263,3 +263,12 @@ En ciclos abiertos, 2.8.1 a 2.11.1 requieren ficha completa, responsable y sopor
 - **2.11.1.** Registrar fecha, cambio, tipo, origen, impacto, controles y aprobador. Un cierre requiere aprobación. El rechazo corresponde a cancelación.
 
 Desde cada ficha se puede consultar GTC 45 y las conexiones del año, o abrir el formulario de mejora con el estándar de origen y 7.1.4. Solo se crea la acción al guardar. El acceso a GTC 45 es de consulta y no vincula automáticamente una fila a un peligro. Estos controles no comprueban el contenido de los archivos ni certifican el estado jurídico de un tercero.
+
+### Medicina preventiva y vigilancia
+
+- 3.1.1 cruza perfiles del personal con contrato activo, campos obligatorios configurados y diagnóstico consolidado de la vigencia. Las diferencias entre la población del formulario y la contractual requieren revisión.
+- 3.1.2 revisa las filas declaradas ejecutadas, sus fechas, población, participantes, responsable y soporte. Una referencia de archivo no certifica su contenido. Las actividades programadas quedan fuera de este conteo.
+- 3.1.4 distingue evaluaciones realizadas durante el año de cobertura al corte. Esta última usa el examen finalizado más reciente, incluso si es anterior al año. El criterio automático exige concepto apto con o sin restricciones, ruta de soporte y próxima fecha vigente. Un egreso posterior impide recuperar la aptitud previa.
+- 3.1.6 cuenta recomendaciones y restricciones activas. El cruce automático solo reconoce reubicaciones aplicadas que incluyen la restricción concreta. Para otros ajustes se conserva la revisión por evidencia documental. Los resúmenes nuevos no atribuyen implementación por estado activo.
+- El tablero de vigilancia comparte con 1.1.5 el corte de Bogotá y la validación temporal de mediciones. Los conteos por programa pueden incluir a una misma persona varias veces.
+- Los cálculos de vigencias abiertas usan la plantilla activa actual y los estados disponibles. No reconstruyen contratos ni recomendaciones históricas. Las reglas de verificación son controles de datos de la aplicación.
