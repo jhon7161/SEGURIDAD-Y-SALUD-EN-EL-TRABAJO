@@ -9,6 +9,7 @@ import {
   listMyResponsibilities,
   listStandardEvidence,
   reviewEvidence,
+  verifyStoredEvidence,
   replaceCommitteeResponsibilities,
   updateResponsibility,
 } from '../../modules/tenant/sst/standards-service.js';
@@ -67,6 +68,12 @@ const sstStandardsRoutes: FastifyPluginAsync = async (app) => {
       return reply.status(201).send(result);
     },
   );
+
+  app.get('/sst/standard-evidence/:id/storage', tenantDbGuard('sst.read'), async (request, reply) => {
+    const { id } = standardEvidenceParamsSchema.parse(request.params);
+    const result = await verifyStoredEvidence(app.db, tenantContext(request), id);
+    return reply.header('Cache-Control', 'no-store').send(result);
+  });
 
   app.post('/sst/standard-evidence/:id/review', tenantDbGuard('sst.manage'), async (request, reply) => {
     const { id } = standardEvidenceParamsSchema.parse(request.params);

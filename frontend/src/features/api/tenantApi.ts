@@ -143,6 +143,7 @@ export const {
   useRecalculateSstSelfAssessmentMutation,
   useFinalizeSstSelfAssessmentMutation,
   useGetSstStandardEvidenceQuery,
+  useVerifySstEvidenceFileMutation,
   useCreateSstStandardEvidenceMutation,
   useDeleteSstStandardEvidenceMutation,
   useGetSstStandardWorkspaceQuery,

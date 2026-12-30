@@ -5,6 +5,7 @@ import { queryErrorMessage } from '../../../lib/api';
 import { Alert } from '../../../components/Alert';
 import { OpenFileButton } from '../OpenFileButton';
 import {
+  useVerifySstEvidenceFileMutation,
   useCreateSstStandardEvidenceMutation,
   useDeleteSstStandardEvidenceMutation,
   type SstStandardWorkspaceResponse,
@@ -49,6 +50,7 @@ export function StandardEvidencePanel({
 }: StandardEvidencePanelProps) {
   const [form, setForm] = useState<EvidenceForm>(emptyEvidence);
   const [error, setError] = useState<string | null>(null);
+  const [verify, check] = useVerifySstEvidenceFileMutation();
   const [notice, setNotice] = useState<string | null>(null);
   const [createEvidence, createState] = useCreateSstStandardEvidenceMutation();
   const [deleteEvidence, deleteState] = useDeleteSstStandardEvidenceMutation();
@@ -340,6 +342,16 @@ export function StandardEvidencePanel({
                     path={item.file_path}
                     label="Abrir PDF"
                   />
+                  <button type="button" className="button button--ghost button--small"
+                    disabled={check.isLoading} onClick={() => void verify(item.id)}>
+                    {check.originalArgs === item.id && check.isLoading ? 'Verificando…' : 'Verificar archivo'}
+                  </button>
+                  {check.originalArgs === item.id && (
+                    <div role="status">
+                      {check.isError ? queryErrorMessage(check.error, 'No se pudo verificar el archivo.')
+                        : check.data ? `PDF disponible · ${check.data.bytes.toLocaleString('es-CO')} bytes` : null}
+                    </div>
+                  )}
                 </td>
                 {canEdit && (
                   <td>

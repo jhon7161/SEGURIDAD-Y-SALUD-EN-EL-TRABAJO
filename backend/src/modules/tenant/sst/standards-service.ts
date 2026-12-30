@@ -1,3 +1,4 @@
+import { checkEvidenceObject } from './evidence-storage.js';
 import { assertCycleEditable, resolveSstYear } from './year.js';
 import { evidenceYearSql, evidenceBlockSql, bogotaDateSql } from './evidence-policy.js';
 import { applyDocumentReview, type reviewInput } from './document-review.js';
@@ -148,7 +149,21 @@ async function assertMembership(
   }
 }
 
+export async function verifyStoredEvidence(pool: Pool, actor: StandardsActor, id: string) {
+  const path = await withTransaction(pool, async client => {
+    await ctx(client, actor);
+    const { rows } = await client.query<{standard_code: string; file_path: string}>(
+      `SELECT standard_code, file_path FROM sst.standard_evidence
+       WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL`, [actor.tenantId, id]);
+    if (!rows[0]) throw new AppError('not_found', 'Evidencia no encontrada', 404);
+    await assertClinicalEvidenceAccess(client, rows[0].standard_code);
+    return rows[0].file_path;
+  });
+  return checkEvidenceObject(actor.tenantId, path);
+}
+
 export async function reviewEvidence(pool: Pool, actor: StandardsActor, id: string, input: ReturnType<typeof reviewInput.parse>) {
+  if (input.decision === 'approve') await verifyStoredEvidence(pool, actor, id);
   return withTransaction(pool, async client => {
     await ctx(client, actor);
     const { rows } = await client.query(

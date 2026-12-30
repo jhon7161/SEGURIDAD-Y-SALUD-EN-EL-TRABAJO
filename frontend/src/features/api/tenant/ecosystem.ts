@@ -235,6 +235,9 @@ export const ecosystemEndpoints = (builder: TenantBuilder) => ({
     }),
     providesTags: ['SstStandards'],
   }),
+  verifySstEvidenceFile: builder.mutation<{ bytes: number }, string>({
+    query: id => ({ url: `/v1/tenant/sst/standard-evidence/${id}/storage`, method: 'GET' }),
+  }),
   createSstStandardEvidence: builder.mutation<
     { id: string },
     {

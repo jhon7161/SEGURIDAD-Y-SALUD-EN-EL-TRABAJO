@@ -196,3 +196,9 @@ La ficha envía el año seleccionado incluso si la firma pertenece a otro año. 
 En el ciclo abierto el tablero separa el total registrado de los soportes admisibles. Excluye rutas vacías, firmas futuras y archivos vencidos según la fecha de Bogotá. Los soportes directos sin revisión siguen admitidos. Al iniciar control documental se exige aprobación. Una versión pendiente o devuelta conserva la anterior aprobada. Una aprobación posterior con firma vigente la sustituye dentro de la misma empresa, estándar, código y año. Si la nueva versión vence, la anterior no se reactiva. La numeración continúa entre años y una revisión pendiente solo bloquea otra de su vigencia.
 
 El conteo usa los metadatos registrados. La existencia física del archivo, su contenido y la suficiencia técnica deben verificarse por separado. La calificación declarada se conserva separada del cumplimiento verificado.
+
+### Consulta de disponibilidad en Storage
+
+En la ficha, «Verificar archivo» consulta los metadatos de un soporte de la empresa en el bucket privado sst-evidence. El servidor comprueba de nuevo la disponibilidad al aprobar una versión. No permite aprobar si la consulta falla, la ruta no corresponde a la carpeta de estándares de la empresa, el objeto falta, su tamaño es cero o su tipo declarado no es PDF. La devolución permanece disponible para corregir el soporte.
+
+La consulta no descarga ni inspecciona el contenido. Su resultado es puntual y no modifica la calificación histórica ni recalcula automáticamente los soportes sin revisión.
