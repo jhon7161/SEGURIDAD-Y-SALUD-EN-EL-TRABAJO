@@ -1,3 +1,5 @@
+import { assertEvaluationReady } from './planning-proof.js';
+import { colombiaToday } from '../../../lib/dates.js';
 import { evidenceBlockSql, evidenceYearSql } from './evidence-policy.js';
 import { SHARED_STANDARD_CODES } from "./standard-scope.js";
 import { isDeepStrictEqual } from "node:util";
@@ -602,6 +604,9 @@ export async function saveStandardRecordWithClient(
   const status =
     input.status ?? (hasAll ? "complete" : hasAny ? "in_progress" : "draft");
   const completing = status === "complete" || status === "verified";
+  if (completing && code === '2.3.1') {
+    await assertEvaluationReady(client, actor.tenantId, resolvedYear, payload.initial_evaluation, colombiaToday());
+  }
   if (completing && !required.length) assertRecordContent(code, payload);
   if (completing && required.length && !hasAll) {
     const labels = (standard.field_schema ?? [])

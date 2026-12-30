@@ -204,7 +204,7 @@ export async function listStandardEvidence(
                   'status',dr.status,'owner',coalesce(own.full_name,own.email),
                   'reviewer',coalesce(rev.full_name,rev.email),'note',dr.metadata->>'note',
                   'decided_at',dr.metadata->>'decided_at') END AS document_review,
-                e.expires_at::text, e.year, e.retention_until::text, ${evidenceBlockSql} AS verification_block,
+                e.expires_at::text, ${evidenceYearSql} AS year, e.retention_until::text, ${evidenceBlockSql} AS verification_block,
                 e.related_standard_codes, e.source_type, e.source_id,
                 CASE
                   WHEN e.expires_at IS NULL THEN 'valid'

@@ -239,3 +239,16 @@ El motor reemplaza la regla genérica de gestión para cuatro estándares. El pu
 | 1.2.3 | Cada asignación activa de responsable SST requiere certificado de 50 horas o más aprobado, con archivo, expedición y vencimiento vigentes. Si no hay registro individual del curso se acepta el soporte de curso de la designación con fechas vigentes. Una revisión pendiente o rechazada tiene prioridad sobre el soporte anterior. Los demás miembros del listado de capacitación no amplían el denominador. |
 
 La ficha de inducción conserva el resumen completo de certificados emitidos en el año, aun al buscar o filtrar por tipo. El conteo de certificados emitidos incluye históricos de ese año. La cobertura verificada solo considera personas activas y certificados válidos. No se recalculan cierres anuales.
+
+### Planificación y gestión anual
+
+Los seis controles requieren una ficha completa o verificada de la misma empresa y año. Un adjunto genérico no sustituye el registro. Las comprobaciones reflejan criterios internos del producto. No certifican firmas, contenido documental ni cumplimiento jurídico.
+
+| Estándar | Datos que se contrastan |
+| --- | --- |
+| 2.2.1 | Las tres referencias de objetivos de la plantilla, identificadores distintos y filas con objetivo, indicador, meta numérica, periodo y responsable. Una meta de cero es válida. |
+| 2.3.1 | Evaluador, rol, fecha del año no futura y resultado para todos los demás ítems aplicables. El propio 2.3.1 se excluye para evitar dependencia circular. Evaluar un ítem no significa que cumpla. |
+| 2.4.1 | Año del plan, responsable, aprobador y fecha de aprobación. Actividades con nombre, responsable, objetivo y fechas ordenadas de la vigencia. Al menos un vínculo a un objetivo medible del mismo año, sin referencias rotas y con soporte anual admisible. Se comprueba la planificación, no la ejecución. |
+| 2.5.1 | Documento, tipo, ubicación o caja, fecha de archivo no futura, retención y responsable. La vista de soportes filtra por año y admisibilidad. |
+| 2.6.1 | Informes con fecha del periodo hasta hoy, audiencia, resultados, decisiones, responsable, referencia de evidencia y soporte anual admisible. |
+| 2.7.1 | Norma, requisito, responsable, resultado y evidencia por fila. Las últimas revisiones legales registradas para el año deben estar verificadas y sin alcance pendiente. Un resultado negativo documentado puede acreditar la evaluación de la matriz y sigue siendo un incumplimiento de la norma correspondiente. |

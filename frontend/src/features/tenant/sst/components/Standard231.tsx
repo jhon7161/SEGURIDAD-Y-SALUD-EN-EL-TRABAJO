@@ -239,7 +239,7 @@ export function Standard231({
 }: StandardComponentProps) {
   const form = useStandardRecordForm(workspace, onChanged);
   const planning = useSstPlanningContext(workspace.year);
-  const { data, isLoading, isError, error } = useGetSstSelfAssessmentQuery({
+  const { currentData: data, isLoading, isError, error } = useGetSstSelfAssessmentQuery({
     year: workspace.year,
   });
   const [updateItem] = useUpdateSstSelfAssessmentItemMutation();
@@ -331,9 +331,15 @@ export function Standard231({
       setErrorMessage('Registra el nombre de la persona que realiza la evaluación.');
       return;
     }
-    if (complete && evaluated === 0) {
+    const remaining = items.filter(item => item.code !== '2.3.1');
+    const pending = remaining.filter(item => item.status === 'pending');
+    if (complete && (!meta.evaluation_date.startsWith(workspace.year + '-') || meta.evaluation_date > todayLocal())) {
+      setErrorMessage('Registra una fecha de esta vigencia que no sea futura.');
+      return;
+    }
+    if (complete && (!remaining.length || pending.length || isError)) {
       setErrorMessage(
-        'Evalúa al menos un estándar antes de marcar la evaluación inicial como completa.',
+        pending.length ? `Quedan ${pending.length} estándares por evaluar. Revisa ${pending.slice(0, 5).map(item => item.code).join(', ')}.` : 'Carga los estándares aplicables para completar la evaluación.',
       );
       return;
     }

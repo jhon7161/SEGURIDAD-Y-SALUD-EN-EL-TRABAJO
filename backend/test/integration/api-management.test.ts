@@ -182,7 +182,7 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
     );
   });
 
-  it('completa el registro con evidencia y alimenta la autoevaluación', async () => {
+  it('el soporte genérico alimenta la mejora sin sustituir el plan anual', async () => {
     const updated = await expectStatus(
       h,
       'PATCH',
@@ -237,7 +237,7 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
       ]),
     );
     expect(byCode.get('2.4.1')).toMatchObject({
-      status: 'compliant',
+      status: 'non_compliant',
       source: 'auto',
     });
     expect(byCode.get('7.1.4')).toMatchObject({
@@ -246,7 +246,7 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
     });
   });
 
-  it('elimina el registro y deja de justificar el estándar', async () => {
+  it('elimina el registro y deja de justificar la acción de mejora', async () => {
     await expectStatus(
       h,
       'DELETE',
@@ -273,7 +273,7 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
       { token: adminToken, body: { year } },
     );
     const item = recalculated.body.items.find(
-      (row: { code: string }) => row.code === '2.4.1',
+      (row: { code: string }) => row.code === '7.1.4',
     );
     expect(item).toMatchObject({ status: 'non_compliant', source: 'auto' });
   });

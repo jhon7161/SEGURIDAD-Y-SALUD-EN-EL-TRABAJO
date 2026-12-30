@@ -1,3 +1,4 @@
+import { evidenceStatus } from '../evidenceStatus';
 import { useMemo } from 'react';
 import { Alert } from '../../../../components/Alert';
 import {
@@ -26,9 +27,9 @@ function Standard251SourcePanel({ year }: { year: number }) {
   const evidenceItems = useMemo(
     () =>
       (evidenceQuery.data?.items ?? []).filter((item) =>
-        Boolean(item.file_path),
+        item.year === year && Boolean(item.file_path?.trim()) && evidenceStatus(item).eligible,
       ),
-    [evidenceQuery.data?.items],
+    [evidenceQuery.data?.items, year],
   );
   const rows = useMemo(
     () => buildDocumentaryDocumentRows(items, evidenceItems),
@@ -51,7 +52,7 @@ function Standard251SourcePanel({ year }: { year: number }) {
       >
         <summary>
           <span>
-            <strong>Documentos mínimos del SG-SST</strong>
+            <strong>Documentos mínimos del SG-SST · soportes vigentes de {year}</strong>
             <span className="table-secondary">
               Artículo 2.2.4.6.12 · {rows.length} documentos
             </span>

@@ -1,3 +1,4 @@
+import { planningCodes, planningResults, planningSql, type Snapshot } from './planning-proof.js';
 import { trainingProofSql, trainingResults, type TrainingProof } from './training-proof.js';
 import { colombiaToday } from '../../../lib/dates.js';
 import { affiliationsSql, committeesSql, highRiskSql } from './coverage-proof.js';
@@ -339,6 +340,15 @@ export async function loadAutoEvidence(
   if (stats.rows[0]) {
     for (const [key, result] of trainingResults(stats.rows[0], row.emp_total, year, colombiaToday())) {
       results.set(key, result);
+    }
+  }
+
+  if (management.rows.some(item => planningCodes.includes(item.code))) {
+    const snapshot = await client.query<Snapshot>(planningSql, [tenantId, year, planningCodes]);
+    if (snapshot.rows[0]) {
+      for (const [key, result] of planningResults(snapshot.rows[0], year, colombiaToday())) {
+        results.set(key, result);
+      }
     }
   }
 

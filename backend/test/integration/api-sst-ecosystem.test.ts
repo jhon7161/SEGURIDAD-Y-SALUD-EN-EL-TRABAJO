@@ -1,3 +1,4 @@
+import { colombiaToday, colombiaYear } from '../../src/lib/dates.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createApiHarness,
@@ -12,10 +13,10 @@ const describeDb = RUN ? describe : describe.skip;
 function dateOffset(days: number): string {
   const now = new Date();
   now.setUTCDate(now.getUTCDate() + days);
-  return now.toISOString().slice(0, 10);
+  return colombiaToday(now);
 }
 
-const YEAR = new Date().getUTCFullYear();
+const YEAR = colombiaYear();
 const FULL_DESIGN = {
   context: {
     scope: 'Clínica ambulatoria de integración con dos sedes y laboratorio.',
@@ -307,16 +308,13 @@ describeDb('integración HTTP: ecosistema SG-SST por ciclo anual', () => {
       200,
       { token: adminToken },
     );
-    const applicable = assessment.body.items.filter(
-      (item: { code: string }) =>
-        !['3.1.1', '3.1.4', '3.1.5', '3.1.6', '3.1.7'].includes(item.code),
-    );
-    expect(applicable.length).toBeGreaterThanOrEqual(3);
-    const [first, second, third] = applicable as Array<{
-      id: string;
-      code: string;
-    }>;
-    for (const item of [first!, second!, third!]) {
+    // Casos documentales y un caso estructurado. El orden del catálogo puede cambiar.
+    const [first, second, third, structured] = ['2.8.1', '2.9.1', '2.10.1', '2.4.1'].map(code => {
+      const item = assessment.body.items.find((entry: { code: string }) => entry.code === code);
+      expect(item, code).toBeDefined();
+      return item as { id: string; code: string };
+    });
+    for (const item of [first!, second!, third!, structured!]) {
       await expectStatus(
         h,
         'PATCH',
@@ -336,6 +334,7 @@ describeDb('integración HTTP: ecosistema SG-SST por ciclo anual', () => {
     await expectStatus(h, 'POST', '/v1/tenant/sst/standard-evidence', 201, {
       token: adminToken,
       body: {
+        year: YEAR,
         standard_code: first!.code,
         title: 'Evidencia vigente con vencimiento futuro',
         file_path: `${h.tenantA.tenantId}/ecosystem/${first!.code}-vigente.pdf`,
@@ -347,12 +346,24 @@ describeDb('integración HTTP: ecosistema SG-SST por ciclo anual', () => {
     await expectStatus(h, 'POST', '/v1/tenant/sst/standard-evidence', 201, {
       token: adminToken,
       body: {
+        year: YEAR,
         standard_code: second!.code,
         title: 'Evidencia por vencer en diez días',
         file_path: `${h.tenantA.tenantId}/ecosystem/${second!.code}-por-vencer.pdf`,
         file_name: 'evidencia-por-vencer.pdf',
         signed_date: dateOffset(-300),
         expires_at: dateOffset(10),
+      },
+    });
+
+    await expectStatus(h, 'POST', '/v1/tenant/sst/standard-evidence', 201, {
+      token: adminToken,
+      body: {
+        year: YEAR,
+        standard_code: structured!.code,
+        title: 'Soporte sin actividades ni aprobación',
+        file_path: `${h.tenantA.tenantId}/standards/plan.pdf`,
+        signed_date: dateOffset(0),
       },
     });
 
@@ -388,6 +399,8 @@ describeDb('integración HTTP: ecosistema SG-SST por ciclo anual', () => {
     const thirdItem = items.body.items.find(
       (item: { code: string }) => item.code === third!.code,
     );
+    expect(items.body.items.find((item: { code: string }) => item.code === structured!.code))
+      .toMatchObject({ verifiedStatus: 'declared_only', verifiedScore: 0, evidenceValid: 1 });
     expect(firstItem).toMatchObject({
       verifiedStatus: 'verified',
       evidenceValid: 1,
