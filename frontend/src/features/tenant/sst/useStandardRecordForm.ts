@@ -167,18 +167,45 @@ export function useStandardRecordForm(
     setError(null);
     try {
       const payloadToSave = { ...(options.payload ?? payload) };
-      const effectiveResponsibleUserId =
-        options.responsible_user_id !== undefined
-          ? options.responsible_user_id
-          : responsibleUserId ??
-            (!responsibleTouched ? defaultResponsible?.userId ?? null : null);
-      const effectiveResponsibleEmployeeId =
+      const recordHasResponsible = Boolean(
+        workspace.record?.responsible_user_id ||
+          workspace.record?.responsible_employee_id,
+      );
+      const baselineResponsibleUserId = recordHasResponsible
+        ? (workspace.record?.responsible_user_id ?? null)
+        : (defaultResponsible?.userId ?? null);
+      const baselineResponsibleEmployeeId = recordHasResponsible
+        ? (workspace.record?.responsible_employee_id ?? null)
+        : (defaultResponsible?.employeeId ?? null);
+      let effectiveResponsibleUserId: string | null;
+      let effectiveResponsibleEmployeeId: string | null;
+      if (
+        options.responsible_user_id !== undefined ||
         options.responsible_employee_id !== undefined
-          ? options.responsible_employee_id
-          : responsibleEmployeeId ??
-            (!responsibleTouched
-              ? defaultResponsible?.employeeId ?? null
-              : null);
+      ) {
+        const onlyUser = options.responsible_user_id !== undefined &&
+          options.responsible_employee_id === undefined;
+        const onlyEmployee = options.responsible_employee_id !== undefined &&
+          options.responsible_user_id === undefined;
+        effectiveResponsibleUserId =
+          options.responsible_user_id !== undefined
+            ? options.responsible_user_id
+            : onlyEmployee && responsibleEmployeeId === options.responsible_employee_id
+              ? responsibleUserId
+              : null;
+        effectiveResponsibleEmployeeId =
+          options.responsible_employee_id !== undefined
+            ? options.responsible_employee_id
+            : onlyUser && responsibleUserId === options.responsible_user_id
+              ? responsibleEmployeeId
+              : null;
+      } else if (responsibleTouched) {
+        effectiveResponsibleUserId = responsibleUserId;
+        effectiveResponsibleEmployeeId = responsibleEmployeeId;
+      } else {
+        effectiveResponsibleUserId = baselineResponsibleUserId;
+        effectiveResponsibleEmployeeId = baselineResponsibleEmployeeId;
+      }
       if (
         !payloadToSave.responsible_name &&
         defaultResponsible &&

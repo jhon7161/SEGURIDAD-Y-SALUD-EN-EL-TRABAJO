@@ -10,6 +10,7 @@ import {
   sstDesignationSchema,
   sstRetirementSchema,
 } from '../src/modules/tenant/sst/standards-schemas.js';
+import { assertResponsibilityIdentity } from '../src/modules/tenant/sst/responsible-service.js';
 import { saveStandardRecordWithClient } from '../src/modules/tenant/sst/workspace-service.js';
 import { loadAutoEvidence } from '../src/modules/tenant/sst/auto-evidence.js';
 
@@ -105,6 +106,46 @@ function database(
 beforeEach(() => vi.mocked(saveStandardRecordWithClient).mockClear());
 
 describe('responsable SG-SST', () => {
+  it('guarda usuario y colaborador resueltos de una misma persona', async () => {
+    const employeeId = '11111111-1111-4111-8111-111111111111';
+    const userId = '22222222-2222-4222-8222-222222222222';
+    const fake = createFakePool((sql) => {
+      if (sql.includes('FROM hr.employees')) return ok([{ user_id: userId }]);
+      if (sql.includes('FROM core.memberships')) return ok([{ exists: 1 }]);
+      if (sql.includes('INSERT INTO sst.responsibility_assignments')) {
+        return ok([{ id }]);
+      }
+      return ok();
+    });
+    await createResponsibility(fake.pool, actor, {
+      audience: 'manager',
+      employee_id: employeeId,
+      responsibility: 'Coordinar el SG-SST de la sede.',
+    });
+    const inserted = fake.queries.find((query) =>
+      query.sql.includes('INSERT INTO sst.responsibility_assignments'),
+    )!;
+    expect(inserted.params?.[3]).toBe(userId);
+    expect(inserted.params?.[4]).toBe(employeeId);
+  });
+
+  it('rechaza usuario y colaborador que no son la misma persona', async () => {
+    const fake = createFakePool((sql) =>
+      sql.includes('SELECT user_id FROM hr.employees')
+        ? ok([{ user_id: '22222222-2222-4222-8222-222222222222' }])
+        : ok(),
+    );
+    const client = await fake.pool.connect();
+    await expect(
+      assertResponsibilityIdentity(
+        client,
+        actor.tenantId,
+        '11111111-1111-4111-8111-111111111111',
+        '33333333-3333-4333-8333-333333333333',
+      ),
+    ).rejects.toThrow('misma persona');
+  });
+
   it('retira por renuncia, conserva fechas y limpia el registro en una transacción', async () => {
     const fake = database();
     await updateResponsibility(fake.pool, actor, id, { retirement });

@@ -10,6 +10,7 @@ import {
   retireSstDesignation,
   saveSstDesignation,
 } from './responsible-service.js';
+import { resolveResponsibilityIdentity } from './responsibility-identity.js';
 import type {
   CreateResponsibilityInput,
   CreateStandardEvidenceInput,
@@ -426,6 +427,12 @@ export async function createResponsibility(
       await assertEmployee(client, actor.tenantId, input.employee_id);
       await assertPosition(client, actor.tenantId, input.position_id);
       await assertMembership(client, actor.tenantId, input.user_id);
+      const identity = await resolveResponsibilityIdentity(
+        client,
+        actor.tenantId,
+        input.employee_id,
+        input.user_id,
+      );
 
       if (
         input.designation &&
@@ -453,8 +460,8 @@ export async function createResponsibility(
           actor.tenantId,
           input.standard_code ?? null,
           input.audience,
-          input.user_id ?? null,
-          input.employee_id ?? null,
+          identity.userId,
+          identity.employeeId,
           input.position_id ?? null,
           input.responsibility,
           input.evidence_path ?? null,
@@ -470,8 +477,8 @@ export async function createResponsibility(
           actor,
           {
             id,
-            employee_id: input.employee_id ?? null,
-            user_id: input.user_id ?? null,
+            employee_id: identity.employeeId,
+            user_id: identity.userId,
             signed_date: input.signed_date ?? null,
             evidence_path: input.evidence_path ?? null,
           },
@@ -600,6 +607,14 @@ export async function updateResponsibility(
       await assertEmployee(client, actor.tenantId, merged.employee_id);
       await assertPosition(client, actor.tenantId, merged.position_id);
       await assertMembership(client, actor.tenantId, merged.user_id);
+      const identity = await resolveResponsibilityIdentity(
+        client,
+        actor.tenantId,
+        merged.employee_id,
+        merged.user_id,
+      );
+      merged.employee_id = identity.employeeId;
+      merged.user_id = identity.userId;
       if (
         row.audience === 'sst_responsible' &&
         row.status === 'inactive' &&
@@ -712,11 +727,19 @@ export async function replaceCommitteeResponsibilities(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
+      const resolvedResponsibilities = [];
       for (const item of input.responsibilities) {
         await assertStandard(client, item.standard_code);
         await assertEmployee(client, actor.tenantId, item.employee_id);
         await assertPosition(client, actor.tenantId, item.position_id);
         await assertMembership(client, actor.tenantId, item.user_id);
+        const identity = await resolveResponsibilityIdentity(
+          client,
+          actor.tenantId,
+          item.employee_id,
+          item.user_id,
+        );
+        resolvedResponsibilities.push({ item, identity });
       }
 
       let deleted = 0;
@@ -733,7 +756,7 @@ export async function replaceCommitteeResponsibilities(
         deleted = result.rowCount ?? 0;
       }
 
-      for (const item of input.responsibilities) {
+      for (const { item, identity } of resolvedResponsibilities) {
         await client.query(
           `INSERT INTO sst.responsibility_assignments
              (tenant_id, standard_code, audience, user_id, employee_id,
@@ -743,8 +766,8 @@ export async function replaceCommitteeResponsibilities(
             actor.tenantId,
             item.standard_code ?? null,
             item.audience,
-            item.user_id ?? null,
-            item.employee_id ?? null,
+            identity.userId,
+            identity.employeeId,
             item.position_id ?? null,
             item.responsibility,
             item.signed_date ?? null,

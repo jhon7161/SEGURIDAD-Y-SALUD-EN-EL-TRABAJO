@@ -7,6 +7,16 @@ import type {
 import type { StandardsActor } from './standards-service.js';
 import { saveStandardRecordWithClient } from './workspace-service.js';
 import { assertCycleEditable } from './year.js';
+import { resolveResponsibilityIdentity } from './responsibility-identity.js';
+
+export async function assertResponsibilityIdentity(
+  client: PoolClient,
+  tenantId: string,
+  employeeId: string | null | undefined,
+  userId: string | null | undefined,
+) {
+  await resolveResponsibilityIdentity(client, tenantId, employeeId, userId);
+}
 
 export async function lockSstResponsible(
   client: PoolClient,
@@ -71,6 +81,12 @@ export async function saveSstDesignation(
   input: SstDesignationInput,
 ) {
   await assertEditable(client, actor, input.year);
+  const identity = await resolveResponsibilityIdentity(
+    client,
+    actor.tenantId,
+    assignment.employee_id,
+    assignment.user_id,
+  );
   if (!assignment.signed_date) {
     throw new AppError(
       'bad_request',
@@ -134,8 +150,8 @@ export async function saveSstDesignation(
     [
       assignment.id,
       actor.tenantId,
-      assignment.employee_id,
-      assignment.user_id,
+      identity.employeeId,
+      identity.userId,
       input.full_name,
       input.document_number,
       input.position_name,
@@ -160,7 +176,7 @@ export async function saveSstDesignation(
     {
       payload: {
         assignment_id: assignment.id,
-        employee_id: assignment.employee_id,
+        employee_id: identity.employeeId,
         full_name: input.full_name,
         responsible_name: input.full_name,
         document_number: input.document_number,
@@ -177,8 +193,8 @@ export async function saveSstDesignation(
       },
       status: complete ? 'complete' : 'in_progress',
       summary: `Responsable del SG-SST: ${input.full_name}`,
-      responsible_employee_id: assignment.employee_id,
-      responsible_user_id: assignment.user_id,
+      responsible_employee_id: identity.employeeId,
+      responsible_user_id: identity.userId,
       due_date: assignment.signed_date,
     },
     input.year,

@@ -21,6 +21,7 @@ import {
   isCycleLocked,
   resolveSstYear,
 } from "./year.js";
+import { resolveResponsibilityIdentity } from "./responsibility-identity.js";
 import type {
   OverrideStandardInput,
   SaveStandardRecordInput,
@@ -494,6 +495,17 @@ export async function saveStandardRecordWithClient(
   const resolvedYear =
     year ?? (await resolveSstYear(client, actor.tenantId));
   await assertCycleEditable(client, actor.tenantId, resolvedYear);
+  const responsibility = await resolveResponsibilityIdentity(
+    client,
+    actor.tenantId,
+    input.responsible_employee_id,
+    input.responsible_user_id,
+  );
+  input = {
+    ...input,
+    responsible_employee_id: responsibility.employeeId,
+    responsible_user_id: responsibility.userId,
+  };
   const standard = await loadStandard(client, code);
   if (code === "1.1.1" || code === "1.1.3") {
     await client.query(

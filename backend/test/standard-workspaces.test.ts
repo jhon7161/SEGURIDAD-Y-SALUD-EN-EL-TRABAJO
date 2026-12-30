@@ -47,6 +47,14 @@ function recordDatabase(
       ]);
     if (sql.includes('FROM sst.standard_records'))
       return ok(stored ? [stored] : []);
+    if (sql.includes('FROM hr.employees'))
+      return ok([
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          user_id: '33333333-3333-4333-8333-333333333333',
+        },
+      ]);
+    if (sql.includes('FROM core.memberships')) return ok([{ exists: 1 }]);
     if (sql.includes('INSERT INTO sst.standard_records')) {
       stored = {
         ...record,
@@ -138,6 +146,26 @@ describe('guardados del responsable SG-SST', () => {
       2026,
     );
     expect(fake.history).toHaveLength(1);
+    client.release();
+  });
+  it('resuelve la identidad al guardar identificadores parciales del responsable', async () => {
+    const fake = recordDatabase();
+    const client = await fake.pool.connect();
+    await saveStandardRecordWithClient(
+      client,
+      actor,
+      '1.1.2',
+      {
+        payload: {},
+        responsible_employee_id: '22222222-2222-4222-8222-222222222222',
+      },
+      2026,
+    );
+    const inserted = fake.queries.find((query) =>
+      query.sql.includes('INSERT INTO sst.standard_records'),
+    )!;
+    expect(inserted.params?.[5]).toBe('33333333-3333-4333-8333-333333333333');
+    expect(inserted.params?.[6]).toBe('22222222-2222-4222-8222-222222222222');
     client.release();
   });
   it('no pierde el retiro al limpiar los datos del responsable', async () => {
