@@ -1,3 +1,4 @@
+import { SHARED_STANDARD_CODES } from "./standard-scope.js";
 import { isDeepStrictEqual } from "node:util";
 import type { Pool, PoolClient } from "pg";
 import { setTenantContext, withTransaction } from "../../../lib/db.js";
@@ -204,21 +205,34 @@ async function loadStandard(
   return row;
 }
 
+
+function storeFor(code: string, year: number | null) {
+  const annual = year !== null && !SHARED_STANDARD_CODES.includes(code);
+  return {
+    annual,
+    records: annual ? 'sst.standard_records_annual' : 'sst.standard_records',
+    revisions: annual ? 'sst.standard_record_history_annual' : 'sst.standard_record_history',
+  };
+}
+
 async function loadRecord(
   client: PoolClient,
   tenantId: string,
   code: string,
+  year: number | null,
   cutoff: string | null = null,
 ): Promise<RecordRow | null> {
+  const store = storeFor(code, year);
   const result = await client.query<RecordRow>(
     `SELECT id, status, payload, summary, responsible_user_id,
             responsible_employee_id, due_date::text, completed_at::text,
             manual_override, override_status, override_reason,
             override_by, override_at::text, created_at::text, updated_at::text
-       FROM sst.standard_records
+       FROM ${store.records}
       WHERE tenant_id = $1 AND standard_code = $2 AND deleted_at IS NULL
-        AND ($3::timestamptz IS NULL OR updated_at <= $3)`,
-    [tenantId, code, cutoff],
+        AND ($3::timestamptz IS NULL OR updated_at <= $3)
+        ${store.annual ? 'AND year = $4' : ''}`,
+    store.annual ? [tenantId, code, cutoff, year] : [tenantId, code, cutoff],
   );
   return result.rows[0] ?? null;
 }
@@ -265,11 +279,11 @@ async function loadEvidence(
        FROM sst.standard_evidence
       CROSS JOIN (SELECT (coalesce($3::timestamptz, now()) AT TIME ZONE 'America/Bogota')::date AS reference_day) AS dates
       WHERE tenant_id = $1 AND standard_code = $2 AND deleted_at IS NULL
-        AND ($3::timestamptz IS NULL OR
-             (created_at <= $3 AND updated_at <= $3 AND
-              coalesce(year, extract(year FROM coalesce(signed_date, (created_at AT TIME ZONE 'America/Bogota')::date))::int) = $4))
+        AND ($3::timestamptz IS NULL OR (created_at <= $3 AND updated_at <= $3))
+        AND ($4::integer IS NULL OR
+             coalesce(year, extract(year FROM coalesce(signed_date, (created_at AT TIME ZONE 'America/Bogota')::date))::int) = $4)
       ORDER BY created_at DESC`,
-    [tenantId, code, cutoff, year],
+    [tenantId, code, cutoff, cutoff || storeFor(code, year).annual ? year : null],
   );
   return result.rows;
 }
@@ -279,7 +293,9 @@ async function loadHistory(
   tenantId: string,
   code: string,
   cutoff: string | null,
+  year: number | null,
 ): Promise<HistoryRow[]> {
+  const store = storeFor(code, year);
   const result = await client.query<HistoryRow>(
     `SELECT h.id, h.record_id, h.status, h.summary, h.payload, h.changed_by,
             (
@@ -292,12 +308,13 @@ async function loadHistory(
                LIMIT 1
             ) AS changed_by_name,
             h.created_at::text
-       FROM sst.standard_record_history h
+       FROM ${store.revisions} h
       WHERE h.tenant_id = $1 AND h.standard_code = $2
         AND ($3::timestamptz IS NULL OR h.created_at <= $3)
+        ${store.annual ? 'AND h.year = $4' : ''}
       ORDER BY h.created_at DESC, h.id DESC
       LIMIT 20`,
-    [tenantId, code, cutoff],
+    store.annual ? [tenantId, code, cutoff, year] : [tenantId, code, cutoff],
   );
   return result.rows;
 }
@@ -376,10 +393,17 @@ async function buildWorkspace(
         [actor.tenantId, year],
       )).rows[0]?.cutoff ?? "-infinity"
     : null;
-  const base = await loadRecord(client, actor.tenantId, code, cutoff);
+  const annual = storeFor(code, year).annual;
+  const scoped = await loadRecord(client, actor.tenantId, code, year, cutoff);
+  // No asignar el registro anterior por fecha de edición ni usarlo para calificar un año abierto.
+  const legacy = annual && (!cycleLocked || !scoped)
+    ? await loadRecord(client, actor.tenantId, code, null, cutoff)
+    : null;
+  const base = scoped ?? (cycleLocked ? legacy : null);
   const item = await loadAssessmentItem(client, actor.tenantId, year, code);
   const evidence = await loadEvidence(client, actor.tenantId, code, year, cutoff);
-  const history = await loadHistory(client, actor.tenantId, code, cutoff);
+  const history = await loadHistory(client, actor.tenantId, code, cutoff,
+    cycleLocked && !scoped ? null : year);
   const version = cycleLocked && !base ? history[0] : undefined;
   // El historial anterior no guarda responsables ni ajustes manuales estructurados.
   const record: RecordRow | null = version ? {
@@ -480,6 +504,7 @@ async function buildWorkspace(
               : null,
           }
         : record,
+    unassigned_record: cycleLocked ? null : legacy,
     assessment_item: item,
     evidence,
     history,
@@ -549,7 +574,8 @@ export async function saveStandardRecordWithClient(
       ],
     );
   }
-  const previous = await loadRecord(client, actor.tenantId, code);
+  const store = storeFor(code, resolvedYear);
+  const previous = await loadRecord(client, actor.tenantId, code, resolvedYear);
   if (code === "1.1.3") {
     input = await prepareResourceBudget(
       client,
@@ -601,16 +627,16 @@ export async function saveStandardRecordWithClient(
   }
 
   const upsert = await client.query<{ id: string }>(
-    `INSERT INTO sst.standard_records (
+    `INSERT INTO ${store.records} (
            tenant_id, standard_code, status, payload, summary,
            responsible_user_id, responsible_employee_id, due_date,
-           completed_at, created_by, updated_by, updated_at
+           completed_at, created_by, updated_by, updated_at${store.annual ? ", year" : ""}
          ) VALUES (
            $1, $2, $3, $4::jsonb, $5, $6, $7, $8::date,
            CASE WHEN $3 IN ('complete','verified') THEN now() ELSE NULL END,
-           $9, $9, now()
+           $9, $9, now()${store.annual ? ", $10" : ""}
          )
-         ON CONFLICT (tenant_id, standard_code) DO UPDATE SET
+         ON CONFLICT (tenant_id, standard_code${store.annual ? ", year" : ""}) DO UPDATE SET
            status = EXCLUDED.status,
            payload = EXCLUDED.payload,
            summary = EXCLUDED.summary,
@@ -639,13 +665,14 @@ export async function saveStandardRecordWithClient(
       input.responsible_employee_id ?? null,
       input.due_date ?? null,
       actor.userId,
+      ...(store.annual ? [resolvedYear] : []),
     ],
   );
   const recordId = upsert.rows[0]!.id;
   await client.query(
-    `INSERT INTO sst.standard_record_history
-           (record_id, tenant_id, standard_code, status, payload, summary, changed_by)
-         VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7)`,
+    `INSERT INTO ${store.revisions}
+           (record_id, tenant_id, standard_code, status, payload, summary, changed_by${store.annual ? ", year" : ""})
+         VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7${store.annual ? ",$8" : ""})`,
     [
       recordId,
       actor.tenantId,
@@ -654,6 +681,7 @@ export async function saveStandardRecordWithClient(
       JSON.stringify(payload),
       input.summary ?? null,
       actor.userId,
+      ...(store.annual ? [resolvedYear] : []),
     ],
   );
 
@@ -735,20 +763,21 @@ export async function overrideStandardStatus(
         input.year ??
         (await resolveSstYear(client, actor.tenantId));
       await assertCycleEditable(client, actor.tenantId, year);
-      const existing = await loadRecord(client, actor.tenantId, code);
+      const store = storeFor(code, year);
+      const existing = await loadRecord(client, actor.tenantId, code, year);
       let recordId = existing?.id;
       if (!recordId) {
         const inserted = await client.query<{ id: string }>(
-          `INSERT INTO sst.standard_records
-             (tenant_id, standard_code, status, payload, created_by, updated_by)
-           VALUES ($1,$2,'draft','{}'::jsonb,$3,$3)
+          `INSERT INTO ${store.records}
+             (tenant_id, standard_code, status, payload, created_by, updated_by${store.annual ? ", year" : ""})
+           VALUES ($1,$2,'draft','{}'::jsonb,$3,$3${store.annual ? ",$4" : ""})
            RETURNING id`,
-          [actor.tenantId, code, actor.userId],
+          [actor.tenantId, code, actor.userId, ...(store.annual ? [year] : [])],
         );
         recordId = inserted.rows[0]!.id;
       }
       await client.query(
-        `UPDATE sst.standard_records
+        `UPDATE ${store.records}
             SET manual_override = $3,
                 override_status = $4,
                 override_reason = $5,
@@ -773,7 +802,7 @@ export async function overrideStandardStatus(
         const auto = standard.auto_rule
           ? autoMap.get(standard.auto_rule)
           : undefined;
-        const record = await loadRecord(client, actor.tenantId, code);
+        const record = await loadRecord(client, actor.tenantId, code, year);
         const status =
           autoStatus(auto) !== "pending"
             ? autoStatus(auto)
@@ -804,18 +833,19 @@ export async function overrideStandardStatus(
       }
 
       await client.query(
-        `INSERT INTO sst.standard_record_history
-           (record_id, tenant_id, standard_code, status, payload, summary, changed_by)
+        `INSERT INTO ${store.revisions}
+           (record_id, tenant_id, standard_code, status, payload, summary, changed_by${store.annual ? ", year" : ""})
          SELECT id, tenant_id, standard_code, status, payload,
-                $2, $3
-           FROM sst.standard_records
-          WHERE id = $1`,
+                $2, $3${store.annual ? ", year" : ""}
+           FROM ${store.records}
+          WHERE id = $1 AND tenant_id = $4`,
         [
           recordId,
           input.status === null
             ? "Ajuste manual revocado"
             : `Ajuste manual a ${input.status}: ${input.reason}`,
           actor.userId,
+          actor.tenantId,
         ],
       );
 
@@ -851,6 +881,7 @@ export async function getMinistryPackage(
         generated_at: new Date().toISOString(),
         tenant_id: actor.tenantId,
         ...workspace,
+        unassigned_record: null,
       };
     });
   } catch (error) {

@@ -604,6 +604,15 @@ export function StandardWorkspace({
           Confirma la entrega por otro canal o vincula su usuario y actualiza la asignación.
         </Alert>
       )}
+      {data.unassigned_record && (
+        <details className="form-section standard-panel">
+          <summary>Ficha anterior sin vigencia asignada · Solo lectura</summary>
+          <p>Última edición {formatDateTime(data.unassigned_record.updated_at)}.
+            Esta ficha se conserva como referencia. No acredita cumplimiento en {year}.</p>
+          {data.unassigned_record.summary && <p>{data.unassigned_record.summary}</p>}
+          <StandardPayloadView payload={data.unassigned_record.payload} fieldSchema={data.standard.field_schema} />
+        </details>
+      )}
       {data.cycle_closed && (
         <Alert tone="info" title={`Vigencia ${year} · Solo lectura`}>
           {data.historical_source === 'unavailable'

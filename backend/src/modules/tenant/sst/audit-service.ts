@@ -1,3 +1,4 @@
+import { SHARED_STANDARD_CODES } from './standard-scope.js';
 import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
@@ -302,13 +303,16 @@ export async function getAuditOverview(
         `SELECT sc.code, sc.title, sc.description, sc.group_name,
                 sc.cycle::text, sc.sort_order,
                 coalesce(i.status::text, 'pending') AS assessment_status,
-                r.status::text AS record_status,
+                CASE WHEN sc.code = ANY($3::text[]) THEN r.status ELSE yr.status END AS record_status,
                 (
                   SELECT count(*)::int
                     FROM sst.standard_evidence e
                    WHERE e.tenant_id = $1
                      AND e.standard_code = sc.code
                      AND e.deleted_at IS NULL
+                     AND (cy.status IS DISTINCT FROM 'closed' OR (e.created_at <= cy.closed_at AND e.updated_at <= cy.closed_at))
+                     AND ((cy.status IS DISTINCT FROM 'closed' AND sc.code = ANY($3::text[])) OR COALESCE(e.year,
+                       extract(year FROM coalesce(e.signed_date, (e.created_at AT TIME ZONE 'America/Bogota')::date))::int) = $2)
                 ) AS evidence_count,
                 (
                   SELECT count(*)::int
@@ -331,10 +335,15 @@ export async function getAuditOverview(
              ON a.tenant_id = $1 AND a.year = $2
            LEFT JOIN sst.self_assessment_items i
              ON i.assessment_id = a.id AND i.standard_id = sc.id
+           LEFT JOIN sst.cycles cy ON cy.tenant_id = $1 AND cy.year = $2
            LEFT JOIN sst.standard_records r
              ON r.tenant_id = $1
             AND r.standard_code = sc.code
             AND r.deleted_at IS NULL
+            AND (cy.status IS DISTINCT FROM 'closed' OR r.updated_at <= cy.closed_at)
+           LEFT JOIN sst.standard_records_annual yr
+             ON yr.tenant_id = $1 AND yr.standard_code = sc.code AND yr.year = $2
+            AND yr.deleted_at IS NULL
            LEFT JOIN LATERAL (
              SELECT ar.result, ar.severity, ar.audit_date, ar.recommendation,
                     ar.due_date, ar.status
@@ -348,7 +357,7 @@ export async function getAuditOverview(
            ) latest ON true
           WHERE ts.tenant_id = $1 AND ts.is_applicable
           ORDER BY sc.sort_order`,
-        [actor.tenantId, year],
+        [actor.tenantId, year, SHARED_STANDARD_CODES],
       );
 
       const items = result.rows;

@@ -164,3 +164,27 @@ revisan marcas ausentes y referencias a otro presupuesto.
 Para conciliar, contrastar pedidos y comprobantes con el registro de gasto.
 No repetir la recepción, ni inferir cuál pedido ajustar por la mera igualdad de
 importes. El control es de lectura y no modifica cierres, saldos ni existencias.
+
+## Fichas por vigencia
+
+La migración `20261230122644_sst_annual_standard_records.sql` se instala antes
+de actualizar la API. Las fichas anuales se identifican por empresa, código y
+año. Cada revisión apunta a la ficha de su misma empresa, código y año. Una
+vigencia en cierre o cerrada no admite cambios. Las consultas de auditoría y
+rendición de cuentas distinguen las fichas de cada periodo.
+
+Se conservan las fuentes compartidas de 1.1.1 (designación), 1.1.3 (recursos
+con desglose por año), 1.1.5 (exposiciones), 2.1.1 (política) y 4.1.2 (GTC 45).
+El listado vive en `standard-scope.ts`. Un cambio de responsable o de política
+requiere la revisión del historial de esa fuente.
+
+Los datos anteriores sin una vigencia comprobada se pueden consultar en
+«Ficha anterior sin vigencia asignada». Para una vigencia abierta, validar sus
+soportes antes de registrar los datos que correspondan. La referencia no se
+incluye en el paquete anual ni sustituye una ficha nueva. Los cierres antiguos
+mantienen el mecanismo de consulta con fecha de corte. Las calificaciones ya
+guardadas en autoevaluaciones anteriores no se modifican automáticamente.
+
+La prueba `backend/test/annual-standard-records.test.ts` ejecuta la migración
+en una base temporal y comprueba el aislamiento de las revisiones, el ajuste
+manual, la lectura entre empresas y el bloqueo tras el cierre.

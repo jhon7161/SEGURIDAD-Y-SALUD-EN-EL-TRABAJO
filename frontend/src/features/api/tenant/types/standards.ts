@@ -489,6 +489,7 @@ export interface SstHighRiskWorker {
 }
 
 export interface SstStandardWorkspaceResponse {
+  unassigned_record?: SstStandardWorkspaceRecord | null;
   resource_budget?: SstResourceBudget | null;
   high_risk_workers?: SstHighRiskWorker[] | null;
   year: number;

@@ -314,10 +314,10 @@ export async function getAccountability(
       const trainingRecord = await client.query<{
         payload: Record<string, unknown>;
       }>(
-        `SELECT payload FROM sst.standard_records
-          WHERE tenant_id = $1 AND standard_code = '1.2.1'
+        `SELECT payload FROM sst.standard_records_annual
+          WHERE tenant_id = $1 AND standard_code = '1.2.1' AND year = $2
             AND deleted_at IS NULL`,
-        [actor.tenantId],
+        [actor.tenantId, year],
       );
       const trainingProgram = parseTrainingProgram(
         trainingRecord.rows[0]?.payload ?? null,
