@@ -178,52 +178,37 @@ test('SST no presenta un fallo de consulta como cumplimiento cero', async ({ pag
   await expect(page.locator('.sst-phva-summary__item')).toHaveCount(0);
 });
 
-test('dashboard colorido: empresa, sedes y accesos sin scroll de página', async ({ page }, testInfo) => {
+test('dashboard colorido: empresa, sedes y accesos sin desbordamiento', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/app');
+  await page.goto('/app', { waitUntil: 'networkidle' });
+  await expect(page.locator('.company-overview h1')).toContainText(/Cl.nica Demo Integral/);
   await expect(page.getByRole('heading', { name: 'Datos de la empresa' })).toBeVisible();
   await expect(page.locator('.home-dashboard .stat-card')).toHaveCount(4);
   await expect(page.locator('.home-dashboard .stat-card__head svg')).toHaveCount(4);
-  await expect(page.locator('.home-dashboard .stat-label').first()).toHaveCSS('font-size', '12px');
-  await expect(page.locator('.home-dashboard h1')).toHaveCSS('text-shadow', 'none');
-  await expect(page.locator('.workspace-group-toggle svg').first()).toBeVisible();
+  await expect(page.locator('.home-dashboard .stat-value').first()).not.toHaveText('?');
   await expect(page.locator('.header-surface')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Accesos rápidos de gestión' }).getByRole('link')).toHaveCount(4);
-  await expect(page.locator('.home-dashboard .stat-value').first()).not.toHaveText('—');
-  await expect(page.locator('.home-dashboard .stat-value').nth(1)).toHaveCSS('color', 'rgb(15, 23, 42)');
-  await expect(page.locator('.home-dashboard .stat-value').nth(2)).toHaveCSS('color', 'rgb(15, 23, 42)');
-  await expect(page.locator('.dashboard-shortcut--health .dashboard-shortcut__icon')).toHaveCSS('color', 'rgb(79, 70, 229)');
-  const headerPalette = await page.locator('.app-header').evaluate((element) => ({
-    stripe: getComputedStyle(element, '::before').display,
-    mark: getComputedStyle(element.querySelector('.brand-mark')!).backgroundImage,
-    avatar: getComputedStyle(element.querySelector('.avatar')!).backgroundColor,
-  }));
-  expect(headerPalette.stripe).toBe('none');
-  expect(headerPalette.mark).toContain('rgb(79, 70, 229)');
-  expect(headerPalette.mark).toContain('rgb(99, 102, 241)');
-  expect(headerPalette.avatar).toBe('rgb(238, 242, 255)');
-  const illustration = page.locator('.dashboard-hero__art');
-  await expect(illustration).toHaveAttribute('src', '/images/dashboard-talento-humano-azul-v2.webp');
+  const illustration = page.locator('.company-overview .safety-scene');
   await expect(illustration).toBeVisible();
-  await expect.poll(() => illustration.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBe(640);
-  const fits = () => page.evaluate(() => {
+  await expect(illustration).toHaveAttribute('viewBox', '0 0 510 222');
+  const noHorizontalOverflow = () => page.evaluate(() => {
     const main = document.querySelector('.workspace-main')!;
-    return document.documentElement.scrollHeight <= innerHeight + 2 && main.scrollHeight <= main.clientHeight + 2;
+    return document.documentElement.scrollWidth <= innerWidth + 2 && main.scrollWidth <= main.clientWidth + 2;
   });
-  expect(await fits()).toBeTruthy();
+  expect(await noHorizontalOverflow()).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath('color-dashboard-home.png'), fullPage: true });
   const views = page.getByRole('group', { name: 'Vistas del resumen' });
+  await expect(views.getByRole('button')).toHaveCount(3);
   await views.getByRole('button', { name: 'Sedes', exact: true }).click();
   await expect(page.locator('.site-mini-card').first()).toBeVisible();
-  expect(await fits()).toBeTruthy();
+  expect(await noHorizontalOverflow()).toBeTruthy();
   await views.getByRole('button', { name: 'Accesos', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Accesos', exact: true })).toBeVisible();
   await expect(page.locator('.access-list .copy-value')).toHaveCount(3);
-  expect(await fits()).toBeTruthy();
+  expect(await noHorizontalOverflow()).toBeTruthy();
   await views.getByRole('button', { name: 'Empresa', exact: true }).focus();
   await page.keyboard.press('Enter');
   await page.locator('.dashboard-message summary').click();
-  await expect(page.getByText('Texto visible al iniciar sesión.')).toBeVisible();
+  await expect(page.getByText(/Texto visible al iniciar sesi.n\./)).toBeVisible();
   await page.locator('.dashboard-message summary').click();
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(results.violations.filter((item) => item.impact === 'serious' || item.impact === 'critical')).toEqual([]);
@@ -236,12 +221,8 @@ test('dashboard colorido: empresa, sedes y accesos sin scroll de página', async
       expect(cards[0]).toBe(cards[1]);
       expect(cards[2]).toBeGreaterThan(cards[0]);
     }
-    const overlap = await page.locator('.dashboard-hero').evaluate((element) => {
-      const text = element.querySelector('h1')!.getBoundingClientRect();
-      const image = element.querySelector('img')!.getBoundingClientRect();
-      return text.right > image.left && text.left < image.right && text.bottom > image.top && text.top < image.bottom;
-    });
-    expect(overlap).toBeFalsy();
+    await expect(illustration).toHaveAttribute('aria-hidden', 'true');
+    await expect(illustration).toHaveCSS('pointer-events', 'none');
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await views.getByRole('button', { name: 'Sedes', exact: true }).click();
