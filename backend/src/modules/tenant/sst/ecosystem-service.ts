@@ -1,3 +1,4 @@
+import { structuredStandards } from './standard-proof.js';
 import { evidenceBlockSql } from './evidence-policy.js';
 import { validateDeadlineAccounts } from './deadline-accounts.js';
 import { loadReviewTrace, reviewTrace, operationalDestination } from './standard-trace.js';
@@ -368,6 +369,7 @@ export type VerifiedStatus =
   | 'not_applicable';
 
 export interface VerifiedStandardInput {
+  code?: string;
   declaredStatus: string;
   weight: number;
   validCount: number;
@@ -400,7 +402,9 @@ export function resolveVerifiedStandard(
     : Math.max(0, input.expiringCount);
   const hasValidEvidence = validCount + expiringCount > 0;
   const hasAutoEvidence = !input.evidenceRestricted && input.autoStatus === 'compliant';
-  const evidenceOk = hasValidEvidence || hasAutoEvidence;
+  const evidenceOk = input.code && structuredStandards.has(input.code)
+    ? hasAutoEvidence
+    : hasValidEvidence || hasAutoEvidence;
   const declaredStatus = input.declaredStatus || 'pending';
   const weight = input.weight;
 
@@ -1251,6 +1255,7 @@ function computeItem(
   const weight = num(row.weight);
   const declaredScore = num(row.score);
   const outcome = resolveVerifiedStandard({
+    code: row.code,
     declaredStatus,
     weight,
     validCount,
@@ -1337,6 +1342,14 @@ function buildNextStep(item: EcosystemItem, year: number): {
         item.evidenceExpiring > 0
           ? `Tienes ${item.evidenceExpiring} evidencia(s) por vencer en los próximos 30 días.`
           : 'El estándar está verificado con evidencia vigente o registro automático de la operación.',
+      link: registerLink,
+      actionLabel: 'Revisar el registro',
+    };
+  }
+  if (item.verifiedStatus === 'declared_only' && structuredStandards.has(item.code) && item.autoEvidence) {
+    return {
+      label: 'Completa la verificación del estándar',
+      detail: item.autoEvidence.summary,
       link: registerLink,
       actionLabel: 'Revisar el registro',
     };
@@ -1724,10 +1737,23 @@ async function buildSnapshot(
       linkLabel: 'Continuar diseño',
     });
   }
+  const incomplete = items.filter(item =>
+    item.verifiedStatus === 'declared_only' && item.hasValidEvidence &&
+    structuredStandards.has(item.code) && item.autoEvidence,
+  );
+  const firstIncomplete = incomplete[0];
+  if (!closed && firstIncomplete) {
+    alerts.push({
+      id: 'incomplete-standard-proof',
+      tone: 'warning',
+      title: `${incomplete.length} estándar(es) con soporte y verificación pendiente`,
+      detail: `${firstIncomplete.code} · ${firstIncomplete.autoEvidence?.summary}`,
+      link: `${firstIncomplete.standardLink}&tab=conexiones`,
+      linkLabel: 'Ver requisitos pendientes',
+    });
+  }
   if (summary.missingEvidenceCount > 0) {
-    const first = attention.find(
-      (item) => item.declaredStatus === 'compliant',
-    );
+    const first = items.find(item => item.missingEvidence);
     alerts.push({
       id: 'missing-evidence',
       tone: 'warning',

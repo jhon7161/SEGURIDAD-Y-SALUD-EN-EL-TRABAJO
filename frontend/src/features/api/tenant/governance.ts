@@ -289,7 +289,7 @@ export const governanceEndpoints = (builder: TenantBuilder) => ({
       method: 'POST',
       body,
     }),
-    invalidatesTags: ['SstPolicies', 'StandardWorkspace'],
+    invalidatesTags: ['SstPolicies', 'StandardWorkspace', 'SstEcosystem', 'SstSelfAssessment', 'SstStandards'],
   }),
   acknowledgeSstPolicy: builder.mutation<
     { acknowledged_at: string; policy_version: string },

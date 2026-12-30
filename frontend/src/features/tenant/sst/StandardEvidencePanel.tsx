@@ -61,6 +61,12 @@ export function StandardEvidencePanel({
     (item) => item.code === workspace.standard.code,
   );
   const evidenceExamples = guidance?.evidence ?? [];
+  const proofHint: Record<string, string> = {
+    '1.1.1': 'El PDF por sí solo no acredita la designación. Revisa la asignación, la licencia y el curso del responsable.',
+    '1.1.2': 'Registra la fecha de firma y asigna responsabilidades al responsable SST, la gerencia y todos los trabajadores.',
+    '2.1.1': 'La fecha de firma debe coincidir con la fecha de la última política publicada con firmante en esta vigencia.',
+    '3.1.5': 'Registra la entidad que custodia las historias y la fecha de firma del soporte.',
+  };
   const primaryExample = evidenceExamples[0];
 
   async function handleSubmit(event: React.FormEvent) {
@@ -167,6 +173,9 @@ export function StandardEvidencePanel({
         </div>
       )}
 
+      {proofHint[workspace.standard.code] && (
+        <p className="table-secondary">{proofHint[workspace.standard.code]}</p>
+      )}
       {notice && (
         <Alert tone="success" onClose={() => setNotice(null)}>
           {notice}

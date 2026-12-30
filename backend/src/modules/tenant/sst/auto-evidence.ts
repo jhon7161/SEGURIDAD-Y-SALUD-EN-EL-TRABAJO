@@ -1,4 +1,4 @@
-import { evidenceBlockSql } from './evidence-policy.js';
+import { requiredGroups, standardProofSql } from './standard-proof.js';
 import type { PoolClient } from 'pg';
 
 export type AutoStatus =
@@ -305,24 +305,7 @@ export async function loadAutoEvidence(
              AND sr.course_file_path IS NOT NULL AND sr.course_file_path <> ''
              AND sr.course_expires_at >= current_date
         )::int AS evidence_1_1_1,
-        (
-          SELECT count(*) FROM sst.standard_evidence e
-           WHERE e.tenant_id = $1 AND e.standard_code = '1.1.2' AND e.deleted_at IS NULL
-             AND COALESCE(e.year, EXTRACT(YEAR FROM COALESCE(e.signed_date, (e.created_at AT TIME ZONE 'America/Bogota')::date))::int) = $2
-             AND (${evidenceBlockSql}) IS NULL
-        )::int AS evidence_1_1_2,
-        (
-          SELECT count(*) FROM sst.standard_evidence e
-           WHERE e.tenant_id = $1 AND e.standard_code = '2.1.1' AND e.deleted_at IS NULL
-             AND COALESCE(e.year, EXTRACT(YEAR FROM COALESCE(e.signed_date, (e.created_at AT TIME ZONE 'America/Bogota')::date))::int) = $2
-             AND (${evidenceBlockSql}) IS NULL
-        )::int AS evidence_2_1_1,
-        (
-          SELECT count(*) FROM sst.standard_evidence e
-           WHERE e.tenant_id = $1 AND e.standard_code = '3.1.5' AND e.deleted_at IS NULL
-             AND COALESCE(e.year, EXTRACT(YEAR FROM COALESCE(e.signed_date, (e.created_at AT TIME ZONE 'America/Bogota')::date))::int) = $2
-             AND (${evidenceBlockSql}) IS NULL
-        )::int AS evidence_3_1_5,
+        proof.*,
         (
           SELECT count(*) FROM sst.high_risk_workers w
            WHERE w.tenant_id = $1 AND w.deleted_at IS NULL
@@ -359,7 +342,8 @@ export async function loadAutoEvidence(
                 WHERE d.tenant_id = $1 AND d.employee_id = w.employee_id
                   AND d.year = $2 AND d.deleted_at IS NULL
              )
-        )::int AS high_risk_with_dosimetry`,
+        )::int AS high_risk_with_dosimetry
+       FROM (${standardProofSql}) proof`,
     [tenantId, year],
   );
 
@@ -771,12 +755,9 @@ export async function loadAutoEvidence(
     },
   });
 
-  const responsibilityAudiences = [
-    row.responsibility_sst,
-    row.responsibility_manager,
-    row.responsibility_all_workers,
-    row.responsibility_standard,
-  ].filter((count) => count > 0).length;
+  const responsibilityAudiences = requiredGroups(
+    row.responsibility_sst, row.responsibility_manager, row.responsibility_all_workers,
+  );
   results.set('responsibility_matrix', {
     status:
       responsibilityAudiences >= 3 && row.evidence_1_1_2 > 0
@@ -789,7 +770,7 @@ export async function loadAutoEvidence(
         ? 'No hay responsabilidades SST asignadas. Define responsable SST, gerente y responsabilidades de todos los trabajadores.'
         : responsibilityAudiences >= 3 && row.evidence_1_1_2 > 0
           ? 'Responsabilidades asignadas por rol, gerente y trabajadores, con documento firmado.'
-          : `Hay ${responsibilityAudiences} grupo(s) de responsabilidades definidos. Completa responsable SST, gerente, todos los trabajadores y carga el documento firmado.`,
+          : `Hay ${responsibilityAudiences} grupo(s) de responsabilidades definidos. Completa responsable SST, gerente, todos los trabajadores y carga el documento con fecha de firma.`,
     metrics: {
       groups: responsibilityAudiences,
       sst: row.responsibility_sst,
@@ -832,8 +813,8 @@ export async function loadAutoEvidence(
     status: row.evidence_2_1_1 > 0 ? 'compliant' : 'non_compliant',
     summary:
       row.evidence_2_1_1 > 0
-        ? 'Política SST firmada y publicada cargada.'
-        : 'Falta cargar la política SST firmada y fechada.',
+        ? 'Publicación con firmante y soporte con fecha coincidente.'
+        : 'Verifica la publicación de este año, el firmante y un soporte vigente cuya fecha de firma coincida con la fecha de la última política.',
     metrics: { signed_documents: row.evidence_2_1_1 },
   });
 
@@ -841,8 +822,8 @@ export async function loadAutoEvidence(
     status: row.evidence_3_1_5 > 0 ? 'compliant' : 'non_compliant',
     summary:
       row.evidence_3_1_5 > 0
-        ? 'Documento firmado por la IPS para la custodia de historias clínicas cargado.'
-        : 'Falta cargar el documento firmado por la IPS que custodia las historias clínicas ocupacionales.',
+        ? 'Soporte vigente con entidad de custodia y fecha de firma registradas.'
+        : 'Carga un soporte vigente con el nombre de la entidad de custodia y la fecha de firma.',
     metrics: { signed_documents: row.evidence_3_1_5 },
   });
 

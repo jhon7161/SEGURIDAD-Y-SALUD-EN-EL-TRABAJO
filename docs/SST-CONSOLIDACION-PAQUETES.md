@@ -202,3 +202,16 @@ El conteo usa los metadatos registrados. La existencia física del archivo, su c
 En la ficha, «Verificar archivo» consulta los metadatos de un soporte de la empresa en el bucket privado sst-evidence. El servidor comprueba de nuevo la disponibilidad al aprobar una versión. No permite aprobar si la consulta falla, la ruta no corresponde a la carpeta de estándares de la empresa, el objeto falta, su tamaño es cero o su tipo declarado no es PDF. La devolución permanece disponible para corregir el soporte.
 
 La consulta no descarga ni inspecciona el contenido. Su resultado es puntual y no modifica la calificación histórica ni recalcula automáticamente los soportes sin revisión.
+
+### Puntaje verificado de cuatro estándares con registros asociados
+
+En ciclos abiertos, una declaración de cumplimiento en los siguientes estándares necesita una validación automática positiva para recibir puntaje verificado. El documento puede seguir figurando como vigente cuando falta otro requisito. La declaración y los cierres históricos se conservan.
+
+| Estándar | Comprobación de la aplicación |
+| --- | --- |
+| 1.1.1 | Asignación activa, ruta de designación, licencia y curso con sus soportes y vencimientos vigentes. |
+| 1.1.2 | Asignaciones activas para responsable SST, gerencia y trabajadores, junto con un soporte admisible del año con fecha de firma. Una asignación por estándar no sustituye a un grupo. |
+| 2.1.1 | Última publicación del año de Bogotá con firmante registrado y fecha de política igual a la fecha de firma de un soporte admisible del año. |
+| 3.1.5 | Soporte admisible del año con fecha de firma y entidad de custodia identificada. Se mantienen los permisos clínicos. |
+
+La coincidencia de fechas es un criterio interno de vinculación. No demuestra que el documento corresponda a una versión específica si hay varias del mismo día. Los nombres y fechas registrados no autentican firmas ni sustituyen la revisión del contenido.
