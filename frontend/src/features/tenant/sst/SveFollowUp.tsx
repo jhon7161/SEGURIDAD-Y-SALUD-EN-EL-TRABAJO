@@ -1,3 +1,4 @@
+import { currentMeasure } from './sveScope';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
@@ -35,9 +36,7 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
   const [params, setParams] = useSearchParams();
   const selected =
     programs.find((x) => x.key === params.get('program'))?.key ?? '';
-  const current = (m: EmoRecommendation) =>
-    (!m.start_date || m.start_date <= today) &&
-    (m.is_permanent || !m.end_date || m.end_date >= today);
+  const current = (m: EmoRecommendation) => currentMeasure(m, today);
   const linked = (p: Person, m: EmoRecommendation) =>
     p.programs.filter((r) => r.metadata.adjustment_measure === m.id);
   const allowed =
@@ -125,7 +124,7 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
       .map((p) => {
         const dates = [
           p.exam?.next_exam_date,
-          ...p.measures.map((m) => (m.is_permanent ? null : m.end_date)),
+          ...p.measures.filter(m => currentMeasure(m, today)).map((m) => (m.is_permanent ? null : m.end_date)),
           ...p.programs.map(followDate),
         ]
           .filter((v): v is string => !!v)

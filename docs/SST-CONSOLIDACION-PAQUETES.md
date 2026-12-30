@@ -284,3 +284,10 @@ Desde cada ficha se puede consultar GTC 45 y las conexiones del año, o abrir el
 La vista de alto riesgo agrupa las actividades sugeridas por la matriz por trabajador. Usa la fecha registrada en el último examen finalizado al día de Bogotá, salvo egreso. En ausencia de fecha propone el intervalo del examen periódico obligatorio del profesiograma vigente del cargo. La propuesta se calcula al consultar, sin atribuir cobertura.
 
 La programación para hoy requiere una fecha alcanzada y ausencia de examen periódico abierto. Los casos sin fecha, con egreso o con cita abierta requieren revisión individual. Las altas de exámenes conservan la próxima fecha explícita y dejan el campo vacío si no se informa. Las fechas guardadas por versiones anteriores no se modifican.
+
+### Vigilancia epidemiológica por vigencia y asignación
+
+- En el listado anual se usa la vigencia SVE del registro y, para registros antiguos sin ella, el año de inicio. El seguimiento transversal conserva los pendientes abiertos de años anteriores.
+- Los riesgos del profesiograma requieren coincidencia de todos los identificadores definidos de sede, área y cargo. Los paraclínicos del profesiograma vigente siguen siendo criterios del cargo. Las recomendaciones deben estar vigentes y corresponder a la plantilla disponible.
+- La inscripción automática se pausa al consultar otra vigencia o un trabajador individual. Las sugerencias se basan en la asignación actual y requieren revisión para otra vigencia. El tablero debe indicar que la vigencia es editable para habilitar cambios desde esta pantalla.
+- No se reclasifican inscripciones históricas. Los vencimientos de medidas futuras o inactivas se excluyen de las alertas actuales sin ocultar su detalle en seguimiento.

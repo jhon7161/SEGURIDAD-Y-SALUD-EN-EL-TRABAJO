@@ -296,6 +296,11 @@ export interface SstProfesiogram {
   exams: SstProfesiogramExam[];
   risks: Array<{
     id: string;
+    site_id: string | null;
+    area_id: string | null;
+    position_id: string | null;
+    status: string;
+    evaluation_date: string;
     hazard_name: string;
     factor: GtcRiskFactor;
     risk_level: GtcRiskLevel;
@@ -307,6 +312,9 @@ export interface SstProfesiogram {
 }
 
 export interface SstProfesiogramCompliance {
+  site_id: string | null;
+  area_id: string | null;
+  area_name: string | null;
   employee_id: string;
   employee_name: string;
   document_number: string;

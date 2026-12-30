@@ -1,3 +1,4 @@
+import { appliesToWorker, currentMeasure, surveillanceYear } from './sst/sveScope';
 import { SveFollowUp, colombiaToday } from './sst/SveFollowUp';
 import { SveAbsence } from './sst/SveAbsence';
 import { useGuides } from './sst/guideApi';
@@ -199,7 +200,9 @@ function SvePrograms() {
     ? (requestedProgram as SveProgram)
     : 'visual';
   const [program, setProgram] = useState<SveProgram>(initialProgram);
-  const manual = REVIEW_PROGRAMS.some(p => p.key === program);
+  const day = today();
+  const manual = REVIEW_PROGRAMS.some(p => p.key === program) ||
+    (program !== 'psicosocial' && (guide.year !== Number(day.slice(0,4)) || !!employeeFilter));
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<
     'all' | SstManagementRecordStatus
@@ -226,7 +229,7 @@ function SvePrograms() {
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) &&
     !context?.read_only &&
-    (!manual || (guides.board?.editable === true && !guides.q.isFetching && !guides.q.isError));
+    guides.board?.editable === true && !guides.q.isFetching && !guides.q.isError;
 
   const {
     data: profesiogramsData,
@@ -274,19 +277,22 @@ function SvePrograms() {
         programs: item.data.programs, label: item.label, position: link.position_id,
       });
     }
-    const positionCriteria = new Map<
-      string,
-      Record<SveProgram, string[]>
-    >();
-    const positionAreas = new Map<string, Set<string>>();
+    const roster = new Map(profesiogramsData.compliance.map(worker => [worker.employee_id, worker]));
+    const profiles = new Map(profesiogramsData.profesiograms.filter(profile =>
+      ['vigente', 'active'].includes(profile.status) && (!profile.effective_from || profile.effective_from <= day) &&
+      (!profile.effective_to || profile.effective_to >= day),
+    ).map(profile => [profile.position_id, profile]));
+    const positionCriteria = new Map<string, Record<SveProgram, string[]>>();
     const paraclinicalCategory = new Map(
       profesiogramsData.paraclinicals.map((item) => [item.id, item.category]),
     );
-    for (const profesiogram of profesiogramsData.profesiograms) {
-      if (profesiogram.status === 'inactive') continue;
-      const entry =
-        positionCriteria.get(profesiogram.position_id) ??
-        buckets<string>();
+    const scopeKey = (worker: typeof profesiogramsData.compliance[number]) =>
+      [worker.site_id, worker.area_id, worker.position_id].join('|');
+    for (const worker of roster.values()) {
+      if (!worker.position_id || positionCriteria.has(scopeKey(worker))) continue;
+      const profesiogram = profiles.get(worker.position_id);
+      if (!profesiogram) continue;
+      const entry = buckets<string>();
       for (const exam of profesiogram.exams) {
         for (const paraclinical of exam.paraclinicals) {
           const category =
@@ -303,6 +309,7 @@ function SvePrograms() {
         }
       }
       for (const risk of profesiogram.risks) {
+        if (!appliesToWorker(risk, worker, day)) continue;
         const linked = byRisk.get(risk.id);
         for (const { key } of REVIEW_PROGRAMS) {
           if (linked?.position === profesiogram.position_id && linked.programs.includes(key)) {
@@ -310,12 +317,6 @@ function SvePrograms() {
           } else if (PROGRAM_KEYWORDS[key].test(risk.hazard_name) || risk.factor === key) {
             entry[key].push('Profesiograma · ' + risk.hazard_name + ' · ' + risk.task);
           }
-        }
-        if (risk.area_name) {
-          const areas =
-            positionAreas.get(profesiogram.position_id) ?? new Set<string>();
-          areas.add(risk.area_name);
-          positionAreas.set(profesiogram.position_id, areas);
         }
         if (
           risk.factor === 'biomecanico' ||
@@ -340,7 +341,7 @@ function SvePrograms() {
           );
         }
       }
-      positionCriteria.set(profesiogram.position_id, entry);
+      positionCriteria.set(scopeKey(worker), entry);
     }
 
     const positions = new Map(
@@ -349,8 +350,10 @@ function SvePrograms() {
         position.name,
       ]),
     );
+    const activeRecommendations = (recommendationsData?.items ?? []).filter(item =>
+      roster.has(item.employee_id) && currentMeasure(item, day));
     const recommendationByEmployee = new Map<string, string[]>();
-    for (const recommendation of recommendationsData?.items ?? []) {
+    for (const recommendation of activeRecommendations) {
       const current = recommendationByEmployee.get(recommendation.employee_id) ?? [];
       current.push(recommendation.description);
       recommendationByEmployee.set(recommendation.employee_id, current);
@@ -366,7 +369,7 @@ function SvePrograms() {
 
     for (const compliance of profesiogramsData.compliance) {
       if (!compliance.position_id) continue;
-      const criteria = positionCriteria.get(compliance.position_id);
+      const criteria = positionCriteria.get(scopeKey(compliance));
       if (!criteria) continue;
       const restrictions = (recommendationByEmployee.get(compliance.employee_id) ?? []).join('; ');
       for (const programConfig of PROGRAMS) {
@@ -377,9 +380,7 @@ function SvePrograms() {
           employee_name: compliance.employee_name,
           document_number: compliance.document_number,
           position_name: positions.get(compliance.position_id) ?? '',
-          area_name: [
-            ...(positionAreas.get(compliance.position_id) ?? []),
-          ].join(', '),
+          area_name: compliance.area_name ?? '',
           criteria: reasons.join(' · '),
           last_evaluation_date: compliance.performed_date,
           next_evaluation_date: compliance.next_exam_date,
@@ -389,14 +390,12 @@ function SvePrograms() {
       }
     }
 
-    for (const recommendation of recommendationsData?.items ?? []) {
+    for (const recommendation of activeRecommendations) {
       for (const programConfig of PROGRAMS) {
         if (!PROGRAM_KEYWORDS[programConfig.key].test(recommendation.description)) {
           continue;
         }
-        const compliance = profesiogramsData.compliance.find(
-          (item) => item.employee_id === recommendation.employee_id,
-        );
+        const compliance = roster.get(recommendation.employee_id);
         add(programConfig.key, {
           employee_id: recommendation.employee_id,
           employee_name:
@@ -405,20 +404,18 @@ function SvePrograms() {
           position_name: compliance?.position_id
             ? (positions.get(compliance.position_id) ?? '')
             : '',
-          area_name: compliance?.position_id
-            ? [...(positionAreas.get(compliance.position_id) ?? [])].join(', ')
-            : '',
-          criteria: `Recomendación EMO: ${recommendation.description}`,
+          area_name: compliance?.area_name ?? '',
+          criteria: 'Recomendación EMO vigente',
           last_evaluation_date: compliance?.performed_date ?? null,
           next_evaluation_date: compliance?.next_exam_date ?? null,
           findings: compliance?.concept ?? 'Recomendación EMO',
-          restrictions: recommendation.description,
+          restrictions: unique(recommendationByEmployee.get(recommendation.employee_id) ?? []).join('; '),
         });
       }
     }
 
     return result;
-  }, [profesiogramsData, recommendationsData?.items, guides.board, guide.year]);
+  }, [profesiogramsData, recommendationsData?.items, guides.board, guide.year, day]);
 
   const records = useMemo(
     () => (recordsData?.items ?? []).filter((record) => recordProgram(record)),
@@ -430,8 +427,7 @@ function SvePrograms() {
     for (const record of records) {
       const key = recordProgram(record);
       if (!key) continue;
-      if (REVIEW_PROGRAMS.some(p => p.key === key) &&
-          Number(record.metadata?.sve_year ?? record.start_date?.slice(0, 4)) !== guide.year) continue;
+      if (surveillanceYear(record) !== guide.year) continue;
       result[key].push(record);
     }
     return result;
@@ -515,6 +511,7 @@ function SvePrograms() {
     target: SveProgram,
     targetCandidates: SveCandidate[],
   ) {
+    if (!canManage || !recordsData || !profesiogramsData) return;
     if (targetCandidates.length === 0) {
       setNotice('No hay candidatos detectados para este programa.');
       return;
@@ -555,7 +552,7 @@ function SvePrograms() {
           metadata: {
             sve: true,
             sve_program: target,
-            ...(manual ? { sve_year: guide.year } : {}),
+            sve_year: guide.year,
             employee_id: candidate.employee_id,
             employee_name: candidate.employee_name,
             document_number: candidate.document_number,
@@ -603,7 +600,7 @@ function SvePrograms() {
       autoSyncedSignature.current = null;
       return;
     }
-    const signature = `${program}:${pending
+    const signature = `${guide.year}:${program}:${pending
       .map((candidate) => candidate.employee_id)
       .sort()
       .join('|')}`;
@@ -613,6 +610,7 @@ function SvePrograms() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     review,
+    guide.year,
     manual,
     canManage,
     candidatesByProgram,
@@ -644,10 +642,13 @@ function SvePrograms() {
 
   const measures = (recommendationsData?.items ?? []).filter(m =>
     editing && m.employee_id === (metaText(editing, 'employee_id') || editing.responsible_employee_id)
-    && m.status === 'active' && (!m.start_date || m.start_date <= today())
-    && (m.is_permanent || !m.end_date || m.end_date >= today()));
+    && currentMeasure(m, day));
   async function saveEdit() {
     if (!editing) return;
+    if (!canManage || surveillanceYear(editing) !== guide.year) {
+      setFormError('Revisa la vigencia y los permisos antes de guardar este seguimiento.');
+      return;
+    }
     const adjusting = Boolean(form.adjustment.trim() || form.owner.trim() || form.measure || form.verification.trim());
     if (!adjusting && metaText(editing, 'adjustment_measure')) {
       setFormError('Conserva el ajuste registrado y documenta su verificación antes de cerrar.');
@@ -692,6 +693,7 @@ function SvePrograms() {
           evidence_name: evidenceName,
           metadata: {
             ...editing.metadata,
+            sve_year: guide.year,
             adjustment: form.adjustment.trim() || null,
             adjustment_measure: form.measure || null,
             adjustment_owner: form.owner.trim() || null,
@@ -722,6 +724,10 @@ function SvePrograms() {
 
   async function removeFromProgram() {
     if (!editing) return;
+    if (!canManage || surveillanceYear(editing) !== guide.year) {
+      setFormError('Revisa la vigencia y los permisos antes de guardar este seguimiento.');
+      return;
+    }
     if (
       !await confirmAction(
         '¿Retirar este trabajador del programa SVE? El registro quedará en la auditoría.',
@@ -802,6 +808,7 @@ function SvePrograms() {
       </div>
 
       <GuideSuggestions kind="programs" accept={id => id === program} />
+      {guide.year !== Number(day.slice(0,4)) && <p role="status">Los candidatos reflejan la plantilla actual. La inscripción automática está pausada para {guide.year}.</p>}
       {review && <div role="status">
         {focused ? 'Seguimiento seleccionado desde EMO. La inscripción automática está pausada.' : 'Consulta desde el tablero. La inscripción automática está pausada.'}
         {canManage && !manual && program !== 'psicosocial' && candidatesByProgram[program].length > 0 &&
@@ -817,7 +824,7 @@ function SvePrograms() {
           label: item.label,
           short: item.short,
           candidates: candidatesByProgram[item.key].length,
-          records: recordsByProgram[item.key].length,
+          records: recordsByProgram[item.key].filter(record => record.status !== 'cancelled').length,
         }))}
       />
 
@@ -929,7 +936,10 @@ function SvePrograms() {
           </Alert>
         </div>
       )}
-      {!canManage && !(manual && context?.permissions.includes('sst.manage')) && (
+      {context?.permissions.includes('sst.manage') && !manual && !canManage && (
+        <p role="status">{guides.q.isError ? 'No se pudo consultar la vigencia.' : guides.q.isFetching ? 'Verificando vigencia…' : 'Vigencia en consulta.'}</p>
+      )}
+      {!context?.permissions.includes('sst.manage') && (
         <div style={{ padding: '0 16px 12px' }}>
           <Alert tone="info">
             Tienes acceso de consulta. Para incluir trabajadores, editar

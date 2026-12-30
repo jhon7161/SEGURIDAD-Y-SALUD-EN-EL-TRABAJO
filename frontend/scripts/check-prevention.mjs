@@ -7,13 +7,14 @@ const server = await createServer({
   server: { middlewareMode: true, hmr: false },
   optimizeDeps: { noDiscovery: true },
 });
-const [prevention, calendar, indicator, editor, health, schedule] = await Promise.all([
+const [prevention, calendar, indicator, editor, health, schedule, sve] = await Promise.all([
   server.ssrLoadModule('/src/features/tenant/sst/prevention.ts'),
   server.ssrLoadModule('/src/lib/year.ts'),
   server.ssrLoadModule('/src/features/tenant/sst/indicatorData.ts'),
   server.ssrLoadModule('/src/features/tenant/sst/designChanges.ts'),
   server.ssrLoadModule('/src/features/tenant/sst/healthCoverage.ts'),
   server.ssrLoadModule('/src/features/tenant/sst/examSchedule.ts'),
+  server.ssrLoadModule('/src/features/tenant/sst/sveScope.ts'),
 ]).finally(() => server.close());
 const { suggestions, scenarios, readYear, currentYear, inPeriod, years } = prevention;
 assert.equal(calendar.suggestedCycleYear(2026, 10), 2026);
@@ -107,3 +108,20 @@ assert.equal(follow([lastExam,{...lastExam,performed_date:'2025-01-01'}]).dueDat
 assert.equal(follow([lastExam,{...lastExam,exam_type:'egreso',performed_date:'2024-02-01'}]).canSchedule,false);
 assert.equal(follow([lastExam],{...occupational,periodic_months:null}).canSchedule,false);
 assert.equal(follow([]).canSchedule,false);
+
+const assignment = {site_id:'S',area_id:'A',position_id:'P'};
+const daySVE = '2026-06-30';
+assert.equal(sve.appliesToWorker(assignment,assignment,daySVE),true);
+assert.equal(sve.appliesToWorker({area_id:'A'},assignment,daySVE),true);
+for (const change of [{site_id:'T'},{area_id:'B'},{position_id:'Q'},{status:'cerrado'},{status:'borrador'},{evaluation_date:'2026-07-01'}]) {
+  assert.equal(sve.appliesToWorker({...assignment,...change},assignment,daySVE),false);
+}
+const activeSVE = {status:'active',start_date:daySVE,end_date:daySVE,is_permanent:false};
+assert.equal(sve.currentMeasure(activeSVE,daySVE),true);
+assert.equal(sve.currentMeasure(activeSVE,'2026-07-01'),false);
+assert.equal(sve.currentMeasure(activeSVE,'2026-06-29'),false);
+assert.equal(sve.currentMeasure({...activeSVE,status:'lifted'},daySVE),false);
+assert.equal(sve.currentMeasure({...activeSVE,is_permanent:true},'2026-07-01'),true);
+assert.equal(sve.surveillanceYear({metadata:{sve_year:2027},start_date:daySVE}),2027);
+assert.equal(sve.surveillanceYear({metadata:{},start_date:daySVE}),2026);
+console.log('OK · SVE por sede, área, cargo, vigencia y medidas activas');

@@ -133,11 +133,12 @@ async function loadRisks(
   profesiogramId: string,
 ): Promise<Array<Record<string, unknown>>> {
   const result = await client.query(
-    `SELECT r.id, h.name AS hazard_name, h.factor::text AS factor,
+    `SELECT r.id, r.site_id, r.area_id, r.position_id, r.status, r.evaluation_date::text,
+            h.name AS hazard_name, h.factor::text AS factor,
             r.risk_level::text, r.risk_score, r.task,
             a.name AS area_name, p.name AS position_name
        FROM sst.profesiogram_risks pr
-       JOIN sst.risk_assessments r ON r.id = pr.risk_assessment_id
+       JOIN sst.risk_assessments r ON r.id = pr.risk_assessment_id AND r.tenant_id = pr.tenant_id
        JOIN sst.hazard_catalog h ON h.id = r.hazard_id
        LEFT JOIN core.areas a ON a.id = r.area_id
        LEFT JOIN core.positions p ON p.id = r.position_id
@@ -195,7 +196,7 @@ async function loadCompliance(
     `SELECT e.id AS employee_id,
             trim(e.first_name || ' ' || coalesce(e.last_name, '')) AS employee_name,
             e.document_number,
-            e.position_id,
+            e.position_id, e.site_id, e.area_id, a.name AS area_name,
             x.id AS exam_id,
             x.performed_date::text,
             x.next_exam_date::text,
@@ -218,6 +219,7 @@ async function loadCompliance(
                  AND (r.end_date IS NULL OR r.end_date >= (now() AT TIME ZONE 'America/Bogota')::date)
             ) AS has_restriction
        FROM hr.employees e
+       LEFT JOIN core.areas a ON a.id=e.area_id AND a.tenant_id=e.tenant_id AND a.deleted_at IS NULL
        LEFT JOIN LATERAL (
          SELECT x1.*
            FROM sst.occupational_exams x1
