@@ -39,10 +39,10 @@ function metadataNumber(
   key: string,
 ): number {
   const value = record.metadata?.[key];
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.max(0, value);
   if (typeof value === 'string') {
     const parsed = Number(value.replace(',', '.'));
-    return Number.isFinite(parsed) ? parsed : 0;
+    return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
   }
   return 0;
 }
@@ -92,7 +92,7 @@ export function toAtelEvent(record: SstManagementRecord): AtelEvent | null {
     severity,
     lostDays: metadataNumber(record, 'lost_days'),
     chargedDays: metadataNumber(record, 'charged_days'),
-    fatal: /mortal|fallec|muert/.test(severity.toLowerCase()),
+    fatal: /^(?:mortal|fatal|fallecid[oa]|fallecimiento|muerte|muert[oa]|accidente mortal|at mortal)$/i.test(severity),
     caseStatus: metadataText(record, 'case_status').toLowerCase(),
     closedDate,
     status: record.status,

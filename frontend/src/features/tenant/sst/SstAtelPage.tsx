@@ -441,6 +441,15 @@ export function SstAtelPage() {
     event.preventDefault();
     setError(null);
     setNotice(null);
+    if (sourceRequest && sourceRequest.employee_id !== form.responsible_employee_id) {
+      setError('El trabajador debe coincidir con la novedad de origen.');
+      return;
+    }
+    if (form.event_type === 'Incidente' && (sourceRequest || editing?.metadata?.source_request_id ||
+        Number(form.lost_days) || Number(form.charged_days))) {
+      setError('Un incidente sin lesión no admite incapacidad ni días cargados. Revisa el tipo de evento.');
+      return;
+    }
     if (!form.responsible_employee_id) {
       setError('Selecciona el trabajador afectado.');
       return;
@@ -1380,7 +1389,7 @@ export function SstAtelPage() {
               >
                 <option value="AT">Accidente de trabajo (AT)</option>
                 <option value="EL">Enfermedad laboral (EL)</option>
-                <option value="Incidente">Incidente / casi accidente</option>
+                <option value="Incidente" disabled={!!sourceRequest || !!editing?.metadata?.source_request_id}>Incidente / casi accidente</option>
               </select>
             </label>
             <label className="field">

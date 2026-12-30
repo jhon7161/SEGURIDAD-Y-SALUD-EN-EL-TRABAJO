@@ -125,3 +125,13 @@ assert.equal(sve.currentMeasure({...activeSVE,is_permanent:true},'2026-07-01'),t
 assert.equal(sve.surveillanceYear({metadata:{sve_year:2027},start_date:daySVE}),2027);
 assert.equal(sve.surveillanceYear({metadata:{},start_date:daySVE}),2026);
 console.log('OK · SVE por sede, área, cargo, vigencia y medidas activas');
+
+for (const severity of ['No mortal','Sin muerte','No fallecido','Leve']) {
+  assert.equal(indicator.toAtelEvent({...entry,metadata:{severity}}).fatal,false);
+}
+assert.equal(indicator.toAtelEvent({...entry,metadata:{severity:'Mortal'}}).fatal,true);
+const oldCase = indicator.toAtelEvent({...entry,metadata:{event_type:'EL',case_status:'cerrado',closed_date:'2028-03-01',lost_days:-2}});
+assert.equal(oldCase.lostDays,0);
+assert.equal(indicator.isPrevalentInYear(oldCase,2027),true);
+assert.equal(indicator.isPrevalentInYear(oldCase,2028),true);
+assert.equal(indicator.isPrevalentInYear(oldCase,2029),false);

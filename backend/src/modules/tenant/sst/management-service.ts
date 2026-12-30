@@ -214,7 +214,7 @@ interface AtelSyncRecord {
  *   incapacidad aprobada de origen ARL y se marcan los turnos del rango.
  * - Si se eliminan los días o el evento, se revierte la ausencia generada.
  */
-async function syncAtelAbsence(
+export async function syncAtelAbsence(
   client: PoolClient,
   actor: ManagementActor,
   record: AtelSyncRecord,
@@ -243,19 +243,49 @@ async function syncAtelAbsence(
     typeof metadata.source_request_id === 'string'
       ? metadata.source_request_id
       : null;
-  if (sourceRequestId && !record.deleted) {
+  if (metadata.source_request_id != null && !sourceRequestId) {
+    throw new AppError('bad_request', 'Identificador de novedad inválido.', 400);
+  }
+  if (!record.deleted) {
+    for (const key of ['lost_days', 'charged_days']) {
+      const raw = metadata[key] ?? 0;
+      const days = Number(raw);
+      if (!['string', 'number'].includes(typeof raw) || !Number.isSafeInteger(days) || days < 0) {
+        throw new AppError('bad_request', 'Los días deben ser números enteros no negativos.', 400);
+      }
+    }
+    if (metadata.event_type === 'Incidente' &&
+        (sourceRequestId || Number(metadata.lost_days) > 0 || Number(metadata.charged_days) > 0)) {
+      throw new AppError('bad_request', 'Revisa el tipo de evento. Un incidente no admite días ni una incapacidad vinculada.', 400);
+    }
+  }
+  if (sourceRequestId) {
+    if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(sourceRequestId)) {
+      throw new AppError('bad_request', 'Identificador de novedad inválido.', 400);
+    }
+    if (record.deleted) {
+      // La novedad pertenece a TH. Retirar el evento no modifica sus turnos.
+      await client.query(
+        `UPDATE hr.employee_requests SET sst_event_id = NULL, updated_at = now()
+          WHERE id = $1 AND tenant_id = $2 AND sst_event_id = $3 AND deleted_at IS NULL`,
+        [sourceRequestId, actor.tenantId, record.id],
+      );
+      return;
+    }
     const source = await client.query(
       `UPDATE hr.employee_requests
           SET sst_event_id = $3, updated_at = now()
-        WHERE id = $1
-          AND tenant_id = $2
-          AND deleted_at IS NULL
-          AND status = 'approved'
+        WHERE id = $1 AND tenant_id = $2 AND employee_id = $4
+          AND deleted_at IS NULL AND status = 'approved'
+          AND (request_type = 'soat' OR (request_type = 'incapacidad' AND incapacity_origin = 'arl'))
           AND (sst_event_id IS NULL OR sst_event_id = $3)
         RETURNING id`,
-      [sourceRequestId, actor.tenantId, record.id],
+      [sourceRequestId, actor.tenantId, record.id, record.employeeId],
     );
-    if ((source.rowCount ?? 0) > 0) return;
+    if (source.rowCount !== 1) {
+      throw new AppError('conflict', 'La novedad no corresponde al trabajador, no está disponible o ya tiene otro evento. Actualiza la lista.', 409);
+    }
+    return;
   }
 
   const linkedResult = await client.query<{
@@ -288,15 +318,6 @@ async function syncAtelAbsence(
 
   if (!eligible) {
     if (!linked) return;
-    if (sourceRequestId && linked.id === sourceRequestId) {
-      await client.query(
-        `UPDATE hr.employee_requests
-            SET sst_event_id = NULL, updated_at = now()
-          WHERE id = $1 AND tenant_id = $2`,
-        [linked.id, actor.tenantId],
-      );
-      return;
-    }
     await clearAbsenceShifts(client, actor.tenantId, linked.id);
     await client.query(
       `UPDATE hr.employee_requests
@@ -659,6 +680,7 @@ export async function createManagementRecord(
       await syncAtelAbsence(client, actor, {
         id: recordId,
         recordType: input.record_type,
+        deleted: input.status === 'cancelled',
         title: input.title,
         metadata: input.metadata ?? {},
         startDate: input.start_date ?? null,
@@ -714,7 +736,7 @@ export async function updateManagementRecord(
                 evidence_path, evidence_name, signed_date::text, metadata,
                 created_at::text
            FROM sst.management_records
-          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL AND metadata->>'source' IS DISTINCT FROM 'document_review'`,
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL AND metadata->>'source' IS DISTINCT FROM 'document_review' FOR UPDATE`,
         [id, actor.tenantId],
       );
       const current = existing.rows[0];
@@ -738,6 +760,13 @@ export async function updateManagementRecord(
           merged.record_type,
           merged.metadata,
         );
+      }
+      if (current.record_type === 'atel') {
+        const sourceId = current.metadata?.source_request_id;
+        if ((sourceId ?? null) !== (merged.metadata?.source_request_id ?? null) ||
+            (sourceId && merged.record_type !== 'atel')) {
+          throw new AppError('bad_request', 'Conserva la novedad original del evento AT/EL.', 400);
+        }
       }
       if (merged.metadata?.source === 'document_review') throw new AppError('forbidden', 'Usa el registro documental.', 403);
       await validateExecutionAction(client, actor.tenantId, merged, current);
@@ -813,6 +842,7 @@ export async function updateManagementRecord(
       await syncAtelAbsence(client, actor, {
         id,
         recordType: merged.record_type ?? current.record_type,
+        deleted: merged.status === 'cancelled',
         title: merged.title ?? current.title,
         metadata: merged.metadata ?? {},
         startDate: merged.start_date ?? null,

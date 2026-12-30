@@ -2,6 +2,12 @@ import type { Pool } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 
+export const validIncapacityLink = `er.id = s.absence_request_id
+            AND er.tenant_id = s.tenant_id AND er.employee_id = s.employee_id
+            AND er.deleted_at IS NULL AND er.status = 'approved'
+            AND er.request_type = 'incapacidad'
+            AND s.shift_date BETWEEN er.start_date AND coalesce(er.end_date, er.start_date)`;
+
 export interface IndicatorActor {
   tenantId: string;
   userId: string;
@@ -109,9 +115,7 @@ export async function getMonthlyWorkHours(
                 ) AS calamity_cases
            FROM nm.shift_assignments s
            LEFT JOIN hr.employee_requests er
-             ON er.id = s.absence_request_id
-            AND er.tenant_id = s.tenant_id
-            AND er.deleted_at IS NULL
+             ON ${validIncapacityLink}
           WHERE s.tenant_id = $1
             AND s.deleted_at IS NULL
             AND s.shift_date >= ($2 || '-01')::date
@@ -178,9 +182,7 @@ export async function getYearWorkHours(
                   FILTER (WHERE s.absence_type = 'incapacidad')::int AS incapacity_days
              FROM nm.shift_assignments s
              LEFT JOIN hr.employee_requests er
-               ON er.id = s.absence_request_id
-              AND er.tenant_id = s.tenant_id
-              AND er.deleted_at IS NULL
+               ON ${validIncapacityLink}
             WHERE s.tenant_id = $1
               AND s.deleted_at IS NULL
               AND s.shift_date >= make_date($2, 1, 1)

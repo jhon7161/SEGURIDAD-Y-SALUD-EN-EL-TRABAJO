@@ -291,3 +291,10 @@ La programación para hoy requiere una fecha alcanzada y ausencia de examen peri
 - Los riesgos del profesiograma requieren coincidencia de todos los identificadores definidos de sede, área y cargo. Los paraclínicos del profesiograma vigente siguen siendo criterios del cargo. Las recomendaciones deben estar vigentes y corresponder a la plantilla disponible.
 - La inscripción automática se pausa al consultar otra vigencia o un trabajador individual. Las sugerencias se basan en la asignación actual y requieren revisión para otra vigencia. El tablero debe indicar que la vigencia es editable para habilitar cambios desde esta pantalla.
 - No se reclasifican inscripciones históricas. Los vencimientos de medidas futuras o inactivas se excluyen de las alertas actuales sin ocultar su detalle en seguimiento.
+
+### Eventos AT/EL, novedades y turnos
+
+- Cuando se parte de una novedad, el vínculo exige la misma empresa y persona, aprobación, origen ARL para incapacidades o tipo SOAT y disponibilidad de la novedad. Una asociación fallida interrumpe la transacción. La cancelación desvincula la novedad original sin eliminarla ni retirar sus turnos.
+- Los eventos con incapacidad generada por SST conservan el flujo de reversión al cancelar. El formulario y el servidor rechazan incidentes con días de incapacidad o días cargados.
+- En los indicadores de turnos se atribuye origen EPS o ARL solo si la solicitud aprobada corresponde al trabajador, empresa, tipo y fecha. Las ausencias sin coincidencia permanecen en el total sin clasificar. Los agregados de solicitudes de rendición de cuentas tienen una fuente distinta.
+- Los indicadores y la rendición reconocen etiquetas explícitas de mortalidad y usan la fecha de cierre de EL para reconstruir los años anteriores. Las descripciones libres de gravedad fuera del catálogo requieren revisión. No se modifican eventos históricos ni se deducen vínculos causales a partir de los turnos.

@@ -70,10 +70,10 @@ function metadataNumber(
   key: string,
 ): number {
   const value = metadata?.[key];
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.max(0, value);
   if (typeof value === 'string') {
     const parsed = Number(value.replace(',', '.'));
-    return Number.isFinite(parsed) ? parsed : 0;
+    return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
   }
   return 0;
 }
@@ -92,7 +92,7 @@ function classifyAtel(record: AtelRecordRow): AtelType | null {
   return null;
 }
 
-function toAtelEvent(record: AtelRecordRow): AtelEvent | null {
+export function toAtelEvent(record: AtelRecordRow): AtelEvent | null {
   const type = classifyAtel(record);
   if (!type) return null;
   const date = record.start_date ?? record.created_at.slice(0, 10);
@@ -115,21 +115,21 @@ function toAtelEvent(record: AtelRecordRow): AtelEvent | null {
     severity,
     lost_days: metadataNumber(record.metadata, 'lost_days'),
     charged_days: metadataNumber(record.metadata, 'charged_days'),
-    fatal: /mortal|fallec|muert/.test(severity.toLowerCase()),
+    fatal: /^(?:mortal|fatal|fallecid[oa]|fallecimiento|muerte|muert[oa]|accidente mortal|at mortal)$/i.test(severity),
     case_status: metadataText(record.metadata, 'case_status').toLowerCase(),
     closed_date: closedDate,
     status: record.status,
   };
 }
 
-function isPrevalentInYear(event: AtelEvent, year: number): boolean {
+export function isPrevalentInYear(event: AtelEvent, year: number): boolean {
   if (event.type !== 'EL' || event.year > year) return false;
   if (event.closed_date) {
     const closedYear = Number(event.closed_date.slice(0, 4));
     if (Number.isFinite(closedYear) && closedYear < year) return false;
   }
   if (
-    event.year < year &&
+    !event.closed_date && event.year < year &&
     ['closed', 'cerrado', 'resuelto', 'curado', 'archivado'].includes(
       event.case_status,
     )
