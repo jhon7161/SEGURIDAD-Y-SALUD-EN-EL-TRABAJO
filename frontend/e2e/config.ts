@@ -6,6 +6,10 @@
  */
 export const e2eEmail = process.env.E2E_EMAIL ?? 'admin@demo-integral.com';
 export const e2ePassword = process.env.E2E_PASSWORD ?? '';
+export const e2eEmployeeEmail = process.env.E2E_EMPLOYEE_EMAIL ?? 'empleado@demo-integral.com';
+export const e2eEmployeePassword = process.env.E2E_EMPLOYEE_PASSWORD ?? e2ePassword;
+export const e2eHrEmail = process.env.E2E_HR_EMAIL ?? 'th@demo-integral.com';
+export const e2eHrPassword = process.env.E2E_HR_PASSWORD ?? e2ePassword;
 export const e2eCompanyName =
   process.env.E2E_COMPANY_NAME ?? 'Clínica Demo Integral';
 export const e2eTenantSlug = process.env.E2E_TENANT_SLUG ?? 'demo-integral';

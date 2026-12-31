@@ -7,7 +7,7 @@ export const bogotaDateSql = "(now() AT TIME ZONE 'America/Bogota')::date";
 // Una revisión iniciada requiere aprobación. Se conserva la última aprobada
 // hasta que se apruebe otra de la misma serie, empresa, estándar y vigencia.
 export const evidenceBlockSql = `CASE
-  WHEN NULLIF(btrim(e.file_path),'') IS NULL THEN 'missing_file'
+  WHEN NULLIF(btrim(e.file_path),'') IS NULL OR NOT app.sst_evidence_object_present(e.id) THEN 'missing_file'
   WHEN e.signed_date > ${bogotaDateSql} THEN 'future'
   WHEN e.expires_at < ${bogotaDateSql} THEN 'expired'
   ELSE (
@@ -20,6 +20,7 @@ export const evidenceBlockSql = `CASE
           ON next_file.tenant_id = newer.tenant_id
          AND next_file.id::text = newer.metadata->>'evidence_id'
          AND next_file.standard_code = e.standard_code AND next_file.deleted_at IS NULL
+         AND app.sst_evidence_object_present(next_file.id)
          AND COALESCE(next_file.year, EXTRACT(YEAR FROM COALESCE(next_file.signed_date,
             (next_file.created_at AT TIME ZONE 'America/Bogota')::date))::int) = ${evidenceYearSql}
         WHERE newer.tenant_id = dr.tenant_id AND newer.deleted_at IS NULL

@@ -1,3 +1,4 @@
+import { colombiaToday } from '../../src/lib/dates.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createApiHarness,
@@ -9,7 +10,7 @@ const RUN = process.env.RUN_DB_INTEGRATION === '1';
 const describeDb = RUN ? describe : describe.skip;
 
 function dateOffset(days: number): string {
-  const now = new Date();
+  const now = new Date(colombiaToday() + 'T00:00:00Z');
   now.setUTCDate(now.getUTCDate() + days);
   return now.toISOString().slice(0, 10);
 }

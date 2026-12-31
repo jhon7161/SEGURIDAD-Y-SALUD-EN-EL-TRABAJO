@@ -1281,7 +1281,7 @@ export function SstDesignPage() {
                 <span className="module-chip">Paso 2 · RACI</span>
                 <h2 id="eco-raci-title">Matriz de responsabilidades</h2>
                 <p>
-                  R ejerce, A responde y aprueba, C se consulta, I se informa.
+                  R ejecuta, A aprueba y A/R asume ambas funciones. C se consulta e I se informa.
                   El empleador conserva la responsabilidad legal del SG-SST.
                 </p>
               </div>
@@ -1339,6 +1339,7 @@ export function SstDesignPage() {
                               >
                                 <option value="R">R</option>
                                 <option value="A">A</option>
+                                <option value="A/R">A/R</option>
                                 <option value="C">C</option>
                                 <option value="I">I</option>
                                 <option value="-">—</option>

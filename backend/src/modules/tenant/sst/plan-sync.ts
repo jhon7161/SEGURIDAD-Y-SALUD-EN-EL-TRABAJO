@@ -94,13 +94,16 @@ function clearExecution<T extends { execution_review?: unknown; reevaluation?: u
   return rest as T;
 }
 
+// El cierre congela el diseño también para las actualizaciones indirectas desde otros módulos.
+const editableCycleSql = "status IN ('draft', 'active')";
+
 async function loadCycles(
   client: PoolClient,
   tenantId: string,
   year?: number,
 ): Promise<Array<{ year: number; status: string; design: SyncDesign }>> {
   const params: unknown[] = [tenantId];
-  let filter = "tenant_id = $1 AND status <> 'closed'";
+  let filter = `tenant_id = $1 AND ${editableCycleSql}`;
   if (year !== undefined) {
     params.push(year);
     filter += ' AND year = $2';
@@ -132,7 +135,7 @@ async function writeCycle(
         SET design = $3::jsonb,
             updated_by = COALESCE($4::uuid, updated_by),
             updated_at = now()
-      WHERE tenant_id = $1 AND year = $2
+      WHERE tenant_id = $1 AND year = $2 AND ${editableCycleSql}
       RETURNING id`,
     [tenantId, year, JSON.stringify(design), userId ?? null],
   );
@@ -459,11 +462,11 @@ async function syncExecutionReviewRecord(
   if (!Number.isInteger(year) || !kind || !itemId) return;
   const result = await client.query<CycleRow>(
     `SELECT year, status, design FROM sst.cycles
-      WHERE tenant_id = $1 AND year = $2 FOR UPDATE`,
+      WHERE tenant_id = $1 AND year = $2 AND ${editableCycleSql} FOR UPDATE`,
     [tenantId, year],
   );
   const row = result.rows[0];
-  if (!row || row.status === 'closed') return;
+  if (!row) return;
   const design = normalizeDesignShape(row.design);
   const list = design[kind];
   const index = list.findIndex((item) => item.id === itemId);

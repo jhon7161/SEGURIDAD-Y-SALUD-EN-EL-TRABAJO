@@ -1,3 +1,5 @@
+import { evidenceFiles } from './storage-fixture.js';
+import { colombiaToday, colombiaYear } from '../../src/lib/dates.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createApiHarness,
@@ -9,13 +11,14 @@ const RUN = process.env.RUN_DB_INTEGRATION === '1';
 const describeDb = RUN ? describe : describe.skip;
 
 function dateOffset(days: number): string {
-  const now = new Date();
+  const now = new Date(colombiaToday() + 'T00:00:00Z');
   now.setUTCDate(now.getUTCDate() + days);
   return now.toISOString().slice(0, 10);
 }
 
 describeDb('integración HTTP: responsables y evidencias de estándares SST', () => {
   let h: ApiHarness;
+  const files = evidenceFiles();
   let adminToken: string;
   let employeeId: string;
   let responsibilityId: string;
@@ -46,7 +49,7 @@ describeDb('integración HTTP: responsables y evidencias de estándares SST', ()
   });
 
   afterAll(async () => {
-    await h.close();
+    try { await files.cleanup(); } finally { await h.close(); }
   });
 
   it('crea el colaborador que recibirá las responsabilidades', async () => {
@@ -85,9 +88,9 @@ describeDb('integración HTTP: responsables y evidencias de estándares SST', ()
           responsibility:
             'Implementar y mantener el SG-SST y rendir cuentas anualmente.',
           evidence_path: `test/${suffix}/acta-designacion.pdf`,
-          signed_date: dateOffset(-5),
+          signed_date: dateOffset(0),
           designation: {
-            year: new Date().getUTCFullYear(),
+            year: colombiaYear(),
             full_name: `Laura Estándares ${suffix}`,
             document_number: `EST${suffix}`,
             position_name: 'Responsable SST',
@@ -237,9 +240,9 @@ describeDb('integración HTTP: responsables y evidencias de estándares SST', ()
           standard_code: '1.1.1',
           title: 'Acto de designación del responsable SST',
           entity_name: 'Asamblea de socios',
-          file_path: `${h.tenantA.tenantId}/standards/1.1.1-${suffix}.pdf`,
+          file_path: await files.upload(`${h.tenantA.tenantId}/standards/1.1.1-${suffix}.pdf`),
           file_name: 'acto-designacion.pdf',
-          signed_date: dateOffset(-5),
+          signed_date: dateOffset(0),
         },
       },
     );
@@ -255,9 +258,9 @@ describeDb('integración HTTP: responsables y evidencias de estándares SST', ()
         body: {
           standard_code: '2.1.1',
           title: 'Política SST firmada',
-          file_path: `${h.tenantA.tenantId}/standards/2.1.1-${suffix}.pdf`,
+          file_path: await files.upload(`${h.tenantA.tenantId}/standards/2.1.1-${suffix}.pdf`),
           file_name: 'politica.pdf',
-          signed_date: dateOffset(-15),
+          signed_date: dateOffset(0),
         },
       },
     );
@@ -268,9 +271,9 @@ describeDb('integración HTTP: responsables y evidencias de estándares SST', ()
       body: {
         standard_code: '1.1.2',
         title: 'Matriz de responsabilidades SST firmada',
-        file_path: `${h.tenantA.tenantId}/standards/1.1.2-${suffix}.pdf`,
+        file_path: await files.upload(`${h.tenantA.tenantId}/standards/1.1.2-${suffix}.pdf`),
         file_name: 'matriz-responsabilidades.pdf',
-        signed_date: dateOffset(-10),
+        signed_date: dateOffset(0),
       },
     });
 
@@ -311,7 +314,7 @@ describeDb('integración HTTP: responsables y evidencias de estándares SST', ()
   });
 
   it('la autoevaluación detecta responsables y evidencias automáticamente', async () => {
-    const year = new Date().getUTCFullYear();
+    const year = colombiaYear();
     const assessment = await expectStatus(
       h,
       'GET',
@@ -344,7 +347,55 @@ describeDb('integración HTTP: responsables y evidencias de estándares SST', ()
       status: 'compliant',
       source: 'auto',
     });
+    // Un archivo aislado no sustituye la publicación de la política.
     expect(byCode.get('2.1.1')).toMatchObject({
+      status: 'non_compliant',
+      source: 'auto',
+    });
+    await expectStatus(h, 'PUT', `/v1/tenant/sst/standards/2.1.1/record?year=${year}`, 200, {
+      token: adminToken,
+      body: { payload: { policy_summary: 'Borrador privado' }, status: 'in_progress' },
+    });
+    const draft = await expectStatus(h, 'GET', '/v1/tenant/sst/policies/current', 200, { token: adminToken });
+    expect(draft.body.policy.exists).toBe(false);
+    await expectStatus(h, 'POST', '/v1/tenant/sst/policies/acknowledge', 404, {
+      token: adminToken, body: {},
+    });
+    const beforePublication = await expectStatus(
+      h, 'POST', '/v1/tenant/sst/self-assessment/recalculate', 200,
+      { token: adminToken, body: { year } },
+    );
+    expect(beforePublication.body.items.find((row: { code: string }) => row.code === '2.1.1')).toMatchObject({
+      status: 'non_compliant', source: 'auto', manual_override: false,
+    });
+    const publication = await expectStatus(h, 'POST', '/v1/tenant/sst/policies/publish', 201, {
+      token: adminToken,
+      body: {
+        payload: {
+          policy_date: dateOffset(0),
+          signed_by: 'Gerencia de prueba',
+          communication_date: dateOffset(0),
+          review_date: dateOffset(180),
+          policy_summary: 'Política SST de la empresa de prueba',
+        },
+        summary: 'Política SST de la empresa de prueba',
+      },
+    });
+    await expectStatus(h, 'PUT', `/v1/tenant/sst/standards/2.1.1/record?year=${year}`, 200, {
+      token: adminToken,
+      body: { payload: { policy_summary: 'Borrador de la próxima edición' }, status: 'in_progress' },
+    });
+    const current = await expectStatus(h, 'GET', '/v1/tenant/sst/policies/current', 200, { token: adminToken });
+    expect(current.body.policy.summary).toBe('Política SST de la empresa de prueba');
+    const receipt = await expectStatus(h, 'POST', '/v1/tenant/sst/policies/acknowledge', 201, {
+      token: adminToken, body: {},
+    });
+    expect(receipt.body.policy_version).toBe(publication.body.version);
+    const published = await expectStatus(
+      h, 'POST', '/v1/tenant/sst/self-assessment/recalculate', 200,
+      { token: adminToken, body: { year } },
+    );
+    expect(published.body.items.find((row: { code: string }) => row.code === '2.1.1')).toMatchObject({
       status: 'compliant',
       source: 'auto',
     });
@@ -371,7 +422,7 @@ describeDb('integración HTTP: responsables y evidencias de estándares SST', ()
         token: adminToken,
         body: {
           retirement: {
-            year: new Date().getUTCFullYear(),
+            year: colombiaYear(),
             end_date: dateOffset(0),
             reason: 'Cambio de responsable',
             notes: 'Retiro creado por la prueba de integración.',

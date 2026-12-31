@@ -611,7 +611,11 @@ export function TenantSstMeasurementsPage() {
                           ))
                         : rows.map((row) => (
                             <th scope="col" key={row.key}>
-                              {row.indicator}
+                              <Link className="sst-standard-link"
+                                to={`/app/sst?seccion=estandares&estandar=${row.code}&year=${year}`}
+                                title={`Abrir estándar ${row.code} de ${year}`}>
+                                {row.indicator}
+                              </Link>
                             </th>
                           ))}
                     </tr>
@@ -723,7 +727,7 @@ export function TenantSstMeasurementsPage() {
                         <small>
                           {row.sourceCodes.join(', ') || row.code} · {year}
                         </small>
-                        <h3>{row.indicator}</h3>
+                        <h3><Link className="sst-standard-link" to={`/app/sst?seccion=estandares&estandar=${row.code}&year=${year}`}>{row.indicator}</Link></h3>
                         <div>
                           <span className={`badge ${meta.className}`}>
                             {meta.label}
@@ -761,7 +765,7 @@ export function TenantSstMeasurementsPage() {
                           ? selectedMonthLabel
                           : year}
                       </small>
-                      <h3>{row.indicator}</h3>
+                      <h3><Link className="sst-standard-link" to={`/app/sst?seccion=estandares&estandar=${row.code}&year=${year}`}>{row.indicator}</Link></h3>
                       <strong>
                         {row.periodUnavailable
                           ? 'Sin apertura mensual'

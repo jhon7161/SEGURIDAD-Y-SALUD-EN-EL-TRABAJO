@@ -25,6 +25,8 @@ it('cruza el soporte con el último registro de política y exige entidad y fech
   try {
     await db.exec(`
       CREATE SCHEMA sst;
+      CREATE SCHEMA app;
+      CREATE FUNCTION app.sst_evidence_object_present(int) RETURNS boolean LANGUAGE sql AS 'SELECT true';
       CREATE TABLE sst.standard_evidence(id int,tenant_id text,standard_code text,year int,
         signed_date date,entity_name text,created_at timestamptz,deleted_at timestamptz,file_path text DEFAULT 'demo.pdf',expires_at date);
       CREATE TABLE sst.management_records(id int,tenant_id text,record_type text,metadata jsonb,status text,deleted_at timestamptz,created_at timestamptz);

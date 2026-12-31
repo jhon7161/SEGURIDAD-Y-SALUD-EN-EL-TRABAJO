@@ -1,14 +1,14 @@
+import { eppTab } from './epp-url';
+import { e2eEmail, e2ePassword, e2eEmployeeEmail, e2eEmployeePassword } from './config';
 import { expect, test } from './fixtures';
-
-const PASSWORD = 'DemoVamostio2026!';
 
 test('el terminal de EPP usa una sola ruta y un flujo compacto', async ({
   page,
 }) => {
-  await page.goto('/app/sst/operacion/epp?tab=deliver&mode=remote', {
+  await page.goto('/app/sst/operacion/epp?tab=deliver&mode=remote&year=2026', {
     waitUntil: 'networkidle',
   });
-  await expect(page).toHaveURL(/\/app\/sst\/operacion\/epp\?tab=deliver$/, {
+  await expect(page).toHaveURL(eppTab('deliver', 2026), {
     timeout: 15_000,
   });
   await expect(
@@ -97,7 +97,7 @@ test('el componente 06 abre directo el terminal de entrega de EPP', async ({ pag
     '/app/sst/operacion/epp?tab=deliver',
   );
   await eppLink.click();
-  await expect(page).toHaveURL(/\/app\/sst\/operacion\/epp\?tab=deliver$/, {
+  await expect(page).toHaveURL(eppTab('deliver'), {
     timeout: 20_000,
   });
   await expect(
@@ -124,10 +124,10 @@ test('si el terminal se abre sin sesión, el login vuelve al terminal', async ({
     waitUntil: 'networkidle',
   });
   await expect(page).toHaveURL(/\/login$/, { timeout: 20_000 });
-  await page.getByLabel('Correo electrónico').fill('admin@demo-integral.com');
-  await page.getByLabel('Contraseña').fill(PASSWORD);
+  await page.getByLabel('Correo electrónico').fill(e2eEmail);
+  await page.getByLabel('Contraseña').fill(e2ePassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/app\/sst\/operacion\/epp\?tab=deliver$/, {
+  await expect(page).toHaveURL(eppTab('deliver'), {
     timeout: 30_000,
   });
   await expect(
@@ -193,8 +193,8 @@ test('el trabajador ve sus entregas de EPP en el perfil', async ({ browser }) =>
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto('/login', { waitUntil: 'networkidle' });
-  await page.locator('input[type="email"]').fill('empleado@demo-integral.com');
-  await page.locator('input[type="password"]').fill(PASSWORD);
+  await page.locator('input[type="email"]').fill(e2eEmployeeEmail);
+  await page.locator('input[type="password"]').fill(e2eEmployeePassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
 

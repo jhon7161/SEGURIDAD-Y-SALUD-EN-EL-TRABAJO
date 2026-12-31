@@ -11,7 +11,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Alert } from '../../components/Alert';
 import { FullScreenView } from '../../components/FullScreenView';
 import { useAppSelector } from '../../app/hooks';
-import { queryErrorMessage } from '../../lib/api';
+import { queryErrorCode, queryErrorMessage } from '../../lib/api';
 import { formatDateOnly } from '../../lib/format';
 import {
   useCreateSstManagementRecordMutation,
@@ -236,11 +236,13 @@ function SvePrograms() {
     isLoading: loadingProfesiograms,
     isError: errorProfesiograms,
   } = useGetProfesiogramsQuery();
-  const { data: recordsData, refetch: refetchRecords } =
+  const { currentData: currentRecordsData, refetch: refetchRecords, isError: recordsError } =
     useGetSstManagementRecordsQuery({
+      year: guide.year,
       record_type: 'otro',
       standard_code: '3.1.4',
     });
+  const recordsData = recordsError ? undefined : currentRecordsData;
   const { data: recommendationsData } = useGetEmoRecommendationsQuery({
     status: 'active',
   });
@@ -538,37 +540,47 @@ function SvePrograms() {
     const label =
       PROGRAMS.find((item) => item.key === target)?.short ?? 'SVE';
     try {
+      let created = 0;
       for (const candidate of pending) {
-        await createRecord({
-          record_type: 'otro',
-          standard_codes: ['3.1.4', '3.1.6'],
-          title: `SVE ${label} · ${candidate.employee_name}`,
-          description: candidate.criteria,
-          responsible_employee_id: candidate.employee_id,
-          start_date: today(),
-          due_date: candidate.next_evaluation_date ?? null,
-          status: 'in_progress',
-          progress: 25,
-          metadata: {
-            sve: true,
-            sve_program: target,
-            sve_year: guide.year,
-            employee_id: candidate.employee_id,
-            employee_name: candidate.employee_name,
-            document_number: candidate.document_number,
-            position_name: candidate.position_name,
-            area_name: candidate.area_name,
-            inclusion_criteria: candidate.criteria,
-            last_evaluation_date: candidate.last_evaluation_date,
-            next_evaluation_date: candidate.next_evaluation_date,
-            findings: candidate.findings,
-            restrictions: candidate.restrictions,
-            sst_responsible: responsibleName,
-          },
-        }).unwrap();
+        try {
+          await createRecord({
+            record_type: 'otro',
+            standard_codes: ['3.1.4', '3.1.6'],
+            title: `SVE ${label} · ${candidate.employee_name}`,
+            description: candidate.criteria,
+            responsible_employee_id: candidate.employee_id,
+            start_date: today(),
+            due_date: candidate.next_evaluation_date ?? null,
+            status: 'in_progress',
+            progress: 25,
+            metadata: {
+              sve: true,
+              sve_program: target,
+              year: guide.year,
+              sve_year: guide.year,
+              employee_id: candidate.employee_id,
+              employee_name: candidate.employee_name,
+              document_number: candidate.document_number,
+              position_name: candidate.position_name,
+              area_name: candidate.area_name,
+              inclusion_criteria: candidate.criteria,
+              last_evaluation_date: candidate.last_evaluation_date,
+              next_evaluation_date: candidate.next_evaluation_date,
+              findings: candidate.findings,
+              restrictions: candidate.restrictions,
+              sst_responsible: responsibleName,
+            },
+          }).unwrap();
+          created++;
+        } catch (error) {
+          // Otra pestaña pudo completar la misma inscripción entre la lectura y el alta.
+          if (queryErrorCode(error) !== 'sve_already_enrolled') throw error;
+        }
       }
       setNotice(
-        `Se generaron ${pending.length} registro(s) del ${label} desde el profesiograma y el EMO.`,
+        created === 0
+          ? 'El programa ya tiene todos los candidatos detectados.'
+          : `Se generaron ${created} registro(s) del ${label} desde el profesiograma y el EMO.`,
       );
       await refetchRecords();
     } catch (err) {
@@ -693,6 +705,7 @@ function SvePrograms() {
           evidence_name: evidenceName,
           metadata: {
             ...editing.metadata,
+            year: guide.year,
             sve_year: guide.year,
             adjustment: form.adjustment.trim() || null,
             adjustment_measure: form.measure || null,
@@ -998,6 +1011,7 @@ function SvePrograms() {
         <details open style={{ margin: '12px 16px' }}>
           <summary>Revisar candidatos · {pendingReview.length} · {guide.year}</summary>
           <p>Las coincidencias del cargo, el tablero y el EMO requieren revisión individual. Confirma la exposición antes de incluir a la persona.</p>
+          {recordsError && <Alert tone="error">No se pudieron consultar los registros de esta vigencia. <button type="button" onClick={() => void refetchRecords()}>Reintentar</button></Alert>}
           {guides.q.isError && <Alert tone="error">No se pudo consultar el tablero maestro. <button onClick={() => guides.q.refetch()}>Reintentar</button></Alert>}
           {guides.board && !guides.board.editable && <p>La vigencia {guide.year} está en consulta.</p>}
           {pendingReview.filter(c => [c.employee_name, c.position_name, c.criteria, c.document_number].join(' ').toLowerCase().includes(search.trim().toLowerCase())).map(c => (

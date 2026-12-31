@@ -3,7 +3,8 @@ import { expect, test } from './fixtures';
 test('el SVE agrupa visual, cardiovascular y osteomuscular desde el profesiograma', async ({
   page,
 }) => {
-  await page.goto('/app/sst/salud?seccion=sve');
+  const year = new Intl.DateTimeFormat('en-CA', {year: 'numeric', timeZone: 'America/Bogota'}).format(new Date());
+  await page.goto('/app/sst/salud?seccion=sve&year=' + year);
   await expect(
     page.getByRole('heading', {
       name: 'Vigilancia epidemiológica',

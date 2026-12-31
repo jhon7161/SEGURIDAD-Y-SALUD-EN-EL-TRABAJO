@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert } from '../../../components/Alert';
 import { FullScreenView } from '../../../components/FullScreenView';
 import { queryErrorMessage } from '../../../lib/api';
@@ -133,11 +133,6 @@ export function PesvDriversTab({ canManage }: { canManage: boolean }) {
     [employeesQuery.data?.items],
   );
 
-  useEffect(() => {
-    setNotice(null);
-    setError(null);
-  }, [driversQuery.data]);
-
   const drivers = useMemo(() => {
     const list = driversQuery.data?.items ?? [];
     const term = search.trim().toLowerCase();
@@ -156,6 +151,8 @@ export function PesvDriversTab({ canManage }: { canManage: boolean }) {
   }, [driversQuery.data?.items, search]);
 
   function openCreate() {
+    setNotice(null);
+    setError(null);
     setEditing(null);
     setForm(EMPTY_FORM);
     setLicenseFile(null);
@@ -164,6 +161,8 @@ export function PesvDriversTab({ canManage }: { canManage: boolean }) {
   }
 
   function openEdit(driver: PesvDriver) {
+    setNotice(null);
+    setError(null);
     setEditing(driver);
     setForm(driverToForm(driver));
     setLicenseFile(null);
@@ -263,6 +262,7 @@ export function PesvDriversTab({ canManage }: { canManage: boolean }) {
       return;
     }
     setError(null);
+    setNotice(null);
     try {
       await deleteDriver(driver.id).unwrap();
       setNotice(`Conductor ${driver.full_name} eliminado.`);

@@ -694,6 +694,12 @@ export async function saveStandardRecordWithClient(
     ],
   );
 
+  // La regla 2.1.1 verifica la publicación y el soporte firmado. Guardar la
+  // ficha no equivale a una decisión manual sobre la autoevaluación.
+  if (code === "2.1.1") {
+    return buildWorkspace(client, actor, code, resolvedYear);
+  }
+
   const itemStatus = mapRecordStatus(status);
   const summary =
     input.summary ??

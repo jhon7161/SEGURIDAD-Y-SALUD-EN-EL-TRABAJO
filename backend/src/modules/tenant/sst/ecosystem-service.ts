@@ -1,3 +1,4 @@
+import { managementYearSql } from './management-year.js';
 import { structuredStandards } from './standard-proof.js';
 import { evidenceBlockSql } from './evidence-policy.js';
 import { validateDeadlineAccounts } from './deadline-accounts.js';
@@ -732,7 +733,7 @@ function normalizeRaci(raw: unknown): Record<string, Record<string, string>> {
     const row: Record<string, string> = {};
     for (const [role, letter] of Object.entries(assignments)) {
       const clean = String(letter ?? '').trim().toUpperCase();
-      row[role] = ['R', 'A', 'C', 'I'].includes(clean) ? clean : '-';
+      row[role] = ['R', 'A', 'A/R', 'C', 'I'].includes(clean) ? clean : '-';
     }
     if (Object.keys(row).length > 0) result[process] = row;
   }
@@ -1169,13 +1170,7 @@ async function loadYearActions(
       WHERE r.tenant_id = $1
         AND r.deleted_at IS NULL
         AND r.record_type IN ('mejora', 'atel')
-        AND COALESCE(
-              CASE
-                WHEN (r.metadata->>'year') ~ '^[0-9]{4}$'
-                  THEN (r.metadata->>'year')::int
-              END,
-              EXTRACT(YEAR FROM COALESCE(r.due_date, r.start_date, (r.created_at AT TIME ZONE 'America/Bogota')::date))::int
-            ) = $2
+        AND ${managementYearSql} = $2
       ORDER BY r.due_date NULLS LAST, r.created_at DESC`,
     [tenantId, year],
   );

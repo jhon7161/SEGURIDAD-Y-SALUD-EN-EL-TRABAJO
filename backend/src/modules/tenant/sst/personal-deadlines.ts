@@ -1,3 +1,4 @@
+import { managementYearSql } from './management-year.js';
 import type { Pool } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import type { ManagementActor } from './management-service.js';
@@ -11,7 +12,7 @@ SELECT CASE r.metadata->>'source'
  WHEN 'committee_meeting' THEN 'committee'
  WHEN 'emergency_drill' THEN 'emergency'
  ELSE 'improvement' END AS kind,r.id::text AS id,r.title,r.due_date::text AS due,
- extract(year FROM coalesce(r.start_date,r.created_at::date,r.due_date))::int AS year,
+ ${managementYearSql} AS year,
  (r.due_date-c.today)::int AS days
  FROM sst.management_records r CROSS JOIN clock c
  WHERE r.tenant_id=$1 AND r.deleted_at IS NULL AND r.record_type='mejora'

@@ -11,10 +11,10 @@ test('la entrada /app/sst abre el ciclo anual como centro del SG-SST', async ({
   await expect(
     page.getByRole('heading', { name: /Ciclo SG-SST \d{4}/, level: 1 }),
   ).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.module-tab--active')).toContainText('Ciclo anual');
-  const sstLinks = page.locator('.workspace-group--sst .workspace-link');
-  await expect(sstLinks).toHaveCount(1);
-  await expect(sstLinks).toHaveText(/Ciclo SG-SST/);
+  await expect(page.getByRole('navigation', { name: 'Ubicación actual' }).locator('[aria-current=page]')).toContainText('Ciclo anual');
+  const components = page.getByRole('navigation', { name: 'Componentes' });
+  await expect(components.locator('[aria-current=true]')).toHaveText('Inicio');
+  await expect(components.getByRole('link', { name: 'PHVA' })).toHaveCount(1);
   await expect(page.getByText('No se pudo cargar el ciclo SG-SST')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -24,23 +24,32 @@ test('el ciclo 2027 muestra puntaje verificado vs declarado, PHVA, diseño y cie
 }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  const overview = page.waitForResponse((r) =>
+    r.url().includes('/sst/ecosystem/overview?year=2027') && r.ok(),
+  );
   await page.goto('/app/sst?seccion=ciclo&year=2027');
+  const { summary } = await (await overview).json();
+  expect(summary.totalStandards).toBe(60);
+  expect(summary.verifiedPct).toBeGreaterThan(0);
+  // 4.1.2 y 4.2.2 aportan 6,5 puntos declarados sin evidencia vigente.
+  expect(summary.declaredPct - summary.verifiedPct).toBeCloseTo(6.5);
+
   await expect(
     page.getByRole('heading', { name: 'Ciclo SG-SST 2027', level: 1 }),
   ).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.module-tab--active')).toContainText('Ciclo anual');
+  await expect(page.getByRole('navigation', { name: 'Ubicación actual' }).locator('[aria-current=page]')).toContainText('Ciclo anual');
   await expect(
     page.locator('.eco-hero .badge').filter({ hasText: 'Ciclo activo' }),
   ).toBeVisible();
 
   // El puntaje oficial es el verificado con evidencia; el declarado es la
-  // segunda métrica. En la demo 2027: 81% verificado vs 87.5% declarado.
+  // segunda métrica.
   const kpis = page.locator('.eco-kpi');
   await expect(kpis.nth(0)).toContainText('Puntaje verificado con evidencia');
-  await expect(kpis.nth(0).locator('.stat-value')).toHaveText('81%');
+  await expect(kpis.nth(0).locator('.progress-dial strong')).toHaveText(`${summary.verifiedPct}%`);
   await expect(kpis.nth(1)).toContainText('Puntaje declarado');
-  await expect(kpis.nth(1).locator('.stat-value')).toHaveText('87.5%');
-  await expect(kpis.nth(0)).toContainText('Moderadamente aceptable');
+  await expect(kpis.nth(1).locator('.progress-dial strong')).toHaveText(`${summary.declaredPct}%`);
+  await expect(kpis.nth(0)).toContainText(summary.verifiedRatingLabel);
 
   await expect(
     page.getByRole('heading', { name: 'Avance por ciclo PHVA' }),
@@ -152,7 +161,7 @@ test('el diseño guiado del ciclo 2027 precarga contexto, política, plan, capac
     page.getByRole('heading', { name: 'Diseñar SG-SST 2027', level: 1 }),
   ).toBeVisible({ timeout: 30_000 });
   const stepper = page.locator('.eco-stepper');
-  await expect(stepper.locator('.eco-step')).toHaveCount(5);
+  await expect(stepper.locator('.eco-step')).toHaveCount(4);
 
   // Paso 1: contexto, alcance y paquetes sectoriales.
   await expect(
@@ -186,14 +195,7 @@ test('el diseño guiado del ciclo 2027 precarga contexto, política, plan, capac
     '33 actividad(es)',
   );
 
-  // Paso 4: plan de capacitación con los 13 temas sugeridos.
-  await stepper.getByRole('button', { name: /Plan de capacitación/ }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Plan de capacitación 2027' }),
-  ).toBeVisible();
-  await expect(page.locator('.eco-edit-item')).toHaveCount(13);
-
-  // Paso 5: revisión y publicación.
+  // La capacitación tiene una vista independiente que se abre desde la revisión.
   await stepper.getByRole('button', { name: /Revisar y publicar/ }).click();
   await expect(
     page.getByRole('heading', { name: 'Revisar y publicar el ciclo 2027' }),
@@ -209,6 +211,10 @@ test('el diseño guiado del ciclo 2027 precarga contexto, política, plan, capac
     page.getByRole('button', { name: 'Publicar ciclo' }).first(),
   ).toBeEnabled();
   await expect(page.locator('.alert--error')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Editar capacitación' }).click();
+  await expect(page.getByRole('heading', { name: 'Plan de capacitación 2027' })).toBeVisible();
+  await expect(page.locator('.eco-edit-item')).toHaveCount(13);
 
   await page.screenshot({
     path: testInfo.outputPath('diseno-2027.png'),
@@ -231,7 +237,7 @@ test('la ficha del estándar 4.1.2 muestra conexiones vivas, brecha y evidencias
     }),
   ).toBeVisible({ timeout: 30_000 });
   await expect(
-    page.locator('.module-tab--active').filter({ hasText: 'Mapa PHVA' }),
+    page.getByRole('navigation', { name: 'Componentes' }).locator('a[aria-current=true][aria-label=PHVA]'),
   ).toBeVisible();
   await expect(page.locator('.sst-nav__standard.is-active')).toContainText(
     '4.1.2',
@@ -297,10 +303,11 @@ test('el registro de evidencias admite vencimiento y califica la vigencia', asyn
   await expect(
     page.getByRole('tab', { name: 'Registro y evidencias' }),
   ).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Agregar evidencia del estándar' }).click();
   await expect(page.getByLabel('Vence el (opcional)')).toBeVisible();
-  await expect(page.getByText('Vigencia', { exact: true })).toBeVisible();
+  await expect(page.locator('.standard-evidence-panel').getByText('Vigencia', { exact: true })).toBeVisible();
   await expect(
-    page.locator('.standard-evidence-form').getByText(/vigente/i).first(),
+    page.locator('.standard-evidence-panel').getByRole('cell', { name: /^Vencida Vence/ }).first(),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });

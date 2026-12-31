@@ -1,3 +1,13 @@
+const DAY_FORMATTER = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'America/Bogota',
+  year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+/** Día calendario que usa la API para egresos, vencimientos y seguimiento. */
+export function colombiaDay(date = new Date()): string {
+  return DAY_FORMATTER.format(date);
+}
+
 const YEAR_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Bogota',
   year: 'numeric',

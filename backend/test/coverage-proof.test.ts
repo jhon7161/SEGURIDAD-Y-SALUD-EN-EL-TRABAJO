@@ -20,6 +20,8 @@ it('evalúa empresa, fechas, cobertura individual y soportes al corte anual', as
     const read = async (sql:string) => (await db.query(sql,['demo',2020])).rows[0];
     await db.exec(`
       CREATE SCHEMA sst;
+      CREATE SCHEMA app;
+      CREATE FUNCTION app.sst_evidence_object_present(int) RETURNS boolean LANGUAGE sql AS 'SELECT true';
       CREATE SCHEMA hr;
       CREATE TABLE sst.committees(id int,tenant_id text,type text,status text DEFAULT 'conformed',
         deleted_at date,period_start date DEFAULT '2020-01-01',period_end date);

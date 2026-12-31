@@ -137,7 +137,11 @@ jobs:
           VITE_API_URL: http://localhost:3000
 
   e2e:
-    name: Frontend · E2E y accesibilidad
+    name: Frontend · E2E y accesibilidad · ${{ matrix.scenario }}
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [historico, '1/3', '2/3', '3/3']
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [backend, frontend]
@@ -168,6 +172,10 @@ jobs:
       - name: Preparar Supabase local y datos de prueba
         working-directory: backend
         run: node scripts/ci/supabase.mjs e2e
+      - name: Preparar cierre histórico en una instancia independiente
+        if: matrix.scenario == 'historico'
+        working-directory: backend
+        run: node --import tsx scripts/seed-demo-ecosystem.ts
       - name: Instalar y compilar frontend
         working-directory: frontend
         run: |
@@ -175,12 +183,19 @@ jobs:
           npm run build
       - name: Ejecutar Playwright
         working-directory: frontend
-        run: npx playwright test
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          if [ "$SCENARIO" = historico ]; then
+            npx playwright test e2e/sst-ecosystem.spec.ts
+          else
+            npx playwright test '^(?!.*sst-ecosystem\.spec\.ts).*' --shard="$SCENARIO"
+          fi
       - name: Publicar reporte Playwright
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ strategy.job-index }}
           path: |
             frontend/playwright-report
             frontend/test-results

@@ -1,3 +1,4 @@
+import { e2eEmployeeEmail, e2eEmployeePassword } from './config';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
 import { STANDARD_DEFINITIONS } from '../src/features/tenant/sst/standardDefinitions.generated';
@@ -1335,7 +1336,7 @@ test('una fila de matriz permite subir y conservar el PDF de la actividad', asyn
 });
 
 test('3.3.1 sincroniza trabajadores y accidentes sin botones de precarga', async ({ page }) => {
-  await page.goto('/app/sst?seccion=estandares&estandar=3.3.1&tab=registro', {
+  await page.goto('/app/sst?seccion=estandares&estandar=3.3.1&tab=registro&year=2026', {
     waitUntil: 'networkidle',
   });
   await expect(
@@ -2160,10 +2161,10 @@ test('la entrega de EPP se firma con usuario y contraseña en el teléfono de SS
   ).toBeVisible();
   await page
     .getByLabel('Correo o documento del trabajador')
-    .fill('empleado@demo-integral.com');
+    .fill(e2eEmployeeEmail);
   await page
     .getByLabel('Contraseña del trabajador')
-    .fill('DemoVamostio2026!');
+    .fill(e2eEmployeePassword);
   await page.getByRole('button', { name: 'Registrar entrega' }).click();
   await expect(
     page.getByText(/Entrega registrada y sellada con hash SHA-256/),
@@ -2172,7 +2173,7 @@ test('la entrega de EPP se firma con usuario y contraseña en el teléfono de SS
 });
 
 test('las matrices permiten filtrar cualquier columna como una hoja de cálculo', async ({ page }) => {
-  await page.goto('/app/sst?seccion=estandares&estandar=3.3.1&tab=registro', {
+  await page.goto('/app/sst?seccion=estandares&estandar=3.3.1&tab=registro&year=2026', {
     waitUntil: 'networkidle',
   });
   await expect(
@@ -2223,7 +2224,7 @@ test('las matrices permiten filtrar cualquier columna como una hoja de cálculo'
 test('3.3.1 a 3.3.6 muestran la matriz consolidada por mes con AT y EL', async ({
   page,
 }) => {
-  await page.goto('/app/sst?seccion=estandares&estandar=3.3.1&tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=3.3.1&tab=registro&year=2026');
   await expect(
     page.getByRole('heading', { name: 'Matriz consolidada por mes' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -2244,7 +2245,7 @@ test('3.3.1 a 3.3.6 muestran la matriz consolidada por mes con AT y EL', async (
   await expect(matrix).toContainText('Enero');
   await expect(matrix).toContainText('Total 2026');
 
-  await page.goto('/app/sst?seccion=estandares&estandar=3.3.6&tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=3.3.6&tab=registro&year=2026');
   await expect(
     page.getByRole('heading', { name: 'Matriz consolidada por mes' }),
   ).toBeVisible({ timeout: 20_000 });
@@ -2286,7 +2287,7 @@ test('3.3.2 a 3.3.5 calculan los indicadores con AT/EL existentes', async ({
 
   for (const item of cases) {
     await page.goto(
-      `/app/sst?seccion=estandares&estandar=${item.code}&tab=registro`,
+      `/app/sst?seccion=estandares&estandar=${item.code}&tab=registro&year=2026`,
     );
     await expect(
       page.getByRole('heading', { name: item.heading }).first(),
@@ -2315,7 +2316,7 @@ test('3.3.2 a 3.3.5 calculan los indicadores con AT/EL existentes', async ({
 test('3.3.6 suma las incapacidades de origen laboral y común del cuadro de turnos', async ({
   page,
 }) => {
-  await page.goto('/app/sst?seccion=estandares&estandar=3.3.6&tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=3.3.6&tab=registro&year=2026');
   await expect(
     page
       .getByRole('heading', {
@@ -2528,10 +2529,10 @@ test('el colaborador ve sus responsabilidades SST en Mi perfil', async ({
   const page = await context.newPage();
   try {
     await page.goto('/login');
-    await page.locator('input[type="email"]').fill('empleado@demo-integral.com');
+    await page.locator('input[type="email"]').fill(e2eEmployeeEmail);
     await page
       .locator('input[type="password"]')
-      .fill('DemoVamostio2026!');
+      .fill(e2eEmployeePassword);
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 20_000 });
     await page.goto('/app/mi-perfil');
@@ -2561,8 +2562,8 @@ test('el colaborador completa su cuestionario sociodemográfico y ve sus grupos 
   const page = await context.newPage();
   try {
     await page.goto('/login');
-    await page.locator('input[type="email"]').fill('empleado@demo-integral.com');
-    await page.locator('input[type="password"]').fill('DemoVamostio2026!');
+    await page.locator('input[type="email"]').fill(e2eEmployeeEmail);
+    await page.locator('input[type="password"]').fill(e2eEmployeePassword);
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 20_000 });
     await page.goto(
@@ -2812,7 +2813,6 @@ test('las rutas antiguas redirigen a la ruta única del SG-SST', async ({
   await page.goto('/app/sst/cumplimiento/estandares');
   await expect(page).toHaveURL(/\/app\/sst\?seccion=mapa$/);
 });
-
 
 test('la empresa consulta la auditoría en modo solo lectura', async ({
   page,

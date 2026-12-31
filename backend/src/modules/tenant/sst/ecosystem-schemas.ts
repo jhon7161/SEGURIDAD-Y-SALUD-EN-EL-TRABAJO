@@ -112,7 +112,7 @@ const objectiveSchema = z.object({
 });
 
 const raciCellSchema = z
-  .enum(['R', 'A', 'C', 'I', '-', ''])
+  .enum(['R', 'A', 'A/R', 'C', 'I', '-', ''])
   .transform((value) => (value === '' ? '-' : value));
 
 // Solo esta ruta recibe el diseño completo en la primera carga.

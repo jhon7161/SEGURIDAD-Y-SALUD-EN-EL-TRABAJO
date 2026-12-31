@@ -8,6 +8,7 @@
  * Requiere backend/.env.local y que el esquema esté migrado.
  * El script es idempotente: elimina y recrea únicamente la empresa demo.
  */
+import { colombiaToday, colombiaYear } from '../src/lib/dates.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -67,7 +68,7 @@ function log(section, message = '') {
 }
 
 function dateOffset(days) {
-  const d = new Date();
+  const d = new Date(colombiaToday() + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
@@ -652,18 +653,19 @@ async function main() {
       `SELECT r.id
          FROM hr.job_profile_requirements r
         WHERE r.tenant_id = $1 AND r.job_profile_id = $2 AND r.deleted_at IS NULL
-        ORDER BY r.sort_order LIMIT 1`,
+        ORDER BY r.sort_order`,
       [tenantId, employees[index].job_profile_id],
     );
-    if (requirement.rows[0] && index < 12) {
-      const requirementPath = `${tenantId}/${sites[employee.siteIndex].id}/${employee.id}/requirements/demo.pdf`;
+    for (const row of index < 12 ? requirement.rows : []) {
+      const requirementPath = `${tenantId}/${sites[employee.siteIndex].id}/${employee.id}/requirements/${row.id}.pdf`;
       await uploadPlaceholder('employee-documents', requirementPath);
       try {
         await registerEmployeeDocument(
           pool,
           employee.id,
           {
-            requirement_id: requirement.rows[0].id,
+            requirement_id: row.id,
+            issued_at: dateOffset(-5),
             file_name: 'requisito-demo.pdf',
             storage_path: requirementPath,
             mime_type: 'application/pdf',
@@ -754,7 +756,7 @@ async function main() {
   const accountByEmployee = new Map(
     users.filter((user) => user.employee_id).map((user) => [user.employee_id, user]),
   );
-  const currentYear = new Date().getUTCFullYear();
+  const currentYear = colombiaYear();
 
   log('página pública', 'Publicando página institucional y vacantes');
   await superuser.query(`DELETE FROM core.public_pages WHERE tenant_id = $1`, [tenantId]);
@@ -1113,6 +1115,7 @@ async function main() {
   }
 
   log('EPP', 'Creando catálogo, inventario, matriz, seriales y compras');
+  const { eppCatalogSchema } = await import('../src/modules/tenant/epp/schemas.js');
   const extraEpp = [
     {
       code: 'EPP-CARETA',
@@ -1176,7 +1179,7 @@ async function main() {
     },
   ];
   for (const item of extraEpp) {
-    await safe(`catálogo ${item.code}`, () => createEppCatalogItem(pool, eppActor, item));
+    await safe(`catálogo ${item.code}`, () => createEppCatalogItem(pool, eppActor, eppCatalogSchema.parse(item)));
   }
   const eppOverview = await listEppOverview(pool, eppActor);
   const eppByCode = new Map(eppOverview.catalog.map((item) => [item.code, item]));
@@ -1703,6 +1706,26 @@ async function main() {
         notes: 'Turno de demostración',
       }),
     );
+  }
+
+  if (ci) {
+    // La suite recorre el filtro de periódicos programados y abre el detalle
+    // de una nómina calculada. No aprobar ni pagar el periodo de prueba.
+    const employee = employees[0];
+    await createExam(pool, actor, {
+      employee_id: employee.id,
+      site_id: sites[employee.siteIndex].id,
+      area_id: areas[employee.areaIndex].id,
+      exam_type: 'periodica',
+      status: 'scheduled',
+      scheduled_date: dateOffset(7),
+    });
+    const { createPayrollPeriod, calculatePayrollPeriod } = await import(
+      '../src/modules/tenant/payroll/service.js'
+    );
+    const [year, month] = colombiaToday().split('-').map(Number);
+    const period = await createPayrollPeriod(pool, actor, { year, month });
+    await calculatePayrollPeriod(pool, actor, period.id);
   }
 
   log('reclutamiento', 'Creando requisiciones, vacantes, postulaciones y contratación');

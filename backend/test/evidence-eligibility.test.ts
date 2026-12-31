@@ -1,10 +1,14 @@
 import { PGlite } from '@electric-sql/pglite';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createFakePool, ok } from './helpers/fake-db.js';
 import { createStandardEvidenceSchema } from '../src/modules/tenant/sst/standards-schemas.js';
 import { createStandardEvidence, deleteStandardEvidence, reviewEvidence } from '../src/modules/tenant/sst/standards-service.js';
 import { loadEvidenceAggregates } from '../src/modules/tenant/sst/ecosystem-service.js';
 import { evidenceBlockSql } from '../src/modules/tenant/sst/evidence-policy.js';
+
+vi.mock('../src/modules/tenant/sst/evidence-storage.js', () => ({
+  checkEvidenceObject: vi.fn().mockResolvedValue({bytes: 100}),
+}));
 
 const file = {standard_code:'5.1.2',file_path:'demo/brigada.pdf',title:'Brigada',signed_date:'2025-12-01',year:2026};
 
@@ -19,6 +23,8 @@ it('solo acredita archivos válidos de la empresa y vigencia correctas y protege
   try {
     await db.exec(`
       CREATE SCHEMA sst;
+      CREATE SCHEMA app;
+      CREATE FUNCTION app.sst_evidence_object_present(uuid) RETURNS boolean LANGUAGE sql AS 'SELECT true';
       CREATE TABLE sst.cycles(tenant_id text,year int,status text);
       INSERT INTO sst.cycles VALUES ('demo',2026,'active'),('demo',2025,'closed');
       CREATE TABLE sst.standard_evidence(id uuid DEFAULT gen_random_uuid(),tenant_id text,standard_code text,title text,

@@ -316,8 +316,8 @@ export function SstImprovementPlan({
   onChanged,
   standardCode,
 }: StandardComponentProps & { standardCode: ImprovementStandard }) {
-  const { data: improvementsData, isLoading: loadingImprovements, isError: improvementsError } =
-    useGetSstManagementRecordsQuery({ record_type: 'mejora' });
+  const { currentData: improvementsData, isLoading: loadingImprovements, isError: improvementsError } =
+    useGetSstManagementRecordsQuery({ record_type: 'mejora', year: workspace.year });
   const { data: atelData, isLoading: loadingAtel, isError: atelError } =
     useGetSstManagementRecordsQuery({ record_type: 'atel' });
   const { data: assessmentData } = useGetSstSelfAssessmentQuery({
@@ -588,6 +588,7 @@ export function SstImprovementPlan({
         evidence_name: evidenceName,
         metadata: {
           ...original?.metadata,
+          year: workspace.year,
           source: origin ? 'atel_follow_up' : metaText(original?.metadata, 'source') || 'improvement_plan',
           ...(origin ? { atel_event_id:origin.eventId, risk_assessment_id:origin.assessmentId, year:origin.year } : {}),
           ...(fromAtel ? {residual_revision:closingAtel ? approvedRevision : null} : {}),
@@ -647,6 +648,7 @@ export function SstImprovementPlan({
               status: 'planned',
               progress: 0,
               metadata: {
+                year: workspace.year,
                 source: 'self_assessment',
                 source_label: 'Autoevaluación 0312',
                 assessment_year: workspace.year,
@@ -713,6 +715,7 @@ export function SstImprovementPlan({
               status: 'planned',
               progress: 0,
               metadata: {
+                year: workspace.year,
                 source: 'audit_ministry',
                 source_label: 'Recomendación del Ministerio del Trabajo',
                 audit_id: audit.id,
@@ -759,6 +762,7 @@ export function SstImprovementPlan({
           status: action.statusKey === 'closed' ? 'completed' : 'planned',
           progress: action.progress,
           metadata: {
+            year: workspace.year,
             source: 'improvement_plan',
             source_label: 'Importado de la matriz anterior',
             effectiveness: action.effectiveness,

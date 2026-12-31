@@ -1,3 +1,4 @@
+import { managementYearSql } from './management-year.js';
 import { healthProofSql, preventiveSql, activityResult, type HealthRecord } from './health-proof.js';
 import { planningCodes, planningResults, planningSql, type Snapshot } from './planning-proof.js';
 import { trainingProofSql, trainingResults, type TrainingProof } from './training-proof.js';
@@ -249,10 +250,7 @@ export async function loadAutoEvidence(
         WHERE r.tenant_id = $1
           AND r.deleted_at IS NULL
           AND r.status <> 'cancelled'
-          AND COALESCE(
-                CASE WHEN (r.metadata->>'year') ~ '^[0-9]{4}$' THEN (r.metadata->>'year')::int END,
-                EXTRACT(YEAR FROM COALESCE(r.due_date, r.start_date, (r.created_at AT TIME ZONE 'America/Bogota')::date))::int
-              ) = $2
+          AND ${managementYearSql} = $2
      ), totals AS (
        SELECT codes.code,
               count(*)::int AS total,

@@ -249,6 +249,7 @@ export async function createStandardEvidence(
         ? Number(input.signed_date.slice(0, 4))
         : await resolveSstYear(client, actor.tenantId));
       await assertCycleEditable(client, actor.tenantId, year);
+      await checkEvidenceObject(actor.tenantId, input.file_path);
       const result = await client.query<{ id: string }>(
         `INSERT INTO sst.standard_evidence
            (tenant_id, standard_code, title, entity_name, file_path, file_name,

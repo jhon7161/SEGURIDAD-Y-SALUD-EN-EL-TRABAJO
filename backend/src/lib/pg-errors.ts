@@ -22,8 +22,18 @@ export function mapPostgresError(error: unknown): AppError {
     );
   }
 
+  if (pgError.code === '23514' && pgError.constraint === 'epp_return_on_or_before_registration') {
+    return new AppError('bad_request', 'La fecha de devolución no puede ser futura.', 400);
+  }
+
   if (pgError.code === '23505') {
     switch (pgError.constraint) {
+      case 'uq_sst_sve_enrollment':
+        return new AppError(
+          'sve_already_enrolled',
+          'El trabajador ya está inscrito en este programa SVE para la vigencia seleccionada.',
+          409,
+        );
       case 'uq_exit_exam_hire':
         return new AppError(
           'conflict',

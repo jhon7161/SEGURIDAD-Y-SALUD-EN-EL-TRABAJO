@@ -1,3 +1,4 @@
+import { eppTab } from './epp-url';
 import { expect, test } from './fixtures';
 
 test('higiene: las tarjetas abren el detalle y las áreas muestran su ficha', async ({
@@ -284,7 +285,7 @@ test('EPP incluye la lista de tallas y dotación', async ({ page }) => {
   ).toBeVisible();
 
   await page.goto('/app/tallas', { waitUntil: 'networkidle' });
-  await expect(page).toHaveURL(/\/app\/sst\/operacion\/epp\?tab=sizes$/);
+  await expect(page).toHaveURL(eppTab('sizes'));
   await expect(
     page.getByRole('heading', { name: 'Lista de tallas y dotación' }),
   ).toBeVisible();

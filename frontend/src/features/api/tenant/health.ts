@@ -42,7 +42,7 @@ export const healthEndpoints = (builder: TenantBuilder) => ({
       method: 'POST',
       body,
     }),
-    invalidatesTags: ['EmoExams', 'Compliance'],
+    invalidatesTags: ['EmoExams', 'Compliance', 'EmployeeProfile', 'Onboarding', 'SstSelfAssessment', 'StandardWorkspace'],
   }),
   updateEmoExam: builder.mutation<{ id: string }, { id: string } & Record<string, unknown>>({
     query: ({ id, ...body }) => ({
@@ -50,7 +50,7 @@ export const healthEndpoints = (builder: TenantBuilder) => ({
       method: 'PATCH',
       body,
     }),
-    invalidatesTags: ['EmoExams', 'Compliance'],
+    invalidatesTags: ['EmoExams', 'Compliance', 'EmployeeProfile', 'Onboarding', 'SstSelfAssessment', 'StandardWorkspace'],
   }),
   notifyUpcomingEmoExams: builder.mutation<
     { total: number; notified: number },

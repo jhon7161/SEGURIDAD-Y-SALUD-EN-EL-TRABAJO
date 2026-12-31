@@ -41,6 +41,7 @@ export const managementRecordStatusSchema = z.enum([
 ]);
 
 export const managementRecordQuerySchema = z.object({
+  year: z.coerce.number().int().min(2020).max(2100).optional(),
   record_type: managementRecordTypeSchema.optional(),
   status: managementRecordStatusSchema.optional(),
   standard_code: standardCodeSchema.optional(),

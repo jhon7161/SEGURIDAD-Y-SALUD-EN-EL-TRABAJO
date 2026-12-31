@@ -1,3 +1,4 @@
+import { colombiaToday, colombiaYear } from '../../src/lib/dates.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createApiHarness,
@@ -9,7 +10,7 @@ const RUN = process.env.RUN_DB_INTEGRATION === '1';
 const describeDb = RUN ? describe : describe.skip;
 
 function dateOffset(days: number): string {
-  const now = new Date();
+  const now = new Date(colombiaToday() + 'T00:00:00Z');
   now.setUTCDate(now.getUTCDate() + days);
   return now.toISOString().slice(0, 10);
 }
@@ -85,6 +86,7 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
           responsible_employee_id: employeeId,
           start_date: dateOffset(-20),
           due_date: dateOffset(120),
+          metadata: { year: colombiaYear() },
           status: 'planned',
           progress: 10,
         },
@@ -117,6 +119,16 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
     );
     expect(byStandard.body.items).toHaveLength(1);
     expect(byStandard.body.items[0].id).toBe(recordId);
+  });
+
+  it('filtra el plan por vigencia explícita y mantiene la consulta sin filtro', async () => {
+    const year = colombiaYear();
+    const path = '/v1/tenant/sst/management-records?year=';
+    const current = await expectStatus(h, 'GET', path + year, 200, { token: adminToken });
+    const future = await expectStatus(h, 'GET', path + (year + 1), 200, { token: adminToken });
+    expect(current.body.items.map((row: { id: string }) => row.id)).toContain(recordId);
+    expect(future.body.items).toHaveLength(0);
+    await expectStatus(h, 'GET', path + 'no-valido', 400, { token: adminToken });
   });
 
   it('valida estándares y referencias del tenant', async () => {
@@ -213,7 +225,7 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
       evidence_name: 'plan-anual.pdf',
     });
 
-    const year = new Date().getUTCFullYear();
+    const year = colombiaYear();
     const assessment = await expectStatus(
       h,
       'GET',
@@ -264,7 +276,7 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
     );
     expect(list.body.items).toHaveLength(0);
 
-    const year = new Date().getUTCFullYear();
+    const year = colombiaYear();
     const recalculated = await expectStatus(
       h,
       'POST',
@@ -341,5 +353,59 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
       200,
       { token: adminToken },
     );
+  });
+
+  it('el SVE conserva el año de inscripción aunque el control sea posterior', async () => {
+    const year = colombiaYear();
+    const endpoint = '/v1/tenant/sst/management-records';
+    const created = await expectStatus(h, 'POST', endpoint, 201, {
+      token: adminToken, body: {
+        record_type: 'otro', standard_codes: ['3.1.4'], title: 'Seguimiento SVE',
+        start_date: `${year}-02-01`, due_date: `${year + 1}-02-01`,
+        metadata: { sve: true, sve_program: 'visual' },
+      },
+    });
+    const id = created.body.id;
+    const find = async (y: number) => {
+      const list = await expectStatus(h, 'GET', `${endpoint}?record_type=otro&year=${y}`, 200,
+        { token: adminToken });
+      return list.body.items.find((r: { id: string }) => r.id === id);
+    };
+    expect(await find(year)).toMatchObject({ year, metadata: { year } });
+    expect(await find(year + 1)).toBeUndefined();
+    await expectStatus(h, 'PATCH', `${endpoint}/${id}`, 200, {
+      token: adminToken, body: {
+        due_date: `${year + 2}-03-01`, metadata: { sve: true, sve_program: 'visual' },
+      },
+    });
+    expect(await find(year)).toMatchObject({ year, metadata: { year } });
+    expect(await find(year + 2)).toBeUndefined();
+    await expectStatus(h, 'PATCH', `${endpoint}/${id}`, 400, {
+      token: adminToken, body: { metadata: { year, sve_year: year + 1 } },
+    });
+    await expectStatus(h, 'DELETE', `${endpoint}/${id}`, 200, { token: adminToken });
+  });
+
+  it('solo una de dos altas SVE simultáneas crea la inscripción y permite reingreso tras retirar', async () => {
+    const year = colombiaYear();
+    const path = '/v1/tenant/sst/management-records';
+    const enroll = () => h.call('POST', path, {
+      token: adminToken,
+      body: {
+        record_type: 'otro', standard_codes: ['3.1.4'], title: 'Inscripción SVE',
+        responsible_employee_id: employeeId, start_date: `${year}-01-01`,
+        metadata: { sve: true, sve_program: 'visual', employee_id: employeeId, year },
+      },
+    });
+    const results = await Promise.all([enroll(), enroll()]);
+    expect(results.map(r => r.statusCode).sort()).toEqual([201, 409]);
+    expect(results.find(r => r.statusCode === 409)?.body.error.code).toBe('sve_already_enrolled');
+    const first = results.find(r => r.statusCode === 201)!.body.id;
+    const remove = (id: string) => expectStatus(h, 'DELETE', `${path}/${id}`, 200, { token: adminToken });
+    await remove(first);
+    const second = await enroll();
+    expect(second.statusCode).toBe(201);
+    expect(second.body.id).not.toBe(first);
+    await remove(second.body.id);
   });
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { colombiaToday } from '../../../lib/dates.js';
 
 export const eppCategorySchema = z.enum([
   'cabeza',
@@ -269,9 +270,8 @@ export const deliverySchema = z.object({
 
 export const eppReturnSchema = z.object({
   employee_id: z.string().uuid(),
-  returned_at: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
+  returned_at: z.iso.date()
+    .refine(day => day <= colombiaToday(), 'La fecha de devolución no puede ser futura.')
     .optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
   items: z

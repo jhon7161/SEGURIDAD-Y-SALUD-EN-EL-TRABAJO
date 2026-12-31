@@ -25,7 +25,7 @@ describeDb('integración HTTP: devolución de EPP uniforme y paz y salvo SST', (
           first_name, last_name, employment_status, termination_date,
           termination_reason)
        VALUES ($1, $2, $3, 'CC', $4, 'Ana', 'Retorno', 'terminated',
-               current_date, 'Terminación de contrato')`,
+               (now() AT TIME ZONE 'America/Bogota')::date, 'Terminación de contrato')`,
       [
         employeeId,
         h.tenantA.tenantId,
@@ -99,6 +99,14 @@ describeDb('integración HTTP: devolución de EPP uniforme y paz y salvo SST', (
     );
     expect(blocked.body.error.code).toBe('conflict');
 
+    for (const returned_at of ['2999-01-01', '2026-02-30']) {
+      await expectStatus(h, 'POST', '/v1/tenant/sst/epp/returns', 400, {
+        token, body: {
+          employee_id: employeeId, returned_at,
+          items: [{ epp_id: eppId, quantity: 1, condition: 'bueno' }],
+        },
+      });
+    }
     const returned = await expectStatus(
       h,
       'POST',
@@ -150,5 +158,25 @@ describeDb('integración HTTP: devolución de EPP uniforme y paz y salvo SST', (
     expect(final.body.clearance.certificate_number).toBe(
       clearance.body.certificate_number,
     );
+    expect(final.body.clearance.issued_at).toBe(clearance.body.issued_at);
+    expect(final.body.can_issue_clearance).toBe(false);
+    await expectStatus(h, 'POST', `/v1/tenant/sst/epp/returns/clearance/${employeeId}`, 409,
+      { token, body: {} });
+  });
+
+  it('no habilita ni emite el paz y salvo de un retiro futuro', async () => {
+    const futureId = crypto.randomUUID();
+    await h.superuser.query(
+      `INSERT INTO hr.employees
+        (id, tenant_id, site_id, document_type, document_number, first_name,
+         last_name, employment_status, termination_date, termination_reason)
+       VALUES ($1,$2,$3,'CC',$4,'Prueba','Futuro','terminated',
+               (now() AT TIME ZONE 'America/Bogota')::date + 1, 'Retiro programado')`,
+      [futureId, h.tenantA.tenantId, h.tenantA.siteId, `FUT-${Date.now()}`],
+    );
+    const base = '/v1/tenant/sst/epp/returns';
+    const state = await expectStatus(h, 'GET', `${base}/context/${futureId}`, 200, { token });
+    expect(state.body.can_issue_clearance).toBe(false);
+    await expectStatus(h, 'POST', `${base}/clearance/${futureId}`, 409, { token, body: {} });
   });
 });
