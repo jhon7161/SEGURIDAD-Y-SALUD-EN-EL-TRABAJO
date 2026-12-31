@@ -424,3 +424,58 @@
     padding-left: 7px;
   }
 }
+
+/* El encabezado de la suite ya queda fuera del área desplazable. */
+@media screen {
+  #root .suite .sst-embedded-standard .standard-tabbar {
+    top: var(--sst-nav-height, 0px);
+  }
+  #root .suite .standard-responsible-editor .standard-form-footer {
+    scroll-margin-block: 124px 32px;
+  }
+  #root .suite .standard-responsible-vacancy {
+    background: #102448;
+    border-color: #6885b3;
+  }
+  #root .suite .standard-responsible-vacancy h4 {
+    color: #f4f8ff;
+  }
+  #root .suite .standard-responsible-vacancy p {
+    color: #cfdef6;
+  }
+}
+
+@media screen and (min-width: 1041px) and (min-height: 680px) {
+  #root .suite .workspace--directory.suite-grid > .workspace-main:has(.employees-directory) {
+    display: flex;
+    flex-direction: column;
+    padding-block: 10px;
+  }
+  #root .suite .workspace--directory .colaboradores-page:has(.employees-directory) {
+    flex: 1 1 0;
+    min-height: 0;
+    gap: 8px;
+  }
+  #root .suite .workspace--directory .employees-directory,
+  #root .suite .workspace--directory .employees-table-scroll {
+    min-height: 0;
+    flex: 1 1 0;
+    max-height: none;
+  }
+  #root .suite .workspace--directory :is(.page-heading, .employees-summary, .directory-pagination) {
+    padding-block: 6px;
+    margin-block: 0;
+  }
+  #root .suite .workspace--directory .employees-summary .stat-card {
+    padding-block: 6px;
+    min-height: 0;
+  }
+  #root .suite .emo-page :is(.panel-header, .emo-kpis .stat-card, .emo-filters) {
+    padding-block: 10px;
+    min-height: 0;
+  }
+  #root .suite .emo-page .emo-filters__grid {
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 8px;
+  }
+}

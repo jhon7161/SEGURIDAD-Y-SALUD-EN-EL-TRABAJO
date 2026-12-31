@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 
-test('1.1.2 maneja todo en una sola matriz y sincroniza los nombres de comités', async ({
+test('1.1.2 maneja todo en una sola matriz y sincroniza los nombres de comités', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=1.1.2&tab=registro');
@@ -38,14 +38,14 @@ test('1.1.2 maneja todo en una sola matriz y sincroniza los nombres de comités'
   );
   const ccl = matrix.locator('thead th').filter({ hasText: 'CCL' });
   await expect(ccl.locator('.responsibility-raci-holder')).toContainText(
-    'Claudia Rincón',
+    'Diego Quintero',
     { timeout: 20_000 },
   );
   const sst = matrix
     .locator('thead th')
     .filter({ hasText: 'Responsable SST' });
   await expect(sst.locator('.responsibility-raci-holder')).toContainText(
-    'Diego Quintero',
+    'Diana Rojas',
     { timeout: 20_000 },
   );
   await expect(page.locator('.alert--error')).toHaveCount(0);

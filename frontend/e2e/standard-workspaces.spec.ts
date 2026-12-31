@@ -387,7 +387,7 @@ test('la matriz legal organiza el normograma al lado y agrega normas base', asyn
   ).toBeVisible();
 });
 
-test('los comités usan integrantes del módulo y una matriz de actas', async ({
+test('los comités usan integrantes del módulo y una matriz de actas', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=1.1.6&tab=registro');
@@ -464,7 +464,7 @@ test('los comités usan integrantes del módulo y una matriz de actas', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('los comités explican su conformación, las actas y la próxima elección', async ({
+test('los comités explican su conformación, las actas y la próxima elección', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=1.1.6&tab=registro');
@@ -654,10 +654,10 @@ test('3.1.4 y 3.1.6 muestran exámenes y restricciones desde EMO', async ({
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Recomendaciones activas')).toBeVisible();
   await expect(
-    page.getByText('Restricciones que ocasionan reubicación').first(),
+    page.getByText(/Reubicación · IPS Demo Integral/).first(),
   ).toBeVisible();
   await expect(
-    page.getByRole('columnheader', { name: 'Ocasiona reubicación' }).first(),
+    page.getByRole('columnheader', { name: 'Es restricción' }).first(),
   ).toBeVisible();
   await expect(page.locator('.standard-316-next-exam').first()).toBeVisible();
   await expect(
@@ -710,11 +710,12 @@ test('permite ocultar el menú lateral y el componente ya no repite la lista de 
     page.getByRole('button', { name: 'Ocultar buscador' }),
   ).toHaveCount(0);
   await page
-    .getByRole('button', { name: 'Ocultar panel de empresa' })
+    .getByRole('button', { name: 'Contraer componentes' })
     .click();
-  await expect(page.locator('.workspace-sidebar')).toHaveCount(0);
+  await expect(page.locator('.suite-side input')).toBeHidden();
+  await expect(page.locator('.suite-side nav')).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Mostrar menú' }),
+    page.getByRole('button', { name: 'Ver componentes' }),
   ).toBeVisible();
 });
 
@@ -733,7 +734,7 @@ test('la matriz EPP se puede editar y el EPP especial tiene documentos', async (
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('2.1.1 publica la política y la divulga dentro de la app', async ({
+test('2.1.1 publica la política y la divulga dentro de la app', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=2.1.1&tab=registro');
@@ -802,7 +803,7 @@ test('3.2.1 registra eventos y filtra soportes FURAT y FUREL', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('3.2.1 y 3.2.2 muestran las investigaciones AT/EL cargadas por el usuario', async ({
+test('3.2.1 y 3.2.2 muestran las investigaciones AT/EL cargadas por el usuario', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=3.2.2&tab=registro');
@@ -979,7 +980,7 @@ test('GTC 45: Usar peligro cierra el catálogo y mantiene el formulario de regis
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('4.1.3 muestra la matriz demo de sustancias carcinógenas', async ({
+test('4.1.3 muestra la matriz demo de sustancias carcinógenas', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=4.1.3&tab=registro');
@@ -1001,7 +1002,7 @@ test('4.1.3 muestra la matriz demo de sustancias carcinógenas', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('5.1.1 y 5.1.2 muestran el plan y las brigadas de Emergencias', async ({
+test('5.1.1 y 5.1.2 muestran el plan y las brigadas de Emergencias', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=5.1.1&tab=registro');
@@ -1053,7 +1054,7 @@ test('el tablero de EMO organiza exámenes, alto riesgo, recomendaciones y custo
   await page.getByRole('tab', { name: /Alto riesgo/ }).click();
   await expect(
     page.getByRole('heading', {
-      name: 'Programa semestral de trabajadores de alto riesgo',
+      name: 'Seguimiento de exámenes periódicos',
     }),
   ).toBeVisible();
   await expect(page.locator('.high-risk-emo tbody tr').first()).toBeVisible();
@@ -1065,7 +1066,7 @@ test('el tablero de EMO organiza exámenes, alto riesgo, recomendaciones y custo
   ).toBeVisible();
   await expect(
     page.getByRole('heading', {
-      name: 'Programa semestral de trabajadores de alto riesgo',
+      name: 'Seguimiento de exámenes periódicos',
     }),
   ).toHaveCount(0);
 
@@ -1287,12 +1288,12 @@ test('el estándar permite navegar al anterior y al siguiente', async ({
   await expect(
     page.getByRole('heading', { name: 'Responsabilidades en el SG-SST' }).first(),
   ).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('link', { name: '← 1.1.1' }).click();
+  await page.getByRole('button', { name: 'Estándar anterior 1.1.1' }).click();
   await expect(page).toHaveURL(/estandar=1\.1\.1/);
   await expect(
     page.getByRole('tab', { name: 'Registro y evidencias' }),
   ).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('link', { name: '1.1.2 →' }).click();
+  await page.getByRole('button', { name: 'Estándar siguiente 1.1.2' }).click();
   await expect(page).toHaveURL(/estandar=1\.1\.2/);
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
@@ -1684,7 +1685,7 @@ test('3.1.9 registra residuos con color, tipo y empresas recolectoras', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('3.2.1 mantiene el registro AT/EL limpio y el análisis vive en Mediciones', async ({
+test('3.2.1 mantiene el registro AT/EL limpio y el análisis vive en Mediciones', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -1745,12 +1746,15 @@ test('3.2.1 mantiene el registro AT/EL limpio y el análisis vive en Mediciones'
   await expect(analysis.getByLabel('Año de análisis')).toHaveValue('2026');
   await expect(analysis.getByLabel('Comparar con')).toHaveValue('2025');
 
-  await page.goto('/app/sst?seccion=estandares&estandar=4.1.2&tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=4.1.2&tab=registro&year=2026');
   await page.getByRole('link', { name: /Abrir matriz GTC 45/ }).click();
+  await expect(page).toHaveURL(/standard=4\.1\.2&year=2026/);
   await expect(
     page.getByRole('link', { name: 'Volver al estándar 4.1.2' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Controles' }).first().click();
+  await page.getByRole('region', { name: 'Peligros valorados y controles' })
+    .getByRole('row').filter({ hasText: 'Trabajo en alturas' })
+    .getByRole('button', { name: 'Controles', exact: true }).click();
   await expect(page.getByText('Controles por jerarquía')).toBeVisible();
   await expect(
     page.locator('select[aria-label^="Estado del control"]').first(),
@@ -1760,7 +1764,7 @@ test('3.2.1 mantiene el registro AT/EL limpio y el análisis vive en Mediciones'
     .getByRole('button', { name: 'Volver' })
     .click();
   await page.getByRole('link', { name: 'Volver al estándar 4.1.2' }).click();
-  await page.waitForURL(/estandar=4\.1\.2/);
+  await page.waitForURL(/estandar=4\.1\.2&tab=registro&year=2026/);
 
   await page.goto('/app/sst?seccion=estandares&estandar=4.2.1&tab=registro');
   await expect(
@@ -2044,7 +2048,7 @@ test('4.2.4 crea equipos, inspecciones y acciones que alimentan la matriz y 7.1.
     .getByRole('button', { name: 'Volver', exact: true })
     .click();
 
-  await page.goto('/app/sst?seccion=estandares&estandar=7.1.1&tab=registro');
+  await page.goto('/app/sst?seccion=estandares&estandar=7.1.1&tab=registro&year=2026');
   await expect(
     page.getByRole('heading', {
       name: 'Acciones preventivas y correctivas',
@@ -2055,6 +2059,9 @@ test('4.2.4 crea equipos, inspecciones y acciones que alimentan la matriz y 7.1.
   await expect(
     page.getByText(/Acción preventiva · Montacargas/).first(),
   ).toBeVisible();
+  // El mantenimiento y la inspección tienen vigencias distintas.
+  await expect(page.getByText(/Acción correctiva · Montacargas/)).toHaveCount(0);
+  await page.goto('/app/sst?seccion=estandares&estandar=7.1.1&tab=registro&year=2027');
   await expect(
     page.getByText(/Acción correctiva · Montacargas/).first(),
   ).toBeVisible();
@@ -2172,7 +2179,7 @@ test('la entrega de EPP se firma con usuario y contraseña en el teléfono de SS
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('las matrices permiten filtrar cualquier columna como una hoja de cálculo', async ({ page }) => {
+test('las matrices permiten filtrar cualquier columna como una hoja de cálculo', { tag: '@operacion-demo' }, async ({ page }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=3.3.1&tab=registro&year=2026', {
     waitUntil: 'networkidle',
   });
@@ -2255,14 +2262,14 @@ test('3.3.1 a 3.3.6 muestran la matriz consolidada por mes con AT y EL', async (
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('3.3.2 a 3.3.5 calculan los indicadores con AT/EL existentes', async ({
+test('3.3.2 a 3.3.5 calculan los indicadores con AT/EL existentes', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   const cases = [
     {
       code: '3.3.2',
       heading: 'Medición de la severidad de accidentalidad',
-      result: '45.45 %',
+      result: '47.62 %',
       event: 'AT-2026-0201',
     },
     {
@@ -2313,7 +2320,7 @@ test('3.3.2 a 3.3.5 calculan los indicadores con AT/EL existentes', async ({
   }
 });
 
-test('3.3.6 suma las incapacidades de origen laboral y común del cuadro de turnos', async ({
+test('3.3.6 suma las incapacidades de origen laboral y común del cuadro de turnos', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=3.3.6&tab=registro&year=2026');
@@ -2345,7 +2352,7 @@ test('3.3.6 suma las incapacidades de origen laboral y común del cuadro de turn
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('la página de mediciones muestra las fuentes y el cuadro de turnos', async ({
+test('la página de mediciones muestra las fuentes y el cuadro de turnos', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=mediciones&year=2026&mes=todo', {
@@ -2363,28 +2370,31 @@ test('la página de mediciones muestra las fuentes y el cuadro de turnos', async
     page.getByText('Ausentismo por causa médica', { exact: true }).first(),
   ).toBeVisible();
   await expect(
-    page.getByText('Cuadro de turnos · incapacidad ARL y común'),
+    page.getByRole('heading', { name: 'Cuadro de turnos · incapacidad ARL y común' }),
   ).toBeVisible();
   await expect(
-    page.getByText('Trabajadores (denominador)'),
+    page.getByText('Trabajadores (denominador) · 21', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('13.64 %').first()).toBeVisible();
-  await expect(page.getByText('45.45 %').first()).toBeVisible();
-  await expect(page.getByText('14.285,71 por cada 100.000').first()).toBeVisible();
+  const cards = page.locator('.measure-cards');
+  await expect(cards.locator('[data-indicator="3.3.1"] > strong')).toHaveText('14,29 %');
+  await expect(cards.locator('[data-indicator="3.3.2"] > strong')).toHaveText('47,62 %');
+  const disease = cards.locator('[data-indicator="3.3.5"]');
+  await disease.getByText('Ver cálculo').click();
+  await expect(disease.getByText(/14\.285,71 por cada 100\.000/)).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Abrir cuadro de turnos' }),
-  ).toBeVisible();
+  ).toHaveAttribute('href', '/app/turnos');
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('mediciones selecciona el año y compara con el año anterior', async ({
+test('mediciones selecciona el año y compara con el año anterior', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=mediciones&year=2026', {
     waitUntil: 'domcontentloaded',
   });
-  await page.waitForSelector('#proceso tbody tr');
-  await expect(page.getByLabel('Año de los indicadores')).toHaveValue('2026');
+  await expect(page.getByRole('heading', { name: 'Indicadores 3.3: accidentalidad y ausentismo' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Vigencia', exact: true })).toHaveValue('2026');
   await page.getByRole('button', { name: 'Comparar con 2025' }).click();
   const fullScreen = page.locator('.full-screen-view');
   await expect(fullScreen).toBeVisible();
@@ -2409,9 +2419,9 @@ test('mediciones selecciona el año y compara con el año anterior', async ({
   await fullScreen.getByRole('button', { name: 'Volver', exact: true }).click();
   await expect(page.locator('.full-screen-view')).toHaveCount(0);
 
-  await page.getByLabel('Año de los indicadores').selectOption('2025');
+  await page.getByRole('combobox', { name: 'Vigencia', exact: true }).selectOption('2025');
   await expect(page).toHaveURL(/year=2025/);
-  await expect(page.getByLabel('Año de los indicadores')).toHaveValue('2025');
+  await expect(page.getByRole('combobox', { name: 'Vigencia', exact: true })).toHaveValue('2025');
   await expect(page.getByRole('button', { name: 'Comparar con 2024' })).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
@@ -2496,7 +2506,7 @@ test('4.2.5 muestra el componente de mantenimiento industrial', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('4.2.3 permite crear y editar PON flexibles', async ({ page }) => {
+test('4.2.3 permite crear y editar PON flexibles', { tag: '@operacion-demo' }, async ({ page }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=4.2.3&tab=registro');
   await expect(
     page.getByRole('heading', {
@@ -2520,12 +2530,10 @@ test('4.2.3 permite crear y editar PON flexibles', async ({ page }) => {
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('el colaborador ve sus responsabilidades SST en Mi perfil', async ({
+test('el colaborador ve sus responsabilidades SST en Mi perfil', { tag: '@operacion-demo' }, async ({
   browser,
 }) => {
-  const context = await browser.newContext({
-    baseURL: 'http://localhost:5173',
-  });
+  const context = await browser.newContext();
   const page = await context.newPage();
   try {
     await page.goto('/login');
@@ -2556,9 +2564,7 @@ test('el colaborador completa su cuestionario sociodemográfico y ve sus grupos 
   browser,
 }) => {
   test.setTimeout(120_000);
-  const context = await browser.newContext({
-    baseURL: 'http://localhost:5173',
-  });
+  const context = await browser.newContext();
   const page = await context.newPage();
   try {
     await page.goto('/login');
@@ -2759,9 +2765,9 @@ test('SST mantiene una sola entrada al mapa PHVA con estándares fijados', async
   await expect(page.getByRole('heading', { name: 'Los 60 estándares por ciclo PHVA' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Mis estándares fijados' })).toBeVisible();
   await expect(page.locator('.sst-overview, .sst-domain-card, .sst-domain-tabs, .sst-subnav')).toHaveCount(0);
-  const sstLinks = page.locator('.workspace-group--sst .workspace-link');
+  const sstLinks = page.locator('.suite-side nav a[aria-current]');
   await expect(sstLinks).toHaveCount(1);
-  await expect(sstLinks.filter({ hasText: 'Ciclo SG-SST' })).toHaveCount(1);
+  await expect(sstLinks.filter({ hasText: 'PHVA' })).toHaveCount(1);
   await expect(sstLinks.filter({ hasText: 'Consolidado SG-SST' })).toHaveCount(0);
   await expect(
     sstLinks.filter({

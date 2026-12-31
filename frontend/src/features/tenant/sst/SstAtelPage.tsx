@@ -512,6 +512,7 @@ export function SstAtelPage() {
 
       const metadata = {
         ...(editing?.metadata ?? {}),
+        year: Number(form.start_date.slice(0, 4)),
         ...(sourceRequest ? { source_request_id: sourceRequest.id } : {}),
         event_type: form.event_type || 'AT',
         report_date: form.report_date || null,

@@ -524,7 +524,7 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     ).toBeVisible();
   });
 
-  test('AT/EL muestra contadores, avisos graves pendientes y el formulario de reporte', async ({
+  test('AT/EL muestra contadores, avisos graves pendientes y el formulario de reporte', { tag: '@operacion-demo' }, async ({
     page,
   }) => {
     await page.goto('/app/sst/eventos', { waitUntil: 'domcontentloaded' });
@@ -564,7 +564,7 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     ).toHaveCount(0);
   });
 
-  test('convivencia muestra canal independiente, reuniones, actas y casos confidenciales', async ({
+  test('convivencia muestra canal independiente, reuniones, actas y casos confidenciales', { tag: '@operacion-demo' }, async ({
     page,
   }) => {
     await page.goto('/app/comites?seccion=convivencia&year=2026', {

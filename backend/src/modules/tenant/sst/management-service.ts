@@ -594,6 +594,12 @@ export async function validateRelocationFollowUp(
   return move.site;
 }
 
+// El disparador atel_event_year usa la fecha del suceso al escribir.
+// Validar la misma vigencia antes de guardar, conservando el control del año original.
+function eventMetadata(start: string, metadata?: Record<string, unknown>): Record<string, unknown> {
+  return { ...metadata, year: Number(start.slice(0, 4)) };
+}
+
 function managementRecordYear(record: {
   metadata?: Record<string, unknown> | null;
   due_date?: string | null;
@@ -636,6 +642,9 @@ export async function createManagementRecord(
         input.metadata ?? null,
       );
       if (input.metadata?.source === 'document_review') throw new AppError('forbidden', 'Usa el registro documental.', 403);
+      if (input.record_type === 'atel' && input.start_date) {
+        input = { ...input, metadata: eventMetadata(input.start_date, input.metadata) };
+      }
       await validateExecutionAction(client, actor.tenantId, input);
       await assertCycleEditable(
         client,
@@ -782,6 +791,9 @@ export async function updateManagementRecord(
           merged.record_type,
           merged.metadata,
         );
+      }
+      if (merged.record_type === 'atel' && merged.start_date) {
+        merged.metadata = eventMetadata(merged.start_date, merged.metadata);
       }
       if (current.record_type === 'atel') {
         const sourceId = current.metadata?.source_request_id;

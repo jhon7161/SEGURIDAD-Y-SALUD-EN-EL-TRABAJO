@@ -118,11 +118,11 @@ test('SST abre el mapa PHVA y elimina tablero, dominios e indicadores repetidos'
   await expect(page.locator('.self-assessment-planbar')).not.toBeVisible();
   await expect(pinnedList(page)).toContainText('Pulsa Fijar');
   await expect(
-    page.locator('.workspace-group--sst .workspace-link'),
+    page.locator('.suite-side nav a[aria-current]'),
   ).toHaveCount(1);
   await expect(
-    page.locator('.workspace-group--sst .workspace-link'),
-  ).toHaveText(['Ciclo SG-SST']);
+    page.locator('.suite-side nav a[aria-current]'),
+  ).toHaveText(['PHVA']);
 });
 
 test('fijar guarda en la cuenta, conserva filtros y persiste tras recargar y abrir otra sesión', async ({

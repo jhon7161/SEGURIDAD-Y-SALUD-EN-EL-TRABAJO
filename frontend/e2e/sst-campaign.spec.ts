@@ -78,10 +78,10 @@ test('la ronda de inspecciones reutiliza áreas y abre el checklist', async ({
 test('el inicio de la empresa ofrece el Ciclo SG-SST', async ({ page }) => {
   await page.goto('/app', { waitUntil: 'networkidle' });
   await expect(
-    page.getByRole('heading', { name: 'Tu mes en SST' }),
+    page.getByRole('heading', { name: 'Actividad preventiva' }),
   ).toBeVisible({ timeout: 30_000 });
   const cycleLink = page
-    .getByRole('link', { name: 'Abrir Ciclo SG-SST' })
+    .getByRole('link', { name: 'Ciclo anual' })
     .first();
   await expect(cycleLink).toBeVisible();
   await expect(cycleLink).toHaveAttribute(
@@ -89,7 +89,7 @@ test('el inicio de la empresa ofrece el Ciclo SG-SST', async ({ page }) => {
     '/app/sst?seccion=ciclo',
   );
   await expect(
-    page.getByRole('link', { name: 'Inspeccionar' }).first(),
+    page.getByRole('region', { name: 'Actividad preventiva' }).getByText('Siguiente paso'),
   ).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });

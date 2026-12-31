@@ -154,7 +154,7 @@ test('mediciones: la estructura muestra avance, responsables y evidencia', async
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('indicadores 3.3 filtran por mes y muestran SOAT, licencias y calamidad', async ({
+test('indicadores 3.3 filtran por mes y muestran SOAT, licencias y calamidad', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=mediciones&year=2026', {
@@ -171,7 +171,7 @@ test('indicadores 3.3 filtran por mes y muestran SOAT, licencias y calamidad', a
   await expect(page).toHaveURL(/year=2026&mes=11/);
   await expect(monthSelect).toHaveValue('11');
   await expect(page.getByText('Mensual · noviembre de 2026').first()).toBeVisible();
-  await expect(page.getByText('6.25 %').first()).toBeVisible();
+  await expect(page.locator('.measure-cards [data-indicator="3.3.6"] > strong')).toHaveText('6,25 %');
   await expect(
     page.getByRole('columnheader', { name: 'Casos SOAT' }),
   ).toBeVisible();
@@ -185,9 +185,12 @@ test('indicadores 3.3 filtran por mes y muestran SOAT, licencias y calamidad', a
   await monthSelect.selectOption('todo');
   await expect(page).toHaveURL(/year=2026&mes=todo/);
   await expect(monthSelect).toHaveValue('todo');
-  await expect(page.getByText('28.571,43 por cada 100.000').first()).toBeVisible();
-  await expect(page.getByText('13.64 %').first()).toBeVisible();
-  await expect(page.getByText('45.45 %').first()).toBeVisible();
+  const cards = page.locator('.measure-cards');
+  await expect(cards.locator('[data-indicator="3.3.1"] > strong')).toHaveText('14,29 %');
+  await expect(cards.locator('[data-indicator="3.3.2"] > strong')).toHaveText('47,62 %');
+  const disease = cards.locator('[data-indicator="3.3.4"]');
+  await disease.getByText('Ver cálculo').click();
+  await expect(disease.getByText(/28\.571,43 por cada 100\.000/)).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -475,7 +478,7 @@ test('Comites: reunion, acta, capacitacion e inspeccion en un solo panel', async
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('Comites: COPASST y Convivencia comparten botones en Comit. y elecciones', async ({
+test('Comites: COPASST y Convivencia comparten botones en Comit. y elecciones', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   for (const section of ['copasst', 'convivencia']) {
@@ -614,7 +617,7 @@ test('Emergencias: organiza planes, brigadas, simulacros y emergencias reales po
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('Emergencias: cada brigada se abre en pantalla completa y se cierra', async ({
+test('Emergencias: cada brigada se abre en pantalla completa y se cierra', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst/emergencias', { waitUntil: 'networkidle' });
@@ -820,7 +823,7 @@ test('Extintores y especiales usan formularios propios', async ({ page }) => {
   await specialDialog.getByRole('button', { name: 'Cancelar' }).click();
 });
 
-test('Eventos AT/EL sincroniza novedades con turnos y SST registra a nombre del colaborador', async ({
+test('Eventos AT/EL sincroniza novedades con turnos y SST registra a nombre del colaborador', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst/eventos?year=2026', { waitUntil: 'networkidle' });

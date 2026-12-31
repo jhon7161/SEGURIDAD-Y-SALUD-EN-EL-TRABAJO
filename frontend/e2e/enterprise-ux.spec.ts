@@ -107,16 +107,16 @@ test('navegación móvil y búsqueda de módulos sin desbordar la pantalla', asy
   await mockDirectory(page);
   await page.goto('/app/colaboradores');
   await expect(page.getByRole('heading', { name: 'Equipo de trabajo' })).toBeVisible();
-  await expect(page.locator('.workspace-sidebar')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Menú de módulos' })).toBeVisible();
-  await page.getByRole('button', { name: 'Menú de módulos' }).click();
-  await page.getByLabel('Buscar módulo', { exact: true }).fill('nomina');
-  await expect(page.locator('.workspace-nav').getByRole('link', { name: 'Nómina mensual' })).toBeVisible();
-  await page.getByLabel('Buscar módulo', { exact: true }).fill('inexistente');
-  await expect(page.getByText('No hay módulos con ese nombre.')).toBeVisible();
-  await page.getByLabel('Buscar módulo', { exact: true }).fill('colaboradores');
-  await page.locator('.workspace-nav').getByRole('link', { name: 'Colaboradores', exact: true }).click();
-  await expect(page.locator('.workspace-sidebar')).toBeHidden();
+  await expect(page.locator('.suite-side')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Ver componentes' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ver componentes' }).click();
+  await page.getByLabel('Buscar componente', { exact: true }).fill('seleccion');
+  await expect(page.locator('.suite-side nav').getByRole('link', { name: 'Selección' })).toBeVisible();
+  await page.getByLabel('Buscar componente', { exact: true }).fill('inexistente');
+  await expect(page.getByText('Sin componentes disponibles')).toBeVisible();
+  await page.getByLabel('Buscar componente', { exact: true }).fill('trabajadores');
+  await page.locator('.suite-side nav').getByRole('link', { name: 'Trabajadores', exact: true }).click();
+  await expect(page.locator('.suite-side')).toBeHidden();
   await expect(page.locator('.data-table--employees tbody tr')).toHaveCount(25);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   expect(await page.locator('.employees-directory .panel-header > div').first().evaluate((element) => element.getBoundingClientRect().height)).toBeLessThan(140);
@@ -143,7 +143,7 @@ test('escritorio conserva perfiles reales y muestra el directorio compacto', asy
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/app/colaboradores');
   await expect(page.locator('.data-table--employees tbody tr').first()).toBeVisible();
-  await expect(page.locator('.workspace-sidebar')).toBeVisible();
+  await expect(page.locator('.suite-side')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: testInfo.outputPath('desktop-directory.png'), fullPage: true });
   await page.locator('.data-table--employees').getByRole('button', { name: 'Perfil', exact: true }).first().click();
@@ -237,8 +237,11 @@ test('SST muestra PHVA y fijados sin tablero redundante en escritorio y móvil',
   await expect(page.locator('.sst-metric, .sst-domain-card, .sst-domain-tabs, .sst-subnav, .sst-overview')).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Mis estándares fijados' })).toBeVisible();
   await expect(page.locator('.sst-phva-summary__item')).toHaveCount(4);
-  await expect(page.locator('.workspace-group--sst .workspace-link--active')).toHaveCSS('color', 'rgb(67, 56, 202)');
-  await expect(page.locator('.workspace-group--sst .workspace-link--active')).toHaveCSS('background-color', 'rgb(238, 242, 255)');
+  const active = page.getByRole('navigation', { name: 'Componentes', exact: true })
+    .getByRole('link', { name: 'PHVA', exact: true });
+  await expect(active).toHaveAttribute('aria-current', 'true');
+  await expect(active).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(active).toHaveCSS('background-image', /linear-gradient.*rgb\(122, 34, 198\)/);
   await page.getByLabel('Buscar estándar en el mapa PHVA').fill('1.1.1');
   await expect(page.getByRole('link', { name: 'Abrir estándar' })).toHaveCount(1);
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -272,13 +275,13 @@ test('directorio mantiene filtros y paginación fijos con scroll solo en la tabl
   await page.screenshot({ path: testInfo.outputPath('color-dashboard-directory.png'), fullPage: true });
 });
 
-test('talento humano y turnos conservan botones en la paleta azul, verde y violeta', async ({ page }, testInfo) => {
+test('talento humano y turnos conservan botones con el degradado violeta de la aplicación', async ({ page }, testInfo) => {
   await mockDirectory(page);
   await page.goto('/app/colaboradores');
-  await expect(page.getByRole('button', { name: 'Nuevo colaborador', exact: true })).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+  await expect(page.getByRole('button', { name: 'Nuevo colaborador', exact: true })).toHaveCSS('background-image', /linear-gradient.*rgb\(121, 34, 198\)/);
   await page.goto('/app/turnos');
   await expect(page.getByRole('heading', { name: 'Cuadro de turnos y liquidación' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Publicar malla del área', exact: true })).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+  await expect(page.getByRole('button', { name: 'Publicar malla del área', exact: true })).toHaveCSS('background-image', /linear-gradient.*rgb\(121, 34, 198\)/);
   await page.screenshot({ path: testInfo.outputPath('blue-violet-shifts.png'), fullPage: true });
 });
 
@@ -289,6 +292,6 @@ test('el directorio se adapta a móvil pequeño y tablet', async ({ page }) => {
   for (const width of [320, 768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-    await expect(page.locator('.workspace-sidebar')).toBeHidden();
+    await expect(page.locator('.suite-side')).toBeVisible({ visible: width > 800 });
   }
 });

@@ -13,8 +13,13 @@ import { Client } from 'pg';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const envPath = path.resolve(here, '..', '.env.local');
-const raw = fs.readFileSync(envPath, 'utf8');
-const env = Object.fromEntries(
+const ci = process.env.SST_CI_LOCAL === '1';
+if (ci) {
+  const { checkTestTarget } = await import('../../.github/scripts/check-sst-target.mjs');
+  checkTestTarget(process.env, 'e2e');
+}
+const raw = ci ? '' : fs.readFileSync(envPath, 'utf8');
+const env = ci ? process.env : Object.fromEntries(
   raw
     .split(/\r?\n/)
     .filter((line) => line.trim() && !line.trim().startsWith('#') && line.includes('='))
@@ -30,7 +35,10 @@ const projectRef = env.DATABASE_URL_APP_BACKEND.match(
   /^postgresql:\/\/[^:]+\.([^:]+):/,
 )?.[1];
 const url = new URL(env.DATABASE_URL_APP_BACKEND);
-const client = new Client({
+const client = new Client(ci ? {
+  host: '127.0.0.1', port: 54322, database: 'postgres', user: 'postgres',
+  password: env.SUPABASE_DB_PASSWORD,
+} : {
   connectionString: `postgresql://postgres.${projectRef}:${encodeURIComponent(
     env.SUPABASE_DB_PASSWORD,
   )}@${url.host}/postgres`,
@@ -93,9 +101,9 @@ try {
     'laboratorio@demo-integral.com',
   ];
   const employerEmails = [
-    'claudia.rincon@demo-integral.com',
+    ci ? 'diego.quintero@demo-integral.com' : 'claudia.rincon@demo-integral.com',
     'sst.coordinador@demo-integral.com',
-    'oscar.molina@demo-integral.com',
+    ci ? 'marcela.cortes@demo-integral.com' : 'oscar.molina@demo-integral.com',
     'marta.gomez@demo-integral.com',
   ];
   const people = await client.query(

@@ -610,7 +610,7 @@ export function Standard111Responsible({
                   type="button"
                   className="button button--ghost standard-retire-button"
                   onClick={() => {
-                    setEndDate(new Date().toLocaleDateString('en-CA'));
+                    setEndDate(todayIso());
                     openForm('retire');
                   }}
                 >

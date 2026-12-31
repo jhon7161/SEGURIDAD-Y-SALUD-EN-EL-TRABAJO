@@ -6,7 +6,7 @@ import type {
 } from './standards-schemas.js';
 import type { StandardsActor } from './standards-service.js';
 import { saveStandardRecordWithClient } from './workspace-service.js';
-import { assertCycleEditable } from './year.js';
+import { assertCycleEditable, colombiaToday } from './year.js';
 import { resolveResponsibilityIdentity } from './responsibility-identity.js';
 
 export async function assertResponsibilityIdentity(
@@ -95,7 +95,7 @@ export async function saveSstDesignation(
     );
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = colombiaToday();
   const missing: string[] = [];
   if (!assignment.evidence_path) missing.push('PDF del acto de designación');
   if (!input.license_number.trim()) missing.push('número de la licencia SST');

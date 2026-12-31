@@ -46,8 +46,8 @@ test('el Mapa PHVA conserva la fuente de estándares y la botonera reemplaza al 
     page.getByRole('heading', { name: /Ciclo SG-SST \d{4}/, level: 1 }),
   ).toBeVisible({ timeout: 30_000 });
   await page
-    .locator('.module-tabs')
-    .getByRole('button', { name: /Mapa PHVA/ })
+    .getByRole('navigation', { name: 'Componentes', exact: true })
+    .getByRole('link', { name: 'PHVA', exact: true })
     .click();
   await expect(page).toHaveURL(/\/app\/sst\?seccion=mapa$/);
   await expect(
@@ -539,18 +539,18 @@ test('el Mapa PHVA abre los documentos exigidos del artículo 2.2.4.6.12', async
   ).toContainText(/Cumple|Parcial|Pendiente/);
 
   await expect(
-    fullScreen.getByRole('heading', { name: 'PDF firmados cargados' }),
+    fullScreen.getByRole('heading', { name: 'Control documental y versiones' }),
   ).toBeVisible();
-  const evidenceRows = fullScreen.locator(
-    '.sst-doc-evidence-table tbody tr',
-  );
+  const evidenceRows = fullScreen.getByRole('table', { name: 'Control de versiones' }).locator('tbody tr');
   await expect(evidenceRows.first()).toBeVisible({ timeout: 20_000 });
-  expect(await evidenceRows.count()).toBeGreaterThanOrEqual(10);
+  for (const title of ['Acto de designación', 'Custodia de historias clínicas', 'Matriz de responsabilidades SST']) {
+    await expect(evidenceRows.filter({ hasText: new RegExp(title, 'i') })).toBeVisible();
+  }
   await expect(
     evidenceRows.filter({ hasText: 'Política de Seguridad y Salud en el Trabajo' }),
   ).toBeVisible();
   await expect(
-    fullScreen.getByRole('button', { name: 'Abrir PDF firmado' }).first(),
+    evidenceRows.filter({ hasText: 'Política de Seguridad' }).getByRole('button', { name: 'Abrir PDF' }),
   ).toBeVisible();
 
   await expect(
@@ -558,9 +558,9 @@ test('el Mapa PHVA abre los documentos exigidos del artículo 2.2.4.6.12', async
   ).toBeVisible();
   const actRows = fullScreen.locator('.sst-doc-acts-table tbody tr');
   await expect(actRows.first()).toBeVisible({ timeout: 20_000 });
-  expect(await actRows.count()).toBeGreaterThanOrEqual(8);
+  await expect(actRows.filter({ hasText: 'ACTA-COPASST-2026-002' })).toBeVisible();
   await expect(
-    actRows.filter({ hasText: 'ACTA-COPASST-2026-REUNION-06' }),
+    actRows.filter({ hasText: 'ACTA-COPASST-2026-VOTACION' }),
   ).toBeVisible();
   await expect(
     actRows.filter({ hasText: 'Acta generada · sin PDF firmado' }).first(),
@@ -658,10 +658,18 @@ test('el Ciclo anual abre las alertas y vencimientos en pantalla completa', asyn
   await expect(firstAlert.locator('.sst-alert-item__date')).toContainText(
     /Venció el \d{4}-\d{2}-\d{2}/,
   );
-  await expect(firstAlert.locator('a.sst-standard-link')).toHaveAttribute(
-    'href',
-    /^\/app\/sst\?seccion=estandares&estandar=\d\.\d\.\d&year=2026&tab=registro&section=alerta-/,
-  );
+  const href = await firstAlert.locator('a.sst-standard-link').getAttribute('href');
+  const target = new URL(href!, page.url());
+  expect(target.pathname).toBe('/app/sst');
+  expect(target.searchParams.get('seccion')).toBe('estandares');
+  expect(target.searchParams.get('estandar')).toMatch(/^\d\.\d\.\d$/);
+  expect(target.searchParams.get('tab')).toBe('registro');
+  expect(target.searchParams.get('year')).toBe('2026');
+  if (target.searchParams.has('accionTablero')) {
+    expect(target.searchParams.get('accionTablero')).toMatch(/^[a-f0-9-]{36}$/);
+  } else {
+    expect(target.searchParams.get('section')).toMatch(/^alerta-/);
+  }
   await expect(firstAlert.locator('a')).toHaveCount(1);
 
   const showAll = panel.getByRole('button', {
@@ -678,26 +686,15 @@ test('el Ciclo anual abre las alertas y vencimientos en pantalla completa', asyn
     panel.getByRole('button', { name: 'Mostrar menos' }),
   ).toHaveAttribute('aria-expanded', 'true');
 
-  const planAlert = panel
-    .locator('.sst-alert-item')
-    .filter({ hasText: 'Plan Anual' })
-    .first();
-  await expect(planAlert).toContainText(
-    /Coordinador SST|Jefe de área|Consultor E2E|Sin responsable/,
+  const actionAlert = alerts.filter({ hasText: 'Acción preventiva · Montacargas' });
+  await expect(actionAlert).toContainText('Sin responsable informado');
+  await expect(actionAlert.getByRole('link')).toHaveAttribute(
+    'href', /estandar=7\.1\.1&tab=registro&year=2026&accionTablero=[a-f0-9-]{36}$/,
   );
-  await expect(planAlert.getByRole('link')).toHaveText(
-    'Abrir estándar 2.4.1',
-  );
-  await expect(planAlert.getByRole('link')).toHaveAttribute(
-    'href',
-    /estandar=2\.4\.1&year=2026&tab=registro&section=alerta-plan-/,
-  );
-  const controlAlert = panel
-    .locator('.sst-alert-item')
-    .filter({ hasText: 'Controles' })
-    .first();
-  await expect(controlAlert.getByRole('link')).toHaveText(
-    'Abrir estándar 4.2.1',
+  const controlAlert = alerts.filter({ hasText: 'Controles' }).first();
+  await expect(controlAlert).toContainText(/Coordinador SST|Jefe de área/);
+  await expect(controlAlert.getByRole('link')).toHaveAttribute(
+    'href', /^\/app\/sst\/riesgos\?seccion=gtc45&anteriores=1&year=2026&revisionRiesgo=[a-f0-9-]{36}$/,
   );
   await expect(
     panel
@@ -719,6 +716,8 @@ test('el Ciclo anual abre las alertas y vencimientos en pantalla completa', asyn
     panel.locator('.sst-alert-item:not(.sst-alert-item--pending)'),
   ).toHaveCount(0);
   expect(await alerts.count()).toBeGreaterThan(0);
+  // La bandeja se vuelve a paginar al cambiar de filtro.
+  await showAll.click();
   await expect(
     panel
       .locator('.sst-alert-item')

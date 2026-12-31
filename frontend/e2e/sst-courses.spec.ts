@@ -1,7 +1,7 @@
 import { e2eEmployeeEmail, e2eEmployeePassword } from './config';
 import { expect, test } from './fixtures';
 
-test('1.2.3 llena la lista desde el responsable SST, los comités y las responsabilidades', async ({
+test('1.2.3 llena la lista desde el responsable SST, los comités y las responsabilidades', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto(
@@ -47,7 +47,7 @@ test('1.2.3 llena la lista desde el responsable SST, los comités y las responsa
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('el colaborador ve en Mi capacitación el curso que le asignaron', async ({
+test('el colaborador ve en Mi capacitación el curso que le asignaron', { tag: '@operacion-demo' }, async ({
   browser,
 }) => {
   const context = await browser.newContext();
