@@ -42,10 +42,14 @@ function channelHref(channel: SstCommunicationChannel): string | null {
 }
 
 export function SstCommunicationSection() {
-  const { data: channelsData, isLoading: loadingChannels } =
-    useGetSstCommunicationChannelsQuery();
-  const { data: reportsData, isLoading: loadingReports } =
-    useGetMySstCommunicationReportsQuery();
+  const {
+    currentData: channelsData, isLoading: loadingChannels,
+    isError: channelsError, refetch: retryChannels,
+  } = useGetSstCommunicationChannelsQuery();
+  const {
+    currentData: reportsData, isLoading: loadingReports,
+    isError: reportsError, refetch: retryReports,
+  } = useGetMySstCommunicationReportsQuery();
   const [createReport, createState] =
     useCreateSstCommunicationReportMutation();
   const [subject, setSubject] = useState('');
@@ -53,12 +57,13 @@ export function SstCommunicationSection() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const channels = (channelsData?.items ?? []).filter(
-    (channel) => channel.is_active,
+  const channels = useMemo(
+    () => channelsError ? [] : (channelsData?.items ?? []).filter((channel) => channel.is_active),
+    [channelsData, channelsError],
   );
   const reports = reportsData?.items ?? [];
   const internalChannel = useMemo(
-    () => channels.find((channel) => channel.is_default),
+    () => channels.find((channel) => channel.is_default && channel.kind === 'internal'),
     [channels],
   );
 
@@ -121,6 +126,13 @@ export function SstCommunicationSection() {
 
       {loadingChannels ? (
         <p className="table-secondary">Cargando canales de SST…</p>
+      ) : channelsError ? (
+        <Alert tone="error">
+          No se pudieron consultar los canales de SST.{' '}
+          <button type="button" className="button button--small" onClick={() => void retryChannels()}>
+            Reintentar
+          </button>
+        </Alert>
       ) : channels.length === 0 ? (
         <p className="table-secondary">
           SST aún no ha publicado canales de comunicación.
@@ -163,6 +175,12 @@ export function SstCommunicationSection() {
         </div>
       )}
 
+      {!internalChannel && channels.length > 0 && (
+        <p className="table-secondary">
+          El reporte interno está desactivado. Puedes usar los canales publicados por SST.
+        </p>
+      )}
+
       {internalChannel && (
         <form className="communication-channel-form" onSubmit={submit}>
           <div className="form-section-heading">
@@ -177,6 +195,7 @@ export function SstCommunicationSection() {
               <span>Asunto</span>
               <input
                 className="input"
+                maxLength={200}
                 value={subject}
                 onChange={(event) => setSubject(event.target.value)}
                 placeholder="Ej. Cable suelto en el pasillo"
@@ -187,6 +206,7 @@ export function SstCommunicationSection() {
               <textarea
                 className="input"
                 rows={3}
+                maxLength={3000}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder="Describe la condición o acto inseguro y el lugar."
@@ -212,6 +232,13 @@ export function SstCommunicationSection() {
         </div>
         {loadingReports ? (
           <p className="table-secondary">Cargando tus reportes…</p>
+        ) : reportsError ? (
+          <Alert tone="error">
+            No se pudieron consultar tus reportes.{' '}
+            <button type="button" className="button button--small" onClick={() => void retryReports()}>
+              Reintentar
+            </button>
+          </Alert>
         ) : reports.length === 0 ? (
           <p className="table-secondary">Aún no has enviado reportes.</p>
         ) : (

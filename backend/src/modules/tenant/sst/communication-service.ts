@@ -245,34 +245,18 @@ export async function createCommunicationReport(
         actor.userId,
         actor.requestId,
       );
-      let channelId = input.channel_id ?? null;
-      if (channelId) {
-        const channel = await client.query<{ id: string }>(
-          `SELECT id FROM sst.communication_channels
-            WHERE id = $1 AND tenant_id = $2 AND is_active AND deleted_at IS NULL`,
-          [channelId, actor.tenantId],
-        );
-        if (channel.rowCount === 0) {
-          throw new AppError('bad_request', 'Canal no disponible', 400);
-        }
-      } else {
-        const channel = await client.query<{ id: string }>(
-          `SELECT id FROM sst.communication_channels
-            WHERE tenant_id = $1 AND is_default AND is_active
-              AND deleted_at IS NULL
-            ORDER BY sort_order, created_at
-            LIMIT 1`,
-          [actor.tenantId],
-        );
-        if (channel.rowCount === 0) {
-          throw new AppError(
-            'bad_request',
-            'No hay un canal interno configurado.',
-            400,
-          );
-        }
-        channelId = channel.rows[0]!.id;
+      // Los contactos externos no sustituyen la bandeja interna de la empresa.
+      const channel = await client.query<{ id: string }>(
+        `SELECT id FROM sst.communication_channels
+          WHERE tenant_id = $1 AND is_default AND kind = 'internal'
+            AND is_active AND deleted_at IS NULL
+            AND ($2::uuid IS NULL OR id = $2)`,
+        [actor.tenantId, input.channel_id ?? null],
+      );
+      if (!channel.rows[0]) {
+        throw new AppError('bad_request', 'Canal interno no disponible.', 400);
       }
+      const channelId = channel.rows[0].id;
 
       const employee = await client.query<{ site_id: string | null }>(
         `SELECT site_id FROM hr.employees

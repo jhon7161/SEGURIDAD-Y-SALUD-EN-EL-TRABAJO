@@ -22,6 +22,10 @@ export function mapPostgresError(error: unknown): AppError {
     );
   }
 
+  if (pgError.code === '23514' && pgError.constraint === 'sst_default_channel_internal') {
+    return new AppError('bad_request', 'El canal predeterminado debe ser interno.', 400);
+  }
+
   if (pgError.code === '23514' && pgError.constraint === 'sst_sve_consistent_year') {
     return new AppError('bad_request', 'La vigencia del SVE debe coincidir con la del registro.', 400);
   }

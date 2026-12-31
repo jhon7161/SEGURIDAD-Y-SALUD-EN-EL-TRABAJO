@@ -218,6 +218,9 @@ export function SstCommunicationPanel({
                   <select
                     className="input"
                     value={form.kind}
+                    disabled={saving || channels.some((channel) =>
+                      channel.id === editingId && channel.is_default
+                    )}
                     onChange={(event) =>
                       setForm((current) => ({
                         ...current,
@@ -226,7 +229,7 @@ export function SstCommunicationPanel({
                     }
                   >
                     {Object.entries(KIND_LABELS)
-                      .filter(([kind]) => kind !== 'internal' || editingId)
+                      .filter(([kind]) => kind !== 'internal' || form.kind === 'internal')
                       .map(([kind, label]) => (
                         <option key={kind} value={kind}>
                           {label}

@@ -217,6 +217,11 @@ async function prepare() {
         SELECT id, 'pesv', true, now() FROM core.tenants WHERE slug='demo-integral'
         ON CONFLICT (tenant_id,feature_code) DO UPDATE SET enabled=true, enabled_at=now()`);
       await db.query(fixture);
+      // La empresa se crea después de las migraciones. Cargar solo los datos del equipo demo.
+      const equipment = readFileSync(join(migrations, '20261114000300_sst_equipment_demo_seed.sql'), 'utf8');
+      const equipmentFixture = equipment.match(/DO \$\$[\s\S]+?END \$\$;/)?.[0];
+      if (!equipmentFixture) throw new Error('No se encontró la semilla de equipos');
+      await db.query(equipmentFixture);
       await db.query(readFileSync(join(backend, 'scripts/ci/calendar.sql'), 'utf8'));
       // Usar el UUID de esta instancia desechable en todas las pruebas de salud.
       const worker = await db.query(`

@@ -475,6 +475,50 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
     expect(refreshed.body.shift_readiness.ready).toBe(false);
   });
 
+  it('mantiene un canal interno por empresa y respeta su desactivación al reportar', async () => {
+    const route = '/v1/tenant/sst/communication';
+    const list = await expectStatus(h, 'GET', `${route}/channels`, 200, { token: employeeToken });
+    const defaults = list.body.items.filter((c: { is_default: boolean }) => c.is_default);
+    expect(defaults).toHaveLength(1);
+    expect(defaults[0]).toMatchObject({ kind: 'internal', is_active: true });
+    const id = defaults[0].id;
+    const other = await h.superuser.query<{ id: string }>(
+      `SELECT id FROM sst.communication_channels
+        WHERE tenant_id = $1 AND is_default AND deleted_at IS NULL`,
+      [h.tenantB.tenantId],
+    );
+    expect(other.rows).toHaveLength(1);
+    const foreignId = other.rows[0]!.id;
+    expect(list.body.items).not.toContainEqual(expect.objectContaining({ id: foreignId }));
+
+    const report = { subject: 'Inspección', description: 'Señalización de prueba' };
+    const send = (expected: number, channel_id?: string) =>
+      expectStatus(h, 'POST', `${route}/reports`, expected, {
+        token: employeeToken, body: { ...report, channel_id },
+      });
+    const patch = (body: { kind?: string; is_active?: boolean }, expected: number) =>
+      expectStatus(h, 'PATCH', `${route}/channels/${id}`, expected, { token: adminToken, body });
+
+    await send(400, foreignId);
+    await patch({ kind: 'email' }, 400);
+    const external = await expectStatus(h, 'POST', `${route}/channels`, 201, {
+      token: adminToken,
+      body: { kind: 'email', label: 'Correo de prueba', value: 'sst@example.invalid' },
+    });
+    await send(400, external.body.id);
+    await patch({ is_active: false }, 200);
+    try {
+      await send(400);
+      await send(400, id);
+    } finally {
+      await patch({ is_active: true }, 200);
+    }
+    const created = await send(201);
+    expect(created.body).toMatchObject({ channel_id: id, employee_id: employeeId, status: 'open' });
+    const mine = await expectStatus(h, 'GET', `${route}/my-reports`, 200, { token: employeeToken });
+    expect(mine.body.items).toContainEqual(expect.objectContaining({ id: created.body.id }));
+  });
+
   it('completa el ciclo de egreso y reingreso con contrato', async () => {
     const terminated = await expectStatus(
       h,

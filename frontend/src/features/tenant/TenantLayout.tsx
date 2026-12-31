@@ -449,7 +449,12 @@ export function TenantLayout() {
             title="Asistente SST: normativa, funcionamiento de la app y diagnóstico de tu empresa"
           >
             <span className="sst-assistant-launcher__icon" aria-hidden="true">
-              IA
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                aria-hidden="true" focusable="false">
+                <path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-6 3v-3a3 3 0 0 1-2-3V7a3 3 0 0 1 3-3Z" />
+                <path d="M8 9h8m-8 4h5" />
+              </svg>
             </span>
             <span className="sst-assistant-launcher__copy">
               <strong>Asistente SST</strong>
