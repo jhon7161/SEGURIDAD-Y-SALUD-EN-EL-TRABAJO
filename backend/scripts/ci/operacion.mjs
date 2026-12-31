@@ -1,6 +1,9 @@
 // Se ejecuta una vez en una instancia desechable, después de crear demo-integral.
 // Estos recorridos necesitan un periodo abierto con actividad, no el cierre histórico.
+import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
+import process from 'node:process';
+import { URL } from 'node:url';
 import { Client, Pool } from 'pg';
 import { createClient } from '@supabase/supabase-js';
 import { checkTestTarget } from '../../../.github/scripts/check-sst-target.mjs';
