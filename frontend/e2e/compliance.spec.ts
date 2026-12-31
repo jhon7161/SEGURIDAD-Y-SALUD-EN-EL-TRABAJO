@@ -147,6 +147,26 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     await expect(page.locator('.compliance-month-card')).toHaveCount(12);
   });
 
+  test('una búsqueda inmediata conserva la vista de lista y la vigencia', { tag: '@auditoria-sst' }, async ({ page }) => {
+    const current = obligations(page, 2027);
+    await page.goto(CALENDAR_2027, { waitUntil: 'domcontentloaded' });
+    await current;
+    await page.getByRole('searchbox', { name: 'Buscar', exact: true }).fill('COPASST');
+    const list = page.getByRole('button', { name: 'Lista', exact: true });
+    // Las dos acciones se ejecutan antes del siguiente render de la ruta.
+    await list.evaluate(button => {
+      (button as HTMLButtonElement).click();
+      document.querySelector<HTMLFormElement>('form.compliance-search')!.requestSubmit();
+    });
+    await expect(page).toHaveURL(url =>
+      url.searchParams.get('view') === 'list' &&
+      url.searchParams.get('year') === '2027' &&
+      url.searchParams.get('q') === 'COPASST',
+    );
+    await expect(list).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.compliance-table tbody tr').first()).toBeVisible();
+  });
+
   test('el calendario sincroniza COPASST, elecciones, EMO e inspecciones y permite crear tareas manuales', { tag: '@auditoria-sst' }, async ({
     page,
   }) => {

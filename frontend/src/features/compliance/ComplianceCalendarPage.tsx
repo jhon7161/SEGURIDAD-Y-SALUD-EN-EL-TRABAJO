@@ -269,7 +269,7 @@ export function ComplianceCalendarPage({ hideNav = false }: { hideNav?: boolean 
   const canManage =
     permissions.includes('compliance.manage') && !context?.read_only;
   const [searchParams, setSearchParams] = useSearchParams();
-  const [year, setYear] = useComplianceYear(defaultAnnualYear);
+  const [year] = useComplianceYear(defaultAnnualYear);
   const currentMonth = new Date().getMonth() + 1;
   const nowYear = colombiaYear;
 
@@ -393,7 +393,9 @@ export function ComplianceCalendarPage({ hideNav = false }: { hideNav?: boolean 
   ).length;
 
   const updateParams = (changes: Record<string, string | null>) => {
-    const next = new URLSearchParams(searchParams);
+    // BrowserRouter actualiza la URL antes del siguiente render. Dos acciones
+    // seguidas deben acumular sus filtros, aunque compartan el mismo render.
+    const next = new URLSearchParams(window.location.search);
     for (const [key, value] of Object.entries(changes)) {
       if (value === null || value === '') next.delete(key);
       else next.set(key, value);
@@ -402,29 +404,17 @@ export function ComplianceCalendarPage({ hideNav = false }: { hideNav?: boolean 
   };
 
   const changeYear = (nextYear: number) => {
-    setYear(nextYear);
-    const next = new URLSearchParams(searchParams);
-    next.set('year', String(nextYear));
-    next.delete('month');
-    setSearchParams(next, { replace: true });
+    updateParams({ year: String(nextYear), month: null });
   };
 
   const applySearch = () => updateParams({ q: searchDraft.trim() || null });
 
   const clearFilters = () => {
     setSearchDraft('');
-    const next = new URLSearchParams(searchParams);
-    for (const key of [
-      'area',
-      'status',
-      'q',
-      'responsible_user_id',
-      'from',
-      'to',
-    ]) {
-      next.delete(key);
-    }
-    setSearchParams(next, { replace: true });
+    updateParams({
+      area: null, status: null, q: null,
+      responsible_user_id: null, from: null, to: null,
+    });
   };
 
   const stepMonth = (delta: number) => {
@@ -437,12 +427,7 @@ export function ComplianceCalendarPage({ hideNav = false }: { hideNav?: boolean 
       nextMonth = 1;
       nextYear += 1;
     }
-    if (nextYear !== year) setYear(nextYear);
-    const next = new URLSearchParams(searchParams);
-    next.set('year', String(nextYear));
-    next.set('month', String(nextMonth));
-    next.set('view', 'month');
-    setSearchParams(next, { replace: true });
+    updateParams({ year: String(nextYear), month: String(nextMonth), view: 'month' });
   };
 
   const openTaskModal = (dueDate?: string) => {
