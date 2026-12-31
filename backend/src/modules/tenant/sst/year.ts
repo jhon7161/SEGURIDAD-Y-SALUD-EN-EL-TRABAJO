@@ -65,3 +65,24 @@ export async function assertCycleEditable(
     );
   }
 }
+
+/** La ficha, los ajustes y los soportes comparten la vigencia y su estado de cierre. */
+export async function assertStandardEditable(
+  client: Queryable,
+  tenantId: string,
+  year: number,
+): Promise<void> {
+  await assertCycleEditable(client, tenantId, year);
+  const assessment = await client.query<{ status: string }>(
+    `SELECT status::text FROM sst.self_assessments
+      WHERE tenant_id = $1 AND year = $2 FOR UPDATE`,
+    [tenantId, year],
+  );
+  if (assessment.rows[0]?.status === 'finalized') {
+    throw new AppError(
+      'self_assessment_finalized',
+      `La autoevaluación de ${year} está finalizada. Los estándares y sus evidencias son de solo lectura.`,
+      409,
+    );
+  }
+}

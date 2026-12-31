@@ -1,6 +1,6 @@
 import { evidenceStatus } from './evidenceStatus';
 import { confirmAction } from '../../../lib/confirm';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { queryErrorMessage } from '../../../lib/api';
 import { Alert } from '../../../components/Alert';
 import { OpenFileButton } from '../OpenFileButton';
@@ -52,7 +52,11 @@ export function StandardEvidencePanel({
   const [error, setError] = useState<string | null>(null);
   const [verify, check] = useVerifySstEvidenceFileMutation();
   const [notice, setNotice] = useState<string | null>(null);
-  const [createEvidence, createState] = useCreateSstStandardEvidenceMutation();
+  const [createEvidence] = useCreateSstStandardEvidenceMutation();
+  const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const uploaded = useRef<{ file: File; path: string } | null>(null);
   const [deleteEvidence, deleteState] = useDeleteSstStandardEvidenceMutation();
   const { uploadPdf } = useStandardEvidenceUpload();
   const eligible = workspace.evidence.filter(item => evidenceStatus(item).eligible && item.year === workspace.year).length;
@@ -71,6 +75,7 @@ export function StandardEvidencePanel({
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (submitting.current || !canEdit) return;
     setError(null);
     setNotice(null);
     if (!form.file) {
@@ -85,8 +90,14 @@ export function StandardEvidencePanel({
       setError('El vencimiento no puede ser anterior a la firma.');
       return;
     }
+    submitting.current = true;
+    setSaving(true);
     try {
-      const path = await uploadPdf(form.file);
+      // Si falla la vinculación, reintentar con el PDF ya subido.
+      const path = uploaded.current?.file === form.file
+        ? uploaded.current.path
+        : await uploadPdf(form.file);
+      uploaded.current = { file: form.file, path };
       await createEvidence({
         year: workspace.year,
         standard_code: workspace.standard.code,
@@ -98,11 +109,16 @@ export function StandardEvidencePanel({
         expires_at: form.expires_at || null,
         notes: form.notes.trim() || null,
       }).unwrap();
+      uploaded.current = null;
+      if (fileInput.current) fileInput.current.value = '';
       setForm(emptyEvidence());
       setNotice(`Evidencia vinculada al estándar en la vigencia ${workspace.year}.`);
       onChanged();
     } catch (err) {
       setError(queryErrorMessage(err, 'No se pudo cargar la evidencia.'));
+    } finally {
+      submitting.current = false;
+      setSaving(false);
     }
   }
 
@@ -193,6 +209,7 @@ export function StandardEvidencePanel({
             <label className="field">
               <span>Título de la evidencia *</span>
               <input
+                disabled={saving}
                 className="input"
                 value={form.title}
                 maxLength={240}
@@ -209,6 +226,7 @@ export function StandardEvidencePanel({
             <label className="field">
               <span>Entidad, IPS o persona que firma</span>
               <input
+                disabled={saving}
                 className="input"
                 value={form.entity_name}
                 maxLength={200}
@@ -224,6 +242,7 @@ export function StandardEvidencePanel({
             <label className="field">
               <span>Fecha de firma</span>
               <input
+                disabled={saving}
                 className="input"
                 type="date"
                 value={form.signed_date}
@@ -238,6 +257,7 @@ export function StandardEvidencePanel({
             <label className="field">
               <span>Vence el (opcional)</span>
               <input
+                disabled={saving}
                 className="input"
                 type="date"
                 value={form.expires_at}
@@ -256,15 +276,16 @@ export function StandardEvidencePanel({
             <label className="field">
               <span>PDF firmado *</span>
               <input
+                disabled={saving}
                 className="input"
                 type="file"
+                ref={fileInput}
                 accept="application/pdf"
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    file: event.target.files?.[0] ?? null,
-                  }))
-                }
+                onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null;
+                  uploaded.current = null;
+                  setForm((current) => ({ ...current, file }));
+                }}
               />
               {form.file && (
                 <span className="form-note">
@@ -277,6 +298,7 @@ export function StandardEvidencePanel({
           <label className="field">
             <span>Notas de la evidencia</span>
             <textarea
+              disabled={saving}
               className="input"
               rows={2}
               maxLength={3000}
@@ -291,9 +313,9 @@ export function StandardEvidencePanel({
             <button
               type="submit"
               className="button button--primary button--small"
-              disabled={createState.isLoading}
+              disabled={saving}
             >
-              {createState.isLoading ? 'Cargando…' : 'Cargar evidencia'}
+              {saving ? 'Cargando…' : 'Cargar evidencia'}
             </button>
           </div>
         </form>
@@ -367,7 +389,7 @@ export function StandardEvidencePanel({
                     <button
                       type="button"
                       className="button button--ghost button--small"
-                      disabled={deleteState.isLoading}
+                      disabled={saving || deleteState.isLoading}
                       onClick={() => void handleDelete(item.id)}
                     >
                       Eliminar

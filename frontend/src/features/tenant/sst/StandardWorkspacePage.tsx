@@ -755,6 +755,7 @@ export function StandardWorkspace({
         onClose={() => setEvidenceOpen(false)}
       >
         <StandardEvidencePanel
+          key={`${data.standard.code}-${data.year}`}
           workspace={data}
           canManage={canManage}
           onChanged={() => {

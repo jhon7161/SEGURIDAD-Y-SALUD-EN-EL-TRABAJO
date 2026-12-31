@@ -9,6 +9,7 @@ import type {
 import { loadAutoEvidence } from './auto-evidence.js';
 import {
   assertCycleEditable,
+  assertStandardEditable,
   isCycleLocked,
   resolveSstYear,
 } from './year.js';
@@ -713,7 +714,7 @@ export async function updateSelfAssessmentItem(
           409,
         );
       }
-      await assertCycleEditable(client, actor.tenantId, row.year);
+      await assertStandardEditable(client, actor.tenantId, row.year);
 
       await client.query(
         `UPDATE sst.self_assessment_items
@@ -764,7 +765,7 @@ export async function recalculateSelfAssessment(
   try {
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor, true);
-      await assertCycleEditable(client, actor.tenantId, year);
+      await assertStandardEditable(client, actor.tenantId, year);
       const assessment = await getAssessment(client, actor.tenantId, year);
       if (!assessment) {
         throw new AppError(
@@ -799,7 +800,7 @@ export async function updateSelfAssessmentPopulation(
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
       year = await resolveSstYear(client, actor.tenantId, year);
-      await assertCycleEditable(client, actor.tenantId, year);
+      await assertStandardEditable(client, actor.tenantId, year);
       const { assessmentId, finalized } = await ensureAssessment(
         client,
         actor,
@@ -853,6 +854,11 @@ export async function finalizeSelfAssessment(
     return await withTransaction(pool, async (client) => {
       await ctx(client, actor);
       await assertCycleEditable(client, actor.tenantId, year);
+      // Esperar las ediciones de la ficha antes de contar sus ítems pendientes.
+      await client.query(
+        'SELECT id FROM sst.self_assessments WHERE tenant_id = $1 AND year = $2 FOR UPDATE',
+        [actor.tenantId, year],
+      );
       const assessment = await getAssessment(client, actor.tenantId, year);
       if (!assessment) {
         throw new AppError(

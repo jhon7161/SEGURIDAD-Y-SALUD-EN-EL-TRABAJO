@@ -192,8 +192,8 @@ jobs:
             npx playwright test e2e/sst-resource-budget.spec.ts
           elif [ "$SCENARIO" = sincronizacion ]; then
             # Aislar los recorridos principales sin excluirlos de la suite completa.
-            npx playwright test e2e/sst-worker-health.spec.ts e2e/sst-architecture-consolidation.spec.ts e2e/standard-workspaces.spec.ts e2e/employee-communication.spec.ts e2e/sst-workspaces-ux.spec.ts \
-              --grep 'la ficha individual integra|distingue vigencia|los 60 estándares abren|1\.1\.5 agrega automáticamente|registra eventos y filtra soportes|el colaborador ve canales|2\.8\.1 configura canales|mediciones: la estructura|la población adicional para indicadores'
+            npx playwright test e2e/sst-worker-health.spec.ts e2e/sst-architecture-consolidation.spec.ts e2e/standard-workspaces.spec.ts e2e/employee-communication.spec.ts e2e/sst-workspaces-ux.spec.ts e2e/sst-standard-controls.spec.ts \
+              --grep 'la ficha individual integra|distingue vigencia|los 60 estándares abren|1\.1\.5 agrega automáticamente|registra eventos y filtra soportes|el colaborador ve canales|2\.8\.1 configura canales|mediciones: la estructura|la población adicional para indicadores|reintenta vincular el PDF'
           else
             npx playwright test '^(?!.*sst-(ecosystem|resource-budget)\.spec\.ts).*' --fully-parallel --workers=1 --shard="$SCENARIO"
           fi

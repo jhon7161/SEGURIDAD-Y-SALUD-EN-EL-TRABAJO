@@ -370,6 +370,34 @@ describeDb('integración HTTP: componentes dedicados de los 60 estándares', () 
     expect((await get(year)).body.assessment.external_worker_count).toBe(current.external_worker_count);
   });
 
+  it('impide modificar el estándar y adjuntar PDFs tras finalizar la autoevaluación', async () => {
+    const frozen = year - 2;
+    const root = '/v1/tenant/sst';
+    const { body } = await expectStatus(h, 'GET', `${root}/self-assessment?year=${frozen}`, 200, {
+      token: adminToken,
+    });
+    await h.superuser.query(
+      `UPDATE sst.self_assessments SET status = 'finalized', finalized_at = now(), finalized_by = $2
+        WHERE id = $1 AND tenant_id = $3`,
+      [body.assessment.id, h.tenantA.userId, h.tenantA.tenantId],
+    );
+    const standard = `${root}/standards/1.1.2`;
+    const read = await expectStatus(h, 'GET', `${standard}/workspace?year=${frozen}`, 200, { token: adminToken });
+    expect(read.body).toMatchObject({ can_edit: false, assessment_finalized: true });
+    await expectStatus(h, 'PUT', `${standard}/record?year=${frozen}`, 409, {
+      token: adminToken, body: { payload: {}, status: 'draft' },
+    });
+    await expectStatus(h, 'POST', `${standard}/override`, 409, {
+      token: adminToken, body: { year: frozen, status: 'partial', reason: 'Ajuste posterior al cierre de prueba.' },
+    });
+    await expectStatus(h, 'POST', `${root}/standard-evidence`, 409, {
+      token: adminToken, body: {
+        standard_code: '1.1.2', year: frozen, title: 'Prueba de cierre',
+        file_path: `${h.tenantA.tenantId}/standards/test.pdf`,
+      },
+    });
+  });
+
   it('aísla registros y evidencias entre empresas', async () => {
     const tokenB = await h.tokenFor({
       tenantId: h.tenantB.tenantId,

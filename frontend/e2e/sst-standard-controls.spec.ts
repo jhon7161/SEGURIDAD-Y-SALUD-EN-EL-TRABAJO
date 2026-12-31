@@ -14,6 +14,7 @@ async function isolateStandard(page: Page, code: string) {
   const state = {
     readonly: false,
     failSave: false,
+    failLinkOnce: false,
     record: null as SstStandardWorkspaceResponse['record'],
     evidence: [] as SstStandardWorkspaceResponse['evidence'],
     writes: [] as Record<string, unknown>[],
@@ -101,6 +102,11 @@ async function isolateStandard(page: Page, code: string) {
     const body = route.request().postDataJSON();
     expect(body.standard_code).toBe(code);
     state.evidenceWrites.push(body);
+    if (state.failLinkOnce) {
+      state.failLinkOnce = false;
+      await route.fulfill({ status: 422, json: { error: { message: 'Vinculación pendiente de prueba' } } });
+      return;
+    }
     state.evidence.push({ ...body, id: evidenceId, created_at: '2026-11-15T12:00:00Z' });
     await route.fulfill({ json: { id: evidenceId } });
   });
@@ -224,10 +230,11 @@ for (const standard of STANDARD_DEFINITIONS) {
     await evidence.getByLabel('Notas de la evidencia', { exact: true }).fill('Prueba aislada, sin almacenamiento real');
     await evidence.getByLabel('PDF firmado *', { exact: true }).setInputFiles(pdf);
     await evidence.getByRole('button', { name: 'Cargar evidencia', exact: true }).click();
-    await expect(evidence.getByText('Evidencia firmada cargada y vinculada al estándar.')).toBeVisible();
+    await expect(evidence.getByText('Evidencia vinculada al estándar en la vigencia 2026.')).toBeVisible();
+    await expect(evidence.locator('input[type="file"]')).toHaveValue('');
     await expect(evidence.getByRole('cell', { name: new RegExp(marker) })).toHaveCount(1);
     expect(state.evidenceWrites).toHaveLength(1);
-    expect(state.evidenceWrites[0]).toMatchObject({ title: marker, signed_date: '2026-01-15', standard_code: standard.code });
+    expect(state.evidenceWrites[0]).toMatchObject({ title: marker, signed_date: '2026-01-15', standard_code: standard.code, year: 2026 });
     const popupPromise = page.waitForEvent('popup');
     await evidence.getByRole('button', { name: 'Abrir PDF', exact: true }).click();
     const popup = await popupPromise;
@@ -264,3 +271,29 @@ for (const standard of STANDARD_DEFINITIONS) {
     await testInfo.attach(`controles-${standard.code}`, { body: JSON.stringify({ code: standard.code, matrix: hasMatrix, controls, checked: ['render', ...(hasMatrix ? ['matrix-input', 'matrix-pdf', 'save-reload', 'filters', 'csv', 'column-cancel'] : []), 'evidence-validation', 'evidence-upload', 'open-pdf', 'cancel-delete', 'delete', 'readonly'] }, null, 2), contentType: 'application/json' });
   });
 }
+
+test('reintenta vincular el PDF sin repetir la subida ni cambiar de vigencia', async ({ page }) => {
+  const state = await isolateStandard(page, '2.8.1');
+  state.failLinkOnce = true;
+  await page.goto('/app/sst?seccion=estandares&estandar=2.8.1&year=2026&tab=registro');
+  await page.getByRole('button', { name: 'Agregar evidencia del estándar' }).click();
+  const panel = page.getByRole('region', { name: 'Evidencias específicas del estándar 2.8.1' });
+  const submit = panel.getByRole('button', { name: 'Cargar evidencia', exact: true });
+  const title = panel.getByLabel('Título de la evidencia *', { exact: true });
+  const file = panel.locator('input[type="file"]');
+  await title.fill('Canal de reportes');
+  await panel.getByLabel('Fecha de firma', { exact: true }).fill('2025-12-30');
+  await file.setInputFiles(pdf);
+  await submit.click();
+  await expect(panel.locator('.alert--error')).toBeVisible();
+  await expect(title).toHaveValue('Canal de reportes');
+  await submit.click();
+  await expect(panel.getByText('Evidencia vinculada al estándar en la vigencia 2026.')).toBeVisible();
+  await expect(file).toHaveValue('');
+  expect(state.uploads).toBe(1);
+  expect(state.evidenceWrites).toHaveLength(2);
+  expect(state.evidenceWrites[0]).toEqual(state.evidenceWrites[1]);
+  expect(state.evidenceWrites[1]).toMatchObject({ standard_code: '2.8.1', year: 2026, signed_date: '2025-12-30' });
+  expect(state.evidence).toHaveLength(1);
+  expect(state.unexpectedWrites).toEqual([]);
+});

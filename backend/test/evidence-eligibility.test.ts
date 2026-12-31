@@ -26,6 +26,7 @@ it('solo acredita archivos válidos de la empresa y vigencia correctas y protege
       CREATE SCHEMA app;
       CREATE FUNCTION app.sst_evidence_object_present(uuid) RETURNS boolean LANGUAGE sql AS 'SELECT true';
       CREATE TABLE sst.cycles(tenant_id text,year int,status text);
+      CREATE TABLE sst.self_assessments(tenant_id text,year int,status text);
       INSERT INTO sst.cycles VALUES ('demo',2026,'active'),('demo',2025,'closed');
       CREATE TABLE sst.standard_evidence(id uuid DEFAULT gen_random_uuid(),tenant_id text,standard_code text,title text,
         entity_name text,file_path text,file_name text,mime_type text,signed_date date,expires_at date,notes text,
@@ -59,7 +60,13 @@ it('solo acredita archivos válidos de la empresa y vigencia correctas y protege
       FROM (VALUES ($1::text,'verified',1),($2::text,'in_progress',2)) v(evidence_id,status,version)`,[first,second]);
     expect(await reason(second)).toBe('pending');
     expect(await counts()).toMatchObject({valid_count:1});
+    await db.exec("INSERT INTO sst.self_assessments VALUES ('demo',2026,'finalized')");
+    await expect(create()).rejects.toMatchObject({code:'self_assessment_finalized'});
+    await expect(deleteStandardEvidence(pool,actor,first)).rejects.toMatchObject({code:'self_assessment_finalized'});
+    await expect(reviewEvidence(pool,actor,second,{decision:'submit',code:'BR'}))
+      .rejects.toMatchObject({code:'self_assessment_finalized'});
     await reviewEvidence(pool,actor,next.id,{decision:'submit',code:'BR'});
+    await db.exec("UPDATE sst.self_assessments SET status='draft'");
     expect(await reason(next.id)).toBe('pending');
     await db.query("UPDATE sst.management_records SET status='cancelled' WHERE metadata->>'evidence_id'=$1",[second]);
     expect(await reason(second)).toBe('returned');

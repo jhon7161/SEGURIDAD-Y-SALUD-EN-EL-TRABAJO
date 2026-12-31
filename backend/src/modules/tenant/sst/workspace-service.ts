@@ -21,7 +21,7 @@ import {
   type StandardFieldDefinition,
 } from "./standard-definitions.generated.js";
 import {
-  assertCycleEditable,
+  assertStandardEditable,
   isCycleLocked,
   resolveSstYear,
 } from "./year.js";
@@ -559,7 +559,7 @@ export async function saveStandardRecordWithClient(
 ) {
   const resolvedYear =
     year ?? (await resolveSstYear(client, actor.tenantId));
-  await assertCycleEditable(client, actor.tenantId, resolvedYear);
+  await assertStandardEditable(client, actor.tenantId, resolvedYear);
   const responsibility = await resolveResponsibilityIdentity(
     client,
     actor.tenantId,
@@ -777,7 +777,7 @@ export async function overrideStandardStatus(
       const year =
         input.year ??
         (await resolveSstYear(client, actor.tenantId));
-      await assertCycleEditable(client, actor.tenantId, year);
+      await assertStandardEditable(client, actor.tenantId, year);
       const store = storeFor(code, year);
       const existing = await loadRecord(client, actor.tenantId, code, year);
       let recordId = existing?.id;

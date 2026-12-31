@@ -1,6 +1,6 @@
 import { exposureCandidatesSql } from './exposure-candidates.js';
 import { checkEvidenceObject } from './evidence-storage.js';
-import { assertCycleEditable, resolveSstYear } from './year.js';
+import { assertStandardEditable, resolveSstYear } from './year.js';
 import { evidenceYearSql, evidenceBlockSql, bogotaDateSql } from './evidence-policy.js';
 import { applyDocumentReview, type reviewInput } from './document-review.js';
 import type { Pool, PoolClient } from 'pg';
@@ -173,7 +173,7 @@ export async function reviewEvidence(pool: Pool, actor: StandardsActor, id: stri
       [actor.tenantId,id]);
     if (!rows[0]) throw new AppError('not_found','Evidencia no encontrada',404);
     await assertClinicalEvidenceAccess(client, rows[0].standard_code);
-    await assertCycleEditable(client, actor.tenantId, rows[0].year);
+    await assertStandardEditable(client, actor.tenantId, rows[0].year);
     return applyDocumentReview(client, actor.tenantId, actor.userId, rows[0], input);
   });
 }
@@ -248,7 +248,7 @@ export async function createStandardEvidence(
       const year = input.year ?? (input.signed_date
         ? Number(input.signed_date.slice(0, 4))
         : await resolveSstYear(client, actor.tenantId));
-      await assertCycleEditable(client, actor.tenantId, year);
+      await assertStandardEditable(client, actor.tenantId, year);
       await checkEvidenceObject(actor.tenantId, input.file_path);
       const result = await client.query<{ id: string }>(
         `INSERT INTO sst.standard_evidence
@@ -308,7 +308,7 @@ export async function deleteStandardEvidence(
         client,
         existing.rows[0]!.standard_code,
       );
-      await assertCycleEditable(client, actor.tenantId, existing.rows[0]!.year);
+      await assertStandardEditable(client, actor.tenantId, existing.rows[0]!.year);
       const tracked = await client.query(
         `SELECT 1 FROM sst.management_records WHERE tenant_id=$1 AND deleted_at IS NULL
          AND record_type='archivo' AND metadata->>'source'='document_review' AND metadata->>'evidence_id'=$2 LIMIT 1`,
