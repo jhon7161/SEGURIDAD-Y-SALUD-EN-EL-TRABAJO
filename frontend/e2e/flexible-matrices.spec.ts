@@ -6,7 +6,7 @@ test('crea una matriz desde riesgos, agrega columnas y guarda', async ({
   const matrixName = `Matriz E2E ${Date.now()}`;
   await page.goto('/app/sst/riesgos?seccion=matrices');
   await expect(
-    page.getByRole('heading', { name: 'Matrices flexibles' }),
+    page.getByRole('heading', { name: 'Matrices flexibles', level: 2, exact: true }),
   ).toBeVisible({ timeout: 20_000 });
 
   await page.getByRole('button', { name: 'Nueva matriz' }).click();

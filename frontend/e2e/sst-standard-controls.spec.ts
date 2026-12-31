@@ -163,7 +163,14 @@ for (const standard of STANDARD_DEFINITIONS) {
       .getByRole('button', { name: 'Agregar evidencia del estándar' })
       .click();
     await expect(evidence).toBeVisible();
-    await expect(page.locator('.alert--error')).toHaveCount(0);
+    // En 1.1.5 los avisos críticos de higiene también usan el color de error.
+    // Solo se distinguen por sus títulos. Un fallo de carga o guardado sigue fallando.
+    const errors = page.locator('.alert--error');
+    const hygieneTitle = page.locator('.alert-content > strong').filter({
+      hasText: /^(Alertas de higiene del periodo|Mediciones vencidas|Dosimetría pendiente o en alerta)$/,
+    });
+    await expect(standard.code === '1.1.5' ? errors.filter({ hasNot: hygieneTitle }) : errors)
+      .toHaveCount(0);
     const controls = await page.locator('.standard-workspace-body button, .standard-workspace-body input, .standard-workspace-body select, .standard-workspace-body textarea').evaluateAll((elements) => elements.map((element) => ({
       tag: element.tagName,
       type: element.getAttribute('type'),
@@ -190,7 +197,9 @@ for (const standard of STANDARD_DEFINITIONS) {
       await expect(row.getByRole('button', { name: 'Ver PDF', exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Guardar avance', exact: true }).click();
       await expect(
-        page.getByText(/Avance (de la matriz|del indicador) guardado\./),
+        standard.code === '3.1.5'
+          ? page.getByText('Avance de IPS, contrato y custodia guardado.', { exact: true })
+          : page.getByText(/Avance (de la matriz|del indicador) guardado\./),
       ).toBeVisible();
       expect(state.writes).toHaveLength(1);
       await page.reload();
