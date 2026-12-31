@@ -4,7 +4,7 @@ import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
-import { colombiaYear } from '../../../lib/dates.js';
+import { colombiaToday, colombiaYear } from '../../../lib/dates.js';
 import type { EppActor } from './service.js';
 import type { EppClearanceInput, EppReturnInput } from './schemas.js';
 
@@ -204,7 +204,9 @@ export async function getEppReturnContext(
         returns: returns.rows,
         clearance: clearance.rows[0] ?? null,
         can_issue_clearance:
-          worker.employment_status === 'terminated' && !!worker.termination_date && !clearance.rows[0] && outstanding.length === 0,
+          worker.employment_status === 'terminated' && !!worker.termination_date &&
+          worker.termination_date <= colombiaToday() &&
+          !clearance.rows[0] && outstanding.length === 0,
       };
     });
   } catch (error) {
@@ -255,7 +257,7 @@ export async function registerEppReturn(
       const header = await client.query<{ id: string }>(
         `INSERT INTO sst.epp_returns (
            tenant_id, employee_id, returned_at, received_by, notes
-         ) VALUES ($1, $2, COALESCE($3::date, current_date), $4, $5)
+         ) VALUES ($1, $2, COALESCE($3::date, (now() AT TIME ZONE 'America/Bogota')::date), $4, $5)
          RETURNING id`,
         [
           actor.tenantId,
@@ -375,6 +377,13 @@ export async function issueSstClearance(
         );
       }
 
+      // Un solo instante para el corte local, el consecutivo y el certificado persistido.
+      const instant = new Date();
+      const issuedAt = instant.toISOString();
+      const issueYear = colombiaYear(instant);
+      if (!worker.termination_date || worker.termination_date > colombiaToday(instant)) {
+        throw new AppError('conflict', 'La fecha de egreso debe existir y no ser futura.', 409);
+      }
       const company = await client.query<{
         company_name: string;
         hire_date: string | null;
@@ -415,26 +424,25 @@ export async function issueSstClearance(
       );
 
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1), 0)', [
-        `sst_clearance:${actor.tenantId}:${colombiaYear()}`,
+        `sst_clearance:${actor.tenantId}:${issueYear}`,
       ]);
       const previous = await client.query(
         `SELECT 1 FROM sst.sst_clearances WHERE tenant_id=$1 AND employee_id=$2
          AND status='issued' AND issued_at>=($3::date::timestamp AT TIME ZONE 'America/Bogota') LIMIT 1`,
         [actor.tenantId, employeeId, worker.termination_date],
       );
-      if (!worker.termination_date || previous.rowCount) {
+      if (previous.rowCount) {
         throw new AppError('conflict', 'Verifica la fecha de egreso y el paz y salvo ya emitido.', 409);
       }
       const count = await client.query<{ count: number }>(
         `SELECT count(*)::int AS count
            FROM sst.sst_clearances
           WHERE tenant_id = $1 AND certificate_number LIKE $2`,
-        [actor.tenantId, `PYS-${colombiaYear()}-%`],
+        [actor.tenantId, `PYS-${issueYear}-%`],
       );
-      const certificateNumber = `PYS-${colombiaYear()}-${String(
+      const certificateNumber = `PYS-${issueYear}-${String(
         (count.rows[0]?.count ?? 0) + 1,
       ).padStart(5, '0')}`;
-      const issuedAt = new Date().toISOString();
       const certificateJson = {
         tenant_id: actor.tenantId,
         certificate_number: certificateNumber,
@@ -472,8 +480,8 @@ export async function issueSstClearance(
       const inserted = await client.query<{ id: string }>(
         `INSERT INTO sst.sst_clearances (
            tenant_id, employee_id, certificate_number, certificate_hash,
-           certificate_html, issued_by, observations, returned_items
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
+           certificate_html, issued_by, observations, returned_items, issued_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::timestamptz)
          RETURNING id`,
         [
           actor.tenantId,
@@ -484,6 +492,7 @@ export async function issueSstClearance(
           actor.userId,
           input.observations ?? null,
           JSON.stringify(returned.rows),
+          issuedAt,
         ],
       );
       return {

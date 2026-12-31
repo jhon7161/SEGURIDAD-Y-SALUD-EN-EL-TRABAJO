@@ -1,6 +1,5 @@
+import { e2eEmployeeEmail, e2eEmployeePassword } from './config';
 import { expect, test } from './fixtures';
-
-const PASSWORD = 'DemoVamostio2026!';
 
 test('1.2.3 llena la lista desde el responsable SST, los comités y las responsabilidades', async ({
   page,
@@ -54,8 +53,8 @@ test('el colaborador ve en Mi capacitación el curso que le asignaron', async ({
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto('/login', { waitUntil: 'networkidle' });
-  await page.locator('input[type="email"]').fill('empleado@demo-integral.com');
-  await page.locator('input[type="password"]').fill(PASSWORD);
+  await page.locator('input[type="email"]').fill(e2eEmployeeEmail);
+  await page.locator('input[type="password"]').fill(e2eEmployeePassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
 

@@ -1,11 +1,10 @@
+import { e2eEmployeeEmail, e2eEmployeePassword, e2eHrEmail, e2eHrPassword } from './config';
 import { test, expect } from '@playwright/test';
-
-const PASSWORD = 'DemoVamostio2026!';
 
 async function login(page: import('@playwright/test').Page, email: string) {
   await page.goto('/login');
   await page.locator('input[type="email"]').fill(email);
-  await page.locator('input[type="password"]').fill(PASSWORD);
+  await page.locator('input[type="password"]').fill(email === e2eHrEmail ? e2eHrPassword : e2eEmployeePassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
@@ -13,7 +12,7 @@ async function login(page: import('@playwright/test').Page, email: string) {
 test('el jefe de talento humano solo ve el estado de los exámenes', async ({
   page,
 }) => {
-  await login(page, 'th@demo-integral.com');
+  await login(page, e2eHrEmail);
   await page.goto('/app/sst/salud?seccion=emo');
   await expect(
     page.getByRole('heading', { name: 'Exámenes Médicos Ocupacionales' }),
@@ -39,7 +38,7 @@ test('el jefe de talento humano solo ve el estado de los exámenes', async ({
 });
 
 test('el trabajador ve su propio expediente y su PDF', async ({ page }) => {
-  await login(page, 'empleado@demo-integral.com');
+  await login(page, e2eEmployeeEmail);
   await page.goto('/app/mi-perfil');
   await expect(
     page.getByRole('heading', { name: 'Mis exámenes médicos' }),

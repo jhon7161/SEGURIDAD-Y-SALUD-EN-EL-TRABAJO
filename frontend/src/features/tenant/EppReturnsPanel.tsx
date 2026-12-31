@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '../../app/hooks';
 import { Alert } from '../../components/Alert';
 import { FullScreenView } from '../../components/FullScreenView';
+import { colombiaDay } from '../../lib/year';
 import { confirmAction } from '../../lib/confirm';
 import { queryErrorMessage } from '../../lib/api';
 import { formatDate, formatDateOnly } from '../../lib/format';
@@ -13,12 +14,6 @@ import {
   useRegisterEppReturnMutation,
   type EppReturnCondition,
 } from '../api/tenantApi';
-
-function todayLocal(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
-}
 
 const CONDITION_LABELS: Record<EppReturnCondition, string> = {
   bueno: 'Bueno',
@@ -60,7 +55,7 @@ function WorkerReturns({ selectedEmployeeId }: { selectedEmployeeId: string }) {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  const [returnDate, setReturnDate] = useState(todayLocal());
+  const [returnDate, setReturnDate] = useState(() => colombiaDay());
   const [returnNotes, setReturnNotes] = useState('');
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [conditions, setConditions] = useState<
@@ -579,7 +574,9 @@ function WorkerReturns({ selectedEmployeeId }: { selectedEmployeeId: string }) {
                   ? 'El paz y salvo SST se habilita cuando el colaborador finaliza su relación laboral.'
                   : !context.worker.termination_date
                     ? 'Registra la fecha de egreso antes de generar el certificado.'
-                    : 'Primero registra la devolución de todos los EPP uniformes pendientes.'}
+                    : context.worker.termination_date > colombiaDay()
+                      ? 'El paz y salvo estará disponible a partir de la fecha de egreso.'
+                      : 'Primero registra la devolución de todos los EPP uniformes pendientes.'}
               </Alert>
             )}
           </div>

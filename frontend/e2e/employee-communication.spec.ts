@@ -1,3 +1,4 @@
+import { e2eEmployeeEmail, e2eEmployeePassword } from './config';
 import { expect, test } from './fixtures';
 
 test('el colaborador ve canales y puede reportar por el canal interno', async ({
@@ -11,8 +12,8 @@ test('el colaborador ve canales y puede reportar por el canal interno', async ({
   await page.goto('/login');
   await page
     .getByLabel('Correo electrónico')
-    .fill('empleado@demo-integral.com');
-  await page.getByLabel('Contraseña').fill('DemoVamostio2026!');
+    .fill(e2eEmployeeEmail);
+  await page.getByLabel('Contraseña').fill(e2eEmployeePassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/app\/mi-perfil/, { timeout: 20_000 });
   await expect(

@@ -236,11 +236,13 @@ function SvePrograms() {
     isLoading: loadingProfesiograms,
     isError: errorProfesiograms,
   } = useGetProfesiogramsQuery();
-  const { data: recordsData, refetch: refetchRecords } =
+  const { currentData: currentRecordsData, refetch: refetchRecords, isError: recordsError } =
     useGetSstManagementRecordsQuery({
+      year: guide.year,
       record_type: 'otro',
       standard_code: '3.1.4',
     });
+  const recordsData = recordsError ? undefined : currentRecordsData;
   const { data: recommendationsData } = useGetEmoRecommendationsQuery({
     status: 'active',
   });
@@ -552,6 +554,7 @@ function SvePrograms() {
           metadata: {
             sve: true,
             sve_program: target,
+            year: guide.year,
             sve_year: guide.year,
             employee_id: candidate.employee_id,
             employee_name: candidate.employee_name,
@@ -693,6 +696,7 @@ function SvePrograms() {
           evidence_name: evidenceName,
           metadata: {
             ...editing.metadata,
+            year: guide.year,
             sve_year: guide.year,
             adjustment: form.adjustment.trim() || null,
             adjustment_measure: form.measure || null,
@@ -998,6 +1002,7 @@ function SvePrograms() {
         <details open style={{ margin: '12px 16px' }}>
           <summary>Revisar candidatos · {pendingReview.length} · {guide.year}</summary>
           <p>Las coincidencias del cargo, el tablero y el EMO requieren revisión individual. Confirma la exposición antes de incluir a la persona.</p>
+          {recordsError && <Alert tone="error">No se pudieron consultar los registros de esta vigencia. <button type="button" onClick={() => void refetchRecords()}>Reintentar</button></Alert>}
           {guides.q.isError && <Alert tone="error">No se pudo consultar el tablero maestro. <button onClick={() => guides.q.refetch()}>Reintentar</button></Alert>}
           {guides.board && !guides.board.editable && <p>La vigencia {guide.year} está en consulta.</p>}
           {pendingReview.filter(c => [c.employee_name, c.position_name, c.criteria, c.document_number].join(' ').toLowerCase().includes(search.trim().toLowerCase())).map(c => (

@@ -37,6 +37,8 @@ export type SstManagementRecordStatus =
   | 'cancelled';
 
 export interface SstManagementRecord {
+  /** Vigencia resuelta por el servidor, disponible desde la actualización del ciclo. */
+  year?: number;
   id: string;
   record_type: SstManagementRecordType;
   standard_codes: string[];

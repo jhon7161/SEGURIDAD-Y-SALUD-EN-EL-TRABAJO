@@ -1,14 +1,12 @@
+import { e2eEmployeeEmail, e2eEmployeePassword } from './config';
 import { test, expect } from '@playwright/test';
-
-const EMPLOYEE_EMAIL = 'empleado@demo-integral.com';
-const EMPLOYEE_PASSWORD = 'DemoVamostio2026!';
 
 test('colaborador: mis pendientes, acceso restringido al comité y canal confidencial', async ({
   page,
 }) => {
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
-  await page.getByLabel(/Correo/).fill(EMPLOYEE_EMAIL);
-  await page.getByLabel(/Contrase/).fill(process.env.E2E_EMPLOYEE_PASSWORD || EMPLOYEE_PASSWORD);
+  await page.getByLabel(/Correo/).fill(e2eEmployeeEmail);
+  await page.getByLabel(/Contrase/).fill(e2eEmployeePassword);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 30_000 });
 

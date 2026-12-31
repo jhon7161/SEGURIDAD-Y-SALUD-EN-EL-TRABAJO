@@ -354,4 +354,35 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
       { token: adminToken },
     );
   });
+
+  it('el SVE conserva el año de inscripción aunque el control sea posterior', async () => {
+    const year = colombiaYear();
+    const endpoint = '/v1/tenant/sst/management-records';
+    const created = await expectStatus(h, 'POST', endpoint, 201, {
+      token: adminToken, body: {
+        record_type: 'otro', standard_codes: ['3.1.4'], title: 'Seguimiento SVE',
+        start_date: `${year}-02-01`, due_date: `${year + 1}-02-01`,
+        metadata: { sve: true, sve_program: 'visual' },
+      },
+    });
+    const id = created.body.id;
+    const find = async (y: number) => {
+      const list = await expectStatus(h, 'GET', `${endpoint}?record_type=otro&year=${y}`, 200,
+        { token: adminToken });
+      return list.body.items.find((r: { id: string }) => r.id === id);
+    };
+    expect(await find(year)).toMatchObject({ year, metadata: { year } });
+    expect(await find(year + 1)).toBeUndefined();
+    await expectStatus(h, 'PATCH', `${endpoint}/${id}`, 200, {
+      token: adminToken, body: {
+        due_date: `${year + 2}-03-01`, metadata: { sve: true, sve_program: 'visual' },
+      },
+    });
+    expect(await find(year)).toMatchObject({ year, metadata: { year } });
+    expect(await find(year + 2)).toBeUndefined();
+    await expectStatus(h, 'PATCH', `${endpoint}/${id}`, 400, {
+      token: adminToken, body: { metadata: { year, sve_year: year + 1 } },
+    });
+    await expectStatus(h, 'DELETE', `${endpoint}/${id}`, 200, { token: adminToken });
+  });
 });
