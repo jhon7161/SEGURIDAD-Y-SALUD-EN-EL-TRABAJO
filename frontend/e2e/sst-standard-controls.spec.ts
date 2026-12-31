@@ -341,3 +341,34 @@ test('advierte un ajuste sin justificar en la vigencia abierta y conserva el his
   expect(state.unexpectedWrites).toEqual([]);
   expect(state.writes).toHaveLength(0);
 });
+
+test('la política distingue el ajuste heredado de una decisión explícita', { tag: '@auditoria-sst' }, async ({ page }) => {
+  const state = await isolateStandard(page, '2.1.1');
+  let reason = 'Evidencia registrada en el componente 2.1.1';
+  let closed = true;
+  await page.route('**/v1/tenant/sst/standards/2.1.1/workspace**', async route => {
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    const workspace = await response.json();
+    workspace.cycle_closed = closed;
+    workspace.can_edit = !closed;
+    workspace.assessment_finalized = false;
+    workspace.assessment_item = {
+      ...workspace.assessment_item, manual_override: true, override_reason: reason,
+    };
+    await route.fulfill({ json: workspace });
+  });
+  await page.goto('/app/sst?seccion=estandares&estandar=2.1.1&year=2026&tab=guia');
+  const warning = page.getByText('Calificación anterior de la política por revisar');
+  await expect(warning).toBeVisible();
+  await expect(page.getByText(/Se conserva el resultado histórico/)).toBeVisible();
+  closed = false;
+  await page.reload();
+  await expect(page.getByText(/El recálculo conserva ese valor/)).toBeVisible();
+  reason = 'Revisión de política y documento firmado';
+  await page.reload();
+  await expect(page.locator('.standard-workspace .module-chip').filter({ hasText: 'Estándar 2.1.1' })).toBeVisible();
+  await expect(warning).toHaveCount(0);
+  expect(state.unexpectedWrites).toEqual([]);
+  expect(state.writes).toHaveLength(0);
+});

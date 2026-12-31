@@ -336,7 +336,9 @@ describe('platform tenants', () => {
         email: 'admin@acme.test',
         created: true,
       },
-      login_url: 'https://acme-sas.vamostio.com/login',
+      public_url: 'https://acme-sas.vamostio.com/empresa/acme-sas',
+      login_url: 'https://acme-sas.vamostio.com/empresa/acme-sas/login',
+      local_public_path: '/empresa/acme-sas',
       local_login_path: '/empresa/acme-sas/login',
     });
     expect(body).not.toHaveProperty('invitation');

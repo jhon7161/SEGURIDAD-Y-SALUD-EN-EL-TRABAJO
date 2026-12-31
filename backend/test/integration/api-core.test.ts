@@ -45,6 +45,7 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
       token: adminToken,
     });
     expect(response.body.tenant_id).toBe(h.tenantA.tenantId);
+    expect(response.body.tenant_slug).toBe(h.tenantA.slug);
     expect(response.body.permissions).toContain('sst.manage');
     expect(response.body.permissions).toContain('employee.read');
     expect(response.body.roles).toContain('company_admin');
@@ -70,6 +71,7 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
       200,
     );
     expect(loginPage.body.slug).toBe(h.tenantA.slug);
+    expect(loginPage.body.login_path).toBe(`/empresa/${h.tenantA.slug}/login`);
 
     const plans = await expectStatus(h, 'GET', '/v1/public/plans', 200);
     expect(Array.isArray(plans.body.plans)).toBe(true);

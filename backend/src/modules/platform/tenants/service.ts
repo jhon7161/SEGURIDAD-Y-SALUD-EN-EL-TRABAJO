@@ -1,7 +1,7 @@
 import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { setPlatformContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
-import { env } from '../../../config/env.js';
+import { tenantUrls } from '../../../lib/tenant-urls.js';
 import {
   deleteAuthUser,
   setAuthUserPassword,
@@ -157,18 +157,6 @@ function firstRow<T extends QueryResultRow>(
     throw new AppError('internal_error', message, 500);
   }
   return row;
-}
-
-function tenantUrls(slug: string) {
-  // Los enlaces que abre el usuario en el navegador se construyen contra la
-  // URL donde realmente se sirve el frontend (dominio principal).
-  const base = env.APP_PUBLIC_URL;
-  return {
-    public_url: base,
-    login_url: `${base}/login`,
-    local_public_path: `/empresa/${slug}`,
-    local_login_path: `/empresa/${slug}/login`,
-  };
 }
 
 export interface TenantAdminAccount {

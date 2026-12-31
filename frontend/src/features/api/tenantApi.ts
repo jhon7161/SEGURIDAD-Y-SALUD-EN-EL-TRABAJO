@@ -78,6 +78,7 @@ export const tenantApi = createApi({
 export const {
   useCreateTenantSiteMutation,
   useGetPublicTenantPageQuery,
+  useGetPublicTenantLoginQuery,
   useGetTenantSettingsQuery,
   useGetTenantSitesQuery,
   useUpdateTenantSettingsMutation,

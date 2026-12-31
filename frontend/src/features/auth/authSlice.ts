@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase';
 export interface AuthContext {
   user_id: string;
   tenant_id: string | null;
+  tenant_slug: string | null;
   membership_id: string | null;
   roles: string[];
   permissions: string[];
@@ -162,6 +163,7 @@ function contextFromToken(token: string): AuthContext {
   return {
     user_id: asNullableString(payload?.sub) ?? '',
     tenant_id: asNullableString(payload?.tenant_id),
+    tenant_slug: null,
     membership_id: asNullableString(payload?.membership_id),
     roles: asStringArray(payload?.roles),
     permissions: asStringArray(payload?.permissions),

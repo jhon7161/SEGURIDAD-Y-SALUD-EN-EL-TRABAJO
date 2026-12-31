@@ -6,6 +6,7 @@ import {
 } from '../../lib/db.js';
 
 export interface FreshAuthContext {
+  tenant_slug: string;
   membership_id: string;
   roles: string[];
   permissions: string[];
@@ -17,6 +18,7 @@ export interface FreshAuthContext {
 }
 
 interface ContextRow {
+  tenant_slug: string;
   membership_id: string;
   roles: string[] | string | null;
   permissions: string[] | string | null;
@@ -62,7 +64,7 @@ export async function getFreshAuthContext(
       );
 
       const contextResult = await client.query<ContextRow>(
-        `SELECT m.id AS membership_id,
+        `SELECT m.id AS membership_id, t.slug AS tenant_slug,
                 COALESCE(
                   array_agg(DISTINCT r.code) FILTER (WHERE r.code IS NOT NULL),
                   ARRAY[]::text[]
@@ -79,6 +81,7 @@ export async function getFreshAuthContext(
                 ) AS site_ids,
                 COALESCE(bool_or(mr.site_id IS NULL), false) AS tenant_wide
            FROM core.memberships m
+           JOIN core.tenants t ON t.id = m.tenant_id AND t.deleted_at IS NULL
            LEFT JOIN core.membership_roles mr ON mr.membership_id = m.id
            LEFT JOIN core.roles r ON r.id = mr.role_id AND r.deleted_at IS NULL
            LEFT JOIN core.role_permissions rp ON rp.role_id = mr.role_id
@@ -87,7 +90,7 @@ export async function getFreshAuthContext(
             AND m.user_id = $2
             AND m.status = 'active'
             AND m.deleted_at IS NULL
-          GROUP BY m.id`,
+          GROUP BY m.id, t.slug`,
         [input.tenantId, input.userId],
       );
 
@@ -117,6 +120,7 @@ export async function getFreshAuthContext(
       );
 
       return {
+        tenant_slug: context.tenant_slug,
         membership_id: context.membership_id,
         roles: normalizeArray(context.roles),
         permissions: normalizeArray(context.permissions),

@@ -430,6 +430,18 @@
   #root .suite .sst-standards-workspace {
     --sst-nav-top: 0px;
   }
+  /* Mantener los controles de la matriz entre el guardado y el aviso de cambios
+     al enfocar con el teclado o volver desde otra sección del registro. */
+  #root .suite .sst-embedded-standard .standard-matrix-panel
+    :is(.flex-matrix[data-expanded='false'] > .flex-matrix__toolbar,
+        .flex-matrix[data-expanded='false'] > .grid-controls,
+        .waste-companies) :is(button, input, select, summary) {
+    scroll-margin-block-start: calc(var(--sst-nav-height) + var(--sst-tabbar-height, 40px) + 76px);
+    scroll-margin-block-end: 80px;
+  }
+  #root .suite .standard-dirty-bar strong {
+    color: inherit !important;
+  }
   #root .suite .standard-responsible-editor .standard-form-footer {
     scroll-margin-block: 124px 32px;
   }

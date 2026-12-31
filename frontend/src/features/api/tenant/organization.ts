@@ -19,6 +19,9 @@ import type {
 } from './types/staffing';
 
 export const organizationEndpoints = (builder: TenantBuilder) => ({
+  getPublicTenantLogin: builder.query<Pick<PublicTenantPage, 'slug' | 'display_name'>, string>({
+    query: (slug) => `/v1/public/tenants/${encodeURIComponent(slug)}/login`,
+  }),
   getPublicTenantPage: builder.query<PublicTenantPage, string>({
     query: (slug) => `/v1/public/tenants/${slug}`,
     providesTags: [],

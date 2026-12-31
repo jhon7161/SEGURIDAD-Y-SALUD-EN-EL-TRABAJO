@@ -128,7 +128,7 @@ export function TenantPublicPage() {
           <span className="eyebrow">Acceso</span>
           <h2>Iniciar sesión</h2>
           <p className="auth-subtitle">Accede con tu cuenta de esta empresa.</p>
-          <Link className="button button--primary button--block" to="/login">Iniciar sesión</Link>
+          <Link className="button button--primary button--block" to={`/empresa/${encodeURIComponent(data.slug)}/login`}>Iniciar sesión</Link>
         </div>
       </section>
 
