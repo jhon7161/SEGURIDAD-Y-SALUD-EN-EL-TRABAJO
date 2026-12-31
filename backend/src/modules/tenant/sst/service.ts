@@ -252,6 +252,7 @@ async function ensureAssessment(
          tenant_id, year, risk_level, worker_count, standard_set,
          applicable_standard_count, created_by, updated_by
        ) VALUES ($1, $2, $3::app.risk_level, $4, $5::app.standard_set, $6, $7, $7)
+       ON CONFLICT (tenant_id, year) DO NOTHING
        RETURNING id`,
       [
         actor.tenantId,
@@ -263,8 +264,21 @@ async function ensureAssessment(
         actor.userId,
       ],
     );
+    if (!inserted.rows[0]) {
+      // Otro panel abrió la misma vigencia. La transacción ganadora ya creó sus ítems.
+      const existing = await getAssessment(client, actor.tenantId, year);
+      if (!existing) {
+        throw new AppError('conflict', 'Vuelve a consultar la autoevaluación de la vigencia.', 409);
+      }
+      return {
+        assessmentId: existing.id,
+        finalized: existing.status === 'finalized',
+        autoRefreshedAt: existing.auto_refreshed_at,
+        needsRecalc: false,
+      };
+    }
     assessment = {
-      id: inserted.rows[0]!.id,
+      id: inserted.rows[0].id,
       status: 'draft',
       year,
       risk_level: profile.risk_level,
@@ -474,7 +488,7 @@ async function buildResponse(
   tenantId: string,
   assessmentId: string,
 ) {
-  const assessment = await client.query<AssessmentRow>(
+  const assessment = await client.query<AssessmentRow & { cycle_locked: boolean }>(
     `SELECT id, status::text, year, risk_level::text, worker_count,
             standard_set::text, applicable_standard_count,
             applicable_weight::text, earned_score::text,
@@ -482,8 +496,11 @@ async function buildResponse(
             auto_refreshed_at, finalized_at,
             independent_worker_count, cooperative_worker_count,
             student_worker_count, mission_worker_count,
-            contractor_worker_count
-       FROM sst.self_assessments
+            contractor_worker_count,
+            EXISTS (SELECT 1 FROM sst.cycles c
+                     WHERE c.tenant_id = a.tenant_id AND c.year = a.year
+                       AND c.status IN ('closed','closing')) AS cycle_locked
+       FROM sst.self_assessments a
       WHERE id = $1 AND tenant_id = $2`,
     [assessmentId, tenantId],
   );
@@ -583,6 +600,7 @@ async function buildResponse(
       id: row.id,
       year: row.year,
       status: row.status,
+      cycle_locked: row.cycle_locked,
       risk_level: row.risk_level,
       worker_count: row.worker_count,
       standard_set: row.standard_set,
@@ -794,7 +812,7 @@ export async function updateSelfAssessmentPopulation(
           409,
         );
       }
-      await client.query(
+      const updated = await client.query(
         `UPDATE sst.self_assessments
             SET independent_worker_count = $2,
                 cooperative_worker_count = $3,
@@ -803,7 +821,7 @@ export async function updateSelfAssessmentPopulation(
                 contractor_worker_count = $6,
                 updated_by = $7,
                 updated_at = now()
-          WHERE id = $1`,
+          WHERE id = $1 AND tenant_id = $8 AND year = $9 AND status <> 'finalized'`,
         [
           assessmentId,
           input.independent_worker_count,
@@ -812,8 +830,13 @@ export async function updateSelfAssessmentPopulation(
           input.mission_worker_count,
           input.contractor_worker_count,
           actor.userId,
+          actor.tenantId,
+          year,
         ],
       );
+      if (!updated.rowCount) {
+        throw new AppError('self_assessment_finalized', 'La autoevaluación ya no admite cambios.', 409);
+      }
       return buildResponse(client, actor.tenantId, assessmentId);
     });
   } catch (error) {

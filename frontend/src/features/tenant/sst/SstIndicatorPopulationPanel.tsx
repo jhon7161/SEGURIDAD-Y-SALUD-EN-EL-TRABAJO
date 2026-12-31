@@ -52,8 +52,7 @@ const EMPTY_DRAFT: PopulationDraft = {
 
 function toCount(value: string): number {
   const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed < 0) return 0;
-  return Math.floor(parsed);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 1_000_000 ? parsed : 0;
 }
 
 interface SstIndicatorPopulationPanelProps {
@@ -67,7 +66,7 @@ export function SstIndicatorPopulationPanel({
   const canManage =
     (context?.permissions.includes('sst.manage') ?? false) &&
     !context?.read_only;
-  const { data, isLoading, isError, refetch } = useGetSstSelfAssessmentQuery({
+  const { currentData: data, isFetching, isError, refetch } = useGetSstSelfAssessmentQuery({
     year,
   });
   const [updatePopulation, { isLoading: saving }] =
@@ -79,7 +78,13 @@ export function SstIndicatorPopulationPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const assessment = data?.assessment;
+  const assessment = data?.assessment.year === year && !isError ? data.assessment : undefined;
+  const finalized = assessment?.status === 'finalized';
+  const ready = Boolean(assessment && assessment.id === loadedAssessmentId);
+  const disabled = !canManage || saving || !ready || isFetching || finalized || assessment?.cycle_locked === true;
+  const invalid = POPULATION_FIELDS.some(({ key }) =>
+    !/^\d+$/.test(draft[key]) || Number(draft[key]) > 1_000_000
+  );
   useEffect(() => {
     if (!assessment || assessment.id === loadedAssessmentId) return;
     setLoadedAssessmentId(assessment.id);
@@ -99,6 +104,7 @@ export function SstIndicatorPopulationPanel({
   const baseWorkers = assessment?.worker_count ?? 0;
 
   async function savePopulation() {
+    if (disabled || invalid) return;
     setNotice(null);
     setError(null);
     try {
@@ -113,7 +119,7 @@ export function SstIndicatorPopulationPanel({
         },
       }).unwrap();
       setNotice(
-        'Población adicional guardada. Los indicadores del artículo 30 ya la incluyen en sus denominadores.',
+        `Población adicional guardada para ${year}.`,
       );
     } catch (saveError) {
       setError(
@@ -173,18 +179,25 @@ export function SstIndicatorPopulationPanel({
         </Alert>
       )}
 
+      {assessment?.cycle_locked
+        ? <Alert tone="info">La vigencia {year} está en cierre o cerrada. Solo puedes consultarla.</Alert>
+        : finalized && <Alert tone="info">La autoevaluación de {year} está finalizada.</Alert>}
+      {isFetching && !ready && <p role="status">Cargando población de {year}…</p>}
+      {invalid && ready && (
+        <Alert tone="error">Usa números enteros entre 0 y 1.000.000 en los cinco campos.</Alert>
+      )}
       <div className="stats-grid">
         <article className="stat-card stat-card--module">
           <span className="stat-label">Empleados activos (autoevaluación)</span>
-          <strong className="stat-value">{baseWorkers}</strong>
+          <strong className="stat-value">{ready ? baseWorkers : '—'}</strong>
         </article>
         <article className="stat-card stat-card--module">
           <span className="stat-label">Población adicional</span>
-          <strong className="stat-value">{externalTotal}</strong>
+          <strong className="stat-value">{ready && !invalid ? externalTotal : '—'}</strong>
         </article>
         <article className="stat-card stat-card--module">
           <span className="stat-label">Total para indicadores</span>
-          <strong className="stat-value">{baseWorkers + externalTotal}</strong>
+          <strong className="stat-value">{ready && !invalid ? baseWorkers + externalTotal : '—'}</strong>
         </article>
       </div>
 
@@ -197,15 +210,17 @@ export function SstIndicatorPopulationPanel({
               aria-label={field.label}
               type="number"
               min={0}
+              max={1_000_000}
               step={1}
-              value={draft[field.key]}
-              disabled={!canManage || saving || isLoading}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  [field.key]: event.target.value,
-                }))
-              }
+              required
+              value={ready ? draft[field.key] : ''}
+              disabled={disabled}
+              onChange={(event) => {
+                const value = event.target.value;
+                setNotice(null);
+                setError(null);
+                setDraft((current) => ({ ...current, [field.key]: value }));
+              }}
             />
             <small className="table-secondary">{field.hint}</small>
           </label>
@@ -217,13 +232,13 @@ export function SstIndicatorPopulationPanel({
           type="button"
           className="button button--primary"
           onClick={() => void savePopulation()}
-          disabled={!canManage || saving || isLoading}
+          disabled={disabled || invalid}
         >
           {saving ? 'Guardando…' : 'Guardar población'}
         </button>
         <span className="table-secondary">
-          El total se usa en frecuencia, severidad, prevalencia, incidencia y
-          ausentismo. No crea usuarios ni colaboradores.
+          La población adicional se suma a la base de trabajadores de la vigencia o del periodo.
+          El ausentismo se calcula con días programados. No se crean usuarios ni colaboradores.
         </span>
       </div>
     </section>

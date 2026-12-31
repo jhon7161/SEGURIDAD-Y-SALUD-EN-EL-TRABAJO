@@ -37,11 +37,11 @@ export type UpdateSelfAssessmentItemInput = z.infer<
   typeof updateSelfAssessmentItemSchema
 >;
 
-const populationCountSchema = z.coerce
-  .number()
-  .int()
-  .min(0)
-  .max(1000000);
+// Admitir enteros y formularios de dígitos, sin convertir null, '' o false en cero.
+const populationCountSchema = z.union([
+  z.number(),
+  z.string().trim().regex(/^\d+$/).transform(Number),
+]).pipe(z.number().int().min(0).max(1_000_000));
 
 export const updateSelfAssessmentPopulationSchema = z.object({
   independent_worker_count: populationCountSchema,

@@ -168,27 +168,27 @@ export function useSstProcessIndicatorResults(
     skip: !enabled,
   });
 
-  const accountability = accountabilityQuery.data;
-  const planRows = planQuery.data?.record?.payload?.matrix_rows;
-  const legalRows = legalQuery.data?.record?.payload?.matrix_rows as
+  const accountability = accountabilityQuery.currentData;
+  const planRows = planQuery.currentData?.record?.payload?.matrix_rows;
+  const legalRows = legalQuery.currentData?.record?.payload?.matrix_rows as
     | SstMatrixRow[]
     | undefined;
-  const objectiveRows = objectivesQuery.data?.record?.payload?.matrix_rows as
+  const objectiveRows = objectivesQuery.currentData?.record?.payload?.matrix_rows as
     | SstMatrixRow[]
     | undefined;
-  const auditRows = auditWorkspaceQuery.data?.record?.payload?.matrix_rows as
+  const auditRows = auditWorkspaceQuery.currentData?.record?.payload?.matrix_rows as
     | SstMatrixRow[]
     | undefined;
   const relocations = relocationsQuery.data?.items;
   const recommendations = recommendationsQuery.data?.items;
-  const courseSummary = coursesQuery.data?.summary;
+  const courseSummary = coursesQuery.currentData?.summary;
   const riskControls = riskControlsQuery.data?.items;
   const eppDeliveries = eppDeliveriesQuery.data?.items;
   const emoExams = emoExamsQuery.data?.items;
-  const committees = committeesQuery.data?.items;
+  const committees = committeesQuery.currentData?.items;
   const emergency = emergencyQuery.data;
   const hygieneConfig = hygieneConfigQuery.data?.items;
-  const hygieneMeasurements = hygieneMeasurementsQuery.data?.items;
+  const hygieneMeasurements = hygieneMeasurementsQuery.currentData?.items;
   const managementRecords = recordsQuery.data?.items;
 
   const computed = useMemo(() => {

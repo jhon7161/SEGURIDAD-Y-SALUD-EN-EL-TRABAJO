@@ -141,14 +141,16 @@ test('mediciones: la estructura muestra avance, responsables y evidencia', async
   await expect(
     section.getByRole('button', { name: 'Exportar estructura CSV' }),
   ).toBeVisible();
+  const progress = section.getByRole('progressbar', { name: 'Cumplimiento de estructura' });
+  await expect(progress).toBeVisible();
+  await expect(progress).toHaveAttribute('max', '100');
+  await expect(progress).toHaveAttribute('value', /^\d+(\.\d+)?$/);
+  await section.getByRole('button', { name: 'Matriz anual', exact: true }).click();
   await expect(section.getByRole('columnheader', { name: 'Responsable' })).toBeVisible();
   await expect(
     section.getByRole('columnheader', { name: 'Última evaluación' }),
   ).toBeVisible();
-  await expect(section.locator('.structure-progress span')).toHaveAttribute(
-    'style',
-    /width:/,
-  );
+  await expect(section.getByRole('table', { name: 'Estructura anual' })).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -207,6 +209,16 @@ test('la población adicional para indicadores se guarda sin crear usuarios', as
     'Trabajadores en misión',
     'Contratistas',
   ];
+  const active = panel.locator('.stat-value').first();
+  await expect(active).toHaveText(/^\d+$/);
+  const base = Number(await active.innerText());
+  expect(base).toBeGreaterThan(0);
+  const save = panel.getByRole('button', { name: 'Guardar población' });
+  const students = panel.getByLabel('Estudiantes', { exact: true });
+  await students.fill('2.5');
+  await expect(save).toBeDisabled();
+  await students.fill('1000001');
+  await expect(save).toBeDisabled();
   for (const label of fields) {
     await panel.getByLabel(label, { exact: true }).fill('1');
   }
@@ -214,7 +226,10 @@ test('la población adicional para indicadores se guarda sin crear usuarios', as
   await expect(panel.getByText(/Población adicional guardada/)).toBeVisible({
     timeout: 20_000,
   });
-  await expect(panel.locator('.stat-card').nth(2)).toContainText('27');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(students).toHaveValue('1');
+  await expect(active).toHaveText(String(base));
+  await expect(panel.locator('.stat-value').nth(2)).toHaveText(String(base + 5));
   for (const label of fields) {
     await panel.getByLabel(label, { exact: true }).fill('0');
   }
@@ -222,7 +237,17 @@ test('la población adicional para indicadores se guarda sin crear usuarios', as
   await expect(panel.getByText(/Población adicional guardada/)).toBeVisible({
     timeout: 20_000,
   });
-  await expect(panel.locator('.stat-card').nth(2)).toContainText('22');
+  await expect(panel.locator('.stat-value').nth(2)).toHaveText(String(base));
+  await expect(active).toHaveText(String(base));
+  await students.fill('42');
+  const year = page.locator('.measure-tools label.field').filter({ hasText: 'Vigencia' }).locator('select');
+  await year.selectOption('2025');
+  await expect(page).toHaveURL(/year=2025/);
+  await expect(students).toHaveValue('0', { timeout: 20_000 });
+  await expect(panel.getByText(/Población adicional guardada/)).toHaveCount(0);
+  await year.selectOption('2026');
+  await expect(students).toHaveValue('0', { timeout: 20_000 });
+  await expect(panel.locator('.stat-value').nth(2)).toHaveText(String(base));
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 

@@ -1,3 +1,4 @@
+import { updateSelfAssessmentPopulationSchema } from '../src/modules/tenant/sst/schemas.js';
 import { describe, expect, it } from 'vitest';
 import {
   percentage,
@@ -42,4 +43,22 @@ describe('autoevaluación SST · cálculo', () => {
     expect(ratingFor(85.01)).toBe('aceptable');
     expect(ratingFor(100)).toBe('aceptable');
   });
+});
+
+describe('población adicional de los indicadores', () => {
+  const valid = {
+    independent_worker_count: 2, cooperative_worker_count: 0,
+    student_worker_count: '3', mission_worker_count: 4, contractor_worker_count: 1_000_000,
+  };
+
+  it('acepta límites y cantidades enteras de formularios', () => {
+    expect(updateSelfAssessmentPopulationSchema.parse(valid)).toEqual({ ...valid, student_worker_count: 3 });
+  });
+
+  it.each([null, false, true, '', ' ', -1, 2.5, '2.5', '1e2', 1_000_001])(
+    'rechaza %j sin reemplazar una cantidad anterior por cero',
+    (value) => {
+      expect(updateSelfAssessmentPopulationSchema.safeParse({ ...valid, student_worker_count: value }).success).toBe(false);
+    },
+  );
 });

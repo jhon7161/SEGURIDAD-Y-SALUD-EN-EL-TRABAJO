@@ -343,6 +343,33 @@ describeDb('integración HTTP: componentes dedicados de los 60 estándares', () 
     expect(workspace.body.record.status).toBe('complete');
   });
 
+  it('abre una sola autoevaluación concurrente y conserva la población por vigencia', async () => {
+    const route = '/v1/tenant/sst/self-assessment';
+    const get = (y: number) => expectStatus(h, 'GET', `${route}?year=${y}`, 200, { token: adminToken });
+    const previous = year - 1;
+    const [first, second] = await Promise.all([get(previous), get(previous)]);
+    expect(first.body.assessment.id).toBe(second.body.assessment.id);
+    expect(first.body.assessment).toMatchObject({ year: previous, cycle_locked: false });
+    const current = (await get(year)).body.assessment;
+    const body = {
+      independent_worker_count: 2, cooperative_worker_count: 1, student_worker_count: 5,
+      mission_worker_count: 0, contractor_worker_count: 4,
+    };
+    const updated = await expectStatus(h, 'PUT', `${route}/population?year=${previous}`, 200, {
+      token: adminToken, body,
+    });
+    expect(updated.body.assessment).toMatchObject({
+      ...body, year: previous, external_worker_count: 12,
+      total_indicator_worker_count: first.body.assessment.worker_count + 12,
+    });
+    await expect(h.superuser.query(
+      'UPDATE sst.self_assessments SET student_worker_count = 1000001 WHERE id = $1',
+      [first.body.assessment.id],
+    )).rejects.toMatchObject({ code: '23514', constraint: 'sst_additional_population_limit' });
+    expect((await get(previous)).body.assessment.student_worker_count).toBe(5);
+    expect((await get(year)).body.assessment.external_worker_count).toBe(current.external_worker_count);
+  });
+
   it('aísla registros y evidencias entre empresas', async () => {
     const tokenB = await h.tokenFor({
       tenantId: h.tenantB.tenantId,

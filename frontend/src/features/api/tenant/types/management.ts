@@ -263,6 +263,7 @@ export interface SstSelfAssessmentResponse {
     id: string;
     year: number;
     status: 'draft' | 'in_review' | 'finalized';
+    cycle_locked?: boolean;
     risk_level: string;
     worker_count: number;
     standard_set: string;

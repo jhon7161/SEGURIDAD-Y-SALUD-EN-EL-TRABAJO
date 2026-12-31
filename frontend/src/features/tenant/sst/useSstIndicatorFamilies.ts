@@ -266,7 +266,7 @@ export function useSstIndicatorFamilies(
     { skip: !enabled },
   );
   const resultData = useSstIndicatorData(year, enabled);
-  const assessmentItems = assessmentQuery.data?.items;
+  const assessmentItems = assessmentQuery.currentData?.items;
   const processResults = useSstProcessIndicatorResults(
     year,
     assessmentItems,
@@ -276,7 +276,7 @@ export function useSstIndicatorFamilies(
   const processMetrics = processResults.metrics;
   const processResultMetrics = processResults.resultMetrics;
   const processMonthlyMetrics = processResults.monthlyMetrics;
-  const indicatorPayload = indicatorWorkspaceQuery.data?.record?.payload;
+  const indicatorPayload = indicatorWorkspaceQuery.currentData?.record?.payload;
 
   const computed = useMemo(() => {
     const byCode = new Map<string, SstSelfAssessmentItem>();
@@ -568,8 +568,8 @@ export function useSstIndicatorFamilies(
   return {
     ...computed,
     isLoading:
-      assessmentQuery.isLoading ||
-      indicatorWorkspaceQuery.isLoading ||
+      assessmentQuery.isFetching ||
+      indicatorWorkspaceQuery.isFetching ||
       resultData.isLoading ||
       processResults.isLoading,
     isError:

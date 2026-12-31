@@ -22,6 +22,10 @@ export function mapPostgresError(error: unknown): AppError {
     );
   }
 
+  if (pgError.code === '23514' && pgError.constraint === 'sst_additional_population_limit') {
+    return new AppError('bad_request', 'Cada población adicional admite hasta 1.000.000 de personas.', 400);
+  }
+
   if (pgError.code === '23514' && pgError.constraint === 'sst_default_channel_internal') {
     return new AppError('bad_request', 'El canal predeterminado debe ser interno.', 400);
   }

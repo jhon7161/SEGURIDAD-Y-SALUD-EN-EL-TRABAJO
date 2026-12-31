@@ -139,7 +139,7 @@ export function TenantSstMeasurementsPage() {
   const requestedYear = Number(searchParams.get('year'));
   const year =
     Number.isInteger(requestedYear) &&
-    requestedYear >= 2000 &&
+    requestedYear >= 2020 &&
     requestedYear <= 2100
       ? requestedYear
       : CURRENT_YEAR;
@@ -153,12 +153,14 @@ export function TenantSstMeasurementsPage() {
   const { hash } = useLocation();
   const indicators = useSstIndicatorData(year);
   const { currentData: data } = useGetSstYearHoursQuery({ year });
-  const { structureRows, structureSummary, processRows, additionalResultRows } =
-    useSstIndicatorFamilies(year, { month: monthKey });
+  const {
+    structureRows, structureSummary, processRows, additionalResultRows,
+    isLoading: familiesLoading, isError: familiesError,
+  } = useSstIndicatorFamilies(year, { month: monthKey });
   const yearOptions = useMemo(() => {
     const values = new Set<number>([year, CURRENT_YEAR + 1]);
     for (let offset = 0; offset <= 4; offset += 1) {
-      values.add(CURRENT_YEAR - offset);
+      if (CURRENT_YEAR - offset >= 2020) values.add(CURRENT_YEAR - offset);
     }
     return [...values].sort((a, b) => b - a);
   }, [year]);
@@ -348,6 +350,7 @@ export function TenantSstMeasurementsPage() {
     setOffset(0);
     setCompareOpen(false);
     const next = new URLSearchParams(searchParams);
+    if (hash && !next.has('grupo')) next.set('grupo', group);
     next.set('year', String(nextYear));
     setSearchParams(next, { replace: true });
   }
@@ -355,6 +358,7 @@ export function TenantSstMeasurementsPage() {
   function changeMonth(value: string) {
     setOffset(0);
     const next = new URLSearchParams(searchParams);
+    if (hash && !next.has('grupo')) next.set('grupo', group);
     next.set('year', String(year));
     next.set(
       'mes',
@@ -392,6 +396,10 @@ export function TenantSstMeasurementsPage() {
   const requested = searchParams.get('grupo') ?? hash.slice(1);
   const group = groups.find(([key]) => key === requested)?.[0] ?? 'resultado';
   const [offset, setOffset] = useState(0);
+  const useResults = group === 'resultado';
+  const pending = useResults ? indicators.isLoading : familiesLoading;
+  const unavailable = useResults ? indicators.isError : familiesError;
+  const hasShiftData = monthSnapshot ? monthSnapshot.hasHours : months.length > 0;
   const rows = group === 'proceso' ? processRows : additionalResultRows;
   const total =
     group === 'resultado'
@@ -437,7 +445,11 @@ export function TenantSstMeasurementsPage() {
       <header className="measure-tools">
         <div>
           <span className="module-chip">SST · Indicadores 3.3</span>
-          <h2>Indicadores 3.3: accidentalidad y ausentismo</h2>
+          <h2>{group === 'estructura' ? 'Indicadores de estructura'
+            : group === 'proceso' ? 'Indicadores de proceso'
+            : group === 'analisis-atel' ? 'Análisis AT/EL'
+            : group === 'resultado-decreto' ? 'Otros indicadores de resultado'
+            : 'Indicadores 3.3: accidentalidad y ausentismo'}</h2>
         </div>
         <label className="field">
           <span>Vigencia</span>
@@ -453,7 +465,7 @@ export function TenantSstMeasurementsPage() {
             ))}
           </select>
         </label>
-        {!annual && group !== 'analisis-atel' && (
+        {!annual && group !== 'analisis-atel' && group !== 'estructura' && (
           <IndicatorMonthSelect
             variant="field"
             year={year}
@@ -496,20 +508,28 @@ export function TenantSstMeasurementsPage() {
           ))}
         </nav>
       </Subnav>
-      {group === 'estructura' && (
+      {group !== 'analisis-atel' && pending && (
+        <p role="status">Actualizando indicadores de {year}…</p>
+      )}
+      {group !== 'analisis-atel' && unavailable && !pending && (
+        <p role="alert">Faltan datos de {year}. Revisa la conexión o los permisos antes de usar los resultados.</p>
+      )}
+      {group === 'estructura' && !pending && (
         <div className="measure-tools">
           <div className="row-actions">
             <span className="badge badge--none">
-              {structureCompliant} de {structureApplicable} cumplen ·{' '}
+              Cumplen {structureCompliant} de {structureApplicable} ·{' '}
               {structurePct.toFixed(0)} %
             </span>
             <button
               type="button"
               className="button button--ghost button--small"
+              disabled={unavailable}
               onClick={exportStructureCsv}
             >
               Exportar estructura CSV
             </button>
+            <progress aria-label="Cumplimiento de estructura" max={100} value={structurePct} />
           </div>
         </div>
       )}
@@ -520,7 +540,7 @@ export function TenantSstMeasurementsPage() {
             initialCompareYear={year - 1}
           />
         </div>
-      ) : annual ? (
+      ) : pending || (useResults && unavailable) ? null : annual ? (
         <div className="panel measure-year" data-expanded={full.expanded}>
           <div className="measure-tools">
             <h3>Matriz anual · {year}</h3>
@@ -549,7 +569,7 @@ export function TenantSstMeasurementsPage() {
                         'Puntaje',
                         'Responsable',
                         'Vencimiento',
-                        'Evaluación',
+                        'Última evaluación',
                       ].map((title) => (
                         <th scope="col" key={title}>
                           {title}
@@ -692,8 +712,8 @@ export function TenantSstMeasurementsPage() {
                     <small>
                       {item.code} ·{' '}
                       {item.monthly
-                        ? selectedMonthLabel || `Acumulado ${year}`
-                        : `Anual ${year}`}
+                        ? selectedMonthLabel ? `Mensual · ${selectedMonthLabel}` : `Acumulado ${year}`
+                        : `Anual · ${year}`}
                     </small>
                     <h3>{item.title}</h3>
                     <strong>{resultByCode[item.code]}</strong>
@@ -788,6 +808,37 @@ export function TenantSstMeasurementsPage() {
             {!total && <p>Sin indicadores disponibles para esta vigencia.</p>}
           </div>
           {group === 'resultado' && (
+            <section aria-label="Datos del cuadro de turnos">
+              <h3>Cuadro de turnos · incapacidad ARL y común</h3>
+              <p>Trabajadores (denominador) · {display.workers || 'Sin dato'}</p>
+              <div className="measure-scroll" tabIndex={0}>
+                <table aria-label="Novedades del periodo">
+                  <thead>
+                    <tr>
+                      <th scope="col">Periodo</th>
+                      <th scope="col">Días programados</th>
+                      <th scope="col">Días EPS</th>
+                      <th scope="col">Días ARL</th>
+                      <th scope="col">Casos SOAT</th>
+                      <th scope="col">Licencias</th>
+                      <th scope="col">Calamidad</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">{display.periodLabel}</th>
+                      {[
+                        display.scheduledDays, display.commonIncapacityDays, display.workIncapacityDays,
+                        display.soatCases, display.licenseCases, display.calamityCases,
+                      ].map((value, index) => <td key={index}>{hasShiftData ? value : '—'}</td>)}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              {!hasShiftData && <p>Sin datos de turnos para este periodo.</p>}
+            </section>
+          )}
+          {group === 'resultado' && (
             <div className="metric-overview">
               <section className="metric-history">
                 <h3>Ausentismo médico · {year}</h3>
@@ -879,7 +930,7 @@ export function TenantSstMeasurementsPage() {
         </>
       )}
       <div style={{ marginTop: 16 }}>
-        <SstIndicatorPopulationPanel year={year} />
+        <SstIndicatorPopulationPanel key={year} year={year} />
       </div>
     </section>
   );
