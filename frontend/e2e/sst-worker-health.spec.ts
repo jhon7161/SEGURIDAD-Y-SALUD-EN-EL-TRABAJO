@@ -1,6 +1,7 @@
+import { e2eHealthEmployeeId } from './config';
 import { expect, test } from './fixtures';
 
-const EMPLOYEE_ID = 'b738015c-cf71-4371-8077-f86af26b0530';
+const EMPLOYEE_ID = e2eHealthEmployeeId;
 const EMPLOYEE_NAME = 'Natalia Vargas';
 
 test('la ficha individual integra EMO, SVE y exposición y filtra el SVE', async ({

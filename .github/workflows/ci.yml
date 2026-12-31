@@ -141,7 +141,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [historico, '1/3', '2/3', '3/3']
+        scenario: [historico, sincronizacion, '1/6', '2/6', '3/6', '4/6', '5/6', '6/6']
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [backend, frontend]
@@ -188,6 +188,10 @@ jobs:
         run: |
           if [ "$SCENARIO" = historico ]; then
             npx playwright test e2e/sst-ecosystem.spec.ts
+          elif [ "$SCENARIO" = sincronizacion ]; then
+            # Aislar los recorridos principales sin excluirlos de la suite completa.
+            npx playwright test e2e/sst-worker-health.spec.ts e2e/sst-architecture-consolidation.spec.ts e2e/standard-workspaces.spec.ts \
+              --grep 'la ficha individual integra|distingue vigencia|los 60 estándares abren|1\.1\.5 agrega automáticamente|registra eventos y filtra soportes'
           else
             npx playwright test '^(?!.*sst-ecosystem\.spec\.ts).*' --shard="$SCENARIO"
           fi

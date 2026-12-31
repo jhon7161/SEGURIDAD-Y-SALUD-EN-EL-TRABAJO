@@ -1,3 +1,4 @@
+import { e2eHealthEmployeeId } from './config';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
 
@@ -78,7 +79,7 @@ test.describe('Consistencia de experiencia SST', () => {
       },
       {
         name: 'salud ocupacional individual',
-        url: '/app/colaboradores?colaborador=b738015c-cf71-4371-8077-f86af26b0530',
+        url: `/app/colaboradores?colaborador=${e2eHealthEmployeeId}`,
         ready: () => page.locator('.worker-health__summary'),
         prepare: async () => {
           await page.locator('.worker-health__summary').click();

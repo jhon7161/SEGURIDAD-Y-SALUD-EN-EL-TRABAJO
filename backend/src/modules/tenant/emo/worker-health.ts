@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { managementYearSql } from '../sst/management-year.js';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
@@ -111,6 +112,7 @@ function metaText(meta: Metadata, key: string) {
 }
 
 function mapSveRecord(row: {
+  enrollment_year: number;
   id: string;
   status: string;
   progress: number;
@@ -125,20 +127,11 @@ function mapSveRecord(row: {
 }): WorkerSveRecord | null {
   const program = metaText(row.metadata, 'sve_program');
   if (!program) return null;
-  const yearRaw = Number(row.metadata.sve_year);
-  const sveYear =
-    Number.isInteger(yearRaw) && yearRaw >= 2020 && yearRaw <= 2100
-      ? yearRaw
-      : row.start_date
-        ? Number(row.start_date.slice(0, 4))
-        : row.created_at
-          ? Number(row.created_at.slice(0, 4))
-          : null;
   return {
     id: row.id,
     program,
     record_kind: metaText(row.metadata, 'record_kind'),
-    sve_year: sveYear,
+    sve_year: row.enrollment_year,
     status: row.status,
     progress: row.progress,
     title: row.title,
@@ -170,6 +163,11 @@ function addDays(date: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
+function appliesToday(item: WorkerRecommendation, today: string) {
+  return item.status === 'active' && (!item.start_date || item.start_date <= today) &&
+    (item.is_permanent || !item.end_date || item.end_date >= today);
+}
+
 export function buildWorkerHealthSummary(input: {
   exams: WorkerExam[];
   recommendations: WorkerRecommendation[];
@@ -183,13 +181,7 @@ export function buildWorkerHealthSummary(input: {
       .map((exam) => exam.next_exam_date)
       .filter((value): value is string => Boolean(value))
       .sort()[0] ?? null;
-  const activeRecommendations = input.recommendations.filter(
-    (item) =>
-      item.status === 'active' &&
-      (item.is_permanent ||
-        !item.end_date ||
-        item.end_date >= input.today),
-  );
+  const activeRecommendations = input.recommendations.filter(item => appliesToday(item, input.today));
   const restrictions = activeRecommendations.filter(
     (item) => item.kind === 'restriction',
   );
@@ -361,19 +353,20 @@ async function loadWorkerHealth(
         evidence_path: string | null;
         evidence_name: string | null;
         metadata: Metadata;
+        enrollment_year: number;
         created_at: string;
       }>(
         `SELECT r.id, r.status, r.progress, r.title, r.description,
                 r.start_date::text AS start_date, r.due_date::text AS due_date,
                 r.evidence_path, r.evidence_name, r.metadata,
-                r.created_at::text AS created_at
+                r.created_at::text AS created_at, ${managementYearSql} AS enrollment_year
            FROM sst.management_records r
           WHERE r.tenant_id = $1
             AND r.deleted_at IS NULL
             AND r.record_type = 'otro'
             AND r.metadata ? 'sve_program'
-            AND coalesce(nullif(r.metadata->>'employee_id', ''),
-                        r.responsible_employee_id::text) = $2::text
+            AND lower(coalesce(nullif(r.metadata->>'employee_id', ''),
+                        r.responsible_employee_id::text)) = lower($2::text)
           ORDER BY r.created_at DESC`,
         [tenantId, employeeId],
       ),
@@ -527,13 +520,7 @@ export async function getWorkerOccupationalHealth(
         page,
         pageSize,
       );
-      const activeRecommendations = loaded.recommendations.filter(
-        (item) =>
-          item.status === 'active' &&
-          (item.is_permanent ||
-            !item.end_date ||
-            item.end_date >= today),
-      );
+      const activeRecommendations = loaded.recommendations.filter(item => appliesToday(item, today));
       const activeRestrictions = activeRecommendations.filter(
         (item) => item.kind === 'restriction',
       );
@@ -611,7 +598,7 @@ export async function getWorkerOccupationalHealth(
           confirmed: topExposures,
           count: topExposures.length,
         },
-        summary,
+        summary: view === 'year' ? yearSummary : summary,
         pagination: { page, page_size: pageSize },
         views: {
           year: {

@@ -1,6 +1,8 @@
+import { currentYear } from '../src/lib/year';
+import { e2eHealthEmployeeId } from './config';
 import { expect, test } from './fixtures';
 
-const EMPLOYEE_ID = 'b738015c-cf71-4371-8077-f86af26b0530';
+const EMPLOYEE_ID = e2eHealthEmployeeId;
 const EMPLOYEE_NAME = 'Natalia Vargas';
 
 test.describe('Consolidación arquitectónica SST', () => {
@@ -78,7 +80,12 @@ test.describe('Consolidación arquitectónica SST', () => {
     await expect(
       views.getByRole('button', { name: 'Vigencia' }),
     ).toHaveAttribute('aria-pressed', 'true');
-    await expect(views.getByLabel('Vigencia')).toHaveValue('2026');
+    const year = views.getByLabel('Vigencia');
+    await expect(year).toHaveValue(String(currentYear));
+    await year.selectOption(String(currentYear - 1));
+    await expect(year).toHaveValue(String(currentYear - 1));
+    await year.selectOption(String(currentYear));
+    await expect(year).toHaveValue(String(currentYear));
     await expect(
       panel.getByRole('heading', { name: 'Exámenes médicos ocupacionales' }),
     ).toBeVisible();

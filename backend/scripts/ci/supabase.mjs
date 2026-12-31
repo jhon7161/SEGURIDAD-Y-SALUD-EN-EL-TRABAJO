@@ -218,6 +218,25 @@ async function prepare() {
         ON CONFLICT (tenant_id,feature_code) DO UPDATE SET enabled=true, enabled_at=now()`);
       await db.query(fixture);
       await db.query(readFileSync(join(backend, 'scripts/ci/calendar.sql'), 'utf8'));
+      // Usar el UUID de esta instancia desechable en todas las pruebas de salud.
+      const worker = await db.query(`
+        SELECT e.id, e.tenant_id, e.first_name || ' ' || e.last_name AS name
+          FROM hr.employees e JOIN core.tenants t ON t.id = e.tenant_id
+         WHERE t.slug = 'demo-integral' AND e.document_number = '10101010'
+           AND e.deleted_at IS NULL`);
+      if (worker.rowCount !== 1) throw new Error('Falta el trabajador de prueba de salud ocupacional');
+      const { id, tenant_id, name } = worker.rows[0];
+      cfg.E2E_HEALTH_EMPLOYEE_ID = id;
+      await db.query(`
+        INSERT INTO sst.management_records
+          (tenant_id, record_type, standard_codes, title, responsible_employee_id,
+           start_date, due_date, status, progress, metadata)
+        VALUES ($1, 'otro', ARRAY['3.1.4','3.1.6'], 'Seguimiento SVE visual', $2,
+          (now() AT TIME ZONE 'America/Bogota')::date,
+          (now() AT TIME ZONE 'America/Bogota')::date + 90, 'in_progress', 25,
+          jsonb_build_object('sve', true, 'sve_program','visual', 'employee_id', $2::uuid,
+                             'employee_name', $3::text))
+        ON CONFLICT DO NOTHING`, [tenant_id, id, name]);
       await addMember(
         db,
         auth,

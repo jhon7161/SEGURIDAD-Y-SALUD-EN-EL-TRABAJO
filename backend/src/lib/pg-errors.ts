@@ -22,6 +22,10 @@ export function mapPostgresError(error: unknown): AppError {
     );
   }
 
+  if (pgError.code === '23514' && pgError.constraint === 'sst_sve_consistent_year') {
+    return new AppError('bad_request', 'La vigencia del SVE debe coincidir con la del registro.', 400);
+  }
+
   if (pgError.code === '23514' && pgError.constraint === 'epp_return_on_or_before_registration') {
     return new AppError('bad_request', 'La fecha de devolución no puede ser futura.', 400);
   }

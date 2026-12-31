@@ -386,6 +386,40 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
     await expectStatus(h, 'DELETE', `${endpoint}/${id}`, 200, { token: adminToken });
   });
 
+  it('la ficha del trabajador y el SVE mantienen la misma vigencia tras reprogramar', async () => {
+    const year = colombiaYear();
+    const path = '/v1/tenant/sst/management-records';
+    const created = await expectStatus(h, 'POST', path, 201, {
+      token: adminToken, body: {
+        record_type: 'otro', standard_codes: ['3.1.4'], title: 'Caso de vigencia SVE',
+        responsible_employee_id: employeeId, start_date: `${year}-04-01`, status: 'in_progress',
+        metadata: { sve: true, sve_program: 'visual', employee_id: employeeId, year },
+      },
+    });
+    const { id } = created.body;
+    try {
+      await expectStatus(h, 'PATCH', `${path}/${id}`, 200, {
+        token: adminToken, body: { start_date: `${year + 1}-02-01`, due_date: `${year + 1}-02-20` },
+      });
+      const read = async (y: number) => (await expectStatus(h, 'GET',
+        `/v1/tenant/sst/workers/${employeeId}/occupational-health?view=year&year=${y}`,
+        200, { token: adminToken })).body;
+      const initial = await read(year);
+      expect(initial.sve.records).toMatchObject([{ id, sve_year: year }]);
+      expect(initial.summary.sve_active).toBe(1);
+      const following = await read(year + 1);
+      expect(following.sve.records).toHaveLength(0);
+      expect(following.summary.sve_active).toBe(0);
+      expect(following.views.history.sve.total).toBe(1);
+      await expect(h.superuser.query(
+        `UPDATE sst.management_records SET metadata = metadata || jsonb_build_object('sve_year', $2::int)
+          WHERE id=$1`, [id, year + 1],
+      )).rejects.toMatchObject({ code: '23514', constraint: 'sst_sve_consistent_year' });
+    } finally {
+      await expectStatus(h, 'DELETE', `${path}/${id}`, 200, { token: adminToken });
+    }
+  });
+
   it('solo una de dos altas SVE simultáneas crea la inscripción y permite reingreso tras retirar', async () => {
     const year = colombiaYear();
     const path = '/v1/tenant/sst/management-records';

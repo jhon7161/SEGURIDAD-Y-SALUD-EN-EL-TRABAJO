@@ -1,3 +1,6 @@
+import { STANDARD_DEFINITIONS } from '../../../frontend/src/features/tenant/sst/standardDefinitions.generated.js';
+import { canonicalAppPath } from '../../../frontend/src/lib/canonicalAppPath.js';
+import { colombiaYear } from '../../src/lib/dates.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createApiHarness,
@@ -11,7 +14,7 @@ const describeDb = RUN ? describe : describe.skip;
 describeDb('integración HTTP: componentes dedicados de los 60 estándares', () => {
   let h: ApiHarness;
   let adminToken: string;
-  const year = new Date().getUTCFullYear();
+  const year = colombiaYear();
 
   beforeAll(async () => {
     h = await createApiHarness({ planCode: 'premium' });
@@ -86,6 +89,39 @@ describeDb('integración HTTP: componentes dedicados de los 60 estándares', () 
       expect(workspace.body.standard.component_key).toBeTruthy();
     }
   });
+
+  it('sincroniza las 60 fichas de la interfaz con las respuestas reales de Supabase y la API', async () => {
+    expect(STANDARD_DEFINITIONS).toHaveLength(60);
+    expect(new Set(STANDARD_DEFINITIONS.map(item => item.code)).size).toBe(60);
+    let weight = 0;
+    for (const ui of STANDARD_DEFINITIONS) {
+      const code = ui.code;
+      const { body } = await expectStatus(
+        h, 'GET', `/v1/tenant/sst/standards/${code}/workspace?year=${year}`,
+        200, { token: adminToken },
+      );
+      const { standard, definition } = body;
+      expect(body.year, code).toBe(year);
+      expect(definition, code).toBeTruthy();
+      expect({ ...definition, modulePath: canonicalAppPath(definition.modulePath) }, code).toEqual(ui);
+      expect(standard, code).toMatchObject({
+        code, title: ui.title, component_key: ui.componentKey, workspace_type: ui.workspaceType,
+        phase: ui.phase,
+      });
+      expect(standard.field_schema, code).toEqual(ui.fields);
+      // Las matrices flexibles validan su contenido en vez de exigir campos de una ficha plana.
+      if (standard.required_fields.length) expect(standard.required_fields, code).toEqual(ui.requiredFields);
+      if (ui.autoRule) expect(standard.auto_rule, code).toBe(ui.autoRule);
+      expect(canonicalAppPath(standard.module_path), code).toBe(ui.modulePath);
+      const url = new URL(standard.module_path, 'http://localhost');
+      url.searchParams.set('year', String(year));
+      const destination = new URL(canonicalAppPath(url.pathname + url.search), 'http://localhost');
+      expect(destination.searchParams.get('year'), code).toBe(String(year));
+      expect(destination.searchParams.get('estandar'), code).toBe(code);
+      weight += standard.weight;
+    }
+    expect(weight).toBeCloseTo(100, 2);
+  }, 60_000);
 
   it('guarda el registro, conserva historial y sincroniza la autoevaluación', async () => {
     const payload = {

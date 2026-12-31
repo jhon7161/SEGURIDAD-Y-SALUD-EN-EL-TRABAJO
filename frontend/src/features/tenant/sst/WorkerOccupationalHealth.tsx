@@ -1,4 +1,4 @@
-import { currentYear } from '../../../lib/year';
+import { availableYears, currentYear } from '../../../lib/year';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
@@ -149,7 +149,7 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
     view === 'history'
       ? (history?.exposures.items ?? data?.exposure.confirmed ?? [])
       : (data?.exposure.confirmed ?? []);
-  const yearOptions = Array.from({ length: 6 }, (_, index) => year - index);
+  const summary = view === 'year' ? data?.views?.year.summary ?? data?.summary : data?.summary;
 
   return (
     <details
@@ -164,7 +164,7 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
           className="worker-health__body"
           aria-label="Resumen ocupacional individual"
         >
-          {query.isLoading && (
+          {(query.isLoading || (query.isFetching && !data)) && (
             <p className="table-secondary" role="status">
               Consultando historia ocupacional del colaborador…
             </p>
@@ -186,7 +186,7 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
               </div>
             </Alert>
           )}
-          {data && (
+          {data && summary && !query.isError && (
             <>
               <div className="worker-health__head">
                 <div>
@@ -219,34 +219,34 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
                 <article className="stat-card">
                   <span className="stat-label">Último EMO</span>
                   <strong className="stat-value worker-health__value">
-                    {formatDate(data.summary.latest_exam_date)}
+                    {formatDate(summary.latest_exam_date)}
                   </strong>
                   <span className="stat-hint">
-                    {data.summary.latest_exam_concept
-                      ? (CONCEPT_LABELS[data.summary.latest_exam_concept] ??
-                        data.summary.latest_exam_concept)
+                    {summary.latest_exam_concept
+                      ? (CONCEPT_LABELS[summary.latest_exam_concept] ??
+                        summary.latest_exam_concept)
                       : 'Sin concepto registrado'}
-                    {data.summary.latest_exam_status
-                      ? ` · ${EXAM_STATUS_LABELS[data.summary.latest_exam_status] ?? data.summary.latest_exam_status}`
+                    {summary.latest_exam_status
+                      ? ` · ${EXAM_STATUS_LABELS[summary.latest_exam_status] ?? summary.latest_exam_status}`
                       : ''}
                   </span>
                 </article>
                 <article className="stat-card">
                   <span className="stat-label">Próximo EMO</span>
                   <strong className="stat-value worker-health__value">
-                    {formatDate(data.summary.next_exam_date)}
+                    {formatDate(summary.next_exam_date)}
                   </strong>
                   <span className="stat-hint">
-                    {data.summary.pending_exams} programado(s) ·{' '}
-                    {data.summary.performed_exams} realizado(s) de{' '}
-                    {data.summary.total_exams}
+                    {summary.pending_exams} programado(s) ·{' '}
+                    {summary.performed_exams} realizado(s) de{' '}
+                    {summary.total_exams}
                   </span>
                 </article>
                 <article className="stat-card">
                   <span className="stat-label">Restricciones y recomendaciones</span>
                   <strong className="stat-value">
-                    {data.summary.active_restrictions}
-                    <small> / {data.summary.active_recommendations}</small>
+                    {summary.active_restrictions}
+                    <small> / {summary.active_recommendations}</small>
                   </strong>
                   <span className="stat-hint">
                     Restricciones activas / recomendaciones activas
@@ -254,22 +254,22 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
                 </article>
                 <article className="stat-card">
                   <span className="stat-label">Programas SVE activos</span>
-                  <strong className="stat-value">{data.summary.sve_active}</strong>
+                  <strong className="stat-value">{summary.sve_active}</strong>
                   <span className="stat-hint">
-                    {data.summary.sve_programs.length
-                      ? data.summary.sve_programs
+                    {summary.sve_programs.length
+                      ? summary.sve_programs
                           .map((key) => PROGRAM_LABELS[key] ?? key)
                           .join(' · ')
                       : 'Sin programa SVE activo'}
-                    {data.summary.sve_due > 0
-                      ? ` · ${data.summary.sve_due} vencido(s)`
+                    {summary.sve_due > 0
+                      ? ` · ${summary.sve_due} vencido(s)`
                       : ''}
                   </span>
                 </article>
                 <article className="stat-card">
                   <span className="stat-label">Exposición confirmada</span>
                   <strong className="stat-value">
-                    {data.summary.confirmed_exposures}
+                    {summary.confirmed_exposures}
                   </strong>
                   <span className="stat-hint">
                     Tareas con exposición confirmada en el perfil
@@ -277,10 +277,10 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
                 </article>
               </div>
 
-              {data.summary.gaps.length > 0 && (
+              {summary.gaps.length > 0 && (
                 <Alert tone="warning" title="Brechas de seguimiento individual">
                   <ul className="worker-health__gaps">
-                    {data.summary.gaps.map((gap) => (
+                    {summary.gaps.map((gap) => (
                       <li key={gap}>{gap}</li>
                     ))}
                   </ul>
@@ -324,7 +324,7 @@ export function WorkerOccupationalHealth({ employeeId }: { employeeId: string })
                       setPage(1);
                     }}
                   >
-                    {yearOptions.map((value) => (
+                    {availableYears.map((value) => (
                       <option key={value} value={value}>
                         {value}
                       </option>

@@ -183,7 +183,7 @@ test('1.1.5 agrega automáticamente trabajadores de alto riesgo por actividad y 
   await expect(detailToggle).toBeVisible();
   await detailToggle.click();
   await expect(page.locator('.standard-risk-card').first()).toBeVisible();
-  await expect(page.locator('.alert--error')).toHaveCount(0);
+  await expect(workspaceErrors(page, '1.1.5')).toHaveCount(0);
 });
 
 test('1.1.1 busca el responsable por cédula o nombre', async ({ page }) => {
@@ -795,7 +795,7 @@ test('3.2.1 registra eventos y filtra soportes FURAT y FUREL', async ({
     page.getByRole('heading', { name: 'Soportes FURAT y FUREL' }),
   ).toBeVisible();
   await expect(
-    page.getByText(/no crean eventos por sí solos/),
+    page.getByText(/^Los soportes FURAT y FUREL son evidencias y no crean eventos por sí solos/),
   ).toBeVisible();
   await page.getByLabel('Tipo de soporte').selectOption('FURAT');
   await expect(page.getByLabel('Buscar por trabajador o archivo')).toBeVisible();
@@ -2680,6 +2680,15 @@ test('3.1.5 registra IPS encargada, contrato y custodia de historias clínicas',
   await expect(page.locator('.alert--error')).toHaveCount(1);
 });
 
+// Los avisos clínicos críticos de 1.1.5 se muestran en rojo incluso con una carga correcta.
+function workspaceErrors(page: import('@playwright/test').Page, code: string) {
+  const alerts = page.locator('.alert--error');
+  if (code !== '1.1.5') return alerts;
+  return alerts.filter({ hasNot: page.locator('strong').filter({
+    hasText: /^(Dosimetría pendiente o en alerta|Mediciones vencidas|Alertas de higiene del periodo)$/,
+  }) });
+}
+
 test('los 60 estándares abren su componente sin errores', async ({ page }) => {
   test.setTimeout(600_000);
   for (const standard of STANDARD_DEFINITIONS) {
@@ -2687,7 +2696,7 @@ test('los 60 estándares abren su componente sin errores', async ({ page }) => {
     await expect(
       page.getByRole('heading', { name: standard.title }).first(),
     ).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('.alert--error')).toHaveCount(0);
+    await expect(workspaceErrors(page, standard.code), `Error al abrir ${standard.code}`).toHaveCount(0);
   }
 });
 

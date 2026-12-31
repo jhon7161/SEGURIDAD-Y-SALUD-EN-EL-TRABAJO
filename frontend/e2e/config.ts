@@ -21,3 +21,6 @@ export const e2eAuditorPassword =
 export const e2eApiUrl = (
   process.env.E2E_API_URL ?? 'http://localhost:3000'
 ).replace(/\/+$/, '');
+
+export const e2eHealthEmployeeId = process.env.E2E_HEALTH_EMPLOYEE_ID ??
+  'b738015c-cf71-4371-8077-f86af26b0530';

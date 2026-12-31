@@ -155,6 +155,18 @@ describe('resumen ocupacional individual', () => {
     );
   });
 
+  it('solo cuenta medidas que ya empezaron y siguen vigentes en Colombia', () => {
+    const summary = buildWorkerHealthSummary({
+      exams: [], exposures: [], sveRecords: [], today: '2026-12-31',
+      recommendations: [
+        recommendation({ start_date: '2027-01-01', is_permanent: true }),
+        recommendation({ start_date: '2026-12-31', end_date: '2026-12-31' }),
+        recommendation({ start_date: null, end_date: '2026-12-30' }),
+      ],
+    });
+    expect(summary.active_restrictions).toBe(1);
+  });
+
   it('reporta ausencia de EMO y de programa SVE cuando hay exposición confirmada', () => {
     const summary = buildWorkerHealthSummary({
       exams: [
