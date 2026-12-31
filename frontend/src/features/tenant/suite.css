@@ -427,8 +427,8 @@
 
 /* El encabezado de la suite ya queda fuera del área desplazable. */
 @media screen {
-  #root .suite .sst-embedded-standard .standard-tabbar {
-    top: var(--sst-nav-height, 0px);
+  #root .suite .sst-standards-workspace {
+    --sst-nav-top: 0px;
   }
   #root .suite .standard-responsible-editor .standard-form-footer {
     scroll-margin-block: 124px 32px;

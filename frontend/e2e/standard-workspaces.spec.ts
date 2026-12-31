@@ -745,7 +745,11 @@ test('2.1.1 publica la política y la divulga dentro de la app', { tag: '@operac
     'rows',
     '7',
   );
-  await expect(page.getByText('Publicada', { exact: true })).toBeVisible();
+  const status = page.locator('.policy-publication > div').filter({
+    has: page.getByText('Estado', { exact: true }),
+  });
+  await expect(status.locator('strong')).toHaveText('Publicada');
+  await expect(status.locator('strong')).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Abrir vista del trabajador' }),
   ).toBeVisible();
@@ -1014,7 +1018,9 @@ test('5.1.1 y 5.1.2 muestran el plan y las brigadas de Emergencias', { tag: '@op
       .first(),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/Plan y simulacros desde Emergencias/)).toBeVisible();
-  await expect(page.getByText('Plan vigente')).toBeVisible();
+  const plan = page.locator('.emergency-standard-summary');
+  await expect(plan.getByText('Plan vigente', { exact: true })).toBeVisible();
+  await expect(plan.getByText('Plan anual de emergencias', { exact: true })).toBeVisible();
   await expect(page.locator('.emergency-standard-kpis')).toBeVisible();
   await expect(
     page.getByText('Contenido mínimo del plan de emergencias'),
