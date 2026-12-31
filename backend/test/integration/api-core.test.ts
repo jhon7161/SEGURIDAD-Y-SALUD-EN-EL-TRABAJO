@@ -1,4 +1,7 @@
 import { colombiaToday } from '../../src/lib/dates.js';
+import { setTenantContext, withTransaction } from '../../src/lib/db.js';
+import { listTenantAdmins, listTenantAuditors } from '../../src/modules/platform/tenants/service.js';
+import { PLATFORM_ADMIN_ID } from './helpers.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createApiHarness,
@@ -45,10 +48,35 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
       token: adminToken,
     });
     expect(response.body.tenant_id).toBe(h.tenantA.tenantId);
+    expect(response.body.tenant_slug).toBe(h.tenantA.slug);
     expect(response.body.permissions).toContain('sst.manage');
     expect(response.body.permissions).toContain('employee.read');
     expect(response.body.roles).toContain('company_admin');
     expect(response.body.employee_id).toBeNull();
+  });
+
+  it('plataforma lista solo las cuentas del rol y empresa elegidos', async () => {
+    const actor = { userId: PLATFORM_ADMIN_ID, requestId: 'itest-platform-list' };
+    for (const tenant of [h.tenantA, h.tenantB]) {
+      const admins = await listTenantAdmins(h.pool, tenant.tenantId, actor);
+      expect(admins.items).toEqual([
+        expect.objectContaining({ user_id: tenant.userId, email: tenant.email, status: 'active' }),
+      ]);
+      const auditors = await listTenantAuditors(h.pool, tenant.tenantId, actor);
+      expect(auditors.items).toEqual([]);
+    }
+  });
+
+  it('bloquea la consulta de plataforma sin contexto y desde una empresa', async () => {
+    await expectStatus(h, 'GET', `/v1/platform/tenants/${h.tenantA.tenantId}/admins`, 403, {
+      token: adminToken,
+    });
+    const sql = "SELECT * FROM app.platform_tenant_accounts($1, 'company_admin')";
+    await expect(h.pool.query(sql, [h.tenantA.tenantId])).rejects.toMatchObject({ code: '42501' });
+    await expect(withTransaction(h.pool, async (client) => {
+      await setTenantContext(client, h.tenantA.tenantId, h.tenantA.userId, 'itest-tenant');
+      return client.query(sql, [h.tenantB.tenantId]);
+    })).rejects.toMatchObject({ code: '42501' });
   });
 
   it('responde salud y páginas públicas de la empresa', async () => {
@@ -70,6 +98,7 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
       200,
     );
     expect(loginPage.body.slug).toBe(h.tenantA.slug);
+    expect(loginPage.body.login_path).toBe(`/empresa/${h.tenantA.slug}/login`);
 
     const plans = await expectStatus(h, 'GET', '/v1/public/plans', 200);
     expect(Array.isArray(plans.body.plans)).toBe(true);

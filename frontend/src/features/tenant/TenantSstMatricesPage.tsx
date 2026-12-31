@@ -42,6 +42,12 @@ export function TenantSstMatricesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const requestedSource = searchParams.get('source');
+  function clearRequestedSource() {
+    if (!requestedSource) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('source');
+    setSearchParams(next, { replace: true });
+  }
   const initialSource = VALID_SOURCES.includes(
     requestedSource as SstMatrixSource['key'],
   )
@@ -104,7 +110,7 @@ export function TenantSstMatricesPage() {
             type="button"
             className="button button--primary button--small"
             onClick={() => {
-              if (requestedSource) setSearchParams({}, { replace: true });
+              clearRequestedSource();
               setDialogOpen(true);
             }}
           >
@@ -289,7 +295,7 @@ export function TenantSstMatricesPage() {
         initialSource={initialSource}
         onClose={() => {
           setDialogOpen(false);
-          if (requestedSource) setSearchParams({}, { replace: true });
+          clearRequestedSource();
         }}
         onCreated={(matrixId) => {
           setDialogOpen(false);

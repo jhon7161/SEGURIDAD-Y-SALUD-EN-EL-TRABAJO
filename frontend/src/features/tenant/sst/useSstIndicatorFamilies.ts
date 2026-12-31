@@ -563,6 +563,7 @@ export function useSstIndicatorFamilies(
     processResultMetrics,
     processMonthlyMetrics,
     resultData,
+    year,
   ]);
 
   return {

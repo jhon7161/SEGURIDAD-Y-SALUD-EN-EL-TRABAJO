@@ -143,6 +143,7 @@ export function TenantSstMeasurementsPage() {
     requestedYear <= 2100
       ? requestedYear
       : CURRENT_YEAR;
+  const canManageShifts = useAppSelector(s => s.auth.context?.permissions.includes('nm.shift.manage'));
   const medicalAccess = useAppSelector(s => s.auth.context?.permissions.includes('sst.medical.read'));
   const previousYear = year - 1;
   const full = useMatrixFullscreen();
@@ -835,6 +836,11 @@ export function TenantSstMeasurementsPage() {
                   </tbody>
                 </table>
               </div>
+              {canManageShifts && (
+                <Link to="/app/turnos" className="button button--ghost button--small">
+                  Abrir cuadro de turnos
+                </Link>
+              )}
               {!hasShiftData && <p>Sin datos de turnos para este periodo.</p>}
             </section>
           )}

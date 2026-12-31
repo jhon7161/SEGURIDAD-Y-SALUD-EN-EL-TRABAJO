@@ -47,6 +47,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       return {
         user_id: request.auth.userId,
         tenant_id: tenantId,
+        tenant_slug: fresh?.tenant_slug ?? null,
         membership_id: fresh?.membership_id ?? claims.membership_id ?? null,
         roles: fresh?.roles ?? claims.roles ?? [],
         permissions: fresh?.permissions ?? claims.permissions ?? [],

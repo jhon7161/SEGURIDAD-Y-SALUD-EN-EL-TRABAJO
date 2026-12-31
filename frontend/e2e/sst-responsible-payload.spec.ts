@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 
-test('1.1.1 muestra el historial y el paquete sin JSON crudo', async ({
+test('1.1.1 muestra el historial y el paquete sin JSON crudo', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=1.1.1&tab=historial');
@@ -46,12 +46,15 @@ test('1.1.1 muestra el historial y el paquete sin JSON crudo', async ({
 
 test('el módulo de riesgos tiene regreso al Ciclo SG-SST', async ({ page }) => {
   await page.goto('/app/sst/riesgos');
-  const back = page.getByRole('link', { name: 'Volver al Ciclo SG-SST' });
+  await page.getByRole('navigation', { name: 'Componentes', exact: true })
+    .getByRole('link', { name: 'Inicio', exact: true }).click();
+  const back = page.getByRole('navigation', { name: 'Opciones de Inicio' })
+    .getByRole('link', { name: 'Ciclo anual' });
   await expect(back).toBeVisible({ timeout: 20_000 });
   await expect(back).toHaveAttribute('href', '/app/sst?seccion=ciclo');
 });
 
-test('el historial de designaciones muestra licencia, curso y archivos', async ({
+test('el historial de designaciones muestra licencia, curso y archivos', { tag: '@operacion-demo' }, async ({
   page,
 }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=1.1.1&tab=registro');

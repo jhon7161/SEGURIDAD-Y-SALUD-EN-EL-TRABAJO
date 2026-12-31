@@ -163,7 +163,14 @@ for (const standard of STANDARD_DEFINITIONS) {
       .getByRole('button', { name: 'Agregar evidencia del estándar' })
       .click();
     await expect(evidence).toBeVisible();
-    await expect(page.locator('.alert--error')).toHaveCount(0);
+    // En 1.1.5 los avisos críticos de higiene también usan el color de error.
+    // Solo se distinguen por sus títulos. Un fallo de carga o guardado sigue fallando.
+    const errors = page.locator('.alert--error');
+    const hygieneTitle = page.locator('.alert-content > strong').filter({
+      hasText: /^(Alertas de higiene del periodo|Mediciones vencidas|Dosimetría pendiente o en alerta)$/,
+    });
+    await expect(standard.code === '1.1.5' ? errors.filter({ hasNot: hygieneTitle }) : errors)
+      .toHaveCount(0);
     const controls = await page.locator('.standard-workspace-body button, .standard-workspace-body input, .standard-workspace-body select, .standard-workspace-body textarea').evaluateAll((elements) => elements.map((element) => ({
       tag: element.tagName,
       type: element.getAttribute('type'),
@@ -190,7 +197,9 @@ for (const standard of STANDARD_DEFINITIONS) {
       await expect(row.getByRole('button', { name: 'Ver PDF', exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Guardar avance', exact: true }).click();
       await expect(
-        page.getByText(/Avance (de la matriz|del indicador) guardado\./),
+        standard.code === '3.1.5'
+          ? page.getByText('Avance de IPS, contrato y custodia guardado.', { exact: true })
+          : page.getByText(/Avance (de la matriz|del indicador) guardado\./),
       ).toBeVisible();
       expect(state.writes).toHaveLength(1);
       await page.reload();
@@ -206,7 +215,8 @@ for (const standard of STANDARD_DEFINITIONS) {
       await expect(matrix.getByRole('button', { name: 'Ver PDF', exact: true })).toBeVisible();
       await filter.fill('');
       const csvPromise = page.waitForEvent('download');
-      await page.getByRole('button', { name: 'Exportar CSV', exact: true }).click();
+      await page.locator('.standard-matrix-toolbar')
+        .getByRole('button', { name: 'Exportar CSV', exact: true }).click();
       expect((await csvPromise).suggestedFilename()).toMatch(/\.csv$/);
       await matrix.getByRole('button', { name: '+ Columna', exact: true }).click();
       await expect(page.locator('.full-screen-view')).toBeVisible();
@@ -296,4 +306,69 @@ test('reintenta vincular el PDF sin repetir la subida ni cambiar de vigencia', a
   expect(state.evidenceWrites[1]).toMatchObject({ standard_code: '2.8.1', year: 2026, signed_date: '2025-12-30' });
   expect(state.evidence).toHaveLength(1);
   expect(state.unexpectedWrites).toEqual([]);
+});
+
+test('advierte un ajuste sin justificar en la vigencia abierta y conserva el histórico', async ({ page }) => {
+  const state = await isolateStandard(page, '4.1.2');
+  let reason: string | null = null;
+  let closed = false;
+  await page.route('**/v1/tenant/sst/standards/4.1.2/workspace**', async route => {
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    const workspace = await response.json();
+    workspace.cycle_closed = closed;
+    workspace.can_edit = !closed;
+    workspace.assessment_finalized = false;
+    workspace.assessment_item = {
+      ...workspace.assessment_item, status: 'compliant', manual_override: true, override_reason: reason,
+    };
+    await route.fulfill({ json: workspace });
+  });
+  const url = '/app/sst?seccion=estandares&estandar=4.1.2&year=2027&tab=guia';
+  const warning = page.getByText('Ajuste de autoevaluación sin justificación');
+  await page.goto(url);
+  await expect(warning).toBeVisible();
+  await expect(page.getByText(/El estándar 4\.1\.2 tiene una calificación manual en 2027/)).toBeVisible();
+  reason = 'Revisión de soportes por SST';
+  await page.reload();
+  await expect(page.locator('.standard-workspace .module-chip').filter({ hasText: 'Estándar 4.1.2' })).toBeVisible();
+  await expect(warning).toHaveCount(0);
+  closed = true;
+  reason = null;
+  await page.reload();
+  await expect(page.getByText('Vigencia 2027 · Solo lectura')).toBeVisible();
+  await expect(warning).toHaveCount(0);
+  expect(state.unexpectedWrites).toEqual([]);
+  expect(state.writes).toHaveLength(0);
+});
+
+test('la política distingue el ajuste heredado de una decisión explícita', { tag: '@auditoria-sst' }, async ({ page }) => {
+  const state = await isolateStandard(page, '2.1.1');
+  let reason = 'Evidencia registrada en el componente 2.1.1';
+  let closed = true;
+  await page.route('**/v1/tenant/sst/standards/2.1.1/workspace**', async route => {
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    const workspace = await response.json();
+    workspace.cycle_closed = closed;
+    workspace.can_edit = !closed;
+    workspace.assessment_finalized = false;
+    workspace.assessment_item = {
+      ...workspace.assessment_item, manual_override: true, override_reason: reason,
+    };
+    await route.fulfill({ json: workspace });
+  });
+  await page.goto('/app/sst?seccion=estandares&estandar=2.1.1&year=2026&tab=guia');
+  const warning = page.getByText('Calificación anterior de la política por revisar');
+  await expect(warning).toBeVisible();
+  await expect(page.getByText(/Se conserva el resultado histórico/)).toBeVisible();
+  closed = false;
+  await page.reload();
+  await expect(page.getByText(/El recálculo conserva ese valor/)).toBeVisible();
+  reason = 'Revisión de política y documento firmado';
+  await page.reload();
+  await expect(page.locator('.standard-workspace .module-chip').filter({ hasText: 'Estándar 2.1.1' })).toBeVisible();
+  await expect(warning).toHaveCount(0);
+  expect(state.unexpectedWrites).toEqual([]);
+  expect(state.writes).toHaveLength(0);
 });

@@ -264,6 +264,7 @@ describe('tenant settings', () => {
       },
       access: {
         public_url: 'https://acme-sas.vamostio.com/empresa/acme-sas',
+        login_url: 'https://acme-sas.vamostio.com/empresa/acme-sas/login',
         local_login_path: '/empresa/acme-sas/login',
         reserved_domain: 'acme-sas.vamostio.com',
       },

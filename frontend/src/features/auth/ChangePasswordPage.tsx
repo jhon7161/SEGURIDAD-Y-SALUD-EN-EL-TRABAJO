@@ -70,8 +70,8 @@ export function ChangePasswordPage() {
           <span className="eyebrow">Seguridad de la cuenta</span>
           <h1>Cambiar contraseña</h1>
           <p>
-            Define una contraseña definitiva. Si estabas usando una contraseña
-            temporal, podrás eliminar el archivo local después de este paso.
+            Elige una contraseña de al menos 8 caracteres y confírmala.
+            Una vez guardada, reemplazará la anterior.
           </p>
         </div>
 

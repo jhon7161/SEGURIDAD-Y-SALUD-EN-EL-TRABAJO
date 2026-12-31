@@ -1,7 +1,7 @@
 import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { setPlatformContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
-import { env } from '../../../config/env.js';
+import { tenantUrls } from '../../../lib/tenant-urls.js';
 import {
   deleteAuthUser,
   setAuthUserPassword,
@@ -157,18 +157,6 @@ function firstRow<T extends QueryResultRow>(
     throw new AppError('internal_error', message, 500);
   }
   return row;
-}
-
-function tenantUrls(slug: string) {
-  // Los enlaces que abre el usuario en el navegador se construyen contra la
-  // URL donde realmente se sirve el frontend (dominio principal).
-  const base = env.APP_PUBLIC_URL;
-  return {
-    public_url: base,
-    login_url: `${base}/login`,
-    local_public_path: `/empresa/${slug}`,
-    local_login_path: `/empresa/${slug}/login`,
-  };
 }
 
 export interface TenantAdminAccount {
@@ -448,15 +436,9 @@ export async function listTenantAdmins(
         is_owner: boolean;
         created_at: Date;
       }>(
-        `SELECT DISTINCT m.user_id, m.email::text AS email, m.full_name,
-                m.status::text AS status, m.is_owner, m.created_at
-           FROM core.memberships m
-           JOIN core.membership_roles mr ON mr.membership_id = m.id
-           JOIN core.roles r ON r.id = mr.role_id
-          WHERE m.tenant_id = $1
-            AND m.deleted_at IS NULL
-            AND r.code = 'company_admin'
-          ORDER BY m.created_at`,
+        `SELECT user_id, email, full_name, status, is_owner, created_at
+           FROM app.platform_tenant_accounts($1, 'company_admin')
+          ORDER BY created_at, user_id`,
         [tenantId],
       );
       return { items: result.rows };
@@ -517,15 +499,9 @@ export async function listTenantAuditors(
         status: string;
         created_at: Date;
       }>(
-        `SELECT DISTINCT m.user_id, m.email::text AS email, m.full_name,
-                m.status::text AS status, m.created_at
-           FROM core.memberships m
-           JOIN core.membership_roles mr ON mr.membership_id = m.id
-           JOIN core.roles r ON r.id = mr.role_id
-          WHERE m.tenant_id = $1
-            AND m.deleted_at IS NULL
-            AND r.code = 'auditor'
-          ORDER BY m.created_at`,
+        `SELECT user_id, email, full_name, status, created_at
+           FROM app.platform_tenant_accounts($1, 'auditor')
+          ORDER BY created_at, user_id`,
         [tenantId],
       );
       return { items: result.rows };
@@ -573,14 +549,9 @@ export async function setTenantAdminPassword(
   const admin = await withTransaction(pool, async (client) => {
     await setPlatformContext(client, actor.userId, actor.requestId);
     const result = await client.query<{ user_id: string | null; full_name: string; status: string }>(
-      `SELECT m.user_id, m.full_name, m.status::text AS status
-         FROM core.memberships m
-         JOIN core.membership_roles mr ON mr.membership_id = m.id
-         JOIN core.roles r ON r.id = mr.role_id
-        WHERE m.tenant_id = $1
-          AND lower(m.email::text) = lower($2)
-          AND r.code = 'company_admin'
-          AND m.deleted_at IS NULL
+      `SELECT user_id, full_name, status
+         FROM app.platform_tenant_accounts($1, 'company_admin')
+        WHERE lower(email) = lower($2)
         LIMIT 1`,
       [tenantId, input.email],
     );

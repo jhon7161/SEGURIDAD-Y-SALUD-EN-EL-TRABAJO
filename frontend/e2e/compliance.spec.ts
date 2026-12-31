@@ -16,7 +16,7 @@ const BOARD_2027 = '/app/cumplimiento?year=2027';
 const CALENDAR_2027 = '/app/cumplimiento?seccion=calendario&year=2027';
 
 test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
-  test('el tablero 2027 muestra KPIs, comparativo con 2026 y próximos vencimientos', async ({
+  test('el tablero 2027 muestra KPIs, comparativo con 2026 y próximos vencimientos', { tag: '@auditoria-sst' }, async ({
     page,
   }) => {
     const response = page.waitForResponse((r) =>
@@ -32,7 +32,12 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     const prior = previousYear!.counts;
     expect(prior.done).toBeGreaterThanOrEqual(12);
     const pct = (x: number) => Math.round(x * 10) / 10;
-    expect(pct(prior.completion_pct)).toBe(pct(100 * prior.done / (prior.total - prior.not_applicable)));
+    // PostgreSQL redondea a centésimas. La vista redondea ese valor a décimas.
+    for (const period of [prior, counts]) {
+      const applicable = period.total - period.not_applicable;
+      const apiPct = applicable ? Math.round(10000 * period.done / applicable) / 100 : 0;
+      expect(period.completion_pct).toBe(apiPct);
+    }
     const delta = pct(pct(counts.completion_pct) - pct(prior.completion_pct));
     const kpis = page.locator('.compliance-kpi');
     const value = (label: string) => kpis.filter({ hasText: label }).locator('strong');
@@ -49,7 +54,9 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     const compare = page.locator('.compliance-compare');
     await expect(compare).toContainText('2026');
     await expect(compare).toContainText(`${pct(prior.completion_pct)}%`);
-    await expect(compare).toContainText(`${delta}% frente a 2026`);
+    await expect(compare).toContainText(
+      delta === 0 ? 'Sin variación frente a 2026' : `${delta > 0 ? '+' : ''}${delta}% frente a 2026`,
+    );
 
     await expect(
       page.getByRole('heading', { name: 'Próximos vencimientos' }),
@@ -78,7 +85,7 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     await expect(sectionTabs.getByRole('button', { name: 'Cierre anual' })).toBeVisible();
   });
 
-  test('el calendario guarda filtros en la URL, cambia de vista y exporta .ics y CSV', async ({
+  test('el calendario guarda filtros en la URL, cambia de vista y exporta .ics y CSV', { tag: '@auditoria-sst' }, async ({
     page,
   }) => {
     const current = obligations(page, 2027);
@@ -140,7 +147,27 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     await expect(page.locator('.compliance-month-card')).toHaveCount(12);
   });
 
-  test('el calendario sincroniza COPASST, elecciones, EMO e inspecciones y permite crear tareas manuales', async ({
+  test('una búsqueda inmediata conserva la vista de lista y la vigencia', { tag: '@auditoria-sst' }, async ({ page }) => {
+    const current = obligations(page, 2027);
+    await page.goto(CALENDAR_2027, { waitUntil: 'domcontentloaded' });
+    await current;
+    await page.getByRole('searchbox', { name: 'Buscar', exact: true }).fill('COPASST');
+    const list = page.getByRole('button', { name: 'Lista', exact: true });
+    // Las dos acciones se ejecutan antes del siguiente render de la ruta.
+    await list.evaluate(button => {
+      (button as HTMLButtonElement).click();
+      document.querySelector<HTMLFormElement>('form.compliance-search')!.requestSubmit();
+    });
+    await expect(page).toHaveURL(url =>
+      url.searchParams.get('view') === 'list' &&
+      url.searchParams.get('year') === '2027' &&
+      url.searchParams.get('q') === 'COPASST',
+    );
+    await expect(list).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.compliance-table tbody tr').first()).toBeVisible();
+  });
+
+  test('el calendario sincroniza COPASST, elecciones, EMO e inspecciones y permite crear tareas manuales', { tag: '@auditoria-sst' }, async ({
     page,
   }) => {
     const current = obligations(page, 2027);
@@ -243,7 +270,7 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     ).toHaveCount(0);
   });
 
-  test('en móvil el calendario muestra la lista mensual en lugar de la cuadrícula', async ({
+  test('en móvil el calendario muestra la lista mensual en lugar de la cuadrícula', { tag: '@auditoria-sst' }, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -262,7 +289,7 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     ).toBeVisible();
   });
 
-  test('el detalle permite consultar pasos, actualizar estado y conserva el historial', async ({
+  test('el detalle permite consultar pasos, actualizar estado y conserva el historial', { tag: '@auditoria-sst' }, async ({
     page,
   }) => {
     await page.goto(
@@ -351,7 +378,7 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     ).toBeVisible();
   });
 
-  test('PESV completo: tablero, plan, conductores y demás módulos operativos', async ({
+  test('PESV completo: tablero, plan, conductores y demás módulos operativos', { tag: '@auditoria-sst' }, async ({
     page,
   }) => {
     await page.goto('/app/pesv?year=2027', { waitUntil: 'domcontentloaded' });
@@ -458,7 +485,7 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     }
   });
 
-  test('PESV cumple WCAG AA en sus pestañas y no desborda en móvil', async ({
+  test('PESV cumple WCAG AA en sus pestañas y no desborda en móvil', { tag: '@auditoria-sst' }, async ({
     page,
   }) => {
     await page.goto('/app/pesv?year=2027', { waitUntil: 'domcontentloaded' });
@@ -517,7 +544,7 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     ).toBeVisible();
   });
 
-  test('AT/EL muestra contadores, avisos graves pendientes y el formulario de reporte', async ({
+  test('AT/EL muestra contadores, avisos graves pendientes y el formulario de reporte', { tag: '@operacion-demo' }, async ({
     page,
   }) => {
     await page.goto('/app/sst/eventos', { waitUntil: 'domcontentloaded' });
@@ -557,7 +584,7 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     ).toHaveCount(0);
   });
 
-  test('convivencia muestra canal independiente, reuniones, actas y casos confidenciales', async ({
+  test('convivencia muestra canal independiente, reuniones, actas y casos confidenciales', { tag: '@operacion-demo' }, async ({
     page,
   }) => {
     await page.goto('/app/comites?seccion=convivencia&year=2026', {

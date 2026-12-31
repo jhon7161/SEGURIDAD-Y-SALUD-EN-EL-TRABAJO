@@ -106,6 +106,24 @@ function database(
 beforeEach(() => vi.mocked(saveStandardRecordWithClient).mockClear());
 
 describe('responsable SG-SST', () => {
+  it('mantiene la licencia vigente hasta la medianoche de Colombia', async () => {
+    const input = createResponsibilitySchema.parse({
+      audience: 'sst_responsible', responsibility: 'Nueva designación',
+      evidence_path: 'act.pdf', signed_date: '2026-11-14',
+      designation: { ...designation, license_expires_at: '2026-12-31' },
+    });
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2027-01-01T04:59:59.999Z'));
+      await createResponsibility(database().pool, actor, input);
+      vi.setSystemTime(new Date('2027-01-01T05:00:00.000Z'));
+      await expect(createResponsibility(database().pool, actor, input))
+        .rejects.toThrow('La licencia SST está vencida');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('guarda usuario y colaborador resueltos de una misma persona', async () => {
     const employeeId = '11111111-1111-4111-8111-111111111111';
     const userId = '22222222-2222-4222-8222-222222222222';

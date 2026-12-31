@@ -134,6 +134,7 @@ export function Standard412(props: StandardComponentProps) {
     return dates.length > 0 ? dates[dates.length - 1] : null;
   }, [assessments]);
 
+  const riskUrl = `/app/sst/riesgos?seccion=gtc45&standard=4.1.2&year=${props.workspace.year}`;
   const recordPayload = props.workspace.record?.payload ?? {};
   const registeredAreas = Number(recordPayload.areas_covered ?? 0);
   const areaCount = areas.length || registeredAreas;
@@ -170,14 +171,14 @@ export function Standard412(props: StandardComponentProps) {
       <Alert tone="info" title="Participación de todos los niveles">
         La matriz de peligros no se duplica en este estándar. Consulta la
         matriz GTC 45 completa en{' '}
-        <Link to="/app/sst?seccion=estandares&estandar=4.1.1&tab=registro">
+        <Link to={`/app/sst?seccion=estandares&estandar=4.1.1&tab=registro&year=${props.workspace.year}`}>
           4.1.1
         </Link>{' '}
         o en{' '}
-        <Link to="/app/sst/riesgos?seccion=gtc45">Riesgos</Link>. Para
+        <Link to={riskUrl}>Riesgos</Link>. Para
         actualizar participantes, abre{' '}
         <Link to="/app/comites">Comités</Link>.{' '}
-        <Link to="/app/sst/riesgos?seccion=gtc45">
+        <Link to={riskUrl}>
           Abrir matriz GTC 45
         </Link>{' '}
         (vista completa).
@@ -235,7 +236,7 @@ export function Standard412(props: StandardComponentProps) {
             Aún no hay participantes detectados. Conforma los comités en{' '}
             <Link to="/app/comites">Comités</Link> o designa el responsable SST
             en{' '}
-            <Link to="/app/sst?seccion=estandares&estandar=1.1.1&tab=registro">
+            <Link to={`/app/sst?seccion=estandares&estandar=1.1.1&tab=registro&year=${props.workspace.year}`}>
               1.1.1
             </Link>
             .

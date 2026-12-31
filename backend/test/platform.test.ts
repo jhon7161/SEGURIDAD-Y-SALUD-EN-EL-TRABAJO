@@ -2,6 +2,7 @@ import { SignJWT, type JWTPayload } from 'jose';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
+import { setAuthUserPassword } from '../src/lib/auth-admin.js';
 import {
   createFakePool,
   ok,
@@ -146,6 +147,13 @@ const fakeHandler: FakeQueryHandler = (sql, params) => {
 
   if (sql.includes('app.provision_user_membership')) {
     return ok([{ membership_id: MEMBERSHIP_ID }]);
+  }
+
+  if (sql.includes("app.platform_tenant_accounts($1, 'company_admin')") &&
+      sql.includes('lower(email) = lower($2)')) {
+    return ok(params?.[0] === TENANT_ID && params[1] === 'admin@acme.test'
+      ? [{ user_id: USER_ID, full_name: 'Admin Acme', status: 'active' }]
+      : []);
   }
 
   if (sql.includes('app.plan_allowed_risk_levels')) {
@@ -311,6 +319,23 @@ afterAll(async () => {
 });
 
 describe('platform tenants', () => {
+  it('restablece el acceso solo para un administrador de la empresa elegida', async () => {
+    const token = await signToken({ sub: PLATFORM_ID, platform_admin: true });
+    const reset = (tenantId: string) => app.inject({
+      method: 'POST',
+      url: `/v1/platform/tenants/${tenantId}/admins/password`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { email: validBody.admin.email, password: validBody.admin.password },
+    });
+    vi.mocked(setAuthUserPassword).mockClear();
+    expect((await reset(SITE_ID)).statusCode).toBe(404);
+    expect(setAuthUserPassword).not.toHaveBeenCalled();
+    const response = await reset(TENANT_ID);
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(setAuthUserPassword).toHaveBeenCalledExactlyOnceWith(USER_ID, validBody.admin.password);
+  });
+
   it('crea empresa, suscripción, sede y administrador con contraseña', async () => {
     const token = await signToken({
       sub: PLATFORM_ID,
@@ -336,7 +361,9 @@ describe('platform tenants', () => {
         email: 'admin@acme.test',
         created: true,
       },
-      login_url: 'https://acme-sas.vamostio.com/login',
+      public_url: 'https://acme-sas.vamostio.com/empresa/acme-sas',
+      login_url: 'https://acme-sas.vamostio.com/empresa/acme-sas/login',
+      local_public_path: '/empresa/acme-sas',
       local_login_path: '/empresa/acme-sas/login',
     });
     expect(body).not.toHaveProperty('invitation');

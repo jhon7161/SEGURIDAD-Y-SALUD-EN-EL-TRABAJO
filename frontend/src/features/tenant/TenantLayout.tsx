@@ -115,6 +115,8 @@ export function TenantLayout() {
   const navigate = useNavigate();
   const layoutSearchParams = new URLSearchParams(location.search);
   const standardContext = layoutSearchParams.get('standard');
+  const contextYear = layoutSearchParams.get('year') ?? '';
+  const yearParam = /^\d{4}$/.test(contextYear) ? '&year=' + contextYear : '';
   const canonicalSstStandard =
     location.pathname === '/app/sst' &&
     layoutSearchParams.get('seccion') === 'estandares';
@@ -559,13 +561,13 @@ export function TenantLayout() {
               </span>
               <div className="row-actions">
                 <Link
-                  to={`/app/sst?seccion=estandares&estandar=${standardContext}&tab=registro`}
+                  to={`/app/sst?seccion=estandares&estandar=${encodeURIComponent(standardContext)}&tab=registro${yearParam}`}
                   className="button button--ghost button--small"
                 >
-                  Volver al estándar
+                  Volver al estándar {standardContext}
                 </Link>
                 <Link
-                  to="/app/sst?seccion=mapa"
+                  to={`/app/sst?seccion=mapa${yearParam}`}
                   className="button button--ghost button--small"
                 >
                   Mapa PHVA

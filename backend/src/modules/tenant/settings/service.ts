@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { AppError } from '../../../lib/errors.js';
 import { env } from '../../../config/env.js';
+import { tenantUrls } from '../../../lib/tenant-urls.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
 import type { UpdateTenantSettingsInput } from './schemas.js';
 
@@ -62,16 +63,12 @@ const CONTACT_FIELDS = ['email', 'phone', 'address', 'city', 'department'] as co
 const BRANDING_FIELDS = ['logo_url', 'primary_color'] as const;
 
 function accessUrls(slug: string) {
-  const base = env.APP_PUBLIC_URL;
-  const publicUrl = `${base}/empresa/${slug}`;
+  const urls = tenantUrls(slug);
   return {
-    domain: new URL(base).host,
-    domain_url: publicUrl,
+    ...urls,
+    domain: new URL(urls.public_url).host,
+    domain_url: urls.public_url,
     reserved_domain: `${slug}.${env.APP_BASE_DOMAIN}`,
-    public_url: publicUrl,
-    login_url: `${publicUrl}/login`,
-    local_public_path: `/empresa/${slug}`,
-    local_login_path: `/empresa/${slug}/login`,
   };
 }
 

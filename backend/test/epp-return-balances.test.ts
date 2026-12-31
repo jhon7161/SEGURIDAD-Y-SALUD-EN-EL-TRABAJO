@@ -1,7 +1,8 @@
 import { createEppDelivery } from '../src/modules/tenant/epp/service.js';
 import type { Pool } from 'pg';
-import { describe, expect, it } from 'vitest';
-import { issueSstClearance, registerEppReturn } from '../src/modules/tenant/epp/returns-service.js';
+import { describe, expect, it, vi } from 'vitest';
+import { getEppReturnContext, issueSstClearance, registerEppReturn } from '../src/modules/tenant/epp/returns-service.js';
+import { createFakePool, ok } from './helpers/fake-db.js';
 
 const actor = { tenantId: 'demo', userId: 'test', requestId: 'test', employeeId: null };
 const helmet = { epp_id: 'helmet', quantity: 1, condition: 'bueno' as const };
@@ -12,7 +13,7 @@ function fixture() {
     release() {},
     async query(sql: string, args: unknown[]) {
       calls.push({ sql, args });
-      if (sql.includes('FROM hr.employees')) return { rows: [{ employment_status: 'terminated' }] };
+      if (sql.includes('FROM hr.employees')) return { rows: [{ employment_status: 'terminated', termination_date: '2020-01-01' }] };
       if (sql.includes('WITH delivered')) return { rows: [
         { epp_id: 'helmet', name: 'Casco', pending_quantity: 2 },
         { epp_id: 'boots', name: 'Botas', pending_quantity: 1 },
@@ -25,6 +26,23 @@ function fixture() {
 }
 
 describe('devoluciones y paz y salvo SST', () => {
+  it('habilita el egreso de año nuevo a medianoche de Bogotá, incluso con el servidor en UTC', async () => {
+    const { pool } = createFakePool(sql =>
+      sql.includes('FROM hr.employees')
+        ? ok([{ employment_status: 'terminated', termination_date: '2027-01-01' }])
+        : ok(),
+    );
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2027-01-01T04:59:59.999Z'));
+      expect((await getEppReturnContext(pool, actor, 'worker')).can_issue_clearance).toBe(false);
+      vi.setSystemTime(new Date('2027-01-01T05:00:00.000Z'));
+      expect((await getEppReturnContext(pool, actor, 'worker')).can_issue_clearance).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('acumula líneas iguales y guarda el lote con una consulta de saldo', async () => {
     const { pool, calls } = fixture();
     await registerEppReturn(pool, actor, {

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import type { SstResponsibility } from '../src/features/api/tenantApi';
 
-const URL = '/app/sst?seccion=estandares&estandar=1.1.1&tab=registro';
+const URL = '/app/sst?seccion=estandares&estandar=1.1.1&tab=registro&year=2026';
 const oldId = '11111111-1111-4111-8111-111111111111';
 const employeeId = '22222222-2222-4222-8222-222222222222';
 const initial: SstResponsibility = {
@@ -27,7 +27,7 @@ const initial: SstResponsibility = {
   user_name: null,
   user_email: null,
   license_number: 'LIC-DIANA',
-  license_expires_at: '2027-01-01',
+  license_expires_at: '2030-01-01',
   license_file_path: 'tenant/test/diana-license.pdf',
   course_date: '2025-06-01',
   course_expires_at: '2027-06-01',
@@ -269,6 +269,46 @@ test('designa al nuevo responsable externo sin heredar la documentación de Dian
   await page
     .getByRole('button', { name: 'Guardar designación', exact: true })
     .click();
+  await expect(page.getByText(/Registra el número y la vigencia de la licencia SST/)).toBeVisible();
+  expect(state.writes).toHaveLength(1); // Solo el retiro de Diana.
+  await page.getByLabel(/Número de licencia SST/).fill('LIC-CAMILA');
+  await page.getByLabel('Vigencia de la licencia *').fill('2030-11-14');
+  await page.getByLabel('Fecha del curso de 50 horas *').fill('2026-11-01');
+  await page.getByLabel('Vigencia del curso *').fill('2028-11-01');
+  await page.getByRole('button', { name: 'Guardar designación' }).click();
+  await expect(page.getByText(/Carga los tres PDF/)).toBeVisible();
+  expect(state.writes).toHaveLength(1);
+
+  const uploaded: string[] = [];
+  const linked: string[] = [];
+  await page.route('**/v1/tenant/storage/upload-url', route => {
+    const { file_name } = route.request().postDataJSON();
+    return route.fulfill({ json: {
+      signed_url: new globalThis.URL('/__test__/' + file_name, page.url()).href,
+      path: 'tenant/test/' + file_name,
+    } });
+  });
+  await page.route('**/__test__/*.pdf', route => {
+    expect(route.request().method()).toBe('PUT');
+    uploaded.push(route.request().url().split('/').pop()!);
+    return route.fulfill({ status: 200, body: '' });
+  });
+  await page.route('**/v1/tenant/sst/standard-evidence', route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const body = route.request().postDataJSON();
+    expect(body.standard_code).toBe('1.1.1');
+    linked.push(body.file_path);
+    return route.fulfill({ status: 201, json: { id: crypto.randomUUID() } });
+  });
+  const files = ['camila-act.pdf', 'camila-license.pdf', 'camila-course.pdf'];
+  const fields = page.locator('.standard-responsible-editor input[type=file]');
+  await expect(fields).toHaveCount(3);
+  for (const [i, name] of files.entries()) {
+    await fields.nth(i).setInputFiles({
+      name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+    });
+  }
+  await page.getByRole('button', { name: 'Guardar designación' }).click();
   await expect(page.locator('.standard-responsible-card')).toContainText(
     'Camila Externa',
   );
@@ -277,12 +317,14 @@ test('designa al nuevo responsable externo sin heredar la documentación de Dian
   );
   const created = state.writes[1];
   expect(created.employee_id).toBeNull();
-  expect(created.evidence_path).toBeNull();
+  expect(uploaded).toEqual(files);
+  expect(linked).toEqual(files.map(name => 'tenant/test/' + name));
+  expect(created.evidence_path).toBe('tenant/test/camila-act.pdf');
   expect(created.designation).toMatchObject({
     full_name: 'Camila Externa',
-    license_file_path: null,
-    course_file_path: null,
-    license_number: '',
+    license_file_path: 'tenant/test/camila-license.pdf',
+    course_file_path: 'tenant/test/camila-course.pdf',
+    license_number: 'LIC-CAMILA',
   });
   await page.reload();
   await expect(page.locator('.standard-responsible-card')).toContainText(
@@ -415,7 +457,7 @@ test('editar documentación no crea un período nuevo ni cambia la persona', asy
   await page.goto(URL);
   await page.getByRole('button', { name: 'Editar documentación' }).click();
   await page.locator('.standard-responsible-workspace').screenshot({
-    path: 'C:/Users/asus1/Documents/Qoder/2026-11-14/be5f1c8d/responsable-sgst-escritorio.png',
+    path: test.info().outputPath('responsable-sgst-escritorio.png'),
   });
   await page
     .getByLabel(/Número de licencia SST/)
@@ -484,7 +526,7 @@ test('el retiro y el historial se adaptan a móvil sin desbordamiento ni problem
     ),
   ).toEqual([]);
   await page.screenshot({
-    path: 'C:/Users/asus1/Documents/Qoder/2026-11-14/be5f1c8d/responsable-sgst-movil.png',
+    path: test.info().outputPath('responsable-sgst-movil.png'),
     fullPage: true,
   });
 });

@@ -6,7 +6,7 @@ const EMPLOYEE_ID = e2eHealthEmployeeId;
 const EMPLOYEE_NAME = 'Natalia Vargas';
 
 test.describe('Consolidación arquitectónica SST', () => {
-  test('permite ajustar criterios de cobertura por estándar y restaurar la regla global', async ({
+  test('permite ajustar criterios de cobertura por estándar y restaurar la regla global', { tag: '@ecosistema-demo' }, async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -17,6 +17,10 @@ test.describe('Consolidación arquitectónica SST', () => {
       .toBeVisible({ timeout: 30_000 });
     await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row).toContainText('Criterios:');
+    const badge = row.locator('td[data-label="Cobertura"] .badge');
+    const initialCoverage = await badge.innerText();
+    const initialCriteria = await row.locator('td[data-label="Cobertura"] .table-secondary').innerText();
+    expect(initialCriteria).not.toContain('Actividad de capacitación');
     const initialHasTrainingGap = await row
       .getByText('Sin tema en el plan de capacitación')
       .count();
@@ -39,7 +43,14 @@ test.describe('Consolidación arquitectónica SST', () => {
       await expect(row).toContainText('Sin tema en el plan de capacitación', {
         timeout: 30_000,
       });
-      await expect(row).toContainText('Cobertura parcial');
+      // El porcentaje inicial también depende de la evidencia verificada.
+      const met = (initialCriteria.match(/✓/g) ?? []).length;
+      const total = (initialCriteria.match(/[✓○]/g) ?? []).length;
+      expect(total).toBeGreaterThan(0);
+      const pct = Math.round(100 * met / (total + 1));
+      await expect(badge).toHaveText(
+        `${pct >= 50 ? 'Cobertura parcial' : 'Brecha de cobertura'} · ${pct}%`,
+      );
       await editor
         .getByRole('button', { name: 'Volver a la regla global' })
         .click();
@@ -47,7 +58,8 @@ test.describe('Consolidación arquitectónica SST', () => {
         'Sin tema en el plan de capacitación',
         { timeout: 30_000 },
       );
-      await expect(row).toContainText('Cobertura completa');
+      await expect(badge).toHaveText(initialCoverage);
+      await expect(row.locator('td[data-label="Cobertura"] .table-secondary')).toHaveText(initialCriteria);
     } finally {
       try {
         const restore = page

@@ -72,7 +72,7 @@ test.describe('Motor normativo configurable', () => {
     }
   });
 
-  test('la matriz legal usa el catálogo y las reglas del motor normativo', async ({
+  test('la matriz legal usa el catálogo y las reglas del motor normativo', { tag: '@ecosistema-demo' }, async ({
     page,
   }) => {
     test.setTimeout(120_000);

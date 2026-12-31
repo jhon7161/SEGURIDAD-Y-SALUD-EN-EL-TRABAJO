@@ -132,6 +132,10 @@ function defaultRaci(): Record<string, Record<string, string>> {
   return raci;
 }
 
+function cycleKey({ year, cycle }: SstEcosystemOverview) {
+  return `${year}-${cycle.id ?? 'new'}-${cycle.status === 'closed' ? 'closed' : 'open'}`;
+}
+
 function prepareDesign(overview: SstEcosystemOverview): SstEcosystemDesign {
   const design = cloneDesign(overview.design);
   if (overview.cycle.status !== 'closed' && design.plan.length === 0) {
@@ -327,7 +331,7 @@ export function SstDesignPage() {
 
   useEffect(() => {
     if (!data || data.year !== year) return;
-    const key = `${data.year}-${data.cycle.id ?? 'new'}-${data.cycle.status === 'closed' ? 'closed' : 'open'}`;
+    const key = cycleKey(data);
     if (initializedKey.current === key) return;
     initializedKey.current = key;
     savedDesign.current = data;
@@ -401,6 +405,9 @@ export function SstDesignPage() {
       body: designChanges(base, cleanDesignForSave(draft)),
     }).unwrap();
     if (savedDesign.current === base) {
+      // La primera escritura asigna el id. Al refrescar ese mismo ciclo,
+      // conserva la confirmación y cualquier edición posterior al guardado.
+      initializedKey.current = cycleKey(saved);
       savedDesign.current = saved;
       setDesign(cloneDesign(saved.design));
     }

@@ -5,6 +5,7 @@ import {
   Navigate,
   useLocation,
   useNavigate,
+  useParams,
   useSearchParams,
 } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
@@ -12,6 +13,9 @@ import { errorMessage } from '../../lib/api';
 import { Brand } from '../../components/Brand';
 import { PrimeClaim } from '../../components/PrimeClaim';
 import { Alert } from '../../components/Alert';
+import { LoadingScreen } from '../../components/LoadingScreen';
+import { tenantApi, useGetPublicTenantLoginQuery } from '../api/tenantApi';
+import { platformApi } from '../api/platformApi';
 import { signIn, type AuthContext } from './authSlice';
 
 function loginDestination(
@@ -40,13 +44,19 @@ export function LoginPage() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
+  const { slug } = useParams<{ slug: string }>();
+  const validSlug = !!slug && /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(slug);
+  const { currentData: company, isFetching, isError } = useGetPublicTenantLoginQuery(
+    slug ?? '',
+    { skip: !validSlug },
+  );
   const [searchParams] = useSearchParams();
   const status = useAppSelector((state) => state.auth.status);
   const session = useAppSelector((state) => state.auth.session);
   const context = useAppSelector((state) => state.auth.context);
 
   const state = location.state as { from?: unknown } | null;
-  const requestedPath: string | null =
+  const requestedPath: string | null = slug ? null :
     typeof state?.from === 'string'
       ? state.from
       : searchParams.get('from');
@@ -58,7 +68,23 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  if (session && status === 'authenticated' && !addingAccount) {
+  if (slug && isFetching && !company) return <LoadingScreen />;
+  if (slug && (!validSlug || isError || company?.slug !== slug)) {
+    return (
+      <main className="app-shell public-company">
+        <div className="panel empty-state">
+          <h1>Acceso de empresa no disponible</h1>
+          <p>Comprueba el enlace con el administrador o intenta de nuevo más tarde.</p>
+          <Link className="button button--primary" to="/login">Ir al acceso general</Link>
+        </div>
+      </main>
+    );
+  }
+
+  // La URL solo identifica el portal. La empresa activa la confirma la API
+  // a partir de la membresía de la sesión.
+  const wrongCompany = slug && session && context?.tenant_slug !== slug;
+  if (session && status === 'authenticated' && !addingAccount && !wrongCompany && !submitting) {
     return (
       <Navigate
         to={
@@ -85,6 +111,15 @@ export function LoginPage() {
       const result = await dispatch(
         signIn({ email: email.trim(), password }),
       ).unwrap();
+      if (session?.user.id !== result.session.user.id ||
+          context?.tenant_id !== result.context.tenant_id) {
+        dispatch(tenantApi.util.resetApiState());
+        dispatch(platformApi.util.resetApiState());
+      }
+      if (slug && result.context.tenant_slug !== slug) {
+        setPassword('');
+        return;
+      }
       navigate(loginDestination(result.context, requestedPath), {
         replace: true,
       });
@@ -132,7 +167,7 @@ export function LoginPage() {
 
       <section className="auth-panel">
         <div className="auth-card">
-          <span className="eyebrow">Acceso a OPTIMUS</span>
+          <span className="eyebrow">{company ? `Acceso a ${company.display_name}` : 'Acceso a OPTIMUS'}</span>
           <h2>Inicia sesión</h2>
           <p className="auth-subtitle">
             {addingAccount
@@ -140,7 +175,14 @@ export function LoginPage() {
               : 'Ingresa con el correo asignado por tu administrador.'}
           </p>
 
-          {addingAccount && (
+          {wrongCompany && (
+            <Alert tone="warning">
+              No se pudo confirmar que tu sesión corresponda a esta empresa.
+              Ingresa con la cuenta asignada o{' '}
+              <Link className="link-button" to="/">vuelve a tu cuenta actual</Link>.
+            </Alert>
+          )}
+          {addingAccount && !wrongCompany && (
             <Alert tone="info">
               Estás agregando una cuenta. Para volver sin cambiar de cuenta,{' '}
               <Link className="link-button" to="/">
@@ -209,7 +251,9 @@ export function LoginPage() {
 
             <details className="login-help">
               <summary>¿Necesitas ayuda para ingresar?</summary>
-              <p>Si olvidaste tu contraseña o aún no tienes cuenta, contacta al administrador de tu empresa. Si recibiste una contraseña temporal, cámbiala al ingresar.</p>
+              <p>Si olvidaste tu contraseña, solicita una contraseña temporal al administrador de tu empresa.</p>
+              <p>Si administras la empresa, solicita el restablecimiento al administrador de la plataforma.</p>
+              <p>Inicia sesión con la contraseña temporal y selecciona <strong>Cambiar contraseña</strong> en el encabezado o en el menú de tu cuenta.</p>
             </details>
           </form>
 

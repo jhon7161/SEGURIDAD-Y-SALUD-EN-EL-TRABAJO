@@ -88,7 +88,14 @@ function TenantRow({
     <tr>
       <td>
         <div className="table-primary">{tenant.display_name}</div>
-        <div className="table-secondary">/{tenant.slug}</div>
+        {tenant.status === 'active' || tenant.status === 'onboarding' ? (
+          <a href={`/empresa/${encodeURIComponent(tenant.slug)}/login`}
+            target="_blank" rel="noopener noreferrer">
+            Acceso de {tenant.display_name}
+          </a>
+        ) : (
+          <div className="table-secondary">/{tenant.slug}</div>
+        )}
       </td>
       <td>
         <span className={badgeClass(tenant.status)}>
@@ -296,9 +303,12 @@ export function PlatformPage() {
           <div className="alert alert--success alert--row" role="status">
             <span>
               <strong>{createdTenant.tenant.display_name}</strong> fue creada.
-              Administrador: {createdTenant.admin.email}. Compártele la
-              contraseña que definiste. La campaña guiada de SST arranca en el
-              primer ingreso del administrador.
+              {' '}Comparte el enlace de acceso con {createdTenant.admin.email}.
+              La campaña guiada de SST comienza en el primer ingreso.
+              <br />
+              <a href={createdTenant.login_url} target="_blank" rel="noopener noreferrer">
+                {createdTenant.login_url}
+              </a>
             </span>
             <button
               type="button"

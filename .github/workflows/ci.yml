@@ -141,7 +141,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [historico, sincronizacion, presupuesto, '1/6', '2/6', '3/6', '4/6', '5/6', '6/6']
+        scenario: [historico, operacion, auditoria, sincronizacion, presupuesto, '1/6', '2/6', '3/6', '4/6', '5/6', '6/6']
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [backend, frontend]
@@ -172,6 +172,12 @@ jobs:
       - name: Preparar Supabase local y datos de prueba
         working-directory: backend
         run: node scripts/ci/supabase.mjs e2e
+      - name: Preparar comités, emergencias, turnos e investigaciones en la demo aislada
+        if: matrix.scenario == 'operacion'
+        working-directory: backend
+        run: |
+          node --import tsx scripts/fix-demo-convivencia-election.ts
+          node scripts/ci/operacion.mjs
       - name: Preparar cierre histórico en una instancia independiente
         if: matrix.scenario == 'historico'
         working-directory: backend
@@ -186,17 +192,25 @@ jobs:
         env:
           SCENARIO: ${{ matrix.scenario }}
         run: |
-          if [ "$SCENARIO" = historico ]; then
-            npx playwright test e2e/sst-ecosystem.spec.ts
-          elif [ "$SCENARIO" = presupuesto ]; then
-            npx playwright test e2e/sst-resource-budget.spec.ts
-          elif [ "$SCENARIO" = sincronizacion ]; then
-            # Aislar los recorridos principales sin excluirlos de la suite completa.
-            npx playwright test e2e/sst-worker-health.spec.ts e2e/sst-architecture-consolidation.spec.ts e2e/standard-workspaces.spec.ts e2e/employee-communication.spec.ts e2e/sst-workspaces-ux.spec.ts e2e/sst-standard-controls.spec.ts \
-              --grep 'la ficha individual integra|distingue vigencia|los 60 estándares abren|1\.1\.5 agrega automáticamente|registra eventos y filtra soportes|el colaborador ve canales|2\.8\.1 configura canales|mediciones: la estructura|la población adicional para indicadores|reintenta vincular el PDF'
-          else
-            npx playwright test '^(?!.*sst-(ecosystem|resource-budget)\.spec\.ts).*' --fully-parallel --workers=1 --shard="$SCENARIO"
-          fi
+          # Separar el cierre de 2026 de los casos que editan esa vigencia.
+          historico='sst-ecosystem\.spec\.ts|sst-coverage-matrix\.spec\.ts|@ecosistema-demo'
+          presupuesto='sst-resource-budget\.spec\.ts'
+          operacion='@operacion-demo'
+          auditoria='@auditoria-sst'
+          sincronizacion='la ficha individual integra|distingue vigencia|los 60 estándares abren|1\.1\.5 agrega automáticamente|registra eventos y filtra soportes|el colaborador ve canales|2\.8\.1 configura canales|mediciones: la estructura|la población adicional para indicadores|reintenta vincular el PDF'
+          case "$SCENARIO" in
+            historico) filtro="$historico" ;;
+            presupuesto) filtro="$presupuesto" ;;
+            operacion) filtro="$operacion" ;;
+            auditoria) filtro="$auditoria" ;;
+            sincronizacion) filtro="$sincronizacion" ;;
+            *)
+              npx playwright test --grep-invert "$historico|$presupuesto|$auditoria|$sincronizacion|$operacion" \
+                --fully-parallel --workers=1 --shard="$SCENARIO"
+              exit $?
+              ;;
+          esac
+          npx playwright test --grep "$filtro"
       - name: Publicar reporte Playwright
         if: always()
         uses: actions/upload-artifact@v4
