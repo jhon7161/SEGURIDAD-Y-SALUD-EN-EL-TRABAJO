@@ -1,4 +1,4 @@
-import { currentMeasure } from './sveScope';
+import { currentMeasure, surveillanceYear } from './sveScope';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
@@ -382,11 +382,7 @@ export function SveFollowUp({ programs }: { programs: readonly Program[] }) {
                         const prog = programs.find(
                           (x) => x.key === r.metadata.sve_program,
                         )!;
-                        const year = String(
-                          r.metadata.sve_year ??
-                            r.start_date?.slice(0, 4) ??
-                            today.slice(0, 4),
-                        );
+                        const year = String(surveillanceYear(r) || today.slice(0, 4));
                         return (
                           <p key={r.id}>
                             <Link

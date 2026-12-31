@@ -4,7 +4,7 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { AppError } from '../../../lib/errors.js';
 import type { SaveStandardRecordInput } from './workspace-schemas.js';
-import { assertCycleEditable } from './year.js';
+import { assertCycleEditable, colombiaToday } from './year.js';
 
 const amount = z.number().finite().min(0).max(999999999999.99).multipleOf(0.01);
 const resourceRowSchema = z
@@ -150,9 +150,8 @@ export async function loadResourceBudgetSources(
   const commitments = await client.query<{ amount: number }>(
     `SELECT COALESCE(sum(pr.total), 0)::float8 AS amount
        FROM sst.purchase_requests pr
-       LEFT JOIN sst.epp_budgets b ON b.id = pr.budget_id AND b.tenant_id = pr.tenant_id
       WHERE pr.tenant_id = $1 AND pr.status IN ('aprobado', 'comprado')
-        AND COALESCE(b.year, EXTRACT(year FROM pr.created_at)::int) = $2`,
+        AND pr.year = $2`,
     [tenantId, year],
   );
   const projection = await client.query<{
@@ -406,11 +405,11 @@ export async function prepareResourceBudget(
       409,
     );
   const sources = await loadResourceBudgetSources(client, actor.tenantId, year);
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = colombiaToday();
 
   if (hasSimpleBudget(input.payload)) {
     const budget = simpleBudgetSchema.safeParse(input.payload.budget ?? {});
-    const expenses = expensesSchema.safeParse(input.payload.expenses ?? {});
+    const expenses = expensesSchema.safeParse(input.payload.expenses ?? []);
     const nextYear = nextYearSchema.safeParse(input.payload.next_year ?? {});
     if (!budget.success || !expenses.success || !nextYear.success) {
       throw new AppError(
@@ -491,8 +490,7 @@ export async function prepareResourceBudget(
         'La estimación de EPP cambió. Recarga y revisa los valores antes de aprobar.',
         409,
       );
-    const today = new Date().toISOString().slice(0, 10);
-    if (input.resource_approval.approved_date > today)
+    if (input.resource_approval.approved_date > todayIso)
       throw new AppError(
         'bad_request',
         'La fecha de aprobación no puede estar en el futuro.',

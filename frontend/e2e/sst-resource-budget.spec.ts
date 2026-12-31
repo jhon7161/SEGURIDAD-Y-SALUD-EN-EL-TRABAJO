@@ -149,6 +149,7 @@ async function mockBudget(
       updated_at: String(state.revision),
     } as SstStandardWorkspaceResponse["record"];
     workspace.resource_budget = {
+      mode: "legacy",
       rows,
       epp_budget: {
         id: "epp-budget",
@@ -544,6 +545,7 @@ test("carga el PDF desde aprobación, conserva los rubros y exige confirmar por 
   expect(state.evidenceWrites).toEqual([
     {
       standard_code: "1.1.3",
+      year: 2026,
       title: `Presupuesto SST 2026 aprobado — ${supportPdf.name}`,
       entity_name: "Dirección Prueba",
       file_path: "test/new-budget.pdf",

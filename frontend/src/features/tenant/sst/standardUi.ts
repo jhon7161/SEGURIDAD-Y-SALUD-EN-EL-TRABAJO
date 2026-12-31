@@ -1,3 +1,4 @@
+import { colombiaDay } from '../../../lib/year';
 import type {
   SstAuditResult,
   SstAuditSeverity,
@@ -43,9 +44,7 @@ export function formatNumber(value: number | string | null | undefined): string 
 }
 
 export function todayIso(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+  return colombiaDay();
 }
 
 export function textValue(value: unknown): string {

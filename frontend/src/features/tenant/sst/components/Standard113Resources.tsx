@@ -1,3 +1,4 @@
+import { ItemizedBudget } from './ItemizedBudget';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '../../../../components/Alert';
 import { queryErrorMessage } from '../../../../lib/api';
@@ -72,7 +73,17 @@ function expensesFromView(
   return [];
 }
 
-export function Standard113Resources({
+export function Standard113Resources(props: StandardComponentProps) {
+  const { year, record, resource_budget: budget } = props.workspace;
+  // Un presupuesto por rubros conserva su modo y el soporte original de aprobación.
+  if (budget && budget.mode !== 'simple' &&
+      (Array.isArray(record?.payload?.resources) || budget.approval)) {
+    return <ItemizedBudget key={year} {...props} budget={budget} />;
+  }
+  return <SimpleBudget key={year} {...props} />;
+}
+
+function SimpleBudget({
   workspace,
   canManage,
   onChanged,
@@ -81,7 +92,7 @@ export function Standard113Resources({
   const view = workspace.resource_budget;
   const formHook = useStandardRecordForm(workspace, onChanged);
   const [approvedTotal, setApprovedTotal] = useState(() =>
-    numberValue(view?.budget?.approved_total ?? view?.approved_total),
+    numberValue(view?.budget?.approved_total ?? view?.approval?.approved_total),
   );
   const [approvedDate, setApprovedDate] = useState(() =>
     textValue(view?.budget?.approved_date ?? view?.approval?.approved_date),
@@ -134,7 +145,7 @@ export function Standard113Resources({
   // El registro recargado es la fuente de verdad después de guardar.
   useEffect(() => {
     setApprovedTotal(
-      numberValue(view?.budget?.approved_total ?? view?.approved_total),
+      numberValue(view?.budget?.approved_total ?? view?.approval?.approved_total),
     );
     setApprovedDate(
       textValue(view?.budget?.approved_date ?? view?.approval?.approved_date),
@@ -248,6 +259,10 @@ export function Standard113Resources({
     if (!canEdit) return;
     setError(null);
     setNotice(null);
+    if (approvedDate > todayIso()) {
+      setError('La fecha de aprobación no puede estar en el futuro.');
+      return;
+    }
     if (!Number.isFinite(approved) || approved < 0) {
       setError('El presupuesto aprobado debe ser un valor mayor o igual a cero.');
       return;
@@ -381,6 +396,7 @@ export function Standard113Resources({
             <input
               className="input"
               type="date"
+              max={todayIso()}
               value={approvedDate}
               disabled={!canEdit}
               onChange={(event) => setApprovedDate(event.target.value)}

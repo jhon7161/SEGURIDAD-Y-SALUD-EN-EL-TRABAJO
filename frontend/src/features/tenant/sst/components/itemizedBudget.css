@@ -1,0 +1,64 @@
+.itemized-budget {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.itemized-budget .itemized-fields,
+.itemized-budget .standard-budget-stats,
+.itemized-budget .standard-budget-approval .form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .85rem;
+}
+.itemized-budget .standard-budget-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+.itemized-budget .standard-budget-stats > div {
+  display: grid;
+  gap: .4rem;
+  align-content: start;
+  background: #eff6ff;
+  color: #17365c;
+  border: 1px solid #c4d7ef;
+  border-radius: .65rem;
+  padding: .85rem;
+  font-size: .875rem;
+}
+.itemized-budget .standard-budget-stats strong {
+  color: #10294a;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.itemized-budget :is(.field, .input, .form-section, .row-actions) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.itemized-budget .input {
+  width: 100%;
+}
+.itemized-budget :is(.form-section, .row-actions) {
+  gap: .85rem;
+}
+.itemized-budget .row-actions {
+  flex-wrap: wrap;
+}
+.itemized-budget .form-section > button,
+.itemized-budget .standard-budget-approval .row-actions {
+  margin-top: .85rem;
+}
+.itemized-budget .itemized-support {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 0;
+}
+.itemized-budget .itemized-support :is(td, th) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.itemized-budget .standard-budget-projection summary {
+  cursor: pointer;
+  font-weight: 600;
+}

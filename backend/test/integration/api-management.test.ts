@@ -404,6 +404,9 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
       const read = async (y: number) => (await expectStatus(h, 'GET',
         `/v1/tenant/sst/workers/${employeeId}/occupational-health?view=year&year=${y}`,
         200, { token: adminToken })).body;
+      const coverage = await expectStatus(h, 'GET', `/v1/tenant/sst/surveillance-coverage/${year}`, 200,
+        { token: adminToken });
+      expect(coverage.body.year).toBe(year);
       const initial = await read(year);
       expect(initial.sve.records).toMatchObject([{ id, sve_year: year }]);
       expect(initial.summary.sve_active).toBe(1);

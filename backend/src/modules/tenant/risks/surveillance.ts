@@ -1,3 +1,4 @@
+import { managementYearSql } from '../sst/management-year.js';
 import type { Pool } from 'pg';
 import { setTenantContext, withTransaction } from '../../../lib/db.js';
 import { mapPostgresError } from '../../../lib/pg-errors.js';
@@ -54,11 +55,11 @@ WITH planned AS (
  AND (start_date IS NULL OR start_date<=(now() AT TIME ZONE 'America/Bogota')::date)
  AND (is_permanent OR end_date IS NULL OR end_date>=(now() AT TIME ZONE 'America/Bogota')::date)
 ), enrollments AS (
- SELECT coalesce(nullif(metadata->>'employee_id',''),responsible_employee_id::text) AS employee,
+ SELECT lower(coalesce(nullif(metadata->>'employee_id',''),responsible_employee_id::text)) AS employee,
  array_agg(DISTINCT metadata->>'sve_program') AS programs
- FROM sst.management_records WHERE tenant_id=$1 AND record_type='otro' AND deleted_at IS NULL
+ FROM sst.management_records r WHERE tenant_id=$1 AND record_type='otro' AND deleted_at IS NULL
  AND status<>'cancelled' AND metadata->>'sve_program' IS NOT NULL
- AND coalesce(nullif(metadata->>'sve_year',''),extract(year FROM start_date)::int::text)=$2::text
+ AND ${managementYearSql}=$2::int
  AND app.has_permission('sst.medical.read') AND (app.has_tenant_wide_access() OR app.is_site_accessible(site_id))
  GROUP BY 1
 ), exposure AS (

@@ -484,9 +484,8 @@ describe("presupuesto SST integrado", () => {
       q.sql.includes("FROM sst.purchase_requests"),
     )!.sql;
     expect(sql).toContain("pr.status IN ('aprobado', 'comprado')");
-    expect(sql).toContain(
-      "COALESCE(b.year, EXTRACT(year FROM pr.created_at)::int) = $2",
-    );
+    expect(sql).toContain("pr.year = $2");
+    expect(sql).not.toContain("pr.created_at");
   });
   it("actualiza el rubro EPP legado sin duplicarlo ni eliminar otros EPP manuales", () => {
     const result = resourceBudgetRows(

@@ -252,6 +252,29 @@ describeDb('integración HTTP: componentes dedicados de los 60 estándares', () 
     );
   });
 
+  it('imputa compromisos EPP a la vigencia solicitada, aunque se creen en el año anterior', async () => {
+    const read = async (y: number) => {
+      const workspace = await expectStatus(h, 'GET',
+        `/v1/tenant/sst/standards/1.1.3/workspace?year=${y}`, 200, { token: adminToken });
+      return workspace.body.resource_budget.epp_committed as number;
+    };
+    const before = await read(year);
+    const next = await read(year + 1);
+    const result = await h.superuser.query(
+      `INSERT INTO sst.purchase_requests
+        (tenant_id, site_id, request_number, status, total, year, created_at)
+        VALUES ($1, $2, $3, 'aprobado', 124500, $4, make_date($5, 6, 15)) RETURNING id`,
+      [h.tenantA.tenantId, h.tenantA.siteId, 'CI-' + Date.now(), year + 1, year],
+    );
+    try {
+      expect(await read(year)).toBe(before);
+      expect(await read(year + 1)).toBe(next + 124500);
+    } finally {
+      await h.superuser.query('DELETE FROM sst.purchase_requests WHERE tenant_id=$1 AND id=$2',
+        [h.tenantA.tenantId, result.rows[0].id]);
+    }
+  });
+
   it('guarda el presupuesto simplificado de 1.1.3 y calcula saldo y proyección', async () => {
     await expectStatus(
       h,
