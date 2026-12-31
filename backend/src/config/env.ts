@@ -11,6 +11,67 @@ const backendRoot = path.resolve(
 dotenv.config({ path: path.join(backendRoot, '.env.local') });
 dotenv.config({ path: path.join(backendRoot, '.env') });
 
+export interface ProductionConfigInput {
+  SUPABASE_URL: string;
+  APP_PUBLIC_URL: string;
+  APP_BASE_DOMAIN: string;
+  CORS_ORIGINS: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+}
+
+function isPublicHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:') return false;
+    if (url.hostname.includes('*')) return false;
+    return !['localhost', '127.0.0.1', '0.0.0.0', '::1'].includes(
+      url.hostname,
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function productionConfigIssues(
+  value: ProductionConfigInput,
+): string[] {
+  const issues: string[] = [];
+  if (!isPublicHttpsUrl(value.SUPABASE_URL)) {
+    issues.push('SUPABASE_URL debe ser una URL HTTPS pública en producción.');
+  }
+  if (!isPublicHttpsUrl(value.APP_PUBLIC_URL)) {
+    issues.push(
+      'APP_PUBLIC_URL debe ser una URL HTTPS pública en producción.',
+    );
+  }
+  const origins = value.CORS_ORIGINS.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (origins.length === 0) {
+    issues.push('CORS_ORIGINS debe declarar al menos un origen HTTPS público.');
+  } else if (origins.some((origin) => !isPublicHttpsUrl(origin))) {
+    issues.push(
+      'CORS_ORIGINS solo puede contener orígenes HTTPS públicos en producción (sin localhost ni HTTP).',
+    );
+  }
+  if (!value.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    issues.push(
+      'SUPABASE_SERVICE_ROLE_KEY es obligatoria en producción para gestionar cuentas y restablecimientos.',
+    );
+  }
+  const baseDomain = value.APP_BASE_DOMAIN.trim();
+  if (
+    !baseDomain ||
+    baseDomain.includes('://') ||
+    /^(localhost|127\.0\.0\.1)$/i.test(baseDomain)
+  ) {
+    issues.push(
+      'APP_BASE_DOMAIN debe ser un dominio público sin esquema en producción.',
+    );
+  }
+  return issues;
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -69,6 +130,11 @@ const envSchema = z
         message:
           'Se requiere SUPABASE_JWT_SECRET o SUPABASE_ANON_KEY para validar sesiones',
       });
+    }
+    if (value.NODE_ENV === 'production') {
+      for (const message of productionConfigIssues(value)) {
+        ctx.addIssue({ code: 'custom', path: ['NODE_ENV'], message });
+      }
     }
   });
 

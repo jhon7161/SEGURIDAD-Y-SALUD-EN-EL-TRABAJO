@@ -10,13 +10,17 @@ import {
 } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { errorMessage } from '../../lib/api';
-import { Brand } from '../../components/Brand';
-import { PrimeClaim } from '../../components/PrimeClaim';
+import { supabase } from '../../lib/supabase';
 import { Alert } from '../../components/Alert';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { tenantApi, useGetPublicTenantLoginQuery } from '../api/tenantApi';
 import { platformApi } from '../api/platformApi';
 import { signIn, type AuthContext } from './authSlice';
+import { AuthHero } from './AuthHero';
+import {
+  passwordRecoveryErrorMessage,
+  passwordRecoveryRedirectTo,
+} from './passwordRecovery';
 
 function loginDestination(
   context: AuthContext,
@@ -67,6 +71,13 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [recovering, setRecovering] = useState(
+    searchParams.get('recuperar') === '1',
+  );
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [recoverySent, setRecoverySent] = useState(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [recoverySubmitting, setRecoverySubmitting] = useState(false);
 
   if (slug && isFetching && !company) return <LoadingScreen />;
   if (slug && (!validSlug || isError || company?.slug !== slug)) {
@@ -134,128 +145,249 @@ export function LoginPage() {
     }
   }
 
+  async function handleRecoverySubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setRecoveryError(null);
+    const target = recoveryEmail.trim();
+    if (!target || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
+      setRecoveryError('Ingresa un correo electrónico válido.');
+      return;
+    }
+    setRecoverySubmitting(true);
+    try {
+      const { error: recoveryFailure } = await supabase.auth.resetPasswordForEmail(
+        target,
+        { redirectTo: passwordRecoveryRedirectTo() },
+      );
+      if (recoveryFailure) {
+        setRecoveryError(passwordRecoveryErrorMessage(recoveryFailure));
+        return;
+      }
+      setRecoverySent(true);
+    } catch (recoveryFailure) {
+      setRecoveryError(passwordRecoveryErrorMessage(recoveryFailure));
+    } finally {
+      setRecoverySubmitting(false);
+    }
+  }
+
   return (
     <main className="auth-shell">
-      <section className="auth-hero">
-        <div className="auth-brand-lockup">
-          <Brand />
-          <PrimeClaim />
-        </div>
-
-        <div className="auth-hero-copy">
-          <span className="eyebrow">Gestión humana · SG-SST · Nómina</span>
-          <h1>Un lugar para<br /><em>cuidar a tu equipo.</em></h1>
-          <p>Gestiona la prevención, consulta evidencias y acompaña a las personas de tu empresa.</p>
-        </div>
-        <svg className="auth-landscape" viewBox="0 0 800 380" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="sun" x2="0" y2="1"><stop stopColor="#ffda90"/><stop offset="1" stopColor="#ff976b"/></linearGradient>
-            <linearGradient id="hill" x2="1" y2=".4"><stop stopColor="#16a79c"/><stop offset="1" stopColor="#066180"/></linearGradient>
-          </defs>
-          <g fill="none" stroke="#b5f9eb" opacity=".24">
-            {[110,135,165,202].map(r => <circle key={r} cx="572" cy="189" r={r}/>)}
-          </g>
-          <circle cx="572" cy="189" r="83" fill="url(#sun)"/>
-          <path fill="#328b99" d="M0 158 124 99 218 162 254 146 416 223 501 190 552 208 764 97 800 109V380H0Z"/>
-          <path fill="url(#hill)" d="M0 194Q150 143 313 220T604 218L800 127V380H0Z"/>
-          <path fill="#094664" d="M0 246Q133 161 354 260T800 200V380H0Z"/>
-          <path fill="#082e49" d="M0 272Q111 349 413 288T800 266V380H0Z"/>
-          <path fill="#70e3cc" d="M537 212C350 243 611 254 444 274S204 313 311 380H436C225 310 442 303 513 281S427 242 537 212Z"/>
-          <path stroke="#d2fff1" strokeWidth="3" fill="none" d="M292 106l14 7 14-10m30-21 9 6 10-8m-110 64 9 4 9-7"/>
-        </svg>
-      </section>
+      <AuthHero />
 
       <section className="auth-panel">
         <div className="auth-card">
-          <span className="eyebrow">{company ? `Acceso a ${company.display_name}` : 'Acceso a OPTIMUS'}</span>
-          <h2>Inicia sesión</h2>
-          <p className="auth-subtitle">
-            {addingAccount
-              ? 'Inicia sesión con otra cuenta. La cuenta actual quedará guardada en este navegador para poder cambiar entre ellas.'
-              : 'Ingresa con el correo asignado por tu administrador.'}
-          </p>
-
-          {wrongCompany && (
-            <Alert tone="warning">
-              No se pudo confirmar que tu sesión corresponda a esta empresa.
-              Ingresa con la cuenta asignada o{' '}
-              <Link className="link-button" to="/">vuelve a tu cuenta actual</Link>.
-            </Alert>
-          )}
-          {addingAccount && !wrongCompany && (
-            <Alert tone="info">
-              Estás agregando una cuenta. Para volver sin cambiar de cuenta,{' '}
-              <Link className="link-button" to="/">
-                continúa con la actual
-              </Link>
-              .
-            </Alert>
-          )}
-
-          <form className="form" onSubmit={handleSubmit} noValidate>
-            <label className="field">
-              <span className="label">Correo electrónico</span>
-              <input
-                className="input"
-                type="email"
-                name="email"
-                autoComplete="email"
-                inputMode="email"
-                placeholder="nombre@empresa.com"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                disabled={submitting}
-                autoFocus
-              />
-            </label>
-
-            <label className="field">
-              <span className="label">Contraseña</span>
-              <span className="input-with-action">
-                <input
-                  className="input"
-                  type={showPassword ? 'text' : 'password'}
-                  name="password"
-                  autoComplete="current-password"
-                  placeholder="Tu contraseña"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  disabled={submitting}
-                />
-                <button
-                  type="button"
-                  className="input-action" aria-pressed={showPassword}
-                  onClick={() => setShowPassword((value) => !value)}
-                >
-                  {showPassword ? 'Ocultar' : 'Mostrar'}
-                </button>
+          {recovering ? (
+            <>
+              <span className="eyebrow">
+                {company
+                  ? `Recuperación · ${company.display_name}`
+                  : 'Recuperación de acceso'}
               </span>
-            </label>
-
-            {error && <Alert tone="error">{error}</Alert>}
-
-            <button
-              type="submit"
-              className="button button--primary button--block"
-              disabled={submitting}
-            >
-              {submitting ? (
+              <h2>Recupera tu contraseña</h2>
+              <p className="auth-subtitle">
+                Te enviaremos un enlace al correo registrado para que puedas
+                definir una contraseña nueva.
+              </p>
+              {recoverySent ? (
                 <>
-                  <span className="spinner spinner--small" aria-hidden="true" />
-                  Validando…
+                  <Alert tone="success" title="Revisa tu correo">
+                    Si el correo está registrado, recibirás un enlace para
+                    restablecer tu contraseña. Revisa también la carpeta de
+                    spam.
+                  </Alert>
+                  <button
+                    type="button"
+                    className="button button--primary button--block"
+                    onClick={() => {
+                      setRecovering(false);
+                      setRecoverySent(false);
+                    }}
+                  >
+                    Volver a iniciar sesión
+                  </button>
                 </>
               ) : (
-                'Entrar'
+                <form
+                  className="form"
+                  onSubmit={handleRecoverySubmit}
+                  noValidate
+                >
+                  <label className="field">
+                    <span className="label">Correo electrónico</span>
+                    <input
+                      className="input"
+                      type="email"
+                      name="recovery-email"
+                      autoComplete="email"
+                      inputMode="email"
+                      placeholder="nombre@empresa.com"
+                      value={recoveryEmail}
+                      onChange={(event) =>
+                        setRecoveryEmail(event.target.value)
+                      }
+                      disabled={recoverySubmitting}
+                      autoFocus
+                    />
+                  </label>
+                  {recoveryError && (
+                    <Alert tone="error">{recoveryError}</Alert>
+                  )}
+                  <button
+                    type="submit"
+                    className="button button--primary button--block"
+                    disabled={recoverySubmitting}
+                  >
+                    {recoverySubmitting
+                      ? 'Enviando…'
+                      : 'Enviar enlace de recuperación'}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--ghost button--block"
+                    onClick={() => {
+                      setRecovering(false);
+                      setRecoveryError(null);
+                    }}
+                  >
+                    Volver a iniciar sesión
+                  </button>
+                </form>
               )}
-            </button>
+            </>
+          ) : (
+            <>
+              <span className="eyebrow">
+                {company
+                  ? `Acceso a ${company.display_name}`
+                  : 'Acceso a OPTIMUS'}
+              </span>
+              <h2>Inicia sesión</h2>
+              <p className="auth-subtitle">
+                {addingAccount
+                  ? 'Inicia sesión con otra cuenta. La cuenta actual quedará guardada en este navegador para poder cambiar entre ellas.'
+                  : 'Ingresa con el correo asignado por tu administrador.'}
+              </p>
 
-            <details className="login-help">
-              <summary>¿Necesitas ayuda para ingresar?</summary>
-              <p>Si olvidaste tu contraseña, solicita una contraseña temporal al administrador de tu empresa.</p>
-              <p>Si administras la empresa, solicita el restablecimiento al administrador de la plataforma.</p>
-              <p>Inicia sesión con la contraseña temporal y selecciona <strong>Cambiar contraseña</strong> en el encabezado o en el menú de tu cuenta.</p>
-            </details>
-          </form>
+              {wrongCompany && (
+                <Alert tone="warning">
+                  No se pudo confirmar que tu sesión corresponda a esta empresa.
+                  Ingresa con la cuenta asignada o{' '}
+                  <Link className="link-button" to="/">
+                    vuelve a tu cuenta actual
+                  </Link>
+                  .
+                </Alert>
+              )}
+              {addingAccount && !wrongCompany && (
+                <Alert tone="info">
+                  Estás agregando una cuenta. Para volver sin cambiar de cuenta,{' '}
+                  <Link className="link-button" to="/">
+                    continúa con la actual
+                  </Link>
+                  .
+                </Alert>
+              )}
+
+              <form className="form" onSubmit={handleSubmit} noValidate>
+                <label className="field">
+                  <span className="label">Correo electrónico</span>
+                  <input
+                    className="input"
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    placeholder="nombre@empresa.com"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    disabled={submitting}
+                    autoFocus
+                  />
+                </label>
+
+                <label className="field">
+                  <span className="label">Contraseña</span>
+                  <span className="input-with-action">
+                    <input
+                      className="input"
+                      type={showPassword ? 'text' : 'password'}
+                      name="password"
+                      autoComplete="current-password"
+                      placeholder="Tu contraseña"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      disabled={submitting}
+                    />
+                    <button
+                      type="button"
+                      className="input-action"
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((value) => !value)}
+                    >
+                      {showPassword ? 'Ocultar' : 'Mostrar'}
+                    </button>
+                  </span>
+                </label>
+
+                {error && <Alert tone="error">{error}</Alert>}
+
+                <button
+                  type="submit"
+                  className="button button--primary button--block"
+                  disabled={submitting}
+                >
+                  {submitting ? (
+                    <>
+                      <span
+                        className="spinner spinner--small"
+                        aria-hidden="true"
+                      />
+                      Validando…
+                    </>
+                  ) : (
+                    'Entrar'
+                  )}
+                </button>
+
+                <div
+                  className="row-actions"
+                  style={{ justifyContent: 'flex-end' }}
+                >
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => {
+                      setRecovering(true);
+                      setRecoveryEmail(email);
+                      setRecoveryError(null);
+                      setRecoverySent(false);
+                    }}
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                </div>
+
+                <details className="login-help">
+                  <summary>¿Necesitas ayuda para ingresar?</summary>
+                  <p>
+                    Si olvidaste tu contraseña, solicita el enlace de
+                    recuperación o pide una contraseña temporal al
+                    administrador de tu empresa.
+                  </p>
+                  <p>
+                    Si administras la empresa, solicita el restablecimiento al
+                    administrador de la plataforma.
+                  </p>
+                  <p>
+                    Inicia sesión con la contraseña temporal y selecciona{' '}
+                    <strong>Cambiar contraseña</strong> en el encabezado o en
+                    el menú de tu cuenta.
+                  </p>
+                </details>
+              </form>
+            </>
+          )}
 
 
         </div>

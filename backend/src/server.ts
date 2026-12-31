@@ -32,10 +32,26 @@ const complianceAlertTimer = setInterval(() => {
 }, 60 * 60 * 1000);
 complianceAlertTimer.unref();
 
+let shuttingDown = false;
+
 async function shutdown(signal: string): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
   app.log.info({ signal }, 'shutting down');
-  await app.close();
-  process.exit(0);
+  const forceExit = setTimeout(() => {
+    app.log.error({ signal }, 'forced shutdown after timeout');
+    process.exit(1);
+  }, 10_000);
+  forceExit.unref();
+  try {
+    await app.close();
+    clearTimeout(forceExit);
+    process.exit(0);
+  } catch (error) {
+    clearTimeout(forceExit);
+    app.log.error({ err: error, signal }, 'graceful shutdown failed');
+    process.exit(1);
+  }
 }
 
 process.on('SIGINT', () => {
@@ -43,6 +59,13 @@ process.on('SIGINT', () => {
 });
 process.on('SIGTERM', () => {
   void shutdown('SIGTERM');
+});
+process.on('unhandledRejection', (reason) => {
+  app.log.error({ err: reason }, 'unhandled promise rejection');
+});
+process.on('uncaughtException', (error) => {
+  app.log.fatal({ err: error }, 'uncaught exception');
+  void shutdown('uncaughtException');
 });
 
 try {

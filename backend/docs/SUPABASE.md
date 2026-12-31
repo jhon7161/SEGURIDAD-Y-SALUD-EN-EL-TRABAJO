@@ -1085,7 +1085,7 @@ Datos permanentes del bootstrap:
 |---|---|---|
 | `app_backend` | Contraseña configurada; conexión verificada por pooler | Mantenerla fuera del repo y rotarla si se filtra |
 | Primer superadministrador real | Creado y verificado (`jho_nn@hotmail.com`) | Cambiar la contraseña temporal en `/cambiar-contrasena` y borrar `backend/.local/superadmin-password.txt` |
-| Correo de invitación/recuperación | No configurado; no se envió ningún correo | Configurar SMTP y la pantalla de recuperación antes de usar invitaciones por correo |
+| Correo de invitación/recuperación | Flujo UI de recuperación implementado en `/restablecer-contrasena`; SMTP de producción pendiente | Configurar SMTP, Redirect URLs (`/login`, `/restablecer-contrasena`) y plantillas en Supabase Auth; ver `docs/PRODUCCION.md` |
 | Auth Hook | Habilitado; salida `{"claims": ...}` y `platform_admin` verificados | Probar claims de empresa y mantener el contrato |
 | `SUPABASE_JWT_SECRET` | No configurado; se usa validación remota con `SUPABASE_ANON_KEY` | Configurarlo o migrar a JWKS en producción |
 | Storage sin prueba funcional | Riesgo de política mal aplicada | Probar con JWT de tenant/sede/empleado |

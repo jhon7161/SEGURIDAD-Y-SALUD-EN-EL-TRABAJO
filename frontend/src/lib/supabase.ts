@@ -20,5 +20,12 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   },
 });
 
-export const apiUrl =
-  import.meta.env.VITE_API_URL?.replace(/\/+$/, '') ?? 'http://localhost:3000';
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+if (import.meta.env.PROD && !configuredApiUrl) {
+  throw new Error(
+    'Falta VITE_API_URL en el build de producción del frontend.',
+  );
+}
+export const apiUrl = (
+  configuredApiUrl || 'http://localhost:3000'
+).replace(/\/+$/, '');

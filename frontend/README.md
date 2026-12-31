@@ -60,7 +60,8 @@ La suite E2E requiere Chrome instalado y el backend en `http://localhost:3000`. 
 
 | Ruta | Acceso | Estado |
 |---|---|---|
-| `/login` | Público | Login con correo y contraseña |
+| `/login` | Público | Login, recuperación de contraseña y acceso por empresa |
+| `/restablecer-contrasena` | Público con enlace de recuperación | Define la nueva contraseña |
 | `/cambiar-contrasena` | Autenticado | Cambio de contraseña |
 | `/plataforma` | Solo `platform_admin` | Empresas, planes, licencias y facturación |
 | `/app` | Usuario de empresa | Marcador con el contexto JWT |
@@ -88,7 +89,7 @@ Pasos:
 2. Ir a **Cambiar contraseña** y definir la contraseña definitiva.
 3. Eliminar `backend/.local/superadmin-password.txt`.
 
-No se envió ninguna invitación ni correo de recuperación. SMTP y la recuperación por correo siguen pendientes.
+El flujo de recuperación de contraseña está implementado en el frontend. Para recibir correos en un entorno real hay que configurar SMTP, la plantilla de recuperación y la Redirect URL `https://<dominio>/restablecer-contrasena` en Supabase Auth; ver `../docs/PRODUCCION.md`.
 
 ## Solución de problemas
 

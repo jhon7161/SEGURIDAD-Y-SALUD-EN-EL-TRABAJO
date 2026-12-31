@@ -53,7 +53,7 @@ backend/.local/superadmin-password.txt
 3. Ir a **Cambiar contraseña** y definir la contraseña definitiva.
 4. Eliminar `backend/.local/superadmin-password.txt`.
 
-Como el correo de recuperación aún no está configurado, guarda bien la contraseña definitiva. Los usuarios se crean directamente desde el panel de administración con una contraseña temporal; no se envían invitaciones por correo.
+La recuperación de contraseña está disponible en `/login` → **¿Olvidaste tu contraseña?** y redirige a `/restablecer-contrasena`. Para enviar correos hay que configurar SMTP y las Redirect URLs en Supabase Auth; el procedimiento completo de producción está en [`docs/PRODUCCION.md`](docs/PRODUCCION.md). Los usuarios también pueden crearse desde el panel de administración con una contraseña temporal.
 
 ## Módulos de talento humano y SST
 
@@ -141,6 +141,7 @@ secretos necesarios están en `docs/CI-CD.md`.
 - `docs/SST-NORMA-COLOMBIANA.md`: trazabilidad del SG-SST con el Decreto 1072 de 2015, la Resolución 0312 de 2019, la Resolución 1401 de 2007, la Resolución 2346 de 2007 y la GTC 45.
 - `docs/CI-CD.md`: workflows de GitHub Actions, secretos y protección de ramas.
 - `backend/docs/SUPABASE.md`: esquema, RLS, API, estados y pendientes.
+- `docs/PRODUCCION.md`: variables, migraciones, Auth, despliegue, monitoreo y checklist de producción.
 - `backend/docs/BOOTSTRAP.md`: bootstrap del superadministrador, Auth Hook y acceso local.
 - `frontend/README.md`: configuración, rutas y flujo de autenticación.
 

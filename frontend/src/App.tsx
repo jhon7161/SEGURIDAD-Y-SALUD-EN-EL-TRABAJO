@@ -28,6 +28,10 @@ const ChangePasswordPage = lazyNamed(
   () => import('./features/auth/ChangePasswordPage'),
   'ChangePasswordPage',
 );
+const ResetPasswordPage = lazyNamed(
+  () => import('./features/auth/ResetPasswordPage'),
+  'ResetPasswordPage',
+);
 const PlatformPage = lazyNamed(
   () => import('./features/platform/PlatformPage'),
   'PlatformPage',
@@ -198,6 +202,7 @@ export default function App() {
       <Suspense fallback={<LoadingScreen />}>
         <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
         <Route path="/empresa/:slug" element={<TenantPublicPage />} />
         <Route path="/empresa/:slug/vacantes" element={<TenantPublicVacanciesPage />} />
         <Route path="/empresa/:slug/login" element={<LoginPage />} />

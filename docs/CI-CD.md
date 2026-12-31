@@ -13,33 +13,28 @@ acciones de GitHub. Cada actualización pasa por el mismo pipeline de CI.
 
 ## 1. Secretos y variables
 
-Configurar en **Settings → Secrets and variables → Actions**.
+Los jobs `backend`, `sst-postgres`, `integration`, `sst-browser`, `frontend` y
+`e2e` son autocontenidos: usan un PostgreSQL temporal o levantan un Supabase
+local efímero con `supabase/setup-cli` y `backend/scripts/ci/supabase.mjs`.
+No necesitan credenciales de producción ni de staging para ejecutarse.
 
-### Secretos obligatorios
+Configurar en **Settings → Secrets and variables → Actions** solo si se desean
+los jobs programados contra staging o el build del frontend con variables
+reales:
 
-| Secreto | Uso |
+| Secreto / variable | Uso |
 |---|---|
-| `SUPABASE_URL` | API y frontend; proyecto de **staging**, no producción |
-| `SUPABASE_ANON_KEY` | Clave pública de Supabase |
-| `SUPABASE_SERVICE_ROLE_KEY` | Tareas administrativas del backend en pruebas |
-| `DATABASE_URL_APP_BACKEND` | Conexión del rol `app_backend` para integración |
-| `SUPABASE_DB_PASSWORD` | Contraseña del rol `postgres` para sembrar fixtures de integración |
-| `E2E_EMAIL` | Usuario administrador de la empresa de pruebas |
-| `E2E_PASSWORD` | Contraseña de ese usuario |
-
-> No usar las credenciales de producción. Las pruebas de integración crean y
-> eliminan empresas `itest` y la suite E2E inicia sesión con `E2E_EMAIL`.
-
-### Variables opcionales
-
-| Variable | Uso |
-|---|---|
-| `E2E_COMPANY_NAME` | Nombre visible de la empresa; por defecto `Clínica Demo Integral` |
+| `SUPABASE_URL` | Opcional para el build del frontend; proyecto de **staging**, no producción |
+| `SUPABASE_ANON_KEY` | Opcional para el build del frontend |
 | `STAGING_FRONTEND_URL` | Activa el monitoreo sintético y el DAST del frontend |
 | `STAGING_API_URL` | Activa el monitoreo sintético, k6 y el DAST del API |
 
+> No usar credenciales de producción en CI. Las pruebas de integración crean y
+> eliminan sus propios datos en una instancia local desechable; la suite E2E
+> usa la demo sembrada en esa misma instancia.
+
 Mientras `STAGING_FRONTEND_URL` y `STAGING_API_URL` no existan, los jobs
-programados se omiten sin fallar.
+programados de staging se omiten sin fallar.
 
 ## 2. Primer push
 
@@ -60,8 +55,8 @@ Luego, en GitHub:
 3. Exigir PR y al menos una aprobación.
 4. Bloquear force-push y borrado de la rama.
 
-Los jobs de integración y E2E se omiten en PR de forks porque no reciben
-secretos. En PR internos y pushes sí se ejecutan.
+Los jobs de integración y E2E se ejecutan en PR internos y pushes usando el
+Supabase local efímero; no dependen de secretos del repositorio.
 
 ## 3. Cómo funciona la suite E2E en CI
 
@@ -85,12 +80,14 @@ Variables de la suite E2E:
 
 ## 4. Integración con Supabase
 
-`npm run test:integration` lee las credenciales desde variables de entorno y,
-si no existen, desde `backend/.env.local`. En CI solo se usan secretos; no se
-escribe ningún archivo con contraseñas.
+En CI, `backend/scripts/ci/supabase.mjs integration` levanta un proyecto
+Supabase local temporal, aplica todas las migraciones y crea el rol
+`app_backend` y la empresa de integración. Después `npm run test:integration`
+valida RLS, contratos, turnos, SST y emergencias y limpia sus fixtures. No se
+requieren secretos del proyecto de producción.
 
-La suite crea dos empresas aisladas con el prefijo `itest`, valida RLS,
-contratos, turnos, SST y emergencias, y limpia los fixtures al finalizar.
+En local, `npm run test:integration` lee las credenciales desde variables de
+entorno y, si no existen, desde `backend/.env.local`.
 
 ## 5. Ejecución manual
 
@@ -100,8 +97,8 @@ Equivalente local:
 
 ```powershell
 # CI completo (sin publicar artefactos)
-cd backend; npm run typecheck; npm test; npm run build
-cd ..\frontend; npm run typecheck; npm run build; npx playwright test
+cd backend; npm run typecheck; npm run lint; npm test; npm run build
+cd ..\frontend; npm run typecheck; npm run lint; npm run build; npm run test:standards; npx playwright test
 
 # Integración
 cd backend
@@ -121,7 +118,8 @@ npm run test:integration
 
 - El DAST de ZAP es baseline y no autenticado; para cubrir la SPA autenticada
   hace falta un contexto con script de login.
-- El lint del backend tiene deuda previa; todavía no es un gate obligatorio.
+- Configurar los jobs programados de staging (`STAGING_*`) es opcional; sin
+  esas variables el monitoreo sintético, k6 y DAST no se ejecutan.
 - La suite E2E espera datos de demostración (empresa, colaboradores y turnos).
   Si staging se crea vacío, hay que ejecutar el seed de demo antes.
 - k6 mide endpoints críticos; la siguiente evolución es modelar flujos
