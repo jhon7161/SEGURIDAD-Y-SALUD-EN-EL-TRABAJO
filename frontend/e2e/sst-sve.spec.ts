@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 
-test('el SVE agrupa visual, cardiovascular y osteomuscular desde el profesiograma', async ({
+test('el SVE agrupa visual, cardiovascular y osteomuscular desde el profesiograma', { tag: '@auditoria-sst' }, async ({
   page,
 }) => {
   const year = new Intl.DateTimeFormat('en-CA', {year: 'numeric', timeZone: 'America/Bogota'}).format(new Date());
@@ -29,7 +29,7 @@ test('el SVE agrupa visual, cardiovascular y osteomuscular desde el profesiogram
   });
   await expect(
     epiNav.getByRole('link', { name: 'EMO', exact: true }),
-  ).toHaveAttribute('href', '/app/sst/salud?seccion=emo');
+  ).toHaveAttribute('href', '/app/sst/salud?seccion=emo&year=' + year);
 
   await expect(
     page.getByText('Vigilancia epidemiológica integral'),
@@ -145,7 +145,7 @@ test('la navegación de vigilancia epidemiológica permanece visible entre módu
     name: 'Secciones de vigilancia epidemiológica',
   });
   const section = (name: string) =>
-    nav.getByRole('link', { name, exact: true });
+    nav.getByRole('link', { name: new RegExp(`^${name}(?: |$)`) });
 
   await expect(nav).toBeVisible({ timeout: 20_000 });
   await expect(section('Vigilancia')).toHaveAttribute(

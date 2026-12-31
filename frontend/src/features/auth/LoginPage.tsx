@@ -209,7 +209,8 @@ export function LoginPage() {
 
             <details className="login-help">
               <summary>¿Necesitas ayuda para ingresar?</summary>
-              <p>Si olvidaste tu contraseña o aún no tienes cuenta, contacta al administrador de tu empresa. Si recibiste una contraseña temporal, cámbiala al ingresar.</p>
+              <p>Si olvidaste tu contraseña, solicita una contraseña temporal al administrador de tu empresa.</p>
+              <p>Cuando la recibas, inicia sesión y selecciona <strong>Cambiar contraseña</strong> en el menú de tu cuenta.</p>
             </details>
           </form>
 

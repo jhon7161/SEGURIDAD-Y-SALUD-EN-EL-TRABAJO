@@ -1,3 +1,4 @@
+import { SstEpidemiologicalNav } from '../src/features/tenant/sst/SstEpidemiologicalNav';
 import { TenantEppPage } from '../src/features/tenant/TenantEppPage';
 import '../src/index.css';
 import '../src/styles/manga-theme.css';
@@ -46,6 +47,7 @@ export function Demo() {
     </main>;
   }
   return <main className="app-shell">
+    <div className="workspace--sst"><SstEpidemiologicalNav /></div>
     <NotificationsPanel />
     {pathname === '/app/sst/salud' && <TenantEmoPage />}
     {pathname === '/app/sst/operacion/epp' && <TenantEppPage />}

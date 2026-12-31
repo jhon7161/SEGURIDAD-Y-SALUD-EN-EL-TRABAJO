@@ -603,6 +603,14 @@ export function StandardWorkspace({
         standardQuery={standardQuery}
       />
 
+      {!data.cycle_closed && !data.assessment_finalized && data.standard.auto_rule &&
+        data.assessment_item?.manual_override && !data.assessment_item.override_reason?.trim() && (
+          <Alert tone="warning" title="Ajuste de autoevaluación sin justificación">
+            El estándar {data.standard.code} tiene una calificación manual en {data.year}.
+            El recálculo automático conserva ese valor. Revisa el soporte y el motivo
+            del ajuste con el responsable de SST antes del cierre.
+          </Alert>
+        )}
       {!data.cycle_closed && data.record?.responsible_employee_id && !data.record.responsible_user_id && (
         <Alert tone="warning" title="Responsable sin usuario asignado en la ficha">
           La ficha identifica al colaborador, pero no tiene una cuenta para notificarle la tarea.

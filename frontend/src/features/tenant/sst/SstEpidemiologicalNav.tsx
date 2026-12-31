@@ -96,6 +96,9 @@ export function SstEpidemiologicalNav() {
     (section) => !section.requiresMedical || canReadMedical,
   );
 
+  // Conservar solo la vigencia, sin propagar filtros clínicos ni identificadores.
+  const year = new URLSearchParams(location.search).get('year');
+  const yearQuery = year && /^(20[2-9]\d|2100)$/.test(year) ? `&year=${year}` : '';
   const isCompact = location.pathname === '/app/sst/salud';
   return (
     <section
@@ -126,11 +129,10 @@ export function SstEpidemiologicalNav() {
           return (
             <Link
               key={section.key}
-              to={section.to}
+              to={section.to + yearQuery}
               className={`sst-epi-nav__tab${
                 isActive ? ' sst-epi-nav__tab--active' : ''
               }`}
-              aria-label={section.label}
               aria-current={isActive ? 'page' : undefined}
             >
               <strong>{section.label}</strong>

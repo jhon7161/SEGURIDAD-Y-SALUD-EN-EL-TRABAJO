@@ -402,7 +402,7 @@ test('EMO deja el listado a la vista sin bajar por el encabezado', async ({
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
-test('los indicadores se sincronizan sin botones de precarga', async ({ page }) => {
+test('los indicadores se sincronizan sin botones de precarga', { tag: '@auditoria-sst' }, async ({ page }) => {
   await page.goto('/app/sst?seccion=estandares&estandar=6.1.1&tab=registro', {
     waitUntil: 'networkidle',
   });

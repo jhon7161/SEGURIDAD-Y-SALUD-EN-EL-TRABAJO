@@ -542,6 +542,17 @@
     background: white;
     box-shadow: var(--elevation);
   }
+  #root .app-shell .sst-epi-nav,
+  body .app-shell .sst-epi-nav__tab:not(.sst-epi-nav__tab--active) {
+    background: var(--surface);
+  }
+  body .app-shell .sst-epi-nav__current b {
+    color: var(--brand-strong);
+  }
+  body .app-shell .sst-epi-nav__tab:focus-visible {
+    outline: 2px solid var(--brand-strong);
+    outline-offset: 2px;
+  }
   body .app-shell .ar {
     background: transparent;
     padding: 0;

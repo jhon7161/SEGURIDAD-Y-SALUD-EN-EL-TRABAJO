@@ -15,7 +15,7 @@ test.describe('Sincronización del plan anual con su origen', () => {
     await expect(cards.first().getByText('Cancelar actividad')).toBeVisible();
   });
 
-  test('cancela una actividad con motivo, lo persiste y permite reactivarla', async ({
+  test('cancela una actividad con motivo, lo persiste y permite reactivarla', { tag: '@auditoria-sst' }, async ({
     page,
   }) => {
     test.setTimeout(180_000);

@@ -29,9 +29,10 @@ test('la matriz de cobertura cruza los 60 estándares con sus fuentes', async ({
   await expect(
     page.locator('tr[data-standard-code="2.4.1"]'),
   ).toContainText(/Plan Anual de Trabajo/i);
-  await expect(
-    page.locator('tr[data-standard-code="2.4.1"]'),
-  ).toContainText('Ver plan');
+  const plan = page.locator('tr[data-standard-code="2.4.1"] td[data-label="Plan anual"]');
+  await expect(plan.getByRole('link', { name: 'Ver plan' })).toHaveAttribute(
+    'href', '/app/sst?seccion=diseno&paso=plan&year=2027',
+  );
   await expect(
     page.locator('tr[data-standard-code="2.4.1"]'),
   ).toContainText('Abrir estándar');
