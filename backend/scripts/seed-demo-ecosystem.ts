@@ -9,6 +9,7 @@
  *  - Evidencias 2027 vigentes, por vencer y vencidas para mostrar el puntaje verificado.
  *  - Acciones 2027 abiertas y vencidas conectadas a estándares.
  */
+import { colombiaToday } from '../src/lib/dates.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,7 +69,7 @@ await db.connect();
 const appPool = new Pool({ connectionString: env.DATABASE_URL_APP_BACKEND });
 
 function isoDate(offsetDays = 0) {
-  const date = new Date();
+  const date = new Date(colombiaToday() + 'T00:00:00Z');
   date.setUTCDate(date.getUTCDate() + offsetDays);
   return date.toISOString().slice(0, 10);
 }

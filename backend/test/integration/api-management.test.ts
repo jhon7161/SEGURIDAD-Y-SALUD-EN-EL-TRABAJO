@@ -385,4 +385,27 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
     });
     await expectStatus(h, 'DELETE', `${endpoint}/${id}`, 200, { token: adminToken });
   });
+
+  it('solo una de dos altas SVE simultáneas crea la inscripción y permite reingreso tras retirar', async () => {
+    const year = colombiaYear();
+    const path = '/v1/tenant/sst/management-records';
+    const enroll = () => h.call('POST', path, {
+      token: adminToken,
+      body: {
+        record_type: 'otro', standard_codes: ['3.1.4'], title: 'Inscripción SVE',
+        responsible_employee_id: employeeId, start_date: `${year}-01-01`,
+        metadata: { sve: true, sve_program: 'visual', employee_id: employeeId, year },
+      },
+    });
+    const results = await Promise.all([enroll(), enroll()]);
+    expect(results.map(r => r.statusCode).sort()).toEqual([201, 409]);
+    expect(results.find(r => r.statusCode === 409)?.body.error.code).toBe('sve_already_enrolled');
+    const first = results.find(r => r.statusCode === 201)!.body.id;
+    const remove = (id: string) => expectStatus(h, 'DELETE', `${path}/${id}`, 200, { token: adminToken });
+    await remove(first);
+    const second = await enroll();
+    expect(second.statusCode).toBe(201);
+    expect(second.body.id).not.toBe(first);
+    await remove(second.body.id);
+  });
 });

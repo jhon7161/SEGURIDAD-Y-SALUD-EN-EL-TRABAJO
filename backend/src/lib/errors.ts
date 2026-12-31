@@ -29,6 +29,7 @@ export type ErrorCode =
   | 'committee_invalid_conformation'
   | 'committee_no_voters'
   | 'risk_assessment_not_found'
+  | 'sve_already_enrolled'
   | 'epp_item_not_found'
   | 'epp_stock_insufficient'
   | 'epp_biometric_required'

@@ -1,3 +1,4 @@
+import { syncManagementRecordToPlan } from '../src/modules/tenant/sst/plan-sync.js';
 import { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
 import { getStandardWorkspace } from '../src/modules/tenant/sst/workspace-service.js';
@@ -75,6 +76,46 @@ describe('histórico anual SG-SST', () => {
       expect(after).toMatchObject({ can_edit:false, auto_evidence:null, historical_source:'history' });
       await db.exec("DELETE FROM sst.standard_record_history WHERE id='1'");
       expect(await read()).toMatchObject({record:null, historical_source:'unavailable'});
+    } finally {
+      await db.close();
+    }
+  }, 30000);
+
+  it('solo sincroniza AT/EL y reevaluaciones con planes activos o en borrador', async () => {
+    const db = new PGlite();
+    const id = '00000000-0000-4000-8000-000000000001';
+    try {
+      await db.exec(`
+        CREATE SCHEMA sst;
+        CREATE TABLE sst.cycles (tenant_id text, year int, status text, design jsonb);
+        INSERT INTO sst.cycles (tenant_id,year,status) VALUES
+          ('demo',2024,'closed'), ('demo',2025,'closing'), ('demo',2026,'active'),
+          ('demo',2027,'draft'), ('otra',2028,'active');`);
+      await db.query('UPDATE sst.cycles SET design=$1::jsonb', [JSON.stringify({
+        plan: [{ id: 'item', source: 'atel', source_ref: id, status: 'planned' }],
+      })]);
+      let metadata: Record<string, unknown> = {};
+      const writes: number[] = [];
+      const { pool } = createFakePool(async (sql, params) => {
+        if (sql.includes('FROM sst.management_records')) {
+          return ok([{ id, record_type: 'atel', status: 'cancelled', metadata }]);
+        }
+        if (sql.includes('FROM sst.cycles')) {
+          return ok((await db.query(sql, params)).rows as Record<string, unknown>[]);
+        }
+        if (sql.includes('UPDATE sst.cycles')) writes.push(Number(params?.[1]));
+        return ok();
+      });
+      const client = await pool.connect();
+      await syncManagementRecordToPlan(client, 'demo', id);
+      expect(writes).toEqual([2026, 2027]);
+      writes.length = 0;
+      for (const cycle_year of [2024, 2025, 2026, 2027, 2028]) {
+        metadata = { source: 'execution_review', cycle_year, plan_kind: 'plan', item_id: 'item' };
+        await syncManagementRecordToPlan(client, 'demo', id);
+      }
+      expect(writes).toEqual([2026, 2027]);
+      client.release();
     } finally {
       await db.close();
     }

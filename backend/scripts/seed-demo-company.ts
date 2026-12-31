@@ -8,6 +8,7 @@
  * Requiere backend/.env.local y que el esquema esté migrado.
  * El script es idempotente: elimina y recrea únicamente la empresa demo.
  */
+import { colombiaToday, colombiaYear } from '../src/lib/dates.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -67,7 +68,7 @@ function log(section, message = '') {
 }
 
 function dateOffset(days) {
-  const d = new Date();
+  const d = new Date(colombiaToday() + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
@@ -755,7 +756,7 @@ async function main() {
   const accountByEmployee = new Map(
     users.filter((user) => user.employee_id).map((user) => [user.employee_id, user]),
   );
-  const currentYear = new Date().getUTCFullYear();
+  const currentYear = colombiaYear();
 
   log('página pública', 'Publicando página institucional y vacantes');
   await superuser.query(`DELETE FROM core.public_pages WHERE tenant_id = $1`, [tenantId]);
@@ -1722,7 +1723,6 @@ async function main() {
     const { createPayrollPeriod, calculatePayrollPeriod } = await import(
       '../src/modules/tenant/payroll/service.js'
     );
-    const { colombiaToday } = await import('../src/lib/dates.js');
     const [year, month] = colombiaToday().split('-').map(Number);
     const period = await createPayrollPeriod(pool, actor, { year, month });
     await calculatePayrollPeriod(pool, actor, period.id);
