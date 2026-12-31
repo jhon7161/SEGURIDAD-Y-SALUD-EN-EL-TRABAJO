@@ -66,6 +66,8 @@ function WorkerReturns({ selectedEmployeeId }: { selectedEmployeeId: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [certificate, setCertificate] = useState<CertificateView | null>(null);
 
+  const latestReturnDate = colombiaDay();
+  const futureReturn = returnDate > latestReturnDate;
   const term = search.trim();
   const { currentData: employeesData, isFetching: searching, isError: searchFailed, refetch: retrySearch } = useGetEmployeesQuery(
     { search: term },
@@ -113,7 +115,7 @@ function WorkerReturns({ selectedEmployeeId }: { selectedEmployeeId: string }) {
   }
 
   async function submitReturn() {
-    if (!context || busy || !canManage || invalidQuantity || !returnDate) return;
+    if (!context || busy || !canManage || invalidQuantity || !returnDate || returnDate > colombiaDay()) return;
     setError(null);
     setNotice(null);
     const items = selected.filter(item => item.quantity > 0);
@@ -444,9 +446,12 @@ function WorkerReturns({ selectedEmployeeId }: { selectedEmployeeId: string }) {
                   className="input"
                   type="date"
                   disabled={busy || !canManage}
+                  max={latestReturnDate}
+                  aria-invalid={futureReturn}
                   value={returnDate}
                   onChange={(event) => setReturnDate(event.target.value)}
                 />
+                {futureReturn && <span role="alert">La fecha de devolución no puede ser futura.</span>}
               </label>
               <label className="field">
                 <span>Observaciones de la devolución</span>
@@ -466,7 +471,7 @@ function WorkerReturns({ selectedEmployeeId }: { selectedEmployeeId: string }) {
               <button
                 type="button"
                 className="button button--primary"
-                disabled={busy || !canManage || invalidQuantity || !selectedUnits || !returnDate}
+                disabled={busy || !canManage || invalidQuantity || !selectedUnits || !returnDate || futureReturn}
                 onClick={() => void submitReturn()}
               >
                 {saving ? 'Registrando…' : 'Registrar devolución'}

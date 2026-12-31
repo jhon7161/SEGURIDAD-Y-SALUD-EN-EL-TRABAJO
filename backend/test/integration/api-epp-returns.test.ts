@@ -99,6 +99,14 @@ describeDb('integración HTTP: devolución de EPP uniforme y paz y salvo SST', (
     );
     expect(blocked.body.error.code).toBe('conflict');
 
+    for (const returned_at of ['2999-01-01', '2026-02-30']) {
+      await expectStatus(h, 'POST', '/v1/tenant/sst/epp/returns', 400, {
+        token, body: {
+          employee_id: employeeId, returned_at,
+          items: [{ epp_id: eppId, quantity: 1, condition: 'bueno' }],
+        },
+      });
+    }
     const returned = await expectStatus(
       h,
       'POST',

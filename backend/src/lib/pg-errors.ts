@@ -22,6 +22,10 @@ export function mapPostgresError(error: unknown): AppError {
     );
   }
 
+  if (pgError.code === '23514' && pgError.constraint === 'epp_return_on_or_before_registration') {
+    return new AppError('bad_request', 'La fecha de devolución no puede ser futura.', 400);
+  }
+
   if (pgError.code === '23505') {
     switch (pgError.constraint) {
       case 'uq_sst_sve_enrollment':
