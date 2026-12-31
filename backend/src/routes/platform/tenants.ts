@@ -56,7 +56,7 @@ const tenantRoutes: FastifyPluginAsync = async (app) => {
   app.get('/tenants/:id/admins', platformGuard, async (request, reply) => {
     const params = tenantParamsSchema.parse(request.params);
     const result = await listTenantAdmins(app.db, params.id, actorFrom(request));
-    return reply.send(result);
+    return reply.header('Cache-Control', 'no-store').send(result);
   });
 
   // El superadmin crea un administrador adicional con contraseña definida por él.
@@ -83,7 +83,7 @@ const tenantRoutes: FastifyPluginAsync = async (app) => {
         email: body.email,
         password: body.password,
       });
-      return reply.send(result);
+      return reply.header('Cache-Control', 'no-store').send(result);
     },
   );
 

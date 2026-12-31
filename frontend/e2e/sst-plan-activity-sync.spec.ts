@@ -36,7 +36,20 @@ test.describe('Sincronización del plan anual con su origen', () => {
     }
 
     async function save() {
-      await page.getByRole('button', { name: 'Guardar borrador' }).first().click();
+      const [saved, refreshed] = await Promise.all([
+        page.waitForResponse(r =>
+          r.request().method() === 'PUT' && r.url().endsWith('/ecosystem/cycles/2027/design'),
+        ),
+        page.waitForResponse(r =>
+          r.request().method() === 'GET' && r.url().includes('/ecosystem/overview?year=2027'),
+        ),
+        page.getByRole('button', { name: 'Guardar borrador' }).first().click(),
+      ]);
+      expect(saved.ok()).toBe(true);
+      expect(refreshed.ok()).toBe(true);
+      const overview = await refreshed.json();
+      expect(overview.cycle.id).toBeTruthy();
+      expect(overview.design.plan).toContainEqual(expect.objectContaining({ activity }));
       await expect(page.getByText(/guardado\. El ciclo queda/i)).toBeVisible({
         timeout: 30_000,
       });
