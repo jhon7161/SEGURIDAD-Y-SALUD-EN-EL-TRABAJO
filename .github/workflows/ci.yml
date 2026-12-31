@@ -213,7 +213,7 @@ jobs:
           npx playwright test --grep "$filtro"
       - name: Publicar reporte Playwright
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-${{ strategy.job-index }}
           path: |
