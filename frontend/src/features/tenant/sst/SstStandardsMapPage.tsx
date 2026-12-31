@@ -1,4 +1,4 @@
-import { currentYear } from '../../../lib/year';
+import { colombiaDay, currentYear } from '../../../lib/year';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
@@ -272,7 +272,7 @@ export function SstStandardsMapPage({
   );
   const location = useLocation();
   const context = useAppSelector((state) => state.auth.context);
-  const { data, isLoading, isError } = useGetSstSelfAssessmentQuery(
+  const { currentData: data, isLoading, isError } = useGetSstSelfAssessmentQuery(
     { year },
     {
       refetchOnFocus: true,
@@ -281,7 +281,7 @@ export function SstStandardsMapPage({
     },
   );
   const { data: activityData } = useGetSstEconomicActivityQuery();
-  const { data: managementData } = useGetSstManagementRecordsQuery();
+  const { currentData: managementData } = useGetSstManagementRecordsQuery({ year });
   const planning = useSstPlanningContext(year);
   const [finalize, { isLoading: finalizing }] =
     useFinalizeSstSelfAssessmentMutation();
@@ -381,10 +381,9 @@ export function SstStandardsMapPage({
   const pendingCount = summary?.pending ?? 0;
   const partialCount = summary?.partial ?? 0;
 
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const in14DaysIso = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
+  const now = new Date();
+  const todayIso = colombiaDay(now);
+  const in14DaysIso = colombiaDay(new Date(now.getTime() + 14 * 86400000));
   const attention = useMemo(() => {
     const withDueDate = allItems.filter(
       (item) =>
@@ -1196,6 +1195,7 @@ export function SstStandardsMapPage({
       {selectedSite && (
         <SstSiteDashboardView
           site={selectedSite}
+          year={year}
           onClose={() => setSelectedSite(null)}
         />
       )}

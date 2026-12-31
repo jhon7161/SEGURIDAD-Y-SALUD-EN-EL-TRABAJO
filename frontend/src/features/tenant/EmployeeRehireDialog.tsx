@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { colombiaDay as today } from '../../lib/year';
 import { queryErrorMessage } from '../../lib/api';
 import { FullScreenView } from '../../components/FullScreenView';
 import { Alert } from '../../components/Alert';
@@ -17,12 +18,6 @@ interface EmployeeRehireDialogProps {
   employee: TenantEmployee | null;
   onClose: () => void;
   onSuccess: (message: string) => void;
-}
-
-function today(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
 }
 
 const CONTRACT_TYPES = [

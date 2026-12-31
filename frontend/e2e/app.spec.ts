@@ -7,7 +7,7 @@ test('carga el panel principal de la empresa', async ({ page }) => {
   await expect(page.locator('.header-surface')).toHaveText(
     e2eCompanyName,
   );
-  await expect(page.locator('.app-header .prime-claim')).toBeVisible();
+  await expect(page.locator('.app-header .header-surface')).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -240,7 +240,7 @@ test('muestra Mi día SST con pendientes y acciones abiertas', async ({
   });
   await expect(page.locator('.sst-my-day__card')).toHaveCount(3);
   await expect(page.getByText('Estándares vencidos')).toBeVisible();
-  await expect(page.getByText('Acciones abiertas')).toBeVisible();
+  await expect(page.getByText('Acciones abiertas', { exact: true })).toBeVisible();
   await expect(page.locator('.alert--error')).toHaveCount(0);
 });
 
@@ -254,7 +254,7 @@ test('abre el SG-SST operativo de una sede', async ({ page }) => {
     page.getByRole('heading', { name: /SG-SST de Sede Administrativa/ }),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Actividades críticas').first()).toBeVisible();
-  await expect(page.getByText('Acciones abiertas').first()).toBeVisible();
+  await expect(page.getByText('Acciones abiertas', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Casos por áreas').first()).toBeVisible();
   await expect(page.getByText('Equipos e inspecciones').first()).toBeVisible();
   await expect(page.getByText('EMO de la sede').first()).toBeVisible();

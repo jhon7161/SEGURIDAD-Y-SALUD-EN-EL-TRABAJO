@@ -1,3 +1,4 @@
+import { colombiaToday } from '../../src/lib/dates.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createApiHarness,
@@ -10,7 +11,7 @@ const RUN = process.env.RUN_DB_INTEGRATION === '1';
 const describeDb = RUN ? describe : describe.skip;
 
 function dateOffset(days: number): string {
-  const now = new Date();
+  const now = new Date(colombiaToday() + 'T00:00:00Z');
   now.setUTCDate(now.getUTCDate() + days);
   return now.toISOString().slice(0, 10);
 }
@@ -2206,7 +2207,8 @@ describeDb('integración HTTP: núcleo de empresa, TH y cumplimiento', () => {
     ).toBe(true);
 
     const months = [
-      dateOffset(-30).slice(0, 7),
+      new Date(Date.UTC(Number(dateOffset(0).slice(0, 4)), Number(dateOffset(0).slice(5, 7)) - 2, 1))
+        .toISOString().slice(0, 7),
       dateOffset(0).slice(0, 7),
     ].join(',');
     const history = await expectStatus(

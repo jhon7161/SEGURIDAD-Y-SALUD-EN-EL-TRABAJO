@@ -34,7 +34,7 @@ export const affiliationsEndpoints = (builder: TenantBuilder) => ({
       method: 'POST',
       body,
     }),
-    invalidatesTags: ['Affiliations', 'SstCampaign', 'Compliance'],
+    invalidatesTags: ['Affiliations', 'SstCampaign', 'Compliance', 'SstSelfAssessment', 'StandardWorkspace'],
   }),
   assignAffiliation: builder.mutation<
     { id: string },
@@ -53,7 +53,7 @@ export const affiliationsEndpoints = (builder: TenantBuilder) => ({
       method: 'POST',
       body,
     }),
-    invalidatesTags: ['Affiliations', 'Compliance', 'SstCampaign'],
+    invalidatesTags: ['Affiliations', 'Compliance', 'SstCampaign', 'EmployeeProfile', 'Onboarding', 'Shifts', 'SstSelfAssessment', 'StandardWorkspace'],
   }),
   updateAffiliation: builder.mutation<
     { id: string },
@@ -64,7 +64,7 @@ export const affiliationsEndpoints = (builder: TenantBuilder) => ({
       method: 'PATCH',
       body,
     }),
-    invalidatesTags: ['Affiliations'],
+    invalidatesTags: ['Affiliations', 'Compliance', 'SstCampaign', 'EmployeeProfile', 'Onboarding', 'Shifts', 'SstSelfAssessment', 'StandardWorkspace'],
   }),
   terminateAffiliation: builder.mutation<
     { id: string; status: string },
@@ -75,6 +75,6 @@ export const affiliationsEndpoints = (builder: TenantBuilder) => ({
       method: 'POST',
       body,
     }),
-    invalidatesTags: ['Affiliations'],
+    invalidatesTags: ['Affiliations', 'Compliance', 'SstCampaign', 'EmployeeProfile', 'Onboarding', 'Shifts', 'SstSelfAssessment', 'StandardWorkspace'],
   }),
 });

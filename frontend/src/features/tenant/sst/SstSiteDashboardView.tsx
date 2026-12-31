@@ -1,4 +1,4 @@
-import { currentYear } from '../../../lib/year';
+import { colombiaDay } from '../../../lib/year';
 import { Link } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
 import { FullScreenView } from '../../../components/FullScreenView';
@@ -13,6 +13,7 @@ import {
 } from '../../api/tenantApi';
 
 interface SstSiteDashboardViewProps {
+  year: number;
   site: SstTenantActivitySite;
   onClose: () => void;
 }
@@ -38,24 +39,25 @@ function shortDate(value: string | null | undefined): string {
 
 export function SstSiteDashboardView({
   site,
+  year,
   onClose,
 }: SstSiteDashboardViewProps) {
-  const year = currentYear;
-  const management = useGetSstManagementRecordsQuery({ site_id: site.id });
+  const today = colombiaDay();
+  const management = useGetSstManagementRecordsQuery({ site_id: site.id, year });
   const cases = useGetSstCasesQuery({ year });
   const equipment = useGetSstEquipmentQuery({ site_id: site.id });
   const exams = useGetEmoExamsQuery();
   const critical = useGetSstCriticalActivitiesQuery();
 
-  const openActions = (management.data?.items ?? []).filter(
+  const openActions = (management.currentData?.items ?? []).filter(
     (record) =>
       record.status === 'planned' || record.status === 'in_progress',
   );
   const overdueActions = openActions.filter(
     (record) =>
-      record.due_date && record.due_date < new Date().toISOString().slice(0, 10),
+      record.due_date && record.due_date < today,
   );
-  const siteCases = (cases.data?.items ?? []).filter(
+  const siteCases = (cases.currentData?.items ?? []).filter(
     (item) => item.site_id === site.id,
   );
   const openCases = siteCases.filter((item) =>
@@ -72,8 +74,8 @@ export function SstSiteDashboardView({
     (item) => item.site_id === site.id && item.is_active,
   );
   const isLoading =
-    (!management.data && management.isLoading) ||
-    (!cases.data && cases.isLoading) ||
+    (!management.currentData && management.isLoading) ||
+    (!cases.currentData && cases.isLoading) ||
     (!equipment.data && equipment.isLoading) ||
     (!exams.data && exams.isLoading) ||
     (!critical.data && critical.isLoading);
@@ -129,14 +131,14 @@ export function SstSiteDashboardView({
             <span className="stat-hint">Activas en esta sede</span>
           </article>
           <article className="stat-card stat-card--module">
-            <span className="stat-label">Acciones abiertas</span>
+            <span className="stat-label">Acciones abiertas · {year}</span>
             <strong className="stat-value">{openActions.length}</strong>
             <span className="stat-hint">
               {overdueActions.length} vencida(s)
             </span>
           </article>
           <article className="stat-card stat-card--module">
-            <span className="stat-label">Casos abiertos</span>
+            <span className="stat-label">Casos abiertos · {year}</span>
             <strong className="stat-value">{openCases.length}</strong>
             <span className="stat-hint">{siteCases.length} en total</span>
           </article>
@@ -203,7 +205,7 @@ export function SstSiteDashboardView({
                 </p>
               </div>
               <Link
-                to="/app/sst/mejora"
+                to={`/app/sst/mejora?year=${year}`}
                 className="button button--ghost button--small"
               >
                 Abrir plan
@@ -237,7 +239,7 @@ export function SstSiteDashboardView({
                 </p>
               </div>
               <Link
-                to={`/app/sst/comunicacion?site=${site.id}&vista=casos`}
+                to={`/app/sst/comunicacion?site=${site.id}&vista=casos&year=${year}`}
                 className="button button--ghost button--small"
               >
                 Ver casos
@@ -272,7 +274,7 @@ export function SstSiteDashboardView({
                 </p>
               </div>
               <Link
-                to="/app/sst?seccion=estandares&estandar=4.2.4&tab=registro"
+                to={`/app/sst?seccion=estandares&estandar=4.2.4&tab=registro&year=${year}`}
                 className="button button--ghost button--small"
               >
                 Abrir 4.2.4
@@ -344,7 +346,7 @@ export function SstSiteDashboardView({
 
         <div className="site-dashboard__links">
           <Link
-            to="/app/sst?seccion=mapa"
+            to={`/app/sst?seccion=mapa&year=${year}`}
             className="button button--ghost button--small"
           >
             Volver al Mapa PHVA

@@ -76,9 +76,17 @@ async function loadPolicyRecord(
   standardCode: string,
 ): Promise<PolicyRecordRow | null> {
   const result = await client.query<PolicyRecordRow>(
-    `SELECT payload, updated_at::text
-       FROM sst.standard_records
-      WHERE tenant_id = $1 AND standard_code = $2 AND deleted_at IS NULL`,
+    // La publicación es inmutable. Editar la ficha prepara la próxima versión.
+    `SELECT p.payload || jsonb_build_object(
+              'policy_version', p.version,
+              'published_at', p.published_at,
+              'policy_summary', coalesce(p.summary, p.payload->>'policy_summary'),
+              'policy_date', p.policy_date, 'signed_by', p.signed_by
+            ) AS payload, p.published_at::text AS updated_at
+       FROM sst.policy_publications p
+      WHERE p.tenant_id = $1 AND p.standard_code = $2
+        AND p.published_at <= now()
+      ORDER BY p.published_at DESC, p.id DESC LIMIT 1`,
     [tenantId, standardCode],
   );
   return result.rows[0] ?? null;

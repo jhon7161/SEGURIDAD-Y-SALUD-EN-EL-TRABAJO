@@ -28,6 +28,8 @@ it('cruza participantes, intentos y aprobaciones por empresa y vigencia', async 
     await db.exec(`
       CREATE SCHEMA hr;
       CREATE SCHEMA sst;
+      CREATE SCHEMA app;
+      CREATE FUNCTION app.sst_evidence_object_present(int) RETURNS boolean LANGUAGE sql AS 'SELECT true';
       CREATE TABLE sst.responsibility_assignments(id int,employee_id int,tenant_id text,audience text,status text,deleted_at date);
       CREATE TABLE sst.sst_responsibles(id int,tenant_id text,course_file_path text,course_date date,course_expires_at date);
       CREATE TABLE sst.course_evidences(id int,employee_id int,tenant_id text,course_code text,status text,hours int,file_path text,issued_at date,expires_at date);

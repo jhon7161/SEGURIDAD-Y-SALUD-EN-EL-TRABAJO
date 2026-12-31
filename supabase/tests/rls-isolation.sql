@@ -141,7 +141,7 @@ BEGIN
           'X', 'Intento cross-tenant', false);
   RAISE EXCEPTION 'FALLO: se permitió INSERT cross-tenant';
 EXCEPTION
-  WHEN OTHERS THEN
+  WHEN insufficient_privilege THEN
     RAISE NOTICE 'TI-05 INSERT cross-tenant DENEGADO (OK): %', SQLERRM;
 END $$;
 --;SPLIT
@@ -215,18 +215,16 @@ BEGIN
   INSERT INTO core.platform_admins (user_id, status) VALUES (gen_random_uuid(), 'active');
   RAISE EXCEPTION 'FALLO: se permitió INSERT en platform_admins';
 EXCEPTION
-  WHEN OTHERS THEN
+  WHEN insufficient_privilege THEN
     RAISE NOTICE 'TI-11 INSERT en platform_admins DENEGADO (OK): %', SQLERRM;
 END $$;
 --;SPLIT
 -- ===================== STORAGE (objetos) =====================
--- ADVERTENCIA: el aislamiento de Storage se valida con auth.jwt() (JWT de Auth),
--- NO con app.set_tenant_context. En SQL directo como postgres (superuser) el RLS
--- se BYPASEA, así que estas pruebas NO son concluyentes por este medio. El frontend
--- opera Storage vía la API de Supabase con el JWT del usuario, donde SÍ aplica.
--- Inyectamos el JWT simulado como postgres (puede fijar request.jwt.claims) para
--- documentar el comportamiento esperado; ver RLS-ARQUITECTURA-Y-PRUEBAS.md.
+-- Ejecutar solo en un laboratorio aislado. Probar cada operación con el rol
+-- autenticado y la misma identidad, sin privilegios del dueño de la tabla.
 RESET ROLE;
+GRANT SELECT ON public._rls_iso TO authenticated;
+SET LOCAL ROLE authenticated;
 --;SPLIT
 -- JWT simulado de un miembro de A con acceso tenant_wide y permisos de contrato.
 SELECT set_config(
@@ -252,15 +250,8 @@ BEGIN
   -- Si el INSERT tuvo éxito, el RLS de Storage NO lo denegó => fallo de seguridad.
   RAISE EXCEPTION 'TI-12-FALLO: el INSERT cross-tenant en Storage fue PERMITIDO (vulnerabilidad)';
 EXCEPTION
-  WHEN OTHERS THEN
-    IF SQLSTATE = '42501' OR SQLERRM LIKE '%row-level security%' THEN
-      RAISE NOTICE 'TI-12 OK: INSERT cross-tenant en Storage DENEGADO por RLS: %', SQLERRM;
-    ELSE
-      -- En SQL directo como postgres (superuser) el RLS se bypasea, por lo que el
-      -- INSERT se permite sin pasar por la política. Esto NO prueba el aislamiento;
-      -- validar Storage vía API de Supabase (donde el JWT del usuario SÍ viaja).
-      RAISE NOTICE 'TI-12 INCONCLUSO: el INSERT no fue denegado por RLS (superuser bypasea RLS en SQL directo). Validar Storage vía API.';
-    END IF;
+  WHEN insufficient_privilege THEN
+    RAISE NOTICE 'TI-12 denegada la escritura de A en B. Comprobar el control positivo TI-13.';
 END $$;
 --;SPLIT
 -- ---------- TI-13: escritura en bucket PROPIO es PERMITIDA (luego se revierte) ----------
@@ -273,6 +264,8 @@ BEGIN
           (SELECT user_id FROM public._rls_iso WHERE k = 'A'));
   RAISE NOTICE 'TI-13 escritura en bucket propio PERMITIDA (OK)';
 END $$;
+--;SPLIT
+RESET ROLE;
 --;SPLIT
 -- ===================== CONTROL: el dueño ve TODOS los tenants =====================
 -- Demuestra que los datos existen y que RLS (no la ausencia de datos) es lo que
@@ -287,4 +280,4 @@ DROP TABLE IF EXISTS public._rls_iso;
 -- Todo se descarta: ninguna empresa, sede, usuario ni objeto de prueba queda.
 ROLLBACK;
 --;SPLIT
-SELECT 'RESULTADO: si llegaste aquí sin excepciones, el aislamiento de tenant está certificado.' AS estado;
+SELECT 'Fin de los casos de prueba. Comprueba los conteos esperados y los avisos.' AS estado;

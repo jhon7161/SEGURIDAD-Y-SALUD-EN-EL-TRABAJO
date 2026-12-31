@@ -437,8 +437,12 @@ test('los indicadores se sincronizan sin botones de precarga', async ({ page }) 
   await expect(
     page.getByRole('heading', { name: 'Indicadores 3.3: accidentalidad y ausentismo' }),
   ).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('#estructura tbody tr')).toHaveCount(11);
-  await expect(page.locator('#proceso tbody tr')).toHaveCount(18);
+  const groups = page.getByRole('navigation', { name: 'Grupos de indicadores' });
+  await page.getByRole('button', { name: 'Matriz anual', exact: true }).click();
+  await groups.getByRole('button', { name: 'Estructura' }).click();
+  await expect(page.locator('#estructura .measure-scroll tbody tr')).toHaveCount(11);
+  await groups.getByRole('button', { name: 'Proceso', exact: true }).click();
+  await expect(page.locator('#proceso .measure-scroll table[aria-label^="Indicadores de"] thead th:not(:first-child)')).toHaveCount(18);
   await expect(page.locator('#proceso')).not.toContainText('Por consolidar');
   await expect(page.locator('#proceso .sst-standard-link')).toHaveCount(18);
   const processLinks = await page
@@ -447,7 +451,8 @@ test('los indicadores se sincronizan sin botones de precarga', async ({ page }) 
       elements.map((element) => element.getAttribute('href') ?? ''),
     );
   expect(new Set(processLinks).size).toBe(18);
-  await expect(page.locator('#resultado-decreto tbody tr')).toHaveCount(9);
+  await groups.getByRole('button', { name: 'Otros' }).click();
+  await expect(page.locator('#resultado-decreto .measure-scroll table[aria-label^="Indicadores de"] thead th:not(:first-child)')).toHaveCount(9);
   await expect(page.locator('#resultado-decreto')).not.toContainText(
     'Por consolidar',
   );
@@ -468,6 +473,9 @@ test('cada indicador de Mediciones abre su estándar fuente', async ({
   ).toBeVisible({ timeout: 30_000 });
   const standardHref = /\/app\/sst\?seccion=estandares&estandar=\d+\.\d+\.\d+(&|$)/;
 
+  const groups = page.getByRole('navigation', { name: 'Grupos de indicadores' });
+  await page.getByRole('button', { name: 'Matriz anual', exact: true }).click();
+  await groups.getByRole('button', { name: 'Proceso', exact: true }).click();
   const processLinks = page.locator('#proceso .sst-standard-link');
   await expect(processLinks).toHaveCount(18);
   const processHrefs = await processLinks.evaluateAll((elements) =>
@@ -476,6 +484,7 @@ test('cada indicador de Mediciones abre su estándar fuente', async ({
   expect(new Set(processHrefs).size).toBe(18);
   expect(processHrefs.every((href) => standardHref.test(href))).toBe(true);
 
+  await groups.getByRole('button', { name: 'Otros' }).click();
   const resultLinks = page.locator('#resultado-decreto .sst-standard-link');
   await expect(resultLinks).toHaveCount(9);
   const resultHrefs = await resultLinks.evaluateAll((elements) =>
@@ -483,6 +492,7 @@ test('cada indicador de Mediciones abre su estándar fuente', async ({
   );
   expect(new Set(resultHrefs).size).toBe(9);
 
+  await groups.getByRole('button', { name: 'Proceso', exact: true }).click();
   await processLinks.first().click();
   await expect(page).toHaveURL(
     /\/app\/sst\?seccion=estandares&estandar=\d\.\d+\.\d+&year=2026/,

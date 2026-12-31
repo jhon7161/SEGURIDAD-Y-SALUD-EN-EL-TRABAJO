@@ -240,6 +240,8 @@ it('aísla las fichas, usa la última revisión legal y excluye la propia evalua
   try {
     await db.exec(`
     CREATE SCHEMA sst;
+      CREATE SCHEMA app;
+      CREATE FUNCTION app.sst_evidence_object_present(int) RETURNS boolean LANGUAGE sql AS 'SELECT true';
     CREATE TABLE sst.annual_reviews(tenant_id text,year int,kind text,entry_id int,revision int,payload jsonb);
     CREATE TABLE sst.standard_records_annual(tenant_id text,year int,standard_code text,status text,payload jsonb,deleted_at date);
     CREATE TABLE sst.self_assessments(id int,tenant_id text,year int);

@@ -28,7 +28,12 @@ import {
 import { getEcosystemOverview } from '../src/modules/tenant/sst/ecosystem-service.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const env = Object.fromEntries(
+const ci = process.env.SST_CI_LOCAL === '1';
+if (ci) {
+  const { checkTestTarget } = await import('../../.github/scripts/check-sst-target.mjs');
+  checkTestTarget(process.env, 'e2e');
+}
+const env = ci ? process.env : Object.fromEntries(
   fs
     .readFileSync(path.resolve(here, '..', '.env.local'), 'utf8')
     .split(/\r?\n/)
@@ -50,7 +55,9 @@ const env = Object.fromEntries(
 const projectRef = env.DATABASE_URL_APP_BACKEND.match(
   /^postgresql:\/\/[^:]+\.([^:]+):/,
 )?.[1];
-const superuserUrl = env.DATABASE_URL_APP_BACKEND.replace(
+const superuserUrl = ci
+  ? 'postgresql://postgres:' + encodeURIComponent(env.SUPABASE_DB_PASSWORD) + '@127.0.0.1:54322/postgres'
+  : env.DATABASE_URL_APP_BACKEND.replace(
   /^postgresql:\/\/[^@]+@/,
   `postgresql://postgres.${projectRef}:${encodeURIComponent(env.SUPABASE_DB_PASSWORD)}@`,
 );
@@ -267,6 +274,7 @@ try {
     await recalculateSelfAssessment(appPool, actor, 2027);
     console.log('Autoevaluación 2027 creada y recalculada');
   } catch (error) {
+    if (ci) throw error;
     console.warn(
       'No se pudo recalcular la autoevaluación 2027 desde el servicio; se continúa:',
       error.message,
@@ -322,17 +330,22 @@ try {
     );
   };
 
-  await upsertCycle({
-    year: 2026,
-    status: 'closed',
-    design: design2026,
-    publishedAt: '2026-01-25T12:00:00Z',
-    closedAt: '2026-12-15T17:00:00Z',
-    closure: {
-      closedAt: '2026-12-15T17:00:00.000Z',
-      carryover: 7,
-    },
-  });
+  // La demo conserva un cierre anterior al formato con desglose por estándar.
+  // Calcular la foto mientras el año aún está abierto, nunca después del cierre.
+  const prior = await db.query('SELECT status FROM sst.cycles WHERE tenant_id=$1 AND year=2026', [tenantId]);
+  if (prior.rows[0]?.status !== 'closed') {
+    const snapshot = await getEcosystemOverview(appPool, actor, 2026);
+    await upsertCycle({
+      year: 2026, status: 'closed', design: design2026,
+      publishedAt: '2026-01-25T12:00:00Z', closedAt: '2026-12-15T17:00:00Z',
+      closure: {
+        closedAt: '2026-12-15T17:00:00.000Z',
+        summary: snapshot.summary,
+        gaps: snapshot.closureInfo.gaps,
+        carryover: snapshot.closureInfo.gaps.length,
+      },
+    });
+  }
   await upsertCycle({
     year: 2027,
     status: 'active',
@@ -352,6 +365,7 @@ try {
       LIMIT 1`,
     [tenantId],
   );
+  if (ci && !templateEvidence.rows.length) throw new Error('Falta el soporte de prueba');
   const template = templateEvidence.rows[0] ?? {
     file_path: `${tenantId}/ecosystem/demo-evidencia.pdf`,
     file_name: 'evidencia-demo.pdf',
@@ -462,6 +476,7 @@ try {
   try {
     await recalculateSelfAssessment(appPool, actor, 2027);
   } catch (error) {
+    if (ci) throw error;
     console.warn('No se pudo recalcular tras marcar brechas declaradas:', error.message);
   }
   console.log(
@@ -570,36 +585,6 @@ try {
     );
   }
   console.log(`Acciones 2027 sembradas: ${actions.length}`);
-
-  // 5. Actualizar el resumen de cierre del ciclo 2026 con el cálculo real.
-  try {
-    const overview2026 = await getEcosystemOverview(appPool, actor, 2026);
-    await db.query(
-      `UPDATE sst.cycles
-          SET closure = $3::jsonb, updated_at = now()
-        WHERE tenant_id = $1 AND year = $2`,
-      [
-        tenantId,
-        2026,
-        JSON.stringify({
-          closedAt: '2026-12-15T17:00:00.000Z',
-          summary: {
-            totalStandards: overview2026.summary.totalStandards,
-            declaredPct: overview2026.summary.declaredPct,
-            verifiedPct: overview2026.summary.verifiedPct,
-            verifiedRatingLabel: overview2026.summary.verifiedRatingLabel,
-          },
-          gaps: overview2026.closureInfo?.gaps?.slice(0, 20) ?? [],
-          carryover: overview2026.closureInfo?.gaps?.length ?? 0,
-        }),
-      ],
-    );
-    console.log(
-      `Cierre 2026 actualizado: verificado ${overview2026.summary.verifiedPct}% / declarado ${overview2026.summary.declaredPct}%`,
-    );
-  } catch (error) {
-    console.warn('No se pudo actualizar el resumen de cierre 2026:', error.message);
-  }
 
   const overview2027 = await getEcosystemOverview(appPool, actor, 2027);
   console.log(

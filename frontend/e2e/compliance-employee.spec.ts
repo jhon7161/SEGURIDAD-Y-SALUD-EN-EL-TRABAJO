@@ -8,7 +8,7 @@ test('colaborador: mis pendientes, acceso restringido al comité y canal confide
 }) => {
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await page.getByLabel(/Correo/).fill(EMPLOYEE_EMAIL);
-  await page.getByLabel(/Contrase/).fill(EMPLOYEE_PASSWORD);
+  await page.getByLabel(/Contrase/).fill(process.env.E2E_EMPLOYEE_PASSWORD || EMPLOYEE_PASSWORD);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/app(\/|$)/, { timeout: 30_000 });
 

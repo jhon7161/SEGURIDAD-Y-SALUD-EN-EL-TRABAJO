@@ -1,3 +1,4 @@
+import { evidenceFiles } from './storage-fixture.js';
 import { colombiaToday, colombiaYear } from '../../src/lib/dates.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -71,7 +72,7 @@ const FULL_DESIGN = {
   ],
   raci: {
     'Plan de trabajo anual': {
-      employer: 'A',
+      employer: 'A/R',
       sst_responsible: 'R',
       copasst: 'C',
       workers: 'I',
@@ -82,6 +83,7 @@ const FULL_DESIGN = {
 
 describeDb('integración HTTP: ecosistema SG-SST por ciclo anual', () => {
   let h: ApiHarness;
+  const files = evidenceFiles();
   let adminToken: string;
   let supervisorToken: string;
   let closedCycleYear: number;
@@ -161,7 +163,7 @@ describeDb('integración HTTP: ecosistema SG-SST por ciclo anual', () => {
   });
 
   afterAll(async () => {
-    await h.close();
+    try { await files.cleanup(); } finally { await h.close(); }
   });
 
   it('abre el ciclo en borrador sin diseño y bloquea publicar o cerrar sin diseño', async () => {
@@ -266,6 +268,7 @@ describeDb('integración HTTP: ecosistema SG-SST por ciclo anual', () => {
     expect(saved.body.design.plan).toHaveLength(1);
     expect(saved.body.design.training).toHaveLength(1);
     expect(saved.body.design.direction.objectives).toHaveLength(1);
+    expect(saved.body.design.raci['Plan de trabajo anual'].employer).toBe('A/R');
     expect(saved.body.design.raci['Plan de trabajo anual'].sst_responsible).toBe('R');
     expect(saved.body.design.sector_packages).toEqual(['salud_clinicas']);
 
@@ -337,7 +340,7 @@ describeDb('integración HTTP: ecosistema SG-SST por ciclo anual', () => {
         year: YEAR,
         standard_code: first!.code,
         title: 'Evidencia vigente con vencimiento futuro',
-        file_path: `${h.tenantA.tenantId}/ecosystem/${first!.code}-vigente.pdf`,
+        file_path: await files.upload(`${h.tenantA.tenantId}/standards/${first!.code}-vigente.pdf`),
         file_name: 'evidencia-vigente.pdf',
         signed_date: dateOffset(0),
         expires_at: dateOffset(120),
@@ -349,7 +352,7 @@ describeDb('integración HTTP: ecosistema SG-SST por ciclo anual', () => {
         year: YEAR,
         standard_code: second!.code,
         title: 'Evidencia por vencer en diez días',
-        file_path: `${h.tenantA.tenantId}/ecosystem/${second!.code}-por-vencer.pdf`,
+        file_path: await files.upload(`${h.tenantA.tenantId}/standards/${second!.code}-por-vencer.pdf`),
         file_name: 'evidencia-por-vencer.pdf',
         signed_date: dateOffset(-300),
         expires_at: dateOffset(10),
@@ -362,7 +365,7 @@ describeDb('integración HTTP: ecosistema SG-SST por ciclo anual', () => {
         year: YEAR,
         standard_code: structured!.code,
         title: 'Soporte sin actividades ni aprobación',
-        file_path: `${h.tenantA.tenantId}/standards/plan.pdf`,
+        file_path: await files.upload(`${h.tenantA.tenantId}/standards/plan.pdf`),
         signed_date: dateOffset(0),
       },
     });

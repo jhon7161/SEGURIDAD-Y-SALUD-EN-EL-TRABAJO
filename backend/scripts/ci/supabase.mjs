@@ -104,7 +104,12 @@ async function migrate(db) {
           [adminId],
         );
       }
+      // En PG17 el creador del rol no recibe automáticamente SET ROLE.
+      // Solo lo necesita la limpieza histórica, en la base efímera del runner.
+      const cleanup = file === '20261024001900_cleanup_test_helpers.sql';
+      if (cleanup) await db.query('GRANT app_backend TO postgres WITH SET TRUE, INHERIT FALSE');
       await db.query(readFileSync(join(migrations, file), 'utf8'));
+      if (cleanup) await db.query('GRANT app_backend TO postgres WITH SET FALSE, INHERIT FALSE');
     } catch (error) {
       throw new Error(file + ' (' + error.code + ') ' + error.message, { cause: error });
     }
@@ -174,6 +179,8 @@ async function prepare() {
       VITE_SUPABASE_URL: local.API_URL,
       VITE_SUPABASE_ANON_KEY: local.ANON_KEY,
     });
+    // El usuario empleado de la demo efímera se crea con la misma clave de CI.
+    cfg.E2E_EMPLOYEE_PASSWORD = cfg.E2E_PASSWORD;
     mask(cfg.E2E_PASSWORD);
     mask(cfg.E2E_AUDITOR_PASSWORD);
   }
@@ -194,13 +201,23 @@ async function prepare() {
     } else {
       execFileSync(
         process.execPath,
-        ['node_modules/tsx/dist/cli.mjs', 'scripts/seed-demo-company.ts'],
+        ['--import','tsx', 'scripts/seed-demo-company.ts'],
         {
           cwd: backend,
           stdio: 'inherit',
           env: { ...env, ...cfg, SKIP_DEMO_INDICATORS: '1' },
         },
       );
+      // Las migraciones se aplican antes de crear la empresa. Recuperar solo
+      // el bloque de datos de PESV, sin repetir DDL ni activar otras empresas.
+      const pesv = readFileSync(join(migrations, '20261222000600_pesv_module.sql'), 'utf8');
+      const fixture = pesv.split('-- 3. Datos demo para visualizar el módulo')[1]?.match(/DO \$\$[\s\S]+?END \$\$;/)?.[0];
+      if (!fixture) throw new Error('No se encontró la semilla del PESV');
+      await db.query(`INSERT INTO core.tenant_features (tenant_id, feature_code, enabled, enabled_at)
+        SELECT id, 'pesv', true, now() FROM core.tenants WHERE slug='demo-integral'
+        ON CONFLICT (tenant_id,feature_code) DO UPDATE SET enabled=true, enabled_at=now()`);
+      await db.query(fixture);
+      await db.query(readFileSync(join(backend, 'scripts/ci/calendar.sql'), 'utf8'));
       await addMember(
         db,
         auth,

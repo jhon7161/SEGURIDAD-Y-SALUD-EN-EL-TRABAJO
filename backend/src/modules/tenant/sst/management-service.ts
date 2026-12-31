@@ -1,3 +1,4 @@
+import { managementYearSql } from './management-year.js';
 import { prepareAtelFollowUp } from './atel-follow-up.js';
 import { validateExecutionAction } from './execution-follow-up.js';
 import { syncManagementRecordToPlan } from './plan-sync.js';
@@ -20,6 +21,7 @@ export interface ManagementActor {
 }
 
 export interface ManagementFilters {
+  year?: number;
   recordType?: string;
   status?: string;
   standardCode?: string;
@@ -479,6 +481,10 @@ export async function listManagementRecords(
       const params: unknown[] = [actor.tenantId];
       const where = ['r.tenant_id = $1', 'r.deleted_at IS NULL', "r.metadata->>'source' IS DISTINCT FROM 'document_review'"];
 
+      if (filters.year !== undefined) {
+        params.push(filters.year);
+        where.push(`${managementYearSql} = $${params.length}`);
+      }
       if (filters.riskAssessmentId) {
         params.push(filters.riskAssessmentId);
         where.push(`r.metadata->>'risk_assessment_id' = $${params.length}`);
@@ -594,14 +600,17 @@ function managementRecordYear(record: {
   start_date?: string | null;
   created_at?: string | null;
 }): number {
-  const rawYear = record.metadata?.year;
+  const rawYear = record.metadata?.year ?? record.metadata?.sve_year;
   const metaYear =
     typeof rawYear === 'number'
       ? rawYear
       : typeof rawYear === 'string' && /^\d{4}$/.test(rawYear)
         ? Number(rawYear)
         : null;
-  if (metaYear && metaYear >= 2020 && metaYear <= 2100) return metaYear;
+  if (metaYear && Number.isInteger(metaYear) && metaYear >= 2020 && metaYear <= 2100) return metaYear;
+  if (rawYear != null) throw new AppError('bad_request', 'Vigencia de gestión inválida.', 400);
+  if (!record.due_date && !record.start_date && record.created_at)
+    return colombiaYear(new Date(record.created_at));
   const date = record.due_date || record.start_date || record.created_at || '';
   const year = Number(date.slice(0, 4));
   return year >= 2020 && year <= 2100 ? year : colombiaYear();
@@ -746,9 +755,13 @@ export async function updateManagementRecord(
         throw new AppError('not_found', 'Registro de gestión no encontrado', 404);
       }
 
+      const originalYear = managementRecordYear(current);
+      await assertCycleEditable(client, actor.tenantId, originalYear);
       const merged = {
         ...current,
         ...input,
+        metadata: input.metadata && input.metadata.year == null && current.metadata.year != null
+          ? { ...input.metadata, year: current.metadata.year } : input.metadata ?? current.metadata,
         standard_codes: input.standard_codes ?? current.standard_codes,
       };
       await assertRecordManagePermission(

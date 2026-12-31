@@ -1,3 +1,4 @@
+import { colombiaToday, colombiaYear } from '../../src/lib/dates.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createApiHarness,
@@ -9,7 +10,7 @@ const RUN = process.env.RUN_DB_INTEGRATION === '1';
 const describeDb = RUN ? describe : describe.skip;
 
 function dateOffset(days: number): string {
-  const now = new Date();
+  const now = new Date(colombiaToday() + 'T00:00:00Z');
   now.setUTCDate(now.getUTCDate() + days);
   return now.toISOString().slice(0, 10);
 }
@@ -85,6 +86,7 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
           responsible_employee_id: employeeId,
           start_date: dateOffset(-20),
           due_date: dateOffset(120),
+          metadata: { year: colombiaYear() },
           status: 'planned',
           progress: 10,
         },
@@ -117,6 +119,16 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
     );
     expect(byStandard.body.items).toHaveLength(1);
     expect(byStandard.body.items[0].id).toBe(recordId);
+  });
+
+  it('filtra el plan por vigencia explícita y mantiene la consulta sin filtro', async () => {
+    const year = colombiaYear();
+    const path = '/v1/tenant/sst/management-records?year=';
+    const current = await expectStatus(h, 'GET', path + year, 200, { token: adminToken });
+    const future = await expectStatus(h, 'GET', path + (year + 1), 200, { token: adminToken });
+    expect(current.body.items.map((row: { id: string }) => row.id)).toContain(recordId);
+    expect(future.body.items).toHaveLength(0);
+    await expectStatus(h, 'GET', path + 'no-valido', 400, { token: adminToken });
   });
 
   it('valida estándares y referencias del tenant', async () => {
@@ -213,7 +225,7 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
       evidence_name: 'plan-anual.pdf',
     });
 
-    const year = new Date().getUTCFullYear();
+    const year = colombiaYear();
     const assessment = await expectStatus(
       h,
       'GET',
@@ -264,7 +276,7 @@ describeDb('integración HTTP: planes, programas y mejora SST', () => {
     );
     expect(list.body.items).toHaveLength(0);
 
-    const year = new Date().getUTCFullYear();
+    const year = colombiaYear();
     const recalculated = await expectStatus(
       h,
       'POST',

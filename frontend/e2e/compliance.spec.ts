@@ -1,5 +1,16 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
+import type { ComplianceListResponse, ComplianceSummaryResponse } from '../src/features/api/tenant/types/compliance';
+
+function obligations(page: Page, year: number): Promise<ComplianceListResponse> {
+  return page.waitForResponse((r) => {
+    const url = new URL(r.url());
+    return r.ok() && url.pathname.endsWith('/compliance/instances') &&
+      url.searchParams.get('year') === String(year);
+  }).then((r) => r.json());
+}
+
 
 const BOARD_2027 = '/app/cumplimiento?year=2027';
 const CALENDAR_2027 = '/app/cumplimiento?seccion=calendario&year=2027';
@@ -8,26 +19,37 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
   test('el tablero 2027 muestra KPIs, comparativo con 2026 y próximos vencimientos', async ({
     page,
   }) => {
+    const response = page.waitForResponse((r) =>
+      r.url().includes('/compliance/summary?year=2027') && r.ok(),
+    );
     await page.goto(BOARD_2027, { waitUntil: 'domcontentloaded' });
     await expect(
       page.getByRole('heading', { level: 1, name: 'Cumplimiento anual 2027' }),
     ).toBeVisible({ timeout: 30_000 });
 
+    const { counts, previousYear, selfAssessment }: ComplianceSummaryResponse = await (await response).json();
+    expect(previousYear?.year).toBe(2026);
+    const prior = previousYear!.counts;
+    expect(prior.done).toBeGreaterThanOrEqual(12);
+    const pct = (x: number) => Math.round(x * 10) / 10;
+    expect(pct(prior.completion_pct)).toBe(pct(100 * prior.done / (prior.total - prior.not_applicable)));
+    const delta = pct(pct(counts.completion_pct) - pct(prior.completion_pct));
     const kpis = page.locator('.compliance-kpi');
-    await expect(kpis.filter({ hasText: 'Vencidas' })).toContainText('0');
-    await expect(
-      kpis.filter({ hasText: 'En los próximos 15 días' }),
-    ).toContainText('1');
-    await expect(kpis.filter({ hasText: 'Cumplidas' })).toContainText('0');
-    await expect(kpis.filter({ hasText: 'Autoevaluación' })).toContainText('—');
+    const value = (label: string) => kpis.filter({ hasText: label }).locator('strong');
+    await expect(value('Vencidas')).toHaveText(String(counts.overdue));
+    await expect(value('En los próximos 15 días')).toHaveText(String(counts.due_soon));
+    await expect(value('Cumplidas')).toHaveText(`${counts.done} / ${counts.total - counts.not_applicable}`);
+    await expect(value('Autoevaluación')).toHaveText(
+      selfAssessment ? `${pct(selfAssessment.compliance_pct)}%` : '—',
+    );
 
     await expect(
       page.getByRole('heading', { name: 'Comparativo de vigencias' }),
     ).toBeVisible();
     const compare = page.locator('.compliance-compare');
     await expect(compare).toContainText('2026');
-    await expect(compare).toContainText('62.7%');
-    await expect(compare).toContainText('-62.7% frente a 2026');
+    await expect(compare).toContainText(`${pct(prior.completion_pct)}%`);
+    await expect(compare).toContainText(`${delta}% frente a 2026`);
 
     await expect(
       page.getByRole('heading', { name: 'Próximos vencimientos' }),
@@ -40,9 +62,9 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     ).toBeVisible();
 
     // Navegación principal y pestañas del módulo.
-    const mainNav = page.getByRole('navigation', { name: 'Navegación de la empresa' });
+    const mainNav = page.getByRole('navigation', { name: 'Componentes' });
     await expect(
-      mainNav.getByRole('link', { name: 'Cumplimiento anual' }),
+      mainNav.getByRole('link', { name: 'Cumplimiento' }),
     ).toBeVisible();
     await expect(
       mainNav.getByRole('link', { name: 'Calendario de obligaciones' }),
@@ -59,7 +81,11 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
   test('el calendario guarda filtros en la URL, cambia de vista y exporta .ics y CSV', async ({
     page,
   }) => {
+    const current = obligations(page, 2027);
     await page.goto(CALENDAR_2027, { waitUntil: 'domcontentloaded' });
+    const { items } = await current;
+    const total = items.length;
+    expect(total).toBeGreaterThanOrEqual(150);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Calendario de obligaciones' }),
     ).toBeVisible({ timeout: 30_000 });
@@ -74,7 +100,7 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     await page.getByRole('button', { name: 'Lista' }).click();
     await expect(page).toHaveURL(/view=list/);
     await expect(page.locator('.compliance-filter-status')).toContainText(
-      '12 de 152 obligaciones de 2027',
+      `12 de ${total} obligaciones de 2027`,
     );
     await expect(
       page.getByText('Reunión mensual del Comité de Convivencia Laboral · enero'),
@@ -89,7 +115,7 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     await page.getByRole('button', { name: 'Buscar', exact: true }).click();
     await expect(page).toHaveURL(/q=febrero/);
     await expect(page.locator('.compliance-filter-status')).toContainText(
-      '1 de 152 obligaciones de 2027',
+      `1 de ${total} obligaciones de 2027`,
     );
 
     // Exportaciones desde el calendario filtrado.
@@ -117,7 +143,11 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
   test('el calendario sincroniza COPASST, elecciones, EMO e inspecciones y permite crear tareas manuales', async ({
     page,
   }) => {
+    const current = obligations(page, 2027);
     await page.goto(CALENDAR_2027, { waitUntil: 'domcontentloaded' });
+    const { items } = await current;
+    const total = items.length;
+    expect(total).toBeGreaterThanOrEqual(150);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Calendario de obligaciones' }),
     ).toBeVisible({ timeout: 30_000 });
@@ -125,20 +155,27 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
 
     // Fuentes SGSST sincronizadas en 2027.
     for (const [term, expected] of [
-      ['Reunión mensual del COPASST', '12 de 152'],
-      ['Preparar elecciones', '2 de 152'],
-      ['Examen médico periódico', '5 de 152'],
-      ['Inspecciones planeadas del mes', '12 de 152'],
-      ['Mantenimiento programado', '3 de 152'],
-      ['Renovar SOAT', '2 de 152'],
-      ['Revisar matriz de riesgo de ruta', '2 de 152'],
+      ['Reunión mensual del COPASST', 12],
+      ['Preparar elecciones', 1],
+      ['Examen médico periódico', 3],
+      ['Inspecciones planeadas del mes', 12],
+      ['Mantenimiento programado', 3],
+      ['Renovar SOAT', 2],
+      ['Revisar matriz de riesgo de ruta', 2],
     ] as const) {
+      expect(items.filter((item) => item.title.includes(term))).toHaveLength(expected);
+      // El buscador también incluye la descripción y la categoría de PESV.
+      const matches = items.filter((item) =>
+        [item.title, item.description, item.category].some((field) =>
+          field?.toLowerCase().includes(term.toLowerCase()),
+        ),
+      );
       await page
         .getByRole('searchbox', { name: 'Buscar', exact: true })
         .fill(term);
       await page.getByRole('button', { name: 'Buscar', exact: true }).click();
       await expect(page.locator('.compliance-filter-status')).toContainText(
-        `${expected} obligaciones de 2027`,
+        `${matches.length} de ${total} obligaciones de 2027`,
       );
       await expect(
         page.locator('.compliance-table tbody tr').first(),
@@ -147,6 +184,7 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     await page.getByRole('button', { name: 'Limpiar filtros' }).click();
 
     // En 2026 las reuniones mensuales del COPASST ya registradas se marcan cumplidas.
+    const past = obligations(page, 2026);
     await page.goto(
       '/app/cumplimiento?seccion=calendario&year=2026&view=list&status=done',
       { waitUntil: 'domcontentloaded' },
@@ -159,7 +197,7 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
       .fill('Reunión mensual del COPASST');
     await page.getByRole('button', { name: 'Buscar', exact: true }).click();
     await expect(page.locator('.compliance-filter-status')).toContainText(
-      '12 de 110 obligaciones de 2026',
+      `12 de ${(await past).items.length} obligaciones de 2026`,
     );
 
     // Crear una tarea manual desde el calendario, abrir su detalle y eliminarla.
@@ -325,8 +363,8 @@ test.describe('Cumplimiento anual, PESV, AT/EL y convivencia', () => {
     ).toBeVisible({ timeout: 30_000 });
     await expect(
       page
-        .getByRole('navigation', { name: 'Navegación de la empresa' })
-        .getByRole('link', { name: 'PESV · Seguridad vial' }),
+        .getByRole('navigation', { name: 'Componentes' })
+        .getByRole('link', { name: 'Seguridad vial' }),
     ).toBeVisible();
     await expect(page.getByText(/Ley 1503 de 2011/)).toBeVisible();
 

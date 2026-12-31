@@ -49,6 +49,7 @@ export const managementEndpoints = (builder: TenantBuilder) => ({
   getSstManagementRecords: builder.query<
     { items: SstManagementRecord[] },
     {
+      year?: number;
       record_type?: string;
       status?: string;
       standard_code?: string;
