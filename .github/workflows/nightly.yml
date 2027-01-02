@@ -24,7 +24,7 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Ejecutar comprobaciones sintéticas
         shell: pwsh
         run: |
@@ -48,7 +48,7 @@ jobs:
     timeout-minutes: 20
     if: ${{ vars.STAGING_API_URL != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: grafana/setup-k6-action@v1
       - name: Ejecutar k6
         env:
